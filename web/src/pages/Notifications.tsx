@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { S, api, has, hasAny, daysLeft, fmtD } from "@/lib/api";
+import { S, api, has, hasAny, daysLeft, fmtD, isOpen } from "@/lib/api";
 import { PageHead, Panel, Stat, Loading, Chip, Empty } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -15,7 +15,7 @@ export async function loadNotes(): Promise<Note[]> {
   if (!hasAny("case:read:assigned", "case:read:unit", "case:read:all")) return out;
   const cases: any[] = await api("GET", "/api/cases").catch(() => []);
   const tasks: any[] = await api("GET", "/api/hitl").catch(() => []);
-  for (const c of cases.filter((x) => x.stage < 5)) {
+  for (const c of cases.filter(isOpen)) {
     const d = daysLeft(c.due);
     if (d < 0) out.push({ id: `late:${c.id}`, kind: "alert", title: "Past the 115-day limit", body: `${c.head} (${c.reviewNo}) is ${Math.abs(d)} days over, at stage ${c.stageName}.`, when: c.due, to: `/case/${c.id}` });
     else if (d <= 14) out.push({ id: `soon:${c.id}`, kind: "alert", title: "Due within 14 days", body: `${c.head} (${c.reviewNo}) is due ${fmtD(c.due)}, at stage ${c.stageName}.`, when: c.due, to: `/case/${c.id}` });

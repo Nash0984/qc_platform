@@ -157,6 +157,7 @@ CREATE TABLE IF NOT EXISTS transmittals (
   fiscal_year INT NOT NULL,
   case_type TEXT NOT NULL,
   review_count INT NOT NULL,
+  case_ids TEXT NOT NULL DEFAULT '[]',
   file_text TEXT NOT NULL,
   file_hash TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'drafted' CHECK (status IN ('drafted','approved','released')),

@@ -134,3 +134,24 @@ test('calc matches the workbench and thresholds are respected', async () => {
   const v2 = variance(base, { ...base, unearned: 1200 }, P);
   assert.equal(v2.over, true); assert.equal(v2.item8, 2);
 });
+
+test('transmittal approval releases only the cases in its draft; a case cleared after drafting stays cleared', async () => {
+  const w = await world(); const { svc } = w;
+  const rev1 = await w.P('reviewer1@demo.example'), sup = await w.P('supervisor@demo.example'), dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter((c) => c.reviewerId === rev1.id);
+  const first = await workCase(w, rev1, mine[0].id); await svc.clearance(sup, first.summary.id, { decision: 'cleared' });
+  const t = await svc.draftTransmittal(dir, 2026); assert.equal(t.count, 1);
+  const second = await workCase(w, rev1, mine[1].id); await svc.clearance(sup, second.summary.id, { decision: 'cleared' });
+  await svc.approveTransmittal(dir, t.id);
+  assert.equal((await svc.get(dir, first.summary.id)).summary.stageName, 'Transmitted');
+  assert.equal((await svc.get(dir, second.summary.id)).summary.stageName, 'Cleared', 'not in the file, so not transmitted');
+});
+
+test('case patch rejects wrong types instead of storing them', async () => {
+  const w = await world(); const { svc } = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find((x) => x.reviewerId === rev1.id)!;
+  let g = await svc.get(rev1, c.id); await svc.advance(rev1, c.id, g.summary.version); g = await svc.get(rev1, c.id);
+  await assert.rejects(() => svc.update(rev1, c.id, { tasks: 'nope' } as any, g.summary.version), (e: any) => e.code === 'bad_value');
+  await assert.rejects(() => svc.update(rev1, c.id, { sq: { ...g.data.sq, earned: -5 } } as any, g.summary.version), (e: any) => e.code === 'bad_value');
+});
