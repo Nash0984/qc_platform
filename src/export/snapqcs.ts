@@ -1,0 +1,58 @@
+import type { Db } from '../db/client.js';
+
+/**
+ * SNAP-QCS "380 variable length format" upload file.
+ * Source: snapqcs.fns.usda.gov/Get380Schema.aspx (schema page, database version 10.17 as fetched).
+ * Structure as published: header row $Active or $Negative; one block per review identified by its 6-digit review number;
+ * fields written as {fieldId}value (list fields {fieldId:rowidx}value); trailer $TRAIL$fiscalYear$stateFips$stateName$reviewCount.
+ * One file = one case type, one fiscal year, one state. Escapes: \n newline, \{ brace, \\ backslash.
+ * UNVERIFIED: exact line layout, date format and code lists. Validate against a SNAP-QCS test upload before any real submission.
+ */
+export interface ExportCase {
+  reviewNo: string; caseNumber: string; lac: string; sampleMonth: string; // MMYYYY
+  reviewer: string; supervisor: string; assignedDate: string; completedDate: string; clearedDate: string;
+  disposition: string; item8: number; allotment: number; errorAmount: number;
+}
+
+const FIELD_MAX: Record<string, number> = { '380.A.CaseNumber': 10, '380.A.LAC': 3, '380.A.SampleMonth': 6, '380.A.Reviewer': 50, '380.A.Supervisor': 50, '380.A.AssignedDate': 10, '380.A.CompletedDate': 10, '380.A.ClearedDate': 10, '380.D.Disposition': 1, '380.D.Finding': 1, '380.D.Allotment': 4, '380.D.ErrorAmount': 4 };
+
+export function esc(v: string) { return v.replace(/\\/g, '\\\\').replace(/\{/g, '\\{').replace(/\n/g, '\\n'); }
+const mdy = (iso: string) => (iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}` : '');
+
+export function validateExport(cases: ExportCase[], fy: number, stateFips: string): string[] {
+  const errs: string[] = [];
+  if (!/^\d{2}$/.test(stateFips)) errs.push('State FIPS must be two digits');
+  if (!(fy >= 2000 && fy <= 2100)) errs.push('Fiscal year is invalid');
+  const seen = new Set<string>();
+  for (const c of cases) {
+    if (!/^\d{6}$/.test(c.reviewNo)) errs.push(`Review ${c.reviewNo}: review number must be 6 digits`);
+    if (seen.has(c.reviewNo)) errs.push(`Review ${c.reviewNo}: duplicate review number`);
+    seen.add(c.reviewNo);
+    if (!c.clearedDate) errs.push(`Review ${c.reviewNo}: not cleared`);
+    if (!/^\d{6}$/.test(c.sampleMonth)) errs.push(`Review ${c.reviewNo}: sample month must be MMYYYY`);
+    if (![1, 2, 3, 4].includes(c.item8)) errs.push(`Review ${c.reviewNo}: finding must be 1-4`);
+    if (c.allotment > 9999 || c.errorAmount > 9999) errs.push(`Review ${c.reviewNo}: dollar amounts exceed the 4-digit field`);
+  }
+  return errs;
+}
+
+export function buildUpload(cases: ExportCase[], o: { caseType: 'Active' | 'Negative'; fy: number; stateFips: string; stateName: string }): string {
+  const errs = validateExport(cases, o.fy, o.stateFips);
+  if (errs.length) throw new Error('Export blocked:\n' + errs.join('\n'));
+  const lines: string[] = [`$${o.caseType}`];
+  for (const c of cases) {
+    lines.push(c.reviewNo);
+    const f: [string, string][] = [
+      ['380.A.CaseNumber', c.caseNumber], ['380.A.LAC', c.lac], ['380.A.SampleMonth', c.sampleMonth], ['380.A.Reviewer', c.reviewer],
+      ['380.A.AssignedDate', mdy(c.assignedDate)], ['380.A.CompletedDate', mdy(c.completedDate)], ['380.A.Supervisor', c.supervisor], ['380.A.ClearedDate', mdy(c.clearedDate)],
+      ['380.D.Disposition', c.disposition], ['380.D.Finding', String(c.item8)], ['380.D.Allotment', String(Math.round(c.allotment))], ['380.D.ErrorAmount', String(Math.round(c.errorAmount))],
+    ];
+    for (const [id, v] of f) {
+      if (v === '') continue;
+      if (v.length > (FIELD_MAX[id] ?? 7000)) throw new Error(`Review ${c.reviewNo}: ${id} exceeds ${FIELD_MAX[id]} characters`);
+      lines.push(`{${id}}${esc(v)}`);
+    }
+  }
+  lines.push(`$TRAIL$${o.fy}$${o.stateFips}$${o.stateName}$${cases.length}`);
+  return lines.join('\n') + '\n';
+}

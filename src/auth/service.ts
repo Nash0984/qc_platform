@@ -1,0 +1,179 @@
+import { randomUUID } from 'node:crypto';
+import type { Db } from '../db/client.js';
+import { one, q } from '../db/client.js';
+import type { TenantConfig } from '../config.js';
+import type { Audit } from '../audit/chain.js';
+import { Policy, type Principal } from '../policy/engine.js';
+import { checkPasswordPolicy, hashPassword, open, seal, sha256, token, verifyPassword } from './crypto.js';
+import { checkTotp, newRecoveryCodes, newTotp, qrDataUrl } from './totp.js';
+
+export class AuthError extends Error { constructor(public code: string, message: string, public status = 401) { super(message); } }
+
+export interface SessionInfo {
+  idHash: string; userId: string; stage: 'pending' | 'enroll' | 'full'; aal: number; mfaAt: Date | null; csrf: string;
+}
+export interface Ctx { ip?: string; ua?: string }
+
+export class AuthService {
+  readonly policy: Policy;
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private key: Buffer) { this.policy = new Policy(cfg); }
+
+  // ---------- accounts ----------
+  async createUser(a: { email: string; name: string; password?: string; roles: string[]; kind?: 'human' | 'service'; office?: string; mustChange?: boolean; actorId?: string }) {
+    const kind = a.kind ?? 'human';
+    const email = a.email.trim().toLowerCase();
+    const conflict = this.policy.rolesAreCompatible(a.roles);
+    if (conflict) throw new AuthError('role_conflict', conflict, 400);
+    for (const r of a.roles) if (this.cfg.roles[r].kind !== kind) throw new AuthError('role_kind', `role ${r} is not a ${kind} role`, 400);
+    let hash: string | null = null;
+    if (kind === 'human') {
+      if (!a.password) throw new AuthError('password_required', 'A password is required', 400);
+      const issues = checkPasswordPolicy(a.password, email, this.cfg.auth.password.minLength, this.cfg.auth.password.denyCommon);
+      if (issues.length) throw new AuthError('weak_password', issues.join('; '), 400);
+      hash = await hashPassword(a.password, this.cfg.auth.password.scryptN);
+    }
+    const id = randomUUID();
+    await this.db.query('INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [id, this.cfg.tenantId, email, a.name, kind, hash, !!a.mustChange, a.office ?? null]);
+    for (const r of a.roles) await this.db.query('INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)', [id, r, a.actorId ?? null]);
+    await this.audit.append({ actorId: a.actorId ?? null, action: 'user.create', resourceType: 'user', resourceId: id, outcome: 'success', detail: { email, roles: a.roles, kind } });
+    return id;
+  }
+
+  async principalOf(userId: string, aal = 1, mfaAt: Date | null = null): Promise<Principal> {
+    const u = await one<any>(this.db, 'SELECT id, kind, office FROM users WHERE id=$1', [userId]);
+    const roles = (await q<{ role_id: string }>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [userId])).map((r) => r.role_id);
+    return { id: u!.id, kind: u!.kind, roles, office: u!.office, aal, mfaAt };
+  }
+
+  async setRoles(userId: string, roles: string[], actorId: string) {
+    const conflict = this.policy.rolesAreCompatible(roles);
+    if (conflict) { await this.audit.append({ actorId, action: 'user.roles', resourceType: 'user', resourceId: userId, outcome: 'deny', detail: { reason: conflict } }); throw new AuthError('role_conflict', conflict, 400); }
+    await this.db.query('DELETE FROM user_roles WHERE user_id=$1', [userId]);
+    for (const r of roles) await this.db.query('INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)', [userId, r, actorId]);
+    await this.revokeSessions(userId); // role change forces re-authentication
+    await this.audit.append({ actorId, action: 'user.roles', resourceType: 'user', resourceId: userId, outcome: 'success', detail: { roles } });
+  }
+
+  // ---------- login ----------
+  async login(emailRaw: string, password: string, ctx: Ctx) {
+    const email = emailRaw.trim().toLowerCase();
+    const u = await one<any>(this.db, 'SELECT * FROM users WHERE tenant_id=$1 AND email=$2', [this.cfg.tenantId, email]);
+    const lockedUntil = u?.locked_until ? new Date(u.locked_until) : null;
+    const ok = await verifyPassword(password, u?.kind === 'human' ? u.password_hash : null);
+    const generic = new AuthError('invalid_credentials', 'Email or password is incorrect', 401);
+    if (!u || u.status !== 'active') { await this.audit.append({ action: 'auth.login', outcome: 'failure', detail: { email, why: 'unknown or inactive' } }); throw generic; }
+    if (lockedUntil && lockedUntil > new Date()) { await this.audit.append({ actorId: u.id, action: 'auth.login', outcome: 'deny', detail: { why: 'locked' } }); throw new AuthError('locked', 'Account is temporarily locked. Try again later.', 423); }
+    if (!ok) {
+      const n = u.failed_attempts + 1;
+      const lock = n >= this.cfg.auth.lockout.maxFailures ? new Date(Date.now() + this.cfg.auth.lockout.lockMinutes * 60_000) : null;
+      await this.db.query('UPDATE users SET failed_attempts=$2, locked_until=$3 WHERE id=$1', [u.id, lock ? 0 : n, lock]);
+      await this.audit.append({ actorId: u.id, action: 'auth.login', outcome: 'failure', detail: { why: 'bad password', locked: !!lock } });
+      throw generic;
+    }
+    await this.db.query('UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1', [u.id]);
+    const hasMfa = await this.hasMfa(u.id);
+    const stage: 'pending' | 'enroll' = hasMfa ? 'pending' : 'enroll';
+    const s = await this.newSession(u.id, stage, ctx);
+    await this.audit.append({ actorId: u.id, action: 'auth.password', outcome: 'success', detail: { next: stage } });
+    return { ...s, stage };
+  }
+
+  async hasMfa(userId: string) {
+    const t = await one<any>(this.db, 'SELECT 1 AS x FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL', [userId]);
+    const w = await one<any>(this.db, 'SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1', [userId]);
+    return !!(t || w);
+  }
+
+  async newSession(userId: string, stage: 'pending' | 'enroll' | 'full', ctx: Ctx, aal = 1) {
+    const tok = token(32), csrf = token(16);
+    const abs = new Date(Date.now() + this.cfg.auth.session.absoluteHours * 3600_000);
+    await this.db.query('INSERT INTO sessions (id_hash, user_id, absolute_expires, stage, aal, csrf, ip, ua, mfa_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [sha256(tok), userId, abs, stage, aal, csrf, ctx.ip ?? null, (ctx.ua ?? '').slice(0, 200), stage === 'full' ? new Date() : null]);
+    return { token: tok, csrf };
+  }
+
+  async getSession(tok: string | undefined): Promise<(SessionInfo & { principal: Principal; user: any }) | null> {
+    if (!tok) return null;
+    const s = await one<any>(this.db, 'SELECT * FROM sessions WHERE id_hash=$1 AND revoked_at IS NULL', [sha256(tok)]);
+    if (!s) return null;
+    const now = Date.now();
+    const idle = this.cfg.auth.session.idleMinutes * 60_000;
+    if (new Date(s.absolute_expires).getTime() < now || new Date(s.last_seen).getTime() + idle < now) {
+      await this.db.query('UPDATE sessions SET revoked_at=now() WHERE id_hash=$1', [s.id_hash]);
+      return null;
+    }
+    await this.db.query('UPDATE sessions SET last_seen=now() WHERE id_hash=$1', [s.id_hash]);
+    const user = await one<any>(this.db, 'SELECT id, email, display_name, office, status FROM users WHERE id=$1', [s.user_id]);
+    if (!user || user.status !== 'active') return null;
+    const mfaAt = s.mfa_at ? new Date(s.mfa_at) : null;
+    const principal = await this.principalOf(s.user_id, s.stage === 'full' ? s.aal : 1, mfaAt);
+    return { idHash: s.id_hash, userId: s.user_id, stage: s.stage, aal: s.aal, mfaAt, csrf: s.csrf, principal, user };
+  }
+
+  async revokeSessions(userId: string) { await this.db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [userId]); }
+  async logout(idHash: string, userId: string) { await this.db.query('UPDATE sessions SET revoked_at=now() WHERE id_hash=$1', [idHash]); await this.audit.append({ actorId: userId, action: 'auth.logout', outcome: 'success' }); }
+
+  // ---------- TOTP ----------
+  async startTotpEnroll(s: SessionInfo, email: string) {
+    if (s.stage === 'pending') throw new AuthError('mfa_required', 'Verify your existing second factor first', 403);
+    const { secretBase32, uri } = newTotp(this.cfg.brand.product, email);
+    await this.db.query('INSERT INTO totp_secrets (user_id, secret_enc, confirmed_at, last_counter) VALUES ($1,$2,NULL,NULL) ON CONFLICT (user_id) DO UPDATE SET secret_enc=$2, confirmed_at=NULL, last_counter=NULL WHERE totp_secrets.confirmed_at IS NULL',
+      [s.userId, seal(this.key, secretBase32)]);
+    const row = await one<any>(this.db, 'SELECT confirmed_at FROM totp_secrets WHERE user_id=$1', [s.userId]);
+    if (row.confirmed_at) throw new AuthError('already_enrolled', 'An authenticator is already registered', 409);
+    return { secret: secretBase32, uri, qr: await qrDataUrl(uri) };
+  }
+
+  async confirmTotpEnroll(s: SessionInfo, code: string, ctx: Ctx) {
+    const row = await one<any>(this.db, 'SELECT * FROM totp_secrets WHERE user_id=$1', [s.userId]);
+    if (!row || row.confirmed_at) throw new AuthError('no_enrollment', 'No enrollment in progress', 400);
+    const counter = checkTotp(open(this.key, row.secret_enc), code);
+    if (counter === null) { await this.audit.append({ actorId: s.userId, action: 'auth.mfa.enroll', outcome: 'failure' }); throw new AuthError('bad_code', 'That code is not valid', 401); }
+    await this.db.query('UPDATE totp_secrets SET confirmed_at=now(), last_counter=$2 WHERE user_id=$1', [s.userId, counter]);
+    const codes = newRecoveryCodes(this.cfg.auth.mfa.recoveryCodes);
+    await this.db.query('DELETE FROM recovery_codes WHERE user_id=$1', [s.userId]);
+    for (const c of codes) await this.db.query('INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1,$2)', [s.userId, sha256(c)]);
+    await this.promote(s.idHash, 2);
+    await this.audit.append({ actorId: s.userId, action: 'auth.mfa.enroll', outcome: 'success', detail: { method: 'totp' } });
+    return { recoveryCodes: codes };
+  }
+
+  async verifyTotp(s: SessionInfo, code: string, purpose: 'login' | 'stepup') {
+    const row = await one<any>(this.db, 'SELECT * FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL', [s.userId]);
+    const fail = async () => { await this.audit.append({ actorId: s.userId, action: `auth.mfa.${purpose}`, outcome: 'failure' }); throw new AuthError('bad_code', 'That code is not valid', 401); };
+    if (!row) return fail();
+    const counter = checkTotp(open(this.key, row.secret_enc), code);
+    if (counter === null) return fail();
+    if (row.last_counter !== null && counter <= Number(row.last_counter)) { await this.audit.append({ actorId: s.userId, action: `auth.mfa.${purpose}`, outcome: 'failure', detail: { why: 'replay' } }); throw new AuthError('code_reused', 'That code was already used. Wait for the next one.', 401); }
+    await this.db.query('UPDATE totp_secrets SET last_counter=$2 WHERE user_id=$1', [s.userId, counter]);
+    await this.promote(s.idHash, 2);
+    await this.audit.append({ actorId: s.userId, action: `auth.mfa.${purpose}`, outcome: 'success', detail: { method: 'totp' } });
+  }
+
+  async verifyRecovery(s: SessionInfo, code: string) {
+    const h = sha256(code.trim().toLowerCase());
+    const row = await one<any>(this.db, 'SELECT id FROM recovery_codes WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL', [s.userId, h]);
+    if (!row) { await this.audit.append({ actorId: s.userId, action: 'auth.mfa.recovery', outcome: 'failure' }); throw new AuthError('bad_code', 'That recovery code is not valid', 401); }
+    await this.db.query('UPDATE recovery_codes SET used_at=now() WHERE id=$1', [row.id]);
+    await this.promote(s.idHash, 2);
+    await this.audit.append({ actorId: s.userId, action: 'auth.mfa.recovery', outcome: 'success' });
+  }
+
+  async promote(idHash: string, aal: number) { await this.db.query("UPDATE sessions SET stage='full', aal=$2, mfa_at=now() WHERE id_hash=$1", [idHash, aal]); }
+
+  // ---------- service principals ----------
+  async createApiKey(userId: string, label: string, actorId: string) {
+    const raw = 'qcp_' + token(32);
+    await this.db.query('INSERT INTO api_keys (id, user_id, key_hash, label) VALUES ($1,$2,$3,$4)', [randomUUID(), userId, sha256(raw), label]);
+    await this.audit.append({ actorId, action: 'apikey.create', resourceType: 'user', resourceId: userId, outcome: 'success', detail: { label } });
+    return raw;
+  }
+  async principalFromApiKey(raw: string): Promise<Principal | null> {
+    const k = await one<any>(this.db, 'SELECT user_id FROM api_keys WHERE key_hash=$1 AND revoked_at IS NULL', [sha256(raw)]);
+    if (!k) return null;
+    const u = await one<any>(this.db, "SELECT status, kind FROM users WHERE id=$1", [k.user_id]);
+    if (!u || u.status !== 'active' || u.kind !== 'service') return null;
+    return this.principalOf(k.user_id, 1, null);
+  }
+}

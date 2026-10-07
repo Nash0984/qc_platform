@@ -1,0 +1,88 @@
+import type { TenantConfig } from '../config.js';
+
+export interface Principal {
+  id: string;
+  kind: 'human' | 'service';
+  roles: string[];
+  office?: string | null;
+  aal: number;
+  mfaAt?: Date | null;
+}
+export interface CaseRef { id: string; reviewer_id: string | null; office: string; stage: number; cleared_by?: string | null; }
+export interface Decision { allow: boolean; reason: string; rule?: string; needsStepUp?: boolean; }
+
+export class Policy {
+  constructor(private cfg: TenantConfig) {}
+
+  permissionsOf(p: Principal): Set<string> {
+    const s = new Set<string>();
+    for (const r of p.roles) for (const perm of this.cfg.roles[r]?.permissions ?? []) s.add(perm);
+    return s;
+  }
+  has(p: Principal, perm: string) { return this.permissionsOf(p).has(perm); }
+
+  /** Can the principal see this case at all? Statewide, post-transmission-only roles never see case files. */
+  canReadCase(p: Principal, c: CaseRef): Decision {
+    const perms = this.permissionsOf(p);
+    if (perms.has('case:read:all')) return { allow: true, reason: 'federal or full read access', rule: 'case:read:all' };
+    if (perms.has('case:read:unit')) return { allow: true, reason: 'QC unit access', rule: 'case:read:unit' };
+    if (perms.has('case:read:assigned') && c.reviewer_id === p.id) return { allow: true, reason: 'assigned reviewer', rule: 'case:read:assigned' };
+    return { allow: false, reason: 'no case read permission for this case' };
+  }
+
+  canWorkCase(p: Principal, c: CaseRef): Decision {
+    if (!this.has(p, 'case:work:assigned')) return { allow: false, reason: 'role cannot work cases' };
+    if (c.reviewer_id !== p.id) return { allow: false, reason: 'case is assigned to a different reviewer' };
+    if (c.stage >= 4) return { allow: false, reason: 'case is locked after submission for clearance' };
+    return { allow: true, reason: 'assigned reviewer, case open' };
+  }
+
+  gate(id: string) { return this.cfg.humanGates.find((g) => g.id === id)!; }
+
+  /** Evaluates a human-gate decision: right role, human principal, AAL2, fresh step-up, and separation of duties. */
+  canDecide(p: Principal, gateId: string, ctx: { case?: CaseRef; now?: Date } = {}): Decision {
+    const g = this.gate(gateId);
+    if (!g) return { allow: false, reason: `unknown gate ${gateId}` };
+    if (p.kind !== 'human') return { allow: false, reason: 'only a human may make this decision', rule: g.id };
+    if (!p.roles.includes(g.requiredRole)) return { allow: false, reason: `requires role ${g.requiredRole}`, rule: g.id };
+    if (p.aal < 2) return { allow: false, reason: 'multi-factor authentication required', rule: g.id };
+    if (g.stepUp) {
+      const win = this.cfg.auth.mfa.stepUpMinutes * 60_000;
+      const now = (ctx.now ?? new Date()).getTime();
+      if (!p.mfaAt || now - p.mfaAt.getTime() > win) return { allow: false, reason: 'recent multi-factor confirmation required', rule: g.id, needsStepUp: true };
+    }
+    if (ctx.case && gateId === 'HG-3') {
+      const sod = this.sod(p, 'case:clear', ctx.case);
+      if (!sod.allow) return sod;
+    }
+    return { allow: true, reason: 'human gate satisfied', rule: g.id };
+  }
+
+  sod(p: Principal, action: string, c?: CaseRef): Decision {
+    for (const r of this.cfg.separationOfDuties.filter((x) => x.action === action)) {
+      if (r.rule === 'actor-is-not-case-reviewer' && c && c.reviewer_id === p.id) return { allow: false, reason: r.text, rule: r.id };
+    }
+    return { allow: true, reason: 'no separation-of-duties conflict' };
+  }
+
+  /** Statewide roles flagged postTransmissionOnly may only see results for transmitted cases. */
+  analyticsScope(p: Principal): 'state' | 'office' | 'unit' | 'self' | 'none' {
+    const perms = this.permissionsOf(p);
+    if (perms.has('analytics:read:state')) return 'state';
+    if (perms.has('analytics:read:unit')) return 'unit';
+    if (perms.has('analytics:read:office')) return 'office';
+    if (perms.has('analytics:read:self')) return 'self';
+    return 'none';
+  }
+  postTransmissionOnly(p: Principal): boolean {
+    return p.roles.length > 0 && p.roles.every((r) => !!this.cfg.roles[r]?.postTransmissionOnly);
+  }
+
+  rolesAreCompatible(roles: string[]): string | null {
+    for (const [a, b] of this.cfg.roleExclusions) if (roles.includes(a) && roles.includes(b)) return `${a} and ${b} cannot be held by the same person`;
+    const kinds = new Set(roles.map((r) => this.cfg.roles[r]?.kind));
+    if (kinds.size > 1) return 'human and service roles cannot be combined';
+    for (const r of roles) if (!this.cfg.roles[r]) return `unknown role ${r}`;
+    return null;
+  }
+}

@@ -1,0 +1,29 @@
+import { S, hasAny, money } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { PageHead, Panel, Stat, Loading, ErrorBox, Empty, Chip, Bar } from "@/components/app/bits";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+/** Error patterns and the training that answers them. Rank is by error dollars, and no trend is shown because results carry no time series yet. */
+export default function Training({ go }: { go: (t: string) => void }) {
+  const an = useApi<any>(hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit") ? "/api/analytics" : null);
+  const ca = useApi<any[]>("/api/corrective-actions");
+  if (an.loading || ca.loading) return <Loading />; if (ca.error) return <ErrorBox e={ca.error} />;
+  const elems = an.data ? Object.entries<any>(an.data.byElem).sort((x, y) => y[1].dollars - x[1].dollars) : [];
+  const total = elems.reduce((s, [, v]) => s + v.dollars, 0) || 1; const actions = ca.data ?? [];
+  const covered = (e: string) => actions.filter((a) => String(a.element ?? "") === e);
+  return (
+    <>
+      <PageHead title="Training and error patterns" sub="Each error element ranked by dollars found, with the corrective actions that cover it. An element with no action is a gap." />
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews with errors" value={an.data?.errors ?? "—"} /><Stat label="Error dollars" value={an.data ? money(an.data.errorDollars) : "—"} /><Stat label="Elements with errors" value={elems.length} /><Stat label="Elements with no action" value={elems.filter(([e]) => !covered(e).length).length} tone="warn" /></div>
+      <Panel title="Error patterns" className="mb-4 overflow-x-auto p-0">
+        {!an.data ? <Empty>Your role does not include results.</Empty> : elems.length === 0 ? <Empty>No transmitted results yet.</Empty> : (
+          <Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead className="text-right">Findings</TableHead><TableHead>Share of dollars</TableHead><TableHead>Rank by dollars</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+            <TableBody>{elems.map(([e, v], i) => <TableRow key={e}><TableCell>{e} {S.ref.ELNAME[e] ?? ""}</TableCell><TableCell className="text-right">{v.n}</TableCell><TableCell className="w-48"><Bar pct={(100 * v.dollars) / total} /><span className="text-xs text-muted-foreground">{money(v.dollars)}</span></TableCell>
+              <TableCell><Chip tone={i < 2 ? "bad" : i < 4 ? "warn" : "neutral"}>#{i + 1}</Chip></TableCell><TableCell>{covered(e).length ? <Chip tone="ok">{covered(e).length} planned</Chip> : <Chip tone="warn">gap</Chip>}</TableCell></TableRow>)}</TableBody></Table>)}
+      </Panel>
+      <Panel title="Corrective actions and training" actions={<button className="text-xs underline" onClick={() => go("/actions")}>Manage</button>}>
+        {actions.length === 0 ? <Empty>None yet.</Empty> : <ul className="divide-y">{actions.map((a) => <li key={a.id} className="flex justify-between gap-3 py-2 text-sm"><span>{a.title}{a.element && <span className="text-muted-foreground"> · element {a.element}</span>}</span><Chip>{a.status}</Chip></li>)}</ul>}
+      </Panel>
+    </>
+  );
+}

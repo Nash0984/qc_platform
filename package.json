@@ -1,0 +1,34 @@
+{
+  "name": "qc-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "White-label SNAP QC platform: Handbook 310 workflow, real authentication, configurable roles and human-in-the-loop gates",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "start": "tsx src/server.ts",
+    "seed": "tsx src/seed.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.8",
+    "@fastify/cookie": "^11.1.2",
+    "@fastify/rate-limit": "^11.2.0",
+    "@fastify/static": "^10.1.5",
+    "@node-saml/node-saml": "^5.1.0",
+    "@simplewebauthn/server": "^14.0.3",
+    "fastify": "^5.12.5",
+    "openid-client": "^6.8.8",
+    "otpauth": "^9.5.2",
+    "qrcode": "^1.5.4",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "@types/qrcode": "^1.5.6",
+    "oauth2-mock-server": "^9.2.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
