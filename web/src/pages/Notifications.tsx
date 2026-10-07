@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { S, api, has, hasAny, daysLeft, fmtD, isOpen } from "@/lib/api";
-import { PageHead, Panel, Stat, Loading, Chip, Empty } from "@/components/app/bits";
+import { PageHead, Panel, Stat, Loading, Chip, Empty, ErrorBox } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AlertTriangle, ClipboardCheck, Clock, Check } from "lucide-react";
@@ -13,7 +13,7 @@ const readSet = (): Set<string> => { try { return new Set(JSON.parse(localStorag
 export async function loadNotes(): Promise<Note[]> {
   const out: Note[] = [];
   if (!hasAny("case:read:assigned", "case:read:unit", "case:read:all")) return out;
-  const cases: any[] = await api("GET", "/api/cases").catch(() => []);
+  const cases: any[] = await api("GET", "/api/cases");
   const tasks: any[] = await api("GET", "/api/hitl").catch(() => []);
   for (const c of cases.filter(isOpen)) {
     const d = daysLeft(c.due);
@@ -28,9 +28,11 @@ export const unreadCount = (n: Note[]) => { const r = readSet(); return n.filter
 
 export default function Notifications({ go }: { go: (t: string) => void }) {
   const [notes, setNotes] = useState<Note[] | null>(null); const [read, setRead] = useState(readSet()); const [f, setF] = useState("all");
-  useEffect(() => { loadNotes().then(setNotes); }, []);
+  const [loadErr, setLoadErr] = useState<Error | null>(null);
+  useEffect(() => { loadNotes().then(setNotes).catch((e) => setLoadErr(e)); }, []);
   const mark = (ids: string[]) => { const r = new Set(read); ids.forEach((i) => r.add(i)); setRead(r); try { localStorage.setItem(key(), JSON.stringify([...r])); } catch { /* ignore */ } window.dispatchEvent(new Event("qc:notes")); };
   const shown = useMemo(() => (notes ?? []).filter((n) => f === "all" || (f === "unread" && !read.has(n.id)) || (f === "action" && n.kind !== "alert")), [notes, f, read]);
+  if (loadErr) return <ErrorBox e={loadErr} />;
   if (!notes) return <Loading />;
   const unread = notes.filter((n) => !read.has(n.id)).length; const Icon = { action: ClipboardCheck, approval: ClipboardCheck, alert: Clock };
   return (

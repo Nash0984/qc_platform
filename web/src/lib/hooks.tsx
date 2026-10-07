@@ -11,7 +11,7 @@ export function useApi<T>(url: string | null, deps: unknown[] = []) {
   const seq = useRef(0); const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const load = useCallback(async () => {
-    if (!url) return;
+    if (!url) { setLoading(false); return; }
     const mine = ++seq.current; // a slower, older response must not overwrite a newer one
     try { const d = await api<T>("GET", url); if (alive.current && mine === seq.current) { setError(null); setData(d); } }
     catch (e) { if (alive.current && mine === seq.current) setError(e as ApiError); }
@@ -29,10 +29,12 @@ export const useStepUp = () => useContext(Ctx);
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<{ resolve: () => void; reject: (e: Error) => void } | null>(null);
   const [code, setCode] = useState(""); const [err, setErr] = useState("");
+  const waiting = useRef<Promise<void> | null>(null);
   const run: StepUp = async (fn) => {
     try { return await fn(); } catch (e) {
       if ((e as ApiError).code !== "step_up_required") throw e;
-      await new Promise<void>((resolve, reject) => setPending({ resolve, reject }));
+      if (!waiting.current) waiting.current = new Promise<void>((resolve, reject) => setPending({ resolve, reject })).finally(() => { waiting.current = null; });
+      await waiting.current;
       return fn();
     }
   };

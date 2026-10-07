@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogDescription, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -48,6 +48,7 @@ function Waterfall({ V }: { V: any }) {
 export default function CasePage({ id, go }: { id: string; go: (t: string) => void }) {
   const { data: C, error, loading, reload } = useApi<any>(`/api/cases/${id}`);
   const stepUp = useStepUp();
+  const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState(() => { try { return sessionStorage.getItem("tab:" + id) || "overview"; } catch { return "overview"; } });
   const [addF, setAddF] = useState(false); const [comment, setComment] = useState(""); const [am, setAm] = useState({ field: "", text: "", reason: "" });
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -58,8 +59,9 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
   const patch = async (p: object) => { try { await api("PATCH", `/api/cases/${id}`, { version: s.version, patch: p }); await reload(); } catch (e: any) { toast.error(e.message); if (e.status === 409) reload(); } };
   const advance = async () => { try { await api("POST", `/api/cases/${id}/advance`, { version: s.version }); await reload(); toast.success("Moved to the next stage"); } catch (e: any) { toast.error(e.code === "gate_open" ? "Resolve the open items first" : e.message); reload(); } };
   const decide = async (decision: "cleared" | "returned") => {
+    if (busy) return; setBusy(true);
     const amendments = am.field ? [{ field: am.field, from: C.data[am.field], to: am.text, reason: am.reason }] : [];
-    try { await stepUp(() => api("POST", `/api/cases/${id}/clearance`, { decision, comment, amendments })); toast.success(decision === "cleared" ? "Cleared" : "Returned to reviewer"); go("/review"); } catch (e) { toast.error((e as Error).message); }
+    try { await stepUp(() => api("POST", `/api/cases/${id}/clearance`, { decision, comment, amendments })); toast.success(decision === "cleared" ? "Cleared" : "Returned to reviewer"); go("/review"); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   const lbl = ["Begin review", "Complete field work", "Complete determination", "Submit for second-party review"][s.stage];
   const sugOpen = C.hitl.filter((t: any) => t.gate_id === "HG-2" && t.status === "open"), sugDone = C.hitl.filter((t: any) => t.gate_id === "HG-2" && t.status === "decided");
@@ -95,7 +97,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
                 <Select value={am.field || "none"} onValueChange={(v) => setAm({ ...am, field: v === "none" ? "" : v })}><SelectTrigger className="w-60" aria-label="Field"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="narrE">Case narrative</SelectItem><SelectItem value="narrF">Worksheet narrative</SelectItem></SelectContent></Select>
                 <Textarea placeholder="New text" value={am.text} onChange={(e) => setAm({ ...am, text: e.target.value })} /><Input placeholder="Reason for the change" value={am.reason} onChange={(e) => setAm({ ...am, reason: e.target.value })} />
               </div></details>
-            <div className="flex gap-2"><Button onClick={() => decide("cleared")}>Clear for statistical processing</Button><Button variant="outline" onClick={() => decide("returned")}>Return to reviewer</Button></div>
+            <div className="flex gap-2"><Button disabled={busy} onClick={() => decide("cleared")}>Clear for statistical processing</Button><Button variant="outline" disabled={busy} onClick={() => decide("returned")}>Return to reviewer</Button></div>
           </div>}
         </Panel>
       )}
@@ -179,23 +181,23 @@ function FindingDialog({ C, onClose, onSave }: { C: any; onClose: () => void; on
   const [v, setV] = useState({ elem: 311, nature: 0, cause: 1, finding: V?.item8 ?? 2, amount: V?.over ? Math.round(V.amt) : 0, discovery: 4, verified: 4, occurrence: 2, note: "" });
   const allowed: string[] = R.ELNAT[v.elem] ? R.ELNAT[v.elem].map(String) : Object.keys(R.NAT);
   const nat = allowed.includes(String(v.nature)) ? v.nature : +allowed[0];
-  const Pick = ({ k, label, opts }: { k: keyof typeof v; label: string; opts: [string, string][] }) => (
+  const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => (
     <div className="space-y-1.5"><Label>{label}</Label><Select value={String(k === "nature" ? nat : v[k])} onValueChange={(x) => setV({ ...v, [k]: +x })}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent className="max-h-72">{opts.map(([a, b]) => <SelectItem key={a} value={a}>{a} {String(b).slice(0, 60)}</SelectItem>)}</SelectContent></Select></div>
   );
   const obj = (o: Record<string, string>): [string, string][] => Object.entries(o);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle className="serif">Add finding</DialogTitle></DialogHeader>
+    <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle className="serif">Add finding</DialogTitle><DialogDescription>Record the element, nature, cause and dollar effect.</DialogDescription></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Pick k="elem" label="Element (item 12)" opts={R.ELEMS.flatMap((g: any) => g[1].map((e: any) => [String(e[0]), e[1]] as [string, string]))} />
-        <Pick k="nature" label="Nature (item 13)" opts={allowed.map((k) => [k, R.NAT[k]] as [string, string])} />
-        <Pick k="cause" label="Cause (item 14)" opts={obj(R.CAUSE)} />
-        <Pick k="finding" label="Finding (item 15)" opts={[2, 3, 4].map((k) => [String(k), R.FIND[k]] as [string, string])} />
-        <div className="space-y-1.5"><Label>Amount (item 16)</Label><Input type="number" value={v.amount} onChange={(e) => setV({ ...v, amount: +e.target.value })} /></div>
-        <Pick k="discovery" label="Discovery (item 17)" opts={obj(R.DISC)} />
-        <Pick k="verified" label="Verified (item 18)" opts={obj(R.DISC)} />
-        <Pick k="occurrence" label="Occurrence (item 19)" opts={obj(R.OCC)} />
+        {pick("elem", "Element (item 12)", R.ELEMS.flatMap((g: any) => g[1].map((e: any) => [String(e[0]), e[1]] as [string, string])))}
+        {pick("nature", "Nature (item 13)", allowed.map((k) => [k, R.NAT[k]] as [string, string]))}
+        {pick("cause", "Cause (item 14)", obj(R.CAUSE))}
+        {pick("finding", "Finding (item 15)", [2, 3, 4].map((k) => [String(k), R.FIND[k]] as [string, string]))}
+        <div className="space-y-1.5"><Label htmlFor="f-amount">Amount (item 16)</Label><Input id="f-amount" type="number" value={v.amount} onChange={(e) => setV({ ...v, amount: +e.target.value })} /></div>
+        {pick("discovery", "Discovery (item 17)", obj(R.DISC))}
+        {pick("verified", "Verified (item 18)", obj(R.DISC))}
+        {pick("occurrence", "Occurrence (item 19)", obj(R.OCC))}
       </div>
-      <div className="space-y-1.5"><Label>Note</Label><Input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></div>
+      <div className="space-y-1.5"><Label htmlFor="f-note">Note</Label><Input id="f-note" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></div>
       <div className="flex gap-2"><Button onClick={() => onSave({ ...v, nature: nat })}>Save finding</Button><Button variant="outline" onClick={onClose}>Cancel</Button></div>
     </DialogContent></Dialog>
   );

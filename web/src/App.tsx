@@ -4,7 +4,7 @@ import { StepUpProvider } from "@/lib/hooks";
 import { Auth } from "@/components/app/Auth";
 import { Shell, canCases } from "@/components/app/Shell";
 import { Toaster } from "@/components/ui/sonner";
-import { Loading } from "@/components/app/bits";
+import { Loading, ErrorBox } from "@/components/app/bits";
 import Home from "@/pages/Home";
 import Cases from "@/pages/Cases";
 import CasePage from "@/pages/CasePage";
@@ -21,10 +21,10 @@ const hashPath = () => (location.hash.replace(/^#/, "") || "/");
 const homeFor = () => "/";
 
 export default function App() {
-  const [ready, setReady] = useState(false); const [authed, setAuthed] = useState(false); const [route, setRoute] = useState(hashPath());
+  const [ready, setReady] = useState(false); const [authed, setAuthed] = useState(false); const [route, setRoute] = useState(hashPath()); const [bootErr, setBootErr] = useState("");
   const go = useCallback((to: string) => { location.hash = to; }, []);
   const boot = useCallback(async () => {
-    try { const me = await loadMe(); await loadContext(); setAuthed(!!(me.authenticated && me.stage === "full")); } catch { setAuthed(false); }
+    setBootErr(""); try { const me = await loadMe(); const full = !!(me.authenticated && me.stage === "full"); if (full) await loadContext(); setAuthed(full); } catch (e) { setAuthed(false); setBootErr((e as Error).message || "Could not reach the server"); }
     setReady(true);
   }, []);
   useEffect(() => {
@@ -33,6 +33,7 @@ export default function App() {
   }, [boot]);
   useEffect(() => { const k = route.split("/").filter(Boolean)[0]; document.title = `${k ? k[0].toUpperCase() + k.slice(1) : "Home"} · QC Platform`; document.getElementById("main")?.focus(); }, [route]);
   if (!ready) return <Loading />;
+  if (bootErr) return <div className="mx-auto max-w-md p-10"><ErrorBox e={{ message: bootErr }} /><button className="mt-4 rounded-md border px-4 py-2 text-sm" onClick={() => { setReady(false); boot(); }}>Try again</button></div>;
   if (!authed) return <Auth onDone={async () => { await boot(); if (!location.hash) go(homeFor()); }} />;
 
   const seg = route.split("/").filter(Boolean);
@@ -42,8 +43,8 @@ export default function App() {
     actions: [Actions, has("ca:read")], notifications: [Notifications, true], qc: [QcDashboard, canCases()], training: [Training, has("ca:read")], rules: [Rules, true], users: [Users, has("user:admin")], audit: [Audit, has("audit:read")], how: [How, true], account: [Account, true],
   };
   let view;
-  if (seg[0] === "case" && seg[1]) view = <CasePage key={seg[1]} id={seg[1]} go={go} />;
-  else { const [C, ok] = P[seg[0] ?? ""] ?? [Home, true]; view = ok ? <C go={go} /> : <Home go={go} />; }
+  if (seg[0] === "case" && seg[1] && /^[\w-]+$/.test(seg[1])) view = <CasePage key={seg[1]} id={seg[1]} go={go} />;
+  else { const key = seg[0] ?? ""; const [C, ok] = Object.hasOwn(P, key) ? P[key] : [Home, true]; view = ok ? <C go={go} /> : <Home go={go} />; }
   void S;
   return (
     <StepUpProvider>
