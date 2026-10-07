@@ -43,7 +43,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); wrap(async () => { const r = await api("POST", "/api/auth/login", { email: em.trim(), password: pw }); S.csrf = r.csrf; go(r.stage); }); }}>
         <div className="space-y-1.5"><Label htmlFor="em">Email</Label><Input id="em" value={em} onChange={(e) => setEm(e.target.value)} autoComplete="username" inputMode="email" required autoFocus /></div>
         <div className="space-y-1.5"><Label htmlFor="pw">Password</Label><Input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></div>
-        <Err /><Button className="w-full" type="submit">Continue</Button>
+        {Err()}<Button className="w-full" type="submit">Continue</Button>
       </form>
       {(S.pub?.providers ?? []).map((p: any) => (
         <Button key={p.id} variant="outline" className="mt-3 w-full" asChild><a href={`/api/auth/${p.type}/${p.id}/${p.type === "oidc" ? "start" : "login"}`}>Sign in with {p.label}</a></Button>
@@ -56,8 +56,8 @@ export function Auth({ onDone }: { onDone: () => void }) {
       <p className="mt-1 mb-4 text-sm text-muted-foreground">Access to case data requires an authenticator app or a security key. Scan the code, then enter the 6-digit code it shows.</p>
       {enroll && <><img src={enroll.qr} alt="QR code for your authenticator app" width={176} height={176} className="rounded-md border bg-white p-2" />
         <details className="mt-2 text-xs text-muted-foreground"><summary>Can't scan? Enter the key manually</summary><p className="mono mt-1 break-all">{enroll.secret}</p></details>
-        <div className="mt-4"><Otp /></div></>}
-      <Err />
+        <div className="mt-4">{Otp()}</div></>}
+      {Err()}
       <Button className="mt-4 w-full" onClick={() => wrap(async () => { const r = await api("POST", "/api/auth/mfa/totp/enroll/confirm", { code: code.trim() }); setCodes(r.recoveryCodes); setStage("codes"); })}>Confirm and continue</Button>
       <Button variant="outline" className="mt-2 w-full" onClick={() => wrap(async () => { await passkeyRegister("Passkey"); onDone(); })}><KeyRound className="mr-2 h-4 w-4" />Use a security key or passkey</Button>
     </Frame>
@@ -74,7 +74,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
     <Frame>
       <h1 className="text-2xl font-semibold">Recovery code</h1>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">Enter one unused recovery code.</p>
-      <Input className="mono" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoFocus /><Err />
+      <Input className="mono" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoFocus />{Err()}
       <Button className="mt-4 w-full" onClick={() => wrap(async () => { await api("POST", "/api/auth/mfa/verify", { recoveryCode: code.trim() }); onDone(); })}>Use code</Button>
     </Frame>
   );
@@ -82,7 +82,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
     <Frame>
       <h1 className="text-2xl font-semibold">Enter your code</h1>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">Open your authenticator app and enter the current 6-digit code.</p>
-      <Otp /><Err />
+      {Otp()}{Err()}
       <Button className="mt-4 w-full" onClick={() => wrap(async () => { await api("POST", "/api/auth/mfa/verify", { code: code.trim() }); onDone(); })}>Verify</Button>
       <Button variant="outline" className="mt-2 w-full" onClick={() => wrap(async () => { await passkeyAuth("login"); onDone(); })}><KeyRound className="mr-2 h-4 w-4" />Use a security key or passkey</Button>
       <p className="mt-4 text-xs text-muted-foreground"><button className="underline" onClick={() => { setCode(""); setStage("recovery"); }}>Use a recovery code</button> · <button className="underline" onClick={() => api("POST", "/api/auth/logout", {}).finally(() => { setCode(""); setStage("signin"); })}>Back</button></p>

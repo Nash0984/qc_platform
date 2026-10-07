@@ -22,11 +22,11 @@ export function Users() {
       <PageHead title="Accounts" sub="Administrators manage accounts and roles. They have no access to cases or to the audit log." />
       <Panel title="New account" className="mb-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1.5"><Label>Email</Label><Input value={nu.email} onChange={set("email")} /></div>
-          <div className="space-y-1.5"><Label>Name</Label><Input value={nu.name} onChange={set("name")} /></div>
-          <div className="space-y-1.5"><Label>Office</Label><Input value={nu.office} onChange={set("office")} /></div>
+          <div className="space-y-1.5"><Label htmlFor="nu-email">Email</Label><Input id="nu-email" value={nu.email} onChange={set("email")} /></div>
+          <div className="space-y-1.5"><Label htmlFor="nu-name">Name</Label><Input id="nu-name" value={nu.name} onChange={set("name")} /></div>
+          <div className="space-y-1.5"><Label htmlFor="nu-office">Office</Label><Input id="nu-office" value={nu.office} onChange={set("office")} /></div>
           <div className="space-y-1.5"><Label>Role</Label><Select value={nu.role} onValueChange={(v) => setNu({ ...nu, role: v })}><SelectTrigger aria-label="Role"><SelectValue placeholder="Choose" /></SelectTrigger><SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-1.5"><Label>Temporary password</Label><Input type="password" value={nu.password} onChange={set("password")} /></div>
+          <div className="space-y-1.5"><Label htmlFor="nu-password">Temporary password</Label><Input id="nu-password" type="password" value={nu.password} onChange={set("password")} /></div>
         </div>
         {err && <p role="alert" className="mt-2 text-sm text-bad">{err}</p>}
         <Button className="mt-3" onClick={async () => { try { setErr(""); await api("POST", "/api/admin/users", { email: nu.email, name: nu.name, office: nu.office || undefined, roles: [nu.role], password: nu.password }); setNu({ email: "", name: "", office: "", role: "", password: "" }); u.reload(); toast.success("Account created"); } catch (e) { setErr((e as Error).message); } }}>Create</Button>
@@ -101,7 +101,7 @@ export function Account() {
         <Button onClick={async () => { try { await passkeyRegister("Passkey"); setMsg({ ok: true, t: "Passkey added." }); } catch (e) { setMsg({ ok: false, t: (e as Error).message }); } }}>Add a passkey</Button>
         {msg && <p role="status" className={`mt-2 text-sm ${msg.ok ? "text-ok" : "text-bad"}`}>{msg.t}</p>}
       </Panel>
-      <Button variant="outline" onClick={async () => { await api("POST", "/api/auth/logout", {}); location.hash = ""; location.reload(); }}>Sign out</Button>
+      <Button variant="outline" onClick={async () => { try { await api("POST", "/api/auth/logout", {}); location.hash = ""; location.reload(); } catch (e) { toast.error((e as Error).message); } }}>Sign out</Button>
     </>
   );
 }

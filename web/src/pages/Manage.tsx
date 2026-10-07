@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogDescription, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 export function Unit() {
@@ -51,7 +51,7 @@ export function Transmit() {
           </Panel>))}
         {!data?.length && <Empty>No transmittals yet.</Empty>}
       </div>
-      <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle className="serif">Upload file</DialogTitle></DialogHeader>
+      <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle className="serif">Upload file</DialogTitle><DialogDescription>Review the parsed rows before they are saved.</DialogDescription></DialogHeader>
         <div className="mono text-xs text-muted-foreground">SHA-256 {file?.hash}</div><pre className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{file?.file}</pre></DialogContent></Dialog>
     </>
   );
@@ -87,8 +87,8 @@ export function Actions() {
       <PageHead title="Corrective actions" sub="Plans and training that come from finalized results. They cannot change a finding." />
       {has("ca:write") && <Panel title="New action" className="mb-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {(["title", "office", "element", "owner"] as const).map((k) => <div key={k} className="space-y-1.5"><Label className="capitalize">{k}</Label><Input value={f[k]} onChange={set(k)} placeholder={k === "element" ? "e.g. 311" : ""} /></div>)}
-          <div className="space-y-1.5"><Label>Due</Label><Input type="date" value={f.due} onChange={set("due")} /></div>
+          {(["title", "office", "element", "owner"] as const).map((k) => <div key={k} className="space-y-1.5"><Label htmlFor={`ca-${k}`} className="capitalize">{k}</Label><Input id={`ca-${k}`} value={f[k]} onChange={set(k)} placeholder={k === "element" ? "e.g. 311" : ""} /></div>)}
+          <div className="space-y-1.5"><Label htmlFor="ca-due">Due</Label><Input id="ca-due" type="date" value={f.due} onChange={set("due")} /></div>
         </div>
         <Button className="mt-3" onClick={async () => { try { const b: any = { title: f.title }; (["office", "element", "owner", "due"] as const).forEach((k) => f[k] && (b[k] = f[k])); await api("POST", "/api/corrective-actions", b); setF({ title: "", office: "", element: "", owner: "", due: "" }); reload(); } catch (e) { toast.error((e as Error).message); } }}>Add</Button>
       </Panel>}

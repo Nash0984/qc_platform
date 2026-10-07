@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useEffect, useState, type ReactNode } from "react";
 import { S, has, hasAny, api, isOpen, isLate } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -46,13 +47,15 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
   const [tick, setTick] = useState(0);
   useEffect(() => { const f = () => setTick((t) => t + 1); window.addEventListener("qc:notes", f); return () => window.removeEventListener("qc:notes", f); }, []);
   useEffect(() => {
+    let live = true;
     (async () => {
       if (!canCases()) return;
       const unread = unreadCount(await loadNotes().catch(() => []));
       const cases: any[] = await api("GET", "/api/cases").catch(() => []);
       const open = cases.filter(isOpen);
-      setCounts({ unread, open: open.length, review: cases.filter((c) => c.stage === 4).length, high: open.filter((c) => c.riskBand === "high").length, late: open.filter(isLate).length });
+      if (live) setCounts({ unread, open: open.length, review: cases.filter((c) => c.stage === 4).length, high: open.filter((c) => c.riskBand === "high").length, late: open.filter(isLate).length });
     })();
+    return () => { live = false; };
   }, [route, tick]);
   const toggle = () => { document.documentElement.classList.toggle("dark"); setDark((d) => !d); try { localStorage.setItem("theme", !dark ? "dark" : "light"); } catch { /* ignore */ } };
   const vocab = (r: string) => S.pub?.vocabulary?.[r] ?? r;
@@ -84,7 +87,7 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
           <div className="opacity-80">{S.me?.user?.roles?.map(vocab).join(", ")}</div>
           <div className="mt-2 flex gap-2">
             <button onClick={toggle} className="rounded p-1 hover:bg-white/10" aria-label="Toggle dark mode">{dark ? <Sun size={14} /> : <Moon size={14} />}</button>
-            <button onClick={async () => { await api("POST", "/api/auth/logout", {}); location.hash = ""; location.reload(); }} className="flex items-center gap-1 rounded p-1 hover:bg-white/10"><LogOut size={14} />Sign out</button>
+            <button onClick={async () => { try { await api("POST", "/api/auth/logout", {}); location.hash = ""; location.reload(); } catch (e) { toast.error((e as Error).message); } }} className="flex items-center gap-1 rounded p-1 hover:bg-white/10"><LogOut size={14} />Sign out</button>
           </div>
         </div>
       </nav>
