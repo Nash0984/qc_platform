@@ -125,17 +125,17 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.post('/api/intake', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req) => {
     const p = await principalOf(req);
     const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: z.number().min(0), unearned: z.number().min(0), medical: z.number().min(0), depcare: z.number().min(0), child: z.number().min(0), rent: z.number().min(0), util: z.number().min(0), homeless: z.boolean() });
-    const b = z.object({ reviewNo: z.string(), caseNumber: z.string(), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string(), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(req.body);
+    const b = z.object({ reviewNo: z.string(), caseNumber: z.string(), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(req.body);
     return { id: await svc.intake(p, b) };
   });
   app.get('/api/cases', async (req) => svc.list(await principalOf(req)));
   app.get('/api/cases/:id', async (req) => svc.get(await principalOf(req), (req.params as any).id));
   app.post('/api/cases/:id/assign', async (req) => { const b = z.object({ reviewerId: z.string() }).parse(req.body); await svc.assign(await principalOf(req), (req.params as any).id, b.reviewerId); return { ok: true }; });
   app.patch('/api/cases/:id', async (req) => {
-    const b = z.object({ version: z.number(), patch: z.record(z.string(), z.any()) }).parse(req.body);
+    const b = z.object({ version: z.number().int().nonnegative(), patch: z.record(z.string(), z.any()) }).parse(req.body);
     await svc.update(await principalOf(req), (req.params as any).id, b.patch as any, b.version); return { ok: true };
   });
-  app.post('/api/cases/:id/advance', async (req) => { const b = z.object({ version: z.number() }).parse(req.body); await svc.advance(await principalOf(req), (req.params as any).id, b.version); return { ok: true }; });
+  app.post('/api/cases/:id/advance', async (req) => { const b = z.object({ version: z.number().int().nonnegative() }).parse(req.body); await svc.advance(await principalOf(req), (req.params as any).id, b.version); return { ok: true }; });
   app.post('/api/cases/:id/clearance', async (req) => {
     const b = z.object({ decision: z.enum(['cleared', 'returned']), comment: z.string().optional(), amendments: z.array(z.object({ field: z.string(), from: z.any(), to: z.any(), reason: z.string() })).optional() }).parse(req.body);
     await svc.clearance(await principalOf(req), (req.params as any).id, b); return { ok: true };

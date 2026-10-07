@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, createContext, useContext, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, createContext, useContext, type ReactNode } from "react";
 import { api, ApiError, passkeyAuth } from "./api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -8,9 +8,14 @@ export function useApi<T>(url: string | null, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(!!url);
+  const seq = useRef(0); const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const load = useCallback(async () => {
     if (!url) return;
-    try { setError(null); setData(await api<T>("GET", url)); } catch (e) { setError(e as ApiError); } finally { setLoading(false); }
+    const mine = ++seq.current; // a slower, older response must not overwrite a newer one
+    try { const d = await api<T>("GET", url); if (alive.current && mine === seq.current) { setError(null); setData(d); } }
+    catch (e) { if (alive.current && mine === seq.current) setError(e as ApiError); }
+    finally { if (alive.current && mine === seq.current) setLoading(false); }
   }, [url]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setLoading(true); load(); }, [load, ...deps]);

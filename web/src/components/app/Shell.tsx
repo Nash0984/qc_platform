@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { S, has, hasAny, api } from "@/lib/api";
+import { S, has, hasAny, api, isOpen, isLate } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, ShieldCheck, Gauge, Clock, Home, Bell, GraduationCap, Library, Sun, Moon, LogOut } from "lucide-react";
@@ -50,9 +50,8 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
       if (!canCases()) return;
       const unread = unreadCount(await loadNotes().catch(() => []));
       const cases: any[] = await api("GET", "/api/cases").catch(() => []);
-      const open = cases.filter((c) => c.stage < 5);
-      const today = new Date().toISOString().slice(0, 10);
-      setCounts({ unread, open: open.length, review: cases.filter((c) => c.stage === 4).length, high: open.filter((c) => c.riskBand === "high").length, late: open.filter((c) => c.due < today).length });
+      const open = cases.filter(isOpen);
+      setCounts({ unread, open: open.length, review: cases.filter((c) => c.stage === 4).length, high: open.filter((c) => c.riskBand === "high").length, late: open.filter(isLate).length });
     })();
   }, [route, tick]);
   const toggle = () => { document.documentElement.classList.toggle("dark"); setDark((d) => !d); try { localStorage.setItem("theme", !dark ? "dark" : "light"); } catch { /* ignore */ } };

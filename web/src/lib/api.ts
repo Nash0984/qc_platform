@@ -5,7 +5,15 @@ export class ApiError extends Error {
   constructor(m: string, status: number, code?: string, detail?: unknown) { super(m); this.status = status; this.code = code; this.detail = detail; }
 }
 
-export async function api<T = any>(method: string, url: string, body?: unknown): Promise<T> {
+const inflight = new Map<string, Promise<any>>();
+/** Concurrent identical GETs share one request (Shell, notifications and a page all ask for /api/cases at once). Any write clears the map. */
+export function api<T = any>(method: string, url: string, body?: unknown): Promise<T> {
+  if (method !== "GET") { inflight.clear(); return request<T>(method, url, body); }
+  const hit = inflight.get(url); if (hit) return hit;
+  const p = request<T>(method, url).finally(() => inflight.delete(url));
+  inflight.set(url, p); return p;
+}
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method, credentials: "same-origin",
     headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(S.csrf && method !== "GET" ? { "x-csrf-token": S.csrf } : {}) },

@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
+import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
 import type { TenantConfig } from '../config.js';
@@ -24,6 +25,16 @@ export interface CaseData {
   history: { at: string; by: string; text: string }[];
   returnComment?: string;
 }
+
+const num = z.number().finite().nonnegative();
+const PATCH_SCHEMA = z.object({
+  tasks: z.array(z.object({ k: z.string(), label: z.string(), st: z.enum(['Open', 'Scheduled', 'Done', 'N/A']), due: z.string().optional(), req: z.boolean() })),
+  docs: z.array(z.object({ elem: z.number().int(), label: z.string(), st: z.enum(['Filed', 'Missing', 'Requested']) })),
+  results: z.record(z.string(), z.union([z.literal(1), z.literal(2), z.literal(3)])),
+  findings: z.array(z.object({ elem: z.number().int(), nature: z.number().int(), cause: z.number().int(), finding: z.union([z.literal(2), z.literal(3), z.literal(4)]), amount: num, discovery: z.number().int(), verified: z.number().int(), occurrence: z.number().int(), note: z.string().optional() })),
+  narrE: z.string().max(20000), narrF: z.string().max(20000), compReviewed: z.boolean(), negDone: z.boolean(),
+  sq: z.object({ hh: num, ed: z.boolean(), cat: z.boolean(), earned: num, unearned: num, medical: num, depcare: num, child: num, rent: num, util: num, homeless: z.boolean() }),
+}).partial().strict();
 
 const WORK_FIELDS = ['tasks', 'docs', 'results', 'findings', 'narrE', 'narrF', 'compReviewed', 'negDone', 'sq'] as const;
 
@@ -158,7 +169,9 @@ export class CaseService {
     const s = this.shape(r);
     const keys = Object.keys(patch);
     for (const k of keys) if (!(WORK_FIELDS as readonly string[]).includes(k)) throw new DomainError('bad_field', `Field ${k} cannot be edited`, 400);
-    Object.assign(s.data, patch);
+    const ok = PATCH_SCHEMA.safeParse(patch);
+    if (!ok.success) throw new DomainError('bad_value', 'A field has the wrong type or shape: ' + ok.error.issues.map((i) => i.path.join('.')).join(', '), 400);
+    Object.assign(s.data, ok.data);
     this.hist(s.data, p, `Updated ${keys.join(', ')}`);
     await this.save(id, s.data, {}, version);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.update', resourceType: 'case', resourceId: id, outcome: 'success', detail: { fields: keys } });
@@ -268,8 +281,8 @@ export class CaseService {
     if (errs.length) throw new DomainError('export_invalid', 'Export validation failed', 422, errs);
     const file = buildUpload(cases, { caseType: 'Active', fy, stateFips: this.cfg.brand.stateFips, stateName: this.cfg.brand.stateName });
     const id = randomUUID();
-    await this.db.query('INSERT INTO transmittals (id, tenant_id, fiscal_year, case_type, review_count, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [id, this.cfg.tenantId, fy, 'Active', cases.length, file, createHash('sha256').update(file).digest('hex'), p.id]);
+    await this.db.query('INSERT INTO transmittals (id, tenant_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [id, this.cfg.tenantId, fy, 'Active', cases.length, JSON.stringify(rows.map((r) => r.id)), file, createHash('sha256').update(file).digest('hex'), p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.draft', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: cases.length, fy } });
     return { id, count: cases.length };
   }
@@ -279,10 +292,11 @@ export class CaseService {
     const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
     if (!t) throw new DomainError('not_found', 'Transmittal not found', 404);
     if (t.status !== 'drafted') throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
-    const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND stage=5", [this.cfg.tenantId]);
+    const ids: string[] = JSON.parse(t.case_ids);
+    const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND stage=5 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
     if (clearedBy.some((x) => x.cleared_by === p.id)) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { rule: 'SOD-3' } }); throw new DomainError('forbidden', 'The approver cleared cases in this batch', 403); }
     await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1", [id, p.id]);
-    await this.db.query("UPDATE cases SET stage=6, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=5", [this.cfg.tenantId]);
+    await this.db.query("UPDATE cases SET stage=6, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=5 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: t.review_count, fileHash: t.file_hash, note: 'Released in this demo to a file only; no live submission to SNAP-QCS' } });
   }
   async getTransmittal(p: Principal, id: string) {
