@@ -1,0 +1,107 @@
+import { useState } from "react";
+import { S, api, passkeyRegister } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { PageHead, Panel, Loading, ErrorBox, Chip, Banner } from "@/components/app/bits";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { toast } from "sonner";
+
+export function Users() {
+  const u = useApi<any[]>("/api/admin/users"); const h = useApi<any>("/api/how-it-works");
+  const [nu, setNu] = useState({ email: "", name: "", office: "", role: "", password: "" }); const [err, setErr] = useState("");
+  const [roleFor, setRoleFor] = useState<any>(null); const [newRole, setNewRole] = useState(""); const [key, setKey] = useState("");
+  if (u.loading || h.loading) return <Loading />; if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
+  const roles = Object.keys(h.data.roles).filter((r) => r !== "service_adapter");
+  const set = (k: keyof typeof nu) => (e: React.ChangeEvent<HTMLInputElement>) => setNu({ ...nu, [k]: e.target.value });
+  return (
+    <>
+      <PageHead title="Accounts" sub="Administrators manage accounts and roles. They have no access to cases or to the audit log." />
+      <Panel title="New account" className="mb-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-1.5"><Label>Email</Label><Input value={nu.email} onChange={set("email")} /></div>
+          <div className="space-y-1.5"><Label>Name</Label><Input value={nu.name} onChange={set("name")} /></div>
+          <div className="space-y-1.5"><Label>Office</Label><Input value={nu.office} onChange={set("office")} /></div>
+          <div className="space-y-1.5"><Label>Role</Label><Select value={nu.role} onValueChange={(v) => setNu({ ...nu, role: v })}><SelectTrigger aria-label="Role"><SelectValue placeholder="Choose" /></SelectTrigger><SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1.5"><Label>Temporary password</Label><Input type="password" value={nu.password} onChange={set("password")} /></div>
+        </div>
+        {err && <p role="alert" className="mt-2 text-sm text-bad">{err}</p>}
+        <Button className="mt-3" onClick={async () => { try { setErr(""); await api("POST", "/api/admin/users", { email: nu.email, name: nu.name, office: nu.office || undefined, roles: [nu.role], password: nu.password }); setNu({ email: "", name: "", office: "", role: "", password: "" }); u.reload(); toast.success("Account created"); } catch (e) { setErr((e as Error).message); } }}>Create</Button>
+      </Panel>
+      <Panel className="overflow-x-auto p-0">
+        <Table><TableHeader><TableRow>{["Name", "Email", "Roles", "Second factor", "Status", ""].map((x) => <TableHead key={x}>{x}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{(u.data ?? []).map((x) => (
+            <TableRow key={x.id}><TableCell>{x.display_name}</TableCell><TableCell className="text-xs">{x.email}</TableCell>
+              <TableCell>{x.roles.map((r: string) => <Chip key={r} className="mr-1">{r}</Chip>)}</TableCell>
+              <TableCell>{x.kind === "service" ? "API key" : <>{x.totp ? "Authenticator " : ""}{x.keys ? `${x.keys} key(s)` : ""}{!x.totp && !x.keys && <Chip tone="warn">not set up</Chip>}</>}</TableCell>
+              <TableCell>{x.status}</TableCell>
+              <TableCell className="space-x-2 text-right">{x.kind === "service"
+                ? <Button size="sm" variant="outline" onClick={async () => { try { setKey((await api("POST", `/api/admin/users/${x.id}/api-key`, {})).key); } catch (e) { toast.error((e as Error).message); } }}>New API key</Button>
+                : <><Button size="sm" variant="outline" onClick={() => { setRoleFor(x); setNewRole(x.roles[0]); }}>Change role</Button><Button size="sm" variant="outline" onClick={async () => { try { await api("POST", `/api/admin/users/${x.id}/disable`, {}); u.reload(); } catch (e) { toast.error((e as Error).message); } }}>Disable</Button></>}</TableCell></TableRow>))}</TableBody></Table>
+      </Panel>
+      <Dialog open={!!roleFor} onOpenChange={(o) => !o && setRoleFor(null)}><DialogContent><DialogHeader><DialogTitle className="serif">Change role</DialogTitle><DialogDescription>The person is signed out everywhere and must sign in again.</DialogDescription></DialogHeader>
+        <Select value={newRole} onValueChange={setNewRole}><SelectTrigger aria-label="Role"><SelectValue /></SelectTrigger><SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
+        <Button onClick={async () => { try { await api("POST", `/api/admin/users/${roleFor.id}/roles`, { roles: [newRole] }); setRoleFor(null); u.reload(); } catch (e) { toast.error((e as Error).message); } }}>Save</Button></DialogContent></Dialog>
+      <Dialog open={!!key} onOpenChange={(o) => !o && setKey("")}><DialogContent><DialogHeader><DialogTitle className="serif">API key</DialogTitle><DialogDescription>Shown once. Store it in the adapter's secret store.</DialogDescription></DialogHeader><pre className="mono break-all rounded bg-secondary p-3 text-xs whitespace-pre-wrap">{key}</pre><Button onClick={() => setKey("")}>Done</Button></DialogContent></Dialog>
+    </>
+  );
+}
+
+export function Audit() {
+  const v = useApi<any>("/api/audit/verify"); const a = useApi<any>("/api/audit");
+  if (v.loading || a.loading) return <Loading />; if (v.error || a.error) return <ErrorBox e={(v.error || a.error)!} />;
+  return (
+    <>
+      <PageHead title="Audit log" sub="Append-only. Each entry commits to the one before it with SHA-256; the database refuses edits and deletes." />
+      <Banner tone={v.data.ok ? "ok" : "bad"}>{v.data.ok ? `Chain verified: ${v.data.checked} entries, no break.` : `Chain broken at entry ${v.data.brokenAtSeq}: ${v.data.reason}`}</Banner>
+      <Panel className="overflow-x-auto p-0">
+        <Table><TableHeader><TableRow>{["#", "Time", "Action", "Outcome", "Resource", "Detail"].map((x) => <TableHead key={x}>{x}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{a.data.rows.map((r: any) => (
+            <TableRow key={r.seq}><TableCell className="mono">{r.seq}</TableCell><TableCell className="mono text-xs">{String(r.ts).slice(0, 19).replace("T", " ")}</TableCell><TableCell>{r.action}</TableCell>
+              <TableCell><Chip tone={r.outcome === "deny" || r.outcome === "failure" ? "bad" : "ok"}>{r.outcome}</Chip></TableCell><TableCell className="text-xs">{r.resource_type || ""}</TableCell>
+              <TableCell className="mono text-xs">{String(r.detail).slice(0, 110)}</TableCell></TableRow>))}</TableBody></Table>
+      </Panel>
+    </>
+  );
+}
+
+export function How() {
+  const { data: h, error, loading } = useApi<any>("/api/how-it-works");
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  return (
+    <>
+      <PageHead title="How this agency's QC works" sub="Every role, duty and rule below is configuration, not code. A state can retitle roles, change duties, add gates or change who may decide what without a software change. Each duty shows the public source it came from." />
+      <Panel title="Human decision points" className="mb-4 overflow-x-auto">
+        <Table><TableHeader><TableRow><TableHead>Gate</TableHead><TableHead>Decision</TableHead><TableHead>Who</TableHead><TableHead>Extra checks</TableHead></TableRow></TableHeader>
+          <TableBody>{h.gates.map((g: any) => <TableRow key={g.id}><TableCell><b>{g.id}</b> {g.name}</TableCell><TableCell>{g.decides}</TableCell><TableCell>{h.roles[g.requiredRole]?.label ?? g.requiredRole}</TableCell><TableCell>{g.stepUp && <Chip tone="info">recent MFA</Chip>}</TableCell></TableRow>)}</TableBody></Table>
+      </Panel>
+      <Panel title="Separation of duties" className="mb-4"><ul className="space-y-1 text-sm">{h.sod.map((s: any) => <li key={s.id}><b>{s.id}</b> {s.text}</li>)}{h.exclusions.map((e: string[]) => <li key={e.join()} className="text-xs text-muted-foreground">Cannot hold both: {e[0]} and {e[1]}</li>)}</ul></Panel>
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        {Object.entries<any>(h.roles).map(([k, r]) => (
+          <Panel key={k} title={r.label} actions={<div className="flex gap-1">{r.kind === "service" && <Chip tone="warn">service account</Chip>}{r.postTransmissionOnly && <Chip tone="info">results only after transmission</Chip>}{r.readOnly && <Chip>read-only</Chip>}</div>}>
+            <ul className="mb-3 list-disc space-y-1 pl-5 text-sm">{r.duties.map((d: any) => <li key={d.text}>{d.text} <span className="text-xs text-muted-foreground">({d.source})</span></li>)}</ul>
+            <div className="flex flex-wrap gap-1">{r.permissions.map((p: string) => <Chip key={p} className="mono">{p}</Chip>)}</div>
+          </Panel>))}
+      </div>
+      <Panel title="Parameters (benefit tables and threshold)"><ul className="space-y-1 text-sm">{Object.entries<any>(h.params).map(([k, p]) => <li key={k}><span className="mono">{k}</span> <Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "verified" : "not verified"}</Chip> <span className="text-xs text-muted-foreground">{p.source}</span></li>)}</ul></Panel>
+    </>
+  );
+}
+
+export function Account() {
+  const m = S.me; const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  return (
+    <>
+      <PageHead title="Your account" />
+      <Panel className="mb-4"><div><b>{m.user.name}</b> · {m.user.email}</div><div className="text-xs text-muted-foreground">Roles: {m.user.roles.map((r: string) => S.pub.vocabulary[r] ?? r).join(", ")} · Session assurance level {m.aal}</div></Panel>
+      <Panel title="Security keys and passkeys" hint="Add a security key or passkey as another way to sign in and confirm decisions." className="mb-4">
+        <Button onClick={async () => { try { await passkeyRegister("Passkey"); setMsg({ ok: true, t: "Passkey added." }); } catch (e) { setMsg({ ok: false, t: (e as Error).message }); } }}>Add a passkey</Button>
+        {msg && <p role="status" className={`mt-2 text-sm ${msg.ok ? "text-ok" : "text-bad"}`}>{msg.t}</p>}
+      </Panel>
+      <Button variant="outline" onClick={async () => { await api("POST", "/api/auth/logout", {}); location.hash = ""; location.reload(); }}>Sign out</Button>
+    </>
+  );
+}

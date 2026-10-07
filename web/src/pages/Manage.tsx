@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { S, api, has, money, fmtD } from "@/lib/api";
+import { useApi, useStepUp } from "@/lib/hooks";
+import { PageHead, Panel, Stat, Loading, ErrorBox, Empty, Bar, Chip, Banner } from "@/components/app/bits";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
+
+export function Unit() {
+  const co = useApi<any[]>("/api/coaching"); const cs = useApi<any[]>("/api/cases");
+  if (co.loading || cs.loading) return <Loading />; if (co.error || cs.error) return <ErrorBox e={(co.error || cs.error)!} />;
+  const cases = cs.data ?? []; const stages: string[] = S.ref.stages;
+  return (
+    <>
+      <PageHead title="Unit workload and coaching" sub="Workload and rework only. Reviewer error counts are deliberately not shown: metrics must not reward undercounting errors (QC Policy Memo 16-02)." />
+      <Panel className="mb-4 overflow-x-auto p-0">
+        <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Assigned</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Returned for rework</TableHead></TableRow></TableHeader>
+          <TableBody>{(co.data ?? []).map((c) => <TableRow key={c.id}><TableCell>{c.name}</TableCell><TableCell className="text-right">{c.cases}</TableCell><TableCell className="text-right">{c.submitted}</TableCell><TableCell className="text-right">{c.returned}</TableCell></TableRow>)}</TableBody></Table>
+      </Panel>
+      <Panel title="Cases by stage">
+        <div className="space-y-2">{stages.map((s, i) => { const n = cases.filter((c) => c.stage === i).length; return (
+          <div key={s} className="grid grid-cols-[140px_1fr_32px] items-center gap-3 text-sm"><span>{s}</span><Bar pct={cases.length ? (100 * n) / cases.length : 0} /><b className="text-right">{n}</b></div>); })}</div>
+      </Panel>
+    </>
+  );
+}
+
+export function Transmit() {
+  const { data, error, loading, reload } = useApi<any[]>("/api/transmittals");
+  const stepUp = useStepUp(); const [fy, setFy] = useState(""); const [file, setFile] = useState<any>(null);
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  return (
+    <>
+      <PageHead title="Transmittal to FNS" sub="Cleared reviews are batched into a SNAP-QCS upload file. You approve the batch; you cannot approve a batch containing cases you cleared. This demo produces the file only and does not contact SNAP-QCS." />
+      <Banner tone="warn">The file layout follows the public SNAP-QCS 380 variable-length schema page but has not been validated against a SNAP-QCS test upload.</Banner>
+      <Panel className="mb-4"><div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1.5"><Label htmlFor="fy">Fiscal year</Label><Input id="fy" type="number" placeholder="e.g. 2026" value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" /></div>
+        <Button disabled={!fy} onClick={async () => { try { await api("POST", "/api/transmittals", { fiscalYear: +fy }); toast.success("Drafted"); reload(); } catch (e: any) { toast.error(e.message + (e.detail ? ": " + JSON.stringify(e.detail) : "")); } }}>Draft transmittal from cleared cases</Button>
+      </div></Panel>
+      <div className="space-y-3">
+        {(data ?? []).map((t) => (
+          <Panel key={t.id}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><b>{t.review_count} review(s) · FY{t.fiscal_year} · {t.case_type}</b><Chip tone={t.status === "released" ? "ok" : "warn"}>{t.status}</Chip></div>
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" variant="outline" onClick={async () => setFile(await api("GET", `/api/transmittals/${t.id}`))}>View file</Button>
+              {t.status === "drafted" && <Button size="sm" onClick={async () => { try { await stepUp(() => api("POST", `/api/transmittals/${t.id}/approve`, {})); toast.success("Released"); reload(); } catch (e) { toast.error((e as Error).message); } }}>Approve and release</Button>}
+            </div>
+          </Panel>))}
+        {!data?.length && <Empty>No transmittals yet.</Empty>}
+      </div>
+      <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle className="serif">Upload file</DialogTitle></DialogHeader>
+        <div className="mono text-xs text-muted-foreground">SHA-256 {file?.hash}</div><pre className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{file?.file}</pre></DialogContent></Dialog>
+    </>
+  );
+}
+
+export function Insights() {
+  const { data: a, error, loading } = useApi<any>("/api/analytics");
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  const offices = Object.entries<any>(a.byOffice).sort((x, y) => y[1].err / (y[1].n || 1) - x[1].err / (x[1].n || 1));
+  const elems = Object.entries<any>(a.byElem).sort((x, y) => y[1].dollars - x[1].dollars);
+  const maxD = Math.max(1, ...elems.map(([, v]) => v.dollars));
+  return (
+    <>
+      <PageHead title="Statewide results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNS. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Error rate (sample)" value={a.errorRate == null ? "—" : `${(a.errorRate * 100).toFixed(1)}%`} /><Stat label="Error dollars" value={money(a.errorDollars)} /></div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="By office">{offices.length === 0 ? <Empty>No transmitted results yet.</Empty> : <div className="space-y-3">{offices.map(([o, v]) => (
+          <div key={o}><div className="mb-1 flex justify-between text-sm"><span>{o}</span><span className="text-xs text-muted-foreground">{v.err} of {v.n} · {money(v.dollars)}</span></div><Bar pct={v.n ? (100 * v.err) / v.n : 0} /></div>))}</div>}</Panel>
+        <Panel title="By element">{elems.length === 0 ? <Empty>None.</Empty> : <div className="space-y-3">{elems.map(([e, v]) => (
+          <div key={e}><div className="mb-1 flex justify-between text-sm"><span>{e} {S.ref.ELNAME[e] || ""}</span><span className="text-xs text-muted-foreground">{v.n} · {money(v.dollars)}</span></div><Bar pct={(100 * v.dollars) / maxD} tone="warn" /></div>))}</div>}</Panel>
+      </div>
+    </>
+  );
+}
+
+export function Actions() {
+  const { data, error, loading, reload } = useApi<any[]>("/api/corrective-actions");
+  const [f, setF] = useState({ title: "", office: "", element: "", owner: "", due: "" });
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <>
+      <PageHead title="Corrective actions" sub="Plans and training that come from finalized results. They cannot change a finding." />
+      {has("ca:write") && <Panel title="New action" className="mb-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {(["title", "office", "element", "owner"] as const).map((k) => <div key={k} className="space-y-1.5"><Label className="capitalize">{k}</Label><Input value={f[k]} onChange={set(k)} placeholder={k === "element" ? "e.g. 311" : ""} /></div>)}
+          <div className="space-y-1.5"><Label>Due</Label><Input type="date" value={f.due} onChange={set("due")} /></div>
+        </div>
+        <Button className="mt-3" onClick={async () => { try { const b: any = { title: f.title }; (["office", "element", "owner", "due"] as const).forEach((k) => f[k] && (b[k] = f[k])); await api("POST", "/api/corrective-actions", b); setF({ title: "", office: "", element: "", owner: "", due: "" }); reload(); } catch (e) { toast.error((e as Error).message); } }}>Add</Button>
+      </Panel>}
+      <Panel className="overflow-x-auto p-0">
+        <Table><TableHeader><TableRow>{["Action", "Office", "Element", "Owner", "Due", "Status"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{(data ?? []).map((a) => <TableRow key={a.id}><TableCell>{a.title}</TableCell><TableCell>{a.office}</TableCell><TableCell>{a.element}</TableCell><TableCell>{a.owner}</TableCell><TableCell>{a.due ? fmtD(a.due) : ""}</TableCell><TableCell><Chip>{a.status}</Chip></TableCell></TableRow>)}
+            {!data?.length && <TableRow><TableCell colSpan={6}><Empty>None yet.</Empty></TableCell></TableRow>}</TableBody></Table>
+      </Panel>
+    </>
+  );
+}

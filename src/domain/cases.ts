@@ -1,0 +1,322 @@
+import { randomUUID, createHash } from 'node:crypto';
+import type { Db } from '../db/client.js';
+import { one, q } from '../db/client.js';
+import type { TenantConfig } from '../config.js';
+import type { Audit } from '../audit/chain.js';
+import type { Principal, CaseRef } from '../policy/engine.js';
+import { Policy } from '../policy/engine.js';
+import { calc, paramsFromConfig, variance, type Inputs, type Params, type Variance } from './calc.js';
+import { findingProblems, type Finding } from './findings.js';
+import { riskScreen, suggestFinding } from './risk.js';
+import { buildUpload, validateExport, type ExportCase } from '../export/snapqcs.js';
+
+export class DomainError extends Error { constructor(public code: string, message: string, public status = 400, public extra?: unknown) { super(message); } }
+
+export interface CaseData {
+  face: { head: string; hh: number; program: string; participation: string; address?: string };
+  ew: Inputs; sq: Inputs;
+  tasks: { k: string; label: string; st: 'Open' | 'Scheduled' | 'Done' | 'N/A'; due?: string; req: boolean }[];
+  docs: { elem: number; label: string; st: 'Filed' | 'Missing' | 'Requested' }[];
+  results: Record<string, 1 | 2 | 3>;
+  findings: Finding[];
+  narrE: string; narrF: string; compReviewed: boolean; negDone: boolean;
+  risk: ReturnType<typeof riskScreen>;
+  history: { at: string; by: string; text: string }[];
+  returnComment?: string;
+}
+
+const WORK_FIELDS = ['tasks', 'docs', 'results', 'findings', 'narrE', 'narrF', 'compReviewed', 'negDone', 'sq'] as const;
+
+const wc = (t: string) => (t || '').trim().split(/\s+/).filter(Boolean).length;
+
+const ymd = (v: unknown): string => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+
+export class CaseService {
+  readonly policy: Policy;
+  readonly P: Params;
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); this.P = paramsFromConfig(cfg.params); }
+
+  private async deny(p: Principal | null, action: string, rid: string | undefined, reason: string, rule?: string): Promise<never> {
+    await this.audit.append({ actorId: p?.id, actorRoles: p?.roles, action, resourceType: 'case', resourceId: rid, outcome: 'deny', detail: { reason, rule } });
+    throw new DomainError('forbidden', reason, 403);
+  }
+  private ref(row: any): CaseRef { return { id: row.id, reviewer_id: row.reviewer_id, office: row.office, stage: row.stage, cleared_by: row.cleared_by }; }
+  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM cases WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Case not found', 404); return r; }
+  private shape(r: any) {
+    const data: CaseData = JSON.parse(r.data);
+    return { ...r, due_date: ymd(r.due_date), assigned_date: r.assigned_date ? ymd(r.assigned_date) : null, data };
+  }
+  private hist(d: CaseData, p: Principal | null, text: string) { d.history.push({ at: new Date().toISOString(), by: p?.id ?? 'system', text }); }
+  private async save(id: string, d: CaseData, set: Record<string, any> = {}, version?: number) {
+    const cols = Object.keys(set); const vals = Object.values(set);
+    const sql = `UPDATE cases SET data=$1, version=version+1${cols.map((c, i) => `, ${c}=$${i + 3}`).join('')} WHERE id=$2${version !== undefined ? ` AND version=${version}` : ''} RETURNING version`;
+    const r = await q(this.db, sql, [JSON.stringify(d), id, ...vals]);
+    if (!r.length) throw new DomainError('conflict', 'This case was changed by someone else. Reload and try again.', 409);
+  }
+
+  // ---------- intake (sidecar adapters / extracts) ----------
+  async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type?: 'Active' | 'Negative'; sampleMonth: string; office: string; face: CaseData['face']; ew: Inputs }) {
+    if (!this.policy.has(p, 'intake:write')) return this.deny(p, 'case.intake', undefined, 'no intake permission');
+    const issues: string[] = [];
+    if (!/^\d{6}$/.test(c.reviewNo)) issues.push('Review number must be six digits');
+    if (!/^\d{4}-\d{2}$/.test(c.sampleMonth)) issues.push('Sample month must be YYYY-MM');
+    if (!(c.ew.hh >= 1)) issues.push('Household size is missing');
+    if (issues.length) { await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { issues, reviewNo: c.reviewNo } }); throw new DomainError('invalid_case', issues.join('; '), 422); }
+    const [y, m] = c.sampleMonth.split('-').map(Number);
+    const due = new Date(Date.UTC(y, m, 0) + this.cfg.workflow.dispositionDays * 864e5).toISOString().slice(0, 10);
+    const id = randomUUID();
+    const risk = riskScreen(c.ew);
+    const d: CaseData = {
+      face: c.face, ew: c.ew, sq: { ...c.ew }, tasks: [], docs: [], results: {}, findings: [], narrE: '', narrF: '', compReviewed: false, negDone: false, risk, history: [],
+    };
+    d.tasks = [
+      { k: 'cert', label: 'Review certification record and eligibility/benefit history', st: 'Open', req: true },
+      { k: 'int', label: 'Client interview', st: 'Open', req: true },
+      ...(c.ew.earned > 0 ? [{ k: 'emp', label: 'Employer contact: verify gross wages and hours', st: 'Open' as const, req: true }] : []),
+      ...(c.ew.rent + c.ew.util > 0 ? [{ k: 'll', label: 'Verify rent and utilities', st: 'Open' as const, req: true }] : []),
+    ];
+    d.docs = [{ elem: 150, label: 'Household composition', st: 'Missing' }, ...(c.ew.earned > 0 ? [{ elem: 311, label: 'Wage verification', st: 'Missing' as const }] : []), ...(c.ew.rent + c.ew.util > 0 ? [{ elem: 363, label: 'Shelter verification', st: 'Missing' as const }] : [])];
+    this.hist(d, p, 'Case received from the eligibility system extract');
+    try {
+      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9)',
+        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type ?? 'Active', c.sampleMonth, c.office, due, JSON.stringify(d)]);
+    } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
+    // Model output is a suggestion for a human, never a decision.
+    await this.db.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [randomUUID(), this.cfg.tenantId, 'HG-2', 'risk-suggestion', id, 'qc_reviewer', JSON.stringify(risk)]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo, riskBand: risk.band } });
+    return id;
+  }
+
+  // ---------- reading ----------
+  async list(p: Principal) {
+    const rows = await q<any>(this.db, 'SELECT * FROM cases WHERE tenant_id=$1 ORDER BY due_date ASC', [this.cfg.tenantId]);
+    const out = [];
+    for (const r of rows) if (this.policy.canReadCase(p, this.ref(r)).allow) out.push(this.summary(r));
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.list', outcome: 'success', detail: { count: out.length } });
+    return out;
+  }
+  private summary(r: any) {
+    const s = this.shape(r);
+    return { id: s.id, reviewNo: s.review_no, caseNumber: s.case_number, type: s.case_type, sampleMonth: s.sample_month, office: s.office, stage: s.stage, stageName: this.cfg.workflow.stages[s.stage], reviewerId: s.reviewer_id, due: s.due_date, head: s.data.face.head, hh: s.data.face.hh, riskBand: s.data.risk.band, riskScore: s.data.risk.score, item8: s.item8, errorAmount: s.error_amount === null ? null : Number(s.error_amount), clearedBy: s.cleared_by, version: s.version };
+  }
+  async get(p: Principal, id: string) {
+    const r = await this.row(id);
+    const d = this.policy.canReadCase(p, this.ref(r));
+    if (!d.allow) return this.deny(p, 'case.read', id, d.reason);
+    const s = this.shape(r);
+    const V = s.data.face.program === 'Negative' ? null : variance(s.data.ew, s.data.sq, this.P);
+    const tasks = await q<any>(this.db, "SELECT id, gate_id, kind, status, payload, decision, reason, created_at, decided_at FROM hitl_tasks WHERE case_id=$1 ORDER BY created_at", [id]);
+    const clearances = await q<any>(this.db, 'SELECT id, clearer_id, decision, comment, amendments, at FROM clearances WHERE case_id=$1 ORDER BY at', [id]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.read', resourceType: 'case', resourceId: id, outcome: 'success' });
+    return { summary: this.summary(r), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), params: { thresh: this.P.thresh } };
+  }
+
+  // ---------- gate: what must be true before the case may advance ----------
+  gate(s: any, V: Variance | null) {
+    const d: CaseData = s.data; const items: { ok: boolean; text: string }[] = [];
+    const st = s.stage;
+    if (st === 0) items.push({ ok: !!s.reviewer_id, text: 'Case is assigned to a reviewer' });
+    if (st === 1) d.tasks.forEach((t) => items.push({ ok: !t.req || t.st === 'Done' || t.st === 'N/A', text: `${t.label} (${t.st})` }));
+    if (st === 2) {
+      items.push({ ok: d.compReviewed, text: 'Computation sheet reviewed and accepted by the reviewer' });
+      if (V?.over) items.push({ ok: d.findings.length > 0, text: `Variance of $${Math.round(V.amt)} exceeds the $${this.P.thresh} threshold: at least one finding is required` });
+      const fp = findingProblems(d.findings, V);
+      fp.forEach((x) => items.push({ ok: false, text: x }));
+      if (V?.over && d.findings.length === 1 && Math.abs(d.findings[0].amount - V.amt) > 0.5) items.push({ ok: false, text: `A single finding must carry the full error amount $${Math.round(V.amt)}` });
+      if (!V?.over && d.findings.length) items.push({ ok: false, text: 'Findings recorded but the computed variance is below the threshold' });
+    }
+    if (st === 3) {
+      items.push({ ok: wc(d.narrE) >= 25, text: 'Case narrative written (at least 25 words)' });
+      items.push({ ok: wc(d.narrF) >= 25, text: 'Worksheet narrative written (at least 25 words)' });
+      const miss = d.docs.filter((x) => x.st === 'Missing').length;
+      items.push({ ok: miss === 0, text: miss ? `${miss} verification document(s) marked Missing` : 'Verification documents filed by element number' });
+    }
+    if (st === 4) items.push({ ok: false, text: 'Waiting for second-party review by a supervisor' });
+    if (st === 5) items.push({ ok: false, text: 'Cleared. Transmitted by the State QC Director in a batch' });
+    return { items, ok: items.length > 0 && items.every((i) => i.ok) };
+  }
+
+  // ---------- reviewer work ----------
+  async assign(p: Principal, id: string, reviewerId: string) {
+    if (!this.policy.has(p, 'case:assign')) return this.deny(p, 'case.assign', id, 'only supervisors assign cases');
+    const r = await this.row(id);
+    if (r.stage >= 4) return this.deny(p, 'case.assign', id, 'case is past the review stage');
+    const roles = await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [reviewerId]);
+    if (!roles.some((x) => x.role_id === 'qc_reviewer')) throw new DomainError('bad_assignee', 'Assignee is not a QC reviewer', 400);
+    const nm = await q<any>(this.db, 'SELECT display_name FROM users WHERE id=$1', [reviewerId]);
+    const s = this.shape(r); this.hist(s.data, p, `Assigned to reviewer ${nm[0]?.display_name ?? 'a reviewer'}`);
+    await this.save(id, s.data, { reviewer_id: reviewerId, assigned_date: new Date().toISOString().slice(0, 10) });
+    await this.db.query("UPDATE hitl_tasks SET assignee_id=$2 WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [id, reviewerId]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.assign', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewerId } });
+  }
+
+  async update(p: Principal, id: string, patch: Partial<Pick<CaseData, typeof WORK_FIELDS[number]>>, version: number) {
+    const r = await this.row(id);
+    const dec = this.policy.canWorkCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'case.update', id, dec.reason);
+    const s = this.shape(r);
+    const keys = Object.keys(patch);
+    for (const k of keys) if (!(WORK_FIELDS as readonly string[]).includes(k)) throw new DomainError('bad_field', `Field ${k} cannot be edited`, 400);
+    Object.assign(s.data, patch);
+    this.hist(s.data, p, `Updated ${keys.join(', ')}`);
+    await this.save(id, s.data, {}, version);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.update', resourceType: 'case', resourceId: id, outcome: 'success', detail: { fields: keys } });
+  }
+
+  async advance(p: Principal, id: string, version: number) {
+    const r = await this.row(id);
+    const dec = this.policy.canWorkCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'case.advance', id, dec.reason);
+    const s = this.shape(r);
+    const V = variance(s.data.ew, s.data.sq, this.P);
+    const g = this.gate(s, V);
+    if (!g.ok) throw new DomainError('gate_open', 'Open items must be resolved first', 409, g.items.filter((i) => !i.ok));
+    const open = await q<any>(this.db, "SELECT id FROM hitl_tasks WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [id]);
+    if (open.length && s.stage >= 2) throw new DomainError('suggestions_open', 'Decide each open model suggestion (accept or reject) before moving on', 409);
+    const next = s.stage + 1;
+    const set: Record<string, any> = { stage: next };
+    if (next === 2) { /* determination starts */ }
+    if (next === 4) {
+      set.item8 = V.item8; set.error_amount = V.over ? V.amt : 0;
+      if (this.cfg.workflow.clearance.enabled) {
+        await this.db.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          [randomUUID(), this.cfg.tenantId, 'HG-3', 'second-party-review', id, 'qc_supervisor', JSON.stringify({ item8: V.item8, amount: V.amt })]);
+      } else set.stage = 5;
+    }
+    this.hist(s.data, p, `Stage → ${this.cfg.workflow.stages[set.stage]}`);
+    await this.save(id, s.data, set, version);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.advance', resourceType: 'case', resourceId: id, outcome: 'success', detail: { to: this.cfg.workflow.stages[set.stage] } });
+  }
+
+  // ---------- model suggestion decisions (HG-2): human accepts or rejects ----------
+  async decideSuggestion(p: Principal, taskId: string, accept: boolean, reason: string) {
+    const t = await one<any>(this.db, 'SELECT * FROM hitl_tasks WHERE id=$1 AND tenant_id=$2', [taskId, this.cfg.tenantId]);
+    if (!t) throw new DomainError('not_found', 'Task not found', 404);
+    const r = await this.row(t.case_id);
+    const dec = this.policy.canDecide(p, t.gate_id, { case: this.ref(r) });
+    const g = this.cfg.humanGates.find((x) => x.id === t.gate_id)!;
+    if (!dec.allow) return this.deny(p, 'hitl.decide', t.case_id, dec.reason, dec.rule);
+    if (r.reviewer_id !== p.id) return this.deny(p, 'hitl.decide', t.case_id, 'task belongs to the assigned reviewer');
+    if (t.status !== 'open') throw new DomainError('already_decided', 'Task already decided', 409);
+    if (g.reasonRequired && (reason ?? '').trim().length < 5) throw new DomainError('reason_required', 'A reason of at least a few words is required', 400);
+    await this.db.query("UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE id=$1", [taskId, accept ? 'accepted' : 'rejected', reason, p.id]);
+    const s = this.shape(r); this.hist(s.data, p, `Model suggestion ${accept ? 'accepted' : 'rejected'}: ${reason}`);
+    await this.save(r.id, s.data);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'hitl.decide', resourceType: 'case', resourceId: r.id, outcome: 'success', detail: { gate: t.gate_id, accept, reason } });
+  }
+
+  // ---------- second-party review and clearance (HG-3) ----------
+  async clearance(p: Principal, id: string, body: { decision: 'cleared' | 'returned'; comment?: string; amendments?: { field: string; from: unknown; to: unknown; reason: string }[] }) {
+    const r = await this.row(id);
+    if (r.stage !== 4) throw new DomainError('wrong_stage', 'Case is not awaiting second-party review', 409);
+    const dec = this.policy.canDecide(p, 'HG-3', { case: this.ref(r) });
+    if (!dec.allow) {
+      await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.clearance', resourceType: 'case', resourceId: id, outcome: 'deny', detail: { reason: dec.reason, rule: dec.rule } });
+      throw new DomainError(dec.needsStepUp ? 'step_up_required' : 'forbidden', dec.reason, dec.needsStepUp ? 401 : 403);
+    }
+    const s = this.shape(r);
+    const cl = this.cfg.workflow.clearance;
+    const am = body.amendments ?? [];
+    if (body.decision === 'returned' && cl.returnRequiresComment && (body.comment ?? '').trim().length < 5) throw new DomainError('comment_required', 'Explain what must be reconsidered', 400);
+    if (am.length) {
+      if (!this.policy.has(p, 'case:amend:unit')) return this.deny(p, 'case.amend', id, 'role cannot amend');
+      for (const a of am) if ((a.reason ?? '').trim().length < 5) throw new DomainError('amend_reason', 'Every amendment needs a recorded reason', 400);
+    }
+    for (const a of am) {
+      if (!['narrE', 'narrF'].includes(a.field)) throw new DomainError('amend_field', `Field ${a.field} cannot be amended at clearance`, 400);
+      if (body.decision === 'cleared') (s.data as any)[a.field] = String(a.to);
+    }
+    await this.db.query('INSERT INTO clearances (tenant_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [this.cfg.tenantId, id, r.reviewer_id, p.id, body.decision, body.comment ?? '', JSON.stringify(am)]);
+    await this.db.query("UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE case_id=$1 AND gate_id='HG-3' AND status='open'", [id, body.decision, body.comment ?? '', p.id]);
+    if (body.decision === 'returned') {
+      s.data.returnComment = body.comment; this.hist(s.data, p, `Returned for reconsideration: ${body.comment}`);
+      await this.save(id, s.data, { stage: 2 });
+    } else {
+      this.hist(s.data, p, `Cleared by second-party review${am.length ? ` with ${am.length} recorded amendment(s)` : ''}`);
+      await this.save(id, s.data, { stage: 5, cleared_by: p.id, cleared_at: new Date().toISOString() });
+    }
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.clearance', resourceType: 'case', resourceId: id, outcome: 'success', detail: { decision: body.decision, amendments: am.length } });
+  }
+
+  async hitlQueue(p: Principal) {
+    const rows = await q<any>(this.db, "SELECT t.*, c.review_no, c.case_number, c.office, c.reviewer_id FROM hitl_tasks t JOIN cases c ON c.id=t.case_id WHERE t.tenant_id=$1 AND t.status='open' ORDER BY t.created_at", [this.cfg.tenantId]);
+    const out = rows.filter((t) => {
+      if (!p.roles.includes(t.required_role)) return false;
+      if (t.required_role === 'qc_reviewer') return t.assignee_id === p.id || t.reviewer_id === p.id;
+      return true;
+    }).map((t) => ({ id: t.id, gate: t.gate_id, kind: t.kind, caseId: t.case_id, reviewNo: t.review_no, caseNumber: t.case_number, office: t.office, payload: JSON.parse(t.payload), createdAt: t.created_at }));
+    return out;
+  }
+
+  // ---------- transmittal (HG-5) ----------
+  private exportRows(rows: any[]): ExportCase[] {
+    return rows.map((r) => {
+      const s = this.shape(r);
+      const V = variance(s.data.ew, s.data.sq, this.P);
+      const [y, m] = s.sample_month.split('-');
+      return { reviewNo: s.review_no, caseNumber: s.case_number, lac: s.office.replace(/\D/g, '').padStart(3, '0').slice(-3), sampleMonth: `${m}${y}`, reviewer: s.reviewer_id ?? '', supervisor: s.cleared_by ?? '', assignedDate: s.assigned_date ?? '', completedDate: s.cleared_at ? ymd(s.cleared_at) : '', clearedDate: s.cleared_at ? ymd(s.cleared_at) : '', disposition: '1', item8: V.item8, allotment: V.b.allot, errorAmount: V.over ? V.amt : 0 };
+    });
+  }
+  async draftTransmittal(p: Principal, fy: number) {
+    if (!this.policy.has(p, 'transmit:create')) return this.deny(p, 'transmittal.draft', undefined, 'only the State QC Director drafts transmittals');
+    const rows = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND stage=5 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId]);
+    if (!rows.length) throw new DomainError('nothing_to_send', 'No cleared cases to transmit', 409);
+    const cases = this.exportRows(rows);
+    const errs = validateExport(cases, fy, this.cfg.brand.stateFips);
+    if (errs.length) throw new DomainError('export_invalid', 'Export validation failed', 422, errs);
+    const file = buildUpload(cases, { caseType: 'Active', fy, stateFips: this.cfg.brand.stateFips, stateName: this.cfg.brand.stateName });
+    const id = randomUUID();
+    await this.db.query('INSERT INTO transmittals (id, tenant_id, fiscal_year, case_type, review_count, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [id, this.cfg.tenantId, fy, 'Active', cases.length, file, createHash('sha256').update(file).digest('hex'), p.id]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.draft', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: cases.length, fy } });
+    return { id, count: cases.length };
+  }
+  async approveTransmittal(p: Principal, id: string) {
+    const dec = this.policy.canDecide(p, 'HG-5');
+    if (!dec.allow) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { reason: dec.reason } }); throw new DomainError(dec.needsStepUp ? 'step_up_required' : 'forbidden', dec.reason, dec.needsStepUp ? 401 : 403); }
+    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    if (!t) throw new DomainError('not_found', 'Transmittal not found', 404);
+    if (t.status !== 'drafted') throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
+    const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND stage=5", [this.cfg.tenantId]);
+    if (clearedBy.some((x) => x.cleared_by === p.id)) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { rule: 'SOD-3' } }); throw new DomainError('forbidden', 'The approver cleared cases in this batch', 403); }
+    await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1", [id, p.id]);
+    await this.db.query("UPDATE cases SET stage=6, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=5", [this.cfg.tenantId]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: t.review_count, fileHash: t.file_hash, note: 'Released in this demo to a file only; no live submission to SNAP-QCS' } });
+  }
+  async getTransmittal(p: Principal, id: string) {
+    if (!this.policy.has(p, 'transmit:create') && !this.policy.has(p, 'case:read:all')) return this.deny(p, 'transmittal.read', undefined, 'no access');
+    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1', [id]);
+    if (!t) throw new DomainError('not_found', 'Transmittal not found', 404);
+    return t;
+  }
+  async listTransmittals(p: Principal) {
+    if (!this.policy.has(p, 'transmit:create')) return this.deny(p, 'transmittal.list', undefined, 'no access');
+    return q(this.db, 'SELECT id, fiscal_year, case_type, review_count, status, created_at, approved_at FROM transmittals WHERE tenant_id=$1 ORDER BY created_at DESC', [this.cfg.tenantId]);
+  }
+
+  // ---------- statewide analytics (post-transmission only for statewide roles) ----------
+  async analytics(p: Principal) {
+    const scope = this.policy.analyticsScope(p);
+    if (scope === 'none') return this.deny(p, 'analytics.read', undefined, 'no analytics access');
+    const post = this.policy.postTransmissionOnly(p);
+    const rows = await q<any>(this.db, 'SELECT * FROM cases WHERE tenant_id=$1', [this.cfg.tenantId]);
+    const use = rows.filter((r) => {
+      if (post && r.stage !== 6) return false; // QC results are not shared before transmission to FNS
+      if (scope === 'office') return r.office === p.office;
+      if (scope === 'self') return r.reviewer_id === p.id;
+      return true;
+    }).map((r) => this.shape(r));
+    const byOffice: Record<string, { n: number; err: number; dollars: number }> = {};
+    const byElem: Record<string, { n: number; dollars: number }> = {};
+    let errors = 0, dollars = 0;
+    for (const s of use) {
+      const o = (byOffice[s.office] ??= { n: 0, err: 0, dollars: 0 });
+      o.n++;
+      if (s.item8 && s.item8 > 1) { o.err++; o.dollars += Number(s.error_amount ?? 0); errors++; dollars += Number(s.error_amount ?? 0); for (const f of s.data.findings) { const e = (byElem[f.elem] ??= { n: 0, dollars: 0 }); e.n++; e.dollars += f.amount; } }
+    }
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'analytics.read', outcome: 'success', detail: { scope, postTransmissionOnly: post, cases: use.length } });
+    return { scope, postTransmissionOnly: post, cases: use.length, errors, errorRate: use.length ? errors / use.length : null, errorDollars: dollars, byOffice, byElem };
+  }
+}

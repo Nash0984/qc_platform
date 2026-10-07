@@ -1,0 +1,60 @@
+export const S: { csrf: string | null; me: any; pub: any; ref: any } = { csrf: null, me: null, pub: null, ref: null };
+
+export class ApiError extends Error {
+  status: number; code?: string; detail?: unknown;
+  constructor(m: string, status: number, code?: string, detail?: unknown) { super(m); this.status = status; this.code = code; this.detail = detail; }
+}
+
+export async function api<T = any>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method, credentials: "same-origin",
+    headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(S.csrf && method !== "GET" ? { "x-csrf-token": S.csrf } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  let j: any = null; try { j = await res.json(); } catch { /* empty */ }
+  if (res.status === 401 && j?.error !== "step_up_required" && !url.startsWith("/api/auth/")) window.dispatchEvent(new Event("qc:signed-out"));
+  if (!res.ok) throw new ApiError(j?.message || res.statusText, res.status, j?.error, j?.detail);
+  return j as T;
+}
+
+export const has = (p: string) => !!S.me?.permissions?.includes(p);
+export const hasAny = (...p: string[]) => p.some(has);
+export const money = (n: number) => (n < 0 ? "-" : "") + "$" + Math.round(Math.abs(n || 0)).toLocaleString("en-US");
+export const fmtD = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+export const daysLeft = (iso: string) => Math.round((+new Date(iso + "T00:00:00Z") - +new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z")) / 864e5);
+
+/** Days-left window that counts as "due soon" across dashboards. */
+export const DUE_SOON_DAYS = 14;
+export type Case = { id: string; reviewNo: string; head: string; office: string; stage: number; stageName: string; due: string; riskBand: string; reviewerId?: string; sampleMonth?: string };
+export const isOpen = (c: { stage: number }) => c.stage < 5;
+export const isLate = (c: { due: string }) => daysLeft(c.due) < 0;
+export const isDueSoon = (c: { due: string }) => { const d = daysLeft(c.due); return d >= 0 && d <= DUE_SOON_DAYS; };
+
+const b2b = (s: string) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); const bin = atob(s + "=".repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer; };
+const buf2b = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+export async function passkeyRegister(label: string) {
+  const o = await api("POST", "/api/auth/webauthn/register/options", {});
+  o.challenge = b2b(o.challenge); o.user.id = b2b(o.user.id); (o.excludeCredentials ?? []).forEach((c: any) => (c.id = b2b(c.id)));
+  const c: any = await navigator.credentials.create({ publicKey: o });
+  const r = { id: c.id, rawId: buf2b(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(), response: { clientDataJSON: buf2b(c.response.clientDataJSON), attestationObject: buf2b(c.response.attestationObject), transports: c.response.getTransports?.() ?? [] } };
+  await api("POST", "/api/auth/webauthn/register/verify", { response: r, label });
+}
+export async function passkeyAuth(purpose: "login" | "stepup") {
+  const o = await api("POST", "/api/auth/webauthn/auth/options", {});
+  o.challenge = b2b(o.challenge); (o.allowCredentials ?? []).forEach((c: any) => (c.id = b2b(c.id)));
+  const c: any = await navigator.credentials.get({ publicKey: o });
+  const r = { id: c.id, rawId: buf2b(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(), response: { clientDataJSON: buf2b(c.response.clientDataJSON), authenticatorData: buf2b(c.response.authenticatorData), signature: buf2b(c.response.signature), userHandle: c.response.userHandle ? buf2b(c.response.userHandle) : undefined } };
+  await api("POST", "/api/auth/webauthn/auth/verify", { response: r, purpose });
+}
+
+export async function loadMe() {
+  const me = await api("GET", "/api/auth/me");
+  if (me.csrf) S.csrf = me.csrf;
+  S.me = me.authenticated ? me : null;
+  return me;
+}
+export async function loadContext() {
+  S.pub = await api("GET", "/api/config/public");
+  if (S.me?.stage === "full") S.ref = await api("GET", "/api/reference");
+}

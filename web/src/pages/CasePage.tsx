@@ -1,0 +1,202 @@
+import { useState } from "react";
+import { S, api, has, money, fmtD } from "@/lib/api";
+import { useApi, useStepUp } from "@/lib/hooks";
+import { Banner, Chip, DueChip, ErrorBox, Loading, Panel, RiskChip } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
+const INPUTS: [string, string, "n" | "b"][] = [["hh", "Household size", "n"], ["earned", "Gross earned income", "n"], ["unearned", "Gross unearned income", "n"], ["medical", "Medical expenses", "n"], ["depcare", "Dependent care", "n"], ["child", "Child support paid", "n"], ["rent", "Rent / mortgage", "n"], ["util", "Utilities", "n"], ["ed", "Elderly or disabled member", "b"], ["cat", "Categorically eligible", "b"], ["homeless", "Homeless", "b"]];
+
+function Waterfall({ V }: { V: any }) {
+  const A = V.a.L, B = V.b.L;
+  const steps = ([["Gross income", A[9], B[9], "t"], ["Earned deduction", A[11], B[11], "d"], ["Standard deduction", A[13], B[13], "d"], ["Medical", A[15], B[15], "d"], ["Dependent care", A[17], B[17], "d"], ["Child support", A[19], B[19], "d"], ["Homeless shelter", A[21], B[21], "d"], ["Shelter", A[29], B[29], "d"], ["Net income", A[30], B[30], "t"]] as [string, number, number, string][]).filter((s) => s[3] === "t" || s[1] || s[2]);
+  const pos: [number, number][][] = [[], []];
+  [A, B].forEach((L, si) => { let r = L[9]; steps.forEach((s) => { const v = s[1 + si] as number; if (s[3] === "t") pos[si].push([0, v]); else { const to = Math.max(0, r - v); pos[si].push([to, r]); r = to; } }); });
+  const W = 720, H = 300, mL = 52, mR = 10, mT = 30, mB = 52, gw = (W - mL - mR) / steps.length, bw = Math.min(30, gw * 0.34);
+  const mx = Math.max(A[9], B[9], 1) * 1.08; const y = (v: number) => mT + (1 - v / mx) * (H - mT - mB);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Income waterfall from gross income to net income, certified versus QC">
+      {[0, 1, 2, 3, 4].map((g) => { const v = (mx * g) / 4; return <g key={g}><line x1={mL} x2={W - mR} y1={y(v)} y2={y(v)} stroke="hsl(var(--border))" strokeDasharray={g ? "2 3" : "0"} /><text x={mL - 6} y={y(v) + 4} textAnchor="end" fontSize={12} fill="hsl(var(--muted-foreground))">{money(Math.round(v / 50) * 50)}</text></g>; })}
+      {steps.map((st, i) => {
+        const gx = mL + gw * i, x1 = gx + gw / 2 - bw - 1.5, x2 = gx + gw / 2 + 1.5, d = st[2] - st[1];
+        const w = st[0].split(" "), l1 = w.length > 1 ? w.slice(0, Math.ceil(w.length / 2)).join(" ") : st[0], l2 = w.length > 1 ? w.slice(Math.ceil(w.length / 2)).join(" ") : "";
+        return (
+          <g key={st[0]}>
+            {[0, 1].map((si) => { const [lo, hi] = pos[si][i]; const top = y(hi), h = Math.max(1.5, y(lo) - top); const x = si ? x2 : x1;
+              return <g key={si}><rect x={x} y={top} width={bw} height={h} rx={2} fill={si === 0 ? "hsl(var(--secondary))" : st[3] === "t" ? "hsl(var(--primary))" : "hsl(var(--info))"} stroke={si === 0 ? "hsl(var(--muted-foreground))" : "none"} strokeDasharray="3 2" />
+                {si === 1 && <text x={x + bw / 2} y={top - 5} textAnchor="middle" fontSize={12} fill="hsl(var(--foreground))">{st[3] === "d" ? "−" : ""}{money(st[2])}</text>}</g>; })}
+            {Math.abs(d) >= 1 && <text x={gx + gw / 2} y={13} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="hsl(var(--bad))">{d > 0 ? "+" : "−"}{money(Math.abs(d))}</text>}
+            <text x={gx + gw / 2} y={H - mB + 18} textAnchor="middle" fontSize={12.5} fill="hsl(var(--muted-foreground))">{l1}</text>
+            {l2 && <text x={gx + gw / 2} y={H - mB + 31} textAnchor="middle" fontSize={12.5} fill="hsl(var(--muted-foreground))">{l2}</text>}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export default function CasePage({ id, go }: { id: string; go: (t: string) => void }) {
+  const { data: C, error, loading, reload } = useApi<any>(`/api/cases/${id}`);
+  const stepUp = useStepUp();
+  const [tab, setTab] = useState(() => { try { return sessionStorage.getItem("tab:" + id) || "overview"; } catch { return "overview"; } });
+  const [addF, setAddF] = useState(false); const [comment, setComment] = useState(""); const [am, setAm] = useState({ field: "", text: "", reason: "" });
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  if (loading && !C) return <Loading />; if (error && !C) return <ErrorBox e={error} />;
+  const s = C.summary, stages: string[] = S.ref.stages, R = S.ref, V = C.variance;
+  const editable = has("case:work:assigned") && s.reviewerId === S.me.user.id && s.stage < 4;
+  const canClear = has("case:clear") && s.stage === 4;
+  const patch = async (p: object) => { try { await api("PATCH", `/api/cases/${id}`, { version: s.version, patch: p }); await reload(); } catch (e: any) { toast.error(e.message); if (e.status === 409) reload(); } };
+  const advance = async () => { try { await api("POST", `/api/cases/${id}/advance`, { version: s.version }); await reload(); toast.success("Moved to the next stage"); } catch (e: any) { toast.error(e.code === "gate_open" ? "Resolve the open items first" : e.message); reload(); } };
+  const decide = async (decision: "cleared" | "returned") => {
+    const amendments = am.field ? [{ field: am.field, from: C.data[am.field], to: am.text, reason: am.reason }] : [];
+    try { await stepUp(() => api("POST", `/api/cases/${id}/clearance`, { decision, comment, amendments })); toast.success(decision === "cleared" ? "Cleared" : "Returned to reviewer"); go("/review"); } catch (e) { toast.error((e as Error).message); }
+  };
+  const lbl = ["Begin review", "Complete field work", "Complete determination", "Submit for second-party review"][s.stage];
+  const sugOpen = C.hitl.filter((t: any) => t.gate_id === "HG-2" && t.status === "open"), sugDone = C.hitl.filter((t: any) => t.gate_id === "HG-2" && t.status === "decided");
+  const wc = (t: string) => (t || "").trim().split(/\s+/).filter(Boolean).length;
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0"><Button variant="ghost" size="sm" className="-ml-3 mb-1" onClick={() => go("/cases")}>← All cases</Button>
+          <h1 className="text-2xl font-semibold">{s.head}</h1>
+          <p className="text-sm text-muted-foreground"><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</p></div>
+        <div className="flex flex-wrap items-center gap-2"><RiskChip band={C.data.risk.band} /><DueChip due={s.due} stage={s.stage} /><Chip tone="info">{S.ref.dispositionDays}-day due {fmtD(s.due)}</Chip></div>
+      </div>
+      <ol className="mb-4 flex overflow-x-auto rounded-md border text-xs" aria-label="Review stages">
+        {stages.map((n, i) => <li key={n} aria-current={i === s.stage ? "step" : undefined} className={cn("flex-1 whitespace-nowrap border-r px-3 py-2 last:border-r-0", i < s.stage && "bg-ok-soft text-ok", i === s.stage && "bg-primary font-semibold text-primary-foreground")}>{i + 1}. {n}</li>)}
+      </ol>
+      {!editable && s.stage < 4 && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "Read-only view."}</Banner>}
+      {s.stage >= 4 && has("case:work:assigned") && <Banner>Submitted for second-party review. The case is locked until it is cleared or returned.</Banner>}
+      {C.data.returnComment && s.stage < 4 && <Banner tone="warn"><b>Returned by supervisor:</b> {C.data.returnComment}</Banner>}
+
+      <Panel className="mb-4" title={s.stage < 4 ? "Before this step can be completed" : s.stage === 4 ? "Second-party review" : "Status"} actions={editable && lbl ? <Button onClick={advance} disabled={!C.gate.ok}>{lbl}</Button> : undefined}>
+        <ul className="space-y-1 text-sm">{C.gate.items.map((i: any) => <li key={i.text} className={i.ok ? "text-ok" : "text-muted-foreground"}>{i.ok ? "✓" : "○"} {i.text}</li>)}</ul>
+      </Panel>
+
+      {(canClear || C.clearances.length > 0) && (
+        <Panel className="mb-4" title="Second-party review and clearance" hint="FNS-380 Section A: supervisor, date cleared">
+          {C.clearances.map((c: any, i: number) => <div key={i} className="text-xs text-muted-foreground">{fmtD(c.at)} · <b>{c.decision}</b>{c.comment ? `: ${c.comment}` : ""}{c.amendments.length ? ` · ${c.amendments.length} amendment(s): ${c.amendments.map((a: any) => `${a.field} (${a.reason})`).join("; ")}` : ""}</div>)}
+          {canClear && <div className="mt-3 space-y-3">
+            <Banner tone="warn">Review every case, error or not. Your decision needs a recent second factor. You cannot clear a case you reviewed.</Banner>
+            <div className="space-y-1.5"><Label htmlFor="clc">Comment (required if returning)</Label><Textarea id="clc" value={comment} onChange={(e) => setComment(e.target.value)} /></div>
+            <details><summary className="cursor-pointer text-sm">Record an amendment (changes you make must be written into the review record)</summary>
+              <div className="mt-2 space-y-2">
+                <Select value={am.field || "none"} onValueChange={(v) => setAm({ ...am, field: v === "none" ? "" : v })}><SelectTrigger className="w-60" aria-label="Field"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="narrE">Case narrative</SelectItem><SelectItem value="narrF">Worksheet narrative</SelectItem></SelectContent></Select>
+                <Textarea placeholder="New text" value={am.text} onChange={(e) => setAm({ ...am, text: e.target.value })} /><Input placeholder="Reason for the change" value={am.reason} onChange={(e) => setAm({ ...am, reason: e.target.value })} />
+              </div></details>
+            <div className="flex gap-2"><Button onClick={() => decide("cleared")}>Clear for statistical processing</Button><Button variant="outline" onClick={() => decide("returned")}>Return to reviewer</Button></div>
+          </div>}
+        </Panel>
+      )}
+
+      <Tabs value={tab} onValueChange={(v) => { setTab(v); try { sessionStorage.setItem("tab:" + id, v); } catch { /* ignore */ } }}>
+        <TabsList className="mb-3 flex h-auto flex-wrap justify-start">{[["overview", "Overview"], ["field", "Field work"], ["comp", "Computation"], ["findings", "Findings"], ["narr", "Narrative"]].map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
+
+        <TabsContent value="overview" className="space-y-4">
+          {(sugOpen.length > 0 || sugDone.length > 0) && (
+            <Panel title="Model suggestions (a person decides)" hint="A hand-weighted prioritiser, not a trained model. It cannot set a finding. You accept or reject it and say why; either way the decision is recorded.">
+              {sugOpen.map((t: any) => (
+                <div key={t.id} className="mb-3 rounded-md border p-3">
+                  <div className="flex justify-between"><b>Risk score {t.payload.score} · {t.payload.band}</b><span className="text-xs text-muted-foreground">{t.payload.model}</span></div>
+                  <ul className="my-2 list-disc pl-5 text-sm">{t.payload.drivers.map((d: any, i: number) => <li key={i}>Element {d.element}: {d.text}</li>)}{!t.payload.drivers.length && <li>No drivers</li>}</ul>
+                  {editable ? <><Label htmlFor={`reason-${t.id}`}>Your reason (required)</Label><Input id={`reason-${t.id}`} value={reasons[t.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [t.id]: e.target.value })} />
+                    <div className="mt-2 flex gap-2">{[true, false].map((acc) => <Button key={String(acc)} size="sm" variant={acc ? "default" : "outline"} onClick={async () => { try { await api("POST", `/api/hitl/${t.id}/decide`, { accept: acc, reason: reasons[t.id] ?? "" }); await reload(); toast.success("Decision recorded"); } catch (e) { toast.error((e as Error).message); } }}>{acc ? "Accept: I will check these" : "Reject"}</Button>)}</div></>
+                    : <p className="text-xs text-muted-foreground">Waiting for the assigned reviewer.</p>}
+                </div>))}
+              {sugDone.map((t: any) => <div key={t.id} className="text-xs text-muted-foreground">{t.decision === "accepted" ? "✓ Accepted" : "✕ Rejected"} ({fmtD(t.decided_at)}): {t.reason}</div>)}
+            </Panel>)}
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {money(C.params.thresh)} · see Rules and sources for its status</div></> : "—"}</Panel>
+            <Panel title="Case face"><div className="text-sm text-muted-foreground">Program {C.data.face.program} · household of {C.data.face.hh} · {C.data.face.participation}</div></Panel>
+          </div>
+          <Panel title="History"><ul className="space-y-1">{C.data.history.slice().reverse().map((h: any, i: number) => <li key={i} className="text-xs text-muted-foreground"><span className="mono">{h.at.slice(0, 16).replace("T", " ")}</span> · {h.text}</li>)}</ul></Panel>
+        </TabsContent>
+
+        <TabsContent value="field" className="space-y-4">
+          <Panel title="Review tasks" hint="Handbook steps 211-214" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Task</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
+            {C.data.tasks.map((t: any, i: number) => <TableRow key={i}><TableCell>{t.label}{!t.req && <span className="text-xs text-muted-foreground"> (optional)</span>}</TableCell><TableCell>{!editable ? t.st :
+              <Select value={t.st} onValueChange={(v) => patch({ tasks: C.data.tasks.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={t.label}><SelectValue /></SelectTrigger><SelectContent>{["Open", "Scheduled", "Done", "N/A"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell></TableRow>)}</TableBody></Table></Panel>
+          <Panel title="Verification documents by element number" hint="QC PM 09-02 file order" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead>Document</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
+            {C.data.docs.map((d: any, i: number) => <TableRow key={i}><TableCell className="mono">{d.elem}</TableCell><TableCell>{d.label}</TableCell><TableCell>{!editable ? d.st :
+              <Select value={d.st} onValueChange={(v) => patch({ docs: C.data.docs.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={d.label}><SelectValue /></SelectTrigger><SelectContent>{["Filed", "Requested", "Missing"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell></TableRow>)}</TableBody></Table></Panel>
+        </TabsContent>
+
+        <TabsContent value="comp" className="space-y-4">
+          {!V ? <Panel>Negative-case determination (FNS-245) is not built yet.</Panel> : <>
+            <Panel title="QC findings for the sample month" className="overflow-x-auto">
+              <Table><TableHeader><TableRow><TableHead>Item</TableHead><TableHead className="text-right">Certified (EW)</TableHead><TableHead className="text-right">QC finding</TableHead></TableRow></TableHeader><TableBody>
+                {INPUTS.map(([k, l, t]) => { const ev = C.data.ew[k], sv = C.data.sq[k]; return (
+                  <TableRow key={k} className={ev !== sv ? "bg-warn-soft" : ""}><TableCell>{l}</TableCell>
+                    <TableCell className="mono text-right">{t === "n" ? (k === "hh" ? ev : money(ev)) : ev ? "Yes" : "No"}</TableCell>
+                    <TableCell className="text-right">{t === "n" ? (editable ? <Input key={`${k}:${sv}`} type="number" min={0} step={1} defaultValue={sv} aria-label={l} className="ml-auto w-28 text-right" onBlur={(e) => +e.target.value !== sv && patch({ sq: { ...C.data.sq, [k]: +e.target.value } })} /> : <span className="mono">{k === "hh" ? sv : money(sv)}</span>)
+                      : editable ? <Checkbox aria-label={l} checked={!!sv} onCheckedChange={(c) => patch({ sq: { ...C.data.sq, [k]: !!c } })} /> : sv ? "Yes" : "No"}</TableCell></TableRow>); })}</TableBody></Table>
+              {editable ? <label className="mt-3 flex items-center gap-2 text-sm"><Checkbox checked={!!C.data.compReviewed} onCheckedChange={(c) => patch({ compReviewed: !!c })} /> I have reviewed this computation and accept it</label>
+                : <p className="mt-2 text-xs text-muted-foreground">Computation {C.data.compReviewed ? "accepted" : "not yet accepted"} by the reviewer.</p>}
+            </Panel>
+            <Panel title="From gross income to net income" actions={<div className="flex gap-3 text-xs text-muted-foreground"><span>▭ Certified</span><span className="text-primary">■ QC total</span><span className="text-info">■ QC deduction</span></div>}><Waterfall V={V} /></Panel>
+            <Panel title="What that does to the allotment">
+              {[["Certified", V.a], ["QC", V.b]].map(([n, r]: any) => { const mx = Math.max(V.a.L[32], V.b.L[32], 1); return <div key={n} className="mb-2 grid grid-cols-[80px_1fr_70px] items-center gap-3 text-sm"><span>{n}</span><div className="h-2 rounded-sm bg-secondary"><div className={cn("h-full rounded-sm", n === "QC" ? "bg-primary" : "bg-muted-foreground/50")} style={{ width: `${Math.round((100 * r.allot) / mx)}%` }} /></div><b className="mono text-right">{r.elig ? money(r.allot) : "$0"}</b></div>; })}
+              {!V.b.elig && <p className="text-sm text-bad">QC finds the household ineligible: {V.b.reason}.</p>}
+              {V.over && V.code !== 4 && <p className="mt-2 text-xs text-muted-foreground"><b>Comparison II</b> is required when the difference exceeds the threshold. Not built yet.</p>}
+            </Panel>
+            <details className="rounded-md border bg-card"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Computation sheet lines 1-34</summary><div className="overflow-x-auto px-4 pb-4"><Table><TableHeader><TableRow><TableHead>Line</TableHead><TableHead>Description</TableHead><TableHead className="text-right">EW</TableHead><TableHead className="text-right">QC</TableHead><TableHead className="text-right">Δ</TableHead></TableRow></TableHeader><TableBody>
+              {R.LINES.map(([n, l]: [number, string]) => { const x = V.a.L[n], y = V.b.L[n], d = y - x; return <TableRow key={n}><TableCell className="mono">{n}</TableCell><TableCell>{l}</TableCell><TableCell className="mono text-right">{money(x)}</TableCell><TableCell className="mono text-right">{money(y)}</TableCell><TableCell className="mono text-right text-xs">{d ? (d > 0 ? "+" : "") + money(d) : ""}</TableCell></TableRow>; })}</TableBody></Table></div></details>
+          </>}
+        </TabsContent>
+
+        <TabsContent value="findings" className="space-y-3">
+          <Panel title="Error findings (FNS-380-1 items 12-19)" hint={V?.over ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.` : "The computation shows no error above the threshold."} actions={editable ? <Button size="sm" onClick={() => setAddF(true)}>+ Add finding</Button> : undefined}><span /></Panel>
+          {C.data.findings.map((f: any, i: number) => (
+            <Panel key={i} title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ""}`} actions={editable ? <Button size="sm" variant="outline" onClick={() => patch({ findings: C.data.findings.filter((_: any, j: number) => j !== i) })}>Remove</Button> : undefined}>
+              <div className="text-sm text-muted-foreground">Nature {f.nature}: {R.NAT[f.nature]}<br />Cause {f.cause}: {R.CAUSE[f.cause]}<br />{R.FIND[f.finding]} · {money(f.amount)} · discovery {f.discovery} · verified {f.verified} · occurrence {f.occurrence}{f.note && <><br />{f.note}</>}</div>
+            </Panel>))}
+          {!C.data.findings.length && <Panel><span className="text-sm text-muted-foreground">No findings recorded.</span></Panel>}
+          {addF && <FindingDialog C={C} onClose={() => setAddF(false)} onSave={(f) => { setAddF(false); patch({ findings: [...C.data.findings, f] }); }} />}
+        </TabsContent>
+
+        <TabsContent value="narr" className="space-y-4">
+          {([["narrE", "Case narrative"], ["narrF", "Worksheet narrative"]] as const).map(([k, t]) => (
+            <Panel key={k} title={t}><Textarea key={C.data[k]} defaultValue={C.data[k]} readOnly={!editable} className="min-h-40" onBlur={(e) => { if (editable && e.target.value !== C.data[k]) patch({ [k]: e.target.value }); }} /><p className="mt-1 text-xs text-muted-foreground">{wc(C.data[k])} words</p></Panel>))}
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}
+
+function FindingDialog({ C, onClose, onSave }: { C: any; onClose: () => void; onSave: (f: any) => void }) {
+  const R = S.ref, V = C.variance;
+  const [v, setV] = useState({ elem: 311, nature: 0, cause: 1, finding: V?.item8 ?? 2, amount: V?.over ? Math.round(V.amt) : 0, discovery: 4, verified: 4, occurrence: 2, note: "" });
+  const allowed: string[] = R.ELNAT[v.elem] ? R.ELNAT[v.elem].map(String) : Object.keys(R.NAT);
+  const nat = allowed.includes(String(v.nature)) ? v.nature : +allowed[0];
+  const Pick = ({ k, label, opts }: { k: keyof typeof v; label: string; opts: [string, string][] }) => (
+    <div className="space-y-1.5"><Label>{label}</Label><Select value={String(k === "nature" ? nat : v[k])} onValueChange={(x) => setV({ ...v, [k]: +x })}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent className="max-h-72">{opts.map(([a, b]) => <SelectItem key={a} value={a}>{a} {String(b).slice(0, 60)}</SelectItem>)}</SelectContent></Select></div>
+  );
+  const obj = (o: Record<string, string>): [string, string][] => Object.entries(o);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle className="serif">Add finding</DialogTitle></DialogHeader>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Pick k="elem" label="Element (item 12)" opts={R.ELEMS.flatMap((g: any) => g[1].map((e: any) => [String(e[0]), e[1]] as [string, string]))} />
+        <Pick k="nature" label="Nature (item 13)" opts={allowed.map((k) => [k, R.NAT[k]] as [string, string])} />
+        <Pick k="cause" label="Cause (item 14)" opts={obj(R.CAUSE)} />
+        <Pick k="finding" label="Finding (item 15)" opts={[2, 3, 4].map((k) => [String(k), R.FIND[k]] as [string, string])} />
+        <div className="space-y-1.5"><Label>Amount (item 16)</Label><Input type="number" value={v.amount} onChange={(e) => setV({ ...v, amount: +e.target.value })} /></div>
+        <Pick k="discovery" label="Discovery (item 17)" opts={obj(R.DISC)} />
+        <Pick k="verified" label="Verified (item 18)" opts={obj(R.DISC)} />
+        <Pick k="occurrence" label="Occurrence (item 19)" opts={obj(R.OCC)} />
+      </div>
+      <div className="space-y-1.5"><Label>Note</Label><Input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></div>
+      <div className="flex gap-2"><Button onClick={() => onSave({ ...v, nature: nat })}>Save finding</Button><Button variant="outline" onClick={onClose}>Cancel</Button></div>
+    </DialogContent></Dialog>
+  );
+}

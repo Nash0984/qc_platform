@@ -1,0 +1,231 @@
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import cookie from '@fastify/cookie';
+import rateLimit from '@fastify/rate-limit';
+import fstatic from '@fastify/static';
+import { z } from 'zod';
+import { fileURLToPath } from 'node:url';
+import type { Db } from './db/client.js';
+import { one, q } from './db/client.js';
+import type { TenantConfig } from './config.js';
+import { Audit } from './audit/chain.js';
+import { AuthError, AuthService } from './auth/service.js';
+import { Federation } from './auth/federation.js';
+import { WebAuthn } from './auth/webauthn.js';
+import { CaseService, DomainError } from './domain/cases.js';
+import { CAUSE, DISC, ELEMS, ELNAME, ELNAT, FIND, NAT, OCC } from './domain/codes.js';
+import { LINE_LABELS } from './domain/lines.js';
+
+declare module 'fastify' { interface FastifyRequest { sess?: Awaited<ReturnType<AuthService['getSession']>>; } }
+
+export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; }
+
+export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService }> {
+  const app = Fastify({ logger: false, trustProxy: true });
+  const audit = new Audit(d.db, d.cfg.tenantId);
+  const auth = new AuthService(d.db, d.cfg, audit, d.key);
+  const svc = new CaseService(d.db, d.cfg, audit);
+  const fed = new Federation(d.db, d.cfg, audit, auth, d.baseUrl);
+  const origin = new URL(d.baseUrl);
+  const wa = new WebAuthn(d.db, audit, auth, { id: d.rpId ?? origin.hostname, name: d.cfg.brand.product, origin: origin.origin });
+  const cookieName = d.cfg.auth.session.cookie;
+  const secure = d.secureCookies ?? origin.protocol === 'https:';
+
+  await app.register(cookie);
+  await app.register(rateLimit, { global: false });
+
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff').header('X-Frame-Options', 'DENY').header('Referrer-Policy', 'no-referrer')
+      .header('Cache-Control', 'no-store')
+      .header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    if (secure) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  });
+
+  app.setErrorHandler((err: any, _req, reply) => {
+    if (err instanceof AuthError || err instanceof DomainError) return reply.status(err.status).send({ error: err.code, message: err.message, detail: (err as any).extra });
+    if (err instanceof z.ZodError) return reply.status(400).send({ error: 'invalid_input', message: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') });
+    if (err.statusCode && err.statusCode < 500) return reply.status(err.statusCode).send({ error: err.code ?? 'bad_request', message: err.message });
+    console.error(err);
+    return reply.status(500).send({ error: 'server_error', message: 'Something went wrong' });
+  });
+
+  const ctxOf = (req: FastifyRequest) => ({ ip: req.ip, ua: String(req.headers['user-agent'] ?? '') });
+  const setCookie = (reply: FastifyReply, tok: string) => reply.setCookie(cookieName, tok, { httpOnly: true, sameSite: 'strict', secure, path: '/', maxAge: d.cfg.auth.session.absoluteHours * 3600 });
+
+  // session + CSRF + stage enforcement
+  app.addHook('preHandler', async (req, reply) => {
+    req.sess = await auth.getSession(req.cookies[cookieName]);
+    const url = req.url.split('?')[0];
+    if (!url.startsWith('/api/')) return;
+    const bearer = String(req.headers.authorization ?? '').startsWith('Bearer qcp_');
+    if (bearer) return; // service principals use API keys, no cookies, no CSRF
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.sess && !url.startsWith('/api/auth/login')) {
+      if (req.headers['x-csrf-token'] !== req.sess.csrf) return reply.status(403).send({ error: 'csrf', message: 'Missing or invalid CSRF token' });
+    }
+    const pub = ['/api/auth/login', '/api/auth/me', '/api/auth/providers', '/api/health', '/api/config/public'].includes(url) || url.startsWith('/api/auth/oidc/') || url.startsWith('/api/auth/saml/');
+    if (pub) return;
+    if (!req.sess) return reply.status(401).send({ error: 'unauthenticated', message: 'Sign in required' });
+    if (req.sess.stage !== 'full' && !url.startsWith('/api/auth/') ) return reply.status(403).send({ error: 'mfa_required', message: 'Complete multi-factor authentication first', stage: req.sess.stage });
+  });
+
+  const need = (req: FastifyRequest) => { if (!req.sess || req.sess.stage !== 'full') throw new AuthError('unauthenticated', 'Sign in required', 401); return req.sess; };
+  const principalOf = async (req: FastifyRequest) => {
+    const h = String(req.headers.authorization ?? '');
+    if (h.startsWith('Bearer qcp_')) { const p = await auth.principalFromApiKey(h.slice(7)); if (!p) throw new AuthError('bad_key', 'Invalid API key', 401); return p; }
+    return need(req).principal;
+  };
+
+  // ---------- public ----------
+  app.get('/api/health', async () => ({ ok: true }));
+  app.get('/api/config/public', async () => ({ brand: d.cfg.brand, vocabulary: d.cfg.vocabulary, providers: fed.list(), mfaMethods: d.cfg.auth.mfa.methods }));
+  app.get('/api/auth/providers', async () => fed.list());
+
+  // ---------- authentication ----------
+  app.post('/api/auth/login', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const b = z.object({ email: z.string().email(), password: z.string().min(1).max(256) }).parse(req.body);
+    const s = await auth.login(b.email, b.password, ctxOf(req));
+    setCookie(reply, s.token);
+    return { stage: s.stage, csrf: s.csrf };
+  });
+  app.get('/api/auth/me', async (req) => {
+    const s = req.sess; if (!s) return { authenticated: false };
+    const p = s.principal;
+    const perms = [...auth.policy.permissionsOf(p)];
+    return { authenticated: true, stage: s.stage, csrf: s.csrf, user: { id: s.user.id, email: s.user.email, name: s.user.display_name, office: s.user.office, roles: p.roles, kind: p.kind }, aal: p.aal, permissions: perms, stepUpValid: !!(p.mfaAt && Date.now() - p.mfaAt.getTime() <= d.cfg.auth.mfa.stepUpMinutes * 60_000) };
+  });
+  app.post('/api/auth/logout', async (req, reply) => { if (req.sess) await auth.logout(req.sess.idHash, req.sess.userId); reply.clearCookie(cookieName, { path: '/' }); return { ok: true }; });
+  app.post('/api/auth/mfa/totp/enroll/start', async (req) => { const s = req.sess!; return auth.startTotpEnroll(s, s.user.email); });
+  app.post('/api/auth/mfa/totp/enroll/confirm', async (req) => { const b = z.object({ code: z.string() }).parse(req.body); return auth.confirmTotpEnroll(req.sess!, b.code, ctxOf(req)); });
+  app.post('/api/auth/mfa/verify', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req) => {
+    const b = z.object({ code: z.string().optional(), recoveryCode: z.string().optional() }).parse(req.body);
+    if (req.sess!.stage === 'enroll') throw new AuthError('enroll_first', 'Set up an authenticator first', 403);
+    if (b.recoveryCode) await auth.verifyRecovery(req.sess!, b.recoveryCode); else await auth.verifyTotp(req.sess!, b.code ?? '', 'login');
+    return { ok: true };
+  });
+  app.post('/api/auth/stepup', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req) => {
+    const s = need(req); const b = z.object({ code: z.string() }).parse(req.body);
+    await auth.verifyTotp(s, b.code, 'stepup'); return { ok: true };
+  });
+  app.post('/api/auth/webauthn/register/options', async (req) => wa.registerOptions(req.sess!, req.sess!.user.email));
+  app.post('/api/auth/webauthn/register/verify', async (req) => { await wa.registerVerify(req.sess!, (req.body as any).response, (req.body as any).label); return { ok: true }; });
+  app.post('/api/auth/webauthn/auth/options', async (req) => wa.authOptions(req.sess!));
+  app.post('/api/auth/webauthn/auth/verify', async (req) => { await wa.authVerify(req.sess!, (req.body as any).response, (req.body as any).purpose === 'stepup' ? 'stepup' : 'login'); return { ok: true }; });
+
+  app.get('/api/auth/oidc/:id/start', async (req, reply) => reply.redirect(await fed.oidcStart((req.params as any).id)));
+  app.get('/api/auth/oidc/:id/callback', async (req, reply) => {
+    const u = new URL(req.url, d.baseUrl);
+    const s = await fed.oidcCallback((req.params as any).id, u, ctxOf(req)); setCookie(reply, s.token); return reply.redirect('/');
+  });
+  app.get('/api/auth/saml/:id/login', async (req, reply) => reply.redirect(await fed.samlStart((req.params as any).id)));
+  app.post('/api/auth/saml/:id/acs', async (req, reply) => { const s = await fed.samlAcs((req.params as any).id, req.body as any, ctxOf(req)); setCookie(reply, s.token); return reply.redirect('/'); });
+
+  // ---------- reference data ----------
+  app.get('/api/reference', async () => ({ ELEMS, ELNAME, ELNAT, NAT, CAUSE, DISC, OCC, FIND, LINES: LINE_LABELS, stages: d.cfg.workflow.stages, dispositionDays: d.cfg.workflow.dispositionDays }));
+
+  // ---------- cases ----------
+  app.post('/api/intake', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req) => {
+    const p = await principalOf(req);
+    const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: z.number().min(0), unearned: z.number().min(0), medical: z.number().min(0), depcare: z.number().min(0), child: z.number().min(0), rent: z.number().min(0), util: z.number().min(0), homeless: z.boolean() });
+    const b = z.object({ reviewNo: z.string(), caseNumber: z.string(), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string(), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(req.body);
+    return { id: await svc.intake(p, b) };
+  });
+  app.get('/api/cases', async (req) => svc.list(await principalOf(req)));
+  app.get('/api/cases/:id', async (req) => svc.get(await principalOf(req), (req.params as any).id));
+  app.post('/api/cases/:id/assign', async (req) => { const b = z.object({ reviewerId: z.string() }).parse(req.body); await svc.assign(await principalOf(req), (req.params as any).id, b.reviewerId); return { ok: true }; });
+  app.patch('/api/cases/:id', async (req) => {
+    const b = z.object({ version: z.number(), patch: z.record(z.string(), z.any()) }).parse(req.body);
+    await svc.update(await principalOf(req), (req.params as any).id, b.patch as any, b.version); return { ok: true };
+  });
+  app.post('/api/cases/:id/advance', async (req) => { const b = z.object({ version: z.number() }).parse(req.body); await svc.advance(await principalOf(req), (req.params as any).id, b.version); return { ok: true }; });
+  app.post('/api/cases/:id/clearance', async (req) => {
+    const b = z.object({ decision: z.enum(['cleared', 'returned']), comment: z.string().optional(), amendments: z.array(z.object({ field: z.string(), from: z.any(), to: z.any(), reason: z.string() })).optional() }).parse(req.body);
+    await svc.clearance(await principalOf(req), (req.params as any).id, b); return { ok: true };
+  });
+
+  // ---------- human-in-the-loop queue ----------
+  app.get('/api/hitl', async (req) => svc.hitlQueue(await principalOf(req)));
+  app.post('/api/hitl/:id/decide', async (req) => { const b = z.object({ accept: z.boolean(), reason: z.string().default('') }).parse(req.body); await svc.decideSuggestion(await principalOf(req), (req.params as any).id, b.accept, b.reason); return { ok: true }; });
+  app.get('/api/how-it-works', async (req) => {
+    need(req);
+    return { vocabulary: d.cfg.vocabulary, roles: Object.fromEntries(Object.entries(d.cfg.roles).map(([k, r]) => [k, { kind: r.kind, label: d.cfg.vocabulary[k] ?? k, permissions: r.permissions, duties: r.duties, postTransmissionOnly: !!r.postTransmissionOnly, readOnly: !!r.readOnly }])), gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties, exclusions: d.cfg.roleExclusions, auth: { mfa: d.cfg.auth.mfa, session: d.cfg.auth.session, lockout: d.cfg.auth.lockout, passwordMin: d.cfg.auth.password.minLength }, workflow: d.cfg.workflow, params: Object.fromEntries(Object.entries(d.cfg.params).map(([k, v]) => [k, { value: v.value, source: v.source, verified: v.verified }])) };
+  });
+  app.get('/api/gates', async () => ({ gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties }));
+
+  // ---------- transmittals ----------
+  app.get('/api/transmittals', async (req) => svc.listTransmittals(await principalOf(req)));
+  app.post('/api/transmittals', async (req) => { const b = z.object({ fiscalYear: z.number().int() }).parse(req.body); return svc.draftTransmittal(await principalOf(req), b.fiscalYear); });
+  app.get('/api/transmittals/:id', async (req) => { const t = await svc.getTransmittal(await principalOf(req), (req.params as any).id); return { id: t.id, status: t.status, count: t.review_count, hash: t.file_hash, file: t.file_text }; });
+  app.post('/api/transmittals/:id/approve', async (req) => { await svc.approveTransmittal(await principalOf(req), (req.params as any).id); return { ok: true }; });
+
+  // ---------- analytics, coaching ----------
+  app.get('/api/analytics', async (req) => svc.analytics(await principalOf(req)));
+  app.get('/api/coaching', async (req) => {
+    const p = await principalOf(req);
+    if (!auth.policy.has(p, 'coaching:read:unit')) { await audit.append({ actorId: p.id, action: 'coaching.read', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
+    // Reviewer quality view: workload and rework rates only. Deliberately NOT error counts per reviewer (QC Policy Memo 16-02: metrics must not incentivize undercounting errors).
+    const rows = await q<any>(d.db, `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=4 THEN 1 ELSE 0 END) AS submitted,
+      (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.decision='returned') AS returned
+      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_reviewer' LEFT JOIN cases c ON c.reviewer_id=u.id GROUP BY u.id, u.display_name`);
+    return rows.map((r) => ({ id: r.id, name: r.display_name, cases: Number(r.cases), submitted: Number(r.submitted), returned: Number(r.returned) }));
+  });
+
+  // ---------- corrective actions (post-transmission roles) ----------
+  app.get('/api/corrective-actions', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'ca:read')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const scoped = auth.policy.has(p, 'ca:write') ? '' : ' AND office=$2';
+    return q(d.db, `SELECT * FROM corrective_actions WHERE tenant_id=$1${scoped} ORDER BY created_at DESC`, scoped ? [d.cfg.tenantId, p.office] : [d.cfg.tenantId]);
+  });
+  app.post('/api/corrective-actions', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'ca:write')) { await audit.append({ actorId: p.id, action: 'ca.create', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
+    const b = z.object({ title: z.string().min(3), office: z.string().optional(), element: z.string().optional(), owner: z.string().optional(), due: z.string().optional() }).parse(req.body);
+    const id = crypto.randomUUID();
+    await d.db.query('INSERT INTO corrective_actions (id, tenant_id, office, element, title, owner, due, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [id, d.cfg.tenantId, b.office ?? null, b.element ?? null, b.title, b.owner ?? null, b.due ?? null, p.id]);
+    await audit.append({ actorId: p.id, actorRoles: p.roles, action: 'ca.create', resourceType: 'corrective_action', resourceId: id, outcome: 'success' });
+    return { id };
+  });
+
+  // ---------- administration: accounts, roles, audit (no case access) ----------
+  app.get('/api/admin/users', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const rows = await q<any>(d.db, `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until,
+      (SELECT string_agg(role_id, ',') FROM user_roles WHERE user_id=u.id) AS roles,
+      EXISTS(SELECT 1 FROM totp_secrets t WHERE t.user_id=u.id AND t.confirmed_at IS NOT NULL) AS totp,
+      (SELECT COUNT(*) FROM webauthn_credentials w WHERE w.user_id=u.id) AS keys FROM users u WHERE u.tenant_id=$1 ORDER BY u.display_name`, [d.cfg.tenantId]);
+    return rows.map((r) => ({ ...r, roles: (r.roles ?? '').split(',').filter(Boolean), keys: Number(r.keys) }));
+  });
+  app.post('/api/admin/users', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) { await audit.append({ actorId: p.id, action: 'user.create', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
+    const b = z.object({ email: z.string().email(), name: z.string().min(1), password: z.string(), roles: z.array(z.string()).min(1), office: z.string().optional() }).parse(req.body);
+    return { id: await auth.createUser({ ...b, mustChange: true, actorId: p.id }) };
+  });
+  app.post('/api/admin/users/:id/roles', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const b = z.object({ roles: z.array(z.string()).min(1) }).parse(req.body); await auth.setRoles((req.params as any).id, b.roles, p.id); return { ok: true };
+  });
+  app.post('/api/admin/users/:id/disable', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const id = (req.params as any).id; if (id === p.id) throw new DomainError('self', 'You cannot disable your own account', 400);
+    await d.db.query("UPDATE users SET status='disabled' WHERE id=$1", [id]); await auth.revokeSessions(id);
+    await audit.append({ actorId: p.id, action: 'user.disable', resourceType: 'user', resourceId: id, outcome: 'success' }); return { ok: true };
+  });
+  app.post('/api/admin/users/:id/api-key', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const u = await one<any>(d.db, 'SELECT kind FROM users WHERE id=$1', [(req.params as any).id]); if (u?.kind !== 'service') throw new DomainError('not_service', 'API keys are only for service accounts', 400);
+    return { key: await auth.createApiKey((req.params as any).id, 'adapter key', p.id) };
+  });
+  app.get('/api/admin/config', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'config:read')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const { auth: a, ...rest } = d.cfg; return { ...rest, auth: { ...a, oidc: { providers: a.oidc.providers.map((x: any) => ({ id: x.id, label: x.label })) }, saml: { providers: a.saml.providers.map((x: any) => ({ id: x.id, label: x.label })) } } };
+  });
+  app.get('/api/audit', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'audit:read')) throw new AuthError('forbidden', 'Not permitted', 403);
+    return { rows: await audit.recent(300) };
+  });
+  app.get('/api/audit/verify', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'audit:verify')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const r = await audit.verify(); await audit.append({ actorId: p.id, action: 'audit.verify', outcome: r.ok ? 'success' : 'failure', detail: r as any }); return r;
+  });
+
+  await app.register(fstatic, { root: fileURLToPath(new URL('../public/', import.meta.url)), wildcard: false });
+  app.setNotFoundHandler((req, reply) => { if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Not found' }); return reply.sendFile('index.html'); });
+  return { app, audit, auth, svc };
+}

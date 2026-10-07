@@ -1,0 +1,68 @@
+import { createHash } from 'node:crypto';
+import type { Db } from '../db/client.js';
+import { q, one } from '../db/client.js';
+
+export interface AuditEntry {
+  actorId?: string | null;
+  actorRoles?: string[];
+  action: string;
+  resourceType?: string;
+  resourceId?: string;
+  outcome: 'allow' | 'deny' | 'success' | 'failure';
+  detail?: Record<string, unknown>;
+}
+
+const GENESIS = '0'.repeat(64);
+
+function canonical(v: unknown): string {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+  const o = v as Record<string, unknown>;
+  return '{' + Object.keys(o).sort().map((k) => JSON.stringify(k) + ':' + canonical(o[k])).join(',') + '}';
+}
+
+export function hashRecord(prev: string, r: { tenant: string; ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string; detail: string }): string {
+  return createHash('sha256').update(prev + '|' + canonical(r)).digest('hex');
+}
+
+/** Append-only, hash-chained audit log. Each row commits to the previous row (SHA-256). A database trigger blocks UPDATE/DELETE. */
+export class Audit {
+  private chain: Promise<unknown> = Promise.resolve();
+  constructor(private db: Db, private tenantId: string) {}
+
+  append(e: AuditEntry): Promise<void> {
+    const run = async () => {
+      const last = await one<{ hash: string }>(this.db, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.tenantId]);
+      const prev = last?.hash ?? GENESIS;
+      const rec = {
+        tenant: this.tenantId, ts: new Date().toISOString(), actor: e.actorId ?? '', roles: (e.actorRoles ?? []).join(','),
+        action: e.action, rtype: e.resourceType ?? '', rid: e.resourceId ?? '', outcome: e.outcome, detail: canonical(e.detail ?? {}),
+      };
+      const hash = hashRecord(prev, rec);
+      await this.db.query(
+        'INSERT INTO audit_log (tenant_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+        [rec.tenant, rec.ts, rec.actor || null, rec.roles, rec.action, rec.rtype || null, rec.rid || null, rec.outcome, rec.detail, prev, hash],
+      );
+    };
+    const next = this.chain.then(run, run) as Promise<void>;
+    this.chain = next.catch(() => undefined);
+    return next;
+  }
+
+  async verify(): Promise<{ ok: boolean; checked: number; brokenAtSeq?: number; reason?: string }> {
+    const rows = await q<any>(this.db, 'SELECT * FROM audit_log WHERE tenant_id=$1 ORDER BY seq ASC', [this.tenantId]);
+    let prev = GENESIS;
+    for (const r of rows) {
+      if (r.prev_hash !== prev) return { ok: false, checked: rows.indexOf(r), brokenAtSeq: Number(r.seq), reason: 'prev_hash does not match previous row' };
+      const ts = r.ts instanceof Date ? r.ts.toISOString() : String(r.ts);
+      const h = hashRecord(prev, { tenant: r.tenant_id, ts, actor: r.actor_id ?? '', roles: r.actor_roles ?? '', action: r.action, rtype: r.resource_type ?? '', rid: r.resource_id ?? '', outcome: r.outcome, detail: r.detail });
+      if (h !== r.hash) return { ok: false, checked: rows.indexOf(r), brokenAtSeq: Number(r.seq), reason: 'row content does not match its hash' };
+      prev = r.hash;
+    }
+    return { ok: true, checked: rows.length };
+  }
+
+  async recent(limit = 200) {
+    return q(this.db, 'SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT $2', [this.tenantId, limit]);
+  }
+}

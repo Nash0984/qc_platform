@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 20% 97%;
+    --foreground: 200 25% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 200 25% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 200 25% 12%;
+    --primary: 188 62% 22%;
+    --primary-foreground: 40 30% 97%;
+    --secondary: 40 14% 92%;
+    --secondary-foreground: 200 25% 14%;
+    --muted: 40 14% 92%;
+    --muted-foreground: 200 10% 38%;
+    --accent: 188 30% 90%;
+    --accent-foreground: 188 62% 18%;
+    --destructive: 2 62% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 40 12% 84%;
+    --input: 40 12% 80%;
+    --ring: 188 62% 30%;
+    --radius: 0.375rem;
+    --ok: 150 45% 28%; --ok-soft: 150 35% 92%;
+    --warn: 32 85% 34%; --warn-soft: 40 90% 92%;
+    --bad: 2 62% 42%; --bad-soft: 2 70% 94%;
+    --info: 210 55% 36%; --info-soft: 210 50% 93%;
+    --rail: 200 30% 10%; --rail-fg: 40 15% 86%;
+  }
+  .dark {
+    --background: 200 22% 8%;
+    --foreground: 40 15% 92%;
+    --card: 200 20% 11%;
+    --card-foreground: 40 15% 92%;
+    --popover: 200 20% 11%;
+    --popover-foreground: 40 15% 92%;
+    --primary: 185 50% 56%;
+    --primary-foreground: 200 30% 8%;
+    --secondary: 200 14% 16%;
+    --secondary-foreground: 40 15% 92%;
+    --muted: 200 14% 16%;
+    --muted-foreground: 200 8% 66%;
+    --accent: 188 25% 18%;
+    --accent-foreground: 185 50% 80%;
+    --destructive: 2 65% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 200 12% 20%;
+    --input: 200 12% 24%;
+    --ring: 185 50% 56%;
+    --ok: 150 45% 62%; --ok-soft: 150 30% 15%;
+    --warn: 36 85% 62%; --warn-soft: 36 40% 15%;
+    --bad: 2 70% 68%; --bad-soft: 2 35% 17%;
+    --info: 210 70% 70%; --info-soft: 210 35% 17%;
+    --rail: 200 30% 6%; --rail-fg: 40 15% 82%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; font-family: "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; }
+  h1, h2, .serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: -0.01em; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+}

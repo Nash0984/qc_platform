@@ -1,0 +1,104 @@
+import * as client from 'openid-client';
+import { SAML } from '@node-saml/node-saml';
+import { randomUUID } from 'node:crypto';
+import type { Db } from '../db/client.js';
+import { one, q } from '../db/client.js';
+import type { TenantConfig } from '../config.js';
+import type { Audit } from '../audit/chain.js';
+import type { AuthService } from './service.js';
+import { AuthError } from './service.js';
+import { token } from './crypto.js';
+
+export interface OidcProvider { id: string; label: string; issuer: string; clientId: string; clientSecretEnv?: string; clientSecret?: string; scopes?: string; trustIdpMfa?: boolean; jitProvision?: boolean; allowInsecureHttp?: boolean; }
+export interface SamlProvider { id: string; label: string; entryPoint: string; issuer: string; idpCert: string; callbackUrl: string; groupAttribute?: string; trustIdpMfa?: boolean; jitProvision?: boolean; }
+
+/**
+ * Provider-agnostic federation. OIDC (authorization code + PKCE, state, nonce) and SAML 2.0 (SP-initiated, signed responses).
+ * An IdP identity must already map to an account (or the provider must allow just-in-time provisioning with group-to-role mapping).
+ * Unless the provider is trusted to assert MFA, the local second factor still applies.
+ */
+export class Federation {
+  private oidcCache = new Map<string, client.Configuration>();
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private auth: AuthService, private baseUrl: string) {}
+
+  list() {
+    return [
+      ...(this.cfg.auth.oidc.providers as OidcProvider[]).map((p) => ({ id: p.id, label: p.label, type: 'oidc' })),
+      ...(this.cfg.auth.saml.providers as SamlProvider[]).map((p) => ({ id: p.id, label: p.label, type: 'saml' })),
+    ];
+  }
+  private oidcProvider(id: string) { const p = (this.cfg.auth.oidc.providers as OidcProvider[]).find((x) => x.id === id); if (!p) throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404); return p; }
+  private async oidcConfig(p: OidcProvider) {
+    let c = this.oidcCache.get(p.id);
+    if (!c) {
+      const secret = p.clientSecret ?? (p.clientSecretEnv ? process.env[p.clientSecretEnv] : undefined);
+      c = await client.discovery(new URL(p.issuer), p.clientId, secret, undefined, p.allowInsecureHttp ? { execute: [client.allowInsecureRequests] } : undefined);
+      this.oidcCache.set(p.id, c);
+    }
+    return c;
+  }
+  private redirectUri(id: string, kind: 'oidc' | 'saml') { return `${this.baseUrl}/api/auth/${kind}/${id}/${kind === 'oidc' ? 'callback' : 'acs'}`; }
+
+  async oidcStart(id: string) {
+    const p = this.oidcProvider(id); const cfg = await this.oidcConfig(p);
+    const verifier = client.randomPKCECodeVerifier(); const challenge = await client.calculatePKCECodeChallenge(verifier);
+    const state = client.randomState(); const nonce = client.randomNonce();
+    await this.db.query("INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'oidc',$2,$3)", [state, JSON.stringify({ verifier, nonce, id }), new Date(Date.now() + 10 * 60_000)]);
+    const url = client.buildAuthorizationUrl(cfg, { redirect_uri: this.redirectUri(id, 'oidc'), scope: p.scopes ?? 'openid email profile groups', code_challenge: challenge, code_challenge_method: 'S256', state, nonce });
+    return url.href;
+  }
+
+  async oidcCallback(id: string, currentUrl: URL, ctx: { ip?: string; ua?: string }) {
+    const p = this.oidcProvider(id); const cfg = await this.oidcConfig(p);
+    const state = currentUrl.searchParams.get('state') ?? '';
+    const ch = await one<any>(this.db, "SELECT * FROM challenges WHERE id=$1 AND kind='oidc' AND expires_at > now()", [state]);
+    if (!ch) throw new AuthError('bad_state', 'Sign-in expired or was tampered with', 400);
+    await this.db.query('DELETE FROM challenges WHERE id=$1', [state]);
+    const v = JSON.parse(ch.value); if (v.id !== id) throw new AuthError('bad_state', 'Provider mismatch', 400);
+    const tokens = await client.authorizationCodeGrant(cfg, currentUrl, { pkceCodeVerifier: v.verifier, expectedState: state, expectedNonce: v.nonce });
+    const claims: any = tokens.claims()!;
+    return this.finish(p, { sub: String(claims.sub), email: claims.email_verified === false ? undefined : claims.email, name: claims.name, groups: claims[this.cfg.auth.idpRoleMapping.claim] as string[] | undefined, mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa') }, ctx);
+  }
+
+  private samlFor(id: string) {
+    const p = (this.cfg.auth.saml.providers as SamlProvider[]).find((x) => x.id === id);
+    if (!p) throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404);
+    return { p, saml: new SAML({ entryPoint: p.entryPoint, issuer: p.issuer, idpCert: p.idpCert, callbackUrl: p.callbackUrl || this.redirectUri(id, 'saml'), wantAssertionsSigned: true, wantAuthnResponseSigned: false, audience: p.issuer, signatureAlgorithm: 'sha256', digestAlgorithm: 'sha256' }) };
+  }
+  async samlStart(id: string) { const { saml } = this.samlFor(id); return saml.getAuthorizeUrlAsync(token(8), undefined, {}); }
+  async samlAcs(id: string, body: { SAMLResponse: string }, ctx: { ip?: string; ua?: string }) {
+    const { p, saml } = this.samlFor(id);
+    const { profile } = await saml.validatePostResponseAsync(body);
+    if (!profile) throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
+    const attrs: any = profile.attributes ?? {};
+    const groups = p.groupAttribute ? ([] as string[]).concat(attrs[p.groupAttribute] ?? []) : undefined;
+    return this.finish(p, { sub: String(profile.nameID), email: profile.email ?? attrs.email, name: attrs.displayName ?? profile.nameID, groups, mfa: false }, ctx);
+  }
+
+  private async finish(p: { id: string; trustIdpMfa?: boolean; jitProvision?: boolean } & Record<string, any>, id: { sub: string; email?: string; name?: string; groups?: string[]; mfa: boolean }, ctx: { ip?: string; ua?: string }) {
+    const issuer = (p as any).issuer ?? p.id;
+    let u = await one<any>(this.db, 'SELECT * FROM users WHERE tenant_id=$1 AND idp_issuer=$2 AND idp_subject=$3', [this.cfg.tenantId, issuer, id.sub]);
+    const mapped = new Set<string>();
+    for (const g of id.groups ?? []) for (const r of this.cfg.auth.idpRoleMapping.map[g] ?? []) mapped.add(r);
+    if (!u && id.email) {
+      const byMail = await one<any>(this.db, 'SELECT * FROM users WHERE tenant_id=$1 AND email=$2', [this.cfg.tenantId, id.email.toLowerCase()]);
+      if (byMail && byMail.kind === 'human' && !byMail.idp_subject) { await this.db.query('UPDATE users SET idp_issuer=$2, idp_subject=$3 WHERE id=$1', [byMail.id, issuer, id.sub]); u = { ...byMail, idp_issuer: issuer, idp_subject: id.sub }; }
+    }
+    if (!u) {
+      if (!p.jitProvision || !id.email || !mapped.size) { await this.audit.append({ action: 'auth.federated', outcome: 'deny', detail: { provider: p.id, why: 'no account and no provisioning rule' } }); throw new AuthError('no_account', 'Your account is not set up for this system. Contact your administrator.', 403); }
+      const uid = await this.auth.createUser({ email: id.email, name: id.name ?? id.email, roles: [...mapped], kind: 'human', password: token(24) + 'Aa1!' });
+      await this.db.query('UPDATE users SET idp_issuer=$2, idp_subject=$3, password_hash=NULL WHERE id=$1', [uid, issuer, id.sub]);
+      u = await one<any>(this.db, 'SELECT * FROM users WHERE id=$1', [uid]);
+    } else if (p.jitProvision && mapped.size) {
+      const cur = (await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [u.id])).map((r) => r.role_id).sort().join(',');
+      if (cur !== [...mapped].sort().join(',')) await this.auth.setRoles(u.id, [...mapped], 'idp');
+    }
+    if (u.status !== 'active') throw new AuthError('disabled', 'Account is disabled', 403);
+    const skipLocal = !!(p.trustIdpMfa && id.mfa);
+    const has = await this.auth.hasMfa(u.id);
+    const stage = skipLocal ? 'full' : has ? 'pending' : 'enroll';
+    const s = await this.auth.newSession(u.id, stage, ctx, skipLocal ? 2 : 1);
+    await this.audit.append({ actorId: u.id, action: 'auth.federated', outcome: 'success', detail: { provider: p.id, next: stage } });
+    return { ...s, stage };
+  }
+}
