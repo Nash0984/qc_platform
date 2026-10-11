@@ -53,6 +53,9 @@ const stableJson = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && ty
 
 const ymd = (v: unknown): string => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
+/** A case row plus the supervisor of its reviewer (null when unassigned), which decides who is in a supervisor's unit. */
+const CASE_WITH_SUPERVISOR = 'SELECT c.*, u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id';
+
 export class CaseService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, readonly qc: QcRules) { this.policy = new Policy(cfg); }
@@ -63,8 +66,8 @@ export class CaseService {
     await this.audit.append({ actorId: p?.id, actorRoles: p?.roles, action, resourceType: 'case', resourceId: rid, outcome: 'deny', detail: { reason, rule } });
     throw new DomainError('forbidden', reason, 403);
   }
-  private ref(row: any): CaseRef { return { id: row.id, reviewer_id: row.reviewer_id, office: row.office, stage: row.stage, cleared_by: row.cleared_by }; }
-  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM cases WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Case not found', 404); return r; }
+  private ref(row: any): CaseRef { return { id: row.id, reviewer_id: row.reviewer_id, office: row.office, stage: row.stage, cleared_by: row.cleared_by, reviewer_supervisor_id: row.reviewer_supervisor_id }; }
+  private async row(id: string) { const r = await one<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.tenant_id=$2`, [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Case not found', 404); return r; }
   private shape(r: any) {
     const data: CaseData = JSON.parse(r.data);
     return { ...r, due_date: ymd(r.due_date), assigned_date: r.assigned_date ? ymd(r.assigned_date) : null, data };
@@ -108,7 +111,7 @@ export class CaseService {
 
   // ---------- reading ----------
   async list(p: Principal) {
-    const rows = await q<any>(this.db, 'SELECT * FROM cases WHERE tenant_id=$1 ORDER BY due_date ASC', [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 ORDER BY c.due_date ASC`, [this.cfg.tenantId]);
     const out = [];
     for (const r of rows) if (this.policy.canReadCase(p, this.ref(r)).allow) out.push(this.summary(r));
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.list', outcome: 'success', detail: { count: out.length } });
@@ -161,9 +164,14 @@ export class CaseService {
     if (!this.policy.has(p, 'case:assign')) return this.deny(p, 'case.assign', id, 'only supervisors assign cases');
     const r = await this.row(id);
     if (r.stage >= 4) return this.deny(p, 'case.assign', id, 'case is past the review stage');
+    // Only a supervisor who can see the case (unassigned, or assigned to one of their own reviewers) may assign or reassign it.
+    const mayManage = this.policy.canReadCase(p, this.ref(r));
+    if (!mayManage.allow) return this.deny(p, 'case.assign', id, 'case belongs to another supervisor unit');
     const roles = await q<any>(this.db, 'SELECT ur.role_id FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE ur.user_id=$1 AND u.tenant_id=$2', [reviewerId, this.cfg.tenantId]);
     if (!roles.some((x) => x.role_id === 'qc_reviewer')) throw new DomainError('bad_assignee', 'Assignee is not a QC reviewer', 400);
-    const nm = await q<any>(this.db, 'SELECT display_name FROM users WHERE id=$1', [reviewerId]);
+    const nm = await q<any>(this.db, 'SELECT display_name, supervisor_id FROM users WHERE id=$1', [reviewerId]);
+    // A supervisor assigns cases to the reviewers who report to them.
+    if (nm[0]?.supervisor_id !== p.id) return this.deny(p, 'case.assign', id, 'reviewer does not report to this supervisor');
     const s = this.shape(r); this.hist(s.data, p, `Assigned to reviewer ${nm[0]?.display_name ?? 'a reviewer'}`);
     await this.save(id, s.data, { reviewer_id: reviewerId, assigned_date: new Date().toISOString().slice(0, 10) });
     await this.db.query("UPDATE hitl_tasks SET assignee_id=$2 WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [id, reviewerId]);
@@ -407,12 +415,14 @@ export class CaseService {
     const scope = this.policy.analyticsScope(p);
     if (scope === 'none') return this.deny(p, 'analytics.read', undefined, 'no analytics access');
     const post = this.policy.postTransmissionOnly(p);
-    const rows = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND case_type='Active' AND stage>=4", [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage>=4`, [this.cfg.tenantId]);
     const use = rows.filter((r) => {
       if (post && r.stage !== 6) return false; // QC results are not shared before transmission to FNS
       if (scope === 'office') return r.office === p.office;
       if (scope === 'self') return r.reviewer_id === p.id;
-      return true;
+      if (scope === 'unit') return r.reviewer_supervisor_id === p.id; // reviewers who report to this supervisor
+      if (scope === 'state') return true;
+      return false; // fail closed on any scope not handled above
     }).map((r) => this.shape(r));
     const blank = () => ({ n: 0, err: 0, dollars: 0, issued: 0 });
     const byOffice: Record<string, ReturnType<typeof blank>> = {};

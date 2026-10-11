@@ -11,7 +11,8 @@ export function loadDataKey(): Buffer {
     if (!/^[0-9a-f]{64}$/i.test(env)) throw new Error('QCP_DATA_KEY must be 64 hex characters');
     return Buffer.from(env, 'hex');
   }
-  if (process.env.NODE_ENV === 'production') throw new Error('QCP_DATA_KEY is required in production');
+  // Fail closed: a generated key file is only for a developer machine that opted in, never an unset environment.
+  if (process.env.QCP_ALLOW_DEV_KEY !== '1') throw new Error('QCP_DATA_KEY is required (64 hex chars). For local development only, set QCP_ALLOW_DEV_KEY=1 to use a generated key under data/.');
   const dir = new URL('../../data/', import.meta.url);
   const f = new URL('.devkey', dir);
   if (!existsSync(f)) { mkdirSync(dir, { recursive: true }); writeFileSync(f, randomBytes(32).toString('hex'), { mode: 0o600 }); }

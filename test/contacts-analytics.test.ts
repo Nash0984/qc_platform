@@ -16,7 +16,7 @@ async function world() {
   const auth = new AuthService(db, cfg, audit, randomBytes(32)); const svc = new CaseService(db, cfg, audit, qc);
   const seeded = await seedDemo(db, cfg, auth, svc, 12);
   const P = async (email: string): Promise<Principal> => auth.principalOf(seeded.ids[email], 2, new Date());
-  return { cfg, db, svc, P };
+  return { cfg, db, svc, auth, P, seeded };
 }
 
 test('contact log: assigned reviewer logs contacts; bad type, empty outcome and other reviewers are refused', async () => {
@@ -87,4 +87,35 @@ test('audit log: a fork of the chain and TRUNCATE are refused by the database', 
   await assert.rejects(() => db.query("INSERT INTO audit_log (tenant_id, action, outcome, prev_hash, hash) VALUES ($1,'fork','success',$2,'x')", [cfg.tenantId, rows[1].prev_hash]), (e: any) => e.code === '23505');
   await assert.rejects(() => db.query('TRUNCATE audit_log'), /append-only/);
   assert.equal((await audit.verify()).ok, true);
+});
+
+test('supervisor unit: a supervisor sees, assigns and gets analytics for their own reviewers only; the director sees everything', async () => {
+  const w = await world(); const { svc, db, auth } = w;
+  const sup1 = await w.P('supervisor@demo.example'), dir = await w.P('director@demo.example');
+  const sup2Id = await auth.createUser({ email: 'sup2@demo.example', name: 'Second Supervisor', password: 'Demo-Passphrase-2026!', roles: ['qc_supervisor'] });
+  const rev3Id = await auth.createUser({ email: 'rev3@demo.example', name: 'Third Reviewer', password: 'Demo-Passphrase-2026!', roles: ['qc_reviewer'], supervisorId: sup2Id });
+  const sup2 = await auth.principalOf(sup2Id, 2, new Date());
+  const all = (await svc.list(dir)).length;
+  assert.equal(all, 12, 'the director reads every case');
+  assert.equal((await svc.list(sup1)).length, 12, 'sup1 supervises both seeded reviewers');
+  assert.equal((await svc.list(sup2)).length, 0, 'sup2 has no reviewers with cases and sees none');
+  const caseId = (await svc.list(sup1))[0].id;
+  await assert.rejects(() => svc.get(sup2, caseId), (e: any) => e.status === 403);
+  await assert.rejects(() => svc.assign(sup2, caseId, w.seeded.ids['reviewer1@demo.example']), (e: any) => e.status === 403, 'sup2 cannot assign to sup1 reviewer');
+  await assert.rejects(() => svc.assign(sup1, caseId, rev3Id), (e: any) => e.status === 403, 'sup1 cannot assign to sup2 reviewer');
+  await svc.assign(sup2, caseId, rev3Id).then(() => assert.fail('sup2 may not take a case that is already assigned to a sup1 reviewer'), () => {});
+  // Completed reviews: only the reviewer's own supervisor and the director see them in analytics.
+  const rows = await q<any>(db, 'SELECT id FROM cases ORDER BY review_no LIMIT 2');
+  for (const r of rows) await db.query('UPDATE cases SET stage=4, item8=2, error_amount=0 WHERE id=$1', [r.id]);
+  assert.equal((await svc.analytics(sup1)).cases, 2);
+  assert.equal((await svc.analytics(sup2)).cases, 0, 'sup2 supervises no reviewer with a completed review');
+  assert.equal((await svc.analytics(dir)).cases, 2);
+});
+
+test('a reviewer can only report to an active QC supervisor in the same tenant', async () => {
+  const w = await world(); const { auth } = w;
+  const rev = w.seeded.ids['reviewer1@demo.example'], sup = w.seeded.ids['supervisor@demo.example'];
+  await assert.rejects(() => auth.createUser({ email: 'a@x.gov', name: 'A', password: 'Demo-Passphrase-2026!', roles: ['qc_reviewer'], supervisorId: rev }), (e: any) => e.code === 'bad_supervisor');
+  await assert.rejects(() => auth.createUser({ email: 'b@x.gov', name: 'B', password: 'Demo-Passphrase-2026!', roles: ['qc_reviewer'], supervisorId: 'nobody' }), (e: any) => e.code === 'bad_supervisor');
+  await assert.rejects(() => auth.createUser({ email: 'c@x.gov', name: 'C', password: 'Demo-Passphrase-2026!', roles: ['county_staff'], supervisorId: sup }), (e: any) => e.code === 'bad_supervisor');
 });

@@ -19,8 +19,13 @@ export class AuthService {
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private key: Buffer) { this.policy = new Policy(cfg); }
 
   // ---------- accounts ----------
-  async createUser(a: { email: string; name: string; password?: string; roles: string[]; kind?: 'human' | 'service'; office?: string; mustChange?: boolean; actorId?: string }) {
+  async createUser(a: { email: string; name: string; password?: string; roles: string[]; kind?: 'human' | 'service'; office?: string; mustChange?: boolean; actorId?: string; supervisorId?: string }) {
     const kind = a.kind ?? 'human';
+    if (a.supervisorId) {
+      if (!a.roles.includes('qc_reviewer')) throw new AuthError('bad_supervisor', 'Only a QC reviewer reports to a supervisor', 400);
+      const sup = await one(this.db, "SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_supervisor' WHERE u.id=$1 AND u.tenant_id=$2 AND u.status='active'", [a.supervisorId, this.cfg.tenantId]);
+      if (!sup) throw new AuthError('bad_supervisor', 'Supervisor must be an active QC supervisor in this tenant', 400);
+    }
     const email = a.email.trim().toLowerCase();
     const conflict = this.policy.rolesAreCompatible(a.roles);
     if (conflict) throw new AuthError('role_conflict', conflict, 400);
@@ -33,8 +38,8 @@ export class AuthService {
       hash = await hashPassword(a.password, this.cfg.auth.password.scryptN);
     }
     const id = randomUUID();
-    await this.db.query('INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [id, this.cfg.tenantId, email, a.name, kind, hash, !!a.mustChange, a.office ?? null]);
+    await this.db.query('INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [id, this.cfg.tenantId, email, a.name, kind, hash, !!a.mustChange, a.office ?? null, a.supervisorId ?? null]);
     for (const r of a.roles) await this.db.query('INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)', [id, r, a.actorId ?? null]);
     await this.audit.append({ actorId: a.actorId ?? null, action: 'user.create', resourceType: 'user', resourceId: id, outcome: 'success', detail: { email, roles: a.roles, kind } });
     return id;

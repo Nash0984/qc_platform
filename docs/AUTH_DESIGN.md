@@ -6,7 +6,7 @@
 - **Sessions**: opaque random token, stored hashed, HttpOnly + SameSite=Strict (+Secure in production), idle 15 min, absolute 8 h, revoked on role change or disable. CSRF header required on every state-changing call.
 - **Federation**: OIDC authorization-code + PKCE with state and nonce (tested against a mock IdP); SAML wired through node-saml (untested). Just-in-time provisioning maps IdP groups to roles via config. Local MFA still applies unless the tenant marks the IdP as MFA-trusted.
 - **Service principals**: API keys (hashed), scoped to `intake:write`, no cookies, cannot decide.
-- **Secrets at rest**: TOTP secrets sealed with AES-GCM using `QCP_DATA_KEY` (dev key file generated if unset; set it in any real deployment).
+- **Secrets at rest**: TOTP secrets sealed with AES-GCM using `QCP_DATA_KEY` (required; a generated dev key is used only when QCP_ALLOW_DEV_KEY=1, which the dev and seed scripts set).
 - **Audit**: every login, failure, MFA event, decision, denial and read of a case is chained and verifiable. System admin cannot read cases or audit; auditor cannot change anything.
 
 Not done: account recovery by helpdesk workflow, device trust, risk-based auth, FedRAMP/StateRAMP controls, penetration test.

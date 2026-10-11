@@ -83,6 +83,7 @@
       "kind": "human",
       "casework": true,
       "permissions": [
+        "case:read:state",
         "case:read:unit",
         "analytics:read:state",
         "transmit:approve",
@@ -90,6 +91,7 @@
         "dispute:decide",
         "arbitration:request",
         "config:read",
+        "coaching:read:state",
         "coaching:read:unit",
         "hitl:queue:state",
         "param:propose"
