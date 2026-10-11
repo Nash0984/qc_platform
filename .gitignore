@@ -1,7 +1,7 @@
 node_modules
 web/node_modules
 # local database and its key: never committed
-data
+/data
 *.log
 .env
 .env.*

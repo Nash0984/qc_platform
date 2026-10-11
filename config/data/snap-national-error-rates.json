@@ -1,0 +1,58 @@
+{
+ "$comment": "National SNAP payment error rates. Checked rows are tier 1 (FNS documents read 2026-10-10). Years FY2020 and FY2021 have no rate: FNA states it cannot establish national or state rates for those years (https://www.fna.usda.gov/snap/qc/annual-reports, footnote 3b). JAWN's 9.35% and 9.30% for those years are not supported.",
+ "rows": [
+  {
+   "fiscalYear": "FY2022",
+   "paymentErrorRatePct": 11.54,
+   "overpaymentPct": 9.84,
+   "underpaymentPct": 1.7,
+   "toleranceDollars": null,
+   "tier": 1,
+   "citation": "FNS SNAP QC Annual Report FY2023, Table 2",
+   "note": "Tolerance for FY2022 not stated in the report; JAWN's $48 is unchecked."
+  },
+  {
+   "fiscalYear": "FY2023",
+   "paymentErrorRatePct": 11.68,
+   "overpaymentPct": 10.03,
+   "underpaymentPct": 1.64,
+   "toleranceDollars": 54,
+   "tier": 1,
+   "citation": "FNS SNAP QC Annual Report FY2023, Table 2 and tolerance sentence"
+  },
+  {
+   "fiscalYear": "FY2024",
+   "paymentErrorRatePct": 10.93,
+   "overpaymentPct": null,
+   "underpaymentPct": null,
+   "toleranceDollars": null,
+   "tier": 1,
+   "citation": "FNA press release FNS-0003.25",
+   "note": "Over/under split (9.26/1.67 in JAWN) not seen in the release. Tolerance $56 in JAWN, unchecked."
+  },
+  {
+   "fiscalYear": "FY2025",
+   "paymentErrorRatePct": 10.62,
+   "overpaymentPct": null,
+   "underpaymentPct": null,
+   "toleranceDollars": null,
+   "tier": 1,
+   "citation": "USDA press release 2026-06-24 (USDA 0082.26)",
+   "note": "About $10.1B improper payments. Split (9.28/1.33 in JAWN) and the $57 tolerance not seen in the release; $57 is already in config/rules/snap.json."
+  },
+  {
+   "fiscalYear": "FY2020",
+   "paymentErrorRatePct": null,
+   "tier": 1,
+   "citation": "FNA annual reports page, footnote 3b",
+   "note": "No national or state rate established (COVID-19 flexibilities)."
+  },
+  {
+   "fiscalYear": "FY2021",
+   "paymentErrorRatePct": null,
+   "tier": 1,
+   "citation": "FNA annual reports page, footnote 3b",
+   "note": "No national or state rate established (COVID-19 flexibilities)."
+  }
+ ]
+}

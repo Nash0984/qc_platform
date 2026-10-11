@@ -1,0 +1,575 @@
+{
+ "source": {
+  "document": "FNS-380-1 Quality Control Review Schedule (05-19), OMB 0584-0299",
+  "omb_expiration": "2026-09-30",
+  "retrieved": "2026-10-10",
+  "tier": 0,
+  "note": "Uploaded by user. OMB expiration date has passed as of retrieval; a renewal was noticed in Fed. Reg. 2026-05-18 (not yet seen approved)."
+ },
+ "universalNatureCodes": {
+  "97": "Change was not required to be reported by the household or acted upon by the State agency based on timeframes and reporting requirements",
+  "98": "Transcription or computation errors",
+  "99": "Use when 97, 98, or none of the listed nature codes under an element apply"
+ },
+ "elements": {
+  "111": {
+   "name": "Student Status",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "130": {
+   "name": "Citizenship and Non-Citizen Status",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included",
+    "124": "Variance resulting from use of automatic Federal information exchange system",
+    "200": "Eligible non-citizen excluded",
+    "201": "Ineligible non-citizen included"
+   }
+  },
+  "140": {
+   "name": "Residency",
+   "natureCodes": {
+    "99": "Other"
+   }
+  },
+  "150": {
+   "name": "Household Composition",
+   "natureCodes": {
+    "7": "Ineligible person(s) included",
+    "12": "Eligible person(s) with no income, resources, or deductible expenses excluded",
+    "13": "Eligible person(s) with income excluded",
+    "14": "Eligible person(s) with resources excluded",
+    "15": "Eligible person(s) with deductible expenses excluded",
+    "16": "Newborn infant improperly excluded"
+   }
+  },
+  "151": {
+   "name": "Recipient Disqualification",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "160": {
+   "name": "Employment & Training Programs",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "161": {
+   "name": "Time-limited Participation",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "162": {
+   "name": "Work Registration Requirements",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "163": {
+   "name": "Voluntary Quit/Reduced Work Effort",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "164": {
+   "name": "Workfare and Comparable Workfare",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "165": {
+   "name": "Employment Status/Job Availability",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "166": {
+   "name": "Acceptance of Employment",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "170": {
+   "name": "Social Security Number",
+   "natureCodes": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included"
+   }
+  },
+  "211": {
+   "name": "Bank Accounts or Cash on Hand",
+   "natureCodes": {
+    "24": "Resource should have been excluded",
+    "30": "Resource should have been included"
+   }
+  },
+  "212": {
+   "name": "Nonrecurring Lump-sum Payment (includes non-substantial lottery or gambling winnings)",
+   "natureCodes": {
+    "24": "Resource should have been excluded",
+    "30": "Resource should have been included"
+   }
+  },
+  "213": {
+   "name": "Other Liquid Assets",
+   "natureCodes": {
+    "24": "Resource should have been excluded",
+    "30": "Resource should have been included"
+   }
+  },
+  "214": {
+   "name": "Substantial Lottery or Gambling Winnings",
+   "natureCodes": {
+    "29": "Exceeds prescribed limit"
+   }
+  },
+  "221": {
+   "name": "Real Property",
+   "natureCodes": {
+    "24": "Resource should have been excluded",
+    "30": "Resource should have been included"
+   }
+  },
+  "222": {
+   "name": "Vehicles",
+   "natureCodes": {
+    "24": "Resource should have been excluded",
+    "30": "Resource should have been included"
+   }
+  },
+  "224": {
+   "name": "Other Non-Liquid Resources",
+   "natureCodes": {
+    "24": "Resource should have been excluded",
+    "30": "Resource should have been included"
+   }
+  },
+  "225": {
+   "name": "Combined Resources",
+   "natureCodes": {
+    "20": "Incorrect resource limit applied",
+    "29": "Exceeds prescribed limit"
+   }
+  },
+  "311": {
+   "name": "Wages and Salaries",
+   "natureCodes": {
+    "32": "Failed to consider or incorrectly considered income of an ineligible member",
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income (do not use for change in employment status)",
+    "36": "Rounding used/not used or incorrectly applied",
+    "37": "All income from source was known but not included",
+    "38": "More income was received from this source than budgeted",
+    "39": "Employment status changed from unemployed to employed",
+    "40": "Employment status changed from employed to unemployed",
+    "41": "Change only in amount of earnings",
+    "42": "Conversion to monthly amount not used or incorrectly applied",
+    "43": "Averaging not used or incorrectly applied",
+    "44": "Less income received from this source than budgeted",
+    "46": "Failed to consider/anticipate month with extra pay date",
+    "123": "Income incorrectly prorated"
+   }
+  },
+  "312": {
+   "name": "Self-Employment",
+   "natureCodes": {
+    "32": "Failed to consider or incorrectly considered income of an ineligible member",
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income (do not use for change in employment status)",
+    "36": "Rounding used/not used or incorrectly applied",
+    "38": "More income received from this source than budgeted",
+    "39": "Employment status changed from unemployed to employed",
+    "40": "Employment status changed from employed to unemployed",
+    "41": "Change only in amount of earnings",
+    "42": "Conversion to monthly amount not used or incorrectly applied",
+    "43": "Averaging not used or incorrectly applied",
+    "44": "Less income received from this source than budgeted",
+    "45": "Cost of doing business not used or incorrectly applied"
+   }
+  },
+  "314": {
+   "name": "Other Earned Income",
+   "natureCodes": {
+    "32": "Failed to consider or incorrectly considered income of an ineligible member",
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income (do not use for change in employment status)",
+    "36": "Rounding used/not used or incorrectly applied",
+    "38": "More income received from this source than budgeted",
+    "39": "Employment status changed from unemployed to employed",
+    "40": "Employment status changed from employed to unemployed",
+    "41": "Change only in amount of earnings",
+    "42": "Conversion to monthly amount not used or incorrectly applied",
+    "43": "Averaging not used or incorrectly applied",
+    "44": "Less income received from this source than budgeted",
+    "45": "Cost of doing business not used or incorrectly applied"
+   }
+  },
+  "321": {
+   "name": "Earned Income Deductions",
+   "natureCodes": {
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "56": "Incorrect deduction amount included-budgeted too much",
+    "57": "Incorrect deduction amount included-budgeted too little"
+   }
+  },
+  "323": {
+   "name": "Dependent Care Deduction",
+   "natureCodes": {
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "56": "Incorrect deduction amount included-budgeted too much",
+    "57": "Incorrect deduction amount included-budgeted too little"
+   }
+  },
+  "331": {
+   "name": "RSDI Benefits",
+   "natureCodes": {
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "332": {
+   "name": "Veterans Benefits",
+   "natureCodes": {
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "333": {
+   "name": "SSI and/or State SSI Supplement",
+   "natureCodes": {
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "334": {
+   "name": "Unemployment Compensation",
+   "natureCodes": {
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "335": {
+   "name": "Worker's Compensation",
+   "natureCodes": {
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "336": {
+   "name": "Other Government Benefits",
+   "natureCodes": {
+    "33": "Failed to consider the income of an eligible member",
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "342": {
+   "name": "Contributions",
+   "natureCodes": {
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "343": {
+   "name": "Deemed Income",
+   "natureCodes": {
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "344": {
+   "name": "TANF, PA, or GA",
+   "natureCodes": {
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "120": "Variance/errors resulting from noncompliance with this means-tested public",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "345": {
+   "name": "Educational Grants/Scholarships/Loans",
+   "natureCodes": {
+    "35": "Unknown source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "346": {
+   "name": "Other Unearned Income",
+   "natureCodes": {
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "58": "Income should have been excluded (no other coding option applies)",
+    "120": "Variance/errors resulting from noncompliance with this means-tested public",
+    "124": "Variance resulting from use of automatic Federal information exchange system"
+   }
+  },
+  "350": {
+   "name": "Child Support Payments Received from Absent Parent",
+   "natureCodes": {
+    "35": "Unreported source of income",
+    "37": "All income from source was known but not included",
+    "38": "More income received from this source than budgeted",
+    "44": "Less income received from this source than budgeted",
+    "111": "Child support payment(s) not considered or incorrectly applied for initial month(s) of",
+    "112": "Retained child support payment(s) not considered or incorrectly applied",
+    "124": "Variance resulting from use of automatic Federal information exchange system",
+    "127": "Pass through not considered or incorrectly applied"
+   }
+  },
+  "361": {
+   "name": "Standard Deduction",
+   "natureCodes": {
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "54": "Incorrect standard used (not as a result of a change in household size or move)",
+    "65": "Incorrect standard used resulting from a change in household size"
+   }
+  },
+  "362": {
+   "name": "Homeless Shelter Deduction",
+   "natureCodes": {
+    "51": "Actual expenses exceeded standard; household opted for use of actual",
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been"
+   }
+  },
+  "363": {
+   "name": "Shelter Deduction",
+   "natureCodes": {
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "56": "Incorrect deduction amount included-budgeted too much",
+    "57": "Incorrect deduction amount included-budgeted too little",
+    "64": "Incorrect amount used resulting from a change in residence"
+   }
+  },
+  "364": {
+   "name": "Standard Utility Allowance",
+   "natureCodes": {
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "54": "Incorrect standard used (Not as a result of a change in household size or move)",
+    "64": "Incorrect amount used resulting from a change in residence",
+    "123": "Incorrectly prorated"
+   }
+  },
+  "365": {
+   "name": "Medical Deductions",
+   "natureCodes": {
+    "51": "Actual expenses exceeded standard; household opted for us of actual",
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "56": "Incorrect deduction amount included-budgeted too much",
+    "57": "Incorrect deduction amount included-budgeted too little"
+   }
+  },
+  "366": {
+   "name": "Child Support Payment Deduction",
+   "natureCodes": {
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "56": "Incorrect deduction amount included-budgeted too much",
+    "57": "Incorrect deduction amount included-budgeted too little"
+   }
+  },
+  "371": {
+   "name": "Combined Gross Income",
+   "natureCodes": {
+    "28": "Incorrect income limit applied",
+    "29": "Exceeds prescribed limit"
+   }
+  },
+  "372": {
+   "name": "Combined Net Income",
+   "natureCodes": {
+    "28": "Incorrect income limit applied",
+    "29": "Exceeds prescribed limit"
+   }
+  },
+  "520": {
+   "name": "Arithmetic Computation",
+   "natureCodes": {
+    "75": "Benefit/allotment/eligibility incorrectly computed",
+    "79": "Incorrect use of allotment tables",
+    "80": "Improper proration of initial month's benefits"
+   }
+  },
+  "530": {
+   "name": "Transitional Benefits",
+   "natureCodes": {
+    "75": "Benefit/allotment/eligibility incorrectly computed",
+    "77": "Household not entitled to transitional benefits"
+   }
+  },
+  "540": {
+   "name": "Missing Reports",
+   "natureCodes": {
+    "310": "Household did not return report",
+    "311": "Household was never provided mandatory report form (no other nature code applies)",
+    "312": "Household returned incomplete report",
+    "313": "Household returned report, report is missing"
+   }
+  },
+  "542": {
+   "name": "Expired Certification Period",
+   "natureCodes": {
+    "314": "Household receiving benefits without proper recertification"
+   }
+  },
+  "560": {
+   "name": "Reporting Systems",
+   "natureCodes": {
+    "303": "Household improperly participating under Monthly Reporting",
+    "304": "Household improperly participating under Quarterly Reporting",
+    "305": "Household improperly participating under Simplified Reporting",
+    "306": "Household improperly participating under Change Reporting",
+    "309": "Household improperly participating under Transitional benefits"
+   }
+  },
+  "810": {
+   "name": "SNAP Simplification Project",
+   "natureCodes": {
+    "98": "Transcription or computation errors"
+   }
+  },
+  "820": {
+   "name": "Demonstration Projects",
+   "natureCodes": {
+    "98": "Transcription or computation errors"
+   }
+  }
+ },
+ "disposition": {
+  "1": "Complete",
+  "2": "Not subject to review",
+  "3": "Incomplete",
+  "4": "Case deselected"
+ },
+ "findings": {
+  "1": "Amount correct",
+  "2": "Overissuance",
+  "3": "Underissuance",
+  "4": "Ineligible for not meeting conditions of eligibility",
+  "5": "Ineligible for non-compliance with a required process for issuing or continuing benefits"
+ },
+ "caseClassification": {
+  "1": "Included in error rate calculation",
+  "2": "Excluded from error rate calculation",
+  "3": "Excluded as designated by FNS (e.g. demo project)"
+ },
+ "errorFinding": {
+  "2": "Overissuance",
+  "3": "Underissuance",
+  "4": "Ineligible"
+ },
+ "cause": {
+  "1": "Information not reported",
+  "2": "Incomplete or incorrect information provided",
+  "3": "Information withheld by client",
+  "4": "Incorrect information provided by client",
+  "7": "Information reported by a collateral contact inaccurate",
+  "8": "Acted on incorrect Federal computer match information that was not required to be verified (excluded from error determination)",
+  "10": "Policy incorrectly applied",
+  "12": "Reported information disregarded or not applied",
+  "14": "Agency failed to follow up on inconsistent or incomplete information",
+  "15": "Agency failed to follow up on impending changes",
+  "16": "Agency failed to verify required information",
+  "17": "Computer programming error",
+  "18": "Data entry and/or coding error",
+  "19": "Mass change",
+  "20": "Arithmetic computation",
+  "21": "Computer user error",
+  "22": "Agency budgeted an incorrect amount",
+  "23": "Agency failed to follow recertification procedure related to notices/forms",
+  "24": "Agency failed to follow recertification procedure related to interviews",
+  "25": "Agency failed to follow recertification procedure related to timeframes",
+  "26": "Item 13 was coded 97",
+  "99": "Other agency-caused variance"
+ },
+ "discovery": {
+  "1": "Case record, not automated match",
+  "2": "Case record, automated match",
+  "3": "Recipient interview",
+  "4": "Employer",
+  "5": "Financial institution, insurance company, other business",
+  "6": "Landlord",
+  "7": "Government agency/public records, not automated match",
+  "8": "Government agency/public records, automated match",
+  "9": "Other"
+ },
+ "verified": {
+  "1": "Case record, not automated match",
+  "2": "Case record, automated match",
+  "3": "Recipient",
+  "4": "Employer",
+  "5": "Financial institution, insurance company, other business",
+  "6": "Landlord",
+  "7": "Government agency/public records, not automated match",
+  "8": "Government agency/public records, automated match (may not apply to tax information)",
+  "9": "Other"
+ },
+ "occurrenceTimePeriod": {
+  "1": "Before most recent agency action",
+  "2": "At time of most recent agency action",
+  "3": "After most recent agency action",
+  "9": "Cannot be determined"
+ }
+}

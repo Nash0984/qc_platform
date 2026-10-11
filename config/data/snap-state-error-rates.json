@@ -1,0 +1,752 @@
+{
+"$comment": "Checked: FNS SNAP QC Annual Report FY2023, Table 2 (Official Dollar Error Rates, FY2022 vs FY2023). Read 2026-10-10. Tier 1: read through a fetch tool, not the original PDF layout.",
+"source": {
+"citation": "FNS SNAP Quality Control Annual Report FY2023, Table 2",
+"url": "https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-qc-annualreportfy23.pdf",
+"tier": 1
+},
+"rows": [
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "AK",
+"overpaymentPct": 56.69,
+"underpaymentPct": 0.29,
+"paymentErrorRatePct": 56.97
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "AL",
+"overpaymentPct": 3.96,
+"underpaymentPct": 0.72,
+"paymentErrorRatePct": 4.68
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "AR",
+"overpaymentPct": 10.21,
+"underpaymentPct": 1.1,
+"paymentErrorRatePct": 11.31
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "AZ",
+"overpaymentPct": 9.62,
+"underpaymentPct": 1.77,
+"paymentErrorRatePct": 11.39
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "CA",
+"overpaymentPct": 9.59,
+"underpaymentPct": 1.51,
+"paymentErrorRatePct": 11.1
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "CO",
+"overpaymentPct": 5.29,
+"underpaymentPct": 2.02,
+"paymentErrorRatePct": 7.31
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "CT",
+"overpaymentPct": 7.21,
+"underpaymentPct": 1.73,
+"paymentErrorRatePct": 8.93
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "DC",
+"overpaymentPct": 14.55,
+"underpaymentPct": 4.4,
+"paymentErrorRatePct": 18.95
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "DE",
+"overpaymentPct": 18.61,
+"underpaymentPct": 3.83,
+"paymentErrorRatePct": 22.43
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "FL",
+"overpaymentPct": 7.45,
+"underpaymentPct": 1.15,
+"paymentErrorRatePct": 8.59
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "GA",
+"overpaymentPct": 11.75,
+"underpaymentPct": 3.23,
+"paymentErrorRatePct": 14.98
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "GU",
+"overpaymentPct": 12.68,
+"underpaymentPct": 3.63,
+"paymentErrorRatePct": 16.31
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "HI",
+"overpaymentPct": 19.65,
+"underpaymentPct": 2.13,
+"paymentErrorRatePct": 21.78
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "IA",
+"overpaymentPct": 6.78,
+"underpaymentPct": 1.82,
+"paymentErrorRatePct": 8.6
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "ID",
+"overpaymentPct": 3.26,
+"underpaymentPct": 0.18,
+"paymentErrorRatePct": 3.44
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "IL",
+"overpaymentPct": 9.67,
+"underpaymentPct": 1.24,
+"paymentErrorRatePct": 10.91
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "IN",
+"overpaymentPct": 6.59,
+"underpaymentPct": 2.1,
+"paymentErrorRatePct": 8.69
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "KS",
+"overpaymentPct": 8.74,
+"underpaymentPct": 0.33,
+"paymentErrorRatePct": 9.07
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "KY",
+"overpaymentPct": 5.05,
+"underpaymentPct": 0.78,
+"paymentErrorRatePct": 5.83
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "LA",
+"overpaymentPct": 6.0,
+"underpaymentPct": 1.2,
+"paymentErrorRatePct": 7.19
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "MA",
+"overpaymentPct": 10.77,
+"underpaymentPct": 1.0,
+"paymentErrorRatePct": 11.77
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "MD",
+"overpaymentPct": 32.65,
+"underpaymentPct": 2.91,
+"paymentErrorRatePct": 35.56
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "ME",
+"overpaymentPct": 13.59,
+"underpaymentPct": 1.27,
+"paymentErrorRatePct": 14.86
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "MI",
+"overpaymentPct": 10.22,
+"underpaymentPct": 2.78,
+"paymentErrorRatePct": 13.0
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "MN",
+"overpaymentPct": 5.49,
+"underpaymentPct": 2.75,
+"paymentErrorRatePct": 8.24
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "MO",
+"overpaymentPct": 12.02,
+"underpaymentPct": 1.01,
+"paymentErrorRatePct": 13.03
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "MS",
+"overpaymentPct": 6.63,
+"underpaymentPct": 1.16,
+"paymentErrorRatePct": 7.79
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "MT",
+"overpaymentPct": 7.71,
+"underpaymentPct": 2.26,
+"paymentErrorRatePct": 9.97
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "NC",
+"overpaymentPct": 17.44,
+"underpaymentPct": 1.63,
+"paymentErrorRatePct": 19.07
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "ND",
+"overpaymentPct": 8.06,
+"underpaymentPct": 1.45,
+"paymentErrorRatePct": 9.51
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "NE",
+"overpaymentPct": 6.39,
+"underpaymentPct": 0.95,
+"paymentErrorRatePct": 7.34
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "NH",
+"overpaymentPct": 7.71,
+"underpaymentPct": 4.63,
+"paymentErrorRatePct": 12.34
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "NJ",
+"overpaymentPct": 4.92,
+"underpaymentPct": 1.32,
+"paymentErrorRatePct": 6.24
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "NM",
+"overpaymentPct": 11.39,
+"underpaymentPct": 1.04,
+"paymentErrorRatePct": 12.43
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "NV",
+"overpaymentPct": 6.1,
+"underpaymentPct": 1.12,
+"paymentErrorRatePct": 7.22
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "NY",
+"overpaymentPct": 10.35,
+"underpaymentPct": 2.54,
+"paymentErrorRatePct": 12.89
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "OH",
+"overpaymentPct": 6.14,
+"underpaymentPct": 0.96,
+"paymentErrorRatePct": 7.1
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "OK",
+"overpaymentPct": 7.67,
+"underpaymentPct": 1.22,
+"paymentErrorRatePct": 8.89
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "OR",
+"overpaymentPct": 21.76,
+"underpaymentPct": 1.23,
+"paymentErrorRatePct": 22.99
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "PA",
+"overpaymentPct": 12.54,
+"underpaymentPct": 1.91,
+"paymentErrorRatePct": 14.44
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "RI",
+"overpaymentPct": 12.18,
+"underpaymentPct": 2.41,
+"paymentErrorRatePct": 14.59
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "SC",
+"overpaymentPct": 7.49,
+"underpaymentPct": 1.7,
+"paymentErrorRatePct": 9.19
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "SD",
+"overpaymentPct": 2.68,
+"underpaymentPct": 0.39,
+"paymentErrorRatePct": 3.07
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "TN",
+"overpaymentPct": 19.04,
+"underpaymentPct": 0.75,
+"paymentErrorRatePct": 19.79
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "TX",
+"overpaymentPct": 5.26,
+"underpaymentPct": 2.6,
+"paymentErrorRatePct": 7.86
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "UT",
+"overpaymentPct": 5.58,
+"underpaymentPct": 1.03,
+"paymentErrorRatePct": 6.61
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "VA",
+"overpaymentPct": 7.66,
+"underpaymentPct": 1.68,
+"paymentErrorRatePct": 9.34
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "VI",
+"overpaymentPct": 5.95,
+"underpaymentPct": 1.28,
+"paymentErrorRatePct": 7.22
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "VT",
+"overpaymentPct": 4.1,
+"underpaymentPct": 0.47,
+"paymentErrorRatePct": 4.57
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "WA",
+"overpaymentPct": 8.65,
+"underpaymentPct": 0.68,
+"paymentErrorRatePct": 9.33
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "WI",
+"overpaymentPct": 3.81,
+"underpaymentPct": 0.58,
+"paymentErrorRatePct": 4.39
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "WV",
+"overpaymentPct": 7.56,
+"underpaymentPct": 1.79,
+"paymentErrorRatePct": 9.35
+},
+{
+"fiscalYear": "FY2022",
+"jurisdiction": "WY",
+"overpaymentPct": 3.44,
+"underpaymentPct": 0.86,
+"paymentErrorRatePct": 4.3
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "AK",
+"overpaymentPct": 59.59,
+"underpaymentPct": 0.78,
+"paymentErrorRatePct": 60.37
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "AL",
+"overpaymentPct": 5.44,
+"underpaymentPct": 1.64,
+"paymentErrorRatePct": 7.07
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "AR",
+"overpaymentPct": 8.76,
+"underpaymentPct": 0.81,
+"paymentErrorRatePct": 9.57
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "AZ",
+"overpaymentPct": 9.72,
+"underpaymentPct": 1.67,
+"paymentErrorRatePct": 11.39
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "CA",
+"overpaymentPct": 11.61,
+"underpaymentPct": 1.78,
+"paymentErrorRatePct": 13.4
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "CO",
+"overpaymentPct": 6.45,
+"underpaymentPct": 2.16,
+"paymentErrorRatePct": 8.61
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "CT",
+"overpaymentPct": 7.33,
+"underpaymentPct": 1.58,
+"paymentErrorRatePct": 8.91
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "DC",
+"overpaymentPct": 15.68,
+"underpaymentPct": 4.58,
+"paymentErrorRatePct": 20.26
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "DE",
+"overpaymentPct": 19.23,
+"underpaymentPct": 3.57,
+"paymentErrorRatePct": 22.8
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "FL",
+"overpaymentPct": 11.25,
+"underpaymentPct": 1.35,
+"paymentErrorRatePct": 12.6
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "GA",
+"overpaymentPct": 9.12,
+"underpaymentPct": 2.95,
+"paymentErrorRatePct": 12.07
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "GU",
+"overpaymentPct": 15.22,
+"underpaymentPct": 2.79,
+"paymentErrorRatePct": 18.01
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "HI",
+"overpaymentPct": 19.97,
+"underpaymentPct": 0.97,
+"paymentErrorRatePct": 20.94
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "IA",
+"overpaymentPct": 4.43,
+"underpaymentPct": 0.76,
+"paymentErrorRatePct": 5.19
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "ID",
+"overpaymentPct": 2.96,
+"underpaymentPct": 0.46,
+"paymentErrorRatePct": 3.42
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "IL",
+"overpaymentPct": 8.0,
+"underpaymentPct": 1.91,
+"paymentErrorRatePct": 9.91
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "IN",
+"overpaymentPct": 8.96,
+"underpaymentPct": 1.5,
+"paymentErrorRatePct": 10.46
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "KS",
+"overpaymentPct": 11.33,
+"underpaymentPct": 0.74,
+"paymentErrorRatePct": 12.07
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "KY",
+"overpaymentPct": 6.32,
+"underpaymentPct": 0.95,
+"paymentErrorRatePct": 7.27
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "LA",
+"overpaymentPct": 5.2,
+"underpaymentPct": 1.44,
+"paymentErrorRatePct": 6.65
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "MA",
+"overpaymentPct": 8.97,
+"underpaymentPct": 0.89,
+"paymentErrorRatePct": 9.86
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "MD",
+"overpaymentPct": 15.07,
+"underpaymentPct": 3.91,
+"paymentErrorRatePct": 18.98
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "ME",
+"overpaymentPct": 10.08,
+"underpaymentPct": 3.41,
+"paymentErrorRatePct": 13.48
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "MI",
+"overpaymentPct": 8.69,
+"underpaymentPct": 2.03,
+"paymentErrorRatePct": 10.72
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "MN",
+"overpaymentPct": 4.95,
+"underpaymentPct": 1.46,
+"paymentErrorRatePct": 6.4
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "MO",
+"overpaymentPct": 10.02,
+"underpaymentPct": 0.52,
+"paymentErrorRatePct": 10.54
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "MS",
+"overpaymentPct": 8.63,
+"underpaymentPct": 1.53,
+"paymentErrorRatePct": 10.15
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "MT",
+"overpaymentPct": 5.25,
+"underpaymentPct": 0.79,
+"paymentErrorRatePct": 6.04
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "NC",
+"overpaymentPct": 8.16,
+"underpaymentPct": 1.56,
+"paymentErrorRatePct": 9.72
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "ND",
+"overpaymentPct": 7.83,
+"underpaymentPct": 1.68,
+"paymentErrorRatePct": 9.51
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "NE",
+"overpaymentPct": 5.95,
+"underpaymentPct": 1.11,
+"paymentErrorRatePct": 7.06
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "NH",
+"overpaymentPct": 9.82,
+"underpaymentPct": 2.71,
+"paymentErrorRatePct": 12.53
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "NJ",
+"overpaymentPct": 33.48,
+"underpaymentPct": 2.22,
+"paymentErrorRatePct": 35.7
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "NM",
+"overpaymentPct": 13.45,
+"underpaymentPct": 0.95,
+"paymentErrorRatePct": 14.4
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "NV",
+"overpaymentPct": 5.6,
+"underpaymentPct": 1.11,
+"paymentErrorRatePct": 6.71
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "NY",
+"overpaymentPct": 11.22,
+"underpaymentPct": 1.46,
+"paymentErrorRatePct": 12.68
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "OH",
+"overpaymentPct": 5.42,
+"underpaymentPct": 1.6,
+"paymentErrorRatePct": 7.01
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "OK",
+"overpaymentPct": 9.61,
+"underpaymentPct": 1.03,
+"paymentErrorRatePct": 10.64
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "OR",
+"overpaymentPct": 15.27,
+"underpaymentPct": 1.49,
+"paymentErrorRatePct": 16.76
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "PA",
+"overpaymentPct": 15.03,
+"underpaymentPct": 1.58,
+"paymentErrorRatePct": 16.61
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "RI",
+"overpaymentPct": 9.75,
+"underpaymentPct": 2.65,
+"paymentErrorRatePct": 12.4
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "SC",
+"overpaymentPct": 20.94,
+"underpaymentPct": 1.63,
+"paymentErrorRatePct": 22.57
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "SD",
+"overpaymentPct": 2.87,
+"underpaymentPct": 0.4,
+"paymentErrorRatePct": 3.27
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "TN",
+"overpaymentPct": 11.54,
+"underpaymentPct": 1.02,
+"paymentErrorRatePct": 12.56
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "TX",
+"overpaymentPct": 4.54,
+"underpaymentPct": 2.15,
+"paymentErrorRatePct": 6.7
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "UT",
+"overpaymentPct": 4.32,
+"underpaymentPct": 0.77,
+"paymentErrorRatePct": 5.09
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "VA",
+"overpaymentPct": 8.15,
+"underpaymentPct": 1.71,
+"paymentErrorRatePct": 9.86
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "VI",
+"overpaymentPct": 8.54,
+"underpaymentPct": 1.75,
+"paymentErrorRatePct": 10.29
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "VT",
+"overpaymentPct": 2.82,
+"underpaymentPct": 0.64,
+"paymentErrorRatePct": 3.45
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "WA",
+"overpaymentPct": 5.67,
+"underpaymentPct": 1.07,
+"paymentErrorRatePct": 6.74
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "WI",
+"overpaymentPct": 4.74,
+"underpaymentPct": 0.41,
+"paymentErrorRatePct": 5.15
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "WV",
+"overpaymentPct": 9.83,
+"underpaymentPct": 1.15,
+"paymentErrorRatePct": 10.98
+},
+{
+"fiscalYear": "FY2023",
+"jurisdiction": "WY",
+"overpaymentPct": 4.33,
+"underpaymentPct": 0.86,
+"paymentErrorRatePct": 5.19
+}
+]
+}
