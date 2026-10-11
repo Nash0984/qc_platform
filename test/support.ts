@@ -1,0 +1,81 @@
+import { calc as calcC, variance as varianceC, asOfSampleMonth, type Inputs, type RuleContext, type CalcResult, type Variance } from '../src/domain/calc.js';
+import { seedRuleSet } from '../src/rules/load.js';
+import { evaluate } from '../src/rules/evaluate.js';
+import { RuleSet } from '../src/rules/ruleset.js';
+import { QcRules } from '../src/domain/qcRules.js';
+import { seedRules } from '../src/rules/store.js';
+import type { Db } from '../src/db/client.js';
+
+export type { Inputs };
+/** Tests are written in dollars, as the hand-worked cases were. These wrappers convert at the boundary only; the product itself uses whole cents. */
+const MONEY = ['earned', 'unearned', 'medical', 'depcare', 'child', 'rent', 'util'] as const;
+export const toCents = (i: Inputs): Inputs => { const o: any = { ...i }; for (const k of MONEY) o[k] = Math.round(i[k] * 100); return o; };
+export const toDollars = (c: number) => c / 100;
+
+export interface TestCtx extends RuleContext { thresh: number }
+/** Rules as of the sample month (default October 2026, FY2027). */
+export function testParams(sampleMonth = '2026-10'): TestCtx {
+  const rules = seedRuleSet(); const scope = { asOf: asOfSampleMonth(sampleMonth) };
+  return { rules, scope, thresh: toDollars(evaluate(rules, {}, scope, ['snap.param.tolerance']).values['snap.param.tolerance'] as number) };
+}
+export interface CalcD extends Omit<CalcResult, 'L'> { L: Record<number, number> }
+export function calc(i: Inputs, ctx: RuleContext): CalcD {
+  const r = calcC(toCents(i), ctx); const L: Record<number, number> = {};
+  for (const [k, v] of Object.entries(r.L)) L[Number(k)] = toDollars(v);
+  return { ...r, L, allot: toDollars(r.allot) };
+}
+export function variance(ew: Inputs, sq: Inputs, ctx: RuleContext): Omit<Variance, 'a' | 'b'> & { a: CalcD; b: CalcD } {
+  const v = varianceC(toCents(ew), toCents(sq), ctx);
+  const d = (r: CalcResult): CalcD => { const L: Record<number, number> = {}; for (const [k, x] of Object.entries(r.L)) L[Number(k)] = toDollars(x); return { ...r, L, allot: toDollars(r.allot) }; };
+  return { ...v, a: d(v.a), b: d(v.b), amt: toDollars(v.amt), diff: toDollars(v.diff) };
+}
+
+/** The same rules with a State-layer override of the tolerance threshold, read as that State. */
+export function withTolerance(base: TestCtx, dollars: number): TestCtx {
+  const cur = base.rules.resolve('snap.param.tolerance', base.scope).rule;
+  const rules = new RuleSet(base.rules.all());
+  rules.add({ ...cur, layer: 'state', jurisdiction: 'MD', value: Math.round(dollars * 100), effective: { from: '2000-01-01' } });
+  return { ...base, rules, scope: { ...base.scope, state: 'MD' }, thresh: dollars };
+}
+
+/** QC procedure rules straight from config/rules, for tests with no database. The sample month only picks the edition in force. */
+const FILE_QC = new QcRules(seedRuleSet());
+export const ARB = FILE_QC.arbitration('2025-01');
+export const HOLIDAYS = ARB.holidayRules;
+export const ANY_NAT = FILE_QC.anyElementNatures('2025-01');
+/** Illustrative tiers for the cost-share arithmetic. The real tiers are an unchecked draft rule and are not loaded. */
+export const TIERS = [{ minPer: 0, sharePct: 0 }, { minPer: 6, sharePct: 5 }, { minPer: 8, sharePct: 10 }, { minPer: 10, sharePct: 15 }];
+/** Seeds the rules into a test database and returns the provider the services read from. */
+export async function qcFor(db: Db): Promise<QcRules> { await seedRules(db); return QcRules.fromDb(db); }
+
+// ---- API harness: an in-memory app with demo data and a signed-in session per demo user ----
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { openDb } from '../src/db/client.js';
+import { loadTenantConfig } from '../src/config.js';
+import { buildApp } from '../src/app.js';
+import { DEMO_PASSWORD, seedDemo } from '../src/seed.js';
+import { currentCode } from '../src/auth/totp.js';
+
+export type Jar = { cookie?: string; csrf?: string };
+export async function apiEnv(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
+  const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024; mut?.(cfg);
+  const db = await openDb(); const built = await buildApp({ db, cfg, key: randomBytes(32), baseUrl: 'http://localhost:3999' });
+  await seedDemo(db, cfg, built.auth, built.svc, 4);
+  const call = async (jar: Jar, method: string, url: string, body?: unknown) => {
+    const r = await built.app.inject({ method: method as 'GET', url, payload: body as object, headers: { ...(jar.cookie ? { cookie: jar.cookie } : {}), ...(jar.csrf && method !== 'GET' ? { 'x-csrf-token': jar.csrf } : {}) } });
+    const sc = r.headers['set-cookie']; if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
+    let json: any = null; try { json = r.json(); } catch { /* not json */ }
+    return { status: r.statusCode, json };
+  };
+  const signin = async (email: string): Promise<Jar> => {
+    const jar: Jar = {};
+    const l = await call(jar, 'POST', '/api/auth/login', { email, password: DEMO_PASSWORD }); assert.equal(l.status, 200); jar.csrf = l.json.csrf;
+    if (l.json.stage === 'enroll') {
+      const s = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
+      assert.equal((await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', { code: currentCode(s.json.secret) })).status, 200);
+    }
+    return jar;
+  };
+  return { ...built, db, cfg, call, signin };
+}

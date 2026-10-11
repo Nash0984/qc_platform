@@ -38,7 +38,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
 
   if (stage === "signin") return (
     <Frame>
-      <h1 className="text-3xl font-semibold">{S.pub?.brand?.product}</h1>
+      <h1 className="text-3xl font-semibold">{S.pub?.brand?.product || "QC Platform"}</h1>
       <p className="mt-1 mb-6 text-sm text-muted-foreground">Sign in to continue.</p>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); wrap(async () => { const r = await api("POST", "/api/auth/login", { email: em.trim(), password: pw }); S.csrf = r.csrf; go(r.stage); }); }}>
         <div className="space-y-1.5"><Label htmlFor="em">Email</Label><Input id="em" value={em} onChange={(e) => setEm(e.target.value)} autoComplete="username" inputMode="email" required autoFocus /></div>

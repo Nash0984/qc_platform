@@ -32,7 +32,7 @@ export function Users() {
         <Button className="mt-3" onClick={async () => { try { setErr(""); await api("POST", "/api/admin/users", { email: nu.email, name: nu.name, office: nu.office || undefined, roles: [nu.role], password: nu.password }); setNu({ email: "", name: "", office: "", role: "", password: "" }); u.reload(); toast.success("Account created"); } catch (e) { setErr((e as Error).message); } }}>Create</Button>
       </Panel>
       <Panel className="overflow-x-auto p-0">
-        <Table><TableHeader><TableRow>{["Name", "Email", "Roles", "Second factor", "Status", ""].map((x) => <TableHead key={x}>{x}</TableHead>)}</TableRow></TableHeader>
+        <Table><TableHeader><TableRow>{["Name", "Email", "Roles", "Second factor", "Status", ""].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{(u.data ?? []).map((x) => (
             <TableRow key={x.id}><TableCell>{x.display_name}</TableCell><TableCell className="text-xs">{x.email}</TableCell>
               <TableCell>{x.roles.map((r: string) => <Chip key={r} className="mr-1">{r}</Chip>)}</TableCell>
@@ -58,7 +58,7 @@ export function Audit() {
       <PageHead title="Audit log" sub="Append-only. Each entry commits to the one before it with SHA-256; the database refuses edits and deletes." />
       <Banner tone={v.data.ok ? "ok" : "bad"}>{v.data.ok ? `Chain verified: ${v.data.checked} entries, no break.` : `Chain broken at entry ${v.data.brokenAtSeq}: ${v.data.reason}`}</Banner>
       <Panel className="overflow-x-auto p-0">
-        <Table><TableHeader><TableRow>{["#", "Time", "Action", "Outcome", "Resource", "Detail"].map((x) => <TableHead key={x}>{x}</TableHead>)}</TableRow></TableHeader>
+        <Table><TableHeader><TableRow>{["#", "Time", "Action", "Outcome", "Resource", "Detail"].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{a.data.rows.map((r: any) => (
             <TableRow key={r.seq}><TableCell className="mono">{r.seq}</TableCell><TableCell className="mono text-xs">{String(r.ts).slice(0, 19).replace("T", " ")}</TableCell><TableCell>{r.action}</TableCell>
               <TableCell><Chip tone={r.outcome === "deny" || r.outcome === "failure" ? "bad" : "ok"}>{r.outcome}</Chip></TableCell><TableCell className="text-xs">{r.resource_type || ""}</TableCell>
@@ -86,7 +86,7 @@ export function How() {
             <div className="flex flex-wrap gap-1">{r.permissions.map((p: string) => <Chip key={p} className="mono">{p}</Chip>)}</div>
           </Panel>))}
       </div>
-      <Panel title="Parameters (benefit tables and threshold)"><ul className="space-y-1 text-sm">{Object.entries<any>(h.params).map(([k, p]) => <li key={k}><span className="mono">{k}</span> <Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "verified" : "not verified"}</Chip> <span className="text-xs text-muted-foreground">{p.source}</span></li>)}</ul></Panel>
+      <Panel title="Parameters (benefit tables and threshold)"><ul className="space-y-1 text-sm">{Object.entries<any>(h.params).map(([k, p]) => <li key={k}><span className="mono break-all">{k}</span> <Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "verified" : "not verified"}</Chip> <span className="text-xs text-muted-foreground">{p.source}</span></li>)}</ul></Panel>
     </>
   );
 }

@@ -17,7 +17,7 @@ export async function loadNotes(): Promise<Note[]> {
   const tasks: any[] = await api("GET", "/api/hitl").catch(() => []);
   for (const c of cases.filter(isOpen)) {
     const d = daysLeft(c.due);
-    if (d < 0) out.push({ id: `late:${c.id}`, kind: "alert", title: "Past the 115-day limit", body: `${c.head} (${c.reviewNo}) is ${Math.abs(d)} days over, at stage ${c.stageName}.`, when: c.due, to: `/case/${c.id}` });
+    if (d < 0) out.push({ id: `late:${c.id}`, kind: "alert", title: `Past the ${S.ref.dispositionDays}-day limit`, body: `${c.head} (${c.reviewNo}) is ${Math.abs(d)} days over, at stage ${c.stageName}.`, when: c.due, to: `/case/${c.id}` });
     else if (d <= 14) out.push({ id: `soon:${c.id}`, kind: "alert", title: "Due within 14 days", body: `${c.head} (${c.reviewNo}) is due ${fmtD(c.due)}, at stage ${c.stageName}.`, when: c.due, to: `/case/${c.id}` });
     if (c.stage === 4 && has("case:clear")) out.push({ id: `rev:${c.id}`, kind: "approval", title: "Waiting for second-party review", body: `${c.head} (${c.reviewNo}) was submitted for your review.`, when: c.due, to: `/case/${c.id}` });
   }

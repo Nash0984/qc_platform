@@ -3,7 +3,7 @@ import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
 import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
-import { Policy, type Principal } from '../policy/engine.js';
+import { Policy, type Principal } from '../policy/permissions.js';
 import { checkPasswordPolicy, hashPassword, open, seal, sha256, token, verifyPassword } from './crypto.js';
 import { checkTotp, newRecoveryCodes, newTotp, qrDataUrl } from './totp.js';
 
@@ -49,6 +49,7 @@ export class AuthService {
   async setRoles(userId: string, roles: string[], actorId: string) {
     const conflict = this.policy.rolesAreCompatible(roles);
     if (conflict) { await this.audit.append({ actorId, action: 'user.roles', resourceType: 'user', resourceId: userId, outcome: 'deny', detail: { reason: conflict } }); throw new AuthError('role_conflict', conflict, 400); }
+    if (!(await one(this.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND tenant_id=$2', [userId, this.cfg.tenantId]))) throw new AuthError('not_found', 'User not found', 404);
     await this.db.query('DELETE FROM user_roles WHERE user_id=$1', [userId]);
     for (const r of roles) await this.db.query('INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)', [userId, r, actorId]);
     await this.revokeSessions(userId); // role change forces re-authentication

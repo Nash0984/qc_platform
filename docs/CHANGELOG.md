@@ -1,0 +1,49 @@
+
+## 2026-10-07
+- calc.ts: no change to the homeless treatment. An earlier edit that moved the standard into the 50% shelter test was wrong and was reverted after checking 7 CFR 273.9(d)(6)(i) (the standard is subtracted from net income; excess shelter cannot also apply). Not modelled: the household's option to use actual costs (Handbook 310 s.1157.1).
+- Verified: error tolerance FY2026 $58, counted only when strictly greater (FNS ETT page); 7 CFR 273.10(e)(2)(ii)(A) rounding options give identical allotments; minimum benefit $25 per the FY2027 memo.
+- config: FY2027 SNAP parameters (USDA FNS COLA memo, effective 2026-10-01) loaded and marked verified. The error tolerance is still unverified.
+- test/calc.test.ts: 16 hand-computed golden and boundary cases. Suite: 31 of 31 pass; typecheck clean.
+- Shell banner no longer says the benefit tables are placeholders.
+- Rule engine (from the test-engineer run, each checked against Handbook 310 text): Item 8 is now recorded as code 1-4 even when the difference is at or below the error threshold (s.621.3, s.1231); nature codes 97, 98, 99 are valid with any element (Appendix C); with more than one variance, findings need not equal Item 8 (Appendix C item 15); code-table lookups use Object.hasOwn so inherited property names cannot pass or crash validation.
+- New tests: calc.edge, variance, findings, risk, policy (see test/README.rule-engine.md). Open: element 110 (Age) codability is a to-do; risk screen adds a medical driver for non-elderly households.
+
+## 2026-10-09 merge of prototypes into qc-platform
+- Analytics: error rate is now dollar based (error dollars / issued dollars), Active reviews only, completed (stage 4+) only; below-tolerance variances no longer counted as errors (regression from the Item 8 change); month series, over/under split, cause totals by agency/client.
+- Added: contact log and draft letters (case field work tab), case record preview tab (layout unverified), state cost share calculator (H.R.1 s.10105 tiers, tested at 5.99/6/7.99/8/9.99/10).
+- Tenant filters added: transmittal read, coaching list, user disable, user roles, API key creation, reviewer assignment.
+- tenant-core copied to db/tenant-core (not wired in: app still uses PGlite and application-level tenant filters; the Neon deployment layer is a later step).
+- Not ported on purpose: the prototype liability simulator formula (flat penalty per point above 6%, wrong), prototype risk engine (JAWN-style hand weights), embedded launch simulator (demo prop), Hub (research/project notes, not product features).
+- Prototype dispute panel is a static mockup (hard-coded date and element); real dispute workflow still not built. Needs the Handbook Ch.14 start event for the 20-day clock.
+
+## 2026-10-09 deadline calculator and disputes and arbitration
+- Added `src/domain/deadlines.ts` (deadline calculator): 115-day disposition date, days late, federal holidays, next work day, and the 20-day arbitration window from Handbook 310 ch.14 (s.1410, 1420, 1423, 1433). 11 tests.
+- Added `src/domain/disputes.ts` and the `disputes` table: open from the regional findings letter, revised letters restart the 20 days, document packet checklist (s.1421), arbitration request (director, step-up, reason, postmark or e-mail basis, regional office copied), recorded decision (final), close. Gate HG-6. 9 tests.
+- Added web page "Disputes and arbitration" and nav item (needs dispute:respond or dispute:decide).
+- Renamed `src/policy/engine.ts` to `src/policy/permissions.ts`.
+- Added `stateHolidays` to the workflow config.
+- Unverified interpretations, to confirm with the program: (1) the weekend/holiday extension is applied after the late-disposition reduction; (2) the reduction also applies to a revised letter's new 20 days; (3) the Handbook's own Aug 3 example for an April sample month disagrees with the 115-day arithmetic (Aug 23) and was not used; (4) edition read is Oct 2021 Change 1, not Oct 2025 + PM26-04/06.
+- Verification: tsc clean, web build clean, 273 tests (272 pass, 1 todo, 0 fail).
+
+## 2026-10-10 rule engine hardening and Rules workspace
+- Rule engine: unknown operators and wrong operand counts throw; and/or/not/if accept only booleans; percent rates limited to 4 decimals; cents, bool, count, days and months results are type-checked; lint checks real ISO dates, office/layer/jurisdiction agreement, Federal-only gates/permissions/transitions, and overlapping versions; quoted-source hashes are verified when rules are seeded and loaded.
+- API: GET /api/rules (list + health), GET /api/rules/:id (versions with lint and hash status), POST /api/rules/evaluate (what-if with trace). Routes live in src/routes/rules.ts.
+- UI: Rules and sources page rebuilt as a workspace (rule table with filters and health, version detail drawer, Try it evaluator, code lists). Proposing and approving rule changes is in the next entry.
+- Open: 58 rules have a quoted source but no hash; backfill for tier 0/1 pending.
+
+## 2026-10-10 rule proposals and approval (HG-7)
+- Rule changes are proposed, reviewed and applied instead of edited in place. Table `rule_changes` (migration 003), one open proposal per rule, service `src/domain/ruleChanges.ts`, routes `src/routes/ruleChanges.ts`.
+- Proposing needs `param:propose` (QC director, policy staff). Server computes the quote hash, requires source, checker and date for tier 0/1, requires a new check date when a checked rule's value changes, and rejects anything that fails lint or overlaps another version (422 with problem list). State/office-layer proposals need `brand.stateCode` (unset in the demo, so only Federal is proposable there).
+- Deciding is gate HG-7 (QC director, step-up). SOD-4: the decider cannot be the proposer. Rejection needs a note. Approval re-lints, refuses if the rule changed since the proposal (stale), applies in one statement, audits, and reloads the live rules.
+- UI: Rules page has a Changes tab, a Propose change form, and a review panel with a before/after table. Verified in Chromium: policy proposes, director approves, rule live. 8 new tests.
+- Known limits: audit is appended after the apply statement, not inside it; a new version of an open-ended rule needs the end-date change approved first; approving a revision of a past version changes results for cases already reviewed.
+- Hash backfill: 58 checked (tier 0/1) rules now carry `snippetHash` (script `scripts/backfill-snippet-hashes.ts`; a test fails if a checked rule ships without one). Tier 2/3 quotes are deliberately not hashed. Databases seeded earlier keep their old rows (seeding only fills missing rows), so existing deployments need the rules re-proposed or a one-off update.
+
+## 2026-10-11 accessibility pass (USWDS and Section 508 alignment)
+- Automated scan (axe-core, WCAG 2.0/2.1 A and AA plus best practice) of 17 screens at 1360 and 360 pixels wide, as five demo roles. First run found: a skip link pointing at a missing target; low-contrast sidebar labels; panel headings that skipped a level; scroll areas a keyboard could not reach; empty table headers; an empty sign-in heading; pages that scrolled sideways at 360 pixels (rules tabs, long rule ids on How it works); content outside landmarks. All fixed; the rerun reports none.
+- Touch targets: buttons, tabs, selects and text fields are at least 44 pixels tall on small or touch screens. The "In force today only" switch is 36x20, but its label is part of the target.
+- Not done, by choice: the USWDS "official government website" banner and identifier are not added, because this white-label product cannot claim .gov status; a state can add them in its own deployment. The site still uses its own components, not the USWDS component library.
+- Not covered by a scanner: screen-reader behavior, zoom to 200 percent, and a full keyboard walkthrough of every dialog. These still need a person.
+
+## 2026-10-11 USWDS tokens and fonts
+Web UI colors, radius and focus ring now use USWDS tokens (primary #005ea2, ink #1b1b1b, focus #2491ff). Fonts are Source Sans Pro (body), Merriweather (headings), Roboto Mono (code); body is 16px. Rebuilt and rescanned with axe on 17 screens at 2 widths: 0 violations, no reflow overflow. The only target under 44px is a switch control, which is exempt. Figma Foundations were updated to match; the Figma screens were not restyled (Starter plan call limit).

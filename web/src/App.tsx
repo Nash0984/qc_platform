@@ -3,14 +3,16 @@ import { S, loadMe, loadContext, has, hasAny } from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
 import { Auth } from "@/components/app/Auth";
 import { Shell, canCases } from "@/components/app/Shell";
+import { ErrorBoundary } from "@/components/app/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { Loading, ErrorBox } from "@/components/app/bits";
 import Home from "@/pages/Home";
 import Cases from "@/pages/Cases";
 import CasePage from "@/pages/CasePage";
 import Review from "@/pages/Review";
-import { Risk, Timeliness } from "@/pages/Prevent";
+import { Timeliness } from "@/pages/Prevent";
 import { Unit, Transmit, Insights, Actions } from "@/pages/Manage";
+import Disputes from "@/pages/Disputes";
 import Notifications from "@/pages/Notifications";
 import QcDashboard from "@/pages/QcDashboard";
 import Training from "@/pages/Training";
@@ -38,8 +40,9 @@ export default function App() {
 
   const seg = route.split("/").filter(Boolean);
   const P: Record<string, [ComponentType<any>, boolean]> = {
-    "": [Home, true], cases: [Cases, canCases()], review: [Review, has("case:clear")], risk: [Risk, canCases()], timeliness: [Timeliness, canCases()],
+    "": [Home, true], cases: [Cases, canCases()], review: [Review, has("case:clear")], timeliness: [Timeliness, canCases()],
     unit: [Unit, has("coaching:read:unit")], transmit: [Transmit, has("transmit:create")], insights: [Insights, hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit")],
+    disputes: [Disputes, hasAny("dispute:respond", "dispute:decide")],
     actions: [Actions, has("ca:read")], notifications: [Notifications, true], qc: [QcDashboard, canCases()], training: [Training, has("ca:read")], rules: [Rules, true], users: [Users, has("user:admin")], audit: [Audit, has("audit:read")], how: [How, true], account: [Account, true],
   };
   let view;
@@ -48,7 +51,7 @@ export default function App() {
   void S;
   return (
     <StepUpProvider>
-      <Shell route={seg[0] === "case" ? "/cases" : route} go={go}>{view}</Shell>
+      <Shell route={seg[0] === "case" ? "/cases" : route} go={go}><ErrorBoundary resetKey={route}>{view}</ErrorBoundary></Shell>
       <Toaster />
     </StepUpProvider>
   );

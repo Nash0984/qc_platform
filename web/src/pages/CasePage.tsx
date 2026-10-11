@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { S, api, has, money, fmtD } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
-import { Banner, Chip, DueChip, ErrorBox, Loading, Panel, RiskChip } from "@/components/app/bits";
+import { Banner, Chip, DueChip, ErrorBox, Loading, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +35,7 @@ function Waterfall({ V }: { V: any }) {
             {[0, 1].map((si) => { const [lo, hi] = pos[si][i]; const top = y(hi), h = Math.max(1.5, y(lo) - top); const x = si ? x2 : x1;
               return <g key={si}><rect x={x} y={top} width={bw} height={h} rx={2} fill={si === 0 ? "hsl(var(--secondary))" : st[3] === "t" ? "hsl(var(--primary))" : "hsl(var(--info))"} stroke={si === 0 ? "hsl(var(--muted-foreground))" : "none"} strokeDasharray="3 2" />
                 {si === 1 && <text x={x + bw / 2} y={top - 5} textAnchor="middle" fontSize={12} fill="hsl(var(--foreground))">{st[3] === "d" ? "−" : ""}{money(st[2])}</text>}</g>; })}
-            {Math.abs(d) >= 1 && <text x={gx + gw / 2} y={13} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="hsl(var(--bad))">{d > 0 ? "+" : "−"}{money(Math.abs(d))}</text>}
+            {Math.abs(d) >= 100 && <text x={gx + gw / 2} y={13} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="hsl(var(--bad))">{d > 0 ? "+" : "−"}{money(Math.abs(d))}</text>}
             <text x={gx + gw / 2} y={H - mB + 18} textAnchor="middle" fontSize={12.5} fill="hsl(var(--muted-foreground))">{l1}</text>
             {l2 && <text x={gx + gw / 2} y={H - mB + 31} textAnchor="middle" fontSize={12.5} fill="hsl(var(--muted-foreground))">{l2}</text>}
           </g>
@@ -45,14 +45,24 @@ function Waterfall({ V }: { V: any }) {
   );
 }
 
+function RecordPreview({ id }: { id: string }) {
+  const { data, error, loading } = useApi<any>(`/api/cases/${id}/record`);
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  return <Panel title="Case record preview" hint="Preview only. Nothing is transmitted from this view.">
+    <pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{JSON.stringify(data.record, null, 2)}</pre>
+    <p className="mt-2 text-xs text-muted-foreground">The FNS-380-1 record layout is not verified. Household characteristics, members and income sections are not filled in. Item 8, item 10 and items 12 to 19 follow the Handbook code tables.</p>
+  </Panel>;
+}
+
 export default function CasePage({ id, go }: { id: string; go: (t: string) => void }) {
   const { data: C, error, loading, reload } = useApi<any>(`/api/cases/${id}`);
   const stepUp = useStepUp();
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState(() => { try { return sessionStorage.getItem("tab:" + id) || "overview"; } catch { return "overview"; } });
   const [addF, setAddF] = useState(false); const [comment, setComment] = useState(""); const [am, setAm] = useState({ field: "", text: "", reason: "" });
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  if (loading && !C) return <Loading />; if (error && !C) return <ErrorBox e={error} />;
+  const [letter, setLetter] = useState<string | null>(null);
+  const [ct, setCt] = useState({ kind: "Phone call", outcome: "" });
+  if (loading && !C) return <Loading />; if (error && !C) return <ErrorBox e={error} />; if (!C) return <Loading />;
   const s = C.summary, stages: string[] = S.ref.stages, R = S.ref, V = C.variance;
   const editable = has("case:work:assigned") && s.reviewerId === S.me.user.id && s.stage < 4;
   const canClear = has("case:clear") && s.stage === 4;
@@ -64,7 +74,6 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
     try { await stepUp(() => api("POST", `/api/cases/${id}/clearance`, { decision, comment, amendments })); toast.success(decision === "cleared" ? "Cleared" : "Returned to reviewer"); go("/review"); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   const lbl = ["Begin review", "Complete field work", "Complete determination", "Submit for second-party review"][s.stage];
-  const sugOpen = C.hitl.filter((t: any) => t.gate_id === "HG-2" && t.status === "open"), sugDone = C.hitl.filter((t: any) => t.gate_id === "HG-2" && t.status === "decided");
   const wc = (t: string) => (t || "").trim().split(/\s+/).filter(Boolean).length;
 
   return (
@@ -73,9 +82,9 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         <div className="min-w-0"><Button variant="ghost" size="sm" className="-ml-3 mb-1" onClick={() => go("/cases")}>← All cases</Button>
           <h1 className="text-2xl font-semibold">{s.head}</h1>
           <p className="text-sm text-muted-foreground"><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</p></div>
-        <div className="flex flex-wrap items-center gap-2"><RiskChip band={C.data.risk.band} /><DueChip due={s.due} stage={s.stage} /><Chip tone="info">{S.ref.dispositionDays}-day due {fmtD(s.due)}</Chip></div>
+        <div className="flex flex-wrap items-center gap-2"><DueChip due={s.due} stage={s.stage} /><Chip tone="info">{S.ref.dispositionDays}-day due {fmtD(s.due)}</Chip></div>
       </div>
-      <ol className="mb-4 flex overflow-x-auto rounded-md border text-xs" aria-label="Review stages">
+      <ol tabIndex={0} className="mb-4 flex overflow-x-auto rounded-md border text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label="Review stages">
         {stages.map((n, i) => <li key={n} aria-current={i === s.stage ? "step" : undefined} className={cn("flex-1 whitespace-nowrap border-r px-3 py-2 last:border-r-0", i < s.stage && "bg-ok-soft text-ok", i === s.stage && "bg-primary font-semibold text-primary-foreground")}>{i + 1}. {n}</li>)}
       </ol>
       {!editable && s.stage < 4 && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "Read-only view."}</Banner>}
@@ -103,32 +112,28 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       )}
 
       <Tabs value={tab} onValueChange={(v) => { setTab(v); try { sessionStorage.setItem("tab:" + id, v); } catch { /* ignore */ } }}>
-        <TabsList className="mb-3 flex h-auto flex-wrap justify-start">{[["overview", "Overview"], ["field", "Field work"], ["comp", "Computation"], ["findings", "Findings"], ["narr", "Narrative"]].map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
+        <TabsList className="mb-3 flex h-auto flex-wrap justify-start">{[["overview", "Overview"], ["field", "Field work"], ["comp", "Computation"], ["findings", "Findings"], ["narr", "Narrative"], ["record", "Case record"]].map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
 
         <TabsContent value="overview" className="space-y-4">
-          {(sugOpen.length > 0 || sugDone.length > 0) && (
-            <Panel title="Model suggestions (a person decides)" hint="A hand-weighted prioritiser, not a trained model. It cannot set a finding. You accept or reject it and say why; either way the decision is recorded.">
-              {sugOpen.map((t: any) => (
-                <div key={t.id} className="mb-3 rounded-md border p-3">
-                  <div className="flex justify-between"><b>Risk score {t.payload.score} · {t.payload.band}</b><span className="text-xs text-muted-foreground">{t.payload.model}</span></div>
-                  <ul className="my-2 list-disc pl-5 text-sm">{t.payload.drivers.map((d: any, i: number) => <li key={i}>Element {d.element}: {d.text}</li>)}{!t.payload.drivers.length && <li>No drivers</li>}</ul>
-                  {editable ? <><Label htmlFor={`reason-${t.id}`}>Your reason (required)</Label><Input id={`reason-${t.id}`} value={reasons[t.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [t.id]: e.target.value })} />
-                    <div className="mt-2 flex gap-2">{[true, false].map((acc) => <Button key={String(acc)} size="sm" variant={acc ? "default" : "outline"} onClick={async () => { try { await api("POST", `/api/hitl/${t.id}/decide`, { accept: acc, reason: reasons[t.id] ?? "" }); await reload(); toast.success("Decision recorded"); } catch (e) { toast.error((e as Error).message); } }}>{acc ? "Accept: I will check these" : "Reject"}</Button>)}</div></>
-                    : <p className="text-xs text-muted-foreground">Waiting for the assigned reviewer.</p>}
-                </div>))}
-              {sugDone.map((t: any) => <div key={t.id} className="text-xs text-muted-foreground">{t.decision === "accepted" ? "✓ Accepted" : "✕ Rejected"} ({fmtD(t.decided_at)}): {t.reason}</div>)}
-            </Panel>)}
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {money(C.params.thresh)} · see Rules and sources for its status</div></> : "—"}</Panel>
+            <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {money(C.toleranceCents)} · see Rules and sources for its status</div></> : "—"}</Panel>
             <Panel title="Case face"><div className="text-sm text-muted-foreground">Program {C.data.face.program} · household of {C.data.face.hh} · {C.data.face.participation}</div></Panel>
           </div>
           <Panel title="History"><ul className="space-y-1">{C.data.history.slice().reverse().map((h: any, i: number) => <li key={i} className="text-xs text-muted-foreground"><span className="mono">{h.at.slice(0, 16).replace("T", " ")}</span> · {h.text}</li>)}</ul></Panel>
         </TabsContent>
 
         <TabsContent value="field" className="space-y-4">
-          <Panel title="Review tasks" hint="Handbook steps 211-214" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Task</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
+          <Panel title="Review tasks" hint="Handbook steps 211-214" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Task</TableHead><TableHead>Status</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader><TableBody>
             {C.data.tasks.map((t: any, i: number) => <TableRow key={i}><TableCell>{t.label}{!t.req && <span className="text-xs text-muted-foreground"> (optional)</span>}</TableCell><TableCell>{!editable ? t.st :
-              <Select value={t.st} onValueChange={(v) => patch({ tasks: C.data.tasks.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={t.label}><SelectValue /></SelectTrigger><SelectContent>{["Open", "Scheduled", "Done", "N/A"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell></TableRow>)}</TableBody></Table></Panel>
+              <Select value={t.st} onValueChange={(v) => patch({ tasks: C.data.tasks.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={t.label}><SelectValue /></SelectTrigger><SelectContent>{["Open", "Scheduled", "Done", "N/A"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell><TableCell>{editable && /interview|contact|rent|utilit|verify/i.test(t.label) && <Button size="sm" variant="outline" onClick={async () => { try { const r: any = await api("GET", `/api/cases/${id}/letters/${t.k}`); setLetter(r.body); } catch (e: any) { toast.error(e.message); } }}>Draft letter</Button>}</TableCell></TableRow>)}</TableBody></Table></Panel>
+          <Panel title="Contact log" hint="Calls, letters, interviews, collateral contacts, data matches">
+            {editable && <div className="mb-3 flex flex-wrap items-end gap-2"><div className="space-y-1.5"><Label htmlFor="ct-kind">Type</Label><Select value={ct.kind} onValueChange={(v) => setCt({ ...ct, kind: v })}><SelectTrigger id="ct-kind" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["Phone call", "Letter drafted", "Email", "Interview", "Collateral contact", "Data match"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></div>
+              <div className="min-w-60 flex-1 space-y-1.5"><Label htmlFor="ct-out">Who was contacted and what came of it</Label><Input id="ct-out" value={ct.outcome} onChange={(e) => setCt({ ...ct, outcome: e.target.value })} placeholder="Employer payroll confirmed 38 hours a week" /></div>
+              <Button onClick={async () => { try { await api("POST", `/api/cases/${id}/contacts`, ct); setCt({ ...ct, outcome: "" }); await reload(); } catch (e: any) { toast.error(e.message); } }}>Log contact</Button></div>}
+            {C.contacts?.length ? <Table><TableHeader><TableRow><TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>By</TableHead><TableHead>Outcome</TableHead></TableRow></TableHeader><TableBody>{C.contacts.map((c: any) => <TableRow key={c.id}><TableCell className="mono text-xs">{String(c.at).slice(0, 16).replace("T", " ")}</TableCell><TableCell>{c.kind}</TableCell><TableCell>{c.by}</TableCell><TableCell>{c.outcome}</TableCell></TableRow>)}</TableBody></Table> : <p className="text-sm text-muted-foreground">No contacts logged yet.</p>}
+            <p className="mt-2 text-xs text-muted-foreground">Letters are drafted here but not sent. No mail, email or text delivery exists.</p>
+          </Panel>
+          <Dialog open={letter !== null} onOpenChange={(o) => !o && setLetter(null)}><DialogContent><DialogHeader><DialogTitle>Draft letter</DialogTitle><DialogDescription>Placeholder wording. Client notice language, response deadlines and rights text must come from the state's approved QC letters. Not sent.</DialogDescription></DialogHeader><pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs">{letter}</pre><Button onClick={async () => { try { await api("POST", `/api/cases/${id}/contacts`, { kind: "Letter drafted", outcome: "Draft letter prepared; not sent" }); setLetter(null); await reload(); } catch (e: any) { toast.error(e.message); } }}>Record in contact log</Button></DialogContent></Dialog>
           <Panel title="Verification documents by element number" hint="QC PM 09-02 file order" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead>Document</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
             {C.data.docs.map((d: any, i: number) => <TableRow key={i}><TableCell className="mono">{d.elem}</TableCell><TableCell>{d.label}</TableCell><TableCell>{!editable ? d.st :
               <Select value={d.st} onValueChange={(v) => patch({ docs: C.data.docs.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={d.label}><SelectValue /></SelectTrigger><SelectContent>{["Filed", "Requested", "Missing"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell></TableRow>)}</TableBody></Table></Panel>
@@ -141,7 +146,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
                 {INPUTS.map(([k, l, t]) => { const ev = C.data.ew[k], sv = C.data.sq[k]; return (
                   <TableRow key={k} className={ev !== sv ? "bg-warn-soft" : ""}><TableCell>{l}</TableCell>
                     <TableCell className="mono text-right">{t === "n" ? (k === "hh" ? ev : money(ev)) : ev ? "Yes" : "No"}</TableCell>
-                    <TableCell className="text-right">{t === "n" ? (editable ? <Input key={`${k}:${sv}`} type="number" min={0} step={1} defaultValue={sv} aria-label={l} className="ml-auto w-28 text-right" onBlur={(e) => +e.target.value !== sv && patch({ sq: { ...C.data.sq, [k]: +e.target.value } })} /> : <span className="mono">{k === "hh" ? sv : money(sv)}</span>)
+                    <TableCell className="text-right">{t === "n" ? (editable ? <Input key={`${k}:${sv}`} type="number" min={0} step={1} defaultValue={k === "hh" ? sv : sv / 100} aria-label={l} className="ml-auto w-28 text-right" onBlur={(e) => { const n = k === "hh" ? +e.target.value : Math.round(+e.target.value * 100); if (n !== sv) patch({ sq: { ...C.data.sq, [k]: n } }); }} /> : <span className="mono">{k === "hh" ? sv : money(sv)}</span>)
                       : editable ? <Checkbox aria-label={l} checked={!!sv} onCheckedChange={(c) => patch({ sq: { ...C.data.sq, [k]: !!c } })} /> : sv ? "Yes" : "No"}</TableCell></TableRow>); })}</TableBody></Table>
               {editable ? <label className="mt-3 flex items-center gap-2 text-sm"><Checkbox checked={!!C.data.compReviewed} onCheckedChange={(c) => patch({ compReviewed: !!c })} /> I have reviewed this computation and accept it</label>
                 : <p className="mt-2 text-xs text-muted-foreground">Computation {C.data.compReviewed ? "accepted" : "not yet accepted"} by the reviewer.</p>}
@@ -153,7 +158,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
               {V.over && V.code !== 4 && <p className="mt-2 text-xs text-muted-foreground"><b>Comparison II</b> is required when the difference exceeds the threshold. Not built yet.</p>}
             </Panel>
             <details className="rounded-md border bg-card"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Computation sheet lines 1-34</summary><div className="overflow-x-auto px-4 pb-4"><Table><TableHeader><TableRow><TableHead>Line</TableHead><TableHead>Description</TableHead><TableHead className="text-right">EW</TableHead><TableHead className="text-right">QC</TableHead><TableHead className="text-right">Δ</TableHead></TableRow></TableHeader><TableBody>
-              {R.LINES.map(([n, l]: [number, string]) => { const x = V.a.L[n], y = V.b.L[n], d = y - x; return <TableRow key={n}><TableCell className="mono">{n}</TableCell><TableCell>{l}</TableCell><TableCell className="mono text-right">{money(x)}</TableCell><TableCell className="mono text-right">{money(y)}</TableCell><TableCell className="mono text-right text-xs">{d ? (d > 0 ? "+" : "") + money(d) : ""}</TableCell></TableRow>; })}</TableBody></Table></div></details>
+              {C.lines.map(([n, l]: [number, string]) => { const x = V.a.L[n], y = V.b.L[n], d = y - x; return <TableRow key={n}><TableCell className="mono">{n}</TableCell><TableCell>{l}</TableCell><TableCell className="mono text-right">{money(x)}</TableCell><TableCell className="mono text-right">{money(y)}</TableCell><TableCell className="mono text-right text-xs">{d ? (d > 0 ? "+" : "") + money(d) : ""}</TableCell></TableRow>; })}</TableBody></Table></div></details>
           </>}
         </TabsContent>
 
@@ -167,9 +172,11 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
           {addF && <FindingDialog C={C} onClose={() => setAddF(false)} onSave={(f) => { setAddF(false); patch({ findings: [...C.data.findings, f] }); }} />}
         </TabsContent>
 
+        <TabsContent value="record" className="space-y-4">{tab === "record" && <RecordPreview id={id} />}</TabsContent>
+
         <TabsContent value="narr" className="space-y-4">
           {([["narrE", "Case narrative"], ["narrF", "Worksheet narrative"]] as const).map(([k, t]) => (
-            <Panel key={k} title={t}><Textarea key={C.data[k]} defaultValue={C.data[k]} readOnly={!editable} className="min-h-40" onBlur={(e) => { if (editable && e.target.value !== C.data[k]) patch({ [k]: e.target.value }); }} /><p className="mt-1 text-xs text-muted-foreground">{wc(C.data[k])} words</p></Panel>))}
+            <Panel key={k} title={t}><Textarea aria-label={t} key={C.data[k]} defaultValue={C.data[k]} readOnly={!editable} className="min-h-40" onBlur={(e) => { if (editable && e.target.value !== C.data[k]) patch({ [k]: e.target.value }); }} /><p className="mt-1 text-xs text-muted-foreground">{wc(C.data[k])} words</p></Panel>))}
         </TabsContent>
       </Tabs>
     </>
@@ -178,7 +185,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
 
 function FindingDialog({ C, onClose, onSave }: { C: any; onClose: () => void; onSave: (f: any) => void }) {
   const R = S.ref, V = C.variance;
-  const [v, setV] = useState({ elem: 311, nature: 0, cause: 1, finding: V?.item8 ?? 2, amount: V?.over ? Math.round(V.amt) : 0, discovery: 4, verified: 4, occurrence: 2, note: "" });
+  const [v, setV] = useState({ elem: 311, nature: 0, cause: 1, finding: V?.item8 ?? 2, amount: V?.over ? V.amt : 0, discovery: 4, verified: 4, occurrence: 2, note: "" });
   const allowed: string[] = R.ELNAT[v.elem] ? R.ELNAT[v.elem].map(String) : Object.keys(R.NAT);
   const nat = allowed.includes(String(v.nature)) ? v.nature : +allowed[0];
   const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => (
@@ -192,7 +199,7 @@ function FindingDialog({ C, onClose, onSave }: { C: any; onClose: () => void; on
         {pick("nature", "Nature (item 13)", allowed.map((k) => [k, R.NAT[k]] as [string, string]))}
         {pick("cause", "Cause (item 14)", obj(R.CAUSE))}
         {pick("finding", "Finding (item 15)", [2, 3, 4].map((k) => [String(k), R.FIND[k]] as [string, string]))}
-        <div className="space-y-1.5"><Label htmlFor="f-amount">Amount (item 16)</Label><Input id="f-amount" type="number" value={v.amount} onChange={(e) => setV({ ...v, amount: +e.target.value })} /></div>
+        <div className="space-y-1.5"><Label htmlFor="f-amount">Amount (item 16)</Label><Input id="f-amount" type="number" min={0} step={0.01} value={v.amount / 100} onChange={(e) => setV({ ...v, amount: Math.round(+e.target.value * 100) })} /></div>
         {pick("discovery", "Discovery (item 17)", obj(R.DISC))}
         {pick("verified", "Verified (item 18)", obj(R.DISC))}
         {pick("occurrence", "Occurrence (item 19)", obj(R.OCC))}

@@ -2,6 +2,8 @@ import { openDb, type Db } from './db/client.js';
 import { loadTenantConfig, type TenantConfig } from './config.js';
 import { Audit } from './audit/chain.js';
 import { AuthService } from './auth/service.js';
+import { seedRules } from './rules/store.js';
+import { QcRules } from './domain/qcRules.js';
 import { CaseService, type CaseData } from './domain/cases.js';
 import { loadDataKey } from './auth/crypto.js';
 import type { Inputs } from './domain/calc.js';
@@ -30,12 +32,12 @@ export function synthCase(i: number, seed = 7) {
   const earned = r() < 0.55 ? Math.round(700 + r() * 1500) : 0;
   const unearned = r() < 0.4 ? Math.round(300 + r() * 700) : 0;
   const rent = Math.round(450 + r() * 900), util = Math.round(80 + r() * 250);
-  const ew: Inputs = { hh, ed: r() < 0.2, cat: r() < 0.8, earned, unearned, medical: r() < 0.15 ? Math.round(60 + r() * 200) : 0, depcare: r() < 0.1 ? Math.round(100 + r() * 300) : 0, child: 0, rent, util, homeless: false };
+  const ew: Inputs = { hh, ed: r() < 0.2, cat: r() < 0.8, earned: earned * 100, unearned: unearned * 100, medical: (r() < 0.15 ? Math.round(60 + r() * 200) : 0) * 100, depcare: (r() < 0.1 ? Math.round(100 + r() * 300) : 0) * 100, child: 0, rent: rent * 100, util: util * 100, homeless: false };
   const sq = { ...ew };
   const roll = r();
-  if (roll < 0.3 && earned) sq.earned = Math.round(earned * (1.1 + r() * 0.5));
-  else if (roll < 0.4) sq.rent = Math.max(0, rent - Math.round(150 + r() * 250));
-  else if (roll < 0.5 && unearned) sq.unearned = unearned + Math.round(60 + r() * 120);
+  if (roll < 0.3 && earned) sq.earned = Math.round(earned * (1.1 + r() * 0.5)) * 100;
+  else if (roll < 0.4) sq.rent = Math.max(0, rent - Math.round(150 + r() * 250)) * 100;
+  else if (roll < 0.5 && unearned) sq.unearned = (unearned + Math.round(60 + r() * 120)) * 100;
   const month = ['2026-05', '2026-06', '2026-07', '2026-08'][i % 4];
   return { reviewNo: String(260000 + i + 1).padStart(6, '0'), caseNumber: `${10000000 + Math.floor(r() * 8999999)}`, sampleMonth: month, office: OFFICES[i % OFFICES.length], face: { head: `${NAMES[i % NAMES.length]} household`, hh, program: 'SNAP', participation: 'Participating' }, ew, sq };
 }
@@ -58,9 +60,10 @@ if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
   const dir = process.argv[2] ?? 'data/pgdata';
   const cfg = loadTenantConfig();
   const db = await openDb(dir);
+  await seedRules(db);
   const audit = new Audit(db, cfg.tenantId);
   const auth = new AuthService(db, cfg, audit, loadDataKey());
-  const svc = new CaseService(db, cfg, audit);
+  const svc = new CaseService(db, cfg, audit, await QcRules.fromDb(db, cfg.brand.stateCode));
   const r = await seedDemo(db, cfg, auth, svc);
   console.log(`Seeded ${DEMO_USERS.length} users and ${r.caseIds.length} synthetic cases into ${dir}. Demo password for every demo user: ${DEMO_PASSWORD}`);
   await db.close();

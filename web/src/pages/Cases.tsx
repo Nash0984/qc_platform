@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { S, api, has, isOpen, isDueSoon } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, RiskChip, Empty } from "@/components/app/bits";
+import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty } from "@/components/app/bits";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,11 +17,11 @@ function FilterSelect({ value, onChange, label, opts }: { value: string; onChang
 export default function Cases({ go }: { go: (t: string) => void }) {
   const { data, error, loading, reload } = useApi<any[]>("/api/cases");
   const [view, setView] = useState(() => { try { return localStorage.getItem("view") || "board"; } catch { return "board"; } });
-  const [f, setF] = useState({ stage: "all", office: "all", risk: "all" });
+  const [f, setF] = useState({ stage: "all", office: "all" });
   const [people, setPeople] = useState<Record<string, string>>({});
   const mineOnly = has("case:read:assigned") && !has("case:read:unit") && !has("case:read:all");
   useEffect(() => { if (has("case:assign")) api("GET", "/api/coaching").then((u: any[]) => setPeople(Object.fromEntries(u.map((x) => [x.id, x.name])))).catch(() => {}); }, []);
-  const list = useMemo(() => (data ?? []).filter((c) => (f.stage === "all" || String(c.stage) === f.stage) && (f.office === "all" || c.office === f.office) && (f.risk === "all" || c.riskBand === f.risk)), [data, f]);
+  const list = useMemo(() => (data ?? []).filter((c) => (f.stage === "all" || String(c.stage) === f.stage) && (f.office === "all" || c.office === f.office)), [data, f]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const all = data ?? []; const stages: string[] = S.ref.stages; const offices = [...new Set(all.map((c) => c.office))];
@@ -29,13 +29,12 @@ export default function Cases({ go }: { go: (t: string) => void }) {
   const setView2 = (v: string) => { if (!v) return; setView(v); try { localStorage.setItem("view", v); } catch { /* ignore */ } };
   return (
     <>
-      <PageHead title={mineOnly ? "My cases" : "All cases"} sub={mineOnly ? "Cases assigned to you. Each has a 115-day disposition clock from the end of the sample month." : "Every case in the QC unit, by stage and due date."}
+      <PageHead title={mineOnly ? "My cases" : "All cases"} sub={mineOnly ? `Cases assigned to you. Each has a ${S.ref.dispositionDays}-day disposition clock from the end of the sample month.` : "Every case in the QC unit, by stage and due date."}
         actions={<ToggleGroup type="single" value={view} onValueChange={setView2} variant="outline"><ToggleGroupItem value="board">Board</ToggleGroupItem><ToggleGroupItem value="list">List</ToggleGroupItem></ToggleGroup>} />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Open" value={open.length} /><Stat label="Due in 14 days" value={soon} tone={soon ? "warn" : undefined} /></div>
       <div className="mb-4 flex flex-wrap gap-2">
         <FilterSelect value={f.stage} onChange={(v) => setF({ ...f, stage: v })} label="All stages" opts={stages.map((s, i) => [String(i), s])} />
         <FilterSelect value={f.office} onChange={(v) => setF({ ...f, office: v })} label="All offices" opts={offices.map((o) => [o, o])} />
-        <FilterSelect value={f.risk} onChange={(v) => setF({ ...f, risk: v })} label="Any priority" opts={["high", "medium", "low"].map((o) => [o, o])} />
       </div>
       {view === "board" ? (
         <div className="grid gap-3 overflow-x-auto pb-2" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(190px, 1fr))` }}>
@@ -43,11 +42,11 @@ export default function Cases({ go }: { go: (t: string) => void }) {
             const col = list.filter((c) => c.stage === i);
             return (
               <div key={s} className="rounded-md bg-secondary/60 p-2">
-                <h3 className="mb-2 flex justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>{s}</span><span>{col.length}</span></h3>
+                <h2 className="mb-2 flex justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>{s}</span><span>{col.length}</span></h2>
                 <div className="space-y-2">
                   {col.map((c) => (
                     <button key={c.id} onClick={() => go(`/case/${c.id}`)} className="block w-full rounded-md border bg-card p-2.5 text-left shadow-sm hover:border-primary">
-                      <div className="flex items-start justify-between gap-2"><b className="text-sm">{c.head}</b><RiskChip band={c.riskBand} /></div>
+                      <div className="flex items-start justify-between gap-2"><b className="text-sm">{c.head}</b></div>
                       <div className="mono mt-1 text-xs text-muted-foreground">{c.reviewNo} · {c.office}</div>
                       <div className="mt-1.5"><DueChip due={c.due} stage={c.stage} /></div>
                     </button>
@@ -62,13 +61,13 @@ export default function Cases({ go }: { go: (t: string) => void }) {
         <Panel className="overflow-x-auto p-0">
           {list.length === 0 ? <Empty>No cases match.</Empty> : (
             <Table>
-              <TableHeader><TableRow><TableHead>Review</TableHead><TableHead>Household</TableHead><TableHead>Office</TableHead><TableHead>Stage</TableHead><TableHead>Due</TableHead><TableHead>Priority</TableHead>{has("case:assign") && <TableHead>Reviewer</TableHead>}</TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Review</TableHead><TableHead>Household</TableHead><TableHead>Office</TableHead><TableHead>Stage</TableHead><TableHead>Due</TableHead>{has("case:assign") && <TableHead>Reviewer</TableHead>}</TableRow></TableHeader>
               <TableBody>
                 {list.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="mono"><a className="underline" href={`#/case/${c.id}`}>{c.reviewNo}</a></TableCell>
                     <TableCell>{c.head}</TableCell><TableCell>{c.office}</TableCell><TableCell>{c.stageName}</TableCell>
-                    <TableCell><DueChip due={c.due} stage={c.stage} /></TableCell><TableCell><RiskChip band={c.riskBand} /></TableCell>
+                    <TableCell><DueChip due={c.due} stage={c.stage} /></TableCell>
                     {has("case:assign") && <TableCell>
                       <Select value={c.reviewerId ?? ""} onValueChange={async (v) => { try { await api("POST", `/api/cases/${c.id}/assign`, { reviewerId: v }); toast.success("Assigned"); reload(); } catch (e) { toast.error((e as Error).message); } }}>
                         <SelectTrigger className="w-40" aria-label="Reviewer"><SelectValue placeholder={people[c.reviewerId] ?? "Unassigned"} /></SelectTrigger>

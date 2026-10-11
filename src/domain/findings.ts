@@ -6,20 +6,24 @@ export interface Finding {
 }
 
 /** Checks findings against Handbook code tables and the computed variance (FNS-380-1 Section 2, items 12-19). */
-export function findingProblems(findings: Finding[], V: Variance | null): string[] {
+const has = (o: object, k: string) => Object.hasOwn(o, k);
+
+/** `anyElementNatures` (parameter, Handbook 310 Appendix C) lists nature codes valid with any element. */
+export function findingProblems(findings: Finding[], V: Variance | null, anyElementNatures: number[]): string[] {
   const out: string[] = [];
   findings.forEach((f, i) => {
     const n = `Finding ${i + 1}`;
-    if (!ELNAME[String(f.elem)]) out.push(`${n}: unknown element ${f.elem}`);
-    const allowed = ELNAT[String(f.elem)];
-    if (!NAT[String(f.nature)]) out.push(`${n}: unknown nature code ${f.nature}`);
-    else if (allowed && !allowed.includes(f.nature)) out.push(`${n}: nature ${f.nature} is not valid for element ${f.elem}`);
-    if (!CAUSE[String(f.cause)]) out.push(`${n}: unknown cause code ${f.cause}`);
+    if (!has(ELNAME, String(f.elem))) out.push(`${n}: unknown element ${f.elem}`);
+    const allowed = has(ELNAT, String(f.elem)) ? ELNAT[String(f.elem)] : undefined;
+    if (!has(NAT, String(f.nature))) out.push(`${n}: unknown nature code ${f.nature}`);
+    else if (allowed && !anyElementNatures.includes(f.nature) && !allowed.includes(f.nature)) out.push(`${n}: nature ${f.nature} is not valid for element ${f.elem}`);
+    if (!has(CAUSE, String(f.cause))) out.push(`${n}: unknown cause code ${f.cause}`);
     if (![2, 3, 4].includes(f.finding)) out.push(`${n}: finding must be 2, 3 or 4`);
-    if (!DISC[String(f.discovery)]) out.push(`${n}: unknown discovery code`);
-    if (!DISC[String(f.verified)]) out.push(`${n}: unknown verified code`);
-    if (!OCC[String(f.occurrence)]) out.push(`${n}: unknown occurrence code`);
-    if (V && V.over && f.finding !== V.item8) out.push(`${n}: finding ${f.finding} differs from the computed Item 8 result ${V.item8} (${FIND[String(V.item8)]})`);
+    if (!has(DISC, String(f.discovery))) out.push(`${n}: unknown discovery code`);
+    if (!has(DISC, String(f.verified))) out.push(`${n}: unknown verified code`);
+    if (!has(OCC, String(f.occurrence))) out.push(`${n}: unknown occurrence code`);
+    // Appendix C item 15: with one variance the finding must equal Item 8; with several, each finding records an individual variance's impact.
+    if (V && V.over && findings.length === 1 && f.finding !== V.item8) out.push(`${n}: finding ${f.finding} differs from the computed Item 8 result ${V.item8} (${FIND[String(V.item8)]})`);
   });
   return out;
 }

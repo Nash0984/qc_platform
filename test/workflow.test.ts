@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { qcFor, testParams, variance } from './support.js';
 import { randomBytes } from 'node:crypto';
 import { openDb } from '../src/db/client.js';
 import { loadTenantConfig } from '../src/config.js';
@@ -7,13 +8,12 @@ import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
 import { CaseService } from '../src/domain/cases.js';
 import { DEMO_PASSWORD, seedDemo, DEMO_USERS } from '../src/seed.js';
-import { variance } from '../src/domain/calc.js';
-import type { Principal } from '../src/policy/engine.js';
+import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
   const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024;
-  const db = await openDb(); const audit = new Audit(db, cfg.tenantId);
-  const auth = new AuthService(db, cfg, audit, randomBytes(32)); const svc = new CaseService(db, cfg, audit);
+  const db = await openDb(); const qc = await qcFor(db); const audit = new Audit(db, cfg.tenantId);
+  const auth = new AuthService(db, cfg, audit, randomBytes(32)); const svc = new CaseService(db, cfg, audit, qc);
   const seeded = await seedDemo(db, cfg, auth, svc, 12);
   const P = async (email: string, aal = 2, fresh = true): Promise<Principal> => auth.principalOf(seeded.ids[email], aal, fresh ? new Date() : new Date(Date.now() - 3600_000));
   return { cfg, db, audit, auth, svc, seeded, P };
@@ -121,13 +121,15 @@ test('service adapter can deliver cases but can never decide; system admin has n
   await assert.rejects(() => svc.assign(adapter, w.seeded.caseIds[0], w.seeded.ids['reviewer1@demo.example']), (e: any) => e.status === 403);
   const admin = await w.P('admin@demo.example'); assert.equal((await svc.list(admin)).length, 0);
   await assert.rejects(() => svc.decideSuggestion(adapter, 'x', true, 'because'), () => true);
-  const openSug = (await w.db.query<any>("SELECT id FROM hitl_tasks WHERE gate_id='HG-2' LIMIT 1")).rows[0];
+  // Nothing creates HG-2 tasks any more, so insert one: the gate must still refuse a service account.
+  await w.db.query("INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ('t-hg2', $1, 'HG-2', 'suggestion', $2, 'qc_reviewer', '{}')", [w.cfg.tenantId, w.seeded.caseIds[0]]);
+  const openSug = { id: 't-hg2' };
   await assert.rejects(() => svc.decideSuggestion(adapter, openSug.id, true, 'machine accepted itself'), (e: any) => e.status === 403);
   await assert.rejects(() => auth.setRoles(w.seeded.ids['admin@demo.example'], ['system_admin', 'qc_supervisor'], w.seeded.ids['admin@demo.example']), (e: any) => e.code === 'role_conflict');
 });
 
 test('calc matches the workbench and thresholds are respected', async () => {
-  const w = await world(); const P = w.svc.P;
+  const w = await world(); const P = testParams();
   const base = { hh: 2, ed: false, cat: true, earned: 0, unearned: 400, medical: 0, depcare: 0, child: 0, rent: 700, util: 150, homeless: false };
   const v = variance(base, { ...base, unearned: 440 }, P);
   assert.equal(v.over, false); assert.equal(v.item8, 1);
@@ -154,4 +156,66 @@ test('case patch rejects wrong types instead of storing them', async () => {
   let g = await svc.get(rev1, c.id); await svc.advance(rev1, c.id, g.summary.version); g = await svc.get(rev1, c.id);
   await assert.rejects(() => svc.update(rev1, c.id, { tasks: 'nope' } as any, g.summary.version), (e: any) => e.code === 'bad_value');
   await assert.rejects(() => svc.update(rev1, c.id, { sq: { ...g.data.sq, earned: -5 } } as any, g.summary.version), (e: any) => e.code === 'bad_value');
+});
+
+test('a case cannot be drafted into two transmittals, a wrong fiscal year finds nothing, and a released transmittal cannot be approved twice', async () => {
+  const w = await world(); const { svc } = w;
+  const rev1 = await w.P('reviewer1@demo.example'), sup = await w.P('supervisor@demo.example'), dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter((c) => c.reviewerId === rev1.id);
+  const first = await workCase(w, rev1, mine[0].id); await svc.clearance(sup, first.summary.id, { decision: 'cleared' });
+  await assert.rejects(() => svc.draftTransmittal(dir, 2031), (e: any) => /No cleared cases for fiscal year 2031/.test(e.message));
+  const t = await svc.draftTransmittal(dir, 2026); assert.equal(t.count, 1);
+  await assert.rejects(() => svc.draftTransmittal(dir, 2026), (e: any) => /not already in a transmittal/.test(e.message), 'the same case is not drafted twice');
+  await svc.approveTransmittal(dir, t.id);
+  await assert.rejects(() => svc.approveTransmittal(dir, t.id), (e: any) => e.code === 'wrong_state', 'approval happens once');
+});
+
+test('the required review tasks cannot be added, removed or relabelled', async () => {
+  const w = await world(); const { svc } = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find((x) => x.reviewerId === rev1.id)!;
+  let g = await svc.get(rev1, c.id); await svc.advance(rev1, c.id, g.summary.version); g = await svc.get(rev1, c.id);
+  const tasks = g.data.tasks as any[];
+  await assert.rejects(() => svc.update(rev1, c.id, { tasks: tasks.slice(1) } as any, g.summary.version), (e: any) => e.code === 'bad_value', 'removing a task');
+  await assert.rejects(() => svc.update(rev1, c.id, { tasks: [...tasks, { ...tasks[0], k: 'extra' }] } as any, g.summary.version), (e: any) => e.code === 'bad_value', 'adding a task');
+  await assert.rejects(() => svc.update(rev1, c.id, { tasks: tasks.map((t, i) => (i ? t : { ...t, req: false })) } as any, g.summary.version), (e: any) => e.code === 'bad_value', 'making a task optional');
+});
+
+test('household size must be a whole number from 1 to 30', async () => {
+  const w = await world(); const { svc } = w;
+  const rev1 = await w.P('reviewer1@demo.example');
+  const c = (await svc.list(rev1)).find((x) => x.reviewerId === rev1.id)!;
+  let g = await svc.get(rev1, c.id); await svc.advance(rev1, c.id, g.summary.version); g = await svc.get(rev1, c.id);
+  for (const hh of [0, 0.4, 31, 1e12, -1]) await assert.rejects(() => svc.update(rev1, c.id, { sq: { ...g.data.sq, hh } } as any, g.summary.version), (e: any) => e.code === 'bad_value', `hh ${hh}`);
+});
+
+test('clearance freezes the result; it cannot be changed, and a cleared case with no frozen result is not drafted', async () => {
+  const w = await world(); const { svc, db } = w;
+  const rev1 = await w.P('reviewer1@demo.example'), sup = await w.P('supervisor@demo.example'), dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter((c) => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id); await svc.clearance(sup, a.summary.id, { decision: 'cleared' });
+  const fr = (await db.query('SELECT * FROM case_results WHERE case_id=$1', [a.summary.id])).rows as any[];
+  assert.equal(fr.length, 1);
+  assert.match(fr[0].input_hash, /^[0-9a-f]{64}$/);
+  assert.ok(JSON.parse(fr[0].rule_trace).length > 0, 'the dated rules behind the result are recorded');
+  await assert.rejects(() => db.query('UPDATE case_results SET item8=1 WHERE case_id=$1', [a.summary.id]), /cannot be changed/);
+  await assert.rejects(() => db.query('DELETE FROM case_results WHERE case_id=$1', [a.summary.id]), /cannot be changed/);
+  // A case forced to Cleared without going through clearance has nothing frozen, so it cannot enter a transmittal.
+  const b = await workCase(w, rev1, mine[1].id); await svc.clearance(sup, b.summary.id, { decision: 'cleared' });
+  await db.query('ALTER TABLE case_results DISABLE TRIGGER case_results_no_change');
+  await db.query('DELETE FROM case_results WHERE case_id=$1', [b.summary.id]);
+  await db.query('ALTER TABLE case_results ENABLE TRIGGER case_results_no_change');
+  await assert.rejects(() => svc.draftTransmittal(dir, 2026), (e: any) => e.code === 'no_frozen_result');
+});
+
+test('findings of a case released to FNS cannot be changed (Handbook 310 section 1240), and a single cleared case can be transmitted', async () => {
+  const w = await world(); const { svc, db } = w;
+  const rev1 = await w.P('reviewer1@demo.example'), sup = await w.P('supervisor@demo.example'), dir = await w.P('director@demo.example');
+  const mine = (await svc.list(rev1)).filter((c) => c.reviewerId === rev1.id);
+  const a = await workCase(w, rev1, mine[0].id); await svc.clearance(sup, a.summary.id, { decision: 'cleared' });
+  await assert.rejects(() => db.query('UPDATE cases SET item8=COALESCE(item8,0)%4+1 WHERE id=$1', [a.summary.id]), /can only be released/);
+  const t = await svc.draftTransmittal(dir, 2026); assert.equal(t.count, 1, 'no minimum batch size: cases are not held');
+  await svc.approveTransmittal(dir, t.id);
+  await assert.rejects(() => db.query('UPDATE cases SET error_amount=COALESCE(error_amount,0)+1 WHERE id=$1', [a.summary.id]), /cannot be changed/);
+  await assert.rejects(() => db.query("UPDATE cases SET stage=4 WHERE id=$1", [a.summary.id]), /cannot be changed/);
 });

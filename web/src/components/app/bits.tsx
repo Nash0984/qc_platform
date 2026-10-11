@@ -9,7 +9,6 @@ const tones: Record<Tone, string> = {
 export const Chip = ({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) => (
   <span className={cn("inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", tones[tone], className)}>{children}</span>
 );
-export const RiskChip = ({ band }: { band: string }) => <Chip tone={band === "high" ? "bad" : band === "medium" ? "warn" : "ok"}>{band}</Chip>;
 export const DueChip = ({ due, stage }: { due: string; stage: number }) => {
   if (stage >= 5) return <Chip tone="ok">Done</Chip>;
   const d = daysLeft(due);
@@ -30,7 +29,7 @@ export const Panel = ({ title, hint, children, className, actions }: { title?: s
   <section className={cn("rounded-md border bg-card", className)}>
     {(title || actions) && (
       <header className="flex items-start justify-between gap-3 border-b px-4 py-3">
-        <div><h3 className="text-sm font-semibold">{title}</h3>{hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}</div>{actions}
+        <div><h2 className="text-sm font-semibold">{title}</h2>{hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}</div>{actions}
       </header>
     )}
     <div className="p-4">{children}</div>
@@ -46,7 +45,7 @@ export const Stat = ({ label, value, tone, note }: { label: string; value: React
 );
 
 export const Banner = ({ tone = "info", children }: { tone?: Tone; children: ReactNode }) => (
-  <div role={tone === "bad" ? "alert" : undefined} className={cn("mb-4 rounded-md border-l-4 px-3 py-2 text-sm", tone === "warn" ? "border-warn bg-warn-soft" : tone === "bad" ? "border-bad bg-bad-soft" : tone === "ok" ? "border-ok bg-ok-soft" : "border-info bg-info-soft")}>{children}</div>
+  <div role={tone === "bad" ? "alert" : undefined} className={cn("mb-4 border-l-8 px-4 py-3 text-base", tone === "warn" ? "border-warn bg-warn-soft" : tone === "bad" ? "border-bad bg-bad-soft" : tone === "ok" ? "border-ok bg-ok-soft" : "border-info bg-info-soft")}>{children}</div>
 );
 
 export const Bar = ({ pct, tone = "primary" }: { pct: number; tone?: "primary" | "warn" | "bad" }) => (

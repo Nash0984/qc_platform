@@ -4,14 +4,18 @@ import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
 import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
-import type { Principal, CaseRef } from '../policy/engine.js';
-import { Policy } from '../policy/engine.js';
-import { calc, paramsFromConfig, variance, type Inputs, type Params, type Variance } from './calc.js';
+import type { Principal, CaseRef } from '../policy/permissions.js';
+import { Policy } from '../policy/permissions.js';
+import { variance, type Inputs, type Variance } from './calc.js';
+import { QcRules } from './qcRules.js';
+import { lineLabels } from './lines.js';
+import { disposalDeadline } from './deadlines.js';
 import { findingProblems, type Finding } from './findings.js';
-import { riskScreen, suggestFinding } from './risk.js';
+import { AGENCY_C, CLIENT_C } from './codes.js';
 import { buildUpload, validateExport, type ExportCase } from '../export/snapqcs.js';
 
-export class DomainError extends Error { constructor(public code: string, message: string, public status = 400, public extra?: unknown) { super(message); } }
+import { DomainError } from './errors.js';
+export { DomainError };
 
 export interface CaseData {
   face: { head: string; hh: number; program: string; participation: string; address?: string };
@@ -21,31 +25,39 @@ export interface CaseData {
   results: Record<string, 1 | 2 | 3>;
   findings: Finding[];
   narrE: string; narrF: string; compReviewed: boolean; negDone: boolean;
-  risk: ReturnType<typeof riskScreen>;
   history: { at: string; by: string; text: string }[];
   returnComment?: string;
 }
 
 const num = z.number().finite().nonnegative();
+/** Whole cents. */
+const cents = z.number().int().nonnegative();
 const PATCH_SCHEMA = z.object({
   tasks: z.array(z.object({ k: z.string(), label: z.string(), st: z.enum(['Open', 'Scheduled', 'Done', 'N/A']), due: z.string().optional(), req: z.boolean() })),
   docs: z.array(z.object({ elem: z.number().int(), label: z.string(), st: z.enum(['Filed', 'Missing', 'Requested']) })),
   results: z.record(z.string(), z.union([z.literal(1), z.literal(2), z.literal(3)])),
-  findings: z.array(z.object({ elem: z.number().int(), nature: z.number().int(), cause: z.number().int(), finding: z.union([z.literal(2), z.literal(3), z.literal(4)]), amount: num, discovery: z.number().int(), verified: z.number().int(), occurrence: z.number().int(), note: z.string().optional() })),
+  findings: z.array(z.object({ elem: z.number().int(), nature: z.number().int(), cause: z.number().int(), finding: z.union([z.literal(2), z.literal(3), z.literal(4)]), amount: cents, discovery: z.number().int(), verified: z.number().int(), occurrence: z.number().int(), note: z.string().optional() })),
   narrE: z.string().max(20000), narrF: z.string().max(20000), compReviewed: z.boolean(), negDone: z.boolean(),
-  sq: z.object({ hh: num, ed: z.boolean(), cat: z.boolean(), earned: num, unearned: num, medical: num, depcare: num, child: num, rent: num, util: num, homeless: z.boolean() }),
+  sq: z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean() }),
 }).partial().strict();
 
 const WORK_FIELDS = ['tasks', 'docs', 'results', 'findings', 'narrE', 'narrF', 'compReviewed', 'negDone', 'sq'] as const;
 
 const wc = (t: string) => (t || '').trim().split(/\s+/).filter(Boolean).length;
 
+/** Money is whole cents everywhere. These two helpers are the only places it becomes dollars: screen text and the SNAP-QCS export, which takes whole dollars. */
+const usd = (c: number) => '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
+const wholeDollars = (c: number) => Math.round(c / 100);
+/** JSON with sorted keys, so the same inputs always hash the same. */
+const stableJson = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
 const ymd = (v: unknown): string => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
 export class CaseService {
   readonly policy: Policy;
-  readonly P: Params;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); this.P = paramsFromConfig(cfg.params); }
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, readonly qc: QcRules) { this.policy = new Policy(cfg); }
+  /** Rules in force for a case: its sample month decides which benefit tables and thresholds apply. */
+  private ctx(sampleMonth: string) { return this.qc.context(sampleMonth); }
 
   private async deny(p: Principal | null, action: string, rid: string | undefined, reason: string, rule?: string): Promise<never> {
     await this.audit.append({ actorId: p?.id, actorRoles: p?.roles, action, resourceType: 'case', resourceId: rid, outcome: 'deny', detail: { reason, rule } });
@@ -73,12 +85,10 @@ export class CaseService {
     if (!/^\d{4}-\d{2}$/.test(c.sampleMonth)) issues.push('Sample month must be YYYY-MM');
     if (!(c.ew.hh >= 1)) issues.push('Household size is missing');
     if (issues.length) { await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { issues, reviewNo: c.reviewNo } }); throw new DomainError('invalid_case', issues.join('; '), 422); }
-    const [y, m] = c.sampleMonth.split('-').map(Number);
-    const due = new Date(Date.UTC(y, m, 0) + this.cfg.workflow.dispositionDays * 864e5).toISOString().slice(0, 10);
+    const due = disposalDeadline(c.sampleMonth, this.qc.dispositionDays(c.sampleMonth));
     const id = randomUUID();
-    const risk = riskScreen(c.ew);
     const d: CaseData = {
-      face: c.face, ew: c.ew, sq: { ...c.ew }, tasks: [], docs: [], results: {}, findings: [], narrE: '', narrF: '', compReviewed: false, negDone: false, risk, history: [],
+      face: c.face, ew: c.ew, sq: { ...c.ew }, tasks: [], docs: [], results: {}, findings: [], narrE: '', narrF: '', compReviewed: false, negDone: false, history: [],
     };
     d.tasks = [
       { k: 'cert', label: 'Review certification record and eligibility/benefit history', st: 'Open', req: true },
@@ -92,10 +102,7 @@ export class CaseService {
       await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9)',
         [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type ?? 'Active', c.sampleMonth, c.office, due, JSON.stringify(d)]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
-    // Model output is a suggestion for a human, never a decision.
-    await this.db.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-      [randomUUID(), this.cfg.tenantId, 'HG-2', 'risk-suggestion', id, 'qc_reviewer', JSON.stringify(risk)]);
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo, riskBand: risk.band } });
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });
     return id;
   }
 
@@ -109,18 +116,19 @@ export class CaseService {
   }
   private summary(r: any) {
     const s = this.shape(r);
-    return { id: s.id, reviewNo: s.review_no, caseNumber: s.case_number, type: s.case_type, sampleMonth: s.sample_month, office: s.office, stage: s.stage, stageName: this.cfg.workflow.stages[s.stage], reviewerId: s.reviewer_id, due: s.due_date, head: s.data.face.head, hh: s.data.face.hh, riskBand: s.data.risk.band, riskScore: s.data.risk.score, item8: s.item8, errorAmount: s.error_amount === null ? null : Number(s.error_amount), clearedBy: s.cleared_by, version: s.version };
+    return { id: s.id, reviewNo: s.review_no, caseNumber: s.case_number, type: s.case_type, sampleMonth: s.sample_month, office: s.office, stage: s.stage, stageName: this.cfg.workflow.stages[s.stage], reviewerId: s.reviewer_id, due: s.due_date, head: s.data.face.head, hh: s.data.face.hh, item8: s.item8, errorAmount: s.error_amount === null ? null : Number(s.error_amount), clearedBy: s.cleared_by, version: s.version };
   }
   async get(p: Principal, id: string) {
     const r = await this.row(id);
     const d = this.policy.canReadCase(p, this.ref(r));
     if (!d.allow) return this.deny(p, 'case.read', id, d.reason);
     const s = this.shape(r);
-    const V = s.data.face.program === 'Negative' ? null : variance(s.data.ew, s.data.sq, this.P);
+    const V = s.data.face.program === 'Negative' ? null : variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
     const tasks = await q<any>(this.db, "SELECT id, gate_id, kind, status, payload, decision, reason, created_at, decided_at FROM hitl_tasks WHERE case_id=$1 ORDER BY created_at", [id]);
     const clearances = await q<any>(this.db, 'SELECT id, clearer_id, decision, comment, amendments, at FROM clearances WHERE case_id=$1 ORDER BY at', [id]);
+    const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.tenant_id=$2 ORDER BY c.at', [id, this.cfg.tenantId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.read', resourceType: 'case', resourceId: id, outcome: 'success' });
-    return { summary: this.summary(r), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), params: { thresh: this.P.thresh } };
+    return { summary: this.summary(r), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCents(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
   }
 
   // ---------- gate: what must be true before the case may advance ----------
@@ -131,15 +139,15 @@ export class CaseService {
     if (st === 1) d.tasks.forEach((t) => items.push({ ok: !t.req || t.st === 'Done' || t.st === 'N/A', text: `${t.label} (${t.st})` }));
     if (st === 2) {
       items.push({ ok: d.compReviewed, text: 'Computation sheet reviewed and accepted by the reviewer' });
-      if (V?.over) items.push({ ok: d.findings.length > 0, text: `Variance of $${Math.round(V.amt)} exceeds the $${this.P.thresh} threshold: at least one finding is required` });
-      const fp = findingProblems(d.findings, V);
+      if (V?.over) items.push({ ok: d.findings.length > 0, text: `Variance of ${usd(V.amt)} exceeds the ${usd(this.qc.toleranceCents(s.sample_month))} threshold: at least one finding is required` });
+      const fp = findingProblems(d.findings, V, this.qc.anyElementNatures(s.sample_month));
       fp.forEach((x) => items.push({ ok: false, text: x }));
-      if (V?.over && d.findings.length === 1 && Math.abs(d.findings[0].amount - V.amt) > 0.5) items.push({ ok: false, text: `A single finding must carry the full error amount $${Math.round(V.amt)}` });
+      if (V?.over && d.findings.length === 1 && d.findings[0].amount !== V.amt) items.push({ ok: false, text: `A single finding must carry the full error amount ${usd(V.amt)}` });
       if (!V?.over && d.findings.length) items.push({ ok: false, text: 'Findings recorded but the computed variance is below the threshold' });
     }
     if (st === 3) {
-      items.push({ ok: wc(d.narrE) >= 25, text: 'Case narrative written (at least 25 words)' });
-      items.push({ ok: wc(d.narrF) >= 25, text: 'Worksheet narrative written (at least 25 words)' });
+      items.push({ ok: wc(d.narrE) > 0, text: 'Case narrative written' });
+      items.push({ ok: wc(d.narrF) > 0, text: 'Worksheet narrative written' });
       const miss = d.docs.filter((x) => x.st === 'Missing').length;
       items.push({ ok: miss === 0, text: miss ? `${miss} verification document(s) marked Missing` : 'Verification documents filed by element number' });
     }
@@ -153,7 +161,7 @@ export class CaseService {
     if (!this.policy.has(p, 'case:assign')) return this.deny(p, 'case.assign', id, 'only supervisors assign cases');
     const r = await this.row(id);
     if (r.stage >= 4) return this.deny(p, 'case.assign', id, 'case is past the review stage');
-    const roles = await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [reviewerId]);
+    const roles = await q<any>(this.db, 'SELECT ur.role_id FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE ur.user_id=$1 AND u.tenant_id=$2', [reviewerId, this.cfg.tenantId]);
     if (!roles.some((x) => x.role_id === 'qc_reviewer')) throw new DomainError('bad_assignee', 'Assignee is not a QC reviewer', 400);
     const nm = await q<any>(this.db, 'SELECT display_name FROM users WHERE id=$1', [reviewerId]);
     const s = this.shape(r); this.hist(s.data, p, `Assigned to reviewer ${nm[0]?.display_name ?? 'a reviewer'}`);
@@ -171,6 +179,11 @@ export class CaseService {
     for (const k of keys) if (!(WORK_FIELDS as readonly string[]).includes(k)) throw new DomainError('bad_field', `Field ${k} cannot be edited`, 400);
     const ok = PATCH_SCHEMA.safeParse(patch);
     if (!ok.success) throw new DomainError('bad_value', 'A field has the wrong type or shape: ' + ok.error.issues.map((i) => i.path.join('.')).join(', '), 400);
+    if (ok.data.tasks) {
+      const cur = s.data.tasks;
+      const same = ok.data.tasks.length === cur.length && cur.every((t: any, i: number) => ok.data.tasks![i].k === t.k && ok.data.tasks![i].label === t.label && ok.data.tasks![i].req === t.req);
+      if (!same) throw new DomainError('bad_value', 'The required review tasks cannot be added, removed or changed; update their status or date only', 400);
+    }
     Object.assign(s.data, ok.data);
     this.hist(s.data, p, `Updated ${keys.join(', ')}`);
     await this.save(id, s.data, {}, version);
@@ -182,7 +195,7 @@ export class CaseService {
     const dec = this.policy.canWorkCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'case.advance', id, dec.reason);
     const s = this.shape(r);
-    const V = variance(s.data.ew, s.data.sq, this.P);
+    const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
     const g = this.gate(s, V);
     if (!g.ok) throw new DomainError('gate_open', 'Open items must be resolved first', 409, g.items.filter((i) => !i.ok));
     const open = await q<any>(this.db, "SELECT id FROM hitl_tasks WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [id]);
@@ -191,7 +204,7 @@ export class CaseService {
     const set: Record<string, any> = { stage: next };
     if (next === 2) { /* determination starts */ }
     if (next === 4) {
-      set.item8 = V.item8; set.error_amount = V.over ? V.amt : 0;
+      set.item8 = V.item8; set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
       if (this.cfg.workflow.clearance.enabled) {
         await this.db.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
           [randomUUID(), this.cfg.tenantId, 'HG-3', 'second-party-review', id, 'qc_supervisor', JSON.stringify({ item8: V.item8, amount: V.amt })]);
@@ -200,6 +213,62 @@ export class CaseService {
     this.hist(s.data, p, `Stage → ${this.cfg.workflow.stages[set.stage]}`);
     await this.save(id, s.data, set, version);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.advance', resourceType: 'case', resourceId: id, outcome: 'success', detail: { to: this.cfg.workflow.stages[set.stage] } });
+  }
+
+  // ---------- contact log and draft letters (Handbook field investigation) ----------
+  static readonly CONTACT_KINDS = ['Phone call', 'Letter drafted', 'Email', 'Interview', 'Collateral contact', 'Data match'] as const;
+  async addContact(p: Principal, id: string, kind: string, outcome: string) {
+    const r = await this.row(id);
+    const dec = this.policy.canWorkCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'contact.add', id, dec.reason);
+    if (!(CaseService.CONTACT_KINDS as readonly string[]).includes(kind)) throw new DomainError('bad_kind', 'Unknown contact type', 400);
+    if ((outcome ?? '').trim().length < 3) throw new DomainError('outcome_required', 'Say who was contacted and what came of it', 400);
+    const cid = randomUUID();
+    await this.db.query('INSERT INTO contacts (id, tenant_id, case_id, kind, outcome, by_user) VALUES ($1,$2,$3,$4,$5,$6)', [cid, this.cfg.tenantId, id, kind, outcome.trim().slice(0, 1000), p.id]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'contact.add', resourceType: 'case', resourceId: id, outcome: 'success', detail: { kind } });
+    return cid;
+  }
+  /** Draft only. Nothing is sent: no mail, email or text adapter exists. Wording is a placeholder; client-notice language must come from the state's approved letters. */
+  async draftLetter(p: Principal, id: string, taskKey: string) {
+    const r = await this.row(id);
+    const dec = this.policy.canWorkCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'letter.draft', id, dec.reason);
+    const s = this.shape(r);
+    const t = s.data.tasks.find((x: CaseData["tasks"][number]) => x.k === taskKey);
+    if (!t) throw new DomainError('not_found', 'Task not found', 404);
+    const [y, m] = s.sample_month.split('-').map(Number);
+    const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const when = t.due ? t.due : '[date]';
+    const label = t.label.split(':')[0];
+    const body = /interview/i.test(t.label)
+      ? `Re: SNAP quality control review, case ${s.review_no}\n\nDear household,\n\nYour SNAP case was selected for a routine quality control review of ${month}. A reviewer needs to speak with you to confirm your household's circumstances.\n\nInterview: ${when} at [time] by [phone / in person]\nIf this time does not work, call [QC office number] to reschedule.\n\nPlease have ready: ID, proof of income, rent and utility bills, medical bills (if any).\n\n[State letterhead / signature block]`
+      : `Re: SNAP quality control review, case ${s.review_no}\n\nDear household,\n\nTo complete your review we need the following by ${when}:\n  - ${label}\n  - Any pay stubs, benefit letters, lease, utility and medical bills for ${month}\n\nSend by mail, upload or drop off at [address]. Call [QC office number] with questions.\n\n[State letterhead / signature block]`;
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'letter.draft', resourceType: 'case', resourceId: id, outcome: 'success', detail: { task: taskKey } });
+    return { body, placeholder: true, sent: false };
+  }
+
+  // ---------- case record preview ----------
+  /** What this case would carry into the FNS-380-1 record. Field names follow the Handbook item numbers; the record layout itself is unverified, and sections 1 and 3-5 (household characteristics, members, income) are not populated. */
+  async recordPreview(p: Principal, id: string) {
+    const r = await this.row(id);
+    const dec = this.policy.canReadCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'record.preview', id, dec.reason);
+    const s = this.shape(r);
+    const V = s.case_type === 'Negative' ? null : variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'record.preview', resourceType: 'case', resourceId: id, outcome: 'success' });
+    return {
+      layoutVerified: false,
+      mode: 'preview only; nothing is transmitted from this view',
+      record: {
+        review_no: s.review_no, case_number: s.case_number, sample_month: s.sample_month, review_type: s.case_type,
+        item8_finding: V ? V.item8 : null,
+        item10_error_amount: V ? wholeDollars(V.amt) : 0,
+        qc_allotment: V ? wholeDollars(V.b.allot) : null,
+        ew_allotment: V ? wholeDollars(V.a.allot) : null,
+        findings: s.data.findings.map((f: Finding) => ({ item12_element: f.elem, item13_nature: f.nature, item14_cause: f.cause, item15_finding: f.finding, item16_amount: wholeDollars(f.amount), item17_discovery: f.discovery, item18_verified: f.verified, item19_occurrence: f.occurrence })),
+        due_by: s.due_date, cleared_by: s.cleared_by, transmitted_at: s.transmitted_at,
+      },
+    };
   }
 
   // ---------- model suggestion decisions (HG-2): human accepts or rejects ----------
@@ -212,7 +281,7 @@ export class CaseService {
     if (!dec.allow) return this.deny(p, 'hitl.decide', t.case_id, dec.reason, dec.rule);
     if (r.reviewer_id !== p.id) return this.deny(p, 'hitl.decide', t.case_id, 'task belongs to the assigned reviewer');
     if (t.status !== 'open') throw new DomainError('already_decided', 'Task already decided', 409);
-    if (g.reasonRequired && (reason ?? '').trim().length < 5) throw new DomainError('reason_required', 'A reason of at least a few words is required', 400);
+    if (g.reasonRequired && !(reason ?? '').trim()) throw new DomainError('reason_required', 'A reason is required', 400);
     await this.db.query("UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE id=$1", [taskId, accept ? 'accepted' : 'rejected', reason, p.id]);
     const s = this.shape(r); this.hist(s.data, p, `Model suggestion ${accept ? 'accepted' : 'rejected'}: ${reason}`);
     await this.save(r.id, s.data);
@@ -231,10 +300,10 @@ export class CaseService {
     const s = this.shape(r);
     const cl = this.cfg.workflow.clearance;
     const am = body.amendments ?? [];
-    if (body.decision === 'returned' && cl.returnRequiresComment && (body.comment ?? '').trim().length < 5) throw new DomainError('comment_required', 'Explain what must be reconsidered', 400);
+    if (body.decision === 'returned' && cl.returnRequiresComment && !(body.comment ?? '').trim()) throw new DomainError('comment_required', 'Explain what must be reconsidered', 400);
     if (am.length) {
       if (!this.policy.has(p, 'case:amend:unit')) return this.deny(p, 'case.amend', id, 'role cannot amend');
-      for (const a of am) if ((a.reason ?? '').trim().length < 5) throw new DomainError('amend_reason', 'Every amendment needs a recorded reason', 400);
+      for (const a of am) if (!(a.reason ?? '').trim()) throw new DomainError('amend_reason', 'Every amendment needs a recorded reason', 400);
     }
     for (const a of am) {
       if (!['narrE', 'narrF'].includes(a.field)) throw new DomainError('amend_field', `Field ${a.field} cannot be amended at clearance`, 400);
@@ -248,6 +317,8 @@ export class CaseService {
       await this.save(id, s.data, { stage: 2 });
     } else {
       this.hist(s.data, p, `Cleared by second-party review${am.length ? ` with ${am.length} recorded amendment(s)` : ''}`);
+      // Freeze first: if the stage change then fails, the case stays awaiting clearance and a retry finds the same frozen result (inputs cannot change at this stage).
+      await this.freezeResult(p, r, s);
       await this.save(id, s.data, { stage: 5, cleared_by: p.id, cleared_at: new Date().toISOString() });
     }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.clearance', resourceType: 'case', resourceId: id, outcome: 'success', detail: { decision: body.decision, amendments: am.length } });
@@ -264,19 +335,35 @@ export class CaseService {
   }
 
   // ---------- transmittal (HG-5) ----------
-  private exportRows(rows: any[]): ExportCase[] {
+  /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
+  private async freezeResult(p: Principal, r: any, s: any) {
+    const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    const trace = V.trace.map((t) => ({ id: t.id, title: t.title, jurisdiction: t.jurisdiction, effectiveFrom: t.effectiveFrom, effectiveTo: t.effectiveTo ?? null, tier: t.tier, belowTier: t.belowTier, citation: t.citation, value: t.value }));
+    const inputHash = createHash('sha256').update(stableJson({ ew: s.data.ew, sq: s.data.sq, month: s.sample_month })).digest('hex');
+    await this.db.query('INSERT INTO case_results (case_id, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (case_id) DO NOTHING',
+      [r.id, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), inputHash, JSON.stringify(trace), p.id]);
+  }
+  private async exportRows(rows: any[]): Promise<ExportCase[]> {
+    const frozen = new Map<string, any>();
+    for (const f of await q<any>(this.db, 'SELECT * FROM case_results WHERE tenant_id=$1', [this.cfg.tenantId])) frozen.set(f.case_id, f);
+    const missing = rows.filter((r) => !frozen.has(r.id)).map((r) => r.review_no);
+    if (missing.length) throw new DomainError('no_frozen_result', `These cases have no result frozen at clearance: ${missing.join(', ')}`, 409);
     return rows.map((r) => {
-      const s = this.shape(r);
-      const V = variance(s.data.ew, s.data.sq, this.P);
+      const s = this.shape(r); const F = frozen.get(r.id);
       const [y, m] = s.sample_month.split('-');
-      return { reviewNo: s.review_no, caseNumber: s.case_number, lac: s.office.replace(/\D/g, '').padStart(3, '0').slice(-3), sampleMonth: `${m}${y}`, reviewer: s.reviewer_id ?? '', supervisor: s.cleared_by ?? '', assignedDate: s.assigned_date ?? '', completedDate: s.cleared_at ? ymd(s.cleared_at) : '', clearedDate: s.cleared_at ? ymd(s.cleared_at) : '', disposition: '1', item8: V.item8, allotment: V.b.allot, errorAmount: V.over ? V.amt : 0 };
+      return { reviewNo: s.review_no, caseNumber: s.case_number, lac: s.office.replace(/\D/g, '').padStart(3, '0').slice(-3), sampleMonth: `${m}${y}`, reviewer: s.reviewer_id ?? '', supervisor: s.cleared_by ?? '', assignedDate: s.assigned_date ?? '', completedDate: s.cleared_at ? ymd(s.cleared_at) : '', clearedDate: s.cleared_at ? ymd(s.cleared_at) : '', disposition: '1', item8: Number(F.item8) as ExportCase['item8'], allotment: wholeDollars(Number(F.allotment_cents)), errorAmount: wholeDollars(Number(F.error_amount_cents)) };
     });
   }
   async draftTransmittal(p: Principal, fy: number) {
     if (!this.policy.has(p, 'transmit:create')) return this.deny(p, 'transmittal.draft', undefined, 'only the State QC Director drafts transmittals');
-    const rows = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND stage=5 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId]);
-    if (!rows.length) throw new DomainError('nothing_to_send', 'No cleared cases to transmit', 409);
-    const cases = this.exportRows(rows);
+    const open = await q<any>(this.db, "SELECT case_ids FROM transmittals WHERE tenant_id=$1 AND status IN ('drafted','released')", [this.cfg.tenantId]);
+    const taken = new Set<string>(open.flatMap((t) => JSON.parse(t.case_ids) as string[]));
+    // The federal fiscal year runs October to September: a sample month of 2026-10 belongs to FY2027.
+    const fyOf = (sm: string) => { const [y, m] = sm.split('-').map(Number); return m >= 10 ? y + 1 : y; };
+    const all = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND stage=5 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId]);
+    const rows = all.filter((r) => !taken.has(r.id) && fyOf(r.sample_month) === fy);
+    if (!rows.length) throw new DomainError('nothing_to_send', `No cleared cases for fiscal year ${fy} that are not already in a transmittal`, 409);
+    const cases = await this.exportRows(rows);
     const errs = validateExport(cases, fy, this.cfg.brand.stateFips);
     if (errs.length) throw new DomainError('export_invalid', 'Export validation failed', 422, errs);
     const file = buildUpload(cases, { caseType: 'Active', fy, stateFips: this.cfg.brand.stateFips, stateName: this.cfg.brand.stateName });
@@ -293,15 +380,18 @@ export class CaseService {
     if (!t) throw new DomainError('not_found', 'Transmittal not found', 404);
     if (t.status !== 'drafted') throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
     const ids: string[] = JSON.parse(t.case_ids);
-    const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND stage=5 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
+    const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
+    const still = await q<any>(this.db, "SELECT id FROM cases WHERE tenant_id=$1 AND stage=5 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
+    if (still.length !== ids.length) throw new DomainError('case_set_changed', 'The cases in this transmittal have changed since it was drafted; draft it again', 409);
     if (clearedBy.some((x) => x.cleared_by === p.id)) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { rule: 'SOD-3' } }); throw new DomainError('forbidden', 'The approver cleared cases in this batch', 403); }
-    await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1", [id, p.id]);
+    const upd = await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1 AND status='drafted' RETURNING id", [id, p.id]);
+    if (!(upd as any).rows?.length) throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
     await this.db.query("UPDATE cases SET stage=6, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=5 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: t.review_count, fileHash: t.file_hash, note: 'Released in this demo to a file only; no live submission to SNAP-QCS' } });
   }
   async getTransmittal(p: Principal, id: string) {
     if (!this.policy.has(p, 'transmit:create') && !this.policy.has(p, 'case:read:all')) return this.deny(p, 'transmittal.read', undefined, 'no access');
-    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1', [id]);
+    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
     if (!t) throw new DomainError('not_found', 'Transmittal not found', 404);
     return t;
   }
@@ -311,26 +401,50 @@ export class CaseService {
   }
 
   // ---------- statewide analytics (post-transmission only for statewide roles) ----------
+  // Dollar error rate = error dollars / dollars issued, over completed Active reviews only (Negative reviews have a separate case and procedural error rate).
+  // This is the sample rate, not the weighted payment error rate: sampling weights are not stored yet.
   async analytics(p: Principal) {
     const scope = this.policy.analyticsScope(p);
     if (scope === 'none') return this.deny(p, 'analytics.read', undefined, 'no analytics access');
     const post = this.policy.postTransmissionOnly(p);
-    const rows = await q<any>(this.db, 'SELECT * FROM cases WHERE tenant_id=$1', [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND case_type='Active' AND stage>=4", [this.cfg.tenantId]);
     const use = rows.filter((r) => {
       if (post && r.stage !== 6) return false; // QC results are not shared before transmission to FNS
       if (scope === 'office') return r.office === p.office;
       if (scope === 'self') return r.reviewer_id === p.id;
       return true;
     }).map((r) => this.shape(r));
-    const byOffice: Record<string, { n: number; err: number; dollars: number }> = {};
-    const byElem: Record<string, { n: number; dollars: number }> = {};
-    let errors = 0, dollars = 0;
+    const blank = () => ({ n: 0, err: 0, dollars: 0, issued: 0 });
+    const byOffice: Record<string, ReturnType<typeof blank>> = {};
+    /** Cumulative by federal fiscal year (October to September), the period the payment error rate is reported over. */
+    const byFiscalYear: Record<string, ReturnType<typeof blank>> = {};
+    const fyKey = (sm: string) => { const [y, m] = sm.split('-').map(Number); return String(m >= 10 ? y + 1 : y); };
+    const byMonth: Record<string, ReturnType<typeof blank>> = {};
+    const byElem: Record<string, { n: number; dollars: number; agency: number; client: number }> = {};
+    const byCause: Record<string, { n: number; dollars: number; party: 'agency' | 'client' | 'other' }> = {};
+    let errors = 0, dollars = 0, issued = 0, over = 0, under = 0;
     for (const s of use) {
-      const o = (byOffice[s.office] ??= { n: 0, err: 0, dollars: 0 });
-      o.n++;
-      if (s.item8 && s.item8 > 1) { o.err++; o.dollars += Number(s.error_amount ?? 0); errors++; dollars += Number(s.error_amount ?? 0); for (const f of s.data.findings) { const e = (byElem[f.elem] ??= { n: 0, dollars: 0 }); e.n++; e.dollars += f.amount; } }
+      const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+      const amt = Number(s.error_amount ?? 0);
+      // Item 10 stores the actual amount; it counts toward the error rate only when item 8 is 4 (ineligible) or the amount exceeds the tolerance (7 CFR 275.12(f)).
+      const err = (Number(s.item8) === 4 || amt > this.qc.toleranceCents(s.sample_month)) ? amt : 0;
+      issued += V.a.allot;
+      for (const b of [(byOffice[s.office] ??= blank()), (byMonth[s.sample_month] ??= blank()), (byFiscalYear[fyKey(s.sample_month)] ??= blank())]) { b.n++; b.issued += V.a.allot; }
+      if (err > 0) {
+        errors++; dollars += err;
+        if (V.code === 3) under += err; else over += err;
+        for (const b of [byOffice[s.office], byMonth[s.sample_month], byFiscalYear[fyKey(s.sample_month)]]) { b.err++; b.dollars += err; }
+        for (const f of s.data.findings) {
+          const e = (byElem[f.elem] ??= { n: 0, dollars: 0, agency: 0, client: 0 });
+          e.n++; e.dollars += f.amount;
+          const party = AGENCY_C.includes(f.cause) ? 'agency' : CLIENT_C.includes(f.cause) ? 'client' : 'other';
+          if (party !== 'other') e[party] += f.amount;
+          const c = (byCause[f.cause] ??= { n: 0, dollars: 0, party });
+          c.n++; c.dollars += f.amount;
+        }
+      }
     }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'analytics.read', outcome: 'success', detail: { scope, postTransmissionOnly: post, cases: use.length } });
-    return { scope, postTransmissionOnly: post, cases: use.length, errors, errorRate: use.length ? errors / use.length : null, errorDollars: dollars, byOffice, byElem };
+    return { scope, postTransmissionOnly: post, cases: use.length, errors, errorRate: use.length ? errors / use.length : null, issuedDollars: issued, errorDollars: dollars, dollarErrorRate: issued ? dollars / issued : null, overissuedDollars: over, underissuedDollars: under, byOffice, byMonth, byFiscalYear, byElem, byCause };
   }
 }

@@ -1,0 +1,61 @@
+import type { Db } from '../db/client.js';
+import { evaluate } from '../rules/evaluate.js';
+import { loadRuleSet } from '../rules/store.js';
+import type { RuleSet } from '../rules/ruleset.js';
+import { RuleError, type TraceEntry } from '../rules/types.js';
+import { asOfSampleMonth, type RuleContext } from './calc.js';
+import type { HolidayRules } from './deadlines.js';
+import { DomainError } from './errors.js';
+
+/** Evidence tier above which a rule counts as provisional. Tier 2 rules still compute, and the case reports them. */
+const MIN_TIER = 1;
+
+/**
+ * Reads QC parameters from rule records, as of a sample month. This is the one place that turns a missing rule into a domain error,
+ * so services never touch rule ids directly except through the methods here.
+ */
+export class QcRules {
+  constructor(private rules: RuleSet, private state?: string) {}
+  static async fromDb(db: Pick<Db, 'query'>, state?: string): Promise<QcRules> { return new QcRules(await loadRuleSet(db), state); }
+  /** Re-reads the rules after a change. */
+  async reload(db: Pick<Db, 'query'>): Promise<void> { this.rules = await loadRuleSet(db); }
+
+  /** Context for calc() and variance(). Rules below the minimum tier are used but listed by provisional(). */
+  context(sampleMonth: string): RuleContext {
+    return { rules: this.rules, scope: { asOf: asOfSampleMonth(sampleMonth), state: this.state }, minTier: MIN_TIER, enforceTier: false };
+  }
+  private value<T>(id: string, sampleMonth: string): T { return this.valueAt<T>(id, asOfSampleMonth(sampleMonth)); }
+  private valueAt<T>(id: string, asOf: string): T {
+    try { return evaluate(this.rules, {}, { asOf, state: this.state }, [id]).values[id] as T; }
+    catch (e) { if (e instanceof RuleError && e.code === 'no_rule') throw new DomainError('no_parameters', e.message, 409); throw e; }
+  }
+
+  dispositionDays(sampleMonth: string): number { return this.value<number>('qc.disposition_days', sampleMonth); }
+  toleranceCents(sampleMonth: string): number { return this.value<number>('snap.param.tolerance', sampleMonth); }
+  anyElementNatures(sampleMonth: string): number[] { return this.value<number[]>('qc.any_element_natures', sampleMonth); }
+  arbitration(sampleMonth: string): { periodDays: number; holidayRules: HolidayRules } {
+    return { periodDays: this.value<number>('qc.arbitration_days', sampleMonth), holidayRules: this.value<HolidayRules>('qc.holiday_rules', sampleMonth) };
+  }
+  /** State share tiers of benefit costs by payment error rate. Throws no_parameters until a checked rule is loaded. */
+  costShareTiers(asOf: string): { minPer: number; sharePct: number }[] { return this.valueAt('snap.cost_share.tiers', asOf); }
+  /** Every parameter in force on a date, for the rules screens. */
+  parametersInForce(asOf: string): Record<string, { value: unknown; unit: string; source: string; tier: number; verified: boolean }> {
+    const out: Record<string, { value: unknown; unit: string; source: string; tier: number; verified: boolean }> = {};
+    for (const id of this.rules.activeIds({ asOf, state: this.state })) {
+      const { rule } = this.rules.resolve(id, { asOf, state: this.state });
+      if (rule.kind === 'parameter') out[id] = { value: rule.value, unit: rule.unit, source: rule.source.citation, tier: rule.source.tier, verified: rule.source.tier <= 1 };
+    }
+    return out;
+  }
+  /** Values that put the line labels on the computation sheet. */
+  labelParams(sampleMonth: string) {
+    return {
+      earnedDeductionPct: this.value<number>('snap.param.earned_ded_pct', sampleMonth), medStdCents: this.value<number>('snap.param.medical_threshold', sampleMonth),
+      excessShelterPct: this.value<number>('snap.param.shelter_threshold_pct', sampleMonth), netIncomeFactorPct: this.value<number>('snap.param.net_income_pct', sampleMonth),
+    };
+  }
+  /** Rules used in a computation whose evidence tier is below the minimum, so the screen can say the result is provisional. */
+  static provisional(trace: TraceEntry[]): { id: string; title: string; tier: number; citation: string }[] {
+    return trace.filter((t) => t.belowTier).map((t) => ({ id: t.id, title: t.title, tier: t.tier, citation: t.citation }));
+  }
+}

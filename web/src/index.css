@@ -1,66 +1,94 @@
+@import "@fontsource/source-sans-pro/400.css";
+@import "@fontsource/source-sans-pro/400-italic.css";
+@import "@fontsource/source-sans-pro/700.css";
+@import "@fontsource/merriweather/400.css";
+@import "@fontsource/merriweather/700.css";
+@import "@fontsource/roboto-mono/400.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* Colors are U.S. Web Design System (USWDS) theme and state tokens; see docs/DESIGN_TOKENS.md for the mapping. */
   :root {
-    --background: 40 20% 97%;
-    --foreground: 200 25% 12%;
+    --background: 0 0% 100%;                 /* white */
+    --foreground: 0 0% 11%;                  /* ink #1b1b1b */
     --card: 0 0% 100%;
-    --card-foreground: 200 25% 12%;
+    --card-foreground: 0 0% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 200 25% 12%;
-    --primary: 188 62% 22%;
-    --primary-foreground: 40 30% 97%;
-    --secondary: 40 14% 92%;
-    --secondary-foreground: 200 25% 14%;
-    --muted: 40 14% 92%;
-    --muted-foreground: 200 10% 38%;
-    --accent: 188 30% 90%;
-    --accent-foreground: 188 62% 18%;
-    --destructive: 2 62% 42%;
+    --popover-foreground: 0 0% 11%;
+    --primary: 205 100% 32%;                 /* primary #005ea2 */
+    --primary-dark: 215 66% 30%;             /* primary-dark #1a4480 (hover) */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 94%;                   /* base-lightest #f0f0f0 */
+    --secondary-foreground: 0 0% 11%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 216 8% 37%;          /* base-dark #565c65 */
+    --accent: 209 62% 91%;                   /* primary-lighter #d9e8f6 */
+    --accent-foreground: 216 57% 20%;        /* primary-darker #162e51 */
+    --destructive: 0 91% 37%;                /* error-dark #b50909 */
     --destructive-foreground: 0 0% 100%;
-    --border: 40 12% 84%;
-    --input: 40 12% 80%;
-    --ring: 188 62% 30%;
-    --radius: 0.375rem;
-    --ok: 150 45% 28%; --ok-soft: 150 35% 92%;
-    --warn: 32 85% 34%; --warn-soft: 40 90% 92%;
-    --bad: 2 62% 42%; --bad-soft: 2 70% 94%;
-    --info: 210 55% 36%; --info-soft: 210 50% 93%;
-    --rail: 200 30% 10%; --rail-fg: 40 15% 86%;
+    --border: 200 5% 80%;                    /* between base-lighter and base-light */
+    --input: 216 14% 28%;                    /* base-darker #3d4551, USWDS input border */
+    --ring: 210 100% 57%;                    /* focus #2491ff */
+    --radius: 0.25rem;
+    --ok: 118 56% 28%;   --ok-soft: 120 23% 94%;     /* success-darker on success-lighter */
+    --warn: 39 65% 29%;  --warn-soft: 50 80% 90%;    /* gold-vivid-60 on warning-lighter */
+    --bad: 0 91% 37%;    --bad-soft: 19 53% 91%;     /* error-dark on error-lighter */
+    --info: 197 44% 32%; --info-soft: 187 55% 94%;   /* info-darker on info-lighter */
+    --rail: 216 57% 20%; --rail-fg: 0 0% 100%;       /* primary-darker */
   }
   .dark {
-    --background: 200 22% 8%;
-    --foreground: 40 15% 92%;
-    --card: 200 20% 11%;
-    --card-foreground: 40 15% 92%;
-    --popover: 200 20% 11%;
-    --popover-foreground: 40 15% 92%;
-    --primary: 185 50% 56%;
-    --primary-foreground: 200 30% 8%;
-    --secondary: 200 14% 16%;
-    --secondary-foreground: 40 15% 92%;
-    --muted: 200 14% 16%;
-    --muted-foreground: 200 8% 66%;
-    --accent: 188 25% 18%;
-    --accent-foreground: 185 50% 80%;
-    --destructive: 2 65% 58%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 200 12% 20%;
-    --input: 200 12% 24%;
-    --ring: 185 50% 56%;
-    --ok: 150 45% 62%; --ok-soft: 150 30% 15%;
-    --warn: 36 85% 62%; --warn-soft: 36 40% 15%;
-    --bad: 2 70% 68%; --bad-soft: 2 35% 17%;
-    --info: 210 70% 70%; --info-soft: 210 35% 17%;
-    --rail: 200 30% 6%; --rail-fg: 40 15% 82%;
+    /* USWDS defines no dark theme; this one reuses its system tokens. */
+    --background: 0 0% 11%;
+    --foreground: 0 0% 94%;
+    --card: 0 0% 14%;
+    --card-foreground: 0 0% 94%;
+    --popover: 0 0% 14%;
+    --popover-foreground: 0 0% 94%;
+    --primary: 209 71% 66%;                  /* blue-30 #73b3e7 */
+    --primary-dark: 209 71% 76%;
+    --primary-foreground: 0 0% 11%;
+    --secondary: 0 0% 18%;
+    --secondary-foreground: 0 0% 94%;
+    --muted: 0 0% 18%;
+    --muted-foreground: 0 0% 79%;            /* gray-20 */
+    --accent: 215 40% 20%;
+    --accent-foreground: 209 71% 80%;
+    --destructive: 19 86% 68%;               /* error-light #f39268 */
+    --destructive-foreground: 0 0% 11%;
+    --border: 0 0% 26%;
+    --input: 0 0% 55%;
+    --ring: 210 100% 57%;
+    --ok: 124 66% 66%;   --ok-soft: 130 25% 14%;
+    --warn: 48 99% 76%;  --warn-soft: 40 30% 15%;
+    --bad: 19 86% 68%;   --bad-soft: 10 30% 16%;
+    --info: 188 62% 77%; --info-soft: 197 30% 16%;
+    --rail: 216 57% 12%; --rail-fg: 0 0% 94%;
   }
 }
 
 @layer base {
   * { @apply border-border; }
-  body { @apply bg-background text-foreground; font-family: "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; }
-  h1, h2, .serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: -0.01em; }
-  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  /* USWDS defaults: Source Sans Pro for body and UI, Merriweather for headings, Roboto Mono for code. Body text is 16px. */
+  body { @apply bg-background text-foreground; font-family: "Source Sans Pro", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; font-size: 1rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  h1, h2, .serif { font-family: Merriweather, Georgia, Cambria, "Times New Roman", Times, serif; line-height: 1.25; }
+  .mono { font-family: "Roboto Mono", "Bitstream Vera Sans Mono", Consolas, Courier, monospace; }
+  /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
+  :focus-visible { outline: 0.25rem solid hsl(var(--ring)); outline-offset: 0; }
+}
+
+/* Touch targets: at least 44 by 44 CSS pixels on small or touch screens (USWDS and WCAG 2.5.5 guidance). */
+@media (max-width: 767px), (pointer: coarse) {
+  button:not([role="checkbox"]):not([role="switch"]),
+  [role="tab"],
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    min-height: 44px;
+  }
+  button:not([role="checkbox"]):not([role="switch"]),
+  [role="tab"] {
+    min-width: 44px;
+  }
 }

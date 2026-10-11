@@ -1,0 +1,15 @@
+{
+  "$comment": "DRAFT, NOT LOADED. The loader reads config/rules/*.json only. Tiers come from press descriptions of H.R.1 s.10105 (USDA June 2026 release), not from the statute text or a checked FNS notice. Move to config/rules only after the statute text is read and the tier is 0 or 1.",
+  "rules": [
+    {
+      "layer": "federal", "jurisdiction": "US", "program": "SNAP", "status": "draft",
+      "id": "snap.cost_share.tiers", "kind": "parameter",
+      "title": "State share of SNAP benefit costs by payment error rate",
+      "unit": "json",
+      "value": [{ "minPer": 0, "sharePct": 0 }, { "minPer": 6, "sharePct": 5 }, { "minPer": 8, "sharePct": 10 }, { "minPer": 10, "sharePct": 15 }],
+      "effective": { "from": "2027-10-01" },
+      "source": { "citation": "P.L. 119-21 (H.R.1) s.10105; tiers as reported in USDA's June 2026 release. Statute text not read.", "tier": 3 },
+      "notes": "First fiscal year of application and which year's PER applies are not modelled."
+    }
+  ]
+}

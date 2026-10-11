@@ -52,8 +52,28 @@ export function Transmit() {
         {!data?.length && <Empty>No transmittals yet.</Empty>}
       </div>
       <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle className="serif">Upload file</DialogTitle><DialogDescription>Review the parsed rows before they are saved.</DialogDescription></DialogHeader>
-        <div className="mono text-xs text-muted-foreground">SHA-256 {file?.hash}</div><pre className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{file?.file}</pre></DialogContent></Dialog>
+        <div className="mono text-xs text-muted-foreground">SHA-256 {file?.hash}</div><pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{file?.file}</pre></DialogContent></Dialog>
     </>
+  );
+}
+
+function CostShare({ per: per0 }: { per: string }) {
+  const [per, setPer] = useState(per0 || "8");
+  const [cost, setCost] = useState("150000000");
+  const [r, setR] = useState<any>(null);
+  const [err, setErr] = useState("");
+  const run = async () => { try { setErr(""); setR(await api("GET", `/api/cost-share?per=${encodeURIComponent(per)}&benefitCosts=${encodeURIComponent(cost)}`)); } catch (e: any) { setR(null); setErr(e.message); } };
+  return (
+    <Panel title="State cost share of benefits (H.R.1 section 10105)" hint="Starts FFY2028" className="mb-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1.5"><Label htmlFor="cs-per">Payment error rate (%)</Label><Input id="cs-per" className="w-32" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label htmlFor="cs-cost">Annual benefit costs ($)</Label><Input id="cs-cost" className="w-44" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
+        <Button onClick={run}>Calculate</Button>
+      </div>
+      {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
+      {r && <p className="mt-3 text-sm">At {r.per}% ({r.tier}) the state pays <b>{r.sharePct}%</b> of benefit costs: <b>{money(r.stateCost)}</b>.</p>}
+      <p className="mt-2 text-xs text-muted-foreground">The rate above is the sample dollar error rate, not the weighted PER, so use the state's reported PER here. Which year's PER applies to FFY2028, and the delay provision for high-PER states, are not modelled.</p>
+    </Panel>
   );
 }
 
@@ -63,10 +83,21 @@ export function Insights() {
   const offices = Object.entries<any>(a.byOffice).sort((x, y) => y[1].err / (y[1].n || 1) - x[1].err / (x[1].n || 1));
   const elems = Object.entries<any>(a.byElem).sort((x, y) => y[1].dollars - x[1].dollars);
   const maxD = Math.max(1, ...elems.map(([, v]) => v.dollars));
+  const months = Object.entries<any>(a.byMonth).sort((x, y) => x[0].localeCompare(y[0]));
+  const maxM = Math.max(0.0001, ...months.map(([, v]) => (v.issued ? v.dollars / v.issued : 0)));
+  const causes = Object.entries<any>(a.byCause).sort((x, y) => y[1].dollars - x[1].dollars);
+  const maxC = Math.max(1, ...causes.map(([, v]) => v.dollars));
   return (
     <>
       <PageHead title="Statewide results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNS. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Error rate (sample)" value={a.errorRate == null ? "—" : `${(a.errorRate * 100).toFixed(1)}%`} /><Stat label="Error dollars" value={money(a.errorDollars)} /></div>
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <Panel title="Dollar error rate by sample month">{months.length === 0 ? <Empty>No results yet.</Empty> : <div className="space-y-3">{months.map(([m, v]) => (
+          <div key={m}><div className="mb-1 flex justify-between text-sm"><span>{m}</span><span className="text-xs text-muted-foreground">{v.issued ? ((100 * v.dollars) / v.issued).toFixed(2) : "0.00"}% · {v.err} of {v.n} reviews</span></div><Bar pct={(100 * (v.issued ? v.dollars / v.issued : 0)) / maxM} tone="warn" /></div>))}</div>}</Panel>
+        <Panel title="Error dollars by cause">{causes.length === 0 ? <Empty>None.</Empty> : <div className="space-y-3">{causes.map(([c, v]) => (
+          <div key={c}><div className="mb-1 flex justify-between text-sm"><span>{c} {S.ref.CAUSE[c] || ""}</span><span className="text-xs text-muted-foreground">{v.party} · {v.n} · {money(v.dollars)}</span></div><Bar pct={(100 * v.dollars) / maxC} tone="warn" /></div>))}</div>}</Panel>
+      </div>
+      <CostShare per={a.dollarErrorRate == null ? "" : String((100 * a.dollarErrorRate).toFixed(2))} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="By office">{offices.length === 0 ? <Empty>No transmitted results yet.</Empty> : <div className="space-y-3">{offices.map(([o, v]) => (
           <div key={o}><div className="mb-1 flex justify-between text-sm"><span>{o}</span><span className="text-xs text-muted-foreground">{v.err} of {v.n} · {money(v.dollars)}</span></div><Bar pct={v.n ? (100 * v.err) / v.n : 0} /></div>))}</div>}</Panel>

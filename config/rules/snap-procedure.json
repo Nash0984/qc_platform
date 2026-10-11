@@ -1,0 +1,425 @@
+{
+ "$comment": "SNAP claims (273.18), change reporting (273.12) and ABAWD time-limit constants (273.24). Tier 1: Cornell LII mirror of the CFR, not eCFR. ABAWD age range, exemptions and waiver rules are NOT here: the mirror shows pre-2025 text and P.L. 119-21 changes are unchecked (see rules/_staging). Money in whole cents. Edited only through the rule change gate (HG-7).",
+ "rules": [
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.lookback_months",
+   "kind": "parameter",
+   "title": "Claim calculation lookback, non-IPV claims",
+   "unit": "months",
+   "value": 12,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "back to at least twelve months prior to when you become aware of the overpayment",
+    "snippetHash": "b0f6d6b365afa09a7ee6bf0166cdd050a27c000ff091c3be2ef2e94c230367a8",
+    "tier": 1
+   },
+   "notes": "IPV claims go back to the month the act first occurred. JAWN's 3-year lookback is not in this text. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.max_age_years",
+   "kind": "parameter",
+   "title": "Overpayments older than this are excluded from a claim",
+   "unit": "count",
+   "value": 6,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "that occurred more than six years before you became aware",
+    "snippetHash": "3d1c0106a17d9966cbb8eeea665383776821393a23dae9179a17709b9ff79128",
+    "tier": 1
+   },
+   "notes": "Years. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.retention_pct.ipv",
+   "kind": "parameter",
+   "title": "State retention of collections, IPV claim",
+   "unit": "percent",
+   "value": 35,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "Retention rates are 35% for IPV",
+    "snippetHash": "b1ac7cc57e53a4bc339301b88cbdae29cc912995bc6d051abe96240c99686ab6",
+    "tier": 1
+   },
+   "notes": "Per the page summary; confirm exact paragraph before filing a QC finding that depends on it. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.retention_pct.ihe",
+   "kind": "parameter",
+   "title": "State retention of collections, inadvertent household error claim",
+   "unit": "percent",
+   "value": 20,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "20% for IHE",
+    "snippetHash": "cd5e731c9912d1a4f439ad88f86ffaeb8733fcb39a2cd30eca009babaeca72f3",
+    "tier": 1
+   },
+   "notes": "Collections from unemployment compensation retain 35% (not modelled). Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.retention_pct.ae",
+   "kind": "parameter",
+   "title": "State retention of collections, agency error claim",
+   "unit": "percent",
+   "value": 0,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "nothing for AE",
+    "snippetHash": "4186b10071e710c666d1595112e2a862f8b4649c788fc2f39996623b9657bb7e",
+    "tier": 1
+   },
+   "notes": "No retention on agency error claims. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.min_claim_cents",
+   "kind": "parameter",
+   "title": "Referral at or below this amount need not be established (household not participating)",
+   "unit": "cents",
+   "value": 12500,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "$125 or less",
+    "snippetHash": "1adf45194dfaf65d9c10dc468970813f6ac0ed4b9dc18dd067a469635ad6d5d5",
+    "tier": 1
+   },
+   "notes": "Exception: household currently participating. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.reduction_min_cents.ipv",
+   "kind": "parameter",
+   "title": "Allotment reduction toward IPV claim, minimum",
+   "unit": "cents",
+   "value": 2000,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "greater of $20/month or 20%",
+    "snippetHash": "bee5df0f38049a093c741fda2a34f08746fa5b2f925315fefca2a460e0b4b60f",
+    "tier": 1
+   },
+   "notes": "The reduction is the greater of this amount and the percent rule. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.reduction_pct.ipv",
+   "kind": "parameter",
+   "title": "Allotment reduction toward IPV claim, percent of allotment",
+   "unit": "percent",
+   "value": 20,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "greater of $20/month or 20%",
+    "snippetHash": "bee5df0f38049a093c741fda2a34f08746fa5b2f925315fefca2a460e0b4b60f",
+    "tier": 1
+   },
+   "notes": "See minimum. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.reduction_min_cents.non_ipv",
+   "kind": "parameter",
+   "title": "Allotment reduction toward IHE/AE claim, minimum",
+   "unit": "cents",
+   "value": 1000,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "greater of $10/month or 10%",
+    "snippetHash": "8608191af0c26cb7e97b9f576e32c7ca9e6d6820cfb2f33864c4686fe59144de",
+    "tier": 1
+   },
+   "notes": "The $10 figure is an allotment-reduction floor, not a household installment minimum as JAWN labels it. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.reduction_pct.non_ipv",
+   "kind": "parameter",
+   "title": "Allotment reduction toward IHE/AE claim, percent of allotment",
+   "unit": "percent",
+   "value": 10,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "greater of $10/month or 10%",
+    "snippetHash": "8608191af0c26cb7e97b9f576e32c7ca9e6d6820cfb2f33864c4686fe59144de",
+    "tier": 1
+   },
+   "notes": "See minimum. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.demand_due_days",
+   "kind": "parameter",
+   "title": "Demand letter due date, latest days after initial notice",
+   "unit": "days",
+   "value": 30,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "not later than 30 days",
+    "snippetHash": "69932ccdd7730f2d92d43b8a5d929702e9da88949bd09cc0ac55c342e4429ca6",
+    "tier": 1
+   },
+   "notes": "Calendar days. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.hearing_request_days",
+   "kind": "parameter",
+   "title": "Days the household has to request a fair hearing on a claim",
+   "unit": "days",
+   "value": 90,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "90 days to request a fair hearing",
+    "snippetHash": "e09b0b0e10b49516a37ec5608611daf089231bd6d7b2673ea5ea8d427c31215d",
+    "tier": 1
+   },
+   "notes": "Calendar days. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.claims.establish_quarters_after",
+   "kind": "parameter",
+   "title": "Claim must be established before the last day of the quarter after the quarter of discovery",
+   "unit": "count",
+   "value": 1,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.18 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.18)",
+    "snippet": "establish a claim before the last day of the quarter following the quarter",
+    "snippetHash": "2894a725ebbb384cd8c50b1bb61d86c95155dfbe8e6e691c8345b428c1f5277f",
+    "tier": 1
+   },
+   "notes": "Quarters. The state must also dispose of 90 percent of referrals within that time unless it has an approved alternative plan. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.change.report_days",
+   "kind": "parameter",
+   "title": "Household change report deadline (change-reporting households)",
+   "unit": "days",
+   "value": 10,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.12 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.12)",
+    "snippet": "within 10 days of the date the change becomes known to the household",
+    "snippetHash": "7045efec29b064ef6b2c1dfb605c062c2325beebcb69d02e3682dba6f845e8ce",
+    "tier": 1
+   },
+   "notes": "Simplified reporting households: 10 days from the end of the month of the change. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.change.increase_effect_days",
+   "kind": "parameter",
+   "title": "Benefit increase takes effect no later than the first allotment issued this many days after report",
+   "unit": "days",
+   "value": 10,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.12 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.12)",
+    "snippet": "the first allotment issued 10 days after the date the change was reported",
+    "snippetHash": "8fbdefefbb26f18246d589dfdf09eba7fd96e8f5f4c05300d941cd2486c47b8a",
+    "tier": 1
+   },
+   "notes": "Calendar days. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.change.adverse_notice_days",
+   "kind": "parameter",
+   "title": "Notice of adverse action issued within this many days of the report",
+   "unit": "days",
+   "value": 10,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.12 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.12)",
+    "snippet": "within 10 days of the date the change was reported",
+    "snippetHash": "60d4eea96df2fabdba01ded5bb98343ad320ab7a5aeddf9870be5cd44541229c",
+    "tier": 1
+   },
+   "notes": "Unless a 273.13 exemption applies; mass changes do not use adverse notice. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.abawd.countable_months",
+   "kind": "parameter",
+   "title": "ABAWD countable months allowed",
+   "unit": "count",
+   "value": 3,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.24 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.24)",
+    "snippet": "more than three countable months during any three-year period",
+    "snippetHash": "e205799aba9d6b468b39c482c4e8021129a942b3be012583783a5291f227489d",
+    "tier": 1
+   },
+   "notes": "State picks fixed or rolling clock. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.abawd.window_months",
+   "kind": "parameter",
+   "title": "ABAWD time-limit period",
+   "unit": "months",
+   "value": 36,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.24 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.24)",
+    "snippet": "any three-year period",
+    "snippetHash": "79fb79345c7682ecf5a1f827023f20b66f8a5c76cc2af449cd2236a17d123f0a",
+    "tier": 1
+   },
+   "notes": "Months. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.abawd.hours_per_week",
+   "kind": "parameter",
+   "title": "ABAWD work requirement, hours per week averaged monthly",
+   "unit": "count",
+   "value": 20,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.24 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.24)",
+    "snippet": "20 hours per week, averaged monthly",
+    "snippetHash": "7fabb7f07baff365cb788688f2f54c8bb79d804d0c1dccfd16c1ec45222cffb6",
+    "tier": 1
+   },
+   "notes": "Equals 80 hours a month. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.abawd.hours_per_month",
+   "kind": "parameter",
+   "title": "ABAWD work requirement, hours per month",
+   "unit": "count",
+   "value": 80,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 273.24 (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/273.24)",
+    "snippet": "80 hours a month",
+    "snippetHash": "bacf0f6c6004b6168d22cb95e0172a222b5da6e05ab4be2fee06f34e697305eb",
+    "tier": 1
+   },
+   "notes": "Also the amount needed to regain eligibility within 30 consecutive days. Start date of the rule was not checked; the text was read as of 2026-10-10."
+  }
+ ]
+}

@@ -1,0 +1,110 @@
+{
+ "$comment": "SNAP QC sanction liability, 7 CFR 275.23(d)-(e). Tier 1. Edited only through the rule change gate (HG-7).",
+ "rules": [
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.qc.liability.trigger_pct_of_national",
+   "kind": "parameter",
+   "title": "QC liability: state error rate must exceed this percent of the national performance measure",
+   "unit": "percent",
+   "value": 105,
+   "effective": {
+    "from": "2004-10-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.23(d) (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/275.23); 7 USC 2025(c)(1)(C) (Cornell LII, https://www.law.cornell.edu/uscode/text/7/2025)",
+    "snippet": "exceeds 105 percent of the national performance measure",
+    "snippetHash": "8b2e40325c8ce3f9f80a3e195727ee070f4ff7e6bf77f768562d0c2068c6cab9",
+    "tier": 1
+   },
+   "notes": "Also needs a 95 percent statistical probability. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.qc.liability.consecutive_years",
+   "kind": "parameter",
+   "title": "QC liability: consecutive fiscal years the trigger must hold",
+   "unit": "count",
+   "value": 2,
+   "effective": {
+    "from": "2004-10-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.23(d) (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/275.23); 7 USC 2025(c)(1)(C) (Cornell LII, https://www.law.cornell.edu/uscode/text/7/2025)",
+    "snippet": "for the second or subsequent consecutive fiscal year",
+    "snippetHash": "791826333cf8cfecd36c82436e40b5237ab8a836f710971258b606f40acebe27",
+    "tier": 1
+   },
+   "notes": "Liability starts in the second year. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.qc.liability.base_error_rate_pct",
+   "kind": "parameter",
+   "title": "QC liability: error rate floor subtracted from the state rate",
+   "unit": "percent",
+   "value": 6,
+   "effective": {
+    "from": "2004-10-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.23(d) (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/275.23); 7 USC 2025(c)(1)(C) (Cornell LII, https://www.law.cornell.edu/uscode/text/7/2025)",
+    "snippet": "the difference between the State agency's payment error rate and 6 percent",
+    "snippetHash": "21991db2514ec7cd9a5a409242133dfff33cfd621ea72391ce2b123d9065e1de",
+    "tier": 1
+   },
+   "notes": "Amount = value of all allotments issued x (state PER - 6%) x 10%. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.qc.liability.multiplier_pct",
+   "kind": "parameter",
+   "title": "QC liability: multiplier on the excess error rate",
+   "unit": "percent",
+   "value": 10,
+   "effective": {
+    "from": "2004-10-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.23(d) (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/275.23); 7 USC 2025(c)(1)(C) (Cornell LII, https://www.law.cornell.edu/uscode/text/7/2025)",
+    "snippet": "multiplied by 10 percent",
+    "snippetHash": "d658efe45c591ac901195368d49c8bcc7e1f53e3688ff91a75fbc330620a0441",
+    "tier": 1
+   },
+   "notes": "See base error rate. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "snap.qc.liability.max_investment_pct",
+   "kind": "parameter",
+   "title": "QC liability: share FNS may require the state to invest in administration improvements, and share that may be held at risk",
+   "unit": "percent",
+   "value": 50,
+   "effective": {
+    "from": "2004-10-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.23(d) (Cornell LII mirror, read 2026-10-10: https://www.law.cornell.edu/cfr/text/7/275.23); 7 USC 2025(c)(1)(C) (Cornell LII, https://www.law.cornell.edu/uscode/text/7/2025)",
+    "snippet": "up to 50 percent of the liability",
+    "snippetHash": "717184f5ca43a797090fcc5b380520c5acae8976fdc4c70a0e65236a9eb457a7",
+    "tier": 1
+   },
+   "notes": "Both limits are 50 percent (275.23(e)(1)). Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
+  }
+ ]
+}
