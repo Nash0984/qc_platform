@@ -12,7 +12,7 @@
 - Analytics: error rate is now dollar based (error dollars / issued dollars), Active reviews only, completed (stage 4+) only; below-tolerance variances no longer counted as errors (regression from the Item 8 change); month series, over/under split, cause totals by agency/client.
 - Added: contact log and draft letters (case field work tab), case record preview tab (layout unverified), state cost share calculator (H.R.1 s.10105 tiers, tested at 5.99/6/7.99/8/9.99/10).
 - Tenant filters added: transmittal read, coaching list, user disable, user roles, API key creation, reviewer assignment.
-- tenant-core copied to db/tenant-core (not wired in: app still uses PGlite and application-level tenant filters; the Neon deployment layer is a later step).
+- tenant-core copied to research/tenant-core (not wired in: app still uses PGlite and application-level tenant filters; the Neon deployment layer is a later step).
 - Not ported on purpose: the prototype liability simulator formula (flat penalty per point above 6%, wrong), prototype risk engine (JAWN-style hand weights), embedded launch simulator (demo prop), Hub (research/project notes, not product features).
 - Prototype dispute panel is a static mockup (hard-coded date and element); real dispute workflow still not built. Needs the Handbook Ch.14 start event for the 20-day clock.
 

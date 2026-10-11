@@ -2,7 +2,7 @@
 Extracted to ../jawn-reference/legacy/jawn2/ (1,931 files; 381 identical to the first upload, 89 same name but different, 1,461 new). Nothing edited in place.
 
 ## Done
-- seedStateSnapOptions.ts: 57 rows parsed (50 states, DC, NYC, 5 territories). Staged as draft tier-2 rules in rules/_staging/ (4 rules each: SUA, heating/cooling SUA, phone allowance, BBCE gross percent). 228 rules. FY2026 only; FY2027 SUA (effective 2026-10-01) is absent.
+- seedStateSnapOptions.ts: 57 rows parsed (50 states, DC, NYC, 5 territories). Staged as draft tier-2 rules in research/rules-staging/ (4 rules each: SUA, heating/cooling SUA, phone allowance, BBCE gross percent). 228 rules. FY2026 only; FY2027 SUA (effective 2026-10-01) is absent.
 - federalBenefitTables.ts is now readable. Its FY2026 federal values (allotments, deductions, $744 cap, $35 medical, $24 minimum, $3,000/$4,500 resources) match our tier-0 table.
 
 ## Conflicts found

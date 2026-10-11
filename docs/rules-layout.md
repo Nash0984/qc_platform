@@ -22,4 +22,4 @@ Rules
 - Resolution order stays office > state > federal; the trace shows the layer.
 - The coverage file drives the coverage hub and the gap list.
 - Tables (standard deduction by size, allotments) are one rule with a `table`, not one rule per row.
-- Imported JAWN candidates go to `rules/_staging/` with status `draft` until checked against official text.
+- Imported JAWN candidates go to `research/rules-staging/` with status `draft` until checked against official text.
