@@ -13,17 +13,32 @@ import { Federation } from './auth/federation.js';
 import { WebAuthn } from './auth/webauthn.js';
 import { CaseService, DomainError } from './domain/cases.js';
 import { CAUSE, DISC, ELEMS, ELNAME, ELNAT, FIND, NAT, OCC } from './domain/codes.js';
-import { LINE_LABELS } from './domain/lines.js';
+import { QcRules } from './domain/qcRules.js';
+import { seedRules } from './rules/store.js';
+import { costShare } from './domain/costshare.js';
+import { DisputeService } from './domain/disputes.js';
+import { registerRuleRoutes } from './routes/rules.js';
+import { registerRuleChangeRoutes } from './routes/ruleChanges.js';
+import { RuleChangeService } from './domain/ruleChanges.js';
+import { registerPolicyDocumentRoutes } from './routes/policyDocuments.js';
+import { PolicyDocumentService } from './domain/policyDocuments.js';
 
 declare module 'fastify' { interface FastifyRequest { sess?: Awaited<ReturnType<AuthService['getSession']>>; } }
 
-export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; }
+/** Whole cents. */
+const cents = z.number().int().min(0);
+const todayYmd = () => new Date().toISOString().slice(0, 10);
 
-export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService }> {
-  const app = Fastify({ logger: false, trustProxy: true });
+export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[]; }
+
+export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules }> {
+  const app = Fastify({ logger: false, trustProxy: d.trustedProxies?.length ? d.trustedProxies : false });
   const audit = new Audit(d.db, d.cfg.tenantId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
-  const svc = new CaseService(d.db, d.cfg, audit);
+  await seedRules(d.db);
+  const qc = await QcRules.fromDb(d.db, d.cfg.brand.stateCode);
+  const svc = new CaseService(d.db, d.cfg, audit, qc);
+  const disputes = new DisputeService(d.db, d.cfg, audit, qc);
   const fed = new Federation(d.db, d.cfg, audit, auth, d.baseUrl);
   const origin = new URL(d.baseUrl);
   const wa = new WebAuthn(d.db, audit, auth, { id: d.rpId ?? origin.hostname, name: d.cfg.brand.product, origin: origin.origin });
@@ -119,12 +134,12 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.post('/api/auth/saml/:id/acs', async (req, reply) => { const s = await fed.samlAcs((req.params as any).id, req.body as any, ctxOf(req)); setCookie(reply, s.token); return reply.redirect('/'); });
 
   // ---------- reference data ----------
-  app.get('/api/reference', async () => ({ ELEMS, ELNAME, ELNAT, NAT, CAUSE, DISC, OCC, FIND, LINES: LINE_LABELS, stages: d.cfg.workflow.stages, dispositionDays: d.cfg.workflow.dispositionDays }));
+  app.get('/api/reference', async () => ({ ELEMS, ELNAME, ELNAT, NAT, CAUSE, DISC, OCC, FIND, stages: d.cfg.workflow.stages, dispositionDays: qc.dispositionDays(todayYmd().slice(0, 7)) }));
 
   // ---------- cases ----------
   app.post('/api/intake', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req) => {
     const p = await principalOf(req);
-    const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: z.number().min(0), unearned: z.number().min(0), medical: z.number().min(0), depcare: z.number().min(0), child: z.number().min(0), rent: z.number().min(0), util: z.number().min(0), homeless: z.boolean() });
+    const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean() });
     const b = z.object({ reviewNo: z.string(), caseNumber: z.string(), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(req.body);
     return { id: await svc.intake(p, b) };
   });
@@ -141,13 +156,31 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     await svc.clearance(await principalOf(req), (req.params as any).id, b); return { ok: true };
   });
 
+  app.post('/api/cases/:id/contacts', async (req) => { const b = z.object({ kind: z.string(), outcome: z.string() }).parse(req.body); return { id: await svc.addContact(await principalOf(req), (req.params as any).id, b.kind, b.outcome) }; });
+  app.get('/api/cases/:id/record', async (req) => svc.recordPreview(await principalOf(req), (req.params as any).id));
+  app.get('/api/cases/:id/letters/:task', async (req) => svc.draftLetter(await principalOf(req), (req.params as any).id, (req.params as any).task));
+
+  // ---------- disputes and arbitration (Handbook 310 chapter 14) ----------
+  const D = z.object({ letterReceived: z.string(), finding: z.string(), disposedOn: z.string().optional() });
+  app.get('/api/disputes', async (req) => disputes.list(await principalOf(req)));
+  app.get('/api/disputes/:id', async (req) => disputes.get(await principalOf(req), (req.params as any).id));
+  app.post('/api/cases/:id/disputes', async (req) => ({ id: await disputes.open(await principalOf(req), (req.params as any).id, D.parse(req.body)) }));
+  app.post('/api/disputes/:id/revised-letter', async (req) => { await disputes.reviseLetter(await principalOf(req), (req.params as any).id, D.pick({ letterReceived: true, finding: true }).parse(req.body)); return { ok: true }; });
+  app.put('/api/disputes/:id/packet', async (req) => { await disputes.setPacket(await principalOf(req), (req.params as any).id, z.record(z.string(), z.boolean()).parse(req.body)); return { ok: true }; });
+  app.post('/api/disputes/:id/arbitration-request', async (req) => { await disputes.requestArbitration(await principalOf(req), (req.params as any).id, z.object({ requestDate: z.string(), basis: z.enum(['postmark', 'email received']), regionCopiedOn: z.string(), reason: z.string() }).parse(req.body)); return { ok: true }; });
+  app.post('/api/disputes/:id/decision', async (req) => { await disputes.recordDecision(await principalOf(req), (req.params as any).id, z.object({ decision: z.string(), decisionDate: z.string(), note: z.string() }).parse(req.body)); return { ok: true }; });
+  app.post('/api/disputes/:id/close', async (req) => { await disputes.close(await principalOf(req), (req.params as any).id, z.object({ reason: z.string() }).parse(req.body).reason); return { ok: true }; });
+
   // ---------- human-in-the-loop queue ----------
   app.get('/api/hitl', async (req) => svc.hitlQueue(await principalOf(req)));
   app.post('/api/hitl/:id/decide', async (req) => { const b = z.object({ accept: z.boolean(), reason: z.string().default('') }).parse(req.body); await svc.decideSuggestion(await principalOf(req), (req.params as any).id, b.accept, b.reason); return { ok: true }; });
   app.get('/api/how-it-works', async (req) => {
     need(req);
-    return { vocabulary: d.cfg.vocabulary, roles: Object.fromEntries(Object.entries(d.cfg.roles).map(([k, r]) => [k, { kind: r.kind, label: d.cfg.vocabulary[k] ?? k, permissions: r.permissions, duties: r.duties, postTransmissionOnly: !!r.postTransmissionOnly, readOnly: !!r.readOnly }])), gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties, exclusions: d.cfg.roleExclusions, auth: { mfa: d.cfg.auth.mfa, session: d.cfg.auth.session, lockout: d.cfg.auth.lockout, passwordMin: d.cfg.auth.password.minLength }, workflow: d.cfg.workflow, params: Object.fromEntries(Object.entries(d.cfg.params).map(([k, v]) => [k, { value: v.value, source: v.source, verified: v.verified }])) };
+    return { vocabulary: d.cfg.vocabulary, roles: Object.fromEntries(Object.entries(d.cfg.roles).map(([k, r]) => [k, { kind: r.kind, label: d.cfg.vocabulary[k] ?? k, permissions: r.permissions, duties: r.duties, postTransmissionOnly: !!r.postTransmissionOnly, readOnly: !!r.readOnly }])), gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties, exclusions: d.cfg.roleExclusions, auth: { mfa: d.cfg.auth.mfa, session: d.cfg.auth.session, lockout: d.cfg.auth.lockout, passwordMin: d.cfg.auth.password.minLength }, workflow: d.cfg.workflow, params: qc.parametersInForce(todayYmd()) };
   });
+  registerRuleRoutes(app, { db: d.db, need, today: todayYmd });
+  registerPolicyDocumentRoutes(app, { svc: new PolicyDocumentService(d.db, d.cfg, audit), principalOf });
+  registerRuleChangeRoutes(app, { svc: new RuleChangeService(d.db, d.cfg, audit, qc, todayYmd), principalOf });
   app.get('/api/gates', async () => ({ gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties }));
 
   // ---------- transmittals ----------
@@ -158,13 +191,18 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   // ---------- analytics, coaching ----------
   app.get('/api/analytics', async (req) => svc.analytics(await principalOf(req)));
+  app.get('/api/cost-share', async (req) => {
+    const p = await principalOf(req); if (auth.policy.analyticsScope(p) === 'none') throw new AuthError('forbidden', 'Not permitted', 403);
+    const b = z.object({ per: z.coerce.number().min(0).max(100), benefitCosts: z.coerce.number().int().min(0) }).parse(req.query);
+    return costShare(b.per, b.benefitCosts, qc.costShareTiers(todayYmd()));
+  });
   app.get('/api/coaching', async (req) => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'coaching:read:unit')) { await audit.append({ actorId: p.id, action: 'coaching.read', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
     // Reviewer quality view: workload and rework rates only. Deliberately NOT error counts per reviewer (QC Policy Memo 16-02: metrics must not incentivize undercounting errors).
     const rows = await q<any>(d.db, `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=4 THEN 1 ELSE 0 END) AS submitted,
-      (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.decision='returned') AS returned
-      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_reviewer' LEFT JOIN cases c ON c.reviewer_id=u.id GROUP BY u.id, u.display_name`);
+      (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.tenant_id=u.tenant_id AND cl.decision='returned') AS returned
+      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_reviewer' LEFT JOIN cases c ON c.reviewer_id=u.id AND c.tenant_id=u.tenant_id WHERE u.tenant_id=$1 GROUP BY u.id, u.display_name`, [d.cfg.tenantId]);
     return rows.map((r) => ({ id: r.id, name: r.display_name, cases: Number(r.cases), submitted: Number(r.submitted), returned: Number(r.returned) }));
   });
 
@@ -204,12 +242,12 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.post('/api/admin/users/:id/disable', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
     const id = (req.params as any).id; if (id === p.id) throw new DomainError('self', 'You cannot disable your own account', 400);
-    await d.db.query("UPDATE users SET status='disabled' WHERE id=$1", [id]); await auth.revokeSessions(id);
+    const hit = await q<any>(d.db, "UPDATE users SET status='disabled' WHERE id=$1 AND tenant_id=$2 RETURNING id", [id, d.cfg.tenantId]); if (!hit.length) throw new DomainError('not_found', 'User not found', 404); await auth.revokeSessions(id);
     await audit.append({ actorId: p.id, action: 'user.disable', resourceType: 'user', resourceId: id, outcome: 'success' }); return { ok: true };
   });
   app.post('/api/admin/users/:id/api-key', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
-    const u = await one<any>(d.db, 'SELECT kind FROM users WHERE id=$1', [(req.params as any).id]); if (u?.kind !== 'service') throw new DomainError('not_service', 'API keys are only for service accounts', 400);
+    const u = await one<any>(d.db, 'SELECT kind FROM users WHERE id=$1 AND tenant_id=$2', [(req.params as any).id, d.cfg.tenantId]); if (u?.kind !== 'service') throw new DomainError('not_service', 'API keys are only for service accounts', 400);
     return { key: await auth.createApiKey((req.params as any).id, 'adapter key', p.id) };
   });
   app.get('/api/admin/config', async (req) => {
@@ -227,5 +265,5 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   await app.register(fstatic, { root: fileURLToPath(new URL('../public/', import.meta.url)), wildcard: false });
   app.setNotFoundHandler((req, reply) => { if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Not found' }); return reply.sendFile('index.html'); });
-  return { app, audit, auth, svc };
+  return { app, audit, auth, svc, qc };
 }

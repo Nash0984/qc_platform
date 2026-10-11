@@ -1,4 +1,7 @@
 node_modules
-data
-ingest
 web/node_modules
+# local database and its key: never committed
+data
+*.log
+.env
+.env.*

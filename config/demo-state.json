@@ -1,7 +1,13 @@
 {
   "$comment": "White-label tenant configuration. Everything a state may change lives here: vocabulary, roles, duties, separation-of-duties rules, human-review gates, authentication policy, workflow and parameters. Values marked verified:false are placeholders.",
   "tenantId": "demo-state",
-  "brand": { "product": "QC Platform", "agency": "Demonstration State Department of Human Services", "stateFips": "99", "stateName": "Demonstration State", "accent": "#2f5d8a" },
+  "brand": {
+    "product": "QC Platform",
+    "agency": "Demonstration State Department of Human Services",
+    "stateFips": "99",
+    "stateName": "Demonstration State",
+    "accent": "#2f5d8a"
+  },
   "vocabulary": {
     "qc_reviewer": "QC Reviewer",
     "qc_supervisor": "QC Supervisor",
@@ -10,113 +16,370 @@
   },
   "roles": {
     "qc_reviewer": {
-      "kind": "human", "casework": true,
-      "permissions": ["case:read:assigned", "case:work:assigned", "case:submit:assigned", "suggestion:decide:assigned", "exception:decide:assigned", "doc:write:assigned", "analytics:read:self"],
+      "kind": "human",
+      "casework": true,
+      "permissions": [
+        "case:read:assigned",
+        "case:work:assigned",
+        "case:submit:assigned",
+        "suggestion:decide:assigned",
+        "exception:decide:assigned",
+        "doc:write:assigned",
+        "analytics:read:self"
+      ],
       "duties": [
-        { "text": "Conduct the independent active-case review: records, certification file, field investigation, variances, allotment comparison, cause, narrative", "source": "FNS Handbook 310 steps 211-217" },
-        { "text": "Record every finding using Handbook codes; the reviewer is the human decision-maker", "source": "FNS Handbook 310; QC Policy Memo 16-02" }
+        {
+          "text": "Conduct the independent active-case review: records, certification file, field investigation, variances, allotment comparison, cause, narrative",
+          "source": "FNS Handbook 310 steps 211-217"
+        },
+        {
+          "text": "Record every finding using Handbook codes; the reviewer is the human decision-maker",
+          "source": "FNS Handbook 310; QC Policy Memo 16-02"
+        }
       ]
     },
     "qc_supervisor": {
-      "kind": "human", "casework": true,
-      "permissions": ["case:read:unit", "case:assign", "case:clear", "case:return", "case:amend:unit", "dispute:respond", "coaching:read:unit", "analytics:read:unit", "hitl:queue:unit"],
+      "kind": "human",
+      "casework": true,
+      "permissions": [
+        "case:read:unit",
+        "case:assign",
+        "case:clear",
+        "case:return",
+        "case:amend:unit",
+        "dispute:respond",
+        "coaching:read:unit",
+        "analytics:read:unit",
+        "hitl:queue:unit"
+      ],
       "duties": [
-        { "text": "Assign, review and correct subordinate work with follow-up documentation", "source": "NYC HRA job posting: Quality Control Case Review Supervisor" },
-        { "text": "Verify QC workbooks are complete and budget computations, collateral clearances and system matches follow FNS guidelines", "source": "NYC HRA job posting" },
-        { "text": "Conduct second-party reviews of both error and non-error cases and clear the review for statistical processing (FNS-380 Section A: Supervisor, Date Cleared)", "source": "QC Policy Memo 16-02; SNAP-QCS 380 schema fields 380.A.Supervisor, 380.A.ClearedDate" },
-        { "text": "Coach and train reviewers from second-party review findings; coaching must not create an incentive to undercount errors", "source": "Minnesota QC Lead Worker posting; QC Policy Memo 16-02" },
-        { "text": "Handle correspondence from the agency disagreeing with error findings", "source": "NYC HRA job posting" },
-        { "text": "Supervise error causation analysis and fiscal impact summaries for corrective action planning", "source": "NYC HRA job posting" }
+        {
+          "text": "Assign, review and correct subordinate work with follow-up documentation",
+          "source": "NYC HRA job posting: Quality Control Case Review Supervisor"
+        },
+        {
+          "text": "Verify QC workbooks are complete and budget computations, collateral clearances and system matches follow FNS guidelines",
+          "source": "NYC HRA job posting"
+        },
+        {
+          "text": "Conduct second-party reviews of both error and non-error cases and clear the review for statistical processing (FNS-380 Section A: Supervisor, Date Cleared)",
+          "source": "QC Policy Memo 16-02; SNAP-QCS 380 schema fields 380.A.Supervisor, 380.A.ClearedDate"
+        },
+        {
+          "text": "Coach and train reviewers from second-party review findings; coaching must not create an incentive to undercount errors",
+          "source": "Minnesota QC Lead Worker posting; QC Policy Memo 16-02"
+        },
+        {
+          "text": "Handle correspondence from the agency disagreeing with error findings",
+          "source": "NYC HRA job posting"
+        },
+        {
+          "text": "Supervise error causation analysis and fiscal impact summaries for corrective action planning",
+          "source": "NYC HRA job posting"
+        }
       ]
     },
     "qc_director": {
-      "kind": "human", "casework": true,
-      "permissions": ["case:read:unit", "analytics:read:state", "transmit:approve", "transmit:create", "dispute:decide", "arbitration:request", "config:read", "coaching:read:unit", "hitl:queue:state"],
+      "kind": "human",
+      "casework": true,
+      "permissions": [
+        "case:read:unit",
+        "analytics:read:state",
+        "transmit:approve",
+        "transmit:create",
+        "dispute:decide",
+        "arbitration:request",
+        "config:read",
+        "coaching:read:unit",
+        "hitl:queue:state",
+        "param:propose"
+      ],
       "duties": [
-        { "text": "Approve transmittal of cleared reviews to FNS and meet the 115-day disposition requirement", "source": "7 CFR 275.21; FNS Handbook 310" },
-        { "text": "Decide disputes and request arbitration within the federal window", "source": "FNS Handbook 310" }
+        {
+          "text": "Approve transmittal of cleared reviews to FNS and meet the 115-day disposition requirement",
+          "source": "7 CFR 275.21; FNS Handbook 310"
+        },
+        {
+          "text": "Decide disputes and request arbitration within the federal window",
+          "source": "FNS Handbook 310"
+        }
       ]
     },
     "policy_staff": {
-      "kind": "human", "casework": false, "postTransmissionOnly": true,
-      "permissions": ["analytics:read:state", "config:read", "param:propose"],
-      "duties": [{ "text": "Use finalized results to find policy and procedure causes of error", "source": "QC Policy Memo 16-02 (error review committees act only after transmission)" }]
+      "kind": "human",
+      "casework": false,
+      "postTransmissionOnly": true,
+      "permissions": [
+        "analytics:read:state",
+        "config:read",
+        "param:propose"
+      ],
+      "duties": [
+        {
+          "text": "Use finalized results to find policy and procedure causes of error",
+          "source": "QC Policy Memo 16-02 (error review committees act only after transmission)"
+        }
+      ]
     },
     "corrective_action": {
-      "kind": "human", "casework": false, "postTransmissionOnly": true,
-      "permissions": ["analytics:read:state", "ca:write", "ca:read"],
-      "duties": [{ "text": "Plan and track corrective actions and training from finalized results", "source": "QC Policy Memo 16-02; Minnesota QC Lead Worker posting" }]
+      "kind": "human",
+      "casework": false,
+      "postTransmissionOnly": true,
+      "permissions": [
+        "analytics:read:state",
+        "ca:write",
+        "ca:read"
+      ],
+      "duties": [
+        {
+          "text": "Plan and track corrective actions and training from finalized results",
+          "source": "QC Policy Memo 16-02; Minnesota QC Lead Worker posting"
+        }
+      ]
     },
     "county_staff": {
-      "kind": "human", "casework": false, "postTransmissionOnly": true, "officeScoped": true,
-      "permissions": ["analytics:read:office", "ca:read"],
-      "duties": [{ "text": "Receive error results for the local office for timely corrective action, regardless of dollar amount", "source": "QC Policy Memo 16-02" }]
+      "kind": "human",
+      "casework": false,
+      "postTransmissionOnly": true,
+      "officeScoped": true,
+      "permissions": [
+        "analytics:read:office",
+        "ca:read"
+      ],
+      "duties": [
+        {
+          "text": "Receive error results for the local office for timely corrective action, regardless of dollar amount",
+          "source": "QC Policy Memo 16-02"
+        }
+      ]
     },
     "fns_reviewer": {
-      "kind": "human", "casework": false, "readOnly": true,
-      "permissions": ["case:read:all", "analytics:read:state"],
-      "duties": [{ "text": "Federal reviewers have read-only access to state systems, files and certification data", "source": "QC Policy Memo 17-01" }]
+      "kind": "human",
+      "casework": false,
+      "readOnly": true,
+      "permissions": [
+        "case:read:all",
+        "analytics:read:state"
+      ],
+      "duties": [
+        {
+          "text": "Federal reviewers have read-only access to state systems, files and certification data",
+          "source": "QC Policy Memo 17-01"
+        }
+      ]
     },
     "system_admin": {
-      "kind": "human", "casework": false,
-      "permissions": ["user:admin", "config:read", "config:admin"],
-      "duties": [{ "text": "Manage accounts and configuration. Holds no case access and no audit-edit rights", "source": "Separation of duties (design)" }]
+      "kind": "human",
+      "casework": false,
+      "permissions": [
+        "user:admin",
+        "config:read",
+        "config:admin"
+      ],
+      "duties": [
+        {
+          "text": "Manage accounts and configuration. Holds no case access and no audit-edit rights",
+          "source": "Separation of duties (design)"
+        }
+      ]
     },
     "security_auditor": {
-      "kind": "human", "casework": false,
-      "permissions": ["audit:read", "audit:verify"],
-      "duties": [{ "text": "Read and verify the audit chain. Read only", "source": "Design" }]
+      "kind": "human",
+      "casework": false,
+      "permissions": [
+        "audit:read",
+        "audit:verify"
+      ],
+      "duties": [
+        {
+          "text": "Read and verify the audit chain. Read only",
+          "source": "Design"
+        }
+      ]
     },
     "service_adapter": {
-      "kind": "service", "casework": false,
-      "permissions": ["intake:write"],
-      "duties": [{ "text": "Deliver case extracts from the eligibility system. Can never make or change a finding", "source": "Sidecar design" }]
+      "kind": "service",
+      "casework": false,
+      "permissions": [
+        "intake:write"
+      ],
+      "duties": [
+        {
+          "text": "Deliver case extracts from the eligibility system. Can never make or change a finding",
+          "source": "Sidecar design"
+        }
+      ]
     }
   },
   "roleExclusions": [
-    ["system_admin", "qc_reviewer"], ["system_admin", "qc_supervisor"], ["system_admin", "qc_director"],
-    ["security_auditor", "qc_reviewer"], ["security_auditor", "qc_supervisor"], ["security_auditor", "system_admin"]
+    [
+      "system_admin",
+      "qc_reviewer"
+    ],
+    [
+      "system_admin",
+      "qc_supervisor"
+    ],
+    [
+      "system_admin",
+      "qc_director"
+    ],
+    [
+      "security_auditor",
+      "qc_reviewer"
+    ],
+    [
+      "security_auditor",
+      "qc_supervisor"
+    ],
+    [
+      "security_auditor",
+      "system_admin"
+    ]
   ],
   "separationOfDuties": [
-    { "id": "SOD-1", "action": "case:clear", "rule": "actor-is-not-case-reviewer", "text": "A supervisor cannot clear a case they reviewed" },
-    { "id": "SOD-2", "action": "case:amend", "rule": "actor-is-not-case-reviewer", "text": "Amendments during clearance are made by someone other than the original reviewer, and are recorded" },
-    { "id": "SOD-3", "action": "transmit:approve", "rule": "actor-did-not-clear-any-case-in-batch", "text": "The transmittal approver did not clear cases in the batch" }
+    {
+      "id": "SOD-1",
+      "action": "case:clear",
+      "rule": "actor-is-not-case-reviewer",
+      "text": "A supervisor cannot clear a case they reviewed"
+    },
+    {
+      "id": "SOD-2",
+      "action": "case:amend",
+      "rule": "actor-is-not-case-reviewer",
+      "text": "Amendments during clearance are made by someone other than the original reviewer, and are recorded"
+    },
+    {
+      "id": "SOD-3",
+      "action": "transmit:approve",
+      "rule": "actor-did-not-clear-any-case-in-batch",
+      "text": "The transmittal approver did not clear cases in the batch"
+    },
+    {
+      "id": "SOD-4",
+      "action": "param:decide",
+      "rule": "actor-is-not-proposer",
+      "text": "The person who proposes a parameter change cannot decide it"
+    }
   ],
   "humanGates": [
-    { "id": "HG-1", "name": "Findings are human", "decides": "case findings and Item 8 result", "requiredRole": "qc_reviewer", "stepUp": false, "reasonRequired": false, "systemMayDecide": false },
-    { "id": "HG-2", "name": "Model suggestions", "decides": "accept or reject a risk or rule suggestion", "requiredRole": "qc_reviewer", "stepUp": false, "reasonRequired": true, "systemMayDecide": false },
-    { "id": "HG-3", "name": "Second-party review and clearance", "decides": "clear or return a completed review", "requiredRole": "qc_supervisor", "stepUp": true, "reasonRequired": false, "systemMayDecide": false, "scope": "all-cases" },
-    { "id": "HG-4", "name": "Intake exceptions", "decides": "data-quality exceptions on incoming cases", "requiredRole": "qc_reviewer", "stepUp": false, "reasonRequired": true, "systemMayDecide": false },
-    { "id": "HG-5", "name": "Transmittal approval", "decides": "release of a batch to FNS", "requiredRole": "qc_director", "stepUp": true, "reasonRequired": false, "systemMayDecide": false },
-    { "id": "HG-6", "name": "Disputes and arbitration", "decides": "response to agency dispute; arbitration request", "requiredRole": "qc_director", "stepUp": true, "reasonRequired": true, "systemMayDecide": false }
+    {
+      "id": "HG-1",
+      "name": "Findings are human",
+      "decides": "case findings and Item 8 result",
+      "requiredRole": "qc_reviewer",
+      "stepUp": false,
+      "reasonRequired": false,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-2",
+      "name": "Model suggestions",
+      "decides": "accept or reject a risk or rule suggestion",
+      "requiredRole": "qc_reviewer",
+      "stepUp": false,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-3",
+      "name": "Second-party review and clearance",
+      "decides": "clear or return a completed review",
+      "requiredRole": "qc_supervisor",
+      "stepUp": true,
+      "reasonRequired": false,
+      "systemMayDecide": false,
+      "scope": "all-cases"
+    },
+    {
+      "id": "HG-4",
+      "name": "Intake exceptions",
+      "decides": "data-quality exceptions on incoming cases",
+      "requiredRole": "qc_reviewer",
+      "stepUp": false,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-5",
+      "name": "Transmittal approval",
+      "decides": "release of a batch to FNS",
+      "requiredRole": "qc_director",
+      "stepUp": true,
+      "reasonRequired": false,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-6",
+      "name": "Disputes and arbitration",
+      "decides": "response to agency dispute; arbitration request",
+      "requiredRole": "qc_director",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-7",
+      "name": "Parameter changes",
+      "decides": "accept or reject a proposed change to a policy parameter value, source or verified status",
+      "requiredRole": "qc_director",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    }
   ],
   "auth": {
-    "password": { "minLength": 14, "denyCommon": true, "scryptN": 32768 },
-    "lockout": { "maxFailures": 5, "lockMinutes": 15 },
-    "session": { "idleMinutes": 15, "absoluteHours": 8, "cookie": "qcp_session" },
-    "mfa": { "requiredForAll": true, "methods": ["totp", "webauthn"], "recoveryCodes": 10, "stepUpMinutes": 5 },
-    "oidc": { "providers": [] },
-    "saml": { "providers": [] },
-    "idpRoleMapping": { "claim": "groups", "map": {} },
+    "password": {
+      "minLength": 14,
+      "denyCommon": true,
+      "scryptN": 32768
+    },
+    "lockout": {
+      "maxFailures": 5,
+      "lockMinutes": 15
+    },
+    "session": {
+      "idleMinutes": 15,
+      "absoluteHours": 8,
+      "cookie": "qcp_session"
+    },
+    "mfa": {
+      "requiredForAll": true,
+      "methods": [
+        "totp",
+        "webauthn"
+      ],
+      "recoveryCodes": 10,
+      "stepUpMinutes": 5
+    },
+    "oidc": {
+      "providers": []
+    },
+    "saml": {
+      "providers": []
+    },
+    "idpRoleMapping": {
+      "claim": "groups",
+      "map": {}
+    },
     "$note": "OIDC and SAML providers are added here per state (IAL2/AAL2 federation). Built-in accounts remain for the sidecar mode."
   },
   "workflow": {
-    "stages": ["Assigned", "Field work", "Determination", "File assembly", "Clearance", "Cleared", "Transmitted"],
-    "dispositionDays": 115,
-    "clearance": { "enabled": true, "scope": "all-cases", "amendmentsRequireRecord": true, "returnRequiresComment": true }
-  },
-  "params": {
-    "thresh": { "value": 58, "source": "US Digital Response, 'Is This Working?' (FY26 tolerance); Handbook edition supplied shows $48 for FY2022", "verified": false },
-    "medStd": { "value": 35, "source": "Handbook 310 computation sheet line 15", "verified": false },
-    "shelterCap": { "value": 744, "source": "placeholder", "verified": false },
-    "minBenefit": { "value": 24, "source": "placeholder", "verified": false },
-    "homeless": { "value": 198.99, "source": "placeholder", "verified": false },
-    "std": { "value": { "s13": 209, "s4": 223, "s5": 261, "s6": 299 }, "source": "placeholder", "verified": false },
-    "tfp": { "value": { "1": 298, "2": 546, "3": 785, "4": 994, "5": 1183, "6": 1421, "7": 1571, "8": 1789 }, "source": "placeholder", "verified": false },
-    "addlTfp": { "value": 218, "source": "placeholder", "verified": false },
-    "gross": { "value": { "1": 1696, "2": 2292, "3": 2888, "4": 3483, "5": 4079, "6": 4675, "7": 5271, "8": 5867 }, "source": "placeholder", "verified": false },
-    "addlGross": { "value": 596, "source": "placeholder", "verified": false },
-    "net": { "value": { "1": 1305, "2": 1763, "3": 2221, "4": 2680, "5": 3138, "6": 3596, "7": 4055, "8": 4513 }, "source": "placeholder", "verified": false },
-    "addlNet": { "value": 459, "source": "placeholder", "verified": false }
+    "stages": [
+      "Assigned",
+      "Field work",
+      "Determination",
+      "File assembly",
+      "Clearance",
+      "Cleared",
+      "Transmitted"
+    ],
+    "clearance": {
+      "enabled": true,
+      "scope": "all-cases",
+      "amendmentsRequireRecord": true,
+      "returnRequiresComment": true
+    }
   }
 }

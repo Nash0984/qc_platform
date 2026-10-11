@@ -1,0 +1,2171 @@
+{
+  "$comment": "SNAP FNS-380 computation, QC variance and benefit parameters. Money in whole cents. Layer federal. Edited only through the rule change gate (HG-7).",
+  "rules": [
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.shelter_cap",
+      "kind": "parameter",
+      "title": "Maximum excess shelter deduction (no elderly/disabled member)",
+      "description": "FNS-380 line 27",
+      "unit": "cents",
+      "value": 74400,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "USDA FNS FY2026 maximum allotments and deductions (eff. 2025-10-01): fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26maximumAllotments-deductions.pdf",
+        "snippet": "Extracted from the document: Maximum excess shelter deduction (no elderly/disabled member) = 74400",
+        "tier": 0,
+        "snippetHash": "5b57243fb277649ab0240b76a54453eb68fb8f751eaef55e29b9e6ba35e18ad7"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.shelter_cap",
+      "kind": "parameter",
+      "title": "Maximum excess shelter deduction (no elderly/disabled member)",
+      "description": "FNS-380 line 27",
+      "unit": "cents",
+      "value": 76900,
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Maximum excess shelter deduction (no elderly/disabled member) = 76900",
+        "tier": 0,
+        "snippetHash": "bbd0a5e18b9ed328ec2acc45f84ce09082d5be268d54fdbe2d6895077341ad03"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.min_benefit",
+      "kind": "parameter",
+      "title": "Minimum monthly allotment, households of 1-2",
+      "description": "Applies to eligible 1- and 2-person households",
+      "unit": "cents",
+      "value": 2400,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "State FY2026 COLA memos quoting FNS figures: Alaska DHSS fy2026-cola-memo.pdf; Maryland DHS AT 26-05",
+        "snippet": "Extracted from the document: Minimum monthly allotment, households of 1-2 = 2400",
+        "tier": 1,
+        "snippetHash": "7ba8147b4bae67d0c520f25474a60cd13892779989c8c612f044979efba44e39"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.min_benefit",
+      "kind": "parameter",
+      "title": "Minimum monthly allotment, households of 1-2",
+      "description": "Applies to eligible 1- and 2-person households",
+      "unit": "cents",
+      "value": 2500,
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Minimum monthly allotment, households of 1-2 = 2500",
+        "tier": 0,
+        "snippetHash": "e4bd91c31a1c356a4c9eab3bda5d5bd51ad7ce4bc04c6943be916f938f6602d5"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.homeless_ded",
+      "kind": "parameter",
+      "title": "Standard homeless shelter deduction",
+      "description": "FNS-380 line 21",
+      "unit": "cents",
+      "value": 19899,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "USDA FNS FY2026 maximum allotments and deductions (eff. 2025-10-01): fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26maximumAllotments-deductions.pdf",
+        "snippet": "Extracted from the document: Standard homeless shelter deduction = 19899",
+        "tier": 0,
+        "snippetHash": "69684124e72c504909ee9536e1f11967968a136bd226ef37699002fe9dc97234"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.homeless_ded",
+      "kind": "parameter",
+      "title": "Standard homeless shelter deduction",
+      "description": "FNS-380 line 21",
+      "unit": "cents",
+      "value": 20566,
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Standard homeless shelter deduction = 20566",
+        "tier": 0,
+        "snippetHash": "10bb751f270c1b1951ef7a705cd92c8792a6a81f6b8bbfc50ff500d5c90d7f2b"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.std_ded",
+      "kind": "parameter",
+      "title": "Standard deduction by household size",
+      "description": "FNS-380 line 13; sizes 1-3, 4, 5, 6 or more",
+      "unit": "cents",
+      "value": {
+        "1": 20900,
+        "2": 20900,
+        "3": 20900,
+        "4": 22300,
+        "5": 26100,
+        "6": 29900
+      },
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "USDA FNS FY2026 maximum allotments and deductions (eff. 2025-10-01): fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26maximumAllotments-deductions.pdf",
+        "snippet": "Extracted from the document: Standard deduction by household size = {\"1\":20900,\"2\":20900,\"3\":20900,\"4\":22300,\"5\":26100,\"6\":29900}",
+        "tier": 0,
+        "snippetHash": "2aa3e7fb496b988e427344c0ef4cdb8a399f663bc4c7f6d378b4bac9c21c29cb"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.std_ded",
+      "kind": "parameter",
+      "title": "Standard deduction by household size",
+      "description": "FNS-380 line 13; sizes 1-3, 4, 5, 6 or more",
+      "unit": "cents",
+      "value": {
+        "1": 21700,
+        "2": 21700,
+        "3": 21700,
+        "4": 22900,
+        "5": 26800,
+        "6": 30800
+      },
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Standard deduction by household size = {\"1\":21700,\"2\":21700,\"3\":21700,\"4\":22900,\"5\":26800,\"6\":30800}",
+        "tier": 0,
+        "snippetHash": "1075feac9a6e98eb23630c3874ef13c54aad258062b74d56ddb2b746383bea4a"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tfp",
+      "kind": "parameter",
+      "title": "Maximum allotment by household size",
+      "description": "FNS-380 line 32",
+      "unit": "cents",
+      "value": {
+        "1": 29800,
+        "2": 54600,
+        "3": 78500,
+        "4": 99400,
+        "5": 118300,
+        "6": 142100,
+        "7": 157100,
+        "8": 178900
+      },
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "USDA FNS FY2026 maximum allotments and deductions (eff. 2025-10-01): fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26maximumAllotments-deductions.pdf",
+        "snippet": "Extracted from the document: Maximum allotment by household size = {\"1\":29800,\"2\":54600,\"3\":78500,\"4\":99400,\"5\":118300,\"6\":142100,\"7\":157100,\"8\":178900}",
+        "tier": 0,
+        "snippetHash": "811d8409022e465770a29378b424615bdb15c8448ad0bda9352e670bc16565ba"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tfp",
+      "kind": "parameter",
+      "title": "Maximum allotment by household size",
+      "description": "FNS-380 line 32",
+      "unit": "cents",
+      "value": {
+        "1": 30600,
+        "2": 56200,
+        "3": 80800,
+        "4": 102300,
+        "5": 121700,
+        "6": 146300,
+        "7": 161600,
+        "8": 184100
+      },
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Maximum allotment by household size = {\"1\":30600,\"2\":56200,\"3\":80800,\"4\":102300,\"5\":121700,\"6\":146300,\"7\":161600,\"8\":184100}",
+        "tier": 0,
+        "snippetHash": "d7cf29e3665a96b0a3900db020377e4d699cc49237d83c4c0ada6ac484426b56"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tfp_addl",
+      "kind": "parameter",
+      "title": "Maximum allotment, each member above 8",
+      "description": "FNS-380 line 32",
+      "unit": "cents",
+      "value": 21800,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "USDA FNS FY2026 maximum allotments and deductions (eff. 2025-10-01): fns-prod.azureedge.us/sites/default/files/resource-files/snap-fy26maximumAllotments-deductions.pdf",
+        "snippet": "Extracted from the document: Maximum allotment, each member above 8 = 21800",
+        "tier": 0,
+        "snippetHash": "aff3c6e5015af26ccf1d398bf6c483b48a69f0bdd6b0dc64df1ea513fde9bd99"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tfp_addl",
+      "kind": "parameter",
+      "title": "Maximum allotment, each member above 8",
+      "description": "FNS-380 line 32",
+      "unit": "cents",
+      "value": 22500,
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Maximum allotment, each member above 8 = 22500",
+        "tier": 0,
+        "snippetHash": "36d6b00561cfc2ab555a943061cce0eee6e747f44564fc74348666c95fd565ef"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.gross_limit",
+      "kind": "parameter",
+      "title": "Gross monthly income limit (130% of poverty) by household size",
+      "description": "FNS-380 line 10",
+      "unit": "cents",
+      "value": {
+        "1": 169600,
+        "2": 229200,
+        "3": 288800,
+        "4": 348300,
+        "5": 407900,
+        "6": 467500,
+        "7": 527100,
+        "8": 586700
+      },
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "State FY2026 COLA memos quoting FNS figures: Alaska DHSS fy2026-cola-memo.pdf; Maryland DHS AT 26-05",
+        "snippet": "Extracted from the document: Gross monthly income limit (130% of poverty) by household size = {\"1\":169600,\"2\":229200,\"3\":288800,\"4\":348300,\"5\":407900,\"6\":467500,\"7\":527100,\"8\":586700}",
+        "tier": 1,
+        "snippetHash": "80dd058aa09875b651637b6319021192537d9e8adc823f424e747e020fbb5e0d"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.gross_limit",
+      "kind": "parameter",
+      "title": "Gross monthly income limit (130% of poverty) by household size",
+      "description": "FNS-380 line 10",
+      "unit": "cents",
+      "value": {
+        "1": 172900,
+        "2": 234500,
+        "3": 296000,
+        "4": 357500,
+        "5": 419100,
+        "6": 480600,
+        "7": 542100,
+        "8": 603700
+      },
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Gross monthly income limit (130% of poverty) by household size = {\"1\":172900,\"2\":234500,\"3\":296000,\"4\":357500,\"5\":419100,\"6\":480600,\"7\":542100,\"8\":603700}",
+        "tier": 0,
+        "snippetHash": "27797240bf1b0dd0ceac7141931790ba5b6cb2c5a15b4e1e5e83d17abebcadd8"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.gross_addl",
+      "kind": "parameter",
+      "title": "Gross income limit, each member above 8",
+      "description": "FNS-380 line 10",
+      "unit": "cents",
+      "value": 59600,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "State FY2026 COLA memos quoting FNS figures: Alaska DHSS fy2026-cola-memo.pdf; Maryland DHS AT 26-05",
+        "snippet": "Extracted from the document: Gross income limit, each member above 8 = 59600",
+        "tier": 1,
+        "snippetHash": "223ef3fae32faee3a679f304178d4bf81304b23fd9b5bb24d46ad7c8de98b288"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.gross_addl",
+      "kind": "parameter",
+      "title": "Gross income limit, each member above 8",
+      "description": "FNS-380 line 10",
+      "unit": "cents",
+      "value": 61600,
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Gross income limit, each member above 8 = 61600",
+        "tier": 0,
+        "snippetHash": "ecea82744cc92acb333b63c2e95518ea13fc7fa9a48ccfa391d11f73e4576678"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.net_limit",
+      "kind": "parameter",
+      "title": "Net monthly income limit (100% of poverty) by household size",
+      "description": "FNS-380 line 31",
+      "unit": "cents",
+      "value": {
+        "1": 130500,
+        "2": 176300,
+        "3": 222100,
+        "4": 268000,
+        "5": 313800,
+        "6": 359600,
+        "7": 405500,
+        "8": 451300
+      },
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "State FY2026 COLA memos quoting FNS figures: Alaska DHSS fy2026-cola-memo.pdf; Maryland DHS AT 26-05",
+        "snippet": "Extracted from the document: Net monthly income limit (100% of poverty) by household size = {\"1\":130500,\"2\":176300,\"3\":222100,\"4\":268000,\"5\":313800,\"6\":359600,\"7\":405500,\"8\":451300}",
+        "tier": 1,
+        "snippetHash": "0ca6a0fe0544dd7498c45d649f27455a63199067888c3a1c4ce980c33037fa74"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.net_limit",
+      "kind": "parameter",
+      "title": "Net monthly income limit (100% of poverty) by household size",
+      "description": "FNS-380 line 31",
+      "unit": "cents",
+      "value": {
+        "1": 133000,
+        "2": 180400,
+        "3": 227700,
+        "4": 275000,
+        "5": 322400,
+        "6": 369700,
+        "7": 417000,
+        "8": 464400
+      },
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Net monthly income limit (100% of poverty) by household size = {\"1\":133000,\"2\":180400,\"3\":227700,\"4\":275000,\"5\":322400,\"6\":369700,\"7\":417000,\"8\":464400}",
+        "tier": 0,
+        "snippetHash": "19d2c4e69c210396727749a9432064127ad0d51d236576c26df0a73b2e30a55f"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.net_addl",
+      "kind": "parameter",
+      "title": "Net income limit, each member above 8",
+      "description": "FNS-380 line 31",
+      "unit": "cents",
+      "value": 45900,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "State FY2026 COLA memos quoting FNS figures: Alaska DHSS fy2026-cola-memo.pdf; Maryland DHS AT 26-05",
+        "snippet": "Extracted from the document: Net income limit, each member above 8 = 45900",
+        "tier": 1,
+        "snippetHash": "47f24a1e338df38b4ecc738ca1d60f909a50fa9855699f00195e3b43b8eff54e"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.net_addl",
+      "kind": "parameter",
+      "title": "Net income limit, each member above 8",
+      "description": "FNS-380 line 31",
+      "unit": "cents",
+      "value": 47400,
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "USDA FNS FY2027 COLA memo (eff. 2026-10-01, 48 states + DC): usda.gov/sites/default/files/guidance-documents/fna.snap-cola2027.pdf",
+        "snippet": "Extracted from the document: Net income limit, each member above 8 = 47400",
+        "tier": 0,
+        "snippetHash": "69453d936dbb740d79888302d1de26ad617cfdc9df140a08b6146bd938fdb204"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount. Ineligible cases (Item 8 code 4) always count.",
+      "unit": "cents",
+      "value": 5700,
+      "effective": {
+        "from": "2024-10-01",
+        "to": "2025-09-30"
+      },
+      "source": {
+        "citation": "USDA FNS Error Tolerance Threshold page: FY2025 $57",
+        "snippet": "FY2025 tolerance threshold = $57",
+        "tier": 0,
+        "snippetHash": "d4dc3809e58264ba20352dc8d897bb70e950a5a779dcdeda6c2fa26f9d24c44d"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount. Ineligible cases (Item 8 code 4) always count.",
+      "unit": "cents",
+      "value": 5800,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2026-09-30"
+      },
+      "source": {
+        "citation": "USDA FNS Error Tolerance Threshold page: FY2026 $58 (PM 25-04)",
+        "snippet": "FY2026 tolerance threshold = $58",
+        "tier": 0,
+        "snippetHash": "35ee8453b1b2f9de987f1591ee61fa4ed84a5a2adf2539d74d8eec43329091f8"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount.",
+      "unit": "cents",
+      "value": 5800,
+      "effective": {
+        "from": "2026-10-01"
+      },
+      "source": {
+        "citation": "FY2027 threshold not yet published by FNS; FY2026 value carried forward as a placeholder",
+        "tier": 2
+      },
+      "notes": "Replace when FNS publishes the FY2027 threshold. Until then results for sample months from October 2026 are provisional."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.earned_ded_pct",
+      "kind": "parameter",
+      "title": "Earned income deduction rate",
+      "unit": "percent",
+      "value": 20,
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "description": "FNS-380 line 11",
+      "source": {
+        "citation": "FNS Handbook 310 computation instructions (Change 1, 2-3-22), income computation",
+        "snippet": "multiply the total gross monthly earned income by: 20 percent and subtract that amount from the total gross income",
+        "tier": 0,
+        "snippetHash": "ae6a3f13d29525cabdff1cf416bdf04e5547b790153e731e53137d1af9ad7240"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.medical_threshold",
+      "kind": "parameter",
+      "title": "Medical expense amount not deductible",
+      "unit": "cents",
+      "value": 3500,
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "description": "FNS-380 line 15; only the excess over this amount is deducted for an elderly or disabled member",
+      "source": {
+        "citation": "FNS Handbook 310 s.1170, element 365",
+        "snippet": "A household may deduct the reported medical expenses (in excess of $35) of any household member who is elderly or disabled provided the expenses are not being reimbursed.",
+        "tier": 0,
+        "snippetHash": "d0e63c8fe5d82bb82b95167943c300924b640778b37de225d8489534ed7cbaff"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.shelter_threshold_pct",
+      "kind": "parameter",
+      "title": "Excess shelter threshold",
+      "unit": "percent",
+      "value": 50,
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "description": "FNS-380 line 23: shelter costs count as excess only above this share of income after other deductions",
+      "source": {
+        "citation": "7 CFR 273.9(d)(6)(ii) (eCFR, version of 2026-05-26); FNS-380 line 23. Value checked against the quoted regulation text; the rule's start date (2000-01-01) was not checked. Read at https://ecfr.gov/on/2026-05-26/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.9",
+        "snippet": "Excess shelter deduction. Monthly shelter expenses in excess of 50 percent of the household's income after all other deductions in paragraphs (d)(1) through (d)(5) of this section have been allowed.",
+        "tier": 0,
+        "snippetHash": "cf50c534e2642647796ef26c05d42e8ff7af24b46e07f47422edcc1e59168c92"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.net_income_pct",
+      "kind": "parameter",
+      "title": "Household contribution rate",
+      "unit": "percent",
+      "value": 30,
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "description": "FNS-380 line 33: share of net income subtracted from the maximum allotment",
+      "source": {
+        "citation": "7 CFR 273.10(e)(2)(ii)(A) (eCFR, version of 2026-05-22); FNS-380 line 33. Value checked against the quoted regulation text; the rule's start date (2000-01-01) was not checked. Read at https://ecfr.gov/on/2026-05-22/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-D/section-273.10",
+        "snippet": "the household's monthly allotment shall be equal to the maximum SNAP allotment for the household's size reduced by 30 percent of the household's net monthly income as calculated in paragraph (e)(1) of this section.",
+        "tier": 0,
+        "snippetHash": "2f4579606f4a59b23066079763b41ca249770db67fee3ce447e498c82216f5ea"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.hh",
+      "kind": "computation",
+      "title": "Household size",
+      "unit": "count",
+      "expr": {
+        "op": "max",
+        "args": [
+          1,
+          {
+            "fact": "hh"
+          }
+        ]
+      },
+      "inputs": [
+        "fact:hh"
+      ],
+      "description": "Household size, at least 1",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Household size, at least 1",
+        "tier": 1,
+        "snippetHash": "8f029cc0323f3cfda68e00c44706fd79770a6a36bc7a796c3a9b299674beb38f"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l1",
+      "kind": "computation",
+      "title": "Line 1: gross earned income",
+      "unit": "cents",
+      "expr": {
+        "fact": "earned"
+      },
+      "inputs": [
+        "fact:earned"
+      ],
+      "description": "Total gross monthly earned income",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Total gross monthly earned income",
+        "tier": 1,
+        "snippetHash": "0f043f620af3886325ff6a9dfba1e90244dbb51cf90ee2ef527340fef476690b"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l9",
+      "kind": "computation",
+      "title": "Line 9: total gross income",
+      "unit": "cents",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "fact": "earned"
+          },
+          {
+            "fact": "unearned"
+          }
+        ]
+      },
+      "inputs": [
+        "fact:earned",
+        "fact:unearned"
+      ],
+      "description": "Earned plus unearned income",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Earned plus unearned income",
+        "tier": 1,
+        "snippetHash": "d7812b6bf3287e62e55ac3ea3d7e15392aba160c827378dbbc6a080bd64b9bb4"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l10",
+      "kind": "computation",
+      "title": "Line 10: gross income limit",
+      "unit": "cents",
+      "expr": {
+        "op": "lookupAddl",
+        "table": "snap.param.gross_limit",
+        "addl": "snap.param.gross_addl",
+        "key": {
+          "ref": "snap.hh"
+        },
+        "from": 8
+      },
+      "inputs": [
+        "snap.param.gross_limit",
+        "snap.param.gross_addl",
+        "snap.hh"
+      ],
+      "description": "Gross limit for the household size",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Gross limit for the household size",
+        "tier": 1,
+        "snippetHash": "b2a4fab6f6c06a492472fe4a9100272afef3ab077edad366e71f56defd7fa531"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.gross_fail",
+      "kind": "computation",
+      "title": "Gross income test failed",
+      "unit": "bool",
+      "expr": {
+        "op": "and",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "ref": "snap.l9"
+              },
+              {
+                "ref": "snap.l10"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "ed"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "cat"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.l9",
+        "snap.l10",
+        "fact:ed",
+        "fact:cat"
+      ],
+      "description": "Gross income exceeds the limit and the household is neither elderly/disabled nor categorically eligible",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Gross income exceeds the limit and the household is neither elderly/disabled nor categorically eligible",
+        "tier": 1,
+        "snippetHash": "39b2f95eda8328283f312881e0f3e73a70011466f540284b3441e2d2794d194e"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l11",
+      "kind": "computation",
+      "title": "Line 11: earned income deduction",
+      "unit": "cents",
+      "expr": {
+        "op": "pct",
+        "of": {
+          "ref": "snap.l1"
+        },
+        "rate": {
+          "ref": "snap.param.earned_ded_pct"
+        },
+        "mode": "half-up",
+        "step": 100
+      },
+      "inputs": [
+        "snap.l1",
+        "snap.param.earned_ded_pct"
+      ],
+      "description": "Earned income deduction, rounded to the nearest whole dollar",
+      "notes": "Rounded half-up to a whole dollar, as the previous implementation did. Confirm against Handbook 310 before treating as verified.",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Earned income deduction, rounded to the nearest whole dollar",
+        "tier": 1,
+        "snippetHash": "8683e60f5c0121d7ac83d1c1c0665e5586a1c0500f0d9feb3d67960c0b0088dd"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l12",
+      "kind": "computation",
+      "title": "Line 12: income after earned income deduction",
+      "unit": "cents",
+      "expr": {
+        "op": "sub",
+        "args": [
+          {
+            "ref": "snap.l9"
+          },
+          {
+            "ref": "snap.l11"
+          }
+        ]
+      },
+      "inputs": [
+        "snap.l9",
+        "snap.l11"
+      ],
+      "description": "Line 9 minus line 11",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Line 9 minus line 11",
+        "tier": 1,
+        "snippetHash": "13eefefdbe67b40d66d9f2fca5a1144400cbb766bf4bdf5cd619069fc4eeba79"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l13",
+      "kind": "computation",
+      "title": "Line 13: standard deduction",
+      "unit": "cents",
+      "expr": {
+        "op": "lookup",
+        "table": "snap.param.std_ded",
+        "key": {
+          "ref": "snap.hh"
+        },
+        "clamp": 6
+      },
+      "inputs": [
+        "snap.param.std_ded",
+        "snap.hh"
+      ],
+      "description": "Standard deduction for the household size (6 or more share one amount)",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Standard deduction for the household size (6 or more share one amount)",
+        "tier": 1,
+        "snippetHash": "004cdad472bf6321cfbe517d58afc22a5a28e0838ba0dfe340b02b3a398f1c8a"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l14",
+      "kind": "computation",
+      "title": "Line 14: medical expenses reported",
+      "unit": "cents",
+      "expr": {
+        "fact": "medical"
+      },
+      "inputs": [
+        "fact:medical"
+      ],
+      "description": "Reported medical expenses",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Reported medical expenses",
+        "tier": 1,
+        "snippetHash": "b2d083e7a32a3e2a3dc9a060c96ba4a8d644881e2c0cdad0190b98940ba2f038"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l15",
+      "kind": "computation",
+      "title": "Line 15: medical deduction",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "fact": "ed"
+          },
+          {
+            "op": "max",
+            "args": [
+              0,
+              {
+                "op": "sub",
+                "args": [
+                  {
+                    "ref": "snap.l14"
+                  },
+                  {
+                    "ref": "snap.param.medical_threshold"
+                  }
+                ]
+              }
+            ]
+          },
+          0
+        ]
+      },
+      "inputs": [
+        "fact:ed",
+        "snap.l14",
+        "snap.param.medical_threshold"
+      ],
+      "description": "Medical expenses over the threshold, elderly or disabled members only",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Medical expenses over the threshold, elderly or disabled members only",
+        "tier": 1,
+        "snippetHash": "5dc7e16154ff23ef89e184bf9019b2852d3ea04a44b9e2ef6104daa0108fa906"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l17",
+      "kind": "computation",
+      "title": "Line 17: dependent care deduction",
+      "unit": "cents",
+      "expr": {
+        "fact": "depcare"
+      },
+      "inputs": [
+        "fact:depcare"
+      ],
+      "description": "Allowable dependent care",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Allowable dependent care",
+        "tier": 1,
+        "snippetHash": "9194908264cef8581d42f09607738108812f1d549864561a69fea5afe16ec566"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l19",
+      "kind": "computation",
+      "title": "Line 19: child support paid deduction",
+      "unit": "cents",
+      "expr": {
+        "fact": "child"
+      },
+      "inputs": [
+        "fact:child"
+      ],
+      "description": "Legally obligated child support paid",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Legally obligated child support paid",
+        "tier": 1,
+        "snippetHash": "e582e097a8e9d587c8df32d15e44084c930e57a0e3a9724e2cc31218a4bd3463"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l21",
+      "kind": "computation",
+      "title": "Line 21: homeless shelter deduction",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "fact": "homeless"
+          },
+          {
+            "ref": "snap.param.homeless_ded"
+          },
+          0
+        ]
+      },
+      "inputs": [
+        "fact:homeless",
+        "snap.param.homeless_ded"
+      ],
+      "description": "7 CFR 273.9(d)(6)(i): standard homeless shelter deduction, subtracted from net income; excludes excess shelter",
+      "notes": "Does not model the household option to use actual verified costs instead (Handbook 310 s.1157.1); that needs an input recording the election.",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "7 CFR 273.9(d)(6)(i): standard homeless shelter deduction, subtracted from net income; excludes excess shelter",
+        "tier": 1,
+        "snippetHash": "a5786f88097225b503b969bd94a4331b3bd2c3677c04303e2089e8e93942826e"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l22",
+      "kind": "computation",
+      "title": "Line 22: income after other deductions",
+      "unit": "cents",
+      "expr": {
+        "op": "max",
+        "args": [
+          0,
+          {
+            "op": "sub",
+            "args": [
+              {
+                "ref": "snap.l12"
+              },
+              {
+                "ref": "snap.l13"
+              },
+              {
+                "ref": "snap.l15"
+              },
+              {
+                "ref": "snap.l17"
+              },
+              {
+                "ref": "snap.l19"
+              },
+              {
+                "ref": "snap.l21"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.l12",
+        "snap.l13",
+        "snap.l15",
+        "snap.l17",
+        "snap.l19",
+        "snap.l21"
+      ],
+      "description": "Line 12 minus lines 13, 15, 17, 19 and 21, not below zero",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Line 12 minus lines 13, 15, 17, 19 and 21, not below zero",
+        "tier": 1,
+        "snippetHash": "2a427b94f417635d57482e825f485dc86c8756d16e6e6afe3800926d83e4ed10"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l24",
+      "kind": "computation",
+      "title": "Line 24: total shelter costs",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "fact": "homeless"
+          },
+          0,
+          {
+            "op": "add",
+            "args": [
+              {
+                "fact": "rent"
+              },
+              {
+                "fact": "util"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:homeless",
+        "fact:rent",
+        "fact:util"
+      ],
+      "description": "Rent plus utilities; none for a household receiving the homeless deduction",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Rent plus utilities; none for a household receiving the homeless deduction",
+        "tier": 1,
+        "snippetHash": "4db8d373bfbf21201dcff3008341091ad234cef16b3cc0401fa6f33fbbc6b1a8"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l23",
+      "kind": "computation",
+      "title": "Line 23: shelter threshold",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "gt",
+                "args": [
+                  {
+                    "ref": "snap.l24"
+                  },
+                  0
+                ]
+              },
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "fact": "homeless"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "pct",
+            "of": {
+              "ref": "snap.l22"
+            },
+            "rate": {
+              "ref": "snap.param.shelter_threshold_pct"
+            },
+            "mode": "half-up"
+          },
+          0
+        ]
+      },
+      "inputs": [
+        "snap.l24",
+        "fact:homeless",
+        "snap.l22",
+        "snap.param.shelter_threshold_pct"
+      ],
+      "description": "Share of line 22 that shelter costs must exceed",
+      "notes": "Rounded half-up to the cent. The previous implementation kept an exact half-dollar; the two differ only when line 22 has an odd number of cents.",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Share of line 22 that shelter costs must exceed",
+        "tier": 1,
+        "snippetHash": "9f2539040d365c7403230bb5c3410b5d494bd11e85abac264b190e08467754e2"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l25",
+      "kind": "computation",
+      "title": "Line 25: shelter threshold carried",
+      "unit": "cents",
+      "expr": {
+        "ref": "snap.l23"
+      },
+      "inputs": [
+        "snap.l23"
+      ],
+      "description": "Same as line 23",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Same as line 23",
+        "tier": 1,
+        "snippetHash": "33f4cc6ba5d4204b09082c1ba71e9b76b8060eb8c79cc9a1f15ce9ab5e483ae5"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l26",
+      "kind": "computation",
+      "title": "Line 26: excess shelter costs",
+      "unit": "cents",
+      "expr": {
+        "op": "max",
+        "args": [
+          0,
+          {
+            "op": "sub",
+            "args": [
+              {
+                "ref": "snap.l24"
+              },
+              {
+                "ref": "snap.l25"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.l24",
+        "snap.l25"
+      ],
+      "description": "Line 24 minus line 25, not below zero",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Line 24 minus line 25, not below zero",
+        "tier": 1,
+        "snippetHash": "525906f43fc0f868912710ff2637390ef2da9d1a00982c78fffc5f6278dfbf22"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l27",
+      "kind": "computation",
+      "title": "Line 27: shelter cap",
+      "unit": "cents",
+      "expr": {
+        "ref": "snap.param.shelter_cap"
+      },
+      "inputs": [
+        "snap.param.shelter_cap"
+      ],
+      "description": "Maximum excess shelter deduction",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Maximum excess shelter deduction",
+        "tier": 1,
+        "snippetHash": "ccf492e10cf0771ebad44a26fdc66db103151486ddcfc7de1373e134ad48ac9e"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l29",
+      "kind": "computation",
+      "title": "Line 29: shelter deduction allowed",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "fact": "ed"
+          },
+          {
+            "ref": "snap.l26"
+          },
+          {
+            "op": "min",
+            "args": [
+              {
+                "ref": "snap.l26"
+              },
+              {
+                "ref": "snap.l27"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:ed",
+        "snap.l26",
+        "snap.l27"
+      ],
+      "description": "Excess shelter, capped unless the household has an elderly or disabled member",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Excess shelter, capped unless the household has an elderly or disabled member",
+        "tier": 1,
+        "snippetHash": "48538ecd301bc4bbeb63db819c773a21b94891c7a500cbf614094c2c56a10270"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l30",
+      "kind": "computation",
+      "title": "Line 30: net income",
+      "unit": "cents",
+      "expr": {
+        "op": "max",
+        "args": [
+          0,
+          {
+            "op": "sub",
+            "args": [
+              {
+                "ref": "snap.l22"
+              },
+              {
+                "ref": "snap.l29"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.l22",
+        "snap.l29"
+      ],
+      "description": "Line 22 minus line 29, not below zero",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Line 22 minus line 29, not below zero",
+        "tier": 1,
+        "snippetHash": "888bd38808dbbf8a52c86d173fc9ba725748f10cc813d994cde41738348c5957"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l31",
+      "kind": "computation",
+      "title": "Line 31: net income limit",
+      "unit": "cents",
+      "expr": {
+        "op": "lookupAddl",
+        "table": "snap.param.net_limit",
+        "addl": "snap.param.net_addl",
+        "key": {
+          "ref": "snap.hh"
+        },
+        "from": 8
+      },
+      "inputs": [
+        "snap.param.net_limit",
+        "snap.param.net_addl",
+        "snap.hh"
+      ],
+      "description": "Net limit for the household size",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Net limit for the household size",
+        "tier": 1,
+        "snippetHash": "50423d5379d0110b556634fef3acf53136408e4db4d0b8adf0dce0e6ba80f928"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.net_fail",
+      "kind": "computation",
+      "title": "Net income test failed",
+      "unit": "bool",
+      "expr": {
+        "op": "and",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "ref": "snap.l30"
+              },
+              {
+                "ref": "snap.l31"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "cat"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.l30",
+        "snap.l31",
+        "fact:cat"
+      ],
+      "description": "Net income exceeds the limit and the household is not categorically eligible",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Net income exceeds the limit and the household is not categorically eligible",
+        "tier": 1,
+        "snippetHash": "3f69f8fd3b4b2cc4809b3475f742b3352917787a3feeec7cb65e26d57a9d450b"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l32",
+      "kind": "computation",
+      "title": "Line 32: maximum allotment",
+      "unit": "cents",
+      "expr": {
+        "op": "lookupAddl",
+        "table": "snap.param.tfp",
+        "addl": "snap.param.tfp_addl",
+        "key": {
+          "ref": "snap.hh"
+        },
+        "from": 8
+      },
+      "inputs": [
+        "snap.param.tfp",
+        "snap.param.tfp_addl",
+        "snap.hh"
+      ],
+      "description": "Thrifty Food Plan maximum for the household size",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Thrifty Food Plan maximum for the household size",
+        "tier": 1,
+        "snippetHash": "9922ac621be405818907d84531a71da9dbb13bf57c5b4c51119a00e86d65dfbb"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l33",
+      "kind": "computation",
+      "title": "Line 33: household contribution",
+      "unit": "cents",
+      "expr": {
+        "op": "pct",
+        "of": {
+          "ref": "snap.l30"
+        },
+        "rate": {
+          "ref": "snap.param.net_income_pct"
+        },
+        "mode": "ceil",
+        "step": 100
+      },
+      "inputs": [
+        "snap.l30",
+        "snap.param.net_income_pct"
+      ],
+      "description": "Share of net income, rounded up to the next whole dollar",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Share of net income, rounded up to the next whole dollar",
+        "tier": 1,
+        "snippetHash": "fbe1775c805585e9a57e4119d25ef8dca1a4bf4165dc3786cdcc7613801584c3"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l34_calc",
+      "kind": "computation",
+      "title": "Line 34 before minimum benefit",
+      "unit": "cents",
+      "expr": {
+        "op": "max",
+        "args": [
+          0,
+          {
+            "op": "sub",
+            "args": [
+              {
+                "ref": "snap.l32"
+              },
+              {
+                "ref": "snap.l33"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.l32",
+        "snap.l33"
+      ],
+      "description": "Maximum allotment minus contribution, not below zero",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Maximum allotment minus contribution, not below zero",
+        "tier": 1,
+        "snippetHash": "5b859da64de03a2731bddf2c9ca4b06cd02cb2c46a87035e97c65500ab1e8766"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.eligible",
+      "kind": "computation",
+      "title": "Household is eligible",
+      "unit": "bool",
+      "expr": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "ref": "snap.gross_fail"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "ref": "snap.net_fail"
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "gt",
+                    "args": [
+                      {
+                        "ref": "snap.hh"
+                      },
+                      2
+                    ]
+                  },
+                  {
+                    "op": "le",
+                    "args": [
+                      {
+                        "ref": "snap.l34_calc"
+                      },
+                      0
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.gross_fail",
+        "snap.net_fail",
+        "snap.hh",
+        "snap.l34_calc"
+      ],
+      "description": "Passes the gross and net tests, and a household of 3 or more has an allotment above zero",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Passes the gross and net tests, and a household of 3 or more has an allotment above zero",
+        "tier": 1,
+        "snippetHash": "3249212a8a77fa0c61a8a7e81d34013e7d44c42af1b2cdf4fe9dd94b7475d3bb"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.l34",
+      "kind": "computation",
+      "title": "Line 34: allotment",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "ref": "snap.eligible"
+              },
+              {
+                "op": "le",
+                "args": [
+                  {
+                    "ref": "snap.hh"
+                  },
+                  2
+                ]
+              },
+              {
+                "op": "lt",
+                "args": [
+                  {
+                    "ref": "snap.l34_calc"
+                  },
+                  {
+                    "ref": "snap.param.min_benefit"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "ref": "snap.param.min_benefit"
+          },
+          {
+            "ref": "snap.l34_calc"
+          }
+        ]
+      },
+      "inputs": [
+        "snap.eligible",
+        "snap.hh",
+        "snap.l34_calc",
+        "snap.param.min_benefit"
+      ],
+      "description": "Line 34 after the minimum benefit for 1- and 2-person households",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Line 34 after the minimum benefit for 1- and 2-person households",
+        "tier": 1,
+        "snippetHash": "09ae29562e44762bb74da4878b06fa8c8f99f7a4595e6c8c2fc60ce059eeba64"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.allotment",
+      "kind": "computation",
+      "title": "Allotment issued",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "ref": "snap.eligible"
+          },
+          {
+            "ref": "snap.l34"
+          },
+          0
+        ]
+      },
+      "inputs": [
+        "snap.eligible",
+        "snap.l34"
+      ],
+      "description": "Allotment, or 0 when ineligible",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "Allotment, or 0 when ineligible",
+        "tier": 1,
+        "snippetHash": "aaffa31cc5a1ef50afee61b37ecf3706c80340a8bfd63d57d4138d082c8b8537"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.ineligible_reason",
+      "kind": "computation",
+      "title": "Reason ineligible",
+      "unit": "text",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "ref": "snap.gross_fail"
+          },
+          "Gross income (line 9) exceeds limit (line 10)",
+          {
+            "op": "if",
+            "args": [
+              {
+                "ref": "snap.net_fail"
+              },
+              "Net income (line 30) exceeds limit (line 31)",
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "not",
+                    "args": [
+                      {
+                        "ref": "snap.eligible"
+                      }
+                    ]
+                  },
+                  "Allotment computes to $0",
+                  ""
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "snap.gross_fail",
+        "snap.net_fail",
+        "snap.eligible"
+      ],
+      "description": "First failing test, in order",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380 computation sheet, Handbook 310 (lines 1-34)",
+        "snippet": "First failing test, in order",
+        "tier": 1,
+        "snippetHash": "21b7efc0d34a593b1355bb8b0b4f75b71fdbbf4d33d931739765f97c3068b28a"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "id": "qc.item8",
+      "kind": "computation",
+      "title": "Item 8 code",
+      "unit": "code",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "fact": "a_elig"
+              },
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "fact": "b_elig"
+                  }
+                ]
+              }
+            ]
+          },
+          4,
+          {
+            "op": "if",
+            "args": [
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "not",
+                    "args": [
+                      {
+                        "fact": "a_elig"
+                      }
+                    ]
+                  },
+                  {
+                    "fact": "b_elig"
+                  }
+                ]
+              },
+              3,
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "gt",
+                    "args": [
+                      {
+                        "fact": "a_allot"
+                      },
+                      {
+                        "fact": "b_allot"
+                      }
+                    ]
+                  },
+                  2,
+                  {
+                    "op": "if",
+                    "args": [
+                      {
+                        "op": "lt",
+                        "args": [
+                          {
+                            "fact": "a_allot"
+                          },
+                          {
+                            "fact": "b_allot"
+                          }
+                        ]
+                      },
+                      3,
+                      1
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:a_elig",
+        "fact:b_elig",
+        "fact:a_allot",
+        "fact:b_allot"
+      ],
+      "description": "1 correct, 2 overissuance, 3 underissuance, 4 ineligible",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380-1 Item 8; Handbook 310 s.621.3, s.1231",
+        "snippet": "1 correct, 2 overissuance, 3 underissuance, 4 ineligible",
+        "tier": 1,
+        "snippetHash": "138b5fd8cc3b2878c9def2f4ba57fea9dcf81da7323bfa39dd192cd263584d6e"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "id": "qc.amount",
+      "kind": "computation",
+      "title": "Variance amount",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "fact": "a_elig"
+              },
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "fact": "b_elig"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "fact": "a_allot"
+          },
+          {
+            "op": "if",
+            "args": [
+              {
+                "op": "and",
+                "args": [
+                  {
+                    "op": "not",
+                    "args": [
+                      {
+                        "fact": "a_elig"
+                      }
+                    ]
+                  },
+                  {
+                    "fact": "b_elig"
+                  }
+                ]
+              },
+              {
+                "fact": "b_allot"
+              },
+              {
+                "op": "max",
+                "args": [
+                  {
+                    "op": "sub",
+                    "args": [
+                      {
+                        "fact": "a_allot"
+                      },
+                      {
+                        "fact": "b_allot"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "sub",
+                    "args": [
+                      {
+                        "fact": "b_allot"
+                      },
+                      {
+                        "fact": "a_allot"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:a_elig",
+        "fact:b_elig",
+        "fact:a_allot",
+        "fact:b_allot"
+      ],
+      "description": "Absolute difference, or the full allotment when one side is ineligible",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380-1 Item 8; Handbook 310 s.621.3, s.1231",
+        "snippet": "Absolute difference, or the full allotment when one side is ineligible",
+        "tier": 1,
+        "snippetHash": "7eebe33a410f3ccb7869b15a943b287bfef2f85015a912e0196df987811923e5"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "id": "qc.counts",
+      "kind": "computation",
+      "title": "Variance counts toward the error rate",
+      "unit": "bool",
+      "expr": {
+        "op": "or",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "ref": "qc.item8"
+              },
+              4
+            ]
+          },
+          {
+            "op": "gt",
+            "args": [
+              {
+                "ref": "qc.amount"
+              },
+              {
+                "ref": "snap.param.tolerance"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "qc.item8",
+        "qc.amount",
+        "snap.param.tolerance"
+      ],
+      "description": "Ineligible always counts; otherwise only when strictly above the tolerance threshold",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380-1 Item 8; Handbook 310 s.621.3, s.1231",
+        "snippet": "Ineligible always counts; otherwise only when strictly above the tolerance threshold",
+        "tier": 1,
+        "snippetHash": "7081221a4538699f4f3da8c9645cbb99ee872a6827772edbfc043615e9a68ac1"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "id": "qc.diff",
+      "kind": "computation",
+      "title": "Signed difference",
+      "unit": "cents",
+      "expr": {
+        "op": "sub",
+        "args": [
+          {
+            "fact": "a_allot"
+          },
+          {
+            "fact": "b_allot"
+          }
+        ]
+      },
+      "inputs": [
+        "fact:a_allot",
+        "fact:b_allot"
+      ],
+      "description": "Reviewer-computed minus state-computed allotment",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380-1 Item 8; Handbook 310 s.621.3, s.1231",
+        "snippet": "Reviewer-computed minus state-computed allotment",
+        "tier": 1,
+        "snippetHash": "d6c0d4b2e1a8721d9d0615eaba9d0bbb04bf1e0240f2e3726a7894e90a4c61e2"
+      }
+    }
+  ]
+}

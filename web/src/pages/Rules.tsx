@@ -1,32 +1,39 @@
-import { useMemo, useState } from "react";
-import { S } from "@/lib/api";
+import { useState } from "react";
 import { useApi } from "@/lib/hooks";
-import { PageHead, Panel, Loading, ErrorBox, Chip, Empty } from "@/components/app/bits";
-import { Input } from "@/components/ui/input";
+import { PageHead, Loading, ErrorBox } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RulesList } from "./rules/RulesList";
+import { RuleDetail } from "./rules/RuleDetail";
+import { TryIt } from "./rules/TryIt";
+import { Codes } from "./rules/Codes";
+import { ChangeForm } from "./rules/ChangeForm";
+import { ChangesTab } from "./rules/ChangesTab";
+import { has, hasAny } from "@/lib/api";
+import type { Health, RuleRow } from "./rules/ruleDisplay";
 
-/** Read-only library of the codes and parameters the review uses, each with its source and verification status. */
+/** Rules workspace: what is in force, how well each rule is sourced, a what-if evaluator, and the reviewer code lists. */
 export default function Rules() {
-  const h = useApi<any>("/api/how-it-works"); const [q, setQ] = useState("");
-  const R = S.ref; const m = (t: unknown) => String(t).toLowerCase().includes(q.toLowerCase());
-  const dict = useMemo(() => ({
-    elements: R.ELEMS.flatMap((g: any) => g[1].map((e: any) => [String(e[0]), e[1], g[0]])).filter(([c, t, g]: string[]) => m(c) || m(t) || m(g)),
-    nature: Object.entries<string>(R.NAT).filter(([c, t]) => m(c) || m(t)), cause: Object.entries<string>(R.CAUSE).filter(([c, t]) => m(c) || m(t)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [q]);
-  if (h.loading) return <Loading />; if (h.error) return <ErrorBox e={h.error} />;
-  const params = Object.entries<any>(h.data.params).filter(([k, p]) => m(k) || m(p.source));
-  const Dict = ({ rows }: { rows: string[][] }) => rows.length === 0 ? <Empty>No match.</Empty> : <ul className="divide-y">{rows.map(([c, t, g]) => <li key={c} className="flex gap-3 py-1.5 text-sm"><span className="mono w-12 shrink-0 text-muted-foreground">{c}</span><span className="flex-1">{t}</span>{g && <span className="text-xs text-muted-foreground">{g}</span>}</li>)}</ul>;
+  const { data, error, loading, reload } = useApi<{ rows: RuleRow[]; health: Health }>("/api/rules");
+  const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState("rules"); const [form, setForm] = useState<{ mode: "revise" | "new"; base: any } | null>(null);
+  const canSee = hasAny("config:read", "param:propose");
+  const pending = useApi<any[]>(canSee ? "/api/rule-changes?status=proposed" : null);
+  void has;
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />; if (!data) return null;
   return (
     <>
-      <PageHead title="Rules and sources" sub="The codes a reviewer picks from and the parameters the computation uses. Each parameter shows its source and whether it has been checked against it." />
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search codes, parameters and sources" aria-label="Search" className="mb-4 max-w-md" />
-      <Tabs defaultValue="params"><TabsList className="mb-3"><TabsTrigger value="params">Parameters ({params.length})</TabsTrigger><TabsTrigger value="el">Elements ({dict.elements.length})</TabsTrigger><TabsTrigger value="na">Nature ({dict.nature.length})</TabsTrigger><TabsTrigger value="ca">Cause ({dict.cause.length})</TabsTrigger></TabsList>
-        <TabsContent value="params"><Panel>{params.length === 0 ? <Empty>No match.</Empty> : <ul className="divide-y">{params.map(([k, p]) => <li key={k} className="py-2 text-sm"><div className="flex items-center gap-2"><span className="mono">{k}</span><Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "verified" : "not verified"}</Chip></div><div className="text-xs text-muted-foreground">{p.source}</div></li>)}</ul>}</Panel></TabsContent>
-        <TabsContent value="el"><Panel><Dict rows={dict.elements} /></Panel></TabsContent>
-        <TabsContent value="na"><Panel><Dict rows={dict.nature.map(([c, t]) => [c, t, ""])} /></Panel></TabsContent>
-        <TabsContent value="ca"><Panel><Dict rows={dict.cause.map(([c, t]) => [c, t, ""])} /></Panel></TabsContent>
+      <PageHead title="Rules and sources" sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Federal, state and office versions are kept side by side with their effective dates." />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-3 h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="rules">Rules ({data.health.inForce})</TabsTrigger><TabsTrigger value="try">Try it</TabsTrigger>{canSee && <TabsTrigger value="changes">Changes{pending.data?.length ? ` (${pending.data.length})` : ""}</TabsTrigger>}<TabsTrigger value="el">Elements</TabsTrigger><TabsTrigger value="na">Nature</TabsTrigger><TabsTrigger value="ca">Cause</TabsTrigger></TabsList>
+        <TabsContent value="rules"><RulesList rows={data.rows} health={data.health} onOpen={setOpen} /></TabsContent>
+        <TabsContent value="try"><TryIt ids={[...new Set(data.rows.map((r) => r.id))].sort()} /></TabsContent>
+        {canSee && <TabsContent value="changes"><ChangesTab onChanged={() => { reload(); pending.reload(); }} /></TabsContent>}
+        <TabsContent value="el"><Codes kind="el" /></TabsContent>
+        <TabsContent value="na"><Codes kind="na" /></TabsContent>
+        <TabsContent value="ca"><Codes kind="ca" /></TabsContent>
       </Tabs>
+      <RuleDetail id={open} onClose={() => setOpen(null)} onPropose={(mode, base) => { setOpen(null); setForm({ mode, base }); }} />
+      {form && <ChangeForm base={form.base} mode={form.mode} onClose={() => setForm(null)} onDone={() => { setForm(null); setTab("changes"); pending.reload(); }} />}
     </>
   );
 }

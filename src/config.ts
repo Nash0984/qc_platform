@@ -17,7 +17,7 @@ const Gate = z.object({
 });
 export const TenantConfigSchema = z.object({
   tenantId: z.string(),
-  brand: z.object({ product: z.string(), agency: z.string(), stateFips: z.string(), stateName: z.string(), accent: z.string() }),
+  brand: z.object({ product: z.string(), agency: z.string(), stateFips: z.string(), stateName: z.string(), stateCode: z.string().length(2).optional(), accent: z.string() }),
   vocabulary: z.record(z.string(), z.string()),
   roles: z.record(z.string(), Role),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
@@ -33,10 +33,10 @@ export const TenantConfigSchema = z.object({
     idpRoleMapping: z.object({ claim: z.string(), map: z.record(z.string(), z.array(z.string())) }),
   }),
   workflow: z.object({
-    stages: z.array(z.string()), dispositionDays: z.number(),
+    stages: z.array(z.string()), stateHolidays: z.array(z.string()).default([]),
     clearance: z.object({ enabled: z.boolean(), scope: z.string(), amendmentsRequireRecord: z.boolean(), returnRequiresComment: z.boolean() }),
   }),
-  params: z.record(z.string(), z.object({ value: z.any(), source: z.string(), verified: z.boolean() })),
+
 });
 export type TenantConfig = z.infer<typeof TenantConfigSchema>;
 

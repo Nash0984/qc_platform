@@ -1,0 +1,156 @@
+{
+  "$comment": "QC procedure parameters read from the October 2026 Handbook 310, 5 U.S.C. 6103 and FNS-380-1.",
+  "rules": [
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "qc.disposition_days",
+      "kind": "parameter",
+      "title": "Days after the end of the sample month to dispose of a review",
+      "unit": "days",
+      "value": 115,
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06, 2026-09-17), Section 120 Review Periods / Section 190",
+        "snippet": "All cases (100 percent) selected in a sample month must be disposed of and the findings released to FNA within 115 days of the end of the sample month.",
+        "snippetHash": "d67f349dc3d494d55b4ed4c38580386c58c685a8a1295a8b1a812a81e136b79c",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com (session read)",
+        "verifiedAt": "2026-10-10"
+      },
+      "notes": "Also 7 CFR 275.21(b)(2) (not read this session). Start date of the 115-day rule not checked; unchanged in the 2021 edition."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "qc.arbitration_days",
+      "kind": "parameter",
+      "title": "Days to request arbitration of a regional findings letter",
+      "unit": "days",
+      "value": 20,
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06, 2026-09-17), Section 1422, 1433",
+        "snippet": "A State agency must request arbitration within 20 calendar days of receipt of the regional findings letter. The first day of the 20-day period begins on the day after the day the State agency receives the findings.",
+        "snippetHash": "acd0a324d11081cd878220d29edb24e5a4a679ed02652564ec67e4e9be59d0b5",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com (session read)",
+        "verifiedAt": "2026-10-10"
+      },
+      "notes": "Late disposition shortens the period day for day (Section 1423, read in the 2021 edition; not re-read in 2026). Weekend, Federal or State holiday on the last day: runs to the end of the next workday (Section 1433)."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "qc.holiday_rules",
+      "kind": "parameter",
+      "title": "Federal legal public holidays used to extend a deadline",
+      "unit": "json",
+      "value": {
+        "fixed": [
+          [
+            1,
+            1
+          ],
+          [
+            6,
+            19
+          ],
+          [
+            7,
+            4
+          ],
+          [
+            11,
+            11
+          ],
+          [
+            12,
+            25
+          ]
+        ],
+        "nth": [
+          {
+            "m": 1,
+            "dow": 1,
+            "n": 3
+          },
+          {
+            "m": 2,
+            "dow": 1,
+            "n": 3
+          },
+          {
+            "m": 5,
+            "dow": 1,
+            "n": -1
+          },
+          {
+            "m": 9,
+            "dow": 1,
+            "n": 1
+          },
+          {
+            "m": 10,
+            "dow": 1,
+            "n": 2
+          },
+          {
+            "m": 11,
+            "dow": 4,
+            "n": 4
+          }
+        ]
+      },
+      "effective": {
+        "from": "2021-06-17"
+      },
+      "source": {
+        "citation": "5 U.S.C. 6103(a),(b) (Cornell LII mirror, read 2026-10-10: https://law.cornell.edu/uscode/text/5/6103)",
+        "snippet": "Juneteenth National Independence Day, June 19. Independence Day, July 4. Labor Day, the first Monday in September. Columbus Day, the second Monday in October.",
+        "snippetHash": "c9c5b82d74a58365265e9ab04b7b132898669b81b7f1e94626f17d4e07875a59",
+        "tier": 1,
+        "verifiedBy": "graham.oneill@gmail.com (session read)",
+        "verifiedAt": "2026-10-10"
+      },
+      "notes": "fixed = [month, day]; nth = month, weekday (0=Sunday), n-th occurrence (-1 = last). Saturday holidays are also observed on the Friday before (6103(b)(1)); Sunday observed on Monday is applied by the code and is not stated in 6103(b)(1) as read. Juneteenth in force since 2021-06-17; this rule applies it to all dates, which only matters for sample months before 2021."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "qc.any_element_natures",
+      "kind": "parameter",
+      "title": "Nature codes valid with any element",
+      "unit": "json",
+      "value": [
+        97,
+        98,
+        99
+      ],
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "source": {
+        "citation": "FNS-380-1 (05-19), OMB 0584-0299, Item 13 (uploaded by user)",
+        "snippet": "These nature codes may be used in any element: Nature code (97) ... Nature code (98) - Transcription or computation errors. Nature code (99) ...",
+        "snippetHash": "a106bee3c191b9e9695b92ee1fb50267dc93ac35c575cb2e9b2fc019a35c8989",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com (session read)",
+        "verifiedAt": "2026-10-10"
+      },
+      "notes": "The form's OMB expiration date (2026-09-30) has passed; renewal noticed in the Federal Register 2026-05-18."
+    }
+  ]
+}

@@ -188,3 +188,40 @@ CREATE TABLE IF NOT EXISTS api_keys (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   revoked_at TIMESTAMPTZ
 );
+
+CREATE TABLE IF NOT EXISTS contacts (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  kind TEXT NOT NULL CHECK (kind IN ('Phone call','Letter drafted','Email','Interview','Collateral contact','Data match')),
+  outcome TEXT NOT NULL,
+  by_user TEXT NOT NULL REFERENCES users(id),
+  at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS disputes (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  status TEXT NOT NULL DEFAULT 'Informal resolution' CHECK (status IN ('Informal resolution','Arbitration requested','Decided','Closed')),
+  letter_received DATE NOT NULL,
+  finding TEXT NOT NULL,
+  disposed_on DATE NOT NULL,
+  days_late INT NOT NULL DEFAULT 0,
+  last_day DATE NOT NULL,
+  window_open BOOLEAN NOT NULL DEFAULT TRUE,
+  extended_from DATE,
+  letters TEXT NOT NULL DEFAULT '[]',
+  packet TEXT NOT NULL DEFAULT '{}',
+  request_date DATE,
+  request_basis TEXT CHECK (request_basis IN ('postmark','email received')),
+  region_copied_on DATE,
+  request_reason TEXT,
+  decision TEXT CHECK (decision IN ('State finding upheld','Regional finding upheld','Alternate finding')),
+  decision_date DATE,
+  decision_note TEXT,
+  closed_reason TEXT,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+

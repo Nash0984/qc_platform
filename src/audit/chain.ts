@@ -31,7 +31,7 @@ export class Audit {
   constructor(private db: Db, private tenantId: string) {}
 
   append(e: AuditEntry): Promise<void> {
-    const run = async () => {
+    const attempt = async () => {
       const last = await one<{ hash: string }>(this.db, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.tenantId]);
       const prev = last?.hash ?? GENESIS;
       const rec = {
@@ -43,6 +43,12 @@ export class Audit {
         'INSERT INTO audit_log (tenant_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
         [rec.tenant, rec.ts, rec.actor || null, rec.roles, rec.action, rec.rtype || null, rec.rid || null, rec.outcome, rec.detail, prev, hash],
       );
+    };
+    // A second writer (another process) can read the same last entry. The database refuses the fork; read the new last entry and try again.
+    const run = async () => {
+      for (let i = 0; ; i++) {
+        try { return await attempt(); } catch (err: any) { if (err?.code !== '23505' || i >= 5) throw err; }
+      }
     };
     const next = this.chain.then(run, run) as Promise<void>;
     this.chain = next.catch(() => undefined);

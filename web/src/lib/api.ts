@@ -27,13 +27,14 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 
 export const has = (p: string) => !!S.me?.permissions?.includes(p);
 export const hasAny = (...p: string[]) => p.some(has);
-export const money = (n: number) => (n < 0 ? "-" : "") + "$" + Math.round(Math.abs(n || 0)).toLocaleString("en-US");
+/** Money is whole cents everywhere in the API. This is where it becomes dollars for display. */
+export const money = (cents: number) => (cents < 0 ? "-" : "") + "$" + Math.round(Math.abs(cents || 0) / 100).toLocaleString("en-US");
 export const fmtD = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 export const daysLeft = (iso: string) => Math.round((+new Date(iso + "T00:00:00Z") - +new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z")) / 864e5);
 
 /** Days-left window that counts as "due soon" across dashboards. */
 export const DUE_SOON_DAYS = 14;
-export type Case = { id: string; reviewNo: string; head: string; office: string; stage: number; stageName: string; due: string; riskBand: string; reviewerId?: string; sampleMonth?: string };
+export type Case = { id: string; reviewNo: string; head: string; office: string; stage: number; stageName: string; due: string; reviewerId?: string; sampleMonth?: string };
 export const isOpen = (c: { stage: number }) => c.stage < 5;
 export const isLate = (c: { due: string }) => daysLeft(c.due) < 0;
 export const isDueSoon = (c: { due: string }) => { const d = daysLeft(c.due); return d >= 0 && d <= DUE_SOON_DAYS; };
