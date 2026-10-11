@@ -5,11 +5,12 @@
   "type": "module",
   "description": "White-label SNAP QC platform: Handbook 310 workflow, real authentication, configurable roles and human-in-the-loop gates",
   "scripts": {
-    "dev": "tsx src/server.ts",
+    "dev": "QCP_ALLOW_DEV_KEY=1 tsx src/server.ts",
     "start": "tsx src/server.ts",
-    "seed": "tsx src/seed.ts",
+    "seed": "QCP_ALLOW_DEV_KEY=1 tsx src/seed.ts",
     "test": "node --import tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify": "bash scripts/verify.sh"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

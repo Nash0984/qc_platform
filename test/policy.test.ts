@@ -47,9 +47,15 @@ describe('canReadCase', () => {
     assert.equal(pol.canReadCase(rev, CASE({ reviewer_id: 'someone-else' })).allow, false);
     assert.equal(pol.canReadCase(rev, CASE({ reviewer_id: null })).allow, false);
   });
-  test('supervisor and director read any case in the unit (case:read:unit)', () => {
-    assert.equal(pol.canReadCase(sup, CASE({ reviewer_id: 'x' })).rule, 'case:read:unit');
-    assert.equal(pol.canReadCase(dir, CASE({ reviewer_id: 'x' })).allow, true);
+  test('a supervisor reads cases of reviewers who report to them, and the unassigned pool, and nothing else', () => {
+    assert.equal(pol.canReadCase(sup, CASE({ reviewer_id: 'x', reviewer_supervisor_id: 'sup1' })).rule, 'case:read:unit');
+    assert.equal(pol.canReadCase(sup, CASE({ reviewer_id: null })).rule, 'case:read:unit');
+    assert.equal(pol.canReadCase(sup, CASE({ reviewer_id: 'x', reviewer_supervisor_id: 'sup2' })).allow, false, 'another supervisor reviewer');
+    assert.equal(pol.canReadCase(sup, CASE({ reviewer_id: 'x', reviewer_supervisor_id: null })).allow, false, 'reviewer with no supervisor');
+    assert.equal(pol.canReadCase(sup, CASE({ reviewer_id: 'x' })).allow, false, 'supervisor unknown fails closed');
+  });
+  test('the director reads every case (case:read:state)', () => {
+    assert.equal(pol.canReadCase(dir, CASE({ reviewer_id: 'x', reviewer_supervisor_id: 'sup2' })).rule, 'case:read:state');
   });
   test('FNS reviewer reads all cases (case:read:all)', () => assert.equal(pol.canReadCase(h('f', ['fns_reviewer']), CASE({ reviewer_id: 'x' })).rule, 'case:read:all'));
   test('roles without case permissions never read cases: policy_staff, corrective_action, county_staff, system_admin, security_auditor', () => {

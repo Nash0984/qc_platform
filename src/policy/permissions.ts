@@ -8,7 +8,7 @@ export interface Principal {
   aal: number;
   mfaAt?: Date | null;
 }
-export interface CaseRef { id: string; reviewer_id: string | null; office: string; stage: number; cleared_by?: string | null; }
+export interface CaseRef { id: string; reviewer_id: string | null; office: string; stage: number; cleared_by?: string | null; reviewer_supervisor_id?: string | null; }
 export interface Decision { allow: boolean; reason: string; rule?: string; needsStepUp?: boolean; }
 
 export class Policy {
@@ -25,7 +25,9 @@ export class Policy {
   canReadCase(p: Principal, c: CaseRef): Decision {
     const perms = this.permissionsOf(p);
     if (perms.has('case:read:all')) return { allow: true, reason: 'federal or full read access', rule: 'case:read:all' };
-    if (perms.has('case:read:unit')) return { allow: true, reason: 'QC unit access', rule: 'case:read:unit' };
+    if (perms.has('case:read:state')) return { allow: true, reason: 'statewide QC access', rule: 'case:read:state' };
+    // A supervisor's unit is the reviewers who report to them, plus the unassigned pool (supervisors assign it).
+    if (perms.has('case:read:unit') && (c.reviewer_id === null || c.reviewer_supervisor_id === p.id)) return { allow: true, reason: 'QC unit access', rule: 'case:read:unit' };
     if (perms.has('case:read:assigned') && c.reviewer_id === p.id) return { allow: true, reason: 'assigned reviewer', rule: 'case:read:assigned' };
     return { allow: false, reason: 'no case read permission for this case' };
   }

@@ -10,9 +10,9 @@ import type { Inputs } from './domain/calc.js';
 
 export const DEMO_PASSWORD = 'Demo-Passphrase-2026!';
 export const DEMO_USERS = [
+  { email: 'supervisor@demo.example', name: 'Dana Whitfield', roles: ['qc_supervisor'], office: 'State QC Unit' },
   { email: 'reviewer1@demo.example', name: 'Rosa Alvarez', roles: ['qc_reviewer'], office: 'Riverside County' },
   { email: 'reviewer2@demo.example', name: 'Tom Brennan', roles: ['qc_reviewer'], office: 'Riverside County' },
-  { email: 'supervisor@demo.example', name: 'Dana Whitfield', roles: ['qc_supervisor'], office: 'State QC Unit' },
   { email: 'director@demo.example', name: 'Marcus Hale', roles: ['qc_director'], office: 'State QC Unit' },
   { email: 'policy@demo.example', name: 'Priya Nair', roles: ['policy_staff'], office: 'State Policy' },
   { email: 'corrective@demo.example', name: 'Jo Kim', roles: ['corrective_action'], office: 'State Policy' },
@@ -45,7 +45,8 @@ export function synthCase(i: number, seed = 7) {
 export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc: CaseService, count = 24) {
   if (process.env.NODE_ENV === 'production') throw new Error('Demo seed is disabled in production');
   const ids: Record<string, string> = {};
-  for (const u of DEMO_USERS) ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: u.roles, office: u.office });
+  for (const u of DEMO_USERS) ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: u.roles, office: u.office,
+    supervisorId: u.roles.includes('qc_reviewer') ? ids['supervisor@demo.example'] : undefined }); // DEMO_USERS lists the supervisor before the reviewers
   const adapterId = await auth.createUser({ email: 'ies-extract@demo.example', name: 'IES extract adapter', roles: ['service_adapter'], kind: 'service' });
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];

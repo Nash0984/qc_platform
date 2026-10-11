@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 
 export type Db = PGlite;
-const MIGRATIONS = ['001_init.sql', '002_rules.sql', '003_rule_changes.sql', '004_governing_sources.sql', '005_policy_documents.sql', '006_audit_hardening.sql', '007_case_results.sql', '008_released_findings.sql'];
+const MIGRATIONS = ['001_init.sql', '002_rules.sql', '003_rule_changes.sql', '004_governing_sources.sql', '005_policy_documents.sql', '006_audit_hardening.sql', '007_case_results.sql', '008_released_findings.sql', '009_reviewer_supervisor.sql'];
 
 /** Opens an embedded Postgres (PGlite). Pass a directory for persistence, nothing for in-memory. */
 export async function openDb(dataDir?: string): Promise<Db> {

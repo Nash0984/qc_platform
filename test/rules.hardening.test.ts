@@ -117,3 +117,13 @@ test('every checked (tier 0/1) shipped rule that quotes a source carries a match
   const missing = loadRuleFiles().filter((r) => r.source.tier <= 1 && r.source.snippet && !r.source.snippetHash).map((r) => r.id);
   assert.deepEqual(missing, []);
 });
+
+test('every seeded rule file entry passes the strict proposal schema (no unknown fields, valid kinds, units, dates, sources)', async () => {
+  const { readRuleFiles } = await import('../src/rules/store.js');
+  const { ProposedRuleSchema } = await import('../src/domain/ruleChanges.js');
+  const files = readRuleFiles();
+  assert.ok(files.length > 50, 'rule files were found');
+  const bad = files.map(({ file, rule }) => ({ file, id: rule.id, r: ProposedRuleSchema.safeParse(rule) })).filter((x) => !x.r.success)
+    .map((x) => `${x.file} ${x.id}: ${(x.r as any).error.issues.map((i: any) => i.path.join('.') + ' ' + i.message).join('; ')}`);
+  assert.deepEqual(bad, []);
+});
