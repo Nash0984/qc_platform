@@ -48,7 +48,7 @@ export function TryIt({ ids }: { ids: string[] }) {
                   <li key={t.id} className="rounded-md border p-2 text-sm">
                     <div className="flex flex-wrap items-center gap-2"><span className="mono">{t.id}</span><TierChip tier={t.tier} />{t.tier >= 2 && <Chip tone="warn">Not checked</Chip>}
                       {t.overrides?.length > 0 && <Chip tone="info">Overrides {t.overrides.map((o: any) => o.layer).join(", ")}</Chip>}</div>
-                    <div className="mt-1 text-muted-foreground">{t.title} · {t.layer === "federal" ? "Federal" : t.jurisdiction} · {t.effectiveFrom} → {t.effectiveTo ?? "open"}</div>
+                    <div className="mt-1 text-muted-foreground">{t.title} · {t.layer === "federal" ? "Federal" : t.jurisdiction} · {t.effectiveFrom} to {t.effectiveTo ?? "open"}</div>
                     <div className="mt-1">= <span className="mono break-all">{t.unit === "cents" && typeof t.value === "number" ? money(t.value) + ` (${t.value})` : showValue(t.value, t.unit)}</span></div>
                     <div className="mt-0.5 text-xs text-muted-foreground">{t.citation}</div>
                   </li>

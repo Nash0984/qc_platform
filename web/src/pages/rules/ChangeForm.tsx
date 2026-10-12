@@ -84,7 +84,7 @@ export function ChangeForm({ base, mode, onClose, onDone }: { base: any; mode: "
           <Group legend="Evidence">
             <div className="grid gap-6">
               <PickField label="How far has it been checked?" value={f.tier} onChange={(v) => setF({ ...f, tier: v })} options={[0, 1, 2, 3].map((t) => ({ value: String(t), label: `${TIER[t].short}: ${TIER[t].long}` }))} />
-              <TextField label="Citation" id={chk.id("cite")} error={chk.err("cite")} value={f.citation} onChange={text("cite")} />
+              <TextField label="Citation" id={chk.id("citation")} error={chk.err("citation")} value={f.citation} onChange={text("citation")} />
               <TextField optional label="Link to the source" type="url" value={f.url} onChange={text("url")} />
               <AreaField optional={tier > 1} label="Quoted passage" id={chk.id("snip")} error={chk.err("snip")} hint={tier <= 1 ? "Required for tier 0 and 1." : undefined} rows={3} value={f.snippet} onChange={text("snippet")} />
               {tier <= 1 && <div className="grid gap-6 sm:grid-cols-2">

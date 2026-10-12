@@ -23,7 +23,7 @@ export const HASH: Record<string, { label: string; tone: "ok" | "warn" | "bad" |
 
 export const place = (r: { layer: string; jurisdiction: string; office?: string | null }) =>
   r.layer === "federal" ? "Federal" : r.layer === "state" ? `State ${r.jurisdiction}` : `${r.jurisdiction} · ${r.office}`;
-export const span = (r: { from: string; to?: string | null }) => `${r.from} → ${r.to ?? "open"}`;
+export const span = (r: { from: string; to?: string | null }) => `${r.from} to ${r.to ?? "open"}`;
 
 /** Show a rule value: cents as dollars (with the raw cents), tables compactly, everything else as is. */
 export function showValue(v: unknown, unit: string): string {

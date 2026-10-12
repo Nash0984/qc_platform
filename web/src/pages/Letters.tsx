@@ -90,7 +90,6 @@ function Templates() {
 
 function Consent() {
   const [f, setF] = useState({ caseRef: "", channel: "sms", address: "", source: "", language: "en", timezone: "America/New_York", quietStart: "", quietEnd: "" });
-  const ok = f.caseRef && f.address.trim().length >= 3 && f.source.trim().length >= 2;
   const chk = useCheck([["case", !!f.caseRef, "Enter the case number"], ["addr", f.address.trim().length >= 3, "Enter how to reach them"], ["src", f.source.trim().length >= 2, "Say where they agreed"]]);
   const save = async () => { try { const { quietStart, quietEnd, ...rest } = f; await api("POST", "/api/notifications/consent", { ...rest, ...(quietStart && quietEnd ? { quietStart, quietEnd } : {}) }); toast.success("Permission recorded"); setF({ ...f, caseRef: "", address: "", source: "" }); } catch (e) { err(e); } };
     return (

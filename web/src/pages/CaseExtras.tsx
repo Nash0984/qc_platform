@@ -21,7 +21,7 @@ export function CaseHistory({ id }: { id: string }) {
           {data.slice().reverse().map((e, i) => (
             <li key={i} className="text-sm">
               <span className="mono text-xs text-muted-foreground">{when(e.at)}</span>{" "}
-              <b>{e.kind === "stage" ? "Stage" : "Reviewer"}</b>: {e.from_value ?? e.from ?? "—"} → {e.to_value ?? e.to}
+              <b>{e.kind === "stage" ? "Stage" : "Reviewer"}</b>: {e.from_value ?? e.from ?? "—"} to {e.to_value ?? e.to}
               {HOW[e.how] ? <> <Chip tone={e.how === "return" ? "warn" : "info"}>{HOW[e.how]}</Chip></> : null}
               {e.by_user || e.by ? <span className="text-muted-foreground"> · by {e.by_name ?? e.by_user ?? e.by}</span> : null}
               {e.reason && <div className="ml-4 text-muted-foreground">Reason: {e.reason}</div>}
@@ -38,7 +38,6 @@ export function RegionalPanel({ id, released }: { id: string; released: boolean 
   const { data, reload } = useApi<any[]>(`/api/cases/${id}/regional-outcomes`);
   const [f, setF] = useState({ outcome: "", letterDate: "", note: "" }); const [busy, setBusy] = useState(false);
   const can = has("regional:record") && released;
-  const ok = f.outcome && /^\d{4}-\d{2}-\d{2}$/.test(f.letterDate) && f.note.trim().length >= 5;
   const chk = useCheck([["out", !!f.outcome, "Choose an outcome"], ["date", /^\d{4}-\d{2}-\d{2}$/.test(f.letterDate), "Enter the date on the letter"], ["note", f.note.trim().length >= 5, "Write at least 5 characters"]]);
   const save = async () => {
     setBusy(true);
