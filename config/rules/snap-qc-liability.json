@@ -2079,7 +2079,7 @@
       "program": "SNAP",
       "status": "active",
       "id": "qc.invest.nonexpenditure_payback_days",
-      "kind": "deadline",
+      "kind": "parameter",
       "title": "State repays new-investment funds not invested within this many days of notice of non-expenditure",
       "unit": "days",
       "value": 30,
