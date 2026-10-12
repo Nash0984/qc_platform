@@ -426,6 +426,17 @@
       "file": "il-89-121-ilga.txt",
       "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
       "note": "Primary text from the Illinois General Assembly JCAR site, fetched with TinyFish because the shell cannot verify the ilga.gov certificate. Only four sections returned. The Cornell LII copy (il-89-121) predates the 2026-02-24 amendment for these sections and prints FY2025 figures."
+    },
+    {
+      "id": "ny-18-nycrr-387",
+      "title": "18 NYCRR Part 387 Supplemental Nutrition Assistance Program (27 sections; latest amendment shown 2025-01-15 in 387.12)",
+      "documentType": "regulation",
+      "citation": "18 NYCRR Part 387",
+      "url": "https://www.law.cornell.edu/regulations/new-york/title-18/chapter-II/subchapter-B/article-4/part-387",
+      "retrievedAt": "2026-10-12",
+      "file": "ny-18-nycrr-387.txt",
+      "sha256": "sha256:b3acd4181158898f17d9c5989fab55d1c8bd1d14851d161ff5b204098ef6e808",
+      "note": "Text as published by Cornell LII, extracted from HTML; per-section source line inside the file. Not compared with the official NYCRR (govt.westlaw.com, blocked by Cloudflare from the shell). Illinois taught us the LII copy can lag the official text, so treat as unverified against the official until compared. Income standards and deductions in 387.10 and 387.12 refer to the Federal Register notices, not to printed amounts."
     }
   ]
 }
