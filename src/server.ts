@@ -7,6 +7,7 @@ import { seedRules } from './rules/store.js';
 import { QcRules } from './domain/qcRules.js';
 import { loadDataKey } from './auth/crypto.js';
 import { seedDemo } from './seed.js';
+import { syncWorkflowMarks } from './domain/stages.js';
 import { Audit } from './audit/chain.js';
 import { AuthService } from './auth/service.js';
 import { CaseService } from './domain/cases.js';
@@ -26,6 +27,7 @@ const db = await openDb(dir);
 const added = await seedRules(db);
 if (added) console.log(`Seeded ${added} rule records into the database`);
 const key = loadDataKey();
+await syncWorkflowMarks(db, cfg);
 
 if (process.env.QCP_SEED_DEMO === '1') {
   const n = await db.query('SELECT COUNT(*)::int AS n FROM users');

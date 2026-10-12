@@ -194,6 +194,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+    res.write(': connected\n\n');
     const off = svc.subscribe(p, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
     const beat = setInterval(() => res.write(': ping\n\n'), 25_000);
     req.raw.on('close', () => { clearInterval(beat); off(); });
