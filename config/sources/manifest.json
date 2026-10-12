@@ -404,6 +404,17 @@
       "file": "de-dssm-9000.txt",
       "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
       "note": "Page text of the official Delaware Regulations page as returned by a fetch tool (markdown); original HTML not stored, so the digest is of this stored text. Most sections carry no adoption date in the text. The older archive.regulations.delaware.gov copy was not used (it is a snapshot from about 2013)."
+    },
+    {
+      "id": "il-89-121",
+      "title": "89 Ill. Adm. Code 121 Supplemental Nutrition Assistance Program (119 sections; latest amendment shown 2024-10-01)",
+      "documentType": "regulation",
+      "citation": "89 Ill. Adm. Code 121",
+      "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+      "retrievedAt": "2026-10-12",
+      "file": "il-89-121.txt",
+      "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+      "note": "Text as published by Cornell LII, extracted from HTML; per-section source line inside the file. 39 sections are repealed or recodified and carry no text. Not yet compared with the official Illinois Administrative Code (ilga.gov)."
     }
   ]
 }

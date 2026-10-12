@@ -1,0 +1,564 @@
+{
+  "rules": [
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.il.cat_elig_ebd_gross_pct",
+      "kind": "parameter",
+      "title": "Illinois: categorical eligibility gross income limit for households with an elderly, blind or disabled member (percent of poverty)",
+      "unit": "percent",
+      "value": 200,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.61(a)(1)",
+        "snippet": "Elderly, blind or disabled households shall be considered categorically eligible if the household's gross income is at or below 200% of the nonfarm income poverty guidelines",
+        "snippetHash": "cd76c9657cbbc9f95737df9a1145838356f8eb3f8c97b729cb6be135830d9c8c",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Matches the FNA BBCE chart row for IL (165 for other households, already held in snap-state-bbce.json)."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.il.redetermination_verification_days",
+      "kind": "parameter",
+      "title": "Illinois: days to provide requested verification at redetermination",
+      "unit": "days",
+      "value": 10,
+      "effective": {
+        "from": "2015-12-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.120(b)(3)",
+        "snippet": "provide all requested verifications within 10 calendar days after the date the verification was requested",
+        "snippetHash": "3bc86efbc0c9a458f9fce22e838caebb13e4b7b911590fc0ca717634bede9f2e",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": ""
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.il.redetermination_apply_by_day",
+      "kind": "parameter",
+      "title": "Illinois: day of last certification month by which the redetermination application must be filed (certification over two months)",
+      "unit": "count",
+      "value": 15,
+      "effective": {
+        "from": "2015-12-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.120(b)(1)(A)",
+        "snippet": "file an application by the 15 th calendar day of the last month of the certification period",
+        "snippetHash": "d00d93bdcf84129ad1dd73ff3adb137fa9dd9ca9c4962da2ec348a95c574220e",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "The stored text splits the ordinal as '15 th' (HTML superscript)."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.il.simplified_reporting_cert_months",
+      "kind": "parameter",
+      "title": "Illinois: certification length for simplified reporting households",
+      "unit": "months",
+      "value": 12,
+      "effective": {
+        "from": "2015-12-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.125(a)",
+        "snippet": "SNAP households in simplified reporting are redetermined every 12 months",
+        "snippetHash": "219c46c4e183421120fbdeb7558a151e082c62cb6e1e2ae9f42560f39ea19a4c",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": ""
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.il.interim_report_month",
+      "kind": "parameter",
+      "title": "Illinois: month of the approval period in which the interim report is sent (simplified reporting)",
+      "unit": "count",
+      "value": 5,
+      "effective": {
+        "from": "2015-12-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.125(e)",
+        "snippet": "In the 5 th month of the approval period, the client will be sent an interim report form",
+        "snippetHash": "34a66a6aa61d4a8e3698e55ac0e9d853f50a8125a82eb21552cf7ae51b0afb7e",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "The stored text splits the ordinal as '5 th' (HTML superscript)."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.homeless_shelter_deduction",
+      "kind": "parameter",
+      "title": "Illinois: standard homeless shelter deduction",
+      "unit": "cents",
+      "value": 19000,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(f)",
+        "snippet": "The standard homeless shelter deduction is $190 a month",
+        "snippetHash": "ac6630df6ce424e9a63b7727aa77f66f9338f8fc616c1a5b6bb8cdddf2d76744",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). The rule prints $190; the federal figure is updated each October under 7 CFR 273.9(d)(6)(i) and is higher, so the printed amount is stale."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.shelter_deduction_cap",
+      "kind": "parameter",
+      "title": "Illinois: cap on the excess shelter deduction for households without an elderly or disabled member",
+      "unit": "cents",
+      "value": 71200,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(e)(1)",
+        "snippet": "The shelter deduction shall not exceed $712",
+        "snippetHash": "aa4656f3ce23e4879dab4a5bc2420db059217377b87cfca888ef0f2f234968dc",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). The rule prints $712; the federal cap is adjusted each October (7 CFR 273.9(d)(6)(ii)). Printed amount is stale."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.standard_deduction_by_size",
+      "kind": "parameter",
+      "title": "Illinois: standard deduction by household size as printed",
+      "unit": "json",
+      "value": {
+        "1-3": 20000,
+        "4": 21300,
+        "5": 25000,
+        "6+": 28700
+      },
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(c)",
+        "snippet": "The standard deduction for a household size of one through three persons is $200. The standard deduction for a household size of four persons is $213. The standard deduction for a household size of five persons is $250. For households of six or more persons, the standard deduction is $287",
+        "snippetHash": "19b611bab611077dd1f4699fa86ac00dbdb3b96b6ede641349e0391e303752cf",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Federal standard deduction is updated each October (7 CFR 273.9(d)(1)); printed amounts are old."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.net_income_standard_hh1",
+      "kind": "parameter",
+      "title": "Illinois: maximum net monthly income standard, household of one, as printed",
+      "unit": "cents",
+      "value": 125500,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.60(b)",
+        "snippet": "Household Size Amount 1........................................................... $ 1,255",
+        "snippetHash": "4f8b4336410487799a73fa784cfbdce04c4f3e94a2c20fb3f49fe34751e170ed",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Compare with the current federal net income standard (7 CFR 273.9(a)(2)); the engine uses the federal table."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.max_allotment_hh1",
+      "kind": "parameter",
+      "title": "Illinois: maximum monthly SNAP benefit, household of one, as printed",
+      "unit": "cents",
+      "value": 29200,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.64(b)",
+        "snippet": "Household Size Amount 1........................................................... $292",
+        "snippetHash": "bd7f522f3f553bb4cec3c1c1b4068ed7590b1da09734a95bd5ce164d37e85f8d",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Compare with the current COLA maximum allotment; the engine uses the federal value."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.minimum_benefit",
+      "kind": "parameter",
+      "title": "Illinois: minimum monthly benefit for one and two person households as printed",
+      "unit": "cents",
+      "value": 2300,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.64(c)",
+        "snippet": "All one and two-person households will receive a minimum monthly food stamp benefit amount of $23",
+        "snippetHash": "ec0b895069ebf1305f72d2f1aa98eb852b11edfd580508a00cfc4cc5d16e4157",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Federal minimum benefit is 8 percent of the one-person maximum allotment (7 CFR 273.10(e)(2)(ii)(C)) and changes each October."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.sua_heating_cooling_fy2025",
+      "kind": "parameter",
+      "title": "Illinois: air conditioning/heating standard utility allowance as printed in the rule (FY2025)",
+      "unit": "cents",
+      "value": 53200,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(g)(3)",
+        "snippet": "must use the air conditioning/heating standard allowance of $532",
+        "snippetHash": "0cfcd7ad6a666854a68d090e72204841dc0e48aef94bb217c58a475c0c5b6832",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT with currency, not used by the engine (status draft). 89 Ill. Adm. Code 121.63(g)(3) prints the FY2025 allowance (effective 2024-10-01); the regulation has not been updated since, and FY2026 and FY2027 Illinois notices were not located (see research/rules-mining/STATE_UTILITY_CHECKED_2026-10-12.md). Supersedes the unchecked tier-2 staging in research/rules-staging/state/IL."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.sua_limited_fy2025",
+      "kind": "parameter",
+      "title": "Illinois: limited utility standard allowance (two or more other utilities) as printed (FY2025)",
+      "unit": "cents",
+      "value": 44500,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(g)(3)",
+        "snippet": "must use the limited utility standard allowance of $445",
+        "snippetHash": "537d93e71760d58d5a939e388998a024632ed92832007dac34cfcdbbbe96c98d",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT with currency, not used by the engine (status draft). 89 Ill. Adm. Code 121.63(g)(3) prints the FY2025 allowance (effective 2024-10-01); the regulation has not been updated since, and FY2026 and FY2027 Illinois notices were not located (see research/rules-mining/STATE_UTILITY_CHECKED_2026-10-12.md). Supersedes the unchecked tier-2 staging in research/rules-staging/state/IL."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.sua_single_fy2025",
+      "kind": "parameter",
+      "title": "Illinois: single utility standard allowance as printed (FY2025)",
+      "unit": "cents",
+      "value": 7600,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(g)(3)",
+        "snippet": "must use the single utility standard allowance of $76",
+        "snippetHash": "3e839291ed2e5479bb92d63143e78a841861796fa339613484fa3ac8d16292ea",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT with currency, not used by the engine (status draft). 89 Ill. Adm. Code 121.63(g)(3) prints the FY2025 allowance (effective 2024-10-01); the regulation has not been updated since, and FY2026 and FY2027 Illinois notices were not located (see research/rules-mining/STATE_UTILITY_CHECKED_2026-10-12.md). Supersedes the unchecked tier-2 staging in research/rules-staging/state/IL."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.sua_telephone_fy2025",
+      "kind": "parameter",
+      "title": "Illinois: basic telephone standard allowance as printed (FY2025)",
+      "unit": "cents",
+      "value": 6500,
+      "effective": {
+        "from": "2024-10-01"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(g)(3)",
+        "snippet": "the basic telephone standard allowance of $65 per month will be allowed",
+        "snippetHash": "19204239af3596498221ec3ebb3d32ea9924607e71dcf26107d8b0f3814e079d",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "The Illinois rule sets this SNAP requirement"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from Cornell LII 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT with currency, not used by the engine (status draft). 89 Ill. Adm. Code 121.63(g)(3) prints the FY2025 allowance (effective 2024-10-01); the regulation has not been updated since, and FY2026 and FY2027 Illinois notices were not located (see research/rules-mining/STATE_UTILITY_CHECKED_2026-10-12.md). Supersedes the unchecked tier-2 staging in research/rules-staging/state/IL."
+    }
+  ]
+}
