@@ -430,5 +430,12 @@
     "PCS I",
     "PCS II"
   ],
+  "callCenter": {
+    "enabled": true,
+    "languages": [{ "code": "en", "label": "English" }, { "code": "es", "label": "Spanish" }],
+    "ttyNotice": "Callers who use a TTY or relay service can reach this line through their relay provider.",
+    "recordingRequiresAllPartyConsent": true,
+    "callbackWithinHours": 24
+  },
   "environment": "test"
 }
