@@ -1,4 +1,5 @@
 /** @type {import('tailwindcss').Config} */
+const c = (v) => `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
 module.exports = {
   darkMode: ["class"],
   content: [
@@ -7,44 +8,46 @@ module.exports = {
   ],
   theme: {
     extend: {
+      // Nothing on screen is smaller than 14px (USWDS minimum for supporting text).
+      fontSize: { xs: ["0.875rem", "1.25rem"], sm: ["0.875rem", "1.25rem"] },
       colors: {
-        ok: { DEFAULT: "hsl(var(--ok))", soft: "hsl(var(--ok-soft))" },
-        warn: { DEFAULT: "hsl(var(--warn))", soft: "hsl(var(--warn-soft))" },
-        bad: { DEFAULT: "hsl(var(--bad))", soft: "hsl(var(--bad-soft))" },
-        info: { DEFAULT: "hsl(var(--info))", soft: "hsl(var(--info-soft))" },
-        rail: { DEFAULT: "hsl(var(--rail))", fg: "hsl(var(--rail-fg))" },
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        ok: { DEFAULT: c("--ok"), soft: c("--ok-soft") },
+        warn: { DEFAULT: c("--warn"), soft: c("--warn-soft") },
+        bad: { DEFAULT: c("--bad"), soft: c("--bad-soft") },
+        info: { DEFAULT: c("--info"), soft: c("--info-soft") },
+        rail: { DEFAULT: c("--rail"), fg: c("--rail-fg") },
+        border: c("--border"),
+        input: c("--input"),
+        ring: c("--ring"),
+        background: c("--background"),
+        foreground: c("--foreground"),
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: c("--primary"),
+          foreground: c("--primary-foreground"),
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: c("--secondary"),
+          foreground: c("--secondary-foreground"),
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: c("--destructive"),
+          foreground: c("--destructive-foreground"),
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: c("--muted"),
+          foreground: c("--muted-foreground"),
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: c("--accent"),
+          foreground: c("--accent-foreground"),
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: c("--popover"),
+          foreground: c("--popover-foreground"),
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: c("--card"),
+          foreground: c("--card-foreground"),
         },
       },
       borderRadius: {

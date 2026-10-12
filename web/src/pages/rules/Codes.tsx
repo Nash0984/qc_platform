@@ -14,7 +14,7 @@ export function Codes({ kind }: { kind: "el" | "na" | "ca" }) {
   return (
     <Panel>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search codes" aria-label="Search codes" className="mb-3 max-w-md" />
-      {rows.length === 0 ? <Empty>No match.</Empty> : <ul className="divide-y">{rows.map(([c, t, g]) => <li key={c} className="flex gap-3 py-1.5 text-sm"><span className="mono w-12 shrink-0 text-muted-foreground">{c}</span><span className="flex-1">{t}</span>{g && <span className="text-xs text-muted-foreground">{g}</span>}</li>)}</ul>}
+      {rows.length === 0 ? <Empty>No codes match what you typed. Try fewer letters.</Empty> : <ul className="divide-y">{rows.map(([c, t, g]) => <li key={c} className="flex gap-3 py-1.5 text-sm"><span className="mono w-12 shrink-0 text-muted-foreground">{c}</span><span className="flex-1">{t}</span>{g && <span className="text-xs text-muted-foreground">{g}</span>}</li>)}</ul>}
     </Panel>
   );
 }

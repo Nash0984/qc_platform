@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Actions, CheckRow, Form, Group, PickField, TextField } from "@/components/app/form";
+import { Actions, CheckRow, Form, Group, PickField, TextField, useCheck } from "@/components/app/form";
 import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -78,6 +78,7 @@ function Prefs() {
 function Rules() {
   const { data, error, loading, reload } = useApi<any[]>("/api/alert-rules");
   const [f, setF] = useState({ name: "", trigger: "days_to_deadline", threshold: "", recipients: ["reviewer"] as string[], channels: ["in_app"] as string[] });
+  const chk = useCheck([["name", f.name.trim().length >= 3, "Enter a name of at least 3 characters"], ["who", f.recipients.length > 0, "Choose who gets it"], ["how", f.channels.length > 0, "Choose how it is sent"], ["n", !(f.trigger === "days_to_deadline" || f.trigger === "days_in_stage") || f.threshold !== "", "Enter the number of days"]]);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const needsN = f.trigger === "days_to_deadline" || f.trigger === "days_in_stage";
   const tog = (k: "recipients" | "channels", v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
@@ -87,7 +88,7 @@ function Rules() {
   return (
     <>
       <Panel title="Current rules" hint="Your state sets the number of days. Rules start switched off until it does." className="mb-4">
-        {!data?.length ? <Empty>No rules yet.</Empty> : (
+        {!data?.length ? <Empty>No alert rules are set up. Use "Add the standard set of rules" below, or add your own.</Empty> : (
           <Table>
             <TableCaption className="sr-only">Alert rules</TableCaption>
             <TableHeader><TableRow><TableHead>Rule</TableHead><TableHead>When</TableHead><TableHead>Days</TableHead><TableHead>On</TableHead></TableRow></TableHeader>
@@ -102,13 +103,13 @@ function Rules() {
         {!data?.length && <Button className="mt-2" variant="outline" onClick={async () => { try { await api("POST", "/api/alert-rules/defaults", {}); reload(); } catch (e) { err(e); } }}>Add the standard set of rules</Button>}
       </Panel>
       <Panel title="Add a rule">
-        <Form onSubmit={add}>
-          <TextField label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <Form check={chk} onSubmit={chk.submit(add)}>
+          <TextField label="Name" id={chk.id("name")} error={chk.err("name")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           <PickField className="max-w-md" label="Send an alert when" value={f.trigger} onChange={(v) => setF({ ...f, trigger: v || "days_to_deadline" })} options={Object.entries(TRIGGER).map(([value, label]) => ({ value, label }))} />
-          {needsN && <TextField className="max-w-[10rem]" label="Number of days" type="number" min={0} max={400} value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} />}
-          <Group legend="Who gets it">{Object.entries(WHO).map(([k, l]) => <CheckRow key={k} label={l} checked={f.recipients.includes(k)} onChange={() => tog("recipients", k)} />)}</Group>
-          <Group legend="How">{[["in_app", "In the app"], ["email", "Email"]].map(([k, l]) => <CheckRow key={k} label={l} checked={f.channels.includes(k)} onChange={() => tog("channels", k)} />)}</Group>
-          <Actions><Button type="submit" disabled={!ok}>Add rule</Button></Actions>
+          {needsN && <TextField className="max-w-[10rem]" label="Number of days" id={chk.id("n")} error={chk.err("n")} type="number" min={0} max={400} value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} />}
+          <Group legend="Who gets it" id={chk.id("who")} error={chk.err("who")}>{Object.entries(WHO).map(([k, l]) => <CheckRow key={k} label={l} checked={f.recipients.includes(k)} onChange={() => tog("recipients", k)} />)}</Group>
+          <Group legend="How" id={chk.id("how")} error={chk.err("how")}>{[["in_app", "In the app"], ["email", "Email"]].map(([k, l]) => <CheckRow key={k} label={l} checked={f.channels.includes(k)} onChange={() => tog("channels", k)} />)}</Group>
+          <Actions><Button type="submit">Add rule</Button></Actions>
         </Form>
       </Panel>
     </>

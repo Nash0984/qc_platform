@@ -1,11 +1,10 @@
+import { TextField, Form, Actions as FormActions, useCheck } from "@/components/app/form";
 import { useState } from "react";
 import { S, api, has, money, fmtD } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, Empty, Bar, Chip, Banner } from "@/components/app/bits";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { DialogDescription, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
@@ -37,7 +36,7 @@ export function Transmit() {
       <PageHead title="Transmittal to FNS" sub="Cleared reviews are batched into a SNAP-QCS upload file. You approve the batch; you cannot approve a batch containing cases you cleared. This demo produces the file only and does not contact SNAP-QCS." />
       <Banner tone="warn">The file layout follows the public SNAP-QCS 380 variable-length schema page but has not been validated against a SNAP-QCS test upload.</Banner>
       <Panel className="mb-4"><div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5"><Label htmlFor="fy">Fiscal year</Label><Input id="fy" type="number" placeholder="e.g. 2026" value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" /></div>
+        <TextField label="Fiscal year" type="number" placeholder="e.g. 2026" value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" />
         <Button disabled={!fy} onClick={async () => { try { await api("POST", "/api/transmittals", { fiscalYear: +fy }); toast.success("Drafted"); reload(); } catch (e: any) { toast.error(e.message + (e.detail ? ": " + JSON.stringify(e.detail) : "")); } }}>Draft transmittal from cleared cases</Button>
       </div></Panel>
       <div className="space-y-3">
@@ -49,7 +48,7 @@ export function Transmit() {
               {t.status === "drafted" && <Button size="sm" onClick={async () => { try { await stepUp(() => api("POST", `/api/transmittals/${t.id}/approve`, {})); toast.success("Released"); reload(); } catch (e) { toast.error((e as Error).message); } }}>Approve and release</Button>}
             </div>
           </Panel>))}
-        {!data?.length && <Empty>No transmittals yet.</Empty>}
+        {!data?.length && <Empty>No transmittals have been drafted. Choose a fiscal year above and select "Draft transmittal from cleared cases".</Empty>}
       </div>
       <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle className="serif">Upload file</DialogTitle><DialogDescription>Review the parsed rows before they are saved.</DialogDescription></DialogHeader>
         <div className="mono text-xs text-muted-foreground">SHA-256 {file?.hash}</div><pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{file?.file}</pre></DialogContent></Dialog>
@@ -67,9 +66,9 @@ function CostShare({ per: per0 }: { per: string }) {
   return (
     <Panel title="State cost share of benefits (H.R.1 section 10105)" hint="Starts FFY2028" className="mb-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5"><Label htmlFor="cs-per">Payment error rate (%)</Label><Input id="cs-per" className="w-32" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="cs-fy">Fiscal year</Label><Input id="cs-fy" className="w-24" inputMode="numeric" value={fy} onChange={(e) => setFy(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="cs-cost">Annual benefit costs ($)</Label><Input id="cs-cost" className="w-44" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
+        <TextField label="Payment error rate (%)" className="w-32" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} />
+        <TextField label="Fiscal year" className="w-24" inputMode="numeric" value={fy} onChange={(e) => setFy(e.target.value)} />
+        <TextField label="Annual benefit costs ($)" className="w-44" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} />
         <Button onClick={run}>Calculate</Button>
       </div>
       {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
@@ -95,16 +94,16 @@ export function Insights() {
       {a.unratedReviewsByMonth && Object.keys(a.unratedReviewsByMonth).length > 0 && <Banner tone="warn">The error tolerance has not been published for {Object.entries<number>(a.unratedReviewsByMonth).map(([m, n]) => `${m} (${n} review${n === 1 ? "" : "s"})`).join(", ")}. Those reviews are counted but not classed as error or no error.</Banner>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Panel title="Dollar error rate by sample month">{months.length === 0 ? <Empty>No results yet.</Empty> : <div className="space-y-3">{months.map(([m, v]) => (
+        <Panel title="Dollar error rate by sample month">{months.length === 0 ? <Empty>No results to show yet. They appear after reviews are cleared.</Empty> : <div className="space-y-3">{months.map(([m, v]) => (
           <div key={m}><div className="mb-1 flex justify-between text-sm"><span>{m}</span><span className="text-xs text-muted-foreground">{v.issued ? ((100 * v.dollars) / v.issued).toFixed(2) : "0.00"}% · {v.err} of {v.n} reviews</span></div><Bar pct={(100 * (v.issued ? v.dollars / v.issued : 0)) / maxM} tone="warn" /></div>))}</div>}</Panel>
-        <Panel title="Error dollars by cause">{causes.length === 0 ? <Empty>None.</Empty> : <div className="space-y-3">{causes.map(([c, v]) => (
+        <Panel title="Error dollars by cause">{causes.length === 0 ? <Empty>No error dollars have been found.</Empty> : <div className="space-y-3">{causes.map(([c, v]) => (
           <div key={c}><div className="mb-1 flex justify-between text-sm"><span>{c} {S.ref.CAUSE[c] || ""}</span><span className="text-xs text-muted-foreground">{v.party} · {v.n} · {money(v.dollars)}</span></div><Bar pct={(100 * v.dollars) / maxC} tone="warn" /></div>))}</div>}</Panel>
       </div>
       <CostShare per={a.dollarErrorRate == null ? "" : String((100 * a.dollarErrorRate).toFixed(2))} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="By office">{offices.length === 0 ? <Empty>No transmitted results yet.</Empty> : <div className="space-y-3">{offices.map(([o, v]) => (
           <div key={o}><div className="mb-1 flex justify-between text-sm"><span>{o}</span><span className="text-xs text-muted-foreground">{v.err} of {v.n} · {money(v.dollars)}</span></div><Bar pct={v.n ? (100 * v.err) / v.n : 0} /></div>))}</div>}</Panel>
-        <Panel title="By element">{elems.length === 0 ? <Empty>None.</Empty> : <div className="space-y-3">{elems.map(([e, v]) => (
+        <Panel title="By element">{elems.length === 0 ? <Empty>No errors by element have been found.</Empty> : <div className="space-y-3">{elems.map(([e, v]) => (
           <div key={e}><div className="mb-1 flex justify-between text-sm"><span>{e} {S.ref.ELNAME[e] || ""}</span><span className="text-xs text-muted-foreground">{v.n} · {money(v.dollars)}</span></div><Bar pct={(100 * v.dollars) / maxD} tone="warn" /></div>))}</div>}</Panel>
       </div>
     </>
@@ -114,22 +113,28 @@ export function Insights() {
 export function Actions() {
   const { data, error, loading, reload } = useApi<any[]>("/api/corrective-actions");
   const [f, setF] = useState({ title: "", office: "", element: "", owner: "", due: "" });
+  const chk = useCheck([["title", f.title.trim().length >= 3, "Enter a title of at least 3 characters"]]);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   return (
     <>
       <PageHead title="Corrective actions" sub="Plans and training that come from finalized results. They cannot change a finding." />
       {has("ca:write") && <Panel title="New action" className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {(["title", "office", "element", "owner"] as const).map((k) => <div key={k} className="space-y-1.5"><Label htmlFor={`ca-${k}`} className="capitalize">{k}</Label><Input id={`ca-${k}`} value={f[k]} onChange={set(k)} placeholder={k === "element" ? "e.g. 311" : ""} /></div>)}
-          <div className="space-y-1.5"><Label htmlFor="ca-due">Due</Label><Input id="ca-due" type="date" value={f.due} onChange={set("due")} /></div>
-        </div>
-        <Button className="mt-3" onClick={async () => { try { const b: any = { title: f.title }; (["office", "element", "owner", "due"] as const).forEach((k) => f[k] && (b[k] = f[k])); await api("POST", "/api/corrective-actions", b); setF({ title: "", office: "", element: "", owner: "", due: "" }); reload(); } catch (e) { toast.error((e as Error).message); } }}>Add</Button>
+        <Form check={chk} onSubmit={chk.submit(async () => { try { const b: any = { title: f.title }; (["office", "element", "owner", "due"] as const).forEach((k) => f[k] && (b[k] = f[k])); await api("POST", "/api/corrective-actions", b); setF({ title: "", office: "", element: "", owner: "", due: "" }); reload(); } catch (e) { toast.error((e as Error).message); } })}>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <TextField id={chk.id("title")} label="Title" value={f.title} onChange={set("title")} error={chk.err("title")} />
+            <TextField label="Office" optional value={f.office} onChange={set("office")} />
+            <TextField label="Element" optional hint="For example 311" value={f.element} onChange={set("element")} />
+            <TextField label="Owner" optional value={f.owner} onChange={set("owner")} />
+            <TextField label="Due" optional type="date" value={f.due} onChange={set("due")} />
+          </div>
+          <FormActions><Button type="submit">Add</Button></FormActions>
+        </Form>
       </Panel>}
       <Panel className="overflow-x-auto p-0">
         <Table><TableHeader><TableRow>{["Action", "Office", "Element", "Owner", "Due", "Status"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{(data ?? []).map((a) => <TableRow key={a.id}><TableCell>{a.title}</TableCell><TableCell>{a.office}</TableCell><TableCell>{a.element}</TableCell><TableCell>{a.owner}</TableCell><TableCell>{a.due ? fmtD(a.due) : ""}</TableCell><TableCell><Chip>{a.status}</Chip></TableCell></TableRow>)}
-            {!data?.length && <TableRow><TableCell colSpan={6}><Empty>None yet.</Empty></TableCell></TableRow>}</TableBody></Table>
+            {!data?.length && <TableRow><TableCell colSpan={6}><Empty>No corrective actions yet. People with permission can add one above.</Empty></TableCell></TableRow>}</TableBody></Table>
       </Panel>
     </>
   );

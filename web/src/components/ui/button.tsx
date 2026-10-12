@@ -4,27 +4,24 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+/** U.S. Web Design System buttons (usa-button). Every button is at least 44 pixels tall. "ghost" and "link" look like a text link. */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded text-base font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "usa-button mr-0 w-auto gap-2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-[hsl(var(--primary-dark))]",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline:
-          "border-2 border-primary bg-background text-primary hover:bg-accent hover:text-accent-foreground",
-        secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        default: "",
+        destructive: "usa-button--secondary",
+        outline: "usa-button--outline",
+        secondary: "usa-button--base",
+        ghost: "usa-button--unstyled",
+        link: "usa-button--unstyled",
       },
       size: {
-        default: "h-10 px-5 py-2",
-        sm: "h-9 rounded px-3 text-sm",
-        lg: "h-12 rounded px-8 text-lg",
-        icon: "h-9 w-9",
+        default: "min-h-11",
+        sm: "min-h-11 text-sm",
+        lg: "usa-button--big min-h-11",
+        icon: "min-h-11 min-w-11 px-0",
       },
     },
     defaultVariants: {

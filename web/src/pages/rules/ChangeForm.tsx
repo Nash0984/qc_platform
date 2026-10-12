@@ -3,9 +3,7 @@ import { toast } from "sonner";
 import { api, S } from "@/lib/api";
 import { Banner } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Form, Actions, Group, TextField, AreaField, PickField, useCheck } from "@/components/app/form";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TIER } from "./ruleDisplay";
 
@@ -30,7 +28,6 @@ export function ChangeForm({ base, mode, onClose, onDone }: { base: any; mode: "
     notes: (base.notes ?? "") as string, why: "",
   }));
   const [fail, setFail] = useState<Failure | null>(null); const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const isParam = base.kind === "parameter";
 
   const submit = async () => {
@@ -38,7 +35,6 @@ export function ChangeForm({ base, mode, onClose, onDone }: { base: any; mode: "
     let value: unknown, expr: unknown;
     try { value = isParam ? JSON.parse(f.value) : undefined; } catch { setFail({ message: "The value is not valid JSON. Numbers and true/false are fine as they are; text needs quotes." }); return; }
     try { expr = isParam ? undefined : JSON.parse(f.expr); } catch { setFail({ message: "The expression is not valid JSON." }); return; }
-    const tier = Number(f.tier);
     const record = {
       ...clean, title: f.title, program: f.program, unit: f.unit, status: f.status, notes: f.notes || undefined,
       effective: { from: f.from, ...(f.to ? { to: f.to } : {}) },
@@ -50,47 +46,58 @@ export function ChangeForm({ base, mode, onClose, onDone }: { base: any; mode: "
     catch (e: any) { setFail({ message: e.message, problems: e.detail?.problems }); } finally { setBusy(false); }
   };
 
-  const fieldCls = "mt-1";
+  const tier = Number(f.tier);
+  const chk = useCheck([
+    ["title", f.title.trim().length > 0, "Enter a title"],
+    ["from", /^\d{4}-\d{2}-\d{2}$/.test(f.from), "Enter the date this version starts"],
+    ["unit", f.unit.trim().length > 0, "Enter the unit, for example dollars or days"],
+    [isParam ? "value" : "expr", (isParam ? f.value : f.expr).trim().length > 0, isParam ? "Enter the value" : "Enter the expression"],
+    ["cite", f.citation.trim().length > 0, "Enter the citation, for example 7 CFR 273.9"],
+    ["snip", tier > 1 || f.snippet.trim().length > 0, "Paste the quoted passage. Tier 0 and 1 rules need one"],
+    ["by", tier > 1 || f.verifiedBy.trim().length > 0, "Enter who checked it"],
+    ["at", tier > 1 || /^\d{4}-\d{2}-\d{2}$/.test(f.verifiedAt), "Enter the date it was checked"],
+    ["why", f.why.trim().length >= 5, "Write at least 5 characters"],
+  ]);
+  const text = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="serif">{mode === "revise" ? "Propose a change to this version" : "Propose a new version"}</DialogTitle>
+          <DialogTitle>{mode === "revise" ? "Propose a change to this version" : "Propose a new version"}</DialogTitle>
           <DialogDescription><span className="mono">{base.id}</span> · {base.layer === "federal" ? "Federal" : base.jurisdiction}{base.office ? ` · ${base.office}` : ""}. Nothing changes until a director other than you approves it.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <Form check={chk} onSubmit={chk.submit(submit)}>
           {mode === "new" && <Banner tone="info">A new version must start after the current one ends. If the current version has no end date, first propose ending it the day before.</Banner>}
-          <div><Label htmlFor="cf-title">Title</Label><Input id="cf-title" className={fieldCls} value={f.title} onChange={set("title")} required /></div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div><Label htmlFor="cf-from">Effective from</Label><Input id="cf-from" type="date" className={fieldCls} value={f.from} onChange={set("from")} disabled={mode === "revise"} required /></div>
-            <div><Label htmlFor="cf-to">Effective to</Label><Input id="cf-to" type="date" className={fieldCls} value={f.to} onChange={set("to")} /></div>
-            <div><Label htmlFor="cf-status">Status</Label>
-              <select id="cf-status" className="mt-1 h-9 w-full rounded-md border bg-transparent px-2 text-sm" value={f.status} onChange={set("status")}><option>active</option><option>draft</option><option>retired</option></select></div>
-            <div><Label htmlFor="cf-unit">Unit</Label><Input id="cf-unit" className={fieldCls} value={f.unit} onChange={set("unit")} required /></div>
+          <TextField label="Title" id={chk.id("title")} error={chk.err("title")} value={f.title} onChange={text("title")} />
+          <div className="grid gap-6 sm:grid-cols-2">
+            <TextField label="Effective from" id={chk.id("from")} error={chk.err("from")} type="date" value={f.from} onChange={text("from")} disabled={mode === "revise"} />
+            <TextField optional label="Effective to" type="date" value={f.to} onChange={text("to")} />
+            <PickField label="Status" value={f.status} onChange={(v) => setF({ ...f, status: v })} options={["active", "draft", "retired"].map((x) => ({ value: x, label: x }))} />
+            <TextField label="Unit" id={chk.id("unit")} error={chk.err("unit")} value={f.unit} onChange={text("unit")} />
           </div>
           {isParam
-            ? <div><Label htmlFor="cf-value">Value (JSON; money in whole cents)</Label><Textarea id="cf-value" rows={3} className="mono mt-1 text-xs" value={f.value} onChange={set("value")} spellCheck={false} required /></div>
+            ? <div className="field-mono"><AreaField label="Value" id={chk.id("value")} error={chk.err("value")} hint="JSON. Money is in whole cents." rows={3} spellCheck={false} value={f.value} onChange={text("value")} /></div>
             : <>
-              <div><Label htmlFor="cf-expr">Expression (JSON)</Label><Textarea id="cf-expr" rows={8} className="mono mt-1 text-xs" value={f.expr} onChange={set("expr")} spellCheck={false} required /></div>
-              <div><Label htmlFor="cf-inputs">Reads (comma separated: rule ids and fact:name)</Label><Input id="cf-inputs" className="mono mt-1 text-xs" value={f.inputs} onChange={set("inputs")} /></div>
+              <div className="field-mono"><AreaField label="Expression" id={chk.id("expr")} error={chk.err("expr")} hint="JSON." rows={8} spellCheck={false} value={f.expr} onChange={text("expr")} /></div>
+              <div className="field-mono"><TextField optional label="Reads" hint="Rule ids and fact:name, separated by commas." value={f.inputs} onChange={text("inputs")} /></div>
             </>}
-          <fieldset className="grid gap-3 rounded-md border p-3">
-            <legend className="px-1 text-sm font-medium">Evidence</legend>
-            <div><Label htmlFor="cf-tier">How far has it been checked?</Label>
-              <select id="cf-tier" className="mt-1 h-9 w-full rounded-md border bg-transparent px-2 text-sm" value={f.tier} onChange={set("tier")}>{[0, 1, 2, 3].map((t) => <option key={t} value={t}>{TIER[t].short}: {TIER[t].long}</option>)}</select></div>
-            <div><Label htmlFor="cf-cite">Citation</Label><Input id="cf-cite" className={fieldCls} value={f.citation} onChange={set("citation")} required /></div>
-            <div><Label htmlFor="cf-url">Link to the source (optional)</Label><Input id="cf-url" type="url" className={fieldCls} value={f.url} onChange={set("url")} /></div>
-            <div><Label htmlFor="cf-snip">Quoted passage{Number(f.tier) <= 1 ? " (required for tier 0 and 1)" : ""}</Label><Textarea id="cf-snip" rows={3} className={fieldCls} value={f.snippet} onChange={set("snippet")} /></div>
-            {Number(f.tier) <= 1 && <div className="grid grid-cols-2 gap-3">
-              <div><Label htmlFor="cf-by">Checked by</Label><Input id="cf-by" className={fieldCls} value={f.verifiedBy} onChange={set("verifiedBy")} required /></div>
-              <div><Label htmlFor="cf-at">Checked on</Label><Input id="cf-at" type="date" className={fieldCls} value={f.verifiedAt} onChange={set("verifiedAt")} required /></div>
-            </div>}
-          </fieldset>
-          <div><Label htmlFor="cf-notes">Notes for readers (optional)</Label><Textarea id="cf-notes" rows={2} className={fieldCls} value={f.notes} onChange={set("notes")} /></div>
-          <div><Label htmlFor="cf-why">Why is this changing?</Label><Textarea id="cf-why" rows={2} className={fieldCls} value={f.why} onChange={set("why")} required minLength={5} placeholder="What changed, and what supports it" /></div>
-          {fail && <div role="alert" className="rounded-md border-l-4 border-bad bg-bad-soft px-3 py-2 text-sm text-bad">{fail.message}{fail.problems && <ul className="mt-1 list-disc pl-5">{fail.problems.map((p) => <li key={p}>{p}</li>)}</ul>}</div>}
-          <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? "Sending…" : "Propose change"}</Button><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button></div>
-        </form>
+          <Group legend="Evidence">
+            <div className="grid gap-6">
+              <PickField label="How far has it been checked?" value={f.tier} onChange={(v) => setF({ ...f, tier: v })} options={[0, 1, 2, 3].map((t) => ({ value: String(t), label: `${TIER[t].short}: ${TIER[t].long}` }))} />
+              <TextField label="Citation" id={chk.id("cite")} error={chk.err("cite")} value={f.citation} onChange={text("cite")} />
+              <TextField optional label="Link to the source" type="url" value={f.url} onChange={text("url")} />
+              <AreaField optional={tier > 1} label="Quoted passage" id={chk.id("snip")} error={chk.err("snip")} hint={tier <= 1 ? "Required for tier 0 and 1." : undefined} rows={3} value={f.snippet} onChange={text("snippet")} />
+              {tier <= 1 && <div className="grid gap-6 sm:grid-cols-2">
+                <TextField label="Checked by" id={chk.id("by")} error={chk.err("by")} value={f.verifiedBy} onChange={text("verifiedBy")} />
+                <TextField label="Checked on" id={chk.id("at")} error={chk.err("at")} type="date" value={f.verifiedAt} onChange={text("verifiedAt")} />
+              </div>}
+            </div>
+          </Group>
+          <AreaField optional label="Notes for readers" rows={2} value={f.notes} onChange={text("notes")} />
+          <AreaField label="Why is this changing?" id={chk.id("why")} error={chk.err("why")} hint="What changed, and what supports it." rows={2} value={f.why} onChange={text("why")} />
+          {fail && <div role="alert" className="usa-alert usa-alert--error"><div className="usa-alert__body"><h2 className="usa-alert__heading">The change was not sent</h2><p className="usa-alert__text">{fail.message}</p>{fail.problems && <ul className="usa-list">{fail.problems.map((p) => <li key={p}>{p}</li>)}</ul>}</div></div>}
+          <Actions><Button type="submit" disabled={busy}>{busy ? "Sending" : "Propose change"}</Button><Button type="button" variant="outline" onClick={onClose}>Cancel</Button></Actions>
+        </Form>
       </DialogContent>
     </Dialog>
   );

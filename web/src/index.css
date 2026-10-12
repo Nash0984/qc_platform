@@ -1,9 +1,3 @@
-@import "@fontsource/source-sans-pro/400.css";
-@import "@fontsource/source-sans-pro/400-italic.css";
-@import "@fontsource/source-sans-pro/700.css";
-@import "@fontsource/merriweather/400.css";
-@import "@fontsource/merriweather/700.css";
-@import "@fontsource/roboto-mono/400.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -11,84 +5,79 @@
 @layer base {
   /* Colors are U.S. Web Design System (USWDS) theme and state tokens; see docs/DESIGN_TOKENS.md for the mapping. */
   :root {
-    --background: 0 0% 100%;                 /* white */
-    --foreground: 0 0% 11%;                  /* ink #1b1b1b */
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 11%;
-    --primary: 205 100% 32%;                 /* primary #005ea2 */
-    --primary-dark: 215 66% 30%;             /* primary-dark #1a4480 (hover) */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 94%;                   /* base-lightest #f0f0f0 */
-    --secondary-foreground: 0 0% 11%;
-    --muted: 0 0% 94%;
-    --muted-foreground: 216 8% 37%;          /* base-dark #565c65 */
-    --accent: 209 62% 91%;                   /* primary-lighter #d9e8f6 */
-    --accent-foreground: 216 57% 20%;        /* primary-darker #162e51 */
-    --destructive: 0 91% 37%;                /* error-dark #b50909 */
-    --destructive-foreground: 0 0% 100%;
-    --border: 200 5% 80%;                    /* between base-lighter and base-light */
-    --input: 216 14% 28%;                    /* base-darker #3d4551, USWDS input border */
-    --ring: 210 100% 57%;                    /* focus #2491ff */
+    /* LAYER 1 - raw USWDS values. A state that re-brands the product changes only this layer, then every pair in
+       docs/DESIGN_TOKENS.md is checked again. */
+    --uswds-white: #ffffff;
+    --uswds-ink: #1b1b1b;
+    --uswds-base-darker: #454545;          /* muted text, 9.6:1 on white */
+    --uswds-base-dark: #565c65;            /* form field border, 6.7:1 on white */
+    --uswds-base-lightest: #f0f0f0;
+    --uswds-base-lighter: #dfe1e2;
+    --uswds-border: #cbcdce;               /* between base-lighter and base-light; decoration only */
+    --uswds-primary: #005ea2;
+    --uswds-primary-dark: #1a4480;
+    --uswds-primary-darker: #162e51;
+    --uswds-primary-lighter: #d9e8f6;
+    --uswds-focus: #2491ff;
+    --uswds-error: #b50909;      --uswds-error-bg: #f4e3db;
+    --uswds-warning: #5c4809;    --uswds-warning-bg: #faf3d1;     /* gold-vivid-60 text on warning-lighter; #ffbe2e is the bar */
+    --uswds-success: #216e1f;    --uswds-success-bg: #ecf3ec;
+    --uswds-info: #2e6276;       --uswds-info-bg: #e7f6f8;
+
+    /* LAYER 2 - meaning. Screens and components use only these. */
+    --color-surface: var(--uswds-white);
+    --color-surface-subtle: var(--uswds-base-lightest);
+    --color-text: var(--uswds-ink);
+    --color-text-muted: var(--uswds-base-darker);
+    --color-action: var(--uswds-primary);
+    --color-action-hover: var(--uswds-primary-dark);
+    --color-action-on: var(--uswds-white);
+    --color-action-soft: var(--uswds-primary-lighter);
+    --color-action-soft-text: var(--uswds-primary-darker);
+    --color-error: var(--uswds-error);      --color-error-bg: var(--uswds-error-bg);
+    --color-warning: var(--uswds-warning);  --color-warning-bg: var(--uswds-warning-bg);
+    --color-success: var(--uswds-success);  --color-success-bg: var(--uswds-success-bg);
+    --color-info: var(--uswds-info);        --color-info-bg: var(--uswds-info-bg);
+    --color-focus: var(--uswds-focus);
+    --color-border: var(--uswds-border);
+    --color-border-input: var(--uswds-base-dark);
+    --color-nav-footer: var(--uswds-primary-darker);
+    --color-nav-footer-text: var(--uswds-white);
+
+    /* Names the components already use (shadcn style); each one points at a layer 2 meaning. */
+    --background: var(--color-surface);          --foreground: var(--color-text);
+    --card: var(--color-surface);                --card-foreground: var(--color-text);
+    --popover: var(--color-surface);             --popover-foreground: var(--color-text);
+    --primary: var(--color-action);              --primary-dark: var(--color-action-hover);
+    --primary-foreground: var(--color-action-on);
+    --secondary: var(--color-surface-subtle);    --secondary-foreground: var(--color-text);
+    --muted: var(--color-surface-subtle);        --muted-foreground: var(--color-text-muted);
+    --accent: var(--color-action-soft);          --accent-foreground: var(--color-action-soft-text);
+    --destructive: var(--color-error);           --destructive-foreground: var(--uswds-white);
+    --border: var(--color-border);               --input: var(--color-border-input);
+    --ring: var(--color-focus);
     --radius: 0.25rem;
-    --ok: 118 56% 28%;   --ok-soft: 120 23% 94%;     /* success-darker on success-lighter */
-    --warn: 39 65% 29%;  --warn-soft: 50 80% 90%;    /* gold-vivid-60 on warning-lighter */
-    --bad: 0 91% 37%;    --bad-soft: 19 53% 91%;     /* error-dark on error-lighter */
-    --info: 197 44% 32%; --info-soft: 187 55% 94%;   /* info-darker on info-lighter */
-    --rail: 216 57% 20%; --rail-fg: 0 0% 100%;       /* primary-darker */
-  }
-  .dark {
-    /* USWDS defines no dark theme; this one reuses its system tokens. */
-    --background: 0 0% 11%;
-    --foreground: 0 0% 94%;
-    --card: 0 0% 14%;
-    --card-foreground: 0 0% 94%;
-    --popover: 0 0% 14%;
-    --popover-foreground: 0 0% 94%;
-    --primary: 209 71% 66%;                  /* blue-30 #73b3e7 */
-    --primary-dark: 209 71% 76%;
-    --primary-foreground: 0 0% 11%;
-    --secondary: 0 0% 18%;
-    --secondary-foreground: 0 0% 94%;
-    --muted: 0 0% 18%;
-    --muted-foreground: 0 0% 79%;            /* gray-20 */
-    --accent: 215 40% 20%;
-    --accent-foreground: 209 71% 80%;
-    --destructive: 19 86% 68%;               /* error-light #f39268 */
-    --destructive-foreground: 0 0% 11%;
-    --border: 0 0% 26%;
-    --input: 0 0% 55%;
-    --ring: 210 100% 57%;
-    --ok: 124 66% 66%;   --ok-soft: 130 25% 14%;
-    --warn: 48 99% 76%;  --warn-soft: 40 30% 15%;
-    --bad: 19 86% 68%;   --bad-soft: 10 30% 16%;
-    --info: 188 62% 77%; --info-soft: 197 30% 16%;
-    --rail: 216 57% 12%; --rail-fg: 0 0% 94%;
+    --ok: var(--color-success);   --ok-soft: var(--color-success-bg);
+    --warn: var(--color-warning); --warn-soft: var(--color-warning-bg);
+    --bad: var(--color-error);    --bad-soft: var(--color-error-bg);
+    --info: var(--color-info);    --info-soft: var(--color-info-bg);
+    --rail: var(--color-nav-footer); --rail-fg: var(--color-nav-footer-text);
   }
 }
+
+@font-face { font-family: "Public Sans Web"; font-style: normal; font-weight: 400; font-display: swap; src: url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2") format("woff2"), url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff") format("woff"); }
+@font-face { font-family: "Public Sans Web"; font-style: italic; font-weight: 400; font-display: swap; src: url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2") format("woff2"), url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff") format("woff"); }
+@font-face { font-family: "Public Sans Web"; font-style: normal; font-weight: 600; font-display: swap; src: url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff2") format("woff2"), url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff") format("woff"); }
+@font-face { font-family: "Public Sans Web"; font-style: normal; font-weight: 700; font-display: swap; src: url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2") format("woff2"), url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff") format("woff"); }
 
 @layer base {
   * { @apply border-border; }
-  /* USWDS defaults: Source Sans Pro for body and UI, Merriweather for headings, Roboto Mono for code. Body text is 16px. */
-  body { @apply bg-background text-foreground; font-family: "Source Sans Pro", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; font-size: 1rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
-  h1, h2, .serif { font-family: Merriweather, Georgia, Cambria, "Times New Roman", Times, serif; line-height: 1.25; }
-  .mono { font-family: "Roboto Mono", "Bitstream Vera Sans Mono", Consolas, Courier, monospace; }
+  /* Public Sans (bundled with USWDS) for body, UI and headings; Roboto Mono for codes. Body text is 16px. */
+  body { @apply bg-background text-foreground; font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; font-size: 1rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  h1, h2, h3, h4, .serif { font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; line-height: 1.25; }
+  [class^="usa-"], [class*=" usa-"], [class*="font-sans"] { font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; }
+  .field-mono :is(input, textarea) { font-family: "Roboto Mono Web", "Bitstream Vera Sans Mono", Consolas, Courier, monospace; font-size: 0.875rem; }
+  .mono { font-family: "Roboto Mono Web", "Bitstream Vera Sans Mono", Consolas, Courier, monospace; }
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
-  :focus-visible { outline: 0.25rem solid hsl(var(--ring)); outline-offset: 0; }
-}
-
-/* Touch targets: at least 44 by 44 CSS pixels on small or touch screens (USWDS and WCAG 2.5.5 guidance). */
-@media (max-width: 767px), (pointer: coarse) {
-  button:not([role="checkbox"]):not([role="switch"]),
-  [role="tab"],
-  select,
-  input:not([type="checkbox"]):not([type="radio"]),
-  textarea {
-    min-height: 44px;
-  }
-  button:not([role="checkbox"]):not([role="switch"]),
-  [role="tab"] {
-    min-width: 44px;
-  }
+  :focus-visible { outline: 0.25rem solid var(--color-focus); outline-offset: 0; }
 }

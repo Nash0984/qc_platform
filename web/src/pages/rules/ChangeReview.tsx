@@ -4,8 +4,7 @@ import { api, fmtD } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Banner, Chip, ErrorBox, Loading } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
+import { AreaField, useCheck } from "@/components/app/form";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { S } from "@/lib/api";
 import { CHANGE_TONE } from "./ruleDisplay";
@@ -16,6 +15,7 @@ const show = (v: unknown) => (v === null || v === undefined ? "(none)" : typeof 
 export function ChangeReview({ id, onClose, onChanged }: { id: string | null; onClose: () => void; onChanged: () => void }) {
   const { data: c, error, loading, reload } = useApi<any>(id ? `/api/rule-changes/${id}` : null);
   const stepUp = useStepUp(); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const chk = useCheck([["note", note.trim().length >= 5, "Write at least 5 characters to reject"]]);
   const mine = c && c.proposedById === S.me?.user?.id;
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setErr("");
@@ -52,11 +52,10 @@ export function ChangeReview({ id, onClose, onChanged }: { id: string | null; on
                 <section className="space-y-2 rounded-md border p-3">
                   {c.canDecide ? (
                     <>
-                      <Label htmlFor="dn">Note (required to reject)</Label>
-                      <Textarea id="dn" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                      <AreaField optional label="Note" id={chk.id("note")} error={chk.err("note")} hint="Required to reject." rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
                       <div className="flex flex-wrap gap-2">
                         <Button disabled={busy || c.stale || c.problems.length > 0} onClick={() => decide(true)}>Approve and apply</Button>
-                        <Button variant="outline" disabled={busy || note.trim().length < 5} onClick={() => decide(false)}>Reject</Button>
+                        <Button variant="outline" disabled={busy} onClick={chk.submit(() => decide(false))}>Reject</Button>
                       </div>
                       <p className="text-xs text-muted-foreground">Approving needs a recent second factor. The change takes effect immediately for every review.</p>
                     </>

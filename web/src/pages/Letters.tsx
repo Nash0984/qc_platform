@@ -4,7 +4,7 @@ import { api, has } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Actions, AreaField, Form, PickField, TextField } from "@/components/app/form";
+import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
 import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -70,7 +70,7 @@ function Templates() {
   return (
     <>
       <Panel title="Templates" className="mb-4">
-        {!data?.length ? <Empty>No templates yet.</Empty> : <ul className="divide-y text-sm">{data.map((t) => (
+        {!data?.length ? <Empty>No letter templates are set up yet. Ask a supervisor to add them.</Empty> : <ul className="divide-y text-sm">{data.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><b>{t.title}</b> · {KIND[t.kind] ?? t.kind} · {t.language}</span>
             <span>{t.status === "approved" ? <Chip tone="ok">Approved</Chip> : <><Chip tone="warn">Draft</Chip> {has("letter:approve") && <Button className="ml-2" variant="outline" size="sm" onClick={() => approve(t.id)}>Approve</Button>}</>}</span></li>))}</ul>}
       </Panel>
@@ -91,20 +91,21 @@ function Templates() {
 function Consent() {
   const [f, setF] = useState({ caseRef: "", channel: "sms", address: "", source: "", language: "en", timezone: "America/New_York", quietStart: "", quietEnd: "" });
   const ok = f.caseRef && f.address.trim().length >= 3 && f.source.trim().length >= 2;
+  const chk = useCheck([["case", !!f.caseRef, "Enter the case number"], ["addr", f.address.trim().length >= 3, "Enter how to reach them"], ["src", f.source.trim().length >= 2, "Say where they agreed"]]);
   const save = async () => { try { const { quietStart, quietEnd, ...rest } = f; await api("POST", "/api/notifications/consent", { ...rest, ...(quietStart && quietEnd ? { quietStart, quietEnd } : {}) }); toast.success("Permission recorded"); setF({ ...f, caseRef: "", address: "", source: "" }); } catch (e) { err(e); } };
     return (
     <Panel title="Record that a household agreed to be contacted" hint="Only contact a household by text, email or phone after they have said yes. Write down where and when they said it.">
-      <Form onSubmit={save}>
-        <TextField className="max-w-sm" label="Case number" value={f.caseRef} onChange={(e) => setF({ ...f, caseRef: e.target.value })} />
+      <Form check={chk} onSubmit={chk.submit(save)}>
+        <TextField className="max-w-sm" label="Case number" id={chk.id("case")} error={chk.err("case")} value={f.caseRef} onChange={(e) => setF({ ...f, caseRef: e.target.value })} />
         <PickField className="max-w-sm" label="How to reach them" value={f.channel} onChange={(v) => setF({ ...f, channel: v || "sms" })} options={[{ value: "sms", label: "Text message" }, { value: "email", label: "Email" }, { value: "voice", label: "Phone call" }, { value: "mail", label: "Mail" }]} />
-        <TextField className="max-w-sm" label="Phone number, email or address" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
-        <TextField className="max-w-sm" label="Where did they agree?" hint="For example: interview on the phone." value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
+        <TextField className="max-w-sm" label="Phone number, email or address" id={chk.id("addr")} error={chk.err("addr")} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
+        <TextField className="max-w-sm" label="Where did they agree?" id={chk.id("src")} error={chk.err("src")} hint="For example: interview on the phone." value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
         <TextField className="max-w-[8rem]" label="Language code" value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })} />
         <div className="flex flex-wrap gap-4">
           <TextField optional label="Do not contact before" type="time" value={f.quietStart} onChange={(e) => setF({ ...f, quietStart: e.target.value })} />
           <TextField optional label="Do not contact after" type="time" value={f.quietEnd} onChange={(e) => setF({ ...f, quietEnd: e.target.value })} />
         </div>
-        <Actions><Button type="submit" disabled={!ok}>Record permission</Button></Actions>
+        <Actions><Button type="submit">Record permission</Button></Actions>
       </Form>
     </Panel>
   );

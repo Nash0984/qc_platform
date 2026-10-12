@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, S, passkeyAuth, passkeyRegister } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Form, Actions, TextField, useCheck } from "@/components/app/form";
 import { KeyRound, ShieldCheck } from "lucide-react";
 
 type Stage = "signin" | "enroll" | "verify" | "recovery" | "codes";
@@ -33,18 +32,22 @@ export function Auth({ onDone }: { onDone: () => void }) {
   }
   useEffect(() => { (async () => { const me = await api("GET", "/api/auth/me"); if (me.csrf) S.csrf = me.csrf; if (me.authenticated) go(me.stage); })().catch(() => {}); /* eslint-disable-next-line */ }, []);
 
-  const Err = () => (err ? <p role="alert" className="mt-3 text-sm text-bad">{err}</p> : null);
-  const Otp = () => <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-label="6-digit code" className="mono h-12 text-center text-xl tracking-[0.5em]" autoFocus />;
+  const chkIn = useCheck([["em", /.+@.+/.test(em.trim()), "Enter your email address"], ["pw", pw.length > 0, "Enter your password"]]);
+  const chkOtp = useCheck([["code", /^\d{6}$/.test(code.trim()), "Enter the 6-digit code from your app"]]);
+  const chkRec = useCheck([["rc", code.trim().length > 0, "Enter one of your recovery codes"]]);
+  const Err = () => (err ? <div role="alert" className="usa-alert usa-alert--error usa-alert--slim"><div className="usa-alert__body"><p className="usa-alert__text">{err}</p></div></div> : null);
+  const Otp = () => <TextField label="6-digit code" id={chkOtp.id("code")} error={chkOtp.err("code")} hint="Open your authenticator app." value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus />;
 
   if (stage === "signin") return (
     <Frame>
       <h1 className="text-3xl font-semibold">{S.pub?.brand?.product || "QC Platform"}</h1>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">Sign in to continue.</p>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); wrap(async () => { const r = await api("POST", "/api/auth/login", { email: em.trim(), password: pw }); S.csrf = r.csrf; go(r.stage); }); }}>
-        <div className="space-y-1.5"><Label htmlFor="em">Email</Label><Input id="em" value={em} onChange={(e) => setEm(e.target.value)} autoComplete="username" inputMode="email" required autoFocus /></div>
-        <div className="space-y-1.5"><Label htmlFor="pw">Password</Label><Input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></div>
-        {Err()}<Button className="w-full" type="submit">Continue</Button>
-      </form>
+      <p className="mt-1 mb-6 text-muted-foreground">Sign in to continue.</p>
+      <Form check={chkIn} onSubmit={chkIn.submit(() => wrap(async () => { const r = await api("POST", "/api/auth/login", { email: em.trim(), password: pw }); S.csrf = r.csrf; go(r.stage); }))}>
+        {Err()}
+        <TextField label="Email" id={chkIn.id("em")} error={chkIn.err("em")} value={em} onChange={(e) => setEm(e.target.value)} autoComplete="username" inputMode="email" autoFocus />
+        <TextField label="Password" id={chkIn.id("pw")} error={chkIn.err("pw")} type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" />
+        <Actions><Button className="w-full" type="submit">Continue</Button></Actions>
+      </Form>
       {(S.pub?.providers ?? []).map((p: any) => (
         <Button key={p.id} variant="outline" className="mt-3 w-full" asChild><a href={`/api/auth/${p.type}/${p.id}/${p.type === "oidc" ? "start" : "login"}`}>Sign in with {p.label}</a></Button>
       ))}
@@ -53,19 +56,20 @@ export function Auth({ onDone }: { onDone: () => void }) {
   if (stage === "enroll") return (
     <Frame>
       <h1 className="text-2xl font-semibold">Set up your second factor</h1>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">Access to case data requires an authenticator app or a security key. Scan the code, then enter the 6-digit code it shows.</p>
+      <p className="mt-1 mb-4 text-muted-foreground">Access to case data requires an authenticator app or a security key. Scan the code, then enter the 6-digit code it shows.</p>
       {enroll && <><img src={enroll.qr} alt="QR code for your authenticator app" width={176} height={176} className="rounded-md border bg-white p-2" />
-        <details className="mt-2 text-xs text-muted-foreground"><summary>Can't scan? Enter the key manually</summary><p className="mono mt-1 break-all">{enroll.secret}</p></details>
-        <div className="mt-4">{Otp()}</div></>}
-      {Err()}
-      <Button className="mt-4 w-full" onClick={() => wrap(async () => { const r = await api("POST", "/api/auth/mfa/totp/enroll/confirm", { code: code.trim() }); setCodes(r.recoveryCodes); setStage("codes"); })}>Confirm and continue</Button>
+        <details className="mt-2 text-sm text-muted-foreground"><summary className="min-h-11 cursor-pointer py-2">Can't scan? Enter the key manually</summary><p className="mono mt-1 break-all">{enroll.secret}</p></details></>}
+      <Form className="mt-4" check={chkOtp} onSubmit={chkOtp.submit(() => wrap(async () => { const r = await api("POST", "/api/auth/mfa/totp/enroll/confirm", { code: code.trim() }); setCodes(r.recoveryCodes); setStage("codes"); }))}>
+        {Err()}{enroll && Otp()}
+        <Actions><Button className="w-full" type="submit">Confirm and continue</Button></Actions>
+      </Form>
       <Button variant="outline" className="mt-2 w-full" onClick={() => wrap(async () => { await passkeyRegister("Passkey"); onDone(); })}><KeyRound className="mr-2 h-4 w-4" />Use a security key or passkey</Button>
     </Frame>
   );
   if (stage === "codes") return (
     <Frame>
       <h1 className="text-2xl font-semibold">Save your recovery codes</h1>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">Each works once if you lose your authenticator. They will not be shown again.</p>
+      <p className="mt-1 mb-4 text-muted-foreground">Each works once if you lose your authenticator. They will not be shown again.</p>
       <div className="mono grid grid-cols-2 gap-2 rounded-md border bg-card p-3 text-sm">{codes.map((c) => <span key={c}>{c}</span>)}</div>
       <Button className="mt-4 w-full" onClick={onDone}>I have saved them</Button>
     </Frame>
@@ -73,19 +77,24 @@ export function Auth({ onDone }: { onDone: () => void }) {
   if (stage === "recovery") return (
     <Frame>
       <h1 className="text-2xl font-semibold">Recovery code</h1>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">Enter one unused recovery code.</p>
-      <Input className="mono" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoFocus />{Err()}
-      <Button className="mt-4 w-full" onClick={() => wrap(async () => { await api("POST", "/api/auth/mfa/verify", { recoveryCode: code.trim() }); onDone(); })}>Use code</Button>
+      <p className="mt-1 mb-4 text-muted-foreground">Enter one unused recovery code.</p>
+      <Form check={chkRec} onSubmit={chkRec.submit(() => wrap(async () => { await api("POST", "/api/auth/mfa/verify", { recoveryCode: code.trim() }); onDone(); }))}>
+        {Err()}
+        <div className="field-mono"><TextField label="Recovery code" id={chkRec.id("rc")} error={chkRec.err("rc")} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoFocus /></div>
+        <Actions><Button className="w-full" type="submit">Use code</Button></Actions>
+      </Form>
     </Frame>
   );
   return (
     <Frame>
       <h1 className="text-2xl font-semibold">Enter your code</h1>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">Open your authenticator app and enter the current 6-digit code.</p>
-      {Otp()}{Err()}
-      <Button className="mt-4 w-full" onClick={() => wrap(async () => { await api("POST", "/api/auth/mfa/verify", { code: code.trim() }); onDone(); })}>Verify</Button>
+      <p className="mt-1 mb-4 text-muted-foreground">Open your authenticator app and enter the current 6-digit code.</p>
+      <Form check={chkOtp} onSubmit={chkOtp.submit(() => wrap(async () => { await api("POST", "/api/auth/mfa/verify", { code: code.trim() }); onDone(); }))}>
+        {Err()}{Otp()}
+        <Actions><Button className="w-full" type="submit">Verify</Button></Actions>
+      </Form>
       <Button variant="outline" className="mt-2 w-full" onClick={() => wrap(async () => { await passkeyAuth("login"); onDone(); })}><KeyRound className="mr-2 h-4 w-4" />Use a security key or passkey</Button>
-      <p className="mt-4 text-xs text-muted-foreground"><button className="underline" onClick={() => { setCode(""); setStage("recovery"); }}>Use a recovery code</button> · <button className="underline" onClick={() => api("POST", "/api/auth/logout", {}).finally(() => { setCode(""); setStage("signin"); })}>Back</button></p>
+      <div className="mt-2 flex flex-wrap gap-x-6"><Button variant="link" onClick={() => { setCode(""); setStage("recovery"); }}>Use a recovery code</Button><Button variant="link" onClick={() => api("POST", "/api/auth/logout", {}).finally(() => { setCode(""); setStage("signin"); })}>Back</Button></div>
     </Frame>
   );
 }

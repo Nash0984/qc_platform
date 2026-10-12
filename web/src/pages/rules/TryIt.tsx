@@ -2,9 +2,7 @@ import { useState } from "react";
 import { api, money, S } from "@/lib/api";
 import { Banner, Chip, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Form, Actions, TextField, AreaField, useCheck } from "@/components/app/form";
 import { showValue } from "./ruleDisplay";
 import { TierChip } from "./TierChip";
 import { parseFacts } from "./parseFacts";
@@ -14,6 +12,7 @@ export function TryIt({ ids }: { ids: string[] }) {
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10)); const [state, setState] = useState(S.pub?.brand?.stateCode ?? "");
   const [targets, setTargets] = useState("snap.param.tolerance"); const [facts, setFacts] = useState("# one input per line, money in whole cents\n");
   const [out, setOut] = useState<any>(null); const [err, setErr] = useState<{ message: string; ruleId?: string } | null>(null); const [busy, setBusy] = useState(false);
+  const chk = useCheck([["asof", /^\d{4}-\d{2}-\d{2}$/.test(asOf), "Enter the date to evaluate on"], ["tg", targets.split(",").some((t) => t.trim()), "Enter at least one rule id"]]);
   const run = async () => {
     setErr(null); setOut(null);
     const p = parseFacts(facts); if (p.errors.length) { setErr({ message: p.errors.join(" ") }); return; }
@@ -24,14 +23,14 @@ export function TryIt({ ids }: { ids: string[] }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
       <Panel title="Inputs" hint="Evaluates the rules in force on the date. Nothing is saved.">
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(); }}>
-          <div><Label htmlFor="asof">As of</Label><Input id="asof" type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></div>
-          <div><Label htmlFor="st">State (2 letters, optional)</Label><Input id="st" maxLength={2} value={state} onChange={(e) => setState(e.target.value)} className="w-20 uppercase" /></div>
-          <div><Label htmlFor="tg">Rules to evaluate (comma separated)</Label><Input id="tg" list="rule-ids" value={targets} onChange={(e) => setTargets(e.target.value)} className="mono text-xs" required />
+        <Form check={chk} onSubmit={chk.submit(run)}>
+          <TextField label="As of" id={chk.id("asof")} error={chk.err("asof")} type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          <TextField optional label="State" hint="Two letters." maxLength={2} className="max-w-32" value={state} onChange={(e) => setState(e.target.value)} />
+          <div className="field-mono"><TextField label="Rules to evaluate" id={chk.id("tg")} error={chk.err("tg")} hint="Rule ids, separated by commas." list="rule-ids" value={targets} onChange={(e) => setTargets(e.target.value)} />
             <datalist id="rule-ids">{ids.map((i) => <option key={i} value={i} />)}</datalist></div>
-          <div><Label htmlFor="fx">Facts</Label><Textarea id="fx" rows={6} value={facts} onChange={(e) => setFacts(e.target.value)} className="mono text-xs" spellCheck={false} /></div>
-          <Button type="submit" disabled={busy}>{busy ? "Evaluating…" : "Evaluate"}</Button>
-        </form>
+          <div className="field-mono"><AreaField optional label="Facts" hint="One input per line. Money is in whole cents." rows={6} spellCheck={false} value={facts} onChange={(e) => setFacts(e.target.value)} /></div>
+          <Actions><Button type="submit" disabled={busy}>{busy ? "Evaluating" : "Evaluate"}</Button></Actions>
+        </Form>
       </Panel>
       <div className="space-y-3" aria-live="polite">
         {err && <Banner tone="bad">{err.message}{err.ruleId ? <span className="mono"> ({err.ruleId})</span> : null}</Banner>}

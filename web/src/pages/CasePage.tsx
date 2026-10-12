@@ -1,3 +1,4 @@
+import { TextField, AreaField, Form, Actions, useCheck } from "@/components/app/form";
 import { useState } from "react";
 import { S, api, has, money, fmtD, marks } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
@@ -5,7 +6,6 @@ import { Banner, Chip, DueChip, ErrorBox, Loading, Panel, PageHead } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -27,18 +27,18 @@ function Waterfall({ V }: { V: any }) {
   const mx = Math.max(A[9], B[9], 1) * 1.08; const y = (v: number) => mT + (1 - v / mx) * (H - mT - mB);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Income waterfall from gross income to net income, certified versus QC">
-      {[0, 1, 2, 3, 4].map((g) => { const v = (mx * g) / 4; return <g key={g}><line x1={mL} x2={W - mR} y1={y(v)} y2={y(v)} stroke="hsl(var(--border))" strokeDasharray={g ? "2 3" : "0"} /><text x={mL - 6} y={y(v) + 4} textAnchor="end" fontSize={12} fill="hsl(var(--muted-foreground))">{money(Math.round(v / 50) * 50)}</text></g>; })}
+      {[0, 1, 2, 3, 4].map((g) => { const v = (mx * g) / 4; return <g key={g}><line x1={mL} x2={W - mR} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray={g ? "2 3" : "0"} /><text x={mL - 6} y={y(v) + 4} textAnchor="end" fontSize={12} fill="var(--muted-foreground)">{money(Math.round(v / 50) * 50)}</text></g>; })}
       {steps.map((st, i) => {
         const gx = mL + gw * i, x1 = gx + gw / 2 - bw - 1.5, x2 = gx + gw / 2 + 1.5, d = st[2] - st[1];
         const w = st[0].split(" "), l1 = w.length > 1 ? w.slice(0, Math.ceil(w.length / 2)).join(" ") : st[0], l2 = w.length > 1 ? w.slice(Math.ceil(w.length / 2)).join(" ") : "";
         return (
           <g key={st[0]}>
             {[0, 1].map((si) => { const [lo, hi] = pos[si][i]; const top = y(hi), h = Math.max(1.5, y(lo) - top); const x = si ? x2 : x1;
-              return <g key={si}><rect x={x} y={top} width={bw} height={h} rx={2} fill={si === 0 ? "hsl(var(--secondary))" : st[3] === "t" ? "hsl(var(--primary))" : "hsl(var(--info))"} stroke={si === 0 ? "hsl(var(--muted-foreground))" : "none"} strokeDasharray="3 2" />
-                {si === 1 && <text x={x + bw / 2} y={top - 5} textAnchor="middle" fontSize={12} fill="hsl(var(--foreground))">{st[3] === "d" ? "−" : ""}{money(st[2])}</text>}</g>; })}
-            {Math.abs(d) >= 100 && <text x={gx + gw / 2} y={13} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="hsl(var(--bad))">{d > 0 ? "+" : "−"}{money(Math.abs(d))}</text>}
-            <text x={gx + gw / 2} y={H - mB + 18} textAnchor="middle" fontSize={12.5} fill="hsl(var(--muted-foreground))">{l1}</text>
-            {l2 && <text x={gx + gw / 2} y={H - mB + 31} textAnchor="middle" fontSize={12.5} fill="hsl(var(--muted-foreground))">{l2}</text>}
+              return <g key={si}><rect x={x} y={top} width={bw} height={h} rx={2} fill={si === 0 ? "var(--secondary)" : st[3] === "t" ? "var(--primary)" : "var(--info)"} stroke={si === 0 ? "var(--muted-foreground)" : "none"} strokeDasharray="3 2" />
+                {si === 1 && <text x={x + bw / 2} y={top - 5} textAnchor="middle" fontSize={12} fill="var(--foreground)">{st[3] === "d" ? "−" : ""}{money(st[2])}</text>}</g>; })}
+            {Math.abs(d) >= 100 && <text x={gx + gw / 2} y={13} textAnchor="middle" fontSize={12.5} fontWeight={600} fill="var(--bad)">{d > 0 ? "+" : "−"}{money(Math.abs(d))}</text>}
+            <text x={gx + gw / 2} y={H - mB + 18} textAnchor="middle" fontSize={12.5} fill="var(--muted-foreground)">{l1}</text>
+            {l2 && <text x={gx + gw / 2} y={H - mB + 31} textAnchor="middle" fontSize={12.5} fill="var(--muted-foreground)">{l2}</text>}
           </g>
         );
       })}
@@ -63,6 +63,8 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
   const [addF, setAddF] = useState(false); const [comment, setComment] = useState(""); const [am, setAm] = useState({ field: "", text: "", reason: "" });
   const [letter, setLetter] = useState<string | null>(null);
   const [ct, setCt] = useState({ kind: "Phone call", outcome: "" });
+  const ctChk = useCheck([["outcome", ct.outcome.trim().length >= 3, "Write who was contacted and what came of it"]]);
+  const amChk = useCheck([["text", !am.field || am.text.trim().length >= 5, "Write the new text"], ["reason", !am.field || am.reason.trim().length >= 5, "Write the reason for the change"]]);
   if (loading && !C) return <Loading />; if (error && !C) return <ErrorBox e={error} />; if (!C) return <Loading />;
   const s = C.summary, stages: string[] = S.ref.stages, R = S.ref, V = C.variance;
   const editable = has("case:work:assigned") && s.reviewerId === S.me.user.id && s.stage < marks().clearance;
@@ -85,6 +87,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         sub={<><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</>}
         actions={<><DueChip due={s.due} stage={s.stage} /><Chip tone="info">{S.ref.dispositionDays}-day due {fmtD(s.due)}</Chip></>}
       />
+      <p className="mb-1 text-sm md:hidden">Step {s.stage + 1} of {stages.length}: <b>{stages[s.stage]}</b></p>
       <ol tabIndex={0} className="mb-4 flex overflow-x-auto rounded-md border text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label="Review stages">
         {stages.map((n, i) => <li key={n} aria-current={i === s.stage ? "step" : undefined} className={cn("flex-1 whitespace-nowrap border-r px-3 py-2 last:border-r-0", i < s.stage && "bg-ok-soft text-ok", i === s.stage && "bg-primary font-semibold text-primary-foreground")}>{i + 1}. {n}</li>)}
       </ol>
@@ -101,13 +104,13 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
           {C.clearances.map((c: any, i: number) => <div key={i} className="text-xs text-muted-foreground">{fmtD(c.at)} · <b>{c.decision}</b>{c.comment ? `: ${c.comment}` : ""}{c.amendments.length ? ` · ${c.amendments.length} amendment(s): ${c.amendments.map((a: any) => `${a.field} (${a.reason})`).join("; ")}` : ""}</div>)}
           {canClear && <div className="mt-3 space-y-3">
             <Banner tone="warn">Review every case, error or not. Your decision needs a recent second factor. You cannot clear a case you reviewed.</Banner>
-            <div className="space-y-1.5"><Label htmlFor="clc">Comment (required if returning)</Label><Textarea id="clc" value={comment} onChange={(e) => setComment(e.target.value)} /></div>
+            <AreaField label="Comment (required if returning)" value={comment} onChange={(e) => setComment(e.target.value)} />
             <details><summary className="cursor-pointer text-sm">Record an amendment (changes you make must be written into the review record)</summary>
               <div className="mt-2 space-y-2">
                 <Select value={am.field || "none"} onValueChange={(v) => setAm({ ...am, field: v === "none" ? "" : v })}><SelectTrigger className="w-60" aria-label="Field"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="narrE">Case narrative</SelectItem><SelectItem value="narrF">Worksheet narrative</SelectItem></SelectContent></Select>
-                <Textarea placeholder="New text" value={am.text} onChange={(e) => setAm({ ...am, text: e.target.value })} /><Input placeholder="Reason for the change" value={am.reason} onChange={(e) => setAm({ ...am, reason: e.target.value })} />
+                <AreaField id={amChk.id("text")} label="New text" error={amChk.err("text")} value={am.text} onChange={(e) => setAm({ ...am, text: e.target.value })} /><TextField id={amChk.id("reason")} label="Reason for the change" error={amChk.err("reason")} value={am.reason} onChange={(e) => setAm({ ...am, reason: e.target.value })} />
               </div></details>
-            <div className="flex gap-2"><Button disabled={busy} onClick={() => decide("cleared")}>Clear for statistical processing</Button><Button variant="outline" disabled={busy} onClick={() => decide("returned")}>Return to reviewer</Button></div>
+            <div className="flex gap-2"><Button disabled={busy} onClick={amChk.submit(() => decide("cleared"))}>Clear for statistical processing</Button><Button variant="outline" disabled={busy} onClick={amChk.submit(() => decide("returned"))}>Return to reviewer</Button></div>
           </div>}
         </Panel>
       )}
@@ -130,9 +133,9 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
             {C.data.tasks.map((t: any, i: number) => <TableRow key={i}><TableCell>{t.label}{!t.req && <span className="text-xs text-muted-foreground"> (optional)</span>}</TableCell><TableCell>{!editable ? t.st :
               <Select value={t.st} onValueChange={(v) => patch({ tasks: C.data.tasks.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={t.label}><SelectValue /></SelectTrigger><SelectContent>{["Open", "Scheduled", "Done", "N/A"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell><TableCell>{editable && /interview|contact|rent|utilit|verify/i.test(t.label) && <Button size="sm" variant="outline" onClick={async () => { try { const r: any = await api("GET", `/api/cases/${id}/letters/${t.k}`); setLetter(r.body); } catch (e: any) { toast.error(e.message); } }}>Draft letter</Button>}</TableCell></TableRow>)}</TableBody></Table></Panel>
           <Panel title="Contact log" hint="Calls, letters, interviews, collateral contacts, data matches">
-            {editable && <div className="mb-3 flex flex-wrap items-end gap-2"><div className="space-y-1.5"><Label htmlFor="ct-kind">Type</Label><Select value={ct.kind} onValueChange={(v) => setCt({ ...ct, kind: v })}><SelectTrigger id="ct-kind" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["Phone call", "Letter drafted", "Email", "Interview", "Collateral contact", "Data match"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></div>
-              <div className="min-w-60 flex-1 space-y-1.5"><Label htmlFor="ct-out">Who was contacted and what came of it</Label><Input id="ct-out" value={ct.outcome} onChange={(e) => setCt({ ...ct, outcome: e.target.value })} placeholder="Employer payroll confirmed 38 hours a week" /></div>
-              <Button onClick={async () => { try { await api("POST", `/api/cases/${id}/contacts`, ct); setCt({ ...ct, outcome: "" }); await reload(); } catch (e: any) { toast.error(e.message); } }}>Log contact</Button></div>}
+            {editable && <Form className="mb-3" check={ctChk} onSubmit={ctChk.submit(async () => { try { await api("POST", `/api/cases/${id}/contacts`, ct); setCt({ ...ct, outcome: "" }); await reload(); } catch (e: any) { toast.error(e.message); } })}><div className="flex flex-wrap items-end gap-2"><div className="space-y-1.5"><Label htmlFor="ct-kind">Type</Label><Select value={ct.kind} onValueChange={(v) => setCt({ ...ct, kind: v })}><SelectTrigger id="ct-kind" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["Phone call", "Letter drafted", "Email", "Interview", "Collateral contact", "Data match"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></div>
+              <TextField id={ctChk.id("outcome")} className="min-w-60 flex-1" label="Who was contacted and what came of it" hint="For example: Employer payroll confirmed 38 hours a week" error={ctChk.err("outcome")} value={ct.outcome} onChange={(e) => setCt({ ...ct, outcome: e.target.value })} />
+              <Button type="submit">Log contact</Button></div></Form>}
             {C.contacts?.length ? <Table><TableHeader><TableRow><TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>By</TableHead><TableHead>Outcome</TableHead></TableRow></TableHeader><TableBody>{C.contacts.map((c: any) => <TableRow key={c.id}><TableCell className="mono text-xs">{String(c.at).slice(0, 16).replace("T", " ")}</TableCell><TableCell>{c.kind}</TableCell><TableCell>{c.by}</TableCell><TableCell>{c.outcome}</TableCell></TableRow>)}</TableBody></Table> : <p className="text-sm text-muted-foreground">No contacts logged yet.</p>}
             <p className="mt-2 text-xs text-muted-foreground">Letters are drafted here but not sent. No mail, email or text delivery exists.</p>
           </Panel>
@@ -202,12 +205,12 @@ function FindingDialog({ C, onClose, onSave }: { C: any; onClose: () => void; on
         {pick("nature", "Nature (item 13)", allowed.map((k) => [k, R.NAT[k]] as [string, string]))}
         {pick("cause", "Cause (item 14)", obj(R.CAUSE))}
         {pick("finding", "Finding (item 15)", [2, 3, 4].map((k) => [String(k), R.FIND[k]] as [string, string]))}
-        <div className="space-y-1.5"><Label htmlFor="f-amount">Amount (item 16)</Label><Input id="f-amount" type="number" min={0} step={0.01} value={v.amount / 100} onChange={(e) => setV({ ...v, amount: Math.round(+e.target.value * 100) })} /></div>
+        <TextField label="Amount (item 16)" type="number" min={0} step={0.01} value={v.amount / 100} onChange={(e) => setV({ ...v, amount: Math.round(+e.target.value * 100) })} />
         {pick("discovery", "Discovery (item 17)", obj(R.DISC))}
         {pick("verified", "Verified (item 18)", obj(R.DISC))}
         {pick("occurrence", "Occurrence (item 19)", obj(R.OCC))}
       </div>
-      <div className="space-y-1.5"><Label htmlFor="f-note">Note</Label><Input id="f-note" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></div>
+      <TextField label="Note" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
       <div className="flex gap-2"><Button onClick={() => onSave({ ...v, nature: nat })}>Save finding</Button><Button variant="outline" onClick={onClose}>Cancel</Button></div>
     </DialogContent></Dialog>
   );

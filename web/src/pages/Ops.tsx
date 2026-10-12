@@ -4,11 +4,22 @@ import { api, has, fmtD } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Actions, AreaField, Form, PickField, TextField } from "@/components/app/form";
+import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
 import { Chip, PageHead, Panel, Loading, ErrorBox, Empty } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+const words = (k: string) => { const t = k.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+/** Turns a stored result into a sentence or a short list, never raw JSON. */
+const show = (v: unknown): string => {
+  if (v === null || v === undefined || v === "") return "Nothing recorded yet.";
+  if (typeof v === "string") return v === "no report" ? "No report yet. Add one under Record a check." : v;
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "number") return String(v);
+  if (Array.isArray(v)) return v.length ? v.map(show).join("; ") : "None";
+  const o = v as Record<string, unknown>;
+  if (Object.keys(o).length === 1 && "status" in o) return show(o.status);
+  return Object.entries(o).map(([k, x]) => `${words(k)}: ${show(x)}`).join("; ");
+};
 const err = (e: unknown) => toast.error((e as Error).message);
 const TARGET: Record<string, string> = { availability_pct: "Uptime (percent)", backup_interval_hours: "Hours between backups", rpo_minutes: "Most data we can lose (minutes)", rto_minutes: "Longest time to get back up (minutes)", scan_fix_days: "Days to fix a scan finding", pen_test_interval_days: "Days between security tests", incident_notify_hours: "Hours to tell the state about an incident" };
 const EVID: Record<string, string> = { dependency_scan: "Check of software parts for known flaws", code_scan: "Scan of our own code", pen_test: "Security test by an outside team", restore_test: "Test of restoring from backup", incident_drill: "Practice incident", tls_scan: "Check that connections are encrypted", encryption_check: "Check that stored data is encrypted" };
@@ -39,11 +50,11 @@ function Status() {
   const entries: [string, any][] = Object.entries(st.data ?? {});
   return (
     <Panel title="Status">
-      {entries.length === 0 ? <Empty>No status yet</Empty> : (
+      {entries.length === 0 ? <Empty>No status to show. Set targets and record checks on the other tabs.</Empty> : (
         <Table>
           <TableCaption className="sr-only">Operations status</TableCaption>
           <TableHeader><TableRow><TableHead>Item</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
-          <TableBody>{entries.map(([k, v]) => <TableRow key={k}><TableCell className="font-medium">{TARGET[k] ?? EVID[k] ?? k}</TableCell><TableCell><code className="mono text-sm">{show(v)}</code></TableCell></TableRow>)}</TableBody>
+          <TableBody>{entries.map(([k, v]) => <TableRow key={k}><TableCell className="font-medium">{TARGET[k] ?? EVID[k] ?? k}</TableCell><TableCell className="whitespace-normal break-words">{show(v)}</TableCell></TableRow>)}</TableBody>
         </Table>)}
     </Panel>
   );
@@ -52,6 +63,7 @@ function Status() {
 function Targets({ manage }: { manage: boolean }) {
   const { data, error, loading, reload } = useApi<Record<string, any>>("/api/ops/targets");
   const [f, setF] = useState({ name: "availability_pct", value: "", agreementRef: "", agreedOn: "" });
+  const chk = useCheck([["value", f.value !== "" && Number(f.value) > 0, "Enter a number greater than 0"], ["ref", f.agreementRef.trim().length >= 3, "Say where the target was agreed"], ["date", !!f.agreedOn, "Enter the date it was agreed"]]);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const ok = f.value !== "" && Number(f.value) > 0 && f.agreementRef.trim().length >= 3 && f.agreedOn;
   const save = async () => { if (!ok) return; try { await api("POST", "/api/ops/targets", { name: f.name, value: Number(f.value), agreementRef: f.agreementRef.trim(), agreedOn: f.agreedOn }); toast.success("Target saved"); setF({ ...f, value: "", agreementRef: "" }); reload(); } catch (e) { err(e); } };
@@ -66,12 +78,12 @@ function Targets({ manage }: { manage: boolean }) {
       </Panel>
       {manage && (
         <Panel title="Set a target">
-          <Form onSubmit={save}>
+          <Form check={chk} onSubmit={chk.submit(save)}>
             <PickField className="max-w-md" label="Target" value={f.name} onChange={(v) => setF({ ...f, name: v || "availability_pct" })} options={opts(TARGET)} />
-            <TextField className="max-w-[10rem]" label="Value" type="number" min={0} step="any" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />
-            <TextField className="max-w-md" label="Where it was agreed" hint="A contract section or a letter." value={f.agreementRef} onChange={(e) => setF({ ...f, agreementRef: e.target.value })} />
-            <TextField className="max-w-xs" label="Date agreed" type="date" value={f.agreedOn} onChange={(e) => setF({ ...f, agreedOn: e.target.value })} />
-            <Actions><Button type="submit" disabled={!ok}>Save target</Button></Actions>
+            <TextField className="max-w-[10rem]" label="Value" id={chk.id("value")} error={chk.err("value")} type="number" min={0} step="any" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />
+            <TextField className="max-w-md" label="Where it was agreed" id={chk.id("ref")} error={chk.err("ref")} hint="A contract section or a letter." value={f.agreementRef} onChange={(e) => setF({ ...f, agreementRef: e.target.value })} />
+            <TextField className="max-w-xs" label="Date agreed" id={chk.id("date")} error={chk.err("date")} type="date" value={f.agreedOn} onChange={(e) => setF({ ...f, agreedOn: e.target.value })} />
+            <Actions><Button type="submit">Save target</Button></Actions>
           </Form>
         </Panel>)}
     </>
@@ -82,6 +94,7 @@ function Evidence() {
   const [f, setF] = useState<any>({ kind: "dependency_scan", performedOn: "", performedBy: "", result: "pass", findingsOpen: "", restoreMinutes: "", notifyMinutes: "", reportRef: "", summary: "" });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const ok = f.performedOn && f.performedBy.trim().length >= 2 && f.reportRef.trim().length >= 3 && f.summary.trim().length >= 10 && (f.kind !== "restore_test" || f.restoreMinutes !== "") && (f.kind !== "incident_drill" || f.notifyMinutes !== "");
+  const chk = useCheck([["on", !!f.performedOn, "Enter the date the check was done"], ["by", f.performedBy.trim().length >= 2, "Enter who did the check"], ["ref", f.reportRef.trim().length >= 3, "Say where the report is kept"], ["sum", f.summary.trim().length >= 10, "Write at least 10 characters"], ["rest", f.kind !== "restore_test" || f.restoreMinutes !== "", "Enter the minutes the restore took"], ["notify", f.kind !== "incident_drill" || f.notifyMinutes !== "", "Enter the minutes it took"]]);
   const save = async () => {
     if (!ok) return;
     const b: any = { kind: f.kind, performedOn: f.performedOn, performedBy: f.performedBy.trim(), result: f.result, reportRef: f.reportRef.trim(), summary: f.summary.trim() };
@@ -90,17 +103,17 @@ function Evidence() {
   };
   return (
     <Panel title="Record a check that was done" hint="This keeps proof that the check happened. Records cannot be changed later.">
-      <Form onSubmit={save}>
+      <Form check={chk} onSubmit={chk.submit(save)}>
         <PickField className="max-w-md" label="Kind of check" value={f.kind} onChange={(v) => setF({ ...f, kind: v || "dependency_scan" })} options={opts(EVID)} />
-        <TextField className="max-w-xs" label="Date it was done" type="date" value={f.performedOn} onChange={set("performedOn")} />
-        <TextField className="max-w-sm" label="Who did it" value={f.performedBy} onChange={set("performedBy")} />
+        <TextField className="max-w-xs" label="Date it was done" id={chk.id("on")} error={chk.err("on")} type="date" value={f.performedOn} onChange={set("performedOn")} />
+        <TextField className="max-w-sm" label="Who did it" id={chk.id("by")} error={chk.err("by")} value={f.performedBy} onChange={set("performedBy")} />
         <PickField className="max-w-xs" label="Result" value={f.result} onChange={(v) => setF({ ...f, result: v || "pass" })} options={[{ value: "pass", label: "Passed" }, { value: "findings", label: "Found problems" }, { value: "fail", label: "Failed" }]} />
         {f.result !== "pass" && <TextField className="max-w-[10rem]" label="Problems still open" type="number" min={0} value={f.findingsOpen} onChange={set("findingsOpen")} />}
-        {f.kind === "restore_test" && <TextField className="max-w-[10rem]" label="Minutes the restore took" type="number" min={0} value={f.restoreMinutes} onChange={set("restoreMinutes")} />}
-        {f.kind === "incident_drill" && <TextField className="max-w-[10rem]" label="Minutes it took to tell the state" type="number" min={0} value={f.notifyMinutes} onChange={set("notifyMinutes")} />}
-        <TextField className="max-w-md" label="Where the report is kept" value={f.reportRef} onChange={set("reportRef")} />
-        <AreaField label="Summary" hint="Write at least 10 characters." rows={3} value={f.summary} onChange={set("summary")} />
-        <Actions><Button type="submit" disabled={!ok}>Record check</Button></Actions>
+        {f.kind === "restore_test" && <TextField className="max-w-[10rem]" label="Minutes the restore took" id={chk.id("rest")} error={chk.err("rest")} type="number" min={0} value={f.restoreMinutes} onChange={set("restoreMinutes")} />}
+        {f.kind === "incident_drill" && <TextField className="max-w-[10rem]" label="Minutes it took to tell the state" id={chk.id("notify")} error={chk.err("notify")} type="number" min={0} value={f.notifyMinutes} onChange={set("notifyMinutes")} />}
+        <TextField className="max-w-md" label="Where the report is kept" id={chk.id("ref")} error={chk.err("ref")} value={f.reportRef} onChange={set("reportRef")} />
+        <AreaField label="Summary" id={chk.id("sum")} error={chk.err("sum")} hint="Write at least 10 characters." rows={3} value={f.summary} onChange={set("summary")} />
+        <Actions><Button type="submit">Record check</Button></Actions>
       </Form>
     </Panel>
   );
@@ -111,6 +124,7 @@ function Releases({ can }: { can: boolean }) {
   const people = useApi<any[]>(can ? "/api/reports/access" : null);
   const [f, setF] = useState({ action: "release", version: "", fromEnvironment: "", rolledBackTo: "", approvedBy: "", notes: "" });
   const ok = f.version.trim() && f.approvedBy && f.notes.trim().length >= 5 && (f.action !== "rollback" || f.rolledBackTo.trim());
+  const chk = useCheck([["ver", f.version.trim(), "Enter the version"], ["back", f.action !== "rollback" || f.rolledBackTo.trim(), "Enter the version we went back to"], ["appr", !!f.approvedBy, "Say who approved it"], ["notes", f.notes.trim().length >= 5, "Write at least 5 characters"]]);
   const save = async () => {
     if (!ok) return;
     const b: any = { action: f.action, version: f.version.trim(), approvedBy: f.approvedBy, notes: f.notes.trim() };
@@ -120,21 +134,21 @@ function Releases({ can }: { can: boolean }) {
   return (
     <>
       <Panel title="Release history" className="mb-4">
-        {!(rel.data ?? []).length ? <Empty>No releases recorded</Empty> : (
+        {!(rel.data ?? []).length ? <Empty>No releases have been recorded. Record one below after each release.</Empty> : (
           <ul className="divide-y">{(rel.data ?? []).map((r: any) => <li key={r.id} className="py-3"><Chip tone={r.action === "rollback" ? "warn" : "info"}>{r.action === "rollback" ? "Rolled back" : "Released"}</Chip> <b>{r.version}</b>{r.rolledBackTo ? ` back to ${r.rolledBackTo}` : ""} <span className="text-muted-foreground">{fmtD(r.at ?? r.createdAt)}</span><div className="text-muted-foreground">{r.notes}</div></li>)}</ul>)}
       </Panel>
       {can && (
         <Panel title="Record a release" hint="A second person must approve. You cannot approve your own release. This works only on the live system.">
-          <Form onSubmit={save}>
+          <Form check={chk} onSubmit={chk.submit(save)}>
             <PickField className="max-w-md" label="What happened" value={f.action} onChange={(v) => setF({ ...f, action: v || "release" })} options={[{ value: "release", label: "New version released" }, { value: "rollback", label: "Went back to an older version" }]} />
-            <TextField className="max-w-sm" label="Version" value={f.version} onChange={(e) => setF({ ...f, version: e.target.value })} />
-            {f.action === "rollback" && <TextField className="max-w-sm" label="Version we went back to" value={f.rolledBackTo} onChange={(e) => setF({ ...f, rolledBackTo: e.target.value })} />}
+            <TextField className="max-w-sm" label="Version" id={chk.id("ver")} error={chk.err("ver")} value={f.version} onChange={(e) => setF({ ...f, version: e.target.value })} />
+            {f.action === "rollback" && <TextField className="max-w-sm" label="Version we went back to" id={chk.id("back")} error={chk.err("back")} value={f.rolledBackTo} onChange={(e) => setF({ ...f, rolledBackTo: e.target.value })} />}
             {f.action === "release" && <PickField optional className="max-w-xs" label="Tested first in" placeholder="Not stated" value={f.fromEnvironment} onChange={(v) => setF({ ...f, fromEnvironment: v })} options={[{ value: "test", label: "Test system" }, { value: "training", label: "Training system" }]} />}
             {people.data
-              ? <PickField className="max-w-sm" label="Approved by" placeholder="Choose a person" value={f.approvedBy} onChange={(v) => setF({ ...f, approvedBy: v })} options={people.data.filter((u) => u.status === "active").map((u) => ({ value: u.id, label: u.name }))} />
-              : <TextField className="max-w-sm" label="Approved by" hint="The approver's account ID." value={f.approvedBy} onChange={(e) => setF({ ...f, approvedBy: e.target.value })} />}
-            <AreaField label="Notes" hint="Write at least 5 characters." rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
-            <Actions><Button type="submit" disabled={!ok}>Record</Button></Actions>
+              ? <PickField className="max-w-sm" label="Approved by" id={chk.id("appr")} error={chk.err("appr")} placeholder="Choose a person" value={f.approvedBy} onChange={(v) => setF({ ...f, approvedBy: v })} options={people.data.filter((u) => u.status === "active").map((u) => ({ value: u.id, label: u.name }))} />
+              : <TextField className="max-w-sm" label="Approved by" id={chk.id("appr")} error={chk.err("appr")} hint="The approver's account ID." value={f.approvedBy} onChange={(e) => setF({ ...f, approvedBy: e.target.value })} />}
+            <AreaField label="Notes" id={chk.id("notes")} error={chk.err("notes")} hint="Write at least 5 characters." rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            <Actions><Button type="submit">Record</Button></Actions>
           </Form>
         </Panel>)}
     </>

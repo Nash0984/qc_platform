@@ -5,9 +5,8 @@ import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/ap
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PickField } from "@/components/app/form";
+import { AreaField, PickField, TextField } from "@/components/app/form";
 import { Table, TableCaption, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -39,24 +38,24 @@ function Detail({ id, close, reload }: { id: string; close: () => void; reload: 
       </Panel>
       {d.status === "Informal resolution" && <>
         <Panel title="Revised findings letter" hint="Starts a new 20 days"><div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label htmlFor="rl-d">Date received</Label><Input id="rl-d" type="date" value={f.letterReceived} onChange={set("letterReceived")} /></div>
-          <div className="space-y-1.5"><Label htmlFor="rl-f">What the revised finding says</Label><Input id="rl-f" value={f.finding} onChange={set("finding")} /></div></div>
+          <TextField label="Date received" type="date" value={f.letterReceived} onChange={set("letterReceived")} />
+          <TextField label="What the revised finding says" value={f.finding} onChange={set("finding")} /></div>
           <Button className="mt-3" variant="outline" onClick={() => run(() => api("POST", `/api/disputes/${id}/revised-letter`, { letterReceived: f.letterReceived, finding: f.finding }), "New period started")}>Record revised letter</Button></Panel>
         {decide && <Panel title="Request arbitration" hint="Requests go to the arbitrator by e-mail; this records it. Nothing is sent from here.">
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5"><Label htmlFor="ar-d">Date of request</Label><Input id="ar-d" type="date" value={f.requestDate} onChange={set("requestDate")} /></div>
+            <TextField label="Date of request" type="date" value={f.requestDate} onChange={set("requestDate")} />
             <PickField label="That date is" value={f.basis} onChange={(v) => setF({ ...f, basis: v || "email received" })} options={[{ value: "email received", label: "The day the e-mail reached the arbitrator" }, { value: "postmark", label: "The postmark" }]} />
-            <div className="space-y-1.5"><Label htmlFor="ar-c">Copy sent to regional office on</Label><Input id="ar-c" type="date" value={f.regionCopiedOn} onChange={set("regionCopiedOn")} /></div></div>
-          <div className="mt-3 space-y-1.5"><Label htmlFor="ar-r">Why the State disagrees</Label><Textarea id="ar-r" value={f.reason} onChange={set("reason")} /></div>
+            <TextField label="Copy sent to regional office on" type="date" value={f.regionCopiedOn} onChange={set("regionCopiedOn")} /></div>
+          <AreaField className="mt-3" label="Why the State disagrees" value={f.reason} onChange={set("reason")} />
           <Button className="mt-3" onClick={() => run(() => stepUp(() => api("POST", `/api/disputes/${id}/arbitration-request`, { requestDate: f.requestDate, basis: f.basis, regionCopiedOn: f.regionCopiedOn, reason: f.reason })), "Arbitration request recorded")}>Record arbitration request</Button></Panel>}
-        {decide && <Panel title="Accept the regional finding"><div className="space-y-1.5"><Label htmlFor="cl-r">Reason</Label><Input id="cl-r" value={f.closeReason} onChange={set("closeReason")} /></div>
+        {decide && <Panel title="Accept the regional finding"><TextField label="Reason" value={f.closeReason} onChange={set("closeReason")} />
           <Button className="mt-3" variant="outline" onClick={() => run(() => stepUp(() => api("POST", `/api/disputes/${id}/close`, { reason: f.closeReason })), "Closed")}>Close without arbitration</Button></Panel>}
       </>}
       {d.status === "Arbitration requested" && <Panel title="Request sent"><p className="text-sm">Dated {fmtD(d.requestDate)} ({d.requestBasis}); regional office copied {fmtD(d.regionCopiedOn)}. {d.requestReason}</p>
         {decide && <div className="mt-3 space-y-3"><p className="text-sm font-medium">Record the arbitrator's decision (final)</p>
           <div className="grid gap-3 sm:grid-cols-2"><PickField label="Decision" value={f.decision} onChange={(v) => setF({ ...f, decision: v || "State finding upheld" })} options={["State finding upheld", "Regional finding upheld", "Alternate finding"].map((x) => ({ value: x, label: x }))} />
-            <div className="space-y-1.5"><Label htmlFor="dc-t">Date of decision</Label><Input id="dc-t" type="date" value={f.decisionDate} onChange={set("decisionDate")} /></div></div>
-          <div className="space-y-1.5"><Label htmlFor="dc-n">Arbitrator's reasoning, in short</Label><Textarea id="dc-n" value={f.note} onChange={set("note")} /></div>
+            <TextField label="Date of decision" type="date" value={f.decisionDate} onChange={set("decisionDate")} /></div>
+          <AreaField label="Arbitrator's reasoning, in short" value={f.note} onChange={set("note")} />
           <Button onClick={() => run(() => stepUp(() => api("POST", `/api/disputes/${id}/decision`, { decision: f.decision, decisionDate: f.decisionDate, note: f.note })), "Decision recorded")}>Record decision</Button></div>}</Panel>}
       {d.status === "Decided" && <Panel title="Decision"><p className="text-sm"><b>{d.decision}</b> on {fmtD(d.decisionDate)}. {d.decisionNote}</p><p className="mt-1 text-xs text-muted-foreground">The arbitrator's decision is final. The regional office then changes the finding or disposition as needed (Handbook 310 section 1440).</p></Panel>}
       {d.status === "Closed" && <Panel title="Closed without arbitration"><p className="text-sm">{d.closedReason}</p></Panel>}
@@ -78,15 +77,15 @@ export default function Disputes() {
       <Panel title="Record a regional findings letter that disagrees with the State" className="mb-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <PickField label="Review" placeholder="Choose a cleared review" value={f.caseId} onChange={(v) => setF({ ...f, caseId: v })} options={eligible.map((c: any) => ({ value: c.id, label: `${c.reviewNo} · ${c.head}` }))} />
-          <div className="space-y-1.5"><Label htmlFor="dp-d">Letter received</Label><Input id="dp-d" type="date" value={f.letterReceived} onChange={(e) => setF({ ...f, letterReceived: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label htmlFor="dp-x">State disposed of the review on (if no clearance date)</Label><Input id="dp-x" type="date" value={f.disposedOn} onChange={(e) => setF({ ...f, disposedOn: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label htmlFor="dp-f">What the region disagrees with</Label><Input id="dp-f" value={f.finding} onChange={(e) => setF({ ...f, finding: e.target.value })} /></div></div>
+          <TextField label="Letter received" type="date" value={f.letterReceived} onChange={(e) => setF({ ...f, letterReceived: e.target.value })} />
+          <TextField label="State disposed of the review on (if no clearance date)" type="date" value={f.disposedOn} onChange={(e) => setF({ ...f, disposedOn: e.target.value })} />
+          <TextField label="What the region disagrees with" value={f.finding} onChange={(e) => setF({ ...f, finding: e.target.value })} /></div>
         <Button className="mt-3" onClick={async () => { try { const b: any = { letterReceived: f.letterReceived, finding: f.finding }; if (f.disposedOn) b.disposedOn = f.disposedOn; const r: any = await api("POST", `/api/cases/${f.caseId}/disputes`, b); setF({ caseId: "", letterReceived: "", finding: "", disposedOn: "" }); await reload(); setOpen(r.id); } catch (e) { toast.error((e as Error).message); } }}>Start the clock</Button>
       </Panel>
       <Panel className="overflow-x-auto p-0">
         <Table><TableCaption className="sr-only">Regional findings disputes and their deadlines</TableCaption><TableHeader><TableRow>{["Review", "Office", "Letter received", "Last day to request", "Status", ""].map((h) => <TableHead key={h}>{h || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{(data ?? []).map((d) => <TableRow key={d.id}><TableCell className="mono">{d.reviewNo}</TableCell><TableCell>{d.office}</TableCell><TableCell>{fmtD(d.letterReceived)}</TableCell><TableCell>{fmtD(d.lastDay)}</TableCell><TableCell>{clockChip(d)}</TableCell><TableCell><Button size="sm" variant="outline" onClick={() => setOpen(d.id)}>Open</Button></TableCell></TableRow>)}
-            {!data?.length && <TableRow><TableCell colSpan={6}><Empty>No disputes recorded.</Empty></TableCell></TableRow>}</TableBody></Table>
+            {!data?.length && <TableRow><TableCell colSpan={6}><Empty>No disputes are open. Start one above when a Regional Office finding is disputed.</Empty></TableCell></TableRow>}</TableBody></Table>
       </Panel>
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Dispute</DialogTitle><DialogDescription>Records the State's side. The regional office and the arbitrator are outside parties.</DialogDescription></DialogHeader>
         {open && <Detail id={open} close={() => setOpen(null)} reload={reload} />}</DialogContent></Dialog>

@@ -9,8 +9,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
   render() {
     if (!this.state.err) return this.props.children;
     return (
-      <div role="alert" className="border-l-8 border-bad bg-bad-soft px-4 py-3">
-        <h2 className="text-lg font-bold">This page could not be shown</h2>
+      <div role="alert" className="border-l-8 border-bad bg-bad-soft px-4 py-3 text-foreground">
+        <h1 className="text-lg font-bold">This page could not be shown</h1>
         <p className="text-base">Something in this record or screen failed to load. Your data was not changed.</p>
         <p className="mono text-sm break-all">{this.state.err.message}</p>
         <a className="underline" href="#/cases">Back to cases</a>

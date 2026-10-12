@@ -30,7 +30,7 @@ export default function BreakGlass() {
           </Form>
         </Panel>)}
       <Panel title="Requests" className="mb-4">
-        {!data?.length ? <Empty>No requests.</Empty> : (
+        {!data?.length ? <Empty>No emergency access requests have been made.</Empty> : (
           <ul className="divide-y text-sm">{data.map((r) => (
             <li key={r.id} className="py-3">
               <Chip tone={TONE[r.status] ?? "neutral"}>{r.status}</Chip> <span className="ml-1">{r.reason}</span>
