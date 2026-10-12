@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { S, api, has, money, fmtD } from "@/lib/api";
+import { S, api, has, money, fmtD, marks } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
-import { Banner, Chip, DueChip, ErrorBox, Loading, Panel } from "@/components/app/bits";
+import { Banner, Chip, DueChip, ErrorBox, Loading, Panel, PageHead } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DialogDescription, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { CaseHistory, RegionalPanel } from "@/pages/CaseExtras";
 import { toast } from "sonner";
 
 const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
@@ -64,8 +65,8 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
   const [ct, setCt] = useState({ kind: "Phone call", outcome: "" });
   if (loading && !C) return <Loading />; if (error && !C) return <ErrorBox e={error} />; if (!C) return <Loading />;
   const s = C.summary, stages: string[] = S.ref.stages, R = S.ref, V = C.variance;
-  const editable = has("case:work:assigned") && s.reviewerId === S.me.user.id && s.stage < 4;
-  const canClear = has("case:clear") && s.stage === 4;
+  const editable = has("case:work:assigned") && s.reviewerId === S.me.user.id && s.stage < marks().clearance;
+  const canClear = has("case:clear") && s.stage === marks().clearance;
   const patch = async (p: object) => { try { await api("PATCH", `/api/cases/${id}`, { version: s.version, patch: p }); await reload(); } catch (e: any) { toast.error(e.message); if (e.status === 409) reload(); } };
   const advance = async () => { try { await api("POST", `/api/cases/${id}/advance`, { version: s.version }); await reload(); toast.success("Moved to the next stage"); } catch (e: any) { toast.error(e.code === "gate_open" ? "Resolve the open items first" : e.message); reload(); } };
   const decide = async (decision: "cleared" | "returned") => {
@@ -78,20 +79,20 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0"><Button variant="ghost" size="sm" className="-ml-3 mb-1" onClick={() => go("/cases")}>← All cases</Button>
-          <h1 className="text-2xl font-semibold">{s.head}</h1>
-          <p className="text-sm text-muted-foreground"><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</p></div>
-        <div className="flex flex-wrap items-center gap-2"><DueChip due={s.due} stage={s.stage} /><Chip tone="info">{S.ref.dispositionDays}-day due {fmtD(s.due)}</Chip></div>
-      </div>
+      <Button variant="link" className="mb-2 h-auto p-0" onClick={() => go("/cases")}>← All cases</Button>
+      <PageHead
+        title={s.head}
+        sub={<><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</>}
+        actions={<><DueChip due={s.due} stage={s.stage} /><Chip tone="info">{S.ref.dispositionDays}-day due {fmtD(s.due)}</Chip></>}
+      />
       <ol tabIndex={0} className="mb-4 flex overflow-x-auto rounded-md border text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label="Review stages">
         {stages.map((n, i) => <li key={n} aria-current={i === s.stage ? "step" : undefined} className={cn("flex-1 whitespace-nowrap border-r px-3 py-2 last:border-r-0", i < s.stage && "bg-ok-soft text-ok", i === s.stage && "bg-primary font-semibold text-primary-foreground")}>{i + 1}. {n}</li>)}
       </ol>
-      {!editable && s.stage < 4 && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "Read-only view."}</Banner>}
-      {s.stage >= 4 && has("case:work:assigned") && <Banner>Submitted for second-party review. The case is locked until it is cleared or returned.</Banner>}
-      {C.data.returnComment && s.stage < 4 && <Banner tone="warn"><b>Returned by supervisor:</b> {C.data.returnComment}</Banner>}
+      {!editable && s.stage < marks().clearance && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "Read-only view."}</Banner>}
+      {s.stage >= marks().clearance && has("case:work:assigned") && <Banner>Submitted for second-party review. The case is locked until it is cleared or returned.</Banner>}
+      {C.data.returnComment && s.stage < marks().clearance && <Banner tone="warn"><b>Returned by supervisor:</b> {C.data.returnComment}</Banner>}
 
-      <Panel className="mb-4" title={s.stage < 4 ? "Before this step can be completed" : s.stage === 4 ? "Second-party review" : "Status"} actions={editable && lbl ? <Button onClick={advance} disabled={!C.gate.ok}>{lbl}</Button> : undefined}>
+      <Panel className="mb-4" title={s.stage < marks().clearance ? "Before this step can be completed" : s.stage === marks().clearance ? "Second-party review" : "Status"} actions={editable && lbl ? <Button onClick={advance} disabled={!C.gate.ok}>{lbl}</Button> : undefined}>
         <ul className="space-y-1 text-sm">{C.gate.items.map((i: any) => <li key={i.text} className={i.ok ? "text-ok" : "text-muted-foreground"}>{i.ok ? "✓" : "○"} {i.text}</li>)}</ul>
       </Panel>
 
@@ -116,9 +117,11 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
 
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {money(C.toleranceCents)} · see Rules and sources for its status</div></> : "—"}</Panel>
+            <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {C.toleranceCents == null ? "not yet published by FNS" : money(C.toleranceCents)} · see Rules and sources for its status</div></> : "—"}</Panel>
             <Panel title="Case face"><div className="text-sm text-muted-foreground">Program {C.data.face.program} · household of {C.data.face.hh} · {C.data.face.participation}</div></Panel>
           </div>
+          <CaseHistory id={id} />
+          <RegionalPanel id={id} released={s.stage >= marks().released} />
           <Panel title="History"><ul className="space-y-1">{C.data.history.slice().reverse().map((h: any, i: number) => <li key={i} className="text-xs text-muted-foreground"><span className="mono">{h.at.slice(0, 16).replace("T", " ")}</span> · {h.text}</li>)}</ul></Panel>
         </TabsContent>
 

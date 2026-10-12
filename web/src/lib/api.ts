@@ -35,7 +35,9 @@ export const daysLeft = (iso: string) => Math.round((+new Date(iso + "T00:00:00Z
 /** Days-left window that counts as "due soon" across dashboards. */
 export const DUE_SOON_DAYS = 14;
 export type Case = { id: string; reviewNo: string; head: string; office: string; stage: number; stageName: string; due: string; reviewerId?: string; sampleMonth?: string };
-export const isOpen = (c: { stage: number }) => c.stage < 5;
+/** Stage positions come from the server's named milestones, never from fixed numbers. */
+export const marks = (): { clearance: number; cleared: number; released: number } => (S.pub as any)?.stageMarks ?? { clearance: 4, cleared: 5, released: 6 };
+export const isOpen = (c: { stage: number }) => c.stage < marks().cleared;
 export const isLate = (c: { due: string }) => daysLeft(c.due) < 0;
 export const isDueSoon = (c: { due: string }) => { const d = daysLeft(c.due); return d >= 0 && d <= DUE_SOON_DAYS; };
 

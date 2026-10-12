@@ -8,9 +8,11 @@ const asRecord = (v: any) => { const { inForce: _i, hash: _h, problems: _p, ...r
 async function version(e: Env, jar: Jar, id: string, from: string) {
   const r = await e.call(jar, 'GET', `/api/rules/${id}`); return asRecord(r.json.versions.find((v: any) => v.effective.from === from));
 }
-const GOV = { identity: 'fns-notice', citation: 'FNS notice, test passage', documentType: 'notice', url: 'https://www.fns.usda.gov/example', sha256: 'sha256:' + 'a'.repeat(64), role: 'adds_or_changes_requirement', roleExplanation: 'The notice sets the threshold for the year' };
+const GOV = { identity: 'fns-notice', citation: 'FNS notice, test passage', documentType: 'notice', url: 'https://www.fns.usda.gov/example', sha256: 'sha256:' + 'a'.repeat(64), retrievedAt: '2026-10-09', reviewedBy: 'tester', role: 'adds_or_changes_requirement', roleExplanation: 'The notice sets the threshold for the year' };
 const checked = (r: any, extra: any = {}) => ({ ...r, source: { ...r.source, tier: 0, citation: 'FNS notice, test passage', snippet: 'The tolerance is $59.', verifiedBy: 'tester', verifiedAt: '2026-10-09', governing: [GOV] }, ...extra });
-const TOL = 'snap.param.tolerance', FY27 = '2026-10-01';
+// A rule that is still tier 2 in the shipped rules (the FY2027 tolerance is deliberately not shipped until FNS publishes it).
+const TOL = 'snap.param.shelter_threshold_pct', FY27 = '2000-01-01';
+const live = (e: any) => e.qc.value('snap.param.shelter_threshold_pct', '2026-10') as number;
 
 test('a reviewer cannot propose or list rule changes', async () => {
   const e = await apiEnv(); const rev = await e.signin(REVIEWER);
@@ -21,11 +23,11 @@ test('a reviewer cannot propose or list rule changes', async () => {
 
 test('propose by policy staff, approve by the director: the rule changes, is hashed, audited and live', async () => {
   const e = await apiEnv(); const pol = await e.signin(POLICY); const dir = await e.signin(DIRECTOR);
-  const cur = await version(e, pol, TOL, FY27); assert.equal(cur.value, 5800); assert.equal(cur.source.tier, 2);
-  const rec = checked(cur, { value: 5900 });
+  const cur = await version(e, pol, TOL, FY27); assert.equal(cur.value, 50); assert.equal(cur.source.tier, 2);
+  const rec = checked(cur, { value: 55 });
   const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: rec, reason: 'FNS published the FY2027 threshold' });
   assert.equal(pr.status, 200); assert.equal(pr.json.kind, 'revise');
-  assert.ok(pr.json.changes.some((c: any) => c.field === 'value' && c.from === 5800 && c.to === 5900));
+  assert.ok(pr.json.changes.some((c: any) => c.field === 'value' && c.from === 50 && c.to === 55));
   assert.ok(pr.json.changes.some((c: any) => c.field === 'source.tier'));
 
   assert.equal((await e.call(pol, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: true })).status, 403, 'policy staff cannot decide');
@@ -36,8 +38,8 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   const ok = await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: true, note: 'Checked against the notice' });
   assert.equal(ok.status, 200); assert.equal(ok.json.status, 'approved');
   const after = await e.call(dir, 'GET', `/api/rules/${TOL}`); const v = after.json.versions.find((x: any) => x.effective.from === FY27);
-  assert.equal(v.value, 5900); assert.equal(v.source.tier, 0); assert.equal(v.hash, 'ok'); assert.equal(v.changedBy.length > 0, true); assert.equal(v.reason, 'FNS published the FY2027 threshold');
-  assert.equal(e.qc.toleranceCents('2026-10'), 5900, 'running app picked the change up');
+  assert.equal(v.value, 55); assert.equal(v.source.tier, 0); assert.equal(v.hash, 'ok'); assert.equal(v.changedBy.length > 0, true); assert.equal(v.reason, 'FNS published the FY2027 threshold');
+  assert.equal(live(e), 55, 'running app picked the change up');
   assert.equal((await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`)).json.status, 'approved');
   assert.equal((await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: true })).json.error, 'wrong_state');
 
@@ -49,7 +51,7 @@ test('propose by policy staff, approve by the director: the rule changes, is has
 test('SOD-4: the proposer cannot decide their own change; only the proposer can withdraw', async () => {
   const e = await apiEnv(); const dir = await e.signin(DIRECTOR); const pol = await e.signin(POLICY);
   const cur = await version(e, dir, TOL, FY27);
-  const pr = await e.call(dir, 'POST', '/api/rule-changes', { record: checked(cur, { value: 5900 }), reason: 'director proposes' });
+  const pr = await e.call(dir, 'POST', '/api/rule-changes', { record: checked(cur, { value: 55 }), reason: 'director proposes' });
   assert.equal(pr.status, 200);
   const self = await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: true });
   assert.equal(self.status, 403); assert.match(self.json.message, /cannot decide/i);
@@ -57,16 +59,16 @@ test('SOD-4: the proposer cannot decide their own change; only the proposer can 
   assert.equal((await e.call(pol, 'POST', `/api/rule-changes/${pr.json.id}/withdraw`)).status, 403);
   assert.equal((await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/withdraw`)).status, 200);
   assert.equal((await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`)).json.status, 'withdrawn');
-  assert.equal((await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find((x: any) => x.effective.from === FY27).value, 5800, 'nothing was applied');
+  assert.equal((await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find((x: any) => x.effective.from === FY27).value, 50, 'nothing was applied');
 });
 
 test('reject needs a reason and leaves the rule alone', async () => {
   const e = await apiEnv(); const pol = await e.signin(POLICY); const dir = await e.signin(DIRECTOR);
-  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(await version(e, pol, TOL, FY27), { value: 6100 }), reason: 'proposal' });
+  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(await version(e, pol, TOL, FY27), { value: 60 }), reason: 'proposal' });
   assert.equal((await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: false })).json.error, 'text_required');
   const rj = await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: false, note: 'Source does not say that' });
   assert.equal(rj.json.status, 'rejected');
-  assert.equal((await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find((x: any) => x.effective.from === FY27).value, 5800);
+  assert.equal((await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find((x: any) => x.effective.from === FY27).value, 50);
   const list = await e.call(dir, 'GET', '/api/rule-changes?status=rejected'); assert.equal(list.json.length, 1); assert.equal(list.json[0].decisionNote, 'Source does not say that');
 });
 
@@ -75,7 +77,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   const cur = await version(e, pol, TOL, FY27);
   const post = (record: any) => e.call(pol, 'POST', '/api/rule-changes', { record, reason: 'because the source changed' });
 
-  const noEv = await post({ ...cur, value: 5900, source: { ...cur.source, tier: 0, verifiedBy: undefined, verifiedAt: undefined, snippet: 'x' } });
+  const noEv = await post({ ...cur, value: 55, source: { ...cur.source, tier: 0, verifiedBy: undefined, verifiedAt: undefined, snippet: 'x' } });
   assert.equal(noEv.json.error, 'evidence_required');
   assert.equal((await post(cur)).json.error, 'no_change');
 
@@ -106,8 +108,8 @@ test('no State code configured: State and office rules cannot be proposed', asyn
 
 test('approval refuses a stale proposal and re-runs the checks', async () => {
   const e = await apiEnv(); const pol = await e.signin(POLICY); const dir = await e.signin(DIRECTOR);
-  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(await version(e, pol, TOL, FY27), { value: 5900 }), reason: 'proposal' });
-  await e.db.query("UPDATE rule_records SET record = jsonb_set(record, '{value}', '5801') WHERE id=$1 AND effective_from=$2", [TOL, FY27]);
+  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(await version(e, pol, TOL, FY27), { value: 55 }), reason: 'proposal' });
+  await e.db.query("UPDATE rule_records SET record = jsonb_set(record, '{value}', '51') WHERE id=$1 AND effective_from=$2", [TOL, FY27]);
   const view = await e.call(dir, 'GET', `/api/rule-changes/${pr.json.id}`); assert.equal(view.json.stale, true);
   const r = await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: true });
   assert.equal(r.status, 409); assert.equal(r.json.error, 'stale');
@@ -115,34 +117,35 @@ test('approval refuses a stale proposal and re-runs the checks', async () => {
 
 test('a director whose second factor is not recent is asked to step up, and the attempt is audited', async () => {
   const e = await apiEnv((c) => { c.auth.mfa.stepUpMinutes = 0; }); const pol = await e.signin(POLICY); const dir = await e.signin(DIRECTOR);
-  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(await version(e, pol, TOL, FY27), { value: 5900 }), reason: 'proposal' });
+  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(await version(e, pol, TOL, FY27), { value: 55 }), reason: 'proposal' });
   await new Promise((r) => setTimeout(r, 20));
   const r = await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: true });
   assert.equal(r.status, 401); assert.equal(r.json.error, 'step_up_required');
-  assert.equal((await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find((x: any) => x.effective.from === FY27).value, 5800);
+  assert.equal((await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find((x: any) => x.effective.from === FY27).value, 50);
 });
 
 test('a tier 0 or 1 rule must name complete governing sources, and a tampered proposal cannot be approved', async () => {
   const e = await apiEnv(); const pol = await e.signin(POLICY); const dir = await e.signin(DIRECTOR);
   const cur = await version(e, pol, TOL, FY27);
-  const bad = async (governing: any) => (await e.call(pol, 'POST', '/api/rule-changes', { record: checked(cur, { value: 5900, source: { ...checked(cur).source, governing } }), reason: 'FNS published the FY2027 threshold' }));
+  const bad = async (governing: any) => (await e.call(pol, 'POST', '/api/rule-changes', { record: checked(cur, { value: 55, source: { ...checked(cur).source, governing } }), reason: 'FNS published the FY2027 threshold' }));
   for (const [what, g] of [['none', undefined], ['empty', []], ['http url', [{ ...GOV, url: 'http://www.fns.usda.gov/x' }]], ['sign-in in url', [{ ...GOV, url: 'https://user:pw@www.fns.usda.gov/x' }]],
     ['short digest', [{ ...GOV, sha256: 'sha256:abc' }]], ['short reason', [{ ...GOV, roleExplanation: 'too short' }]], ['repeated name', [GOV, GOV]]] as const) {
     const r = await bad(g); assert.equal(r.status, 400, what); assert.equal(r.json.error, 'governing_sources_required', what);
   }
   assert.equal((await bad([{ ...GOV, role: 'made_up' }])).status, 400, 'role must come from the list');
 
-  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(cur, { value: 5900 }), reason: 'FNS published the FY2027 threshold' });
+  const pr = await e.call(pol, 'POST', '/api/rule-changes', { record: checked(cur, { value: 55 }), reason: 'FNS published the FY2027 threshold' });
   assert.equal(pr.status, 200);
   await e.db.query("UPDATE rule_changes SET proposed = jsonb_set(proposed, '{value}', '9900') WHERE id=$1", [pr.json.id]);
   const dec = await e.call(dir, 'POST', `/api/rule-changes/${pr.json.id}/decide`, { approve: true });
   assert.equal(dec.status, 409); assert.equal(dec.json.error, 'proposal_altered');
-  assert.equal(e.qc.toleranceCents('2026-10'), 5800, 'the rule did not change');
+  assert.equal(live(e), 50, 'the rule did not change');
 });
 
-test('the database itself refuses an app-written tier 0 rule without governing sources, and leaves seeded rules alone', async () => {
+test('the database itself refuses an app-written tier 0 rule without governing sources, and does not exempt seeded rules', async () => {
   const e = await apiEnv();
   await assert.rejects(() => e.db.query("INSERT INTO rule_records (rule_key,id,layer,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('x|federal|US||2026-10-01','x','federal','US','SNAP','parameter','draft',0,'2026-10-01','{\"source\":{}}'::jsonb)"));
+  await assert.rejects(() => e.db.query("INSERT INTO rule_records (rule_key,id,layer,jurisdiction,program,kind,status,tier,effective_from,record,seeded_from) VALUES ('z|federal|US||2026-10-01','z','federal','US','SNAP','parameter','draft',1,'2026-10-01','{\"source\":{}}'::jsonb,'config/rules/x.json')"), 'seeded rules at tier 0 or 1 need governing sources too');
   await e.db.query("INSERT INTO rule_records (rule_key,id,layer,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('y|federal|US||2026-10-01','y','federal','US','SNAP','parameter','draft',2,'2026-10-01','{\"source\":{}}'::jsonb)");
 });
 

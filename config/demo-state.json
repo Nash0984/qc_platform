@@ -25,7 +25,10 @@
         "suggestion:decide:assigned",
         "exception:decide:assigned",
         "doc:write:assigned",
-        "analytics:read:self"
+        "analytics:read:self",
+        "alert:own",
+        "letter:send",
+        "call:handle"
       ],
       "duties": [
         {
@@ -50,7 +53,15 @@
         "dispute:respond",
         "coaching:read:unit",
         "analytics:read:unit",
-        "hitl:queue:unit"
+        "hitl:queue:unit",
+        "alert:own",
+        "notify:read",
+        "letter:send",
+        "letter:approve",
+        "call:handle",
+        "training:manage",
+        "training:verify",
+        "case:move_stage"
       ],
       "duties": [
         {
@@ -94,7 +105,17 @@
         "coaching:read:state",
         "coaching:read:unit",
         "hitl:queue:state",
-        "param:propose"
+        "param:propose",
+        "alert:own",
+        "alert:manager",
+        "notify:read",
+        "letter:approve",
+        "training:manage",
+        "training:verify",
+        "ops:read",
+        "case:move_stage",
+        "regional:record",
+        "breakglass:approve"
       ],
       "duties": [
         {
@@ -114,7 +135,10 @@
       "permissions": [
         "analytics:read:state",
         "config:read",
-        "param:propose"
+        "param:propose",
+        "letter:edit",
+        "training:author",
+        "training:verify"
       ],
       "duties": [
         {
@@ -176,7 +200,13 @@
       "permissions": [
         "user:admin",
         "config:read",
-        "config:admin"
+        "config:admin",
+        "alert:admin",
+        "notify:manage",
+        "ops:manage",
+        "ops:read",
+        "ops:release",
+        "breakglass:request"
       ],
       "duties": [
         {
@@ -190,7 +220,9 @@
       "casework": false,
       "permissions": [
         "audit:read",
-        "audit:verify"
+        "audit:verify",
+        "ops:read",
+        "breakglass:approve"
       ],
       "duties": [
         {
@@ -203,7 +235,8 @@
       "kind": "service",
       "casework": false,
       "permissions": [
-        "intake:write"
+        "intake:write",
+        "intake:call"
       ],
       "duties": [
         {
@@ -377,11 +410,25 @@
       "Cleared",
       "Transmitted"
     ],
+    "stageKinds": {
+      "assignment": "Assigned",
+      "field_work": "Field work",
+      "determination": "Determination",
+      "file_assembly": "File assembly",
+      "clearance": "Clearance",
+      "cleared": "Cleared",
+      "released": "Transmitted"
+    },
     "clearance": {
       "enabled": true,
       "scope": "all-cases",
       "amendmentsRequireRecord": true,
       "returnRequiresComment": true
     }
-  }
+  },
+  "grades": [
+    "PCS I",
+    "PCS II"
+  ],
+  "environment": "test"
 }

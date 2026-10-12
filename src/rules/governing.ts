@@ -27,6 +27,10 @@ export interface GoverningSource {
   url: string;
   /** "sha256:" and 64 hex characters: a digest of the document as it was read, so a later change to it can be noticed. */
   sha256: string;
+  /** Date the document was read (YYYY-MM-DD), so a later edition can be told apart from the one the rule was checked against. */
+  retrievedAt: string;
+  /** Who read the document and chose the role. */
+  reviewedBy: string;
   role: GoverningRole;
   /** Plain language: why this document has this role for this rule. */
   roleExplanation: string;
@@ -51,6 +55,8 @@ export function governingProblems(list: unknown): string[] {
     if (id) { if (seen.has(id)) out.push(`${at} repeats the name "${id}"`); seen.add(id); }
     if (!httpsOk(s.url)) out.push(`${at} needs a plain https:// address with no sign-in details`);
     if (typeof s.sha256 !== 'string' || !HEX.test(s.sha256)) out.push(`${at} needs a sha256 digest of the document`);
+    if (typeof s.retrievedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.retrievedAt) || Number.isNaN(Date.parse(s.retrievedAt))) out.push(`${at} needs the date the document was read (YYYY-MM-DD)`);
+    if (typeof s.reviewedBy !== 'string' || !s.reviewedBy.trim()) out.push(`${at} needs the name of who reviewed it`);
     if (!GOVERNING_ROLES.includes(s.role)) out.push(`${at} needs a role chosen from the list`);
     if (typeof s.roleExplanation !== 'string' || s.roleExplanation.trim().length < 12) out.push(`${at} needs a plain-language reason for its role (at least 12 characters)`);
   });

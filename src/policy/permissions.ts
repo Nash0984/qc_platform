@@ -1,3 +1,4 @@
+import { stageMarks, type StageMarks } from '../domain/stages.js';
 import type { TenantConfig } from '../config.js';
 
 export interface Principal {
@@ -12,7 +13,8 @@ export interface CaseRef { id: string; reviewer_id: string | null; office: strin
 export interface Decision { allow: boolean; reason: string; rule?: string; needsStepUp?: boolean; }
 
 export class Policy {
-  constructor(private cfg: TenantConfig) {}
+  private marks: StageMarks;
+  constructor(private cfg: TenantConfig) { this.marks = stageMarks(cfg); }
 
   permissionsOf(p: Principal): Set<string> {
     const s = new Set<string>();
@@ -35,7 +37,7 @@ export class Policy {
   canWorkCase(p: Principal, c: CaseRef): Decision {
     if (!this.has(p, 'case:work:assigned')) return { allow: false, reason: 'role cannot work cases' };
     if (c.reviewer_id !== p.id) return { allow: false, reason: 'case is assigned to a different reviewer' };
-    if (c.stage >= 4) return { allow: false, reason: 'case is locked after submission for clearance' };
+    if (c.stage >= this.marks.clearance) return { allow: false, reason: 'case is locked after submission for clearance' };
     return { allow: true, reason: 'assigned reviewer, case open' };
   }
 

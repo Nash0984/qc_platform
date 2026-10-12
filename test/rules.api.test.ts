@@ -14,9 +14,10 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.equal(list.json.health.hashMismatch, 0);
   assert.equal(list.json.health.lintProblems, 0);
   assert.deepEqual(list.json.health.overlaps, []);
-  const tol = list.json.rows.find((r: any) => r.id === 'snap.param.tolerance' && r.inForce);
-  assert.ok(tol, 'tolerance is in force today');
-  assert.equal(tol.layer, 'federal'); assert.equal(typeof tol.tier, 'number');
+  const tfp = list.json.rows.find((r: any) => r.id === 'snap.param.tfp' && r.inForce);
+  assert.ok(tfp, 'the food plan cost is in force today');
+  assert.equal(tfp.layer, 'federal'); assert.equal(typeof tfp.tier, 'number');
+  assert.ok(!list.json.rows.some((r: any) => r.id === 'snap.param.tolerance' && r.inForce), 'no tolerance is shown in force until FNS publishes the FY2027 threshold');
 
   const one = await e.call(jar, 'GET', '/api/rules/snap.param.tolerance');
   assert.equal(one.status, 200);
@@ -28,7 +29,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   const ev = await e.call(jar, 'POST', '/api/rules/evaluate', { asOf: '2026-03-01', facts: {}, targets: ['snap.param.tolerance'] });
   assert.equal(ev.status, 200);
   assert.equal(ev.json.values['snap.param.tolerance'], 5800);
-  assert.equal(ev.json.trace[0].tier, 0);
+  assert.equal(ev.json.trace[0].tier, 1);
 });
 
 test('rules API: bad input is rejected and a missing fact is a 422 that names the rule', async () => {

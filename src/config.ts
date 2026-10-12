@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { stageProblems } from './domain/stages.js';
 
 const Duty = z.object({ text: z.string(), source: z.string() });
 const Role = z.object({
@@ -33,16 +34,38 @@ export const TenantConfigSchema = z.object({
     idpRoleMapping: z.object({ claim: z.string(), map: z.record(z.string(), z.array(z.string())) }),
   }),
   workflow: z.object({
-    stages: z.array(z.string()), stateHolidays: z.array(z.string()).default([]),
+    stages: z.array(z.string()), stageKinds: z.object({ assignment: z.string(), field_work: z.string(), determination: z.string(), file_assembly: z.string(), clearance: z.string(), cleared: z.string(), released: z.string() }),
+    /** Where a case reopens when the Regional Office returns it. The state chooses; there is no default. */
+    returnedReopensAt: z.enum(['assignment', 'field_work', 'determination', 'file_assembly']).optional(),
+    stateHolidays: z.array(z.string()).default([]),
     clearance: z.object({ enabled: z.boolean(), scope: z.string(), amendmentsRequireRecord: z.boolean(), returnRequiresComment: z.boolean() }),
   }),
 
+  notifications: z.object({
+    provider: z.string().min(1), contactNumber: z.string().min(7),
+    quietHours: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }),
+    maxAttempts: z.number().int().min(1), retryMinutes: z.array(z.number().int().min(1)).min(1),
+    breakerFailures: z.number().int().min(1), breakerPauseMinutes: z.number().int().min(1),
+  }).optional(),
+  letters: z.object({
+    responseDays: z.object({ interview_request: z.number().int().min(1), verification_request: z.number().int().min(1), reminder: z.number().int().min(1) }),
+    returnAddress: z.string().min(5),
+  }).optional(),
+  callCenter: z.object({
+    enabled: z.boolean(), languages: z.array(z.object({ code: z.string().min(2), label: z.string().min(2) })).min(1),
+    ttyNotice: z.string().min(10), recordingRequiresAllPartyConsent: z.boolean(), callbackWithinHours: z.number().int().min(1),
+  }).optional(),
+  /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
+  environment: z.enum(['production', 'test', 'training']).default('production'),
+  /** The local break-glass administrator. Both values are the state's choice; there is no default. */
+  breakGlass: z.object({ email: z.string().email(), maxHours: z.number().positive().max(72) }).optional(),
+  grades: z.array(z.string().min(1)).default([]),
 });
 export type TenantConfig = z.infer<typeof TenantConfigSchema>;
 
 /** Invariants that make "a human decides" a property of the configuration, not a convention. */
 export function validateInvariants(c: TenantConfig): string[] {
-  const errs: string[] = [];
+  const errs: string[] = stageProblems(c);
   for (const g of c.humanGates) {
     if (g.systemMayDecide) errs.push(`${g.id}: systemMayDecide must be false`);
     const r = c.roles[g.requiredRole];

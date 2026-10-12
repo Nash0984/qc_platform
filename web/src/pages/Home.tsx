@@ -1,4 +1,4 @@
-import { S, has, fmtD, isOpen, isLate, isDueSoon, type Case } from "@/lib/api";
+import { S, has, fmtD, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty } from "@/components/app/bits";
 import { canCases } from "@/components/app/Shell";
@@ -18,7 +18,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
   const next = [...open].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
-  const waiting = open.filter((c) => c.stage === 4).length;
+  const waiting = open.filter((c) => c.stage === marks().clearance).length;
   return (
     <>
       <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`} sub="Prevention, detection, review, correction and learning in one loop. Start with what is due." />

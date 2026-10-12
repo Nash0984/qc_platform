@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readRuleFiles, governingProblems, snippetProblems, lintAll, RuleSet } from '../src/rules/index.js';
+import { manifestProblems, ruleSourceProblems, loadSourceManifest, normalizeText } from '../src/rules/sources.js';
+
+const rules = readRuleFiles().map((x) => x.rule);
+
+test('stored source copies match their recorded digests', () => {
+  assert.deepEqual(manifestProblems(), []);
+  const docs = loadSourceManifest();
+  assert.ok(docs.length >= 8);
+  for (const d of docs) assert.match(d.url, /^https:\/\//, d.id);
+});
+
+test('every tier 0 and 1 rule names complete governing sources and quotes a passage found in a stored copy', () => {
+  const checked = rules.filter((r) => r.source.tier <= 1);
+  assert.ok(checked.length > 0);
+  for (const r of checked) assert.deepEqual(governingProblems(r.source.governing), [], r.id);
+  assert.deepEqual(ruleSourceProblems(rules), []);
+  assert.deepEqual(rules.flatMap(snippetProblems), []);
+  assert.deepEqual(lintAll(new RuleSet(rules)), []);
+});
+
+test('the source check catches an edited quote, a wrong digest and a missing governing source', () => {
+  const r = rules.find((x) => x.source.tier <= 1 && x.source.governing?.length)!;
+  const edit = (f: (c: any) => void) => { const c = structuredClone(r); f(c); return ruleSourceProblems([c]); };
+  assert.equal(edit(() => {}).length, 0);
+  assert.match(edit((c) => { c.source.snippet = c.source.snippet + ' and a sentence nobody wrote'; })[0], /not in any of its governing documents/);
+  assert.match(edit((c) => { c.source.governing[0].sha256 = 'sha256:' + '0'.repeat(64); })[0], /not a stored document/);
+  assert.match(edit((c) => { c.source.governing = []; })[0], /no governing sources/);
+});
+
+test('normalizing text ignores layout, case, curly quotes and dashes only', () => {
+  assert.equal(normalizeText('Washington’s  Birthday\n— third'), "washington's birthday - third");
+});

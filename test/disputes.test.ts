@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { qcFor } from './support.js';
 import { randomBytes } from 'node:crypto';
-import { openDb, q } from '../src/db/client.js';
+import { q } from '../src/db/client.js';
+import { openTestDb } from './support.js';
 import { loadTenantConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
@@ -13,7 +14,7 @@ import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
   const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024;
-  const db = await openDb(); const qc = await qcFor(db); const audit = new Audit(db, cfg.tenantId);
+  const db = await openTestDb(); const qc = await qcFor(db); const audit = new Audit(db, cfg.tenantId);
   const auth = new AuthService(db, cfg, audit, randomBytes(32)); const svc = new CaseService(db, cfg, audit, qc); const ds = new DisputeService(db, cfg, audit, qc);
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
   const P = async (email: string, fresh = true): Promise<Principal> => auth.principalOf(seeded.ids[email], 2, fresh ? new Date() : new Date(Date.now() - 3600_000));

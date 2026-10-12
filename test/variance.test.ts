@@ -1,6 +1,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { calc, variance, testParams, withTolerance, type Inputs } from './support.js';
+import { calc, variance, testParams, withTolerance, toCents, type Inputs } from './support.js';
+import { variance as varianceC } from '../src/domain/calc.js';
+import { QcRules } from '../src/domain/qcRules.js';
+import { seedRuleSet } from '../src/rules/load.js';
 
 /**
  * variance(): Item 8 / error amount (Handbook 310 s.1220, 1231, 1232; FNS-380-1 Item 8 codes 1-4).
@@ -145,5 +148,21 @@ describe('properties', () => {
     assert.equal(variance(u(217), u(317), withTolerance(P, 29)).over, true);
     assert.equal(variance(u(217), u(317), withTolerance(P, 30)).over, false);
     assert.equal(variance(u(217), u(317), P).over, false, 'the Federal threshold is unchanged for everyone else');
+  });
+});
+
+describe('tolerance not published (FY2027 months)', () => {
+  const ctxFor = (m: string) => new QcRules(seedRuleSet()).context(m);
+  test('before FY2027 the tolerance is known and over is decided', () => {
+    const v = varianceC(toCents(u(217)), toCents(u(317)), ctxFor('2026-09'));
+    assert.equal(v.toleranceKnown, true); assert.equal(v.over, false); assert.equal(v.item8, 2);
+  });
+  test('with no published tolerance, over is null, not a thrown error, and nothing is guessed', () => {
+    const v = varianceC(toCents(u(217)), toCents(u(317)), ctxFor('2026-10'));
+    assert.equal(v.toleranceKnown, false); assert.equal(v.over, null); assert.equal(v.item8, 2); assert.equal(v.amt, 3000);
+  });
+  test('an ineligible finding (code 4) always counts, so it does not need the tolerance', () => {
+    const v = varianceC(toCents(u(217)), toCents(INELIG), ctxFor('2026-10'));
+    assert.equal(v.toleranceKnown, false); assert.equal(v.code, 4); assert.equal(v.over, true);
   });
 });

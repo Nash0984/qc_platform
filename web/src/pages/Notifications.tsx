@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { S, api, has, hasAny, daysLeft, fmtD, isOpen } from "@/lib/api";
+import { S, api, has, hasAny, daysLeft, fmtD, isOpen, marks } from "@/lib/api";
 import { PageHead, Panel, Stat, Loading, Chip, Empty, ErrorBox } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -19,7 +19,7 @@ export async function loadNotes(): Promise<Note[]> {
     const d = daysLeft(c.due);
     if (d < 0) out.push({ id: `late:${c.id}`, kind: "alert", title: `Past the ${S.ref.dispositionDays}-day limit`, body: `${c.head} (${c.reviewNo}) is ${Math.abs(d)} days over, at stage ${c.stageName}.`, when: c.due, to: `/case/${c.id}` });
     else if (d <= 14) out.push({ id: `soon:${c.id}`, kind: "alert", title: "Due within 14 days", body: `${c.head} (${c.reviewNo}) is due ${fmtD(c.due)}, at stage ${c.stageName}.`, when: c.due, to: `/case/${c.id}` });
-    if (c.stage === 4 && has("case:clear")) out.push({ id: `rev:${c.id}`, kind: "approval", title: "Waiting for second-party review", body: `${c.head} (${c.reviewNo}) was submitted for your review.`, when: c.due, to: `/case/${c.id}` });
+    if (c.stage === marks().clearance && has("case:clear")) out.push({ id: `rev:${c.id}`, kind: "approval", title: "Waiting for second-party review", body: `${c.head} (${c.reviewNo}) was submitted for your review.`, when: c.due, to: `/case/${c.id}` });
   }
   for (const t of tasks.filter((x) => x.gate !== "HG-3")) out.push({ id: `task:${t.id}`, kind: "action", title: `Decision needed (${t.gate})`, body: `${t.reviewNo ?? "A case"} has a model suggestion waiting for a person to accept or reject it.`, when: t.createdAt, to: t.caseId ? `/case/${t.caseId}` : "/cases" });
   return out.sort((a, b) => (a.kind === "alert" ? 0 : 1) - (b.kind === "alert" ? 0 : 1) || a.when.localeCompare(b.when));

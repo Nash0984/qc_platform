@@ -31,13 +31,30 @@ export class QcRules {
   }
 
   dispositionDays(sampleMonth: string): number { return this.value<number>('qc.disposition_days', sampleMonth); }
-  toleranceCents(sampleMonth: string): number { return this.value<number>('snap.param.tolerance', sampleMonth); }
+  toleranceCents(sampleMonth: string): number {
+    try { return this.value<number>('snap.param.tolerance', sampleMonth); }
+    catch (e) {
+      if (e instanceof DomainError && e.code === 'no_parameters') throw new DomainError('tolerance_not_published', `The QC error tolerance threshold for sample month ${sampleMonth} has not been published by FNS and has not been entered, so this review cannot be completed.`, 409);
+      throw e;
+    }
+  }
+  /** The tolerance in force for a sample month, or null when FNS has not published one and none has been entered. */
+  toleranceCentsOrNull(sampleMonth: string): number | null {
+    try { return this.toleranceCents(sampleMonth); } catch (e) { if (e instanceof DomainError && e.code === 'tolerance_not_published') return null; throw e; }
+  }
   anyElementNatures(sampleMonth: string): number[] { return this.value<number[]>('qc.any_element_natures', sampleMonth); }
   arbitration(sampleMonth: string): { periodDays: number; holidayRules: HolidayRules } {
     return { periodDays: this.value<number>('qc.arbitration_days', sampleMonth), holidayRules: this.value<HolidayRules>('qc.holiday_rules', sampleMonth) };
   }
   /** State share tiers of benefit costs by payment error rate. Throws no_parameters until a checked rule is loaded. */
-  costShareTiers(asOf: string): { minPer: number; sharePct: number }[] { return this.valueAt('snap.cost_share.tiers', asOf); }
+  /** State share tiers in force on a date. Before fiscal year 2028 none are, and that is said plainly rather than as a missing-parameter error. */
+  costShareTiers(asOf: string): { minPer: number; sharePct: number }[] {
+    try { return this.valueAt('snap.cost_share.tiers', asOf); }
+    catch (e) {
+      if (e instanceof DomainError && e.code === 'no_parameters') throw new DomainError('cost_share_not_in_effect', `No State cost-share tiers are in force on ${asOf}. The statute (7 USC 2013(a)(2)(B)) applies beginning fiscal year 2028; choose fiscal year 2028 or later.`, 422);
+      throw e;
+    }
+  }
   /** Every parameter in force on a date, for the rules screens. */
   parametersInForce(asOf: string): Record<string, { value: unknown; unit: string; source: string; tier: number; verified: boolean }> {
     const out: Record<string, { value: unknown; unit: string; source: string; tier: number; verified: boolean }> = {};

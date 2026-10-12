@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { openDb } from '../src/db/client.js';
+import { openTestDb } from './support.js';
 import { loadTenantConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
 import { DEMO_PASSWORD, seedDemo, synthCase } from '../src/seed.js';
@@ -10,7 +10,7 @@ import { currentCode } from '../src/auth/totp.js';
 type Jar = { cookie?: string; csrf?: string };
 async function env(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
   const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024; mut?.(cfg);
-  const db = await openDb(); const built = await buildApp({ db, cfg, key: randomBytes(32), baseUrl: 'http://localhost:3999' });
+  const db = await openTestDb(); const built = await buildApp({ db, cfg, key: randomBytes(32), baseUrl: 'http://localhost:3999' });
   const seeded = await seedDemo(db, cfg, built.auth, built.svc, 8);
   const call = async (jar: Jar, method: string, url: string, body?: unknown, headers: Record<string, string> = {}) => {
     const r = await built.app.inject({ method: method as any, url, payload: body as any, headers: { ...(jar.cookie ? { cookie: jar.cookie } : {}), ...(jar.csrf && method !== 'GET' ? { 'x-csrf-token': jar.csrf } : {}), ...headers } });

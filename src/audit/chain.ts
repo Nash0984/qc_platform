@@ -28,7 +28,10 @@ export function hashRecord(prev: string, r: { tenant: string; ts: string; actor:
 /** Append-only, hash-chained audit log. Each row commits to the previous row (SHA-256). A database trigger blocks UPDATE/DELETE. */
 export class Audit {
   private chain: Promise<unknown> = Promise.resolve();
+  private listeners: ((r: { ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string }) => void)[] = [];
   constructor(private db: Db, private tenantId: string) {}
+  /** Called after each entry is safely written. A listener that throws never affects the audit write. */
+  subscribe(fn: (r: { ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string }) => void): void { this.listeners.push(fn); }
 
   append(e: AuditEntry): Promise<void> {
     const attempt = async () => {
@@ -43,6 +46,7 @@ export class Audit {
         'INSERT INTO audit_log (tenant_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
         [rec.tenant, rec.ts, rec.actor || null, rec.roles, rec.action, rec.rtype || null, rec.rid || null, rec.outcome, rec.detail, prev, hash],
       );
+      for (const l of this.listeners) { try { l(rec); } catch { /* exporting must never break auditing */ } }
     };
     // A second writer (another process) can read the same last entry. The database refuses the fork; read the new last entry and try again.
     const run = async () => {

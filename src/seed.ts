@@ -39,11 +39,11 @@ export function synthCase(i: number, seed = 7) {
   else if (roll < 0.4) sq.rent = Math.max(0, rent - Math.round(150 + r() * 250)) * 100;
   else if (roll < 0.5 && unearned) sq.unearned = (unearned + Math.round(60 + r() * 120)) * 100;
   const month = ['2026-05', '2026-06', '2026-07', '2026-08'][i % 4];
-  return { reviewNo: String(260000 + i + 1).padStart(6, '0'), caseNumber: `${10000000 + Math.floor(r() * 8999999)}`, sampleMonth: month, office: OFFICES[i % OFFICES.length], face: { head: `${NAMES[i % NAMES.length]} household`, hh, program: 'SNAP', participation: 'Participating' }, ew, sq };
+  return { reviewNo: String(260000 + i + 1).padStart(6, '0'), caseNumber: `SYN-${10000000 + Math.floor(r() * 8999999)}`, sampleMonth: month, office: OFFICES[i % OFFICES.length], face: { head: `${NAMES[i % NAMES.length]} household`, hh, program: 'SNAP', participation: 'Participating' }, ew, sq };
 }
 
 export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc: CaseService, count = 24) {
-  if (process.env.NODE_ENV === 'production') throw new Error('Demo seed is disabled in production');
+  if (cfg.environment === 'production') throw new Error('Demo seed is only for test and training deployments');
   const ids: Record<string, string> = {};
   for (const u of DEMO_USERS) ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: u.roles, office: u.office,
     supervisorId: u.roles.includes('qc_reviewer') ? ids['supervisor@demo.example'] : undefined }); // DEMO_USERS lists the supervisor before the reviewers

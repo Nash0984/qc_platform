@@ -1,0 +1,25 @@
+{
+  "_about": "Golden cases for the SNAP computation (FNS-380 lines 1-34), FY2027 parameters (USDA FNS COLA memo, eff. 2026-10-01). Expected values are worked by hand from the rules, NOT produced by calc(). Omitted inputs default to: hh 1, ed false, cat false, all dollar amounts 0, homeless false. Dollar amounts are whole dollars.",
+  "cases": [
+    { "name": "1p, no income: maximum allotment", "inputs": {}, "eligible": true, "allotment": 306,
+      "work": "No income: net 0; allotment = maximum for 1 person = 306.", "cite": "7 CFR 273.10(e)(2)(ii)(A); Handbook 310 s.1157" },
+    { "name": "1p earned 1000, rent 600 + util 150", "inputs": { "earned": 1000, "rent": 600, "util": 150 }, "eligible": true, "allotment": 268,
+      "work": "1000 earned: -200 (20%) -217 std = 583; shelter 750 - 291.50 = 458.50; net 124.50; 30% = 37.35 -> 38; 306-38 = 268.", "cite": "7 CFR 273.9(d); 273.10(e)(2)(ii)(A)" },
+    { "name": "2p unearned 900", "inputs": { "hh": 2, "unearned": 900 }, "eligible": true, "allotment": 357,
+      "work": "900 - 217 = 683; 30% = 204.9 -> 205; 562-205 = 357.", "cite": "7 CFR 273.9(d)(1); 273.10(e)(2)(ii)(A)" },
+    { "name": "3p earned 2000, rent 900", "inputs": { "hh": 3, "earned": 2000, "rent": 900 }, "eligible": true, "allotment": 455,
+      "work": "2000 - 400 - 217 = 1383; 900 - 691.50 = 208.50; net 1174.50; 30% = 352.35 -> 353; 808-353 = 455.", "cite": "7 CFR 273.9(d); 273.10(e)(2)(ii)(A)" },
+    { "name": "shelter cap applies to a non-elderly household", "inputs": { "earned": 1500, "rent": 2000 }, "eligible": true, "allotment": 241,
+      "work": "1500 - 300 - 217 = 983; excess 2000 - 491.50 = 1508.50 capped at 769; net 214; 64.2 -> 65; 306-65 = 241.", "cite": "7 CFR 273.9(d)(6)(ii)" },
+    { "name": "no shelter cap for an elderly/disabled household", "inputs": { "ed": true, "unearned": 1000, "rent": 1800 }, "eligible": true, "allotment": 306,
+      "work": "1000 - 217 = 783; excess 1800 - 391.50 = 1408.50 uncapped; net 0; full 306.", "cite": "7 CFR 273.9(d)(6)(ii)" },
+    { "name": "elderly medical deduction above $35", "inputs": { "ed": true, "unearned": 1000, "medical": 135 }, "eligible": true, "allotment": 101,
+      "work": "medical 135 - 35 = 100; 1000 - 217 - 100 = 683; 30% -> 205; 306-205 = 101.", "cite": "7 CFR 273.9(d)(3)" },
+    { "name": "homeless standard deduction is subtracted from net income", "inputs": { "unearned": 800, "homeless": true }, "eligible": true, "allotment": 192,
+      "work": "800 - 217 = 583; minus homeless deduction 205.66 = 377.34 (subtracted from net income, no excess-shelter test); 30% = 113.2 -> 114; 306-114 = 192.", "cite": "7 CFR 273.9(d)(6)(i)" },
+    { "name": "homeless household: rent is not also counted as excess shelter", "inputs": { "unearned": 800, "homeless": true, "rent": 400 }, "eligible": true, "allotment": 192,
+      "work": "A household receiving the homeless deduction cannot also have rent counted under the excess shelter deduction; same result as the case above.", "cite": "7 CFR 273.9(d)(6)(i)" },
+    { "name": "minimum benefit for 1-2 person household", "inputs": { "hh": 2, "unearned": 2021 }, "eligible": true, "allotment": 25,
+      "work": "2p net exactly at limit 1804: 2021 - 217; 30% = 541.2 -> 542; 562-542 = 20 -> minimum benefit 25.", "cite": "7 CFR 273.10(e)(2)(ii)(C)" }
+  ]
+}

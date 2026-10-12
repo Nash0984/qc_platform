@@ -7,14 +7,16 @@ import type { Audit } from '../audit/chain.js';
 import type { Principal, CaseRef } from '../policy/permissions.js';
 import { Policy } from '../policy/permissions.js';
 import { variance, type Inputs, type Variance } from './calc.js';
+import { eligibilitySchema } from './eligibility.js';
 import { QcRules } from './qcRules.js';
 import { lineLabels } from './lines.js';
-import { disposalDeadline } from './deadlines.js';
+import { disposalDeadline, diffDays } from './deadlines.js';
 import { findingProblems, type Finding } from './findings.js';
 import { AGENCY_C, CLIENT_C } from './codes.js';
 import { buildUpload, validateExport, type ExportCase } from '../export/snapqcs.js';
 
 import { DomainError } from './errors.js';
+import { kindAt, stageMarks, type StageMarks } from './stages.js';
 export { DomainError };
 
 export interface CaseData {
@@ -38,7 +40,7 @@ const PATCH_SCHEMA = z.object({
   results: z.record(z.string(), z.union([z.literal(1), z.literal(2), z.literal(3)])),
   findings: z.array(z.object({ elem: z.number().int(), nature: z.number().int(), cause: z.number().int(), finding: z.union([z.literal(2), z.literal(3), z.literal(4)]), amount: cents, discovery: z.number().int(), verified: z.number().int(), occurrence: z.number().int(), note: z.string().optional() })),
   narrE: z.string().max(20000), narrF: z.string().max(20000), compReviewed: z.boolean(), negDone: z.boolean(),
-  sq: z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean() }),
+  sq: z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), initial: z.boolean().optional(), elig: eligibilitySchema.optional() }),
 }).partial().strict();
 
 const WORK_FIELDS = ['tasks', 'docs', 'results', 'findings', 'narrE', 'narrF', 'compReviewed', 'negDone', 'sq'] as const;
@@ -58,9 +60,14 @@ const CASE_WITH_SUPERVISOR = 'SELECT c.*, u.supervisor_id AS reviewer_supervisor
 
 export class CaseService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, readonly qc: QcRules) { this.policy = new Policy(cfg); }
+  private marks: StageMarks;
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, readonly qc: QcRules) { this.policy = new Policy(cfg); this.marks = stageMarks(cfg); }
   /** Rules in force for a case: its sample month decides which benefit tables and thresholds apply. */
   private ctx(sampleMonth: string) { return this.qc.context(sampleMonth); }
+  /** A result that depends on a threshold FNS has not published cannot be recorded or frozen. */
+  private requireTolerance(V: { over: boolean | null }, sampleMonth: string) {
+    if (V.over === null) this.qc.toleranceCents(sampleMonth); // throws tolerance_not_published with the user-facing message
+  }
 
   private async deny(p: Principal | null, action: string, rid: string | undefined, reason: string, rule?: string): Promise<never> {
     await this.audit.append({ actorId: p?.id, actorRoles: p?.roles, action, resourceType: 'case', resourceId: rid, outcome: 'deny', detail: { reason, rule } });
@@ -73,6 +80,41 @@ export class CaseService {
     return { ...r, due_date: ymd(r.due_date), assigned_date: r.assigned_date ? ymd(r.assigned_date) : null, data };
   }
   private hist(d: CaseData, p: Principal | null, text: string) { d.history.push({ at: new Date().toISOString(), by: p?.id ?? 'system', text }); }
+  private stageName(i: number) { return this.cfg.workflow.stages[i] ?? `Stage ${i}`; }
+  private sinks = new Set<{ p: Principal; fn: (e: { caseId: string; stage: number; stageName: string; at: string }) => void }>();
+  /** Live board: be told when a case changes stage or assignment. Only the case id and stage go out; each listener is checked against its own access to that case. */
+  subscribe(p: Principal, fn: (e: { caseId: string; stage: number; stageName: string; at: string }) => void): () => void {
+    if (p.kind !== 'human') throw new DomainError('forbidden', 'Sign in as a person', 403);
+    const s = { p, fn }; this.sinks.add(s); return () => { this.sinks.delete(s); };
+  }
+  async notify(caseId: string) {
+    if (!this.sinks.size) return;
+    const r = await one<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.tenant_id=$2`, [caseId, this.cfg.tenantId]);
+    if (!r) return;
+    for (const s of this.sinks) { try { if (this.policy.canReadCase(s.p, this.ref(r)).allow) s.fn({ caseId, stage: r.stage, stageName: this.stageName(r.stage), at: new Date().toISOString() }); } catch { /* a closed connection removes itself */ } }
+  }
+  /** The board: each visible case with its stage, how long it has been there, and days left to the disposal deadline. */
+  async board(p: Principal) {
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 ORDER BY c.due_date`, [this.cfg.tenantId]);
+    const today = new Date().toISOString().slice(0, 10);
+    const out = rows.filter((r) => this.policy.canReadCase(p, this.ref(r)).allow).map((r) => ({
+      id: r.id, reviewNo: r.review_no, office: r.office, stage: r.stage, stageName: this.stageName(r.stage), enteredStageAt: r.stage_entered_at,
+      hoursInStage: Math.round((Date.now() - new Date(r.stage_entered_at).getTime()) / 36e5), due: ymd(r.due_date), daysLeft: diffDays(ymd(r.due_date), today), reviewerId: r.reviewer_id,
+    }));
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.board', outcome: 'success', detail: { count: out.length } });
+    return { stages: this.cfg.workflow.stages, cases: out };
+  }
+  private async event(p: Principal | null, caseId: string, kind: 'stage' | 'assignment', from: string | null, to: string, how: 'normal' | 'skip' | 'return' | 'system' = 'normal', reason?: string) {
+    await this.db.query('INSERT INTO case_events (tenant_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [this.cfg.tenantId, caseId, kind, from, to, how, reason ?? null, p?.id ?? 'system']);
+    await this.notify(caseId);
+  }
+  /** Stage and assignment history for a case: from, to, how, reason, who, when. */
+  async events(p: Principal, id: string) {
+    const r = await this.row(id);
+    const dec = this.policy.canReadCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'case.events', id, dec.reason);
+    return q(this.db, `SELECT e.kind, e.from_value AS "from", e.to_value AS "to", e.how, e.reason, e.by_user AS "by", u.display_name AS "byName", e.at FROM case_events e LEFT JOIN users u ON u.id=e.by_user WHERE e.case_id=$1 AND e.tenant_id=$2 ORDER BY e.id`, [id, this.cfg.tenantId]);
+  }
   private async save(id: string, d: CaseData, set: Record<string, any> = {}, version?: number) {
     const cols = Object.keys(set); const vals = Object.values(set);
     const sql = `UPDATE cases SET data=$1, version=version+1${cols.map((c, i) => `, ${c}=$${i + 3}`).join('')} WHERE id=$2${version !== undefined ? ` AND version=${version}` : ''} RETURNING version`;
@@ -105,6 +147,7 @@ export class CaseService {
       await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9)',
         [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type ?? 'Active', c.sampleMonth, c.office, due, JSON.stringify(d)]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
+    await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'Case received from the sample list');
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });
     return id;
   }
@@ -131,39 +174,40 @@ export class CaseService {
     const clearances = await q<any>(this.db, 'SELECT id, clearer_id, decision, comment, amendments, at FROM clearances WHERE case_id=$1 ORDER BY at', [id]);
     const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.tenant_id=$2 ORDER BY c.at', [id, this.cfg.tenantId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.read', resourceType: 'case', resourceId: id, outcome: 'success' });
-    return { summary: this.summary(r), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCents(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
+    return { summary: this.summary(r), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCentsOrNull(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
   }
 
   // ---------- gate: what must be true before the case may advance ----------
   gate(s: any, V: Variance | null) {
     const d: CaseData = s.data; const items: { ok: boolean; text: string }[] = [];
-    const st = s.stage;
-    if (st === 0) items.push({ ok: !!s.reviewer_id, text: 'Case is assigned to a reviewer' });
-    if (st === 1) d.tasks.forEach((t) => items.push({ ok: !t.req || t.st === 'Done' || t.st === 'N/A', text: `${t.label} (${t.st})` }));
-    if (st === 2) {
+    const k = kindAt(this.marks, s.stage);
+    if (k === 'assignment') items.push({ ok: !!s.reviewer_id, text: 'Case is assigned to a reviewer' });
+    if (k === 'field_work') d.tasks.forEach((t) => items.push({ ok: !t.req || t.st === 'Done' || t.st === 'N/A', text: `${t.label} (${t.st})` }));
+    if (k === 'determination') {
       items.push({ ok: d.compReviewed, text: 'Computation sheet reviewed and accepted by the reviewer' });
+      if (V && V.over === null) items.push({ ok: false, text: `The error tolerance threshold for sample month ${s.sample_month} has not been published by FNS, so this review cannot be completed` });
       if (V?.over) items.push({ ok: d.findings.length > 0, text: `Variance of ${usd(V.amt)} exceeds the ${usd(this.qc.toleranceCents(s.sample_month))} threshold: at least one finding is required` });
       const fp = findingProblems(d.findings, V, this.qc.anyElementNatures(s.sample_month));
       fp.forEach((x) => items.push({ ok: false, text: x }));
       if (V?.over && d.findings.length === 1 && d.findings[0].amount !== V.amt) items.push({ ok: false, text: `A single finding must carry the full error amount ${usd(V.amt)}` });
-      if (!V?.over && d.findings.length) items.push({ ok: false, text: 'Findings recorded but the computed variance is below the threshold' });
+      if ((!V || V.over === false) && d.findings.length) items.push({ ok: false, text: 'Findings recorded but the computed variance is below the threshold' });
     }
-    if (st === 3) {
+    if (k === 'file_assembly') {
       items.push({ ok: wc(d.narrE) > 0, text: 'Case narrative written' });
       items.push({ ok: wc(d.narrF) > 0, text: 'Worksheet narrative written' });
       const miss = d.docs.filter((x) => x.st === 'Missing').length;
       items.push({ ok: miss === 0, text: miss ? `${miss} verification document(s) marked Missing` : 'Verification documents filed by element number' });
     }
-    if (st === 4) items.push({ ok: false, text: 'Waiting for second-party review by a supervisor' });
-    if (st === 5) items.push({ ok: false, text: 'Cleared. Transmitted by the State QC Director in a batch' });
+    if (k === 'clearance') items.push({ ok: false, text: 'Waiting for second-party review by a supervisor' });
+    if (k === 'cleared') items.push({ ok: false, text: 'Cleared. Transmitted by the State QC Director in a batch' });
     return { items, ok: items.length > 0 && items.every((i) => i.ok) };
   }
 
   // ---------- reviewer work ----------
-  async assign(p: Principal, id: string, reviewerId: string) {
+  async assign(p: Principal, id: string, reviewerId: string, reason?: string) {
     if (!this.policy.has(p, 'case:assign')) return this.deny(p, 'case.assign', id, 'only supervisors assign cases');
     const r = await this.row(id);
-    if (r.stage >= 4) return this.deny(p, 'case.assign', id, 'case is past the review stage');
+    if (r.stage >= this.marks.clearance) return this.deny(p, 'case.assign', id, 'case is past the review stage');
     // Only a supervisor who can see the case (unassigned, or assigned to one of their own reviewers) may assign or reassign it.
     const mayManage = this.policy.canReadCase(p, this.ref(r));
     if (!mayManage.allow) return this.deny(p, 'case.assign', id, 'case belongs to another supervisor unit');
@@ -172,8 +216,12 @@ export class CaseService {
     const nm = await q<any>(this.db, 'SELECT display_name, supervisor_id FROM users WHERE id=$1', [reviewerId]);
     // A supervisor assigns cases to the reviewers who report to them.
     if (nm[0]?.supervisor_id !== p.id) return this.deny(p, 'case.assign', id, 'reviewer does not report to this supervisor');
-    const s = this.shape(r); this.hist(s.data, p, `Assigned to reviewer ${nm[0]?.display_name ?? 'a reviewer'}`);
+    const reassign = !!r.reviewer_id && r.reviewer_id !== reviewerId;
+    if (reassign && (reason ?? '').trim().length < 3) throw new DomainError('reason_required', 'Say why the case is being reassigned', 400);
+    const prev = reassign ? (await one<any>(this.db, 'SELECT display_name FROM users WHERE id=$1', [r.reviewer_id]))?.display_name ?? r.reviewer_id : null;
+    const s = this.shape(r); this.hist(s.data, p, `${reassign ? 'Reassigned' : 'Assigned'} to reviewer ${nm[0]?.display_name ?? 'a reviewer'}${reassign ? ` (was ${prev}): ${reason}` : ''}`);
     await this.save(id, s.data, { reviewer_id: reviewerId, assigned_date: new Date().toISOString().slice(0, 10) });
+    await this.event(p, id, 'assignment', prev, nm[0]?.display_name ?? reviewerId, 'normal', reassign ? reason!.trim() : 'First assignment');
     await this.db.query("UPDATE hitl_tasks SET assignee_id=$2 WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [id, reviewerId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.assign', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewerId } });
   }
@@ -204,22 +252,23 @@ export class CaseService {
     if (!dec.allow) return this.deny(p, 'case.advance', id, dec.reason);
     const s = this.shape(r);
     const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    this.requireTolerance(V, s.sample_month);
     const g = this.gate(s, V);
     if (!g.ok) throw new DomainError('gate_open', 'Open items must be resolved first', 409, g.items.filter((i) => !i.ok));
     const open = await q<any>(this.db, "SELECT id FROM hitl_tasks WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [id]);
-    if (open.length && s.stage >= 2) throw new DomainError('suggestions_open', 'Decide each open model suggestion (accept or reject) before moving on', 409);
+    if (open.length && s.stage >= this.marks.determination) throw new DomainError('suggestions_open', 'Decide each open model suggestion (accept or reject) before moving on', 409);
     const next = s.stage + 1;
     const set: Record<string, any> = { stage: next };
-    if (next === 2) { /* determination starts */ }
-    if (next === 4) {
+    if (kindAt(this.marks, next) === 'clearance') {
       set.item8 = V.item8; set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
       if (this.cfg.workflow.clearance.enabled) {
         await this.db.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
           [randomUUID(), this.cfg.tenantId, 'HG-3', 'second-party-review', id, 'qc_supervisor', JSON.stringify({ item8: V.item8, amount: V.amt })]);
-      } else set.stage = 5;
+      } else set.stage = this.marks.cleared;
     }
     this.hist(s.data, p, `Stage → ${this.cfg.workflow.stages[set.stage]}`);
     await this.save(id, s.data, set, version);
+    await this.event(p, id, 'stage', this.stageName(s.stage), this.stageName(set.stage), 'normal');
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.advance', resourceType: 'case', resourceId: id, outcome: 'success', detail: { to: this.cfg.workflow.stages[set.stage] } });
   }
 
@@ -299,7 +348,7 @@ export class CaseService {
   // ---------- second-party review and clearance (HG-3) ----------
   async clearance(p: Principal, id: string, body: { decision: 'cleared' | 'returned'; comment?: string; amendments?: { field: string; from: unknown; to: unknown; reason: string }[] }) {
     const r = await this.row(id);
-    if (r.stage !== 4) throw new DomainError('wrong_stage', 'Case is not awaiting second-party review', 409);
+    if (r.stage !== this.marks.clearance) throw new DomainError('wrong_stage', 'Case is not awaiting second-party review', 409);
     const dec = this.policy.canDecide(p, 'HG-3', { case: this.ref(r) });
     if (!dec.allow) {
       await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.clearance', resourceType: 'case', resourceId: id, outcome: 'deny', detail: { reason: dec.reason, rule: dec.rule } });
@@ -322,14 +371,34 @@ export class CaseService {
     await this.db.query("UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE case_id=$1 AND gate_id='HG-3' AND status='open'", [id, body.decision, body.comment ?? '', p.id]);
     if (body.decision === 'returned') {
       s.data.returnComment = body.comment; this.hist(s.data, p, `Returned for reconsideration: ${body.comment}`);
-      await this.save(id, s.data, { stage: 2 });
+      await this.save(id, s.data, { stage: this.marks.determination });
+      await this.event(p, id, 'stage', this.stageName(r.stage), this.stageName(this.marks.determination), 'return', body.comment);
     } else {
       this.hist(s.data, p, `Cleared by second-party review${am.length ? ` with ${am.length} recorded amendment(s)` : ''}`);
       // Freeze first: if the stage change then fails, the case stays awaiting clearance and a retry finds the same frozen result (inputs cannot change at this stage).
       await this.freezeResult(p, r, s);
-      await this.save(id, s.data, { stage: 5, cleared_by: p.id, cleared_at: new Date().toISOString() });
+      await this.save(id, s.data, { stage: this.marks.cleared, cleared_by: p.id, cleared_at: new Date().toISOString() });
+      await this.event(p, id, 'stage', this.stageName(r.stage), this.stageName(this.marks.cleared), 'normal', 'Second-party review cleared the case');
     }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.clearance', resourceType: 'case', resourceId: id, outcome: 'success', detail: { decision: body.decision, amendments: am.length } });
+  }
+
+  /** DE-2.5: moving a case more than one step forward, or back, is not done by the normal buttons. A permitted role does it with a reason. It can never move a case into or past second-party review. */
+  async moveStage(p: Principal, id: string, toStage: number, reason: string, version: number) {
+    if (!this.policy.has(p, 'case:move_stage')) return this.deny(p, 'case.move_stage', id, 'no permission to move a case between stages');
+    const why = (reason ?? '').trim();
+    if (why.length < 5) throw new DomainError('reason_required', 'Give the reason for moving this case', 400);
+    const r = await this.row(id);
+    const dec = this.policy.canReadCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'case.move_stage', id, dec.reason);
+    if (!Number.isInteger(toStage) || toStage < 0 || toStage >= this.marks.clearance) throw new DomainError('bad_stage', 'A case can only be moved to a stage before second-party review', 400);
+    if (r.stage >= this.marks.clearance) return this.deny(p, 'case.move_stage', id, 'a case in or past second-party review cannot be moved this way');
+    if (toStage === r.stage) throw new DomainError('no_change', 'The case is already in that stage', 400);
+    const s = this.shape(r);
+    this.hist(s.data, p, `Stage moved ${this.stageName(r.stage)} → ${this.stageName(toStage)}: ${why}`);
+    await this.save(id, s.data, { stage: toStage }, version);
+    await this.event(p, id, 'stage', this.stageName(r.stage), this.stageName(toStage), 'skip', why);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.move_stage', resourceType: 'case', resourceId: id, outcome: 'success', detail: { from: this.stageName(r.stage), to: this.stageName(toStage), reason: why } });
   }
 
   async hitlQueue(p: Principal) {
@@ -346,14 +415,19 @@ export class CaseService {
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
   private async freezeResult(p: Principal, r: any, s: any) {
     const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    this.requireTolerance(V, s.sample_month);
     const trace = V.trace.map((t) => ({ id: t.id, title: t.title, jurisdiction: t.jurisdiction, effectiveFrom: t.effectiveFrom, effectiveTo: t.effectiveTo ?? null, tier: t.tier, belowTier: t.belowTier, citation: t.citation, value: t.value }));
     const inputHash = createHash('sha256').update(stableJson({ ew: s.data.ew, sq: s.data.sq, month: s.sample_month })).digest('hex');
-    await this.db.query('INSERT INTO case_results (case_id, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (case_id) DO NOTHING',
-      [r.id, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), inputHash, JSON.stringify(trace), p.id]);
+    // A new round is frozen only when the Regional Office has returned the case since the last one; otherwise a retry finds the same frozen result.
+    const last = await one<any>(this.db, 'SELECT round, frozen_at FROM case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1', [r.id]);
+    const returned = last ? await one(this.db, `SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2`, [r.id, last.frozen_at]) : null;
+    const round = last ? Number(last.round) + (returned ? 1 : 0) : 1;
+    await this.db.query('INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (case_id, round) DO NOTHING',
+      [r.id, round, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), inputHash, JSON.stringify(trace), p.id]);
   }
   private async exportRows(rows: any[]): Promise<ExportCase[]> {
     const frozen = new Map<string, any>();
-    for (const f of await q<any>(this.db, 'SELECT * FROM case_results WHERE tenant_id=$1', [this.cfg.tenantId])) frozen.set(f.case_id, f);
+    for (const f of await q<any>(this.db, 'SELECT DISTINCT ON (case_id) * FROM case_results WHERE tenant_id=$1 ORDER BY case_id, round DESC', [this.cfg.tenantId])) frozen.set(f.case_id, f);
     const missing = rows.filter((r) => !frozen.has(r.id)).map((r) => r.review_no);
     if (missing.length) throw new DomainError('no_frozen_result', `These cases have no result frozen at clearance: ${missing.join(', ')}`, 409);
     return rows.map((r) => {
@@ -368,7 +442,7 @@ export class CaseService {
     const taken = new Set<string>(open.flatMap((t) => JSON.parse(t.case_ids) as string[]));
     // The federal fiscal year runs October to September: a sample month of 2026-10 belongs to FY2027.
     const fyOf = (sm: string) => { const [y, m] = sm.split('-').map(Number); return m >= 10 ? y + 1 : y; };
-    const all = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND stage=5 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId]);
+    const all = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND stage=$2 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId, this.marks.cleared]);
     const rows = all.filter((r) => !taken.has(r.id) && fyOf(r.sample_month) === fy);
     if (!rows.length) throw new DomainError('nothing_to_send', `No cleared cases for fiscal year ${fy} that are not already in a transmittal`, 409);
     const cases = await this.exportRows(rows);
@@ -389,12 +463,13 @@ export class CaseService {
     if (t.status !== 'drafted') throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
     const ids: string[] = JSON.parse(t.case_ids);
     const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
-    const still = await q<any>(this.db, "SELECT id FROM cases WHERE tenant_id=$1 AND stage=5 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
+    const still = await q<any>(this.db, "SELECT id FROM cases WHERE tenant_id=$1 AND stage=$3 AND id = ANY($2::text[])", [this.cfg.tenantId, ids, this.marks.cleared]);
     if (still.length !== ids.length) throw new DomainError('case_set_changed', 'The cases in this transmittal have changed since it was drafted; draft it again', 409);
     if (clearedBy.some((x) => x.cleared_by === p.id)) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { rule: 'SOD-3' } }); throw new DomainError('forbidden', 'The approver cleared cases in this batch', 403); }
     const upd = await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1 AND status='drafted' RETURNING id", [id, p.id]);
     if (!(upd as any).rows?.length) throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
-    await this.db.query("UPDATE cases SET stage=6, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=5 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
+    await this.db.query("UPDATE cases SET stage=$3, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=$4 AND id = ANY($2::text[])", [this.cfg.tenantId, ids, this.marks.released, this.marks.cleared]);
+    for (const cid of ids) await this.event(p, cid, 'stage', this.stageName(this.marks.cleared), this.stageName(this.marks.released), 'normal', `Released in transmittal ${id}`);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: t.review_count, fileHash: t.file_hash, note: 'Released in this demo to a file only; no live submission to SNAP-QCS' } });
   }
   async getTransmittal(p: Principal, id: string) {
@@ -415,9 +490,9 @@ export class CaseService {
     const scope = this.policy.analyticsScope(p);
     if (scope === 'none') return this.deny(p, 'analytics.read', undefined, 'no analytics access');
     const post = this.policy.postTransmissionOnly(p);
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage>=4`, [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
     const use = rows.filter((r) => {
-      if (post && r.stage !== 6) return false; // QC results are not shared before transmission to FNS
+      if (post && r.stage !== this.marks.released) return false; // QC results are not shared before transmission to FNS
       if (scope === 'office') return r.office === p.office;
       if (scope === 'self') return r.reviewer_id === p.id;
       if (scope === 'unit') return r.reviewer_supervisor_id === p.id; // reviewers who report to this supervisor
@@ -432,12 +507,16 @@ export class CaseService {
     const byMonth: Record<string, ReturnType<typeof blank>> = {};
     const byElem: Record<string, { n: number; dollars: number; agency: number; client: number }> = {};
     const byCause: Record<string, { n: number; dollars: number; party: 'agency' | 'client' | 'other' }> = {};
+    /** Sample months with no published tolerance: those reviews are counted but cannot be classed as error or not. */
+    const unrated: Record<string, number> = {};
     let errors = 0, dollars = 0, issued = 0, over = 0, under = 0;
     for (const s of use) {
       const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
       const amt = Number(s.error_amount ?? 0);
       // Item 10 stores the actual amount; it counts toward the error rate only when item 8 is 4 (ineligible) or the amount exceeds the tolerance (7 CFR 275.12(f)).
-      const err = (Number(s.item8) === 4 || amt > this.qc.toleranceCents(s.sample_month)) ? amt : 0;
+      const tol = this.qc.toleranceCentsOrNull(s.sample_month);
+      if (tol === null && Number(s.item8) !== 4) { unrated[s.sample_month] = (unrated[s.sample_month] ?? 0) + 1; }
+      const err = (Number(s.item8) === 4 || (tol !== null && amt > tol)) ? amt : 0;
       issued += V.a.allot;
       for (const b of [(byOffice[s.office] ??= blank()), (byMonth[s.sample_month] ??= blank()), (byFiscalYear[fyKey(s.sample_month)] ??= blank())]) { b.n++; b.issued += V.a.allot; }
       if (err > 0) {
@@ -455,6 +534,6 @@ export class CaseService {
       }
     }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'analytics.read', outcome: 'success', detail: { scope, postTransmissionOnly: post, cases: use.length } });
-    return { scope, postTransmissionOnly: post, cases: use.length, errors, errorRate: use.length ? errors / use.length : null, issuedDollars: issued, errorDollars: dollars, dollarErrorRate: issued ? dollars / issued : null, overissuedDollars: over, underissuedDollars: under, byOffice, byMonth, byFiscalYear, byElem, byCause };
+    return { scope, postTransmissionOnly: post, cases: use.length, errors, errorRate: use.length ? errors / use.length : null, issuedDollars: issued, errorDollars: dollars, dollarErrorRate: issued ? dollars / issued : null, overissuedDollars: over, underissuedDollars: under, unratedReviewsByMonth: unrated, byOffice, byMonth, byFiscalYear, byElem, byCause };
   }
 }

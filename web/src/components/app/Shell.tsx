@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useEffect, useState, type ReactNode } from "react";
-import { S, has, hasAny, api, isOpen, isLate } from "@/lib/api";
+import { S, has, hasAny, api, isOpen, isLate, marks } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, Gauge, Gavel, Clock, Home, Bell, GraduationCap, Library, Sun, Moon, LogOut } from "lucide-react";
@@ -14,8 +14,12 @@ export function navGroups(counts: Record<string, number>): { group: string; item
     { group: "Work", items: [
       { to: "/", label: "Home", icon: i(<Home size={16} />), show: true },
       { to: "/notifications", label: "Notifications", icon: i(<Bell size={16} />), show: true, badge: counts.unread },
+      { to: "/board", label: "Live board", icon: i(<LayoutGrid size={16} />), show: canCases() },
       { to: "/cases", label: "Cases", icon: i(<LayoutGrid size={16} />), show: canCases(), badge: counts.open },
       { to: "/review", label: "Second-party review", icon: i(<ClipboardCheck size={16} />), show: has("case:clear"), badge: counts.review },
+      { to: "/alerts", label: "Alerts", icon: i(<Bell size={16} />), show: hasAny("alert:own", "alert:admin") },
+      { to: "/letters", label: "Letters", icon: i(<Send size={16} />), show: hasAny("letter:send", "letter:edit", "letter:approve") },
+      { to: "/calls", label: "Calls", icon: i(<Clock size={16} />), show: has("call:handle") && !!(S.pub as any)?.callCenterEnabled },
       { to: "/transmit", label: "Transmittal", icon: i(<Send size={16} />), show: has("transmit:create") },
       { to: "/disputes", label: "Disputes and arbitration", icon: i(<Gavel size={16} />), show: hasAny("dispute:respond", "dispute:decide") },
     ] },
@@ -27,11 +31,14 @@ export function navGroups(counts: Record<string, number>): { group: string; item
       { to: "/unit", label: "Unit workload", icon: i(<Users size={16} />), show: has("coaching:read:unit") },
       { to: "/insights", label: "Results", icon: i(<BarChart3 size={16} />), show: hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit") },
       { to: "/actions", label: "Corrective actions", icon: i(<ListChecks size={16} />), show: has("ca:read") },
-      { to: "/training", label: "Training", icon: i(<GraduationCap size={16} />), show: has("ca:read") },
+      { to: "/training", label: "Training", icon: i(<GraduationCap size={16} />), show: true },
     ] },
     { group: "Administer", items: [
       { to: "/users", label: "Accounts", icon: i(<UserCog size={16} />), show: has("user:admin") },
       { to: "/audit", label: "Audit log", icon: i(<ScrollText size={16} />), show: has("audit:read") },
+      { to: "/staff", label: "Staff", icon: i(<Users size={16} />), show: hasAny("case:assign", "user:admin", "audit:read") },
+      { to: "/emergency", label: "Emergency access", icon: i(<ScrollText size={16} />), show: hasAny("breakglass:request", "breakglass:approve", "audit:read") },
+      { to: "/ops", label: "Operations", icon: i(<Gauge size={16} />), show: hasAny("ops:read", "ops:manage") },
     ] },
     { group: "Help", items: [
       { to: "/rules", label: "Rules and sources", icon: i(<Library size={16} />), show: true },
@@ -53,7 +60,7 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
       const unread = unreadCount(await loadNotes().catch(() => []));
       const cases: any[] = await api("GET", "/api/cases").catch(() => []);
       const open = cases.filter(isOpen);
-      if (live) setCounts({ unread, open: open.length, review: cases.filter((c) => c.stage === 4).length, late: open.filter(isLate).length });
+      if (live) setCounts({ unread, open: open.length, review: cases.filter((c) => c.stage === marks().clearance).length, late: open.filter(isLate).length });
     })();
     return () => { live = false; };
   }, [route, tick]);
@@ -92,13 +99,13 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
         </div>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        <aside aria-label="Demonstration notice" className="flex flex-wrap items-center justify-between gap-2 border-b bg-warn-soft px-4 py-1.5 text-xs text-warn">
-          <span><b>Demonstration.</b> Synthetic cases. Benefit tables use the FY2027 USDA figures; the error tolerance is still unverified. No live connection to SNAP-QCS or any eligibility system.</span>
+        <aside aria-label="Environment notice" className="flex flex-wrap items-center justify-between gap-2 border-b bg-warn-soft px-4 py-1.5 text-xs text-warn">
+          <span>{S.pub?.environment === "production" ? <><b>Production.</b> Live cases.</> : <><b>{S.pub?.environment === "training" ? "Training environment." : "Test environment."}</b> Synthetic cases only. Nothing here is a real case or is sent to FNS. Benefit tables use the FY2027 USDA figures; the error tolerance is still unverified.</>}</span>
           <span>{S.pub?.brand?.agency}</span>
         </aside>
         <nav aria-label="Main (compact)" className="flex gap-1 overflow-x-auto border-b bg-card px-2 py-1 md:hidden">
           {navGroups(counts).flatMap((g) => g.items).filter((x) => x.show).map((x) => (
-            <button key={x.to} onClick={() => go(x.to)} aria-current={active(x.to) ? "page" : undefined} className={cn("flex items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-xs", active(x.to) ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{x.icon}{x.label}</button>
+            <button key={x.to} onClick={() => go(x.to)} aria-current={active(x.to) ? "page" : undefined} className={cn("flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-3 py-2 text-sm", active(x.to) ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{x.icon}{x.label}</button>
           ))}
         </nav>
         <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8">{children}</main>

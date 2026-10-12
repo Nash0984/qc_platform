@@ -1,0 +1,1710 @@
+{
+ "$comment": "Regression trees for prioritizing SNAP case reviews, built by Eric Giannella (Better Government Lab, Massive Data Institute, McCourt School of Public Policy, Georgetown University) from the public SNAP QC data, FY2017-2023. Transcribed from the PNGs he shared. Screening aid only; not a determination rule.",
+ "provenance": {
+  "author": "Eric Giannella, Georgetown University (Better Government Lab)",
+  "sharedBy": "eric.giannella@georgetown.edu, email of 2026-02-27 to Graham O'Neill with the Drive folder 1yjPiOaC4W3TKfrv7ccrF1enjlGfNAZFb",
+  "scope": "Errors related to earned or unearned income only; public QC data, ineligible cases excluded (as stated on each image).",
+  "outcome": "Mean error amount in dollars per leaf, with n cases.",
+  "convention": "Left branch (yes) = split condition true, as drawn by rpart.plot.",
+  "transcribedBy": "Claude session 2026-10-11 from the images; automatic checks passed on every split (child n sums to parent n; parent mean equals weighted child mean within rounding)",
+  "status": "transcribed_checked_not_reviewed_by_human",
+  "reuseTerms": "Shared with Graham O'Neill by the author; no license text. Written permission for use in a white-label product not yet requested.",
+  "featureDefinitions": "Not stated on the images (earned_by_hh_size, rawben_rel_max, etc.). Ask the author before computing features.",
+  "jurisdictionsAvailable": [
+   "AZ",
+   "ME",
+   "MD",
+   "MO"
+  ],
+  "jurisdictionsMissing": "49 of 53; the zip (Drive id 1ni8XCUXNHpY3xO2EVqj3FBBMuhQpTH0l) is over the connector download limit"
+ },
+ "trees": [
+  {
+   "jurisdiction": "AZ",
+   "name": "Arizona",
+   "n": 4253,
+   "root": {
+    "mean": 16,
+    "n": 4253,
+    "split": {
+     "feature": "earned_by_hh_size",
+     "op": "<",
+     "value": 53
+    },
+    "yes": {
+     "mean": 7.5,
+     "n": 3068,
+     "split": {
+      "feature": "gross_by_hh_size",
+      "op": "<",
+      "value": 55
+     },
+     "yes": {
+      "mean": 0.066,
+      "n": 1537,
+      "split": {
+       "feature": "earned_by_hh_size",
+       "op": "<",
+       "value": 49
+      },
+      "yes": {
+       "mean": 0.031,
+       "n": 1527,
+       "split": {
+        "feature": "unearned_by_hh_size",
+        "op": "<",
+        "value": 39
+       },
+       "yes": {
+        "mean": 0,
+        "n": 1489
+       },
+       "no": {
+        "mean": 1.3,
+        "n": 38,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": ">=",
+         "value": 54
+        },
+        "yes": {
+         "mean": 0,
+         "n": 30
+        },
+        "no": {
+         "mean": 6,
+         "n": 8
+        }
+       }
+      },
+      "no": {
+       "mean": 5.4,
+       "n": 10
+      }
+     },
+     "no": {
+      "mean": 15,
+      "n": 1531,
+      "split": {
+       "feature": "rawben_rel_max",
+       "op": "<",
+       "value": 0.83
+      },
+      "yes": {
+       "mean": 6.8,
+       "n": 1069,
+       "split": {
+        "feature": "deductions_by_hh_size",
+        "op": ">=",
+        "value": 60
+       },
+       "yes": {
+        "mean": 5.5,
+        "n": 1008,
+        "split": {
+         "feature": "shelter_expenses",
+         "op": "<",
+         "value": 784
+        },
+        "yes": {
+         "mean": 3.9,
+         "n": 801,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": "<",
+          "value": 638
+         },
+         "yes": {
+          "mean": 3.7,
+          "n": 794
+         },
+         "no": {
+          "mean": 25,
+          "n": 7
+         }
+        },
+        "no": {
+         "mean": 12,
+         "n": 207,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": ">=",
+          "value": 174
+         },
+         "yes": {
+          "mean": 6.8,
+          "n": 171
+         },
+         "no": {
+          "mean": 35,
+          "n": 36
+         }
+        }
+       },
+       "no": {
+        "mean": 29,
+        "n": 61,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": "<",
+         "value": 56
+        },
+        "yes": {
+         "mean": 19,
+         "n": 54,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": ">=",
+          "value": 41
+         },
+         "yes": {
+          "mean": 9.8,
+          "n": 44
+         },
+         "no": {
+          "mean": 57,
+          "n": 10
+         }
+        },
+        "no": {
+         "mean": 109,
+         "n": 7
+        }
+       }
+      },
+      "no": {
+       "mean": 34,
+       "n": 462,
+       "split": {
+        "feature": "deductions_by_hh_size",
+        "op": ">=",
+        "value": 89
+       },
+       "yes": {
+        "mean": 25,
+        "n": 390,
+        "split": {
+         "feature": "unearned_by_hh_size",
+         "op": "<",
+         "value": 160
+        },
+        "yes": {
+         "mean": 3.4,
+         "n": 135,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": ">=",
+          "value": 0.97
+         },
+         "yes": {
+          "mean": 0.81,
+          "n": 125
+         },
+         "no": {
+          "mean": 36,
+          "n": 10
+         }
+        },
+        "no": {
+         "mean": 36,
+         "n": 255,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": ">=",
+          "value": 451
+         },
+         "yes": {
+          "mean": 7.7,
+          "n": 100
+         },
+         "no": {
+          "mean": 54,
+          "n": 155
+         }
+        }
+       },
+       "no": {
+        "mean": 84,
+        "n": 72,
+        "split": {
+         "feature": "shelter_expenses",
+         "op": "<",
+         "value": 384
+        },
+        "yes": {
+         "mean": 57,
+         "n": 62,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": "<",
+          "value": 1
+         },
+         "yes": {
+          "mean": 15,
+          "n": 42
+         },
+         "no": {
+          "mean": 145,
+          "n": 20
+         }
+        },
+        "no": {
+         "mean": 249,
+         "n": 10
+        }
+       }
+      }
+     }
+    },
+    "no": {
+     "mean": 39,
+     "n": 1185,
+     "split": {
+      "feature": "shelter_to_gross_income_ratio",
+      "op": "<",
+      "value": 2
+     },
+     "yes": {
+      "mean": 35,
+      "n": 1134,
+      "split": {
+       "feature": "shelter_expenses",
+       "op": "<",
+       "value": 1336
+      },
+      "yes": {
+       "mean": 29,
+       "n": 959,
+       "split": {
+        "feature": "deductions_by_hh_size",
+        "op": ">=",
+        "value": 135
+       },
+       "yes": {
+        "mean": 23,
+        "n": 816,
+        "split": {
+         "feature": "gross_by_hh_size",
+         "op": "<",
+         "value": 194
+        },
+        "yes": {
+         "mean": 0,
+         "n": 76
+        },
+        "no": {
+         "mean": 25,
+         "n": 740,
+         "split": {
+          "feature": "earned_by_hh_size",
+          "op": ">=",
+          "value": 243
+         },
+         "yes": {
+          "mean": 22,
+          "n": 653
+         },
+         "no": {
+          "mean": 49,
+          "n": 87
+         }
+        }
+       },
+       "no": {
+        "mean": 60,
+        "n": 143,
+        "split": {
+         "feature": "utilities",
+         "op": "<",
+         "value": 391
+        },
+        "yes": {
+         "mean": 51,
+         "n": 129,
+         "split": {
+          "feature": "gross_by_hh_size",
+          "op": ">=",
+          "value": 217
+         },
+         "yes": {
+          "mean": 32,
+          "n": 80
+         },
+         "no": {
+          "mean": 80,
+          "n": 49
+         }
+        },
+        "no": {
+         "mean": 149,
+         "n": 14
+        }
+       }
+      },
+      "no": {
+       "mean": 68,
+       "n": 175,
+       "split": {
+        "feature": "rawben_rel_max",
+        "op": "<",
+        "value": 0.96
+       },
+       "yes": {
+        "mean": 58,
+        "n": 159,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": ">=",
+         "value": 202
+        },
+        "yes": {
+         "mean": 45,
+         "n": 132,
+         "split": {
+          "feature": "utilities",
+          "op": "<",
+          "value": 420
+         },
+         "yes": {
+          "mean": 28,
+          "n": 96
+         },
+         "no": {
+          "mean": 91,
+          "n": 36
+         }
+        },
+        "no": {
+         "mean": 124,
+         "n": 27,
+         "split": {
+          "feature": "earned_by_hh_size",
+          "op": "<",
+          "value": 311
+         },
+         "yes": {
+          "mean": 35,
+          "n": 11
+         },
+         "no": {
+          "mean": 185,
+          "n": 16
+         }
+        }
+       },
+       "no": {
+        "mean": 165,
+        "n": 16
+       }
+      }
+     },
+     "no": {
+      "mean": 132,
+      "n": 51,
+      "split": {
+       "feature": "deductions_by_hh_size",
+       "op": ">=",
+       "value": 170
+      },
+      "yes": {
+       "mean": 63,
+       "n": 43,
+       "split": {
+        "feature": "earned_by_hh_size",
+        "op": "<",
+        "value": 195
+       },
+       "yes": {
+        "mean": 0,
+        "n": 28
+       },
+       "no": {
+        "mean": 181,
+        "n": 15
+       }
+      },
+      "no": {
+       "mean": 502,
+       "n": 8
+      }
+     }
+    }
+   },
+   "checks": {
+    "childCountsSumToParent": true,
+    "parentMeanEqualsWeightedChildMean": true
+   },
+   "sourceFile": {
+    "driveId": "1tFBmHOhVwoBjaB813vORKp47b0kH-Qqp",
+    "title": "Arizona_reg_2017_2023_any_timeper.png",
+    "sha256": "564674a8ea4578746b4e06b075479a3b55e1fd47532fc427f8309775e67b5529"
+   }
+  },
+  {
+   "jurisdiction": "ME",
+   "name": "Maine",
+   "n": 3933,
+   "root": {
+    "mean": 16,
+    "n": 3933,
+    "split": {
+     "feature": "earned_by_hh_size",
+     "op": "<",
+     "value": 2.6
+    },
+    "yes": {
+     "mean": 6,
+     "n": 2952,
+     "split": {
+      "feature": "deductions_by_hh_size",
+      "op": ">=",
+      "value": 131
+     },
+     "yes": {
+      "mean": 4.2,
+      "n": 2701,
+      "split": {
+       "feature": "cert_HH_size_FS_n",
+       "op": "<",
+       "value": 2
+      },
+      "yes": {
+       "mean": 3.1,
+       "n": 2255,
+       "split": {
+        "feature": "rawben_rel_max",
+        "op": "<",
+        "value": 0.24
+       },
+       "yes": {
+        "mean": 0.31,
+        "n": 458,
+        "split": {
+         "feature": "if_composition",
+         "op": "in",
+         "value": [
+          "all working age",
+          "no working age"
+         ]
+        },
+        "yes": {
+         "mean": 0.24,
+         "n": 445,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": "<",
+          "value": 0.19
+         },
+         "yes": {
+          "mean": 0.11,
+          "n": 414
+         },
+         "no": {
+          "mean": 2,
+          "n": 31
+         }
+        },
+        "no": {
+         "mean": 2.9,
+         "n": 13
+        }
+       },
+       "no": {
+        "mean": 3.8,
+        "n": 1797,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": ">=",
+         "value": 586
+        },
+        "yes": {
+         "mean": 2.4,
+         "n": 1259,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 1527
+         },
+         "yes": {
+          "mean": 1.9,
+          "n": 1172
+         },
+         "no": {
+          "mean": 8.9,
+          "n": 87
+         }
+        },
+        "no": {
+         "mean": 7.1,
+         "n": 538,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 791
+         },
+         "yes": {
+          "mean": 4.4,
+          "n": 522
+         },
+         "no": {
+          "mean": 95,
+          "n": 16
+         }
+        }
+       }
+      },
+      "no": {
+       "mean": 10,
+       "n": 446,
+       "split": {
+        "feature": "unearned_by_hh_size",
+        "op": "<",
+        "value": 265
+       },
+       "yes": {
+        "mean": 1.2,
+        "n": 139,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": ">=",
+         "value": 145
+        },
+        "yes": {
+         "mean": 0.21,
+         "n": 132,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": ">=",
+          "value": 0.99
+         },
+         "yes": {
+          "mean": 0,
+          "n": 110
+         },
+         "no": {
+          "mean": 1.3,
+          "n": 22
+         }
+        },
+        "no": {
+         "mean": 20,
+         "n": 7
+        }
+       },
+       "no": {
+        "mean": 14,
+        "n": 307,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": ">=",
+         "value": 284
+        },
+        "yes": {
+         "mean": 7.4,
+         "n": 185,
+         "split": {
+          "feature": "unearned_by_hh_size",
+          "op": "<",
+          "value": 820
+         },
+         "yes": {
+          "mean": 5,
+          "n": 142
+         },
+         "no": {
+          "mean": 15,
+          "n": 43
+         }
+        },
+        "no": {
+         "mean": 24,
+         "n": 122,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": "<",
+          "value": 0.94
+         },
+         "yes": {
+          "mean": 16,
+          "n": 115
+         },
+         "no": {
+          "mean": 159,
+          "n": 7
+         }
+        }
+       }
+      }
+     },
+     "no": {
+      "mean": 24,
+      "n": 251,
+      "split": {
+       "feature": "shelter_to_gross_income_ratio",
+       "op": "<",
+       "value": 1
+      },
+      "yes": {
+       "mean": 17,
+       "n": 234,
+       "split": {
+        "feature": "deductions_by_hh_size",
+        "op": ">=",
+        "value": 40
+       },
+       "yes": {
+        "mean": 13,
+        "n": 225,
+        "split": {
+         "feature": "shelter_expenses",
+         "op": "<",
+         "value": 481
+        },
+        "yes": {
+         "mean": 5.2,
+         "n": 150,
+         "split": {
+          "feature": "unearned_by_hh_size",
+          "op": "<",
+          "value": 56
+         },
+         "yes": {
+          "mean": 0,
+          "n": 76
+         },
+         "no": {
+          "mean": 11,
+          "n": 74
+         }
+        },
+        "no": {
+         "mean": 29,
+         "n": 75,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": "<",
+          "value": 0.49
+         },
+         "yes": {
+          "mean": 7.2,
+          "n": 62
+         },
+         "no": {
+          "mean": 134,
+          "n": 13
+         }
+        }
+       },
+       "no": {
+        "mean": 105,
+        "n": 9
+       }
+      },
+      "no": {
+       "mean": 130,
+       "n": 17
+      }
+     }
+    },
+    "no": {
+     "mean": 48,
+     "n": 981,
+     "split": {
+      "feature": "deductions_by_hh_size",
+      "op": ">=",
+      "value": 158
+     },
+     "yes": {
+      "mean": 39,
+      "n": 836,
+      "split": {
+       "feature": "shelter_expenses",
+       "op": "<",
+       "value": 2179
+      },
+      "yes": {
+       "mean": 37,
+       "n": 809,
+       "split": {
+        "feature": "gross_by_hh_size",
+        "op": ">=",
+        "value": 962
+       },
+       "yes": {
+        "mean": 16,
+        "n": 205,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": "<",
+         "value": 867
+        },
+        "yes": {
+         "mean": 9,
+         "n": 147,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": "<",
+          "value": 0.1
+         },
+         "yes": {
+          "mean": 2.2,
+          "n": 99
+         },
+         "no": {
+          "mean": 23,
+          "n": 48
+         }
+        },
+        "no": {
+         "mean": 34,
+         "n": 58,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": ">=",
+          "value": 877
+         },
+         "yes": {
+          "mean": 28,
+          "n": 51
+         },
+         "no": {
+          "mean": 81,
+          "n": 7
+         }
+        }
+       },
+       "no": {
+        "mean": 43,
+        "n": 604,
+        "split": {
+         "feature": "cert_HH_size_FS_n",
+         "op": "<",
+         "value": 5
+        },
+        "yes": {
+         "mean": 39,
+         "n": 520,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": ">=",
+          "value": 576
+         },
+         "yes": {
+          "mean": 14,
+          "n": 68
+         },
+         "no": {
+          "mean": 43,
+          "n": 452
+         }
+        },
+        "no": {
+         "mean": 72,
+         "n": 84,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": "<",
+          "value": 227
+         },
+         "yes": {
+          "mean": 45,
+          "n": 60
+         },
+         "no": {
+          "mean": 139,
+          "n": 24
+         }
+        }
+       }
+      },
+      "no": {
+       "mean": 113,
+       "n": 27,
+       "split": {
+        "feature": "rawben_rel_max",
+        "op": "<",
+        "value": 0.7
+       },
+       "yes": {
+        "mean": 28,
+        "n": 18
+       },
+       "no": {
+        "mean": 283,
+        "n": 9
+       }
+      }
+     },
+     "no": {
+      "mean": 99,
+      "n": 145,
+      "split": {
+       "feature": "rawben_rel_max",
+       "op": "<",
+       "value": 0.57
+      },
+      "yes": {
+       "mean": 52,
+       "n": 75,
+       "split": {
+        "feature": "rawben_rel_max",
+        "op": "<",
+        "value": 0.38
+       },
+       "yes": {
+        "mean": 22,
+        "n": 38,
+        "split": {
+         "feature": "utilities",
+         "op": "<",
+         "value": 696
+        },
+        "yes": {
+         "mean": 15,
+         "n": 26,
+         "split": {
+          "feature": "cert_HH_size_FS_n",
+          "op": "<",
+          "value": 4
+         },
+         "yes": {
+          "mean": 6.7,
+          "n": 11
+         },
+         "no": {
+          "mean": 21,
+          "n": 15
+         }
+        },
+        "no": {
+         "mean": 38,
+         "n": 12
+        }
+       },
+       "no": {
+        "mean": 82,
+        "n": 37,
+        "split": {
+         "feature": "gross_by_hh_size",
+         "op": "<",
+         "value": 456
+        },
+        "yes": {
+         "mean": 49,
+         "n": 24,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": ">=",
+          "value": 0.51
+         },
+         "yes": {
+          "mean": 5.7,
+          "n": 11
+         },
+         "no": {
+          "mean": 85,
+          "n": 13
+         }
+        },
+        "no": {
+         "mean": 143,
+         "n": 13
+        }
+       }
+      },
+      "no": {
+       "mean": 149,
+       "n": 70,
+       "split": {
+        "feature": "gross_by_hh_size",
+        "op": "<",
+        "value": 118
+       },
+       "yes": {
+        "mean": 36,
+        "n": 15
+       },
+       "no": {
+        "mean": 180,
+        "n": 55,
+        "split": {
+         "feature": "rawben_rel_max",
+         "op": "<",
+         "value": 0.9
+        },
+        "yes": {
+         "mean": 151,
+         "n": 43,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 255
+         },
+         "yes": {
+          "mean": 60,
+          "n": 13
+         },
+         "no": {
+          "mean": 191,
+          "n": 30
+         }
+        },
+        "no": {
+         "mean": 283,
+         "n": 12
+        }
+       }
+      }
+     }
+    }
+   },
+   "checks": {
+    "childCountsSumToParent": true,
+    "parentMeanEqualsWeightedChildMean": true
+   },
+   "sourceFile": {
+    "driveId": "1FhYV3_dSzX3VYHJTBT828XsZs5reaSJ7",
+    "title": "Maine_reg_2017_2023_any_timeper.png",
+    "sha256": "5d9fbeee4aa5cf95f6d77f689e93f91e2feb1177246f62e4ebd40b4a2519e2e3"
+   }
+  },
+  {
+   "jurisdiction": "MD",
+   "name": "Maryland",
+   "n": 2683,
+   "root": {
+    "mean": 15,
+    "n": 2683,
+    "split": {
+     "feature": "earned_by_hh_size",
+     "op": "<",
+     "value": 0.42
+    },
+    "yes": {
+     "mean": 6.4,
+     "n": 2035,
+     "split": {
+      "feature": "shelter_expenses",
+      "op": "<",
+      "value": 1618
+     },
+     "yes": {
+      "mean": 4.9,
+      "n": 1977,
+      "split": {
+       "feature": "unearned_by_hh_size",
+       "op": "<",
+       "value": 82
+      },
+      "yes": {
+       "mean": 0,
+       "n": 747
+      },
+      "no": {
+       "mean": 7.9,
+       "n": 1230,
+       "split": {
+        "feature": "unearned_by_hh_size",
+        "op": ">=",
+        "value": 179
+       },
+       "yes": {
+        "mean": 6,
+        "n": 1175,
+        "split": {
+         "feature": "unearned_by_hh_size",
+         "op": ">=",
+         "value": 719
+        },
+        "yes": {
+         "mean": 2.2,
+         "n": 765,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 1432
+         },
+         "yes": {
+          "mean": 1.9,
+          "n": 756
+         },
+         "no": {
+          "mean": 27,
+          "n": 9
+         }
+        },
+        "no": {
+         "mean": 13,
+         "n": 410,
+         "split": {
+          "feature": "utilities",
+          "op": "<",
+          "value": 418
+         },
+         "yes": {
+          "mean": 7.2,
+          "n": 309
+         },
+         "no": {
+          "mean": 32,
+          "n": 101
+         }
+        }
+       },
+       "no": {
+        "mean": 47,
+        "n": 55,
+        "split": {
+         "feature": "cert_HH_size_FS_n",
+         "op": ">=",
+         "value": 3
+        },
+        "yes": {
+         "mean": 16,
+         "n": 30,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": ">=",
+          "value": 54
+         },
+         "yes": {
+          "mean": 6.1,
+          "n": 23
+         },
+         "no": {
+          "mean": 50,
+          "n": 7
+         }
+        },
+        "no": {
+         "mean": 84,
+         "n": 25,
+         "split": {
+          "feature": "unearned_by_hh_size",
+          "op": "<",
+          "value": 143
+         },
+         "yes": {
+          "mean": 41,
+          "n": 13
+         },
+         "no": {
+          "mean": 131,
+          "n": 12
+         }
+        }
+       }
+      }
+     },
+     "no": {
+      "mean": 56,
+      "n": 58,
+      "split": {
+       "feature": "deductions_by_hh_size",
+       "op": ">=",
+       "value": 217
+      },
+      "yes": {
+       "mean": 29,
+       "n": 44,
+       "split": {
+        "feature": "unearned_by_hh_size",
+        "op": "<",
+        "value": 511
+       },
+       "yes": {
+        "mean": 0,
+        "n": 20
+       },
+       "no": {
+        "mean": 54,
+        "n": 24,
+        "split": {
+         "feature": "unearned_by_hh_size",
+         "op": ">=",
+         "value": 809
+        },
+        "yes": {
+         "mean": 17,
+         "n": 17
+        },
+        "no": {
+         "mean": 141,
+         "n": 7
+        }
+       }
+      },
+      "no": {
+       "mean": 139,
+       "n": 14
+      }
+     }
+    },
+    "no": {
+     "mean": 40,
+     "n": 648,
+     "split": {
+      "feature": "deductions_by_hh_size",
+      "op": ">=",
+      "value": 62
+     },
+     "yes": {
+      "mean": 33,
+      "n": 640,
+      "split": {
+       "feature": "deductions_by_hh_size",
+       "op": ">=",
+       "value": 139
+      },
+      "yes": {
+       "mean": 25,
+       "n": 570,
+       "split": {
+        "feature": "rawben_rel_max",
+        "op": "<",
+        "value": 0.13
+       },
+       "yes": {
+        "mean": 7.2,
+        "n": 114,
+        "split": {
+         "feature": "cert_HH_size_FS_n",
+         "op": "<",
+         "value": 3
+        },
+        "yes": {
+         "mean": 0.85,
+         "n": 100,
+         "split": {
+          "feature": "utilities",
+          "op": ">=",
+          "value": 20
+         },
+         "yes": {
+          "mean": 0.062,
+          "n": 65
+         },
+         "no": {
+          "mean": 2.3,
+          "n": 35
+         }
+        },
+        "no": {
+         "mean": 52,
+         "n": 14
+        }
+       },
+       "no": {
+        "mean": 30,
+        "n": 456,
+        "split": {
+         "feature": "earned_by_hh_size",
+         "op": "<",
+         "value": 1302
+        },
+        "yes": {
+         "mean": 28,
+         "n": 444,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 1315
+         },
+         "yes": {
+          "mean": 22,
+          "n": 317
+         },
+         "no": {
+          "mean": 43,
+          "n": 127
+         }
+        },
+        "no": {
+         "mean": 89,
+         "n": 12
+        }
+       }
+      },
+      "no": {
+       "mean": 97,
+       "n": 70,
+       "split": {
+        "feature": "rawben_rel_max",
+        "op": "<",
+        "value": 0.99
+       },
+       "yes": {
+        "mean": 67,
+        "n": 58,
+        "split": {
+         "feature": "shelter_expenses",
+         "op": "<",
+         "value": 665
+        },
+        "yes": {
+         "mean": 50,
+         "n": 42,
+         "split": {
+          "feature": "cert_HH_size_FS_n",
+          "op": ">=",
+          "value": 5
+         },
+         "yes": {
+          "mean": 19,
+          "n": 17
+         },
+         "no": {
+          "mean": 71,
+          "n": 25
+         }
+        },
+        "no": {
+         "mean": 111,
+         "n": 16
+        }
+       },
+       "no": {
+        "mean": 241,
+        "n": 12
+       }
+      }
+     },
+     "no": {
+      "mean": 625,
+      "n": 8
+     }
+    }
+   },
+   "checks": {
+    "childCountsSumToParent": true,
+    "parentMeanEqualsWeightedChildMean": true
+   },
+   "sourceFile": {
+    "driveId": "11wR1pIa1uUlw0HNd7ZPWZEbXtkQhaw1J",
+    "title": "Maryland_reg_2017_2023_any_timeper.png",
+    "sha256": "d66e616c34aaf0faf21efcd97aefe7cd146e2321294039b133491ff206859b60"
+   }
+  },
+  {
+   "jurisdiction": "MO",
+   "name": "Missouri",
+   "n": 3712,
+   "root": {
+    "mean": 12,
+    "n": 3712,
+    "split": {
+     "feature": "earned_by_hh_size",
+     "op": "<",
+     "value": 56
+    },
+    "yes": {
+     "mean": 5.2,
+     "n": 2800,
+     "split": {
+      "feature": "deductions_by_hh_size",
+      "op": ">=",
+      "value": 40
+     },
+     "yes": {
+      "mean": 4.8,
+      "n": 2785,
+      "split": {
+       "feature": "unearned_by_hh_size",
+       "op": "<",
+       "value": 43
+      },
+      "yes": {
+       "mean": 0.027,
+       "n": 1006,
+       "split": {
+        "feature": "gross_by_hh_size",
+        "op": "<",
+        "value": 55
+       },
+       "yes": {
+        "mean": 0,
+        "n": 999
+       },
+       "no": {
+        "mean": 3.9,
+        "n": 7
+       }
+      },
+      "no": {
+       "mean": 7.5,
+       "n": 1779,
+       "split": {
+        "feature": "deductions_by_hh_size",
+        "op": ">=",
+        "value": 97
+       },
+       "yes": {
+        "mean": 5.2,
+        "n": 1628,
+        "split": {
+         "feature": "unearned_by_hh_size",
+         "op": ">=",
+         "value": 695
+        },
+        "yes": {
+         "mean": 1.7,
+         "n": 1098,
+         "split": {
+          "feature": "med_expenses",
+          "op": "<",
+          "value": 505
+         },
+         "yes": {
+          "mean": 1.6,
+          "n": 1086
+         },
+         "no": {
+          "mean": 12,
+          "n": 12
+         }
+        },
+        "no": {
+         "mean": 12,
+         "n": 530,
+         "split": {
+          "feature": "unearned_by_hh_size",
+          "op": "<",
+          "value": 235
+         },
+         "yes": {
+          "mean": 3.9,
+          "n": 202
+         },
+         "no": {
+          "mean": 18,
+          "n": 328
+         }
+        }
+       },
+       "no": {
+        "mean": 32,
+        "n": 151,
+        "split": {
+         "feature": "rawben_rel_max",
+         "op": "<",
+         "value": 1
+        },
+        "yes": {
+         "mean": 22,
+         "n": 128,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": "<",
+          "value": 92
+         },
+         "yes": {
+          "mean": 17,
+          "n": 118
+         },
+         "no": {
+          "mean": 82,
+          "n": 10
+         }
+        },
+        "no": {
+         "mean": 89,
+         "n": 23,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 56
+         },
+         "yes": {
+          "mean": 46,
+          "n": 16
+         },
+         "no": {
+          "mean": 187,
+          "n": 7
+         }
+        }
+       }
+      }
+     },
+     "no": {
+      "mean": 89,
+      "n": 15
+     }
+    },
+    "no": {
+     "mean": 31,
+     "n": 912,
+     "split": {
+      "feature": "deductions_by_hh_size",
+      "op": ">=",
+      "value": 116
+     },
+     "yes": {
+      "mean": 26,
+      "n": 831,
+      "split": {
+       "feature": "deductions_by_hh_size",
+       "op": ">=",
+       "value": 521
+      },
+      "yes": {
+       "mean": 9.8,
+       "n": 141,
+       "split": {
+        "feature": "gross_by_hh_size",
+        "op": "<",
+        "value": 612
+       },
+       "yes": {
+        "mean": 1.4,
+        "n": 56,
+        "split": {
+         "feature": "earned_by_hh_size",
+         "op": "<",
+         "value": 556
+        },
+        "yes": {
+         "mean": 0.19,
+         "n": 47,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": ">=",
+          "value": 0.98
+         },
+         "yes": {
+          "mean": 0,
+          "n": 40
+         },
+         "no": {
+          "mean": 1.3,
+          "n": 7
+         }
+        },
+        "no": {
+         "mean": 7.7,
+         "n": 9
+        }
+       },
+       "no": {
+        "mean": 15,
+        "n": 85,
+        "split": {
+         "feature": "rawben_rel_max",
+         "op": "<",
+         "value": 0.62
+        },
+        "yes": {
+         "mean": 8.4,
+         "n": 28,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 650
+         },
+         "yes": {
+          "mean": 1.3,
+          "n": 7
+         },
+         "no": {
+          "mean": 11,
+          "n": 21
+         }
+        },
+        "no": {
+         "mean": 19,
+         "n": 57,
+         "split": {
+          "feature": "rawben_rel_max",
+          "op": ">=",
+          "value": 1
+         },
+         "yes": {
+          "mean": 8,
+          "n": 25
+         },
+         "no": {
+          "mean": 27,
+          "n": 32
+         }
+        }
+       }
+      },
+      "no": {
+       "mean": 30,
+       "n": 690,
+       "split": {
+        "feature": "shelter_expenses",
+        "op": "<",
+        "value": 1093
+       },
+       "yes": {
+        "mean": 26,
+        "n": 558,
+        "split": {
+         "feature": "gross_by_hh_size",
+         "op": "<",
+         "value": 197
+        },
+        "yes": {
+         "mean": 8,
+         "n": 82,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": ">=",
+          "value": 176
+         },
+         "yes": {
+          "mean": 0.66,
+          "n": 56
+         },
+         "no": {
+          "mean": 24,
+          "n": 26
+         }
+        },
+        "no": {
+         "mean": 29,
+         "n": 476,
+         "split": {
+          "feature": "shelter_to_gross_income_ratio",
+          "op": "<",
+          "value": 1
+         },
+         "yes": {
+          "mean": 26,
+          "n": 439
+         },
+         "no": {
+          "mean": 61,
+          "n": 37
+         }
+        }
+       },
+       "no": {
+        "mean": 47,
+        "n": 132,
+        "split": {
+         "feature": "cat_elig",
+         "op": "<",
+         "value": 1
+        },
+        "yes": {
+         "mean": 36,
+         "n": 104,
+         "split": {
+          "feature": "deductions_by_hh_size",
+          "op": ">=",
+          "value": 152
+         },
+         "yes": {
+          "mean": 32,
+          "n": 97
+         },
+         "no": {
+          "mean": 102,
+          "n": 7
+         }
+        },
+        "no": {
+         "mean": 85,
+         "n": 28,
+         "split": {
+          "feature": "utilities",
+          "op": ">=",
+          "value": 376
+         },
+         "yes": {
+          "mean": 55,
+          "n": 21
+         },
+         "no": {
+          "mean": 173,
+          "n": 7
+         }
+        }
+       }
+      }
+     },
+     "no": {
+      "mean": 82,
+      "n": 81,
+      "split": {
+       "feature": "rawben_rel_max",
+       "op": "<",
+       "value": 0.85
+      },
+      "yes": {
+       "mean": 53,
+       "n": 63,
+       "split": {
+        "feature": "gross_by_hh_size",
+        "op": ">=",
+        "value": 328
+       },
+       "yes": {
+        "mean": 36,
+        "n": 37,
+        "split": {
+         "feature": "utilities",
+         "op": "<",
+         "value": 387
+        },
+        "yes": {
+         "mean": 16,
+         "n": 22,
+         "split": {
+          "feature": "shelter_expenses",
+          "op": "<",
+          "value": 826
+         },
+         "yes": {
+          "mean": 9.9,
+          "n": 14
+         },
+         "no": {
+          "mean": 28,
+          "n": 8
+         }
+        },
+        "no": {
+         "mean": 64,
+         "n": 15
+        }
+       },
+       "no": {
+        "mean": 78,
+        "n": 26,
+        "split": {
+         "feature": "deductions_by_hh_size",
+         "op": "<",
+         "value": 82
+        },
+        "yes": {
+         "mean": 34,
+         "n": 11
+        },
+        "no": {
+         "mean": 109,
+         "n": 15
+        }
+       }
+      },
+      "no": {
+       "mean": 183,
+       "n": 18
+      }
+     }
+    }
+   },
+   "checks": {
+    "childCountsSumToParent": true,
+    "parentMeanEqualsWeightedChildMean": true
+   },
+   "sourceFile": {
+    "driveId": "1ndzZevCF6C9w6-cwwBJuEOARcMbm6sFv",
+    "title": "Missouri_reg_2017_2023_any_timeper.png",
+    "sha256": "15f129e0d68c678a55519be158eefcf932ae348aba867c5ff28c00dacbcafa69"
+   }
+  }
+ ]
+}
