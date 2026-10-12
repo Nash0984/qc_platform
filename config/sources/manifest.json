@@ -369,6 +369,17 @@
       "file": "comar-07-03-17.txt",
       "sha256": "sha256:9ca1480ca67fbc4663aab47aef5aed0dbc8fa797b2e853afb319a224ae3eff0d",
       "note": "Text as published by Cornell LII (law.cornell.edu/regulations/maryland/title-07/subtitle-03/chapter-07.03.17), extracted from HTML; per-section source line inside the file. Sections .12 and .23 were compared with the official Maryland Library of Regulations (regs.maryland.gov) on 2026-10-12 and match. Other sections have not been compared with the official site."
+    },
+    {
+      "id": "pa-55-501",
+      "title": "55 Pa. Code Chapter 501, Food Stamp Discretionary Provisions (sections 501.1 to 501.13)",
+      "documentType": "regulation",
+      "citation": "55 Pa. Code ch. 501",
+      "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
+      "retrievedAt": "2026-10-12",
+      "file": "pa-55-501.txt",
+      "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
+      "note": "Text extracted from the official Pennsylvania Code and Bulletin page for the chapter (HTML; markup removed). Every other chapter of Subpart L (505 to 599) is marked Reserved on the same site; Pennsylvania administers SNAP under 7 CFR Chapter II and its operations manual."
     }
   ]
 }
