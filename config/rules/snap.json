@@ -6235,7 +6235,7 @@
       },
       "inputs": [
         "fact:rental_mgmt_hours_per_week",
-        "fact:snap.income.rental_active_mgmt_hours"
+        "snap.income.rental_active_mgmt_hours"
       ],
       "effective": {
         "from": "2016-12-22"
