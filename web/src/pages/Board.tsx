@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AreaField, PickField } from "@/components/app/form";
 import { Chip, PageHead, Loading, ErrorBox, Empty } from "@/components/app/bits";
 
-type BCase = { id: string; caseNumber?: string; reviewNo?: string; stage: number; hoursInStage?: number; daysLeft?: number; due?: string; reviewer?: string; version?: number };
+type BCase = { id: string; caseNumber?: string; reviewNo?: string; stage: number; hoursInStage?: number; daysLeft?: number; due?: string; reviewerId?: string | null; stageName?: string; version: number };
 
 /** Live board: every open case in its stage. Refreshes when the server reports a change. */
 export default function Board({ go }: { go: (to: string) => void }) {
