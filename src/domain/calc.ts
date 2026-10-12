@@ -18,7 +18,13 @@ export interface CalcResult { L: Record<number, number>; elig: boolean; reason: 
   /** Present only when the case carried non-financial facts. Absent means those tests were not evaluated. */
   eligibility?: EligibilityResult; }
 /** item8 is the FNS-380-1 Item 8 code (1-4) and is recorded even when the difference is at or below the error threshold (Handbook 310 s.621.3, s.1231). `over` says whether it counts toward the error rate. */
-export interface Variance { a: CalcResult; b: CalcResult; amt: number; code: 1 | 2 | 3 | 4; over: boolean | null; toleranceKnown: boolean; item8: 1 | 2 | 3 | 4; diff: number; trace: TraceEntry[]; }
+export interface Variance { a: CalcResult; b: CalcResult; amt: number; code: 1 | 2 | 3 | 4; over: boolean | null; toleranceKnown: boolean; item8: 1 | 2 | 3 | 4; diff: number; trace: TraceEntry[];
+  /** FNS-380-1 Item 71 (allotment test): 1-5, or null when it cannot be determined from what was supplied (see `comparisonII`). Never guessed. */
+  item71: 1 | 2 | 3 | 4 | 5 | null;
+  /** Comparison II (Handbook 310 s.622): `required` means Comparison I exceeds the threshold and no Comparison II inputs were given, so `amt` is the Comparison I figure and may still fall. */
+  comparisonII: 'not_applicable' | 'not_needed' | 'done' | 'required' | 'ineligible_unresolved' | 'threshold_unpublished';
+  /** The Comparison II computation, when inputs were given. */
+  c?: CalcResult; }
 
 const LINES = [1, 9, 10, 11, 12, 13, 14, 15, 17, 19, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34] as const;
 const opts = (c: RuleContext) => ({ minTier: c.minTier, enforceTier: c.enforceTier });
@@ -47,14 +53,24 @@ const TOLERANCE_ID = 'snap.param.tolerance';
 /**
  * `over` is null when the tolerance threshold for this sample month has not been published and the item 8 code is not 4.
  * Ineligible (code 4) always counts, so it does not need the threshold. Nothing here guesses a threshold.
+ * `cmp2` is the reviewer's Comparison II input (verified budget-month circumstances, excluding variances as appropriate, Handbook 310 s.622.1).
+ * Which comparison's figures are used, and Item 71, come from the qc.* rules, not from this file.
  */
-export function variance(ew: Inputs, sq: Inputs, ctx: RuleContext): Variance {
-  const a = calc(ew, ctx), b = calc(sq, ctx);
-  let toleranceKnown = true;
+export function variance(ew: Inputs, sq: Inputs, ctx: RuleContext, cmp2?: Inputs): Variance {
+  const a = calc(ew, ctx), b = calc(sq, ctx), c = cmp2 ? calc(cmp2, ctx) : undefined;
+  let toleranceKnown = true; let tol = 0; let tolTrace: TraceEntry[] = [];
   try { ctx.rules.resolve(TOLERANCE_ID, ctx.scope); } catch (e) { if (e instanceof RuleError && e.code === 'no_rule') toleranceKnown = false; else throw e; }
-  const facts = { a_elig: a.elig, b_elig: b.elig, a_allot: a.allot, b_allot: b.allot };
+  if (toleranceKnown) { const t = evaluate(ctx.rules, {}, ctx.scope, [TOLERANCE_ID], opts(ctx)); tol = t.values[TOLERANCE_ID] as number; tolTrace = t.trace; }
+  const sel = evaluate(ctx.rules, { a_allot: a.allot, b_allot: b.allot, b_elig: b.elig, c_allot: c ? c.allot : 0, c_elig: c ? c.elig : false, c_given: !!c, tol, tol_known: toleranceKnown },
+    ctx.scope, ['qc.item71', 'qc.cmp2_required', 'qc.chosen_elig', 'qc.chosen_allot'], opts(ctx));
+  const raw = sel.values['qc.item71'] as number;
+  const item71 = raw === 0 ? null : raw as 1 | 2 | 3 | 4 | 5;
+  const comparisonII: Variance['comparisonII'] = raw === 5 ? 'not_applicable' : raw === 1 ? 'not_needed' : raw >= 2 ? 'done'
+    : !toleranceKnown ? 'threshold_unpublished' : c && !c.elig ? 'ineligible_unresolved' : 'required';
+  const facts = { a_elig: a.elig, b_elig: sel.values['qc.chosen_elig'] as boolean, a_allot: a.allot, b_allot: sel.values['qc.chosen_allot'] as number };
   const ev = evaluate(ctx.rules, facts, ctx.scope, toleranceKnown ? ['qc.item8', 'qc.amount', 'qc.counts', 'qc.diff'] : ['qc.item8', 'qc.amount', 'qc.diff'], opts(ctx));
   const code = ev.values['qc.item8'] as 1 | 2 | 3 | 4;
   const over = toleranceKnown ? ev.values['qc.counts'] as boolean : code === 4 ? true : null;
-  return { a, b, amt: ev.values['qc.amount'] as number, code, over, toleranceKnown, item8: code, diff: ev.values['qc.diff'] as number, trace: ev.trace };
+  const seen = new Set<string>(); const trace = [...tolTrace, ...sel.trace, ...ev.trace].filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+  return { a, b, amt: ev.values['qc.amount'] as number, code, over, toleranceKnown, item8: code, diff: ev.values['qc.diff'] as number, trace, item71, comparisonII, ...(c ? { c } : {}) };
 }
