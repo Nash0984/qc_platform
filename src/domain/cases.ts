@@ -99,7 +99,7 @@ export class CaseService {
     const today = new Date().toISOString().slice(0, 10);
     const out = rows.filter((r) => this.policy.canReadCase(p, this.ref(r)).allow).map((r) => ({
       id: r.id, reviewNo: r.review_no, office: r.office, stage: r.stage, stageName: this.stageName(r.stage), enteredStageAt: r.stage_entered_at,
-      hoursInStage: Math.round((Date.now() - new Date(r.stage_entered_at).getTime()) / 36e5), due: ymd(r.due_date), daysLeft: diffDays(ymd(r.due_date), today), reviewerId: r.reviewer_id,
+      hoursInStage: Math.round((Date.now() - new Date(r.stage_entered_at).getTime()) / 36e5), due: ymd(r.due_date), daysLeft: diffDays(ymd(r.due_date), today), reviewerId: r.reviewer_id, version: r.version,
     }));
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.board', outcome: 'success', detail: { count: out.length } });
     return { stages: this.cfg.workflow.stages, cases: out };
