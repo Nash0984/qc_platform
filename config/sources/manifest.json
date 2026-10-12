@@ -393,6 +393,17 @@
       "note": "Official NJ Department of Human Services posting of the chapter (dated 10/14/25). Text extracted from the PDF with pdftotext -layout. Chapter source and effective date given in the file: 2022-11-16.",
       "raw": "raw/njac-10-87.pdf",
       "rawSha256": "sha256:34c913b5be2c7e64b8d7b3d9ac89563f7beba474be88a544609ba9fcd3ac2d64"
+    },
+    {
+      "id": "de-dssm-9000",
+      "title": "16 Del. Admin. Code, Delaware Social Services Manual 9000 Food Stamp Program",
+      "documentType": "regulation",
+      "citation": "DSSM 9000",
+      "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+      "retrievedAt": "2026-10-12",
+      "file": "de-dssm-9000.txt",
+      "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+      "note": "Page text of the official Delaware Regulations page as returned by a fetch tool (markdown); original HTML not stored, so the digest is of this stored text. Most sections carry no adoption date in the text. The older archive.regulations.delaware.gov copy was not used (it is a snapshot from about 2013)."
     }
   ]
 }

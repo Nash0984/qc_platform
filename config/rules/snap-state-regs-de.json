@@ -1,0 +1,300 @@
+{
+  "rules": [
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.de.cert_max_months",
+      "kind": "parameter",
+      "title": "Delaware: longest certification period (general)",
+      "unit": "months",
+      "value": 12,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9068",
+        "snippet": "The certification periods for all households shall not exceed 12 months, except households listed in DSSM 9068.2.",
+        "snippetHash": "4e0b8a76399a1d9905e4704c0e8cbc38d1410e1b3b10a5c42cd026a0ccdaa0ce",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "Delaware caps the general certification period at 12 months"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.de.cert_elderly_disabled_months",
+      "kind": "parameter",
+      "title": "Delaware: certification period for households where all members are elderly or disabled with no earned income",
+      "unit": "months",
+      "value": 24,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9068.2",
+        "snippet": "Assign a 24-month certification period to households where all members are elderly or disabled and have no earned income.",
+        "snippetHash": "29ad86d506fd5cea1feb9516d8751b8890322081d414f9e0d84c0b9566cdf356",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "Delaware assigns these households a 24-month period with an interim report in month 12"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.de.interim_report_month_12mo",
+      "kind": "parameter",
+      "title": "Delaware: month of the interim report for a 12-month certification period",
+      "unit": "count",
+      "value": 6,
+      "effective": {
+        "from": "2004-07-01"
+      },
+      "source": {
+        "citation": "DSSM 9068.1",
+        "snippet": "Households assigned a 12-month certification period are required to complete and return an interim report in the 6th month of the certification period.",
+        "snippetHash": "a218e83e986c0f607b107d81eec03704d9ce47ec8a53b04c8f5b8428ea3bdc3e",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "Delaware requires the interim report in the sixth month"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Adopted 2004-07-01 per the section history (8 DE Reg. 114)."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.de.unstable_cert_min_months",
+      "kind": "parameter",
+      "title": "Delaware: shortest certification period for households with unstable circumstances",
+      "unit": "months",
+      "value": 4,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9068.3",
+        "snippet": "but no less than 4 months",
+        "snippetHash": "13a74d5929abbcaa257d7b389e9baeae015a6b3eefc4fbb11f4c6442c28afc45",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "Delaware sets a four-month floor for unstable households"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.de.income_report_days",
+      "kind": "parameter",
+      "title": "Delaware: days after month-end to report income over 130 percent of the poverty guideline",
+      "unit": "days",
+      "value": 10,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9085",
+        "snippet": "within ten days after the end of the month that the household determines the income is over the 130 percent amount",
+        "snippetHash": "8c38fb726df4094cf617ff40a50392ddb45e2d0f660f7925a6fe80e59591ffa5",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "implements_requirement",
+            "roleExplanation": "Delaware sets the deadline for the one income-change report that simplified-reporting households must make"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.de.resource_limit_general",
+      "kind": "parameter",
+      "title": "Delaware regulation: resource limit, general household",
+      "unit": "cents",
+      "value": 200000,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9045",
+        "snippet": "may not exceed $2,000, except that, for households including a member(s) age 60 or over or disabled",
+        "snippetHash": "20c4f5ccac5acfb9b1a7acc5f4390f0966b33b8408f99fb39e6f4e60204e6e71",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "establishes_requirement",
+            "roleExplanation": "The State manual prints its own resource limit"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored). The section itself exempts categorically eligible households from the resource test. Effective date is the date the page was read; the section does not state when it was adopted. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.de.resource_limit_elderly_disabled",
+      "kind": "parameter",
+      "title": "Delaware regulation: resource limit, household with a member aged 60 or over or disabled",
+      "unit": "cents",
+      "value": 300000,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9045",
+        "snippet": "such resources will not exceed $3,000",
+        "snippetHash": "15023f2a51138ddf96251b037b10336c0c4171d81593ef982668f77897c149fe",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "establishes_requirement",
+            "roleExplanation": "The State manual prints its own resource limit for households with an elderly or disabled member"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft); see the general-household rule. Effective date is the date the page was read; the section does not state when it was adopted. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.de.homeless_shelter_deduction",
+      "kind": "parameter",
+      "title": "Delaware regulation: homeless shelter deduction as printed",
+      "unit": "cents",
+      "value": 14300,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9060(E)",
+        "snippet": "homeless shelter deduction of one hundred forty-three dollars ($143.00)",
+        "snippetHash": "2f82a201515024b5e03b33cd1ca2068594ac98568953948f73d98d5221861aed",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+            "role": "defines_procedure",
+            "roleExplanation": "The State manual prints a fixed homeless shelter deduction"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). The federal homeless shelter deduction is held separately (snap.param.homeless_ded) and is adjusted each year. Effective date is the date the page was read; the section does not state when it was adopted. "
+    }
+  ]
+}
