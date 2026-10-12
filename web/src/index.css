@@ -97,3 +97,13 @@
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
   :focus-visible { outline: 0.25rem solid var(--color-focus); outline-offset: 0; }
 }
+
+/* The toast library sets its own system font stack on its container; keep it on Public Sans. */
+[data-sonner-toaster], [data-sonner-toast], [data-sonner-toast] * { font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; }
+
+/* Tailwind's reset sets background-color: transparent on every [type="submit"], and it loads after USWDS with the same specificity,
+   so a default submit button (Continue, Create account, Add rule, Save) was white text on a white page. Restore the USWDS primary button colours. */
+.usa-button[type="submit"]:not([class*="usa-button--"]) { background-color: var(--color-action); }
+.usa-button[type="submit"]:not([class*="usa-button--"]):hover { background-color: var(--color-action-hover); }
+.usa-button[type="submit"]:not([class*="usa-button--"]):active { background-color: var(--color-action-hover); }
+.usa-button[type="submit"]:not([class*="usa-button--"]):disabled { background-color: #c9c9c9; }

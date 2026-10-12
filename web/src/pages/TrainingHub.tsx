@@ -87,7 +87,7 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
   const read = async () => { try { await api("POST", `/api/training/modules/${id}/read`, {}); toast.success("Marked as read"); } catch (e) { err(e); } };
   return (
     <>
-      <Button variant="link" className="mb-3 h-auto p-0" onClick={onBack}>← Back to training</Button>
+      <Button variant="link" className="mb-3 h-auto p-0" onClick={onBack}>Back to training</Button>
       <PageHead title={m.title} sub={m.description} />
       {m.objectives.length > 0 && <Panel title="What you will learn" className="mb-4"><ul className="list-disc pl-5 text-sm">{m.objectives.map((o: string) => <li key={o}>{o}</li>)}</ul></Panel>}
       {m.lessons.map((l: any) => (

@@ -14,7 +14,7 @@ const Frame = ({ children }: { children: ReactNode }) => (
         <p className="serif max-w-md text-4xl leading-tight">Prevent. Detect. Review. Correct. Learn.</p>
         <p className="mt-4 max-w-md text-sm opacity-85">One loop for payment accuracy: every review, decision and clearance is recorded and tied to its source.</p>
       </div>
-      <p className="relative text-xs opacity-80">{S.pub?.brand?.agency}. Authorised use only. Activity is recorded.</p>
+      <p className="relative text-xs opacity-80">{S.pub?.brand?.agency ? `${S.pub.brand.agency}. ` : ""}Authorized use only. Activity is recorded.</p>
     </aside>
     <main className="flex items-center px-6 py-10 sm:px-12"><div className="w-full max-w-sm">{children}</div></main>
   </div>

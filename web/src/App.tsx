@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { S, loadMe, loadContext, has, hasAny } from "@/lib/api";
+import { S, api, loadMe, loadContext, has, hasAny } from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
 import { Auth } from "@/components/app/Auth";
 import { Shell, canCases } from "@/components/app/Shell";
@@ -33,7 +33,7 @@ export default function App() {
   const [ready, setReady] = useState(false); const [authed, setAuthed] = useState(false); const [route, setRoute] = useState(hashPath()); const [bootErr, setBootErr] = useState("");
   const go = useCallback((to: string) => { location.hash = to; }, []);
   const boot = useCallback(async () => {
-    setBootErr(""); try { const me = await loadMe(); const full = !!(me.authenticated && me.stage === "full"); if (full) await loadContext(); setAuthed(full); } catch (e) { setAuthed(false); setBootErr((e as Error).message || "Could not reach the server"); }
+    setBootErr(""); try { const me = await loadMe(); const full = !!(me.authenticated && me.stage === "full"); if (full) await loadContext(); else { try { S.pub = await api("GET", "/api/config/public"); } catch { /* the sign-in page works without it */ } } setAuthed(full); } catch (e) { setAuthed(false); setBootErr((e as Error).message || "Could not reach the server"); }
     setReady(true);
   }, []);
   useEffect(() => {

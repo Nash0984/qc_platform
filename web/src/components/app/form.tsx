@@ -12,7 +12,7 @@ export function Field({ id: given, label, hint, error, optional, className, chil
     <div className={cn("usa-form-group margin-top-0 min-w-0", error && "usa-form-group--error", className)}>
       <label htmlFor={id} className={cn("usa-label margin-top-0", error && "usa-label--error")}>{label}{optional && <span className="text-base-dark text-normal"> (optional)</span>}</label>
       {hint && <div id={hid} className="usa-hint">{hint}</div>}
-      {error && <span id={eid} className="usa-error-message"><span aria-hidden="true">⚠ </span>Error: {error}</span>}
+      {error && <span id={eid} className="usa-error-message">Error: {error}</span>}
       {children({ id, "aria-describedby": d, "aria-invalid": error ? true : undefined })}
     </div>
   );
@@ -73,5 +73,5 @@ export const CheckRow = ({ label, checked, onChange }: { label: string; checked:
   <label className="flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} />{label}</label>
 );
 export const Group = ({ legend, children, id, error }: { legend: string; children: ReactNode; id?: string; error?: string }) => (
-  <fieldset id={id} tabIndex={error ? -1 : undefined} aria-describedby={error && id ? `${id}-e` : undefined} className={cn("usa-fieldset", error && "border-l-4 border-bad pl-3")}><legend className="usa-legend margin-top-0">{legend}</legend>{error && <span id={id ? `${id}-e` : undefined} className="usa-error-message"><span aria-hidden="true">⚠ </span>Error: {error}</span>}{children}</fieldset>
+  <fieldset id={id} tabIndex={error ? -1 : undefined} aria-describedby={error && id ? `${id}-e` : undefined} className={cn("usa-fieldset", error && "border-l-4 border-bad pl-3")}><legend className="usa-legend margin-top-0">{legend}</legend>{error && <span id={id ? `${id}-e` : undefined} className="usa-error-message">Error: {error}</span>}{children}</fieldset>
 );
