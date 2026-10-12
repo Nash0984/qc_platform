@@ -37,7 +37,6 @@ export default function App() {
     setReady(true);
   }, []);
   useEffect(() => {
-    try { if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark"); } catch { /* ignore */ }
     boot(); const h = () => setRoute(hashPath()); const out = () => setAuthed(false); window.addEventListener("hashchange", h); window.addEventListener("qc:signed-out", out); return () => { window.removeEventListener("hashchange", h); window.removeEventListener("qc:signed-out", out); };
   }, [boot]);
   useEffect(() => { const k = route.split("/").filter(Boolean)[0]; document.title = `${k ? k[0].toUpperCase() + k.slice(1) : "Home"} · QC Platform`; document.getElementById("main")?.focus(); }, [route]);

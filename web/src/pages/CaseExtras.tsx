@@ -5,7 +5,7 @@ import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Actions, AreaField, Form, TextField } from "@/components/app/form";
+import { Actions, AreaField, Form, TextField, useCheck } from "@/components/app/form";
 import { Chip, Empty, Panel } from "@/components/app/bits";
 
 const HOW: Record<string, string> = { normal: "", skip: "Skipped ahead", return: "Returned", system: "Automatic" };
@@ -16,7 +16,7 @@ export function CaseHistory({ id }: { id: string }) {
   const { data, error, loading } = useApi<any[]>(`/api/cases/${id}/events`);
   return (
     <Panel title="Stage and assignment history" hint="Entries cannot be edited or removed.">
-      {loading ? <Empty>Loading…</Empty> : error ? <Empty>{error.message}</Empty> : !data?.length ? <Empty>No history yet</Empty> : (
+      {loading ? <Empty>Loading…</Empty> : error ? <Empty>{error.message}</Empty> : !data?.length ? <Empty>No outcomes have been recorded for this case. Record one below when the Regional Office replies.</Empty> : (
         <ol className="space-y-2">
           {data.slice().reverse().map((e, i) => (
             <li key={i} className="text-sm">
@@ -39,6 +39,7 @@ export function RegionalPanel({ id, released }: { id: string; released: boolean 
   const [f, setF] = useState({ outcome: "", letterDate: "", note: "" }); const [busy, setBusy] = useState(false);
   const can = has("regional:record") && released;
   const ok = f.outcome && /^\d{4}-\d{2}-\d{2}$/.test(f.letterDate) && f.note.trim().length >= 5;
+  const chk = useCheck([["out", !!f.outcome, "Choose an outcome"], ["date", /^\d{4}-\d{2}-\d{2}$/.test(f.letterDate), "Enter the date on the letter"], ["note", f.note.trim().length >= 5, "Write at least 5 characters"]]);
   const save = async () => {
     setBusy(true);
     try { await api("POST", `/api/cases/${id}/regional-outcomes`, { ...f, note: f.note.trim() }); toast.success("Outcome recorded"); setF({ outcome: "", letterDate: "", note: "" }); reload(); }
@@ -58,7 +59,7 @@ export function RegionalPanel({ id, released }: { id: string; released: boolean 
         </div>
       ))}
       {can && (
-        <Form className="mt-3" onSubmit={() => { if (ok) save(); }}>
+        <Form className="mt-3" check={chk} onSubmit={chk.submit(save)}>
           <fieldset>
             <legend className="text-base font-medium">Outcome</legend>
             <RadioGroup className="mt-1" value={f.outcome} onValueChange={(v) => setF({ ...f, outcome: v })}>
@@ -66,9 +67,9 @@ export function RegionalPanel({ id, released }: { id: string; released: boolean 
             </RadioGroup>
           </fieldset>
           {f.outcome === "returned" && <p className="text-sm text-muted-foreground">This reopens the case at the stage your state has set for returns.</p>}
-          <TextField label="Date on the Regional Office letter" type="date" className="max-w-xs" value={f.letterDate} onChange={(e) => setF({ ...f, letterDate: e.target.value })} />
-          <AreaField label="Note" hint="Write at least 5 characters." rows={3} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-          <Actions><Button type="submit" disabled={!ok || busy}>Record outcome</Button></Actions>
+          <TextField label="Date on the Regional Office letter" id={chk.id("date")} error={chk.err("date")} type="date" className="max-w-xs" value={f.letterDate} onChange={(e) => setF({ ...f, letterDate: e.target.value })} />
+          <AreaField label="Note" id={chk.id("note")} error={chk.err("note")} hint="Write at least 5 characters." rows={3} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <Actions><Button type="submit" disabled={busy}>Record outcome</Button></Actions>
         </Form>
       )}
     </Panel>

@@ -9,7 +9,7 @@ export function Timeliness({ go }: { go: (t: string) => void }) {
   const b = { late: open.filter(isLate), soon: open.filter(isDueSoon), ok: open.filter((c) => daysLeft(c.due) > DUE_SOON_DAYS) };
   const Group = ({ t, rows, tone }: { t: string; rows: Case[]; tone: "bad" | "warn" | "ok" }) => (
     <Panel title={`${t} (${rows.length})`} className="mb-4">
-      {rows.length === 0 ? <Empty>None.</Empty> : <ul className="divide-y">{rows.map((c) => (
+      {rows.length === 0 ? <Empty>No cases need attention right now.</Empty> : <ul className="divide-y">{rows.map((c) => (
         <li key={c.id}><button onClick={() => go(`/case/${c.id}`)} className="flex w-full items-center gap-3 py-2 text-left"><Chip tone={tone}>{daysLeft(c.due) < 0 ? `${Math.abs(daysLeft(c.due))}d over` : `${daysLeft(c.due)}d`}</Chip><span className="flex-1"><b>{c.head}</b> <span className="mono text-xs text-muted-foreground">{c.reviewNo} · {c.stageName}</span></span><span className="text-xs text-muted-foreground">due {fmtD(c.due)}</span></button></li>))}</ul>}
     </Panel>
   );

@@ -5,7 +5,7 @@ import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Actions, AreaField, CheckRow, Form, Group, PickField, TextField } from "@/components/app/form";
+import { Actions, AreaField, CheckRow, Form, Group, PickField, TextField, useCheck } from "@/components/app/form";
 import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Patterns from "@/pages/Training";
@@ -117,18 +117,19 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
 function Team() {
   const prog = useApi<any[]>("/api/training/progress"); const mods = useApi<any[]>("/api/training/modules");
   const [f, setF] = useState({ moduleId: "", due: "", reason: "" }); const [who, setWho] = useState<string[]>([]);
+  const chk = useCheck([["lesson", !!f.moduleId, "Choose a lesson"], ["who", who.length > 0, "Choose at least one person"], ["why", f.reason.trim().length >= 3, "Say why you are assigning this"]]);
   if (prog.loading || mods.loading) return <Loading />; if (prog.error) return <ErrorBox e={prog.error} />;
   const ok = f.moduleId && who.length && f.reason.trim().length >= 3;
   const send = async () => { if (!ok) return; try { await api("POST", `/api/training/modules/${f.moduleId}/push`, { userIds: who, reason: f.reason.trim(), ...(f.due ? { due: f.due } : {}) }); toast.success("Assigned"); setWho([]); prog.reload(); } catch (e) { err(e); } };
   return (
     <>
       <Panel title="Assign a lesson" hint="Choose the lesson and the people, then say why." className="mb-4">
-        <Form onSubmit={send}>
-          <PickField className="max-w-md" label="Lesson" placeholder="Choose a lesson" value={f.moduleId} onChange={(v) => setF({ ...f, moduleId: v })} options={(mods.data ?? []).filter((m) => m.status === "published").map((m) => ({ value: m.id, label: m.title }))} />
-          <Group legend="People">{(prog.data ?? []).map((p) => <CheckRow key={p.userId} label={p.name} checked={who.includes(p.userId)} onChange={(v) => setWho(v ? [...who, p.userId] : who.filter((x) => x !== p.userId))} />)}</Group>
+        <Form check={chk} onSubmit={chk.submit(send)}>
+          <PickField className="max-w-md" label="Lesson" id={chk.id("lesson")} error={chk.err("lesson")} placeholder="Choose a lesson" value={f.moduleId} onChange={(v) => setF({ ...f, moduleId: v })} options={(mods.data ?? []).filter((m) => m.status === "published").map((m) => ({ value: m.id, label: m.title }))} />
+          <Group legend="People" id={chk.id("who")} error={chk.err("who")}>{(prog.data ?? []).map((p) => <CheckRow key={p.userId} label={p.name} checked={who.includes(p.userId)} onChange={(v) => setWho(v ? [...who, p.userId] : who.filter((x) => x !== p.userId))} />)}</Group>
           <TextField optional className="max-w-xs" label="Due date" type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />
-          <TextField label="Why are you assigning this?" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-          <Actions><Button type="submit" disabled={!ok}>Assign</Button></Actions>
+          <TextField label="Why are you assigning this?" id={chk.id("why")} error={chk.err("why")} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+          <Actions><Button type="submit">Assign</Button></Actions>
         </Form>
       </Panel>
       <Panel title="Progress">
@@ -175,7 +176,7 @@ function Author() {
         </Form>
       </Panel>
       <Panel title="Drafts waiting to be checked">
-        {!drafts.length ? <Empty>No drafts.</Empty> : <ul className="divide-y">{drafts.map((m) => <Draft key={m.id} m={m} onDone={list.reload} />)}</ul>}
+        {!drafts.length ? <Empty>No lesson drafts. Paste a lesson above and save it as a draft.</Empty> : <ul className="divide-y">{drafts.map((m) => <Draft key={m.id} m={m} onDone={list.reload} />)}</ul>}
       </Panel>
     </>
   );

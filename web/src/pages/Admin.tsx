@@ -3,6 +3,7 @@ import { S, api, passkeyRegister } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Loading, ErrorBox, Chip, Banner } from "@/components/app/bits";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Form, TextField, PickField, Actions, useCheck } from "@/components/app/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,22 +15,26 @@ export function Users() {
   const u = useApi<any[]>("/api/admin/users"); const h = useApi<any>("/api/how-it-works");
   const [nu, setNu] = useState({ email: "", name: "", office: "", role: "", password: "" }); const [err, setErr] = useState("");
   const [roleFor, setRoleFor] = useState<any>(null); const [newRole, setNewRole] = useState(""); const [key, setKey] = useState("");
+  const chk = useCheck([["email", /.+@.+/.test(nu.email), "Enter an email address, for example name@agency.gov"], ["name", nu.name.trim().length > 0, "Enter the person's name"], ["role", !!nu.role, "Choose a role"], ["pw", nu.password.length > 0, "Enter a temporary password"]]);
   if (u.loading || h.loading) return <Loading />; if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
   const roles = Object.keys(h.data.roles).filter((r) => r !== "service_adapter");
+  const create = async () => { try { setErr(""); await api("POST", "/api/admin/users", { email: nu.email, name: nu.name, office: nu.office || undefined, roles: [nu.role], password: nu.password }); setNu({ email: "", name: "", office: "", role: "", password: "" }); u.reload(); toast.success("Account created"); } catch (e) { setErr((e as Error).message); } };
   const set = (k: keyof typeof nu) => (e: React.ChangeEvent<HTMLInputElement>) => setNu({ ...nu, [k]: e.target.value });
   return (
     <>
       <PageHead title="Accounts" sub="Administrators manage accounts and roles. They have no access to cases or to the audit log." />
       <Panel title="New account" className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1.5"><Label htmlFor="nu-email">Email</Label><Input id="nu-email" value={nu.email} onChange={set("email")} /></div>
-          <div className="space-y-1.5"><Label htmlFor="nu-name">Name</Label><Input id="nu-name" value={nu.name} onChange={set("name")} /></div>
-          <div className="space-y-1.5"><Label htmlFor="nu-office">Office</Label><Input id="nu-office" value={nu.office} onChange={set("office")} /></div>
-          <div className="space-y-1.5"><Label>Role</Label><Select value={nu.role} onValueChange={(v) => setNu({ ...nu, role: v })}><SelectTrigger aria-label="Role"><SelectValue placeholder="Choose" /></SelectTrigger><SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-1.5"><Label htmlFor="nu-password">Temporary password</Label><Input id="nu-password" type="password" value={nu.password} onChange={set("password")} /></div>
-        </div>
-        {err && <p role="alert" className="mt-2 text-sm text-bad">{err}</p>}
-        <Button className="mt-3" onClick={async () => { try { setErr(""); await api("POST", "/api/admin/users", { email: nu.email, name: nu.name, office: nu.office || undefined, roles: [nu.role], password: nu.password }); setNu({ email: "", name: "", office: "", role: "", password: "" }); u.reload(); toast.success("Account created"); } catch (e) { setErr((e as Error).message); } }}>Create</Button>
+        <Form check={chk} onSubmit={chk.submit(create)}>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <TextField id={chk.id("email")} error={chk.err("email")} label="Email" type="email" autoComplete="off" value={nu.email} onChange={set("email")} />
+            <TextField id={chk.id("name")} error={chk.err("name")} label="Name" value={nu.name} onChange={set("name")} />
+            <TextField optional label="Office" value={nu.office} onChange={set("office")} />
+            <PickField id={chk.id("role")} error={chk.err("role")} label="Role" value={nu.role} onChange={(v) => setNu({ ...nu, role: v })} options={roles.map((r) => ({ value: r, label: r }))} />
+            <TextField id={chk.id("pw")} error={chk.err("pw")} label="Temporary password" hint="The person changes it when they first sign in." type="password" autoComplete="new-password" value={nu.password} onChange={set("password")} />
+          </div>
+          {err && <div role="alert" className="usa-alert usa-alert--error"><div className="usa-alert__body"><p className="usa-alert__text">{err}</p></div></div>}
+          <Actions><Button type="submit">Create account</Button></Actions>
+        </Form>
       </Panel>
       <Panel className="overflow-x-auto p-0">
         <Table><TableHeader><TableRow>{["Name", "Email", "Roles", "Second factor", "Status", ""].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
@@ -42,10 +47,10 @@ export function Users() {
                 ? <Button size="sm" variant="outline" onClick={async () => { try { setKey((await api("POST", `/api/admin/users/${x.id}/api-key`, {})).key); } catch (e) { toast.error((e as Error).message); } }}>New API key</Button>
                 : <><Button size="sm" variant="outline" onClick={() => { setRoleFor(x); setNewRole(x.roles[0]); }}>Change role</Button><Button size="sm" variant="outline" onClick={async () => { try { await api("POST", `/api/admin/users/${x.id}/disable`, {}); u.reload(); } catch (e) { toast.error((e as Error).message); } }}>Disable</Button></>}</TableCell></TableRow>))}</TableBody></Table>
       </Panel>
-      <Dialog open={!!roleFor} onOpenChange={(o) => !o && setRoleFor(null)}><DialogContent><DialogHeader><DialogTitle className="serif">Change role</DialogTitle><DialogDescription>The person is signed out everywhere and must sign in again.</DialogDescription></DialogHeader>
-        <Select value={newRole} onValueChange={setNewRole}><SelectTrigger aria-label="Role"><SelectValue /></SelectTrigger><SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
+      <Dialog open={!!roleFor} onOpenChange={(o) => !o && setRoleFor(null)}><DialogContent><DialogHeader><DialogTitle>Change role</DialogTitle><DialogDescription>The person is signed out everywhere and must sign in again.</DialogDescription></DialogHeader>
+        <PickField label="New role" value={newRole} onChange={setNewRole} options={roles.map((r) => ({ value: r, label: r }))} />
         <Button onClick={async () => { try { await api("POST", `/api/admin/users/${roleFor.id}/roles`, { roles: [newRole] }); setRoleFor(null); u.reload(); } catch (e) { toast.error((e as Error).message); } }}>Save</Button></DialogContent></Dialog>
-      <Dialog open={!!key} onOpenChange={(o) => !o && setKey("")}><DialogContent><DialogHeader><DialogTitle className="serif">API key</DialogTitle><DialogDescription>Shown once. Store it in the adapter's secret store.</DialogDescription></DialogHeader><pre className="mono break-all rounded bg-secondary p-3 text-xs whitespace-pre-wrap">{key}</pre><Button onClick={() => setKey("")}>Done</Button></DialogContent></Dialog>
+      <Dialog open={!!key} onOpenChange={(o) => !o && setKey("")}><DialogContent><DialogHeader><DialogTitle>API key</DialogTitle><DialogDescription>Shown once. Store it in the adapter's secret store.</DialogDescription></DialogHeader><pre className="mono break-all rounded bg-secondary p-3 text-xs whitespace-pre-wrap">{key}</pre><Button onClick={() => setKey("")}>Done</Button></DialogContent></Dialog>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import type React from "react";
 import { ReassignDialog } from "@/pages/CaseExtras";
 import { useEffect, useMemo, useState } from "react";
 import { S, api, has, isOpen, isDueSoon } from "@/lib/api";
@@ -40,7 +41,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
         <FilterSelect value={f.office} onChange={(v) => setF({ ...f, office: v })} label="All offices" opts={offices.map((o) => [o, o])} />
       </div>
       {view === "board" ? (
-        <div className="grid gap-3 overflow-x-auto pb-2" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(190px, 1fr))` }}>
+        <div className="grid grid-cols-1 gap-3 pb-2 md:overflow-x-auto md:[grid-template-columns:repeat(var(--n),minmax(190px,1fr))]" style={{ "--n": stages.length } as React.CSSProperties}>
           {stages.map((s, i) => {
             const col = list.filter((c) => c.stage === i);
             return (
