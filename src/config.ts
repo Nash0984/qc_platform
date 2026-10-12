@@ -77,6 +77,7 @@ export function validateInvariants(c: TenantConfig): string[] {
       const bad = r.permissions.filter((p) => !p.startsWith('intake:'));
       if (bad.length) errs.push(`service role ${id} holds non-intake permissions: ${bad.join(', ')}`);
     }
+    if (r.readOnly) { const w = r.permissions.filter((p) => !p.split(':').includes('read')); if (w.length) errs.push(`read-only role ${id} holds non-read permissions: ${w.join(', ')}`); if (r.casework) errs.push(`read-only role ${id} cannot be a casework role`); }
     if (r.postTransmissionOnly && r.permissions.some((p) => p.startsWith('case:'))) errs.push(`role ${id} is post-transmission-only but holds case permissions`);
   }
   for (const [a, b] of c.roleExclusions) if (!c.roles[a] || !c.roles[b]) errs.push(`roleExclusions references unknown role ${a}/${b}`);
