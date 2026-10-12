@@ -4,7 +4,7 @@ import { api, fmtD } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AreaField } from "@/components/app/form";
+import { AreaField, useCheck } from "@/components/app/form";
 import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 
 type Pop = { callId: string; reviewNo: string | null; name: string | null; language: string; at: string; caseId: string | null };
@@ -14,6 +14,7 @@ const err = (e: unknown) => toast.error((e as Error).message);
 export default function CallCenter({ go }: { go: (t: string) => void }) {
   const cb = useApi<any[]>("/api/callbacks");
   const [calls, setCalls] = useState<Pop[]>([]); const [live, setLive] = useState(false); const [fin, setFin] = useState<string | null>(null); const [res, setRes] = useState("");
+  const chk = useCheck([["res", res.trim().length >= 2, "Write what happened on the call back"]]);
   useEffect(() => {
     const es = new EventSource("/api/calls/stream");
     es.onopen = () => setLive(true); es.onerror = () => setLive(false);
@@ -47,8 +48,8 @@ export default function CallCenter({ go }: { go: (t: string) => void }) {
       <Dialog open={!!fin} onOpenChange={(o) => !o && setFin(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Record the result</DialogTitle><DialogDescription>Write what happened on the call back.</DialogDescription></DialogHeader>
-          <AreaField label="Result of the call" rows={3} value={res} onChange={(e) => setRes(e.target.value)} />
-          <DialogFooter><Button disabled={res.trim().length < 2} onClick={finish}>Save result</Button><Button variant="outline" onClick={() => setFin(null)}>Cancel</Button></DialogFooter>
+          <AreaField id={chk.id("res")} error={chk.err("res")} label="Result of the call" rows={3} value={res} onChange={(e) => setRes(e.target.value)} />
+          <DialogFooter><Button onClick={chk.submit(finish)}>Save result</Button><Button variant="outline" onClick={() => setFin(null)}>Cancel</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <Banner>Call numbers are stored only as a one-way code. Names appear as an initial and surname.</Banner>
