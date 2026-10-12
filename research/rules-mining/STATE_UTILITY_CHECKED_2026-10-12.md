@@ -18,3 +18,11 @@ USDA publishes no per-state SUA table; the Aug 24 2026 memo only lets states rai
 - IL: 89 Ill. Adm. Code 121.63(g)(3) shows FY2025 (532/445/76/65, eff 2024-10-01).
 - PA, NJ, VA, DE: no state document reached.
 - BBCE percentages: not checked this pass.
+
+## Element 110 (Age)
+On the 380 worksheet (Basic Program Requirements) and Handbook 310 section 811 (verify age when eligibility or allotment is affected). Added to the element list. The 380-1 instructions give no nature codes for 110 (they start at 111), so no nature restriction is set; a finding on 110 accepts any valid nature code. Question for the FNS regional office: which nature codes apply to age errors.
+
+## Federal reviewer role audit (2026-10-12)
+fns_reviewer holds only case:read:all and analytics:read:state, so it cannot write. The readOnly flag is shown in the UI but not enforced in code; protection rests on the role having no write permissions. Duty text cites QC Policy Memo 17-01.
+## Giannella trees
+Present for AZ, ME, MD, MO only (49 of 53 missing: Drive zip over the connector limit). Feature definitions not stated on the images; reuse permission for a white-label product not yet requested from the author.

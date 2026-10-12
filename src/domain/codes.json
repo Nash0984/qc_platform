@@ -4,6 +4,10 @@
    "Basic program requirements",
    [
     [
+     110,
+     "Age"
+    ],
+    [
      111,
      "Student status"
     ],
