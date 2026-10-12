@@ -437,6 +437,45 @@
       "file": "ny-18-nycrr-387.txt",
       "sha256": "sha256:b3acd4181158898f17d9c5989fab55d1c8bd1d14851d161ff5b204098ef6e808",
       "note": "Text as published by Cornell LII, extracted from HTML; per-section source line inside the file. Not compared with the official NYCRR (govt.westlaw.com, blocked by Cloudflare from the shell). Illinois taught us the LII copy can lag the official text, so treat as unverified against the official until compared. Income standards and deductions in 387.10 and 387.12 refer to the Federal Register notices, not to printed amounts."
+    },
+    {
+      "id": "va-snap-manual-2025-10",
+      "title": "Virginia SNAP Manual (Volume V), entire manual effective 10/01/2025 (through Transmittal 36)",
+      "documentType": "manual",
+      "citation": "Virginia DSS SNAP Manual, Vol. V (eff. 10/1/2025)",
+      "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "va-snap-manual-2025-10.txt",
+      "note": "Official Virginia DSS posting. Text extracted with pdftotext -layout. Carries the FFY2026 figures (utility standard $375/$476, telephone $54, shelter cap $744). Most parts still show Transmittal #35 page footers because only the changed pages were reissued. The separately posted Part X, XI and XXVI PDFs on the same web page were still the October 2024 text (Transmittal 35) on 2026-10-12.",
+      "raw": "raw/va-snap-manual-2025-10.pdf",
+      "sha256": "sha256:03928e2be13bb542cfea24d54d0c47a4d58be9d1bc824c96a143acf4f8f579df",
+      "rawSha256": "sha256:9868c25c0d17685234301783bc1833b4dab494d2380b050ab0dffb73dc4e8d8a"
+    },
+    {
+      "id": "va-snap-part-x-2024-10",
+      "title": "Virginia SNAP Manual Part X, Income Deductions (Transmittal 35, 10/24)",
+      "documentType": "manual",
+      "citation": "Virginia DSS SNAP Manual, Vol. V, Part X (10/24)",
+      "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Part_x.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "va-snap-part-x-2024-10.txt",
+      "note": "The Part X PDF still posted on the manual page on 2026-10-12; it is the FFY2025 text and is superseded for FFY2026 by the entire manual effective 10/1/2025. Used here for FFY2025 values.",
+      "raw": "raw/va-snap-part-x-2024-10.pdf",
+      "sha256": "sha256:c798c4cf312717faa0880ea313ffb9f9d3d7b464c940bc3d32f3c0ee6e3d6173",
+      "rawSha256": "sha256:b6ce182ab08d8c874ac069f5ba1b1a96f70bdf60310ebb46fcbe34c05ebf04af"
+    },
+    {
+      "id": "va-snap-transmittal-36",
+      "title": "Virginia SNAP Manual Transmittal 36 (September 18, 2025)",
+      "documentType": "manual",
+      "citation": "Virginia DSS SNAP Manual Transmittal #36",
+      "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "va-snap-transmittal-36.txt",
+      "note": "Change notice effective October 1, 2025 (P.L. 119-21 provisions effective November 1, 2025). The change grid is laid out in columns, so its text extracts interleaved; quotes from it should be taken from the manual itself.",
+      "raw": "raw/va-snap-transmittal-36.pdf",
+      "sha256": "sha256:ea169ac67dcec17f36a88214b89cf1721d748f39b92b053570b54b266eb9bec8",
+      "rawSha256": "sha256:abf75fbcbce4b7cd8fbb5b20518b62d003ee3c8c6df0fcfd00e8f2bb23b56b91"
     }
   ]
 }
