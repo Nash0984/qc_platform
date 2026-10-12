@@ -266,7 +266,7 @@ export class CaseService {
           [randomUUID(), this.cfg.tenantId, 'HG-3', 'second-party-review', id, 'qc_supervisor', JSON.stringify({ item8: V.item8, amount: V.amt })]);
       } else set.stage = this.marks.cleared;
     }
-    this.hist(s.data, p, `Stage → ${this.cfg.workflow.stages[set.stage]}`);
+    this.hist(s.data, p, `Stage set to ${this.cfg.workflow.stages[set.stage]}`);
     await this.save(id, s.data, set, version);
     await this.event(p, id, 'stage', this.stageName(s.stage), this.stageName(set.stage), 'normal');
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.advance', resourceType: 'case', resourceId: id, outcome: 'success', detail: { to: this.cfg.workflow.stages[set.stage] } });
@@ -395,7 +395,7 @@ export class CaseService {
     if (r.stage >= this.marks.clearance) return this.deny(p, 'case.move_stage', id, 'a case in or past second-party review cannot be moved this way');
     if (toStage === r.stage) throw new DomainError('no_change', 'The case is already in that stage', 400);
     const s = this.shape(r);
-    this.hist(s.data, p, `Stage moved ${this.stageName(r.stage)} → ${this.stageName(toStage)}: ${why}`);
+    this.hist(s.data, p, `Stage moved from ${this.stageName(r.stage)} to ${this.stageName(toStage)}: ${why}`);
     await this.save(id, s.data, { stage: toStage }, version);
     await this.event(p, id, 'stage', this.stageName(r.stage), this.stageName(toStage), 'skip', why);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.move_stage', resourceType: 'case', resourceId: id, outcome: 'success', detail: { from: this.stageName(r.stage), to: this.stageName(toStage), reason: why } });

@@ -82,7 +82,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
 
   return (
     <>
-      <Button variant="link" className="mb-2 h-auto p-0" onClick={() => go("/cases")}>← All cases</Button>
+      <Button variant="link" className="mb-2 h-auto p-0" onClick={() => go("/cases")}>Back to all cases</Button>
       <PageHead
         title={s.head}
         sub={<><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</>}
@@ -97,7 +97,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       {C.data.returnComment && s.stage < marks().clearance && <Banner tone="warn"><b>Returned by supervisor:</b> {C.data.returnComment}</Banner>}
 
       <Panel className="mb-4" title={s.stage < marks().clearance ? "Before this step can be completed" : s.stage === marks().clearance ? "Second-party review" : "Status"} actions={editable && lbl ? <Button onClick={advance} disabled={!C.gate.ok}>{lbl}</Button> : undefined}>
-        <ul className="space-y-1 text-sm">{C.gate.items.map((i: any) => <li key={i.text} className={i.ok ? "text-ok" : "text-muted-foreground"}>{i.ok ? "✓" : "○"} {i.text}</li>)}</ul>
+        <ul className="space-y-1 text-sm">{C.gate.items.map((i: any) => <li key={i.text} className={i.ok ? "text-ok" : "text-muted-foreground"}>{i.ok ? "Done:" : "To do:"} {i.text}</li>)}</ul>
       </Panel>
 
       {(canClear || C.clearances.length > 0) && (
@@ -158,13 +158,13 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
               {editable ? <label className="mt-3 flex items-center gap-2 text-sm"><Checkbox checked={!!C.data.compReviewed} onCheckedChange={(c) => patch({ compReviewed: !!c })} /> I have reviewed this computation and accept it</label>
                 : <p className="mt-2 text-xs text-muted-foreground">Computation {C.data.compReviewed ? "accepted" : "not yet accepted"} by the reviewer.</p>}
             </Panel>
-            <Panel title="From gross income to net income" actions={<div className="flex gap-3 text-xs text-muted-foreground"><span>▭ Certified</span><span className="text-primary">■ QC total</span><span className="text-info">■ QC deduction</span></div>}><Waterfall V={V} /></Panel>
+            <Panel title="From gross income to net income" actions={<div className="flex gap-3 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-3 w-3 border-2 border-foreground" />Certified</span><span className="inline-flex items-center gap-1 text-primary"><span aria-hidden="true" className="inline-block h-3 w-3 bg-primary" />QC total</span><span className="inline-flex items-center gap-1 text-info"><span aria-hidden="true" className="inline-block h-3 w-3 bg-info" />QC deduction</span></div>}><Waterfall V={V} /></Panel>
             <Panel title="What that does to the allotment">
               {[["Certified", V.a], ["QC", V.b]].map(([n, r]: any) => { const mx = Math.max(V.a.L[32], V.b.L[32], 1); return <div key={n} className="mb-2 grid grid-cols-[80px_1fr_70px] items-center gap-3 text-sm"><span>{n}</span><div className="h-2 rounded-sm bg-secondary"><div className={cn("h-full rounded-sm", n === "QC" ? "bg-primary" : "bg-muted-foreground/50")} style={{ width: `${Math.round((100 * r.allot) / mx)}%` }} /></div><b className="mono text-right">{r.elig ? money(r.allot) : "$0"}</b></div>; })}
               {!V.b.elig && <p className="text-sm text-bad">QC finds the household ineligible: {V.b.reason}.</p>}
               {V.over && V.code !== 4 && <p className="mt-2 text-xs text-muted-foreground"><b>Comparison II</b> is required when the difference exceeds the threshold. Not built yet.</p>}
             </Panel>
-            <details className="rounded-md border bg-card"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Computation sheet lines 1-34</summary><div className="overflow-x-auto px-4 pb-4"><Table><TableHeader><TableRow><TableHead>Line</TableHead><TableHead>Description</TableHead><TableHead className="text-right">EW</TableHead><TableHead className="text-right">QC</TableHead><TableHead className="text-right">Δ</TableHead></TableRow></TableHeader><TableBody>
+            <details className="rounded-md border bg-card"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Computation sheet lines 1-34</summary><div className="overflow-x-auto px-4 pb-4"><Table><TableHeader><TableRow><TableHead>Line</TableHead><TableHead>Description</TableHead><TableHead className="text-right">EW</TableHead><TableHead className="text-right">QC</TableHead><TableHead className="text-right">Difference</TableHead></TableRow></TableHeader><TableBody>
               {C.lines.map(([n, l]: [number, string]) => { const x = V.a.L[n], y = V.b.L[n], d = y - x; return <TableRow key={n}><TableCell className="mono">{n}</TableCell><TableCell>{l}</TableCell><TableCell className="mono text-right">{money(x)}</TableCell><TableCell className="mono text-right">{money(y)}</TableCell><TableCell className="mono text-right text-xs">{d ? (d > 0 ? "+" : "") + money(d) : ""}</TableCell></TableRow>; })}</TableBody></Table></div></details>
           </>}
         </TabsContent>
