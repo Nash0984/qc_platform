@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDb, q } from '../src/db/client.js';
+import { q } from '../src/db/client.js';
+import { openTestDb } from './support.js';
 import { loadRuleSet, readRuleFiles, seedRules } from '../src/rules/store.js';
 import { seedRuleSet } from '../src/rules/load.js';
 
 test('rules are seeded into the database once and read back from it', async () => {
-  const db = await openDb();
+  const db = await openTestDb();
   const files = readRuleFiles();
   assert.equal(await seedRules(db), files.length);
   assert.equal(await seedRules(db), 0, 'a second seed adds nothing');
@@ -17,7 +18,7 @@ test('rules are seeded into the database once and read back from it', async () =
 });
 
 test('an edit in the database survives a re-seed', async () => {
-  const db = await openDb();
+  const db = await openTestDb();
   await seedRules(db);
   await db.query(`UPDATE rule_records SET status='retired', record = jsonb_set(record,'{status}','"retired"') WHERE id='qc.disposition_days'`);
   await seedRules(db);

@@ -1,3 +1,4 @@
+import { ReassignDialog } from "@/pages/CaseExtras";
 import { useEffect, useMemo, useState } from "react";
 import { S, api, has, isOpen, isDueSoon } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
@@ -9,6 +10,7 @@ import { toast } from "sonner";
 
 function FilterSelect({ value, onChange, label, opts }: { value: string; onChange: (v: string) => void; label: string; opts: [string, string][] }) {
   return (
+    <>
     <Select value={value} onValueChange={onChange}><SelectTrigger className="w-40" aria-label={label}><SelectValue /></SelectTrigger>
       <SelectContent><SelectItem value="all">{label}</SelectItem>{opts.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select>
   );
@@ -19,6 +21,8 @@ export default function Cases({ go }: { go: (t: string) => void }) {
   const [view, setView] = useState(() => { try { return localStorage.getItem("view") || "board"; } catch { return "board"; } });
   const [f, setF] = useState({ stage: "all", office: "all" });
   const [people, setPeople] = useState<Record<string, string>>({});
+  const [re, setRe] = useState<{ c: any; v: string } | null>(null);
+  const assignTo = async (c: any, v: string, reason?: string) => { try { await api("POST", `/api/cases/${c.id}/assign`, { reviewerId: v, ...(reason ? { reason } : {}) }); toast.success("Assigned"); setRe(null); reload(); } catch (e) { toast.error((e as Error).message); } };
   const mineOnly = has("case:read:assigned") && !has("case:read:unit") && !has("case:read:all");
   useEffect(() => { if (has("case:assign")) api("GET", "/api/coaching").then((u: any[]) => setPeople(Object.fromEntries(u.map((x) => [x.id, x.name])))).catch(() => {}); }, []);
   const list = useMemo(() => (data ?? []).filter((c) => (f.stage === "all" || String(c.stage) === f.stage) && (f.office === "all" || c.office === f.office)), [data, f]);
@@ -69,7 +73,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
                     <TableCell>{c.head}</TableCell><TableCell>{c.office}</TableCell><TableCell>{c.stageName}</TableCell>
                     <TableCell><DueChip due={c.due} stage={c.stage} /></TableCell>
                     {has("case:assign") && <TableCell>
-                      <Select value={c.reviewerId ?? ""} onValueChange={async (v) => { try { await api("POST", `/api/cases/${c.id}/assign`, { reviewerId: v }); toast.success("Assigned"); reload(); } catch (e) { toast.error((e as Error).message); } }}>
+                      <Select value={c.reviewerId ?? ""} onValueChange={(v) => { if (c.reviewerId && c.reviewerId !== v) setRe({ c, v }); else assignTo(c, v); }}>
                         <SelectTrigger className="w-40" aria-label="Reviewer"><SelectValue placeholder={people[c.reviewerId] ?? "Unassigned"} /></SelectTrigger>
                         <SelectContent>{Object.entries(people).map(([id, n]) => <SelectItem key={id} value={id}>{n}</SelectItem>)}</SelectContent>
                       </Select></TableCell>}
@@ -80,6 +84,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
           )}
         </Panel>
       )}
+    {re && <ReassignDialog caseNo={re.c.reviewNo} toName={people[re.v] ?? "reviewer"} onCancel={() => setRe(null)} onSubmit={(r) => assignTo(re.c, re.v, r)} />}
     </>
   );
 }

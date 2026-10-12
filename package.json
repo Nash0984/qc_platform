@@ -10,7 +10,8 @@
     "seed": "QCP_ALLOW_DEV_KEY=1 tsx src/seed.ts",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "verify": "bash scripts/verify.sh"
+    "verify": "bash scripts/verify.sh",
+    "scan:secrets": "tsx scripts/scan-secrets.ts ."
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

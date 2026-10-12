@@ -60,13 +60,15 @@ export function Transmit() {
 function CostShare({ per: per0 }: { per: string }) {
   const [per, setPer] = useState(per0 || "8");
   const [cost, setCost] = useState("150000000");
+  const [fy, setFy] = useState("2028");
   const [r, setR] = useState<any>(null);
   const [err, setErr] = useState("");
-  const run = async () => { try { setErr(""); setR(await api("GET", `/api/cost-share?per=${encodeURIComponent(per)}&benefitCosts=${encodeURIComponent(cost)}`)); } catch (e: any) { setR(null); setErr(e.message); } };
+  const run = async () => { try { setErr(""); setR(await api("GET", `/api/cost-share?per=${encodeURIComponent(per)}&benefitCosts=${encodeURIComponent(cost)}&fiscalYear=${encodeURIComponent(fy)}`)); } catch (e: any) { setR(null); setErr(e.message); } };
   return (
     <Panel title="State cost share of benefits (H.R.1 section 10105)" hint="Starts FFY2028" className="mb-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5"><Label htmlFor="cs-per">Payment error rate (%)</Label><Input id="cs-per" className="w-32" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label htmlFor="cs-fy">Fiscal year</Label><Input id="cs-fy" className="w-24" inputMode="numeric" value={fy} onChange={(e) => setFy(e.target.value)} /></div>
         <div className="space-y-1.5"><Label htmlFor="cs-cost">Annual benefit costs ($)</Label><Input id="cs-cost" className="w-44" inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
         <Button onClick={run}>Calculate</Button>
       </div>
@@ -90,6 +92,7 @@ export function Insights() {
   return (
     <>
       <PageHead title="Statewide results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNS. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
+      {a.unratedReviewsByMonth && Object.keys(a.unratedReviewsByMonth).length > 0 && <Banner tone="warn">The error tolerance has not been published for {Object.entries<number>(a.unratedReviewsByMonth).map(([m, n]) => `${m} (${n} review${n === 1 ? "" : "s"})`).join(", ")}. Those reviews are counted but not classed as error or no error.</Banner>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <Panel title="Dollar error rate by sample month">{months.length === 0 ? <Empty>No results yet.</Empty> : <div className="space-y-3">{months.map(([m, v]) => (

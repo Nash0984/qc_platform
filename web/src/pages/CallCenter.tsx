@@ -1,0 +1,57 @@
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { api, fmtD } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AreaField } from "@/components/app/form";
+import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
+
+type Pop = { callId: string; reviewNo: string | null; name: string | null; language: string; at: string; caseId: string | null };
+const err = (e: unknown) => toast.error((e as Error).message);
+
+/** Optional phone module: incoming calls pop up with the case, and callbacks wait in a queue. */
+export default function CallCenter({ go }: { go: (t: string) => void }) {
+  const cb = useApi<any[]>("/api/callbacks");
+  const [calls, setCalls] = useState<Pop[]>([]); const [live, setLive] = useState(false); const [fin, setFin] = useState<string | null>(null); const [res, setRes] = useState("");
+  useEffect(() => {
+    const es = new EventSource("/api/calls/stream");
+    es.onopen = () => setLive(true); es.onerror = () => setLive(false);
+    es.onmessage = (m) => { try { const e = JSON.parse(m.data); if (e.type === "screen_pop") setCalls((c) => [e, ...c.filter((x) => x.callId !== e.callId)]); } catch { /* ignore */ } };
+    return () => es.close();
+  }, []);
+  if (cb.loading) return <Loading />; if (cb.error) return <ErrorBox e={cb.error} />;
+  const answer = async (id: string, recording: string) => { try { await api("POST", `/api/calls/${id}/answer`, { recording }); } catch (e) { err(e); } };
+  const done = async (id: string) => { try { await api("POST", `/api/calls/${id}/complete`, {}); setCalls((c) => c.filter((x) => x.callId !== id)); } catch (e) { err(e); } };
+  const claim = async (id: string) => { try { await api("POST", `/api/callbacks/${id}/claim`, {}); cb.reload(); } catch (e) { err(e); } };
+  const finish = async () => { if (!fin) return; try { await api("POST", `/api/callbacks/${fin}/finish`, { outcome: res.trim() }); setFin(null); setRes(""); cb.reload(); } catch (e) { err(e); } };
+  return (
+    <>
+      <PageHead title="Calls" sub="Incoming calls and people waiting for a call back." actions={<Chip tone={live ? "ok" : "warn"}>{live ? "Listening for calls" : "Not connected"}</Chip>} />
+      <Panel title="Incoming calls" className="mb-4">
+        {!calls.length ? <Empty>No calls right now.</Empty> : <ul className="divide-y text-sm">{calls.map((c) => (
+          <li key={c.callId} className="py-3">
+            <b>{c.name ?? "Caller not matched to a case"}</b> {c.reviewNo && <Button variant="link" className="h-auto p-0" onClick={() => c.caseId && go(`/case/${c.caseId}`)}>{c.reviewNo}</Button>} <Chip>{c.language}</Chip>
+            <fieldset className="mt-2"><legend className="text-sm text-muted-foreground">Did the caller agree to be recorded? Ask before you record.</legend>
+              <div className="mt-1 flex flex-wrap gap-2">{[["given", "Yes"], ["declined", "No"], ["not_asked", "Not asked"]].map(([k, l]) => <Button key={k} variant="outline" size="sm" onClick={() => answer(c.callId, k)}>Answered. Recording: {l}</Button>)}</div></fieldset>
+            <Button className="mt-3" size="sm" onClick={() => done(c.callId)}>Call finished</Button>
+          </li>))}</ul>}
+      </Panel>
+      <Panel title="Call backs waiting">
+        {!cb.data?.length ? <Empty>No call backs waiting.</Empty> : <ul className="divide-y text-sm">{cb.data.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>{r.reviewNo} · {r.language} · due {fmtD(r.dueAt)} {r.overdue && <Chip tone="bad">Late</Chip>} {r.status === "claimed" && <Chip tone="info">Taken</Chip>}</span>
+            {r.status === "pending" ? <Button variant="outline" size="sm" onClick={() => claim(r.id)}>I will call</Button> : <Button variant="outline" size="sm" onClick={() => setFin(r.id)}>Record result</Button>}
+          </li>))}</ul>}
+      </Panel>
+      <Dialog open={!!fin} onOpenChange={(o) => !o && setFin(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Record the result</DialogTitle><DialogDescription>Write what happened on the call back.</DialogDescription></DialogHeader>
+          <AreaField label="Result of the call" rows={3} value={res} onChange={(e) => setRes(e.target.value)} />
+          <DialogFooter><Button disabled={res.trim().length < 2} onClick={finish}>Save result</Button><Button variant="outline" onClick={() => setFin(null)}>Cancel</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Banner>Call numbers are stored only as a one-way code. Names appear as an initial and surname.</Banner>
+    </>
+  );
+}

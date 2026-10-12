@@ -1,7 +1,7 @@
 import { useApi } from "@/lib/hooks";
 import { money } from "@/lib/api";
 import { PageHead, Panel, Loading, ErrorBox, Empty } from "@/components/app/bits";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableCaption, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 
 const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
@@ -15,6 +15,7 @@ export default function Review({ go }: { go: (t: string) => void }) {
       <Panel className="overflow-x-auto p-0">
         {rv.length === 0 ? <Empty>Nothing waiting for review.</Empty> : (
           <Table>
+            <TableCaption className="sr-only">Completed cases waiting for second-party review</TableCaption>
             <TableHeader><TableRow><TableHead>Review</TableHead><TableHead>Case</TableHead><TableHead>Office</TableHead><TableHead>Result</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>{rv.map((t) => (
               <TableRow key={t.id}>

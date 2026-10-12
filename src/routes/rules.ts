@@ -47,6 +47,17 @@ const evalBody = z.object({
 export function registerRuleRoutes(app: FastifyInstance, d: RuleRouteDeps): void {
   app.get('/api/rules', async (req) => { d.need(req); return summarize(await loadRuleRecords(d.db), d.today()); });
 
+  // Which version applies to a state (and office) on a date, and the lower-layer versions it overrides (DE-9.4).
+  app.get('/api/rules/:id/resolved', async (req, reply) => {
+    d.need(req);
+    const id = (req.params as { id: string }).id;
+    const qs = req.query as { state?: string; office?: string; asOf?: string };
+    const set = new RuleSet(await loadRuleRecords(d.db));
+    try {
+      const { rule, overrides } = set.resolve(id, { asOf: qs.asOf ?? d.today(), state: qs.state, office: qs.office });
+      return { applies: { layer: rule.layer, jurisdiction: rule.jurisdiction, office: rule.office ?? null, effectiveFrom: rule.effective.from, rule }, overrides: overrides.map((o) => ({ layer: o.layer, jurisdiction: o.jurisdiction, effectiveFrom: o.effective.from, rule: o })) };
+    } catch (e: any) { return reply.status(404).send({ error: e.code ?? 'no_rule', message: e.message }); }
+  });
   app.get('/api/rules/:id', async (req, reply) => {
     d.need(req);
     const id = (req.params as { id: string }).id;

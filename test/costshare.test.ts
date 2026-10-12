@@ -21,3 +21,14 @@ test('cost share rejects bad input', () => {
   assert.throws(() => costShare(NaN, 10, TIERS), RangeError);
   assert.throws(() => costShare(5, -10, TIERS), RangeError);
 });
+
+test('the stored statute tiers: none before fiscal year 2028, then 0/5/10/15 percent with boundaries in the higher tier', async () => {
+  const { testParams } = await import('./support.js');
+  const before = testParams('2027-09');
+  assert.throws(() => before.rules.resolve('snap.cost_share.tiers', before.scope));
+  const P = testParams('2027-10');
+  const tiers = P.rules.resolve('snap.cost_share.tiers', P.scope).rule.value as { minPer: number; sharePct: number }[];
+  const t = (per: number) => costShare(per, 1_000_000, tiers).sharePct;
+  assert.deepEqual([5.99, 6, 7.99, 8, 9.99, 10, 30].map(t), [0, 5, 5, 10, 10, 15, 15]);
+  assert.equal(P.rules.resolve('snap.admin.federal_share_pct', P.scope).rule.value, 25);
+});

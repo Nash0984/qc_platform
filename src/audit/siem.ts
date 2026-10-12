@@ -1,0 +1,30 @@
+import type { Audit } from './chain.js';
+
+const SECURITY = /^(auth\.|user\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;
+
+/**
+ * DE-6.6: forward security events to the state's logging system as JSON lines over HTTPS.
+ * Sends who, what, when and the outcome. Never the detail field, which can hold case content.
+ * Failed batches are kept (up to a cap) and retried, so a collector outage does not lose events.
+ */
+export function startSecurityExport(audit: Audit, opts: { url: string; token?: string; intervalMs?: number; maxBuffer?: number; fetchFn?: typeof fetch }): () => void {
+  if (!/^https:\/\//.test(opts.url)) throw new Error('The security event collector address must start with https://');
+  const buf: object[] = [];
+  const cap = opts.maxBuffer ?? 10_000;
+  audit.subscribe((r) => {
+    if (!(r.outcome === 'deny' || r.outcome === 'failure' || SECURITY.test(r.action))) return;
+    if (buf.length >= cap) buf.shift();
+    buf.push({ ts: r.ts, actor: r.actor, roles: r.roles, action: r.action, resourceType: r.rtype, resourceId: r.rid, outcome: r.outcome });
+  });
+  const f = opts.fetchFn ?? fetch;
+  const flush = async () => {
+    if (!buf.length) return;
+    const batch = buf.splice(0, 200);
+    try {
+      const res = await f(opts.url, { method: 'POST', headers: { 'content-type': 'application/x-ndjson', ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) }, body: batch.map((e) => JSON.stringify(e)).join('\n') });
+      if (!res.ok) throw new Error(`collector answered ${res.status}`);
+    } catch { buf.unshift(...batch); }
+  };
+  const t = setInterval(() => { void flush(); }, opts.intervalMs ?? 10_000);
+  return () => { clearInterval(t); };
+}

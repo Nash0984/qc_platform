@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { daysLeft, DUE_SOON_DAYS } from "@/lib/api";
+import { daysLeft, DUE_SOON_DAYS, marks } from "@/lib/api";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
 const tones: Record<Tone, string> = {
@@ -10,7 +10,7 @@ export const Chip = ({ tone = "neutral", children, className }: { tone?: Tone; c
   <span className={cn("inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", tones[tone], className)}>{children}</span>
 );
 export const DueChip = ({ due, stage }: { due: string; stage: number }) => {
-  if (stage >= 5) return <Chip tone="ok">Done</Chip>;
+  if (stage >= marks().cleared) return <Chip tone="ok">Done</Chip>;
   const d = daysLeft(due);
   return <Chip tone={d < 0 ? "bad" : d <= DUE_SOON_DAYS ? "warn" : "neutral"}>{d < 0 ? `${Math.abs(d)} days over` : `${d} days left`}</Chip>;
 };

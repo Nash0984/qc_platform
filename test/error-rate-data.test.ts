@@ -8,7 +8,7 @@ const national: { rows: { fiscalYear: string; paymentErrorRatePct: number | null
   JSON.parse(readFileSync('config/data/snap-national-error-rates.json', 'utf8'));
 
 test('each year has the 53 QC jurisdictions', () => {
-  for (const fy of ['FY2022', 'FY2023']) {
+  for (const fy of ['FY2022', 'FY2023', 'FY2024', 'FY2025']) {
     const set = new Set(states.rows.filter(r => r.fiscalYear === fy).map(r => r.jurisdiction));
     assert.equal(set.size, 53, fy);
   }

@@ -1,4 +1,4 @@
-import { S, has, hasAny, money, fmtD, isOpen, isLate, type Case } from "@/lib/api";
+import { S, has, hasAny, money, fmtD, isOpen, isLate, marks, type Case } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty, Banner } from "@/components/app/bits";
 
@@ -10,7 +10,7 @@ export default function QcDashboard({ go }: { go: (t: string) => void }) {
   if (cs.loading) return <Loading />; if (cs.error) return <ErrorBox e={cs.error} />;
   const all = cs.data ?? [], open = all.filter(isOpen);
   const late = open.filter(isLate);
-  const pending = open.filter((c) => c.stage === 4), done = all.filter((c) => c.stage >= 5);
+  const pending = open.filter((c) => c.stage === marks().clearance), done = all.filter((c) => c.stage >= marks().cleared);
   const flagged = [...new Map([...late].map((c) => [c.id, c])).values()].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 8);
   const elems = an.data ? Object.entries<any>(an.data.byElem).sort((x, y) => y[1].dollars - x[1].dollars) : [];
   return (

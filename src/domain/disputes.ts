@@ -5,6 +5,7 @@ import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './cases.js';
+import { stageMarks } from './stages.js';
 import type { QcRules } from './qcRules.js';
 import { arbitrationDeadline, daysLate, daysRemaining, disposalDeadline, isTimely, parseYmd, toYmd } from './deadlines.js';
 
@@ -67,7 +68,7 @@ export class DisputeService {
     if (!this.can(p)) return this.deny(p, 'dispute.open', caseId, 'no dispute permission');
     const c = await one<any>(this.db, 'SELECT * FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
-    if (c.stage < 5) throw new DomainError('not_disposed', 'The review has not been cleared yet, so there can be no regional finding to dispute', 409);
+    if (c.stage < stageMarks(this.cfg).cleared) throw new DomainError('not_disposed', 'The review has not been cleared yet, so there can be no regional finding to dispute', 409);
     if ((await q(this.db, "SELECT 1 FROM disputes WHERE case_id=$1 AND status IN ('Informal resolution','Arbitration requested')", [caseId])).length) throw new DomainError('already_open', 'This case already has an open dispute', 409);
     const received = date(b.letterReceived, 'Date the findings letter was received');
     if (diffFuture(received)) throw new DomainError('future_date', 'The findings letter cannot be received in the future', 400);

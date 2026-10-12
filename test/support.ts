@@ -1,3 +1,4 @@
+import { after } from 'node:test';
 import { calc as calcC, variance as varianceC, asOfSampleMonth, type Inputs, type RuleContext, type CalcResult, type Variance } from '../src/domain/calc.js';
 import { seedRuleSet } from '../src/rules/load.js';
 import { evaluate } from '../src/rules/evaluate.js';
@@ -13,9 +14,17 @@ export const toCents = (i: Inputs): Inputs => { const o: any = { ...i }; for (co
 export const toDollars = (c: number) => c / 100;
 
 export interface TestCtx extends RuleContext { thresh: number }
-/** Rules as of the sample month (default October 2026, FY2027). */
+/** Rules as of the sample month (default October 2026, FY2027).
+ *  FNS has not published the FY2027 tolerance, so the shipped rules have none for October 2026 (a review there fails with "no rule").
+ *  These calculation tests do not depend on the threshold value, so a clearly labelled test-only fixture stands in. It is never loaded by the product. */
 export function testParams(sampleMonth = '2026-10'): TestCtx {
-  const rules = seedRuleSet(); const scope = { asOf: asOfSampleMonth(sampleMonth) };
+  const base = seedRuleSet(); const scope = { asOf: asOfSampleMonth(sampleMonth) };
+  let rules = base;
+  try { base.resolve('snap.param.tolerance', scope); } catch {
+    const fy26 = base.resolve('snap.param.tolerance', { asOf: '2026-09-01' }).rule;
+    rules = new RuleSet(base.all());
+    rules.add({ ...fy26, value: 5800, effective: { from: scope.asOf }, source: { citation: 'TEST FIXTURE: not a published FNS threshold', tier: 3 } } as any);
+  }
   return { rules, scope, thresh: toDollars(evaluate(rules, {}, scope, ['snap.param.tolerance']).values['snap.param.tolerance'] as number) };
 }
 export interface CalcD extends Omit<CalcResult, 'L'> { L: Record<number, number> }
@@ -51,16 +60,26 @@ export async function qcFor(db: Db): Promise<QcRules> { await seedRules(db); ret
 // ---- API harness: an in-memory app with demo data and a signed-in session per demo user ----
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { openDb } from '../src/db/client.js';
+import { openDb, type Db as TestDb } from '../src/db/client.js';
 import { loadTenantConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
 import { DEMO_PASSWORD, seedDemo } from '../src/seed.js';
 import { currentCode } from '../src/auth/totp.js';
 
 export type Jar = { cookie?: string; csrf?: string };
+/** A fresh migrated in-memory database. Starting PGlite costs seconds, cloning a migrated one costs a fraction of that, so each test process migrates once and clones. */
+let template: Promise<TestDb> | undefined;
+const opened: TestDb[] = [];
+// Registered when this module loads (the file's root), not inside a test, so it runs once after the whole file.
+// Clones hold the process open, so every one is closed here.
+after(async () => { for (const d of opened) await d.close().catch(() => {}); if (template) await (await template).close().catch(() => {}); });
+export async function openTestDb(): Promise<TestDb> {
+  template ??= openDb();
+  const d = await (await template).clone() as TestDb; opened.push(d); return d;
+}
 export async function apiEnv(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
   const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024; mut?.(cfg);
-  const db = await openDb(); const built = await buildApp({ db, cfg, key: randomBytes(32), baseUrl: 'http://localhost:3999' });
+  const db = await openTestDb(); const built = await buildApp({ db, cfg, key: randomBytes(32), baseUrl: 'http://localhost:3999' });
   await seedDemo(db, cfg, built.auth, built.svc, 4);
   const call = async (jar: Jar, method: string, url: string, body?: unknown) => {
     const r = await built.app.inject({ method: method as 'GET', url, payload: body as object, headers: { ...(jar.cookie ? { cookie: jar.cookie } : {}), ...(jar.csrf && method !== 'GET' ? { 'x-csrf-token': jar.csrf } : {}) } });

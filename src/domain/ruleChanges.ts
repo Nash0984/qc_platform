@@ -34,7 +34,7 @@ export const ProposedRuleSchema = z.object({
     verifiedBy: text(200).optional(), verifiedAt: isoDate.optional(),
     governing: z.array(z.object({
       identity: text(80), citation: text(500), documentType: text(40), url: text(500), sha256: text(80),
-      role: z.enum(GOVERNING_ROLES), roleExplanation: text(1000),
+      retrievedAt: isoDate, reviewedBy: text(200), role: z.enum(GOVERNING_ROLES), roleExplanation: text(1000),
     }).strict()).max(30).optional(),
   }),
   status: z.enum(['active', 'draft', 'retired']),

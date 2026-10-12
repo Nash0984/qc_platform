@@ -22,6 +22,26 @@ import { registerRuleChangeRoutes } from './routes/ruleChanges.js';
 import { RuleChangeService } from './domain/ruleChanges.js';
 import { registerPolicyDocumentRoutes } from './routes/policyDocuments.js';
 import { PolicyDocumentService } from './domain/policyDocuments.js';
+import { registerNotificationRoutes } from './routes/notifications.js';
+import { NotificationService } from './domain/notify/service.js';
+import { registerAlertRoutes } from './routes/alerts.js';
+import { AlertService } from './domain/alerts.js';
+import { registerLetterRoutes } from './routes/letters.js';
+import { OpsService, assertDeployment } from './domain/ops.js';
+import { registerOpsRoutes } from './routes/ops.js';
+import { BreakGlassService } from './auth/breakGlass.js';
+import { RegionalService } from './domain/regional.js';
+import { LetterService } from './domain/letters.js';
+import { registerTrainingRoutes } from './routes/training.js';
+import { TrainingService } from './domain/training.js';
+import { registerCallCenterRoutes } from './routes/callcenter.js';
+import { CallCenterService } from './domain/callcenter.js';
+import { stageMarks, syncWorkflowMarks } from './domain/stages.js';
+import { startSecurityExport } from './audit/siem.js';
+import { registerScimRoutes } from './routes/scim.js';
+import { registerStaffRoutes } from './routes/staff.js';
+import { StaffService } from './domain/staff.js';
+import { eligibilitySchema } from './domain/eligibility.js';
 
 declare module 'fastify' { interface FastifyRequest { sess?: Awaited<ReturnType<AuthService['getSession']>>; } }
 
@@ -36,8 +56,11 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   const audit = new Audit(d.db, d.cfg.tenantId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
   await seedRules(d.db);
+  await syncWorkflowMarks(d.db, d.cfg);
+  await assertDeployment(d.db, d.cfg);
   const qc = await QcRules.fromDb(d.db, d.cfg.brand.stateCode);
   const svc = new CaseService(d.db, d.cfg, audit, qc);
+  const bg = new BreakGlassService(d.db, d.cfg, audit, auth);
   const disputes = new DisputeService(d.db, d.cfg, audit, qc);
   const fed = new Federation(d.db, d.cfg, audit, auth, d.baseUrl);
   const origin = new URL(d.baseUrl);
@@ -76,7 +99,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.sess && !url.startsWith('/api/auth/login')) {
       if (req.headers['x-csrf-token'] !== req.sess.csrf) return reply.status(403).send({ error: 'csrf', message: 'Missing or invalid CSRF token' });
     }
-    const pub = ['/api/auth/login', '/api/auth/me', '/api/auth/providers', '/api/health', '/api/config/public'].includes(url) || url.startsWith('/api/auth/oidc/') || url.startsWith('/api/auth/saml/');
+    const pub = ['/api/auth/login', '/api/auth/me', '/api/auth/providers', '/api/health', '/api/config/public', '/api/notifications/inbound'].includes(url) || url.startsWith('/scim/v2/') || url.startsWith('/api/auth/oidc/') || url.startsWith('/api/auth/saml/');
     if (pub) return;
     if (!req.sess) return reply.status(401).send({ error: 'unauthenticated', message: 'Sign in required' });
     if (req.sess.stage !== 'full' && !url.startsWith('/api/auth/') ) return reply.status(403).send({ error: 'mfa_required', message: 'Complete multi-factor authentication first', stage: req.sess.stage });
@@ -91,13 +114,15 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   // ---------- public ----------
   app.get('/api/health', async () => ({ ok: true }));
-  app.get('/api/config/public', async () => ({ brand: d.cfg.brand, vocabulary: d.cfg.vocabulary, providers: fed.list(), mfaMethods: d.cfg.auth.mfa.methods }));
+  app.get('/api/config/public', async () => ({ brand: d.cfg.brand, vocabulary: d.cfg.vocabulary, stageMarks: stageMarks(d.cfg), environment: d.cfg.environment, callCenterEnabled: !!d.cfg.callCenter?.enabled, providers: fed.list(), mfaMethods: d.cfg.auth.mfa.methods }));
   app.get('/api/auth/providers', async () => fed.list());
 
   // ---------- authentication ----------
   app.post('/api/auth/login', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const b = z.object({ email: z.string().email(), password: z.string().min(1).max(256) }).parse(req.body);
+    await bg.sweep();
     const s = await auth.login(b.email, b.password, ctxOf(req));
+    await bg.recordUse(b.email, req.ip);
     setCookie(reply, s.token);
     return { stage: s.stage, csrf: s.csrf };
   });
@@ -137,19 +162,44 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.get('/api/reference', async () => ({ ELEMS, ELNAME, ELNAT, NAT, CAUSE, DISC, OCC, FIND, stages: d.cfg.workflow.stages, dispositionDays: qc.dispositionDays(todayYmd().slice(0, 7)) }));
 
   // ---------- cases ----------
+  const parseIntake = (body: unknown) => {
+    const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), initial: z.boolean().optional(), elig: eligibilitySchema.optional() });
+    return z.object({ reviewNo: z.string(), caseNumber: z.string(), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(body)
+  };
   app.post('/api/intake', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req) => {
     const p = await principalOf(req);
-    const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean() });
-    const b = z.object({ reviewNo: z.string(), caseNumber: z.string(), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(req.body);
+    const b = parseIntake(req.body);
     return { id: await svc.intake(p, b) };
+  });
+  app.post('/api/intake/batch', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const p = await principalOf(req);
+    const rows = z.object({ records: z.array(z.any()).min(1).max(5000) }).parse(req.body).records;
+    const created: string[] = [], rejected: { index: number; reason: string }[] = [];
+    for (let k = 0; k < rows.length; k++) {
+      try { created.push(await svc.intake(p, parseIntake(rows[k]))); }
+      catch (e: any) { if (e?.status === 403) throw e; rejected.push({ index: k, reason: e?.code === 'duplicate' ? 'already loaded' : String(e?.message ?? 'invalid').slice(0, 200) }); }
+    }
+    return { created: created.length, rejected };
   });
   app.get('/api/cases', async (req) => svc.list(await principalOf(req)));
   app.get('/api/cases/:id', async (req) => svc.get(await principalOf(req), (req.params as any).id));
-  app.post('/api/cases/:id/assign', async (req) => { const b = z.object({ reviewerId: z.string() }).parse(req.body); await svc.assign(await principalOf(req), (req.params as any).id, b.reviewerId); return { ok: true }; });
+  app.post('/api/cases/:id/assign', async (req) => { const b = z.object({ reviewerId: z.string(), reason: z.string().optional() }).parse(req.body); await svc.assign(await principalOf(req), (req.params as any).id, b.reviewerId, b.reason); return { ok: true }; });
   app.patch('/api/cases/:id', async (req) => {
     const b = z.object({ version: z.number().int().nonnegative(), patch: z.record(z.string(), z.any()) }).parse(req.body);
     await svc.update(await principalOf(req), (req.params as any).id, b.patch as any, b.version); return { ok: true };
   });
+  app.get('/api/board', async (req) => svc.board(await principalOf(req)));
+  app.get('/api/board/stream', async (req, reply) => {
+    const p = await principalOf(req);
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+    const off = svc.subscribe(p, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
+    const beat = setInterval(() => res.write(': ping\n\n'), 25_000);
+    req.raw.on('close', () => { clearInterval(beat); off(); });
+  });
+  app.get('/api/cases/:id/events', async (req) => svc.events(await principalOf(req), (req.params as any).id));
+  app.post('/api/cases/:id/move-stage', async (req) => { const b = z.object({ toStage: z.number().int(), reason: z.string(), version: z.number().int().nonnegative() }).parse(req.body); await svc.moveStage(await principalOf(req), (req.params as any).id, b.toStage, b.reason, b.version); return { ok: true }; });
   app.post('/api/cases/:id/advance', async (req) => { const b = z.object({ version: z.number().int().nonnegative() }).parse(req.body); await svc.advance(await principalOf(req), (req.params as any).id, b.version); return { ok: true }; });
   app.post('/api/cases/:id/clearance', async (req) => {
     const b = z.object({ decision: z.enum(['cleared', 'returned']), comment: z.string().optional(), amendments: z.array(z.object({ field: z.string(), from: z.any(), to: z.any(), reason: z.string() })).optional() }).parse(req.body);
@@ -180,6 +230,39 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   });
   registerRuleRoutes(app, { db: d.db, need, today: todayYmd });
   registerPolicyDocumentRoutes(app, { svc: new PolicyDocumentService(d.db, d.cfg, audit), principalOf });
+  if (process.env.SIEM_URL) {
+    const stop = startSecurityExport(audit, { url: process.env.SIEM_URL, token: process.env.SIEM_TOKEN });
+    app.addHook('onClose', async () => { stop(); });
+  }
+  const notifySvc = new NotificationService(d.db, d.cfg, audit);
+  registerNotificationRoutes(app, { svc: notifySvc, principalOf });
+  const alertSvc = new AlertService(d.db, d.cfg, audit);
+  registerAlertRoutes(app, { svc: alertSvc, principalOf });
+  // Background work runs only when the state has configured notifications, and never in tests unless QCP_SCHEDULER=1.
+  if (d.cfg.notifications && process.env.QCP_SCHEDULER === '1') {
+    const safe = (label: string, f: () => Promise<unknown>) => () => { f().catch((e) => app.log.error({ err: String(e) }, `${label} failed`)); };
+    const timers = [
+      setInterval(safe('notifications', () => notifySvc.dispatchDue()), 60_000),
+      setInterval(safe('break-glass expiry', () => bg.sweep()), 60_000),
+      setInterval(safe('alerts', () => alertSvc.evaluate()), 15 * 60_000),
+      setInterval(safe('alert digests', async () => { const h = new Date(); if (h.getUTCHours() === 12 && h.getUTCMinutes() < 15) await alertSvc.sendDigests(); }), 15 * 60_000),
+    ];
+    app.addHook('onClose', async () => { timers.forEach(clearInterval); });
+  }
+  registerLetterRoutes(app, { svc: new LetterService(d.db, d.cfg, audit), principalOf });
+  const regional = new RegionalService(d.db, d.cfg, audit, disputes);
+  app.get('/api/cases/:id/regional-outcomes', async (req) => regional.list(await principalOf(req), (req.params as any).id));
+  app.post('/api/cases/:id/regional-outcomes', async (req) => regional.record(await principalOf(req), (req.params as any).id, req.body));
+  app.get('/api/break-glass', async (req) => bg.list(await principalOf(req)));
+  app.post('/api/break-glass/provision', async (req) => bg.provision(await principalOf(req), z.object({ password: z.string() }).parse(req.body).password));
+  app.post('/api/break-glass/requests', async (req) => bg.request(await principalOf(req), z.object({ reason: z.string() }).parse(req.body).reason));
+  app.post('/api/break-glass/requests/:id/approve', async (req) => bg.approve(await principalOf(req), (req.params as any).id));
+  app.post('/api/break-glass/requests/:id/close', async (req) => { await bg.close(await principalOf(req), (req.params as any).id); return { ok: true }; });
+  registerOpsRoutes(app, { svc: new OpsService(d.db, d.cfg, audit), db: d.db, cfg: d.cfg, principalOf });
+  registerTrainingRoutes(app, { svc: new TrainingService(d.db, d.cfg, audit), principalOf });
+  registerCallCenterRoutes(app, { svc: new CallCenterService(d.db, d.cfg, audit), principalOf });
+  registerScimRoutes(app, { db: d.db, cfg: d.cfg, audit, auth });
+  registerStaffRoutes(app, { svc: new StaffService(d.db, d.cfg, audit), principalOf });
   registerRuleChangeRoutes(app, { svc: new RuleChangeService(d.db, d.cfg, audit, qc, todayYmd), principalOf });
   app.get('/api/gates', async () => ({ gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties }));
 
@@ -193,17 +276,18 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.get('/api/analytics', async (req) => svc.analytics(await principalOf(req)));
   app.get('/api/cost-share', async (req) => {
     const p = await principalOf(req); if (auth.policy.analyticsScope(p) === 'none') throw new AuthError('forbidden', 'Not permitted', 403);
-    const b = z.object({ per: z.coerce.number().min(0).max(100), benefitCosts: z.coerce.number().int().min(0) }).parse(req.query);
-    return costShare(b.per, b.benefitCosts, qc.costShareTiers(todayYmd()));
+    const b = z.object({ per: z.coerce.number().min(0).max(100), benefitCosts: z.coerce.number().int().min(0), fiscalYear: z.coerce.number().int().min(2000).max(2100).optional() }).parse(req.query);
+    // A fiscal year starts on 1 October of the year before its number; without one, today's date decides.
+    return costShare(b.per, b.benefitCosts, qc.costShareTiers(b.fiscalYear ? `${b.fiscalYear - 1}-10-01` : todayYmd()));
   });
   app.get('/api/coaching', async (req) => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'coaching:read:unit')) { await audit.append({ actorId: p.id, action: 'coaching.read', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
     // Reviewer quality view: workload and rework rates only. Deliberately NOT error counts per reviewer (QC Policy Memo 16-02: metrics must not incentivize undercounting errors).
     const statewide = auth.policy.has(p, 'coaching:read:state'); // the director oversees all supervisors; a supervisor sees only their own reviewers
-    const rows = await q<any>(d.db, `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=4 THEN 1 ELSE 0 END) AS submitted,
+    const rows = await q<any>(d.db, `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=$2 THEN 1 ELSE 0 END) AS submitted,
       (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.tenant_id=u.tenant_id AND cl.decision='returned') AS returned
-      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_reviewer' LEFT JOIN cases c ON c.reviewer_id=u.id AND c.tenant_id=u.tenant_id WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$2'} GROUP BY u.id, u.display_name`, statewide ? [d.cfg.tenantId] : [d.cfg.tenantId, p.id]);
+      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_reviewer' LEFT JOIN cases c ON c.reviewer_id=u.id AND c.tenant_id=u.tenant_id WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$3'} GROUP BY u.id, u.display_name`, statewide ? [d.cfg.tenantId, stageMarks(d.cfg).clearance] : [d.cfg.tenantId, stageMarks(d.cfg).clearance, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name, cases: Number(r.cases), submitted: Number(r.submitted), returned: Number(r.returned) }));
   });
 
