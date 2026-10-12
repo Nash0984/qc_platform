@@ -3192,6 +3192,471 @@
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "qc.cmp1_diff",
+      "kind": "computation",
+      "title": "Comparison I difference",
+      "unit": "cents",
+      "expr": {
+        "op": "max",
+        "args": [
+          {
+            "op": "sub",
+            "args": [
+              {
+                "fact": "a_allot"
+              },
+              {
+                "fact": "b_allot"
+              }
+            ]
+          },
+          {
+            "op": "sub",
+            "args": [
+              {
+                "fact": "b_allot"
+              },
+              {
+                "fact": "a_allot"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:a_allot",
+        "fact:b_allot"
+      ],
+      "description": "Absolute difference between the allotment authorized and the allotment computed from verified sample-month circumstances",
+      "source": {
+        "citation": "FNA Handbook 310, Section 621 (stored copy; see governing sources)",
+        "snippet": "The reviewer must compare the allotment amount computed in 621.1 to the amount the eligibility worker authorized for the sample month.",
+        "tier": 0,
+        "snippetHash": "a320625fc7fd6ddd818b2fcf9decc23ba70bb1180671501e0b017476ad9c8d29",
+        "governing": [
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 (QC PM 26-06, 2026-09-17)",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "defines_procedure",
+            "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison I difference)"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "qc.cmp2_diff",
+      "kind": "computation",
+      "title": "Comparison II difference",
+      "unit": "cents",
+      "expr": {
+        "op": "max",
+        "args": [
+          {
+            "op": "sub",
+            "args": [
+              {
+                "fact": "a_allot"
+              },
+              {
+                "fact": "c_allot"
+              }
+            ]
+          },
+          {
+            "op": "sub",
+            "args": [
+              {
+                "fact": "c_allot"
+              },
+              {
+                "fact": "a_allot"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:a_allot",
+        "fact:c_allot"
+      ],
+      "description": "Absolute difference between the allotment authorized and the allotment computed from verified budget-month circumstances, excluding variances as appropriate",
+      "source": {
+        "citation": "FNA Handbook 310, Section 622.2 (stored copy; see governing sources)",
+        "snippet": "The reviewer must compare the allotment amount computed in 622.1 to the amount the eligibility worker authorized for the sample month.",
+        "tier": 0,
+        "snippetHash": "e5b29d8d8b9fed2cafdcd6f1978ee3887a74b19420d6a10371d47272491b01c8",
+        "governing": [
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 (QC PM 26-06, 2026-09-17)",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "defines_procedure",
+            "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison II difference)"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "qc.cmp2_required",
+      "kind": "computation",
+      "title": "Comparison II is required",
+      "unit": "bool",
+      "expr": {
+        "op": "and",
+        "args": [
+          {
+            "fact": "b_elig"
+          },
+          {
+            "fact": "tol_known"
+          },
+          {
+            "op": "gt",
+            "args": [
+              {
+                "ref": "qc.cmp1_diff"
+              },
+              {
+                "fact": "tol"
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:b_elig",
+        "fact:tol_known",
+        "qc.cmp1_diff",
+        "fact:tol"
+      ],
+      "description": "An eligible case needs Comparison II only when the Comparison I difference is greater than the error threshold. False when the threshold is not published (the answer is then unknown, not no).",
+      "source": {
+        "citation": "FNA Handbook 310, Section 621.4 (stored copy; see governing sources)",
+        "snippet": "If the difference between these two allotment amounts is greater than the current FY error threshold, the reviewer must attempt to complete Comparison II.",
+        "tier": 0,
+        "snippetHash": "6f9b6e66917fb81edbf1d63ff8e9c503fda7bb0fecbdb5223ccaa03fccaa4262",
+        "governing": [
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 (QC PM 26-06, 2026-09-17)",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "defines_procedure",
+            "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison II is required)"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "qc.item71",
+      "kind": "computation",
+      "title": "Item 71 allotment test code",
+      "unit": "code",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "fact": "b_elig"
+              }
+            ]
+          },
+          5,
+          {
+            "op": "if",
+            "args": [
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "fact": "tol_known"
+                  }
+                ]
+              },
+              0,
+              {
+                "op": "if",
+                "args": [
+                  {
+                    "op": "not",
+                    "args": [
+                      {
+                        "ref": "qc.cmp2_required"
+                      }
+                    ]
+                  },
+                  1,
+                  {
+                    "op": "if",
+                    "args": [
+                      {
+                        "op": "not",
+                        "args": [
+                          {
+                            "fact": "c_given"
+                          }
+                        ]
+                      },
+                      0,
+                      {
+                        "op": "if",
+                        "args": [
+                          {
+                            "op": "not",
+                            "args": [
+                              {
+                                "fact": "c_elig"
+                              }
+                            ]
+                          },
+                          0,
+                          {
+                            "op": "if",
+                            "args": [
+                              {
+                                "op": "eq",
+                                "args": [
+                                  {
+                                    "ref": "qc.cmp1_diff"
+                                  },
+                                  {
+                                    "ref": "qc.cmp2_diff"
+                                  }
+                                ]
+                              },
+                              4,
+                              {
+                                "op": "if",
+                                "args": [
+                                  {
+                                    "op": "lt",
+                                    "args": [
+                                      {
+                                        "ref": "qc.cmp2_diff"
+                                      },
+                                      {
+                                        "ref": "qc.cmp1_diff"
+                                      }
+                                    ]
+                                  },
+                                  3,
+                                  2
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "inputs": [
+        "fact:b_elig",
+        "fact:tol_known",
+        "qc.cmp2_required",
+        "fact:c_given",
+        "fact:c_elig",
+        "qc.cmp1_diff",
+        "qc.cmp2_diff"
+      ],
+      "description": "1 Comparison I recorded, II not needed; 2 did II, recorded I; 3 did II, recorded II; 4 I equaled II; 5 ineligible. 0 means it cannot be determined from the facts given (threshold not published, or Comparison II required but not supplied or ineligible); it is never guessed.",
+      "source": {
+        "citation": "FNS-380-1 (OMB 0584-0299), Item 71 (stored copy; see governing sources)",
+        "snippet": "1 - Comparison I recorded, Comparison II was not needed 2 - Did Comparison II, recorded Comparison I 3 - Did Comparison II, recorded Comparison II 4 - Comparison I equaled Comparison II 5 - Case ineligible, no Comparison I or Comparison II needed",
+        "tier": 0,
+        "snippetHash": "bdf0383d3dd524cc6d7ad0cbe1731b1413d02ef6277b11ab610c4e1fc4601992",
+        "governing": [
+          {
+            "identity": "fns-380-1-schedule",
+            "citation": "FNS-380-1 (OMB 0584-0299)",
+            "documentType": "manual",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "defines_procedure",
+            "roleExplanation": "FNS-380-1 Quality Control Review Schedule with instructions sets the procedure recorded in this rule (Item 71 allotment test code)"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Selection follows Handbook 310 s.622.4: the figures with the least quantitative error, and Comparison I if both results are equal (s.1220). Comparison II when it is done and the household is ineligible on the budget-month facts is not covered by the Handbook text we hold, so it is left undetermined (0)."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "qc.chosen_elig",
+      "kind": "computation",
+      "title": "Reviewer eligibility used for the variance",
+      "unit": "bool",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "ref": "qc.item71"
+              },
+              3
+            ]
+          },
+          {
+            "fact": "c_elig"
+          },
+          {
+            "fact": "b_elig"
+          }
+        ]
+      },
+      "inputs": [
+        "qc.item71",
+        "fact:c_elig",
+        "fact:b_elig"
+      ],
+      "description": "Comparison II figures when Item 71 is 3; otherwise Comparison I figures",
+      "source": {
+        "citation": "FNA Handbook 310, Section 622.4 (stored copy; see governing sources)",
+        "snippet": "The figures used (622.1 or 621.1) must be whichever figures result in the least quantitative error for the case.",
+        "tier": 0,
+        "snippetHash": "63970929622a01ba8d1c5105273d284978297abffe906887dd9a6e1787c790b6",
+        "governing": [
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 (QC PM 26-06, 2026-09-17)",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "defines_procedure",
+            "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Reviewer eligibility used for the variance)"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
+      "effective": {
+        "from": "2000-01-01"
+      },
+      "id": "qc.chosen_allot",
+      "kind": "computation",
+      "title": "Reviewer allotment used for the variance",
+      "unit": "cents",
+      "expr": {
+        "op": "if",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "ref": "qc.item71"
+              },
+              3
+            ]
+          },
+          {
+            "fact": "c_allot"
+          },
+          {
+            "fact": "b_allot"
+          }
+        ]
+      },
+      "inputs": [
+        "qc.item71",
+        "fact:c_allot",
+        "fact:b_allot"
+      ],
+      "description": "Comparison II allotment when Item 71 is 3; otherwise the Comparison I allotment",
+      "source": {
+        "citation": "FNA Handbook 310, Section 1220 (stored copy; see governing sources)",
+        "snippet": "The figures used in Column (2) must be from the allotment test resulting in the least quantitative error or Comparison I if both allotment test results are equal.",
+        "tier": 0,
+        "snippetHash": "4d34ce70b0969b6e6eaef98f853873987085b19a84111587996e570f05a34058",
+        "governing": [
+          {
+            "identity": "fna-handbook-310-2026",
+            "citation": "FNA Handbook 310 (QC PM 26-06, 2026-09-17)",
+            "documentType": "handbook",
+            "url": "https://www.fns.usda.gov/taxonomy/term/142",
+            "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
+            "retrievedAt": "2026-10-10",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "defines_procedure",
+            "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Reviewer allotment used for the variance)"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      }
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP-QC",
+      "status": "active",
       "id": "qc.diff",
       "kind": "computation",
       "title": "Signed difference",
@@ -3600,6 +4065,158 @@
         ]
       },
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount. Ineligible cases (Item 8 code 4) always count.",
+      "unit": "cents",
+      "value": 3700,
+      "effective": {
+        "from": "2013-10-01",
+        "to": "2014-09-30"
+      },
+      "source": {
+        "citation": "SNAP QC error tolerance threshold, FY2014; FNA error tolerance threshold page",
+        "snippet": "2014 $37 FR Notice 2013 $50",
+        "tier": 0,
+        "snippetHash": "bdeddb19cc84e9dd58a695c93bd9b01d9b4df40c4809ce50e5ab3f261fc27031",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12",
+        "governing": [
+          {
+            "identity": "fna-snap-qc-ett",
+            "citation": "FNA SNAP QC error tolerance threshold page",
+            "documentType": "notice",
+            "url": "https://www.fna.usda.gov/snap/qc/ett",
+            "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
+            "retrievedAt": "2026-10-11",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
+          }
+        ]
+      },
+      "notes": "Threshold amount from the FNA page (2014 $37 FR Notice); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount. Ineligible cases (Item 8 code 4) always count.",
+      "unit": "cents",
+      "value": 5000,
+      "effective": {
+        "from": "2012-10-01",
+        "to": "2013-09-30"
+      },
+      "source": {
+        "citation": "SNAP QC error tolerance threshold, FY2013; FNA error tolerance threshold page",
+        "snippet": "2013 $50 2012 $50",
+        "tier": 0,
+        "snippetHash": "08076588950e683ad9e6a4dbe5c0ea33f004df9a0edce3d4bd1b905a33a2ba06",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12",
+        "governing": [
+          {
+            "identity": "fna-snap-qc-ett",
+            "citation": "FNA SNAP QC error tolerance threshold page",
+            "documentType": "notice",
+            "url": "https://www.fna.usda.gov/snap/qc/ett",
+            "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
+            "retrievedAt": "2026-10-11",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
+          }
+        ]
+      },
+      "notes": "Threshold amount from the FNA page (2013 $50); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount. Ineligible cases (Item 8 code 4) always count.",
+      "unit": "cents",
+      "value": 5000,
+      "effective": {
+        "from": "2011-10-01",
+        "to": "2012-09-30"
+      },
+      "source": {
+        "citation": "SNAP QC error tolerance threshold, FY2012; FNA error tolerance threshold page",
+        "snippet": "2012 $50 2010-2011 $25",
+        "tier": 0,
+        "snippetHash": "f7698e89d1173403ddb75dc836fafa6c4d90a86d00fd278355222f64289cfaaf",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12",
+        "governing": [
+          {
+            "identity": "fna-snap-qc-ett",
+            "citation": "FNA SNAP QC error tolerance threshold page",
+            "documentType": "notice",
+            "url": "https://www.fna.usda.gov/snap/qc/ett",
+            "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
+            "retrievedAt": "2026-10-11",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
+          }
+        ]
+      },
+      "notes": "Threshold amount from the FNA page (2012 $50); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount. Ineligible cases (Item 8 code 4) always count.",
+      "unit": "cents",
+      "value": 2500,
+      "effective": {
+        "from": "2009-10-01",
+        "to": "2011-09-30"
+      },
+      "source": {
+        "citation": "SNAP QC error tolerance threshold, FY2010-FY2011; FNA error tolerance threshold page",
+        "snippet": "2010-2011 $25 2009 (6 months only) $50",
+        "tier": 0,
+        "snippetHash": "7d1096861a9ae5b17869766148611ef49a79ba93aab57346d8947d116cee942d",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12",
+        "governing": [
+          {
+            "identity": "fna-snap-qc-ett",
+            "citation": "FNA SNAP QC error tolerance threshold page",
+            "documentType": "notice",
+            "url": "https://www.fna.usda.gov/snap/qc/ett",
+            "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
+            "retrievedAt": "2026-10-11",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
+          }
+        ]
+      },
+      "notes": "Threshold amount from the FNA page (2010-2011 $25); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
     },
     {
       "layer": "federal",
