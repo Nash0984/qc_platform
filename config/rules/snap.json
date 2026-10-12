@@ -3244,12 +3244,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison I difference)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3310,12 +3310,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison II difference)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3373,12 +3373,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Comparison II is required)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3522,12 +3522,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380-1 Quality Control Review Schedule with instructions sets the procedure recorded in this rule (Item 71 allotment test code)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Selection follows Handbook 310 s.622.4: the figures with the least quantitative error, and Comparison I if both results are equal (s.1220). Comparison II when it is done and the household is ineligible on the budget-month facts is not covered by the Handbook text we hold, so it is left undetermined (0)."
@@ -3583,12 +3583,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Reviewer eligibility used for the variance)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -3643,12 +3643,12 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Reviewer allotment used for the variance)"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       }
     },
@@ -4086,7 +4086,7 @@
         "snippet": "2014 $37 FR Notice 2013 $50",
         "tier": 0,
         "snippetHash": "bdeddb19cc84e9dd58a695c93bd9b01d9b4df40c4809ce50e5ab3f261fc27031",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4096,7 +4096,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4124,7 +4124,7 @@
         "snippet": "2013 $50 2012 $50",
         "tier": 0,
         "snippetHash": "08076588950e683ad9e6a4dbe5c0ea33f004df9a0edce3d4bd1b905a33a2ba06",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4134,7 +4134,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4162,7 +4162,7 @@
         "snippet": "2012 $50 2010-2011 $25",
         "tier": 0,
         "snippetHash": "f7698e89d1173403ddb75dc836fafa6c4d90a86d00fd278355222f64289cfaaf",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4172,7 +4172,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
@@ -4200,7 +4200,7 @@
         "snippet": "2010-2011 $25 2009 (6 months only) $50",
         "tier": 0,
         "snippetHash": "7d1096861a9ae5b17869766148611ef49a79ba93aab57346d8947d116cee942d",
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4210,7 +4210,7 @@
             "url": "https://www.fna.usda.gov/snap/qc/ett",
             "sha256": "sha256:735e0d4192a69a22e0f2e250541310bfa2e337fbfcba8ad1a6e7ea23b65df2df",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)"
           }
