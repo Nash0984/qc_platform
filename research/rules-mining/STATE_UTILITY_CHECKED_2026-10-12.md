@@ -26,3 +26,9 @@ On the 380 worksheet (Basic Program Requirements) and Handbook 310 section 811 (
 fns_reviewer holds only case:read:all and analytics:read:state, so it cannot write. The readOnly flag is shown in the UI but not enforced in code; protection rests on the role having no write permissions. Duty text cites QC Policy Memo 17-01.
 ## Giannella trees
 Present for AZ, ME, MD, MO only (49 of 53 missing: Drive zip over the connector limit). Feature definitions not stated on the images; reuse permission for a white-label product not yet requested from the author.
+
+## State options loaded (config/rules/snap-state-options.json, 143 rules, tier 1, lint clean)
+Source: FNS State Options Report 17th ed., state profiles, data reference Oct 2024. 11 states (AZ ME MO CA PA NJ DE MD IL NY VA); NYC uses NY's. Options: BBCE yes/no, certification period lengths, child-support disqualification, comparable disqualification, drug felony, program administration, reporting, TBA, child-support treatment, utility treatment (mandatory SUA), E&T programs, work-requirement disqualification period and household rule.
+- Missouri: No BBCE (JAWN never claimed BBCE for MO; staged 130% is correct).
+- Not loaded: ABAWD discretionary exemptions (changed by the 2025 federal law; the enrolled text is not in the sources). Demonstration projects (CAP, ESAP, SMD). BBCE income percentages (not in this report).
+- Virginia: SUAs are NOT mandatory (optional) per the report.
