@@ -14,6 +14,7 @@ export function registerCallCenterRoutes(app: FastifyInstance, d: { svc: CallCen
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+    res.write(': connected\n\n');
     const off = await d.svc.subscribe(p, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
     const beat = setInterval(() => res.write(': ping\n\n'), 25_000);
     req.raw.on('close', () => { clearInterval(beat); off(); });

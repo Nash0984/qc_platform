@@ -5,7 +5,7 @@ import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AreaField, PickField } from "@/components/app/form";
-import { Chip, PageHead, Panel, Loading, ErrorBox, Empty } from "@/components/app/bits";
+import { Chip, PageHead, Loading, ErrorBox, Empty } from "@/components/app/bits";
 
 type BCase = { id: string; caseNumber?: string; reviewNo?: string; stage: number; hoursInStage?: number; daysLeft?: number; due?: string; reviewer?: string; version?: number };
 
@@ -40,7 +40,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
                       {typeof c.daysLeft === "number" && <Chip tone={c.daysLeft < 0 ? "bad" : c.daysLeft <= 14 ? "warn" : "neutral"}>{c.daysLeft < 0 ? `${-c.daysLeft} days over` : `${c.daysLeft} days left`}</Chip>}
                       {typeof c.hoursInStage === "number" && <Chip>{c.hoursInStage} h in stage</Chip>}
                     </div>
-                    {has("case:move_stage") && <Button variant="outline" size="sm" className="mt-2" onClick={() => setMoving(c)}>Move to another stage</Button>}
+                    {has("case:move_stage") && <Button variant="ghost" size="sm" className="mt-1 -ml-3 h-9 text-primary" onClick={() => setMoving(c)}>Move…<span className="sr-only"> {c.reviewNo ?? c.caseNumber} to another stage</span></Button>}
                   </li>
                 ))}
               </ul>

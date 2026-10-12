@@ -47,9 +47,9 @@ function Inbox() {
               <Button variant="outline" size="sm" onClick={() => setEsc({ id: a.id, note: "" })}>Pass to my supervisor</Button>
             </div>
             {esc?.id === a.id && (
-              <Form className="mt-3 max-w-md" onSubmit={async () => { if (esc.note.trim().length < 3) return; await act(a.id, "escalate", { note: esc.note.trim() }); setEsc(null); }}>
-                <TextField label="Tell your supervisor why" value={esc.note} onChange={(e) => setEsc({ id: a.id, note: e.target.value })} />
-                <Actions><Button type="submit" size="sm" disabled={esc.note.trim().length < 3}>Send</Button><Button type="button" size="sm" variant="outline" onClick={() => setEsc(null)}>Cancel</Button></Actions>
+              <Form className="mt-3 max-w-md" onSubmit={async () => { if ((esc?.note ?? "").trim().length < 3) return; await act(a.id, "escalate", { note: (esc?.note ?? "").trim() }); setEsc(null); }}>
+                <TextField label="Tell your supervisor why" value={(esc?.note ?? "")} onChange={(e) => setEsc({ id: a.id, note: e.target.value })} />
+                <Actions><Button type="submit" size="sm" disabled={(esc?.note ?? "").trim().length < 3}>Send</Button><Button type="button" size="sm" variant="outline" onClick={() => setEsc(null)}>Cancel</Button></Actions>
               </Form>)}
           </li>))}</ul>)}
     </Panel>
