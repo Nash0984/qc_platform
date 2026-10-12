@@ -380,6 +380,19 @@
       "file": "pa-55-501.txt",
       "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
       "note": "Text extracted from the official Pennsylvania Code and Bulletin page for the chapter (HTML; markup removed). Every other chapter of Subpart L (505 to 599) is marked Reserved on the same site; Pennsylvania administers SNAP under 7 CFR Chapter II and its operations manual."
+    },
+    {
+      "id": "njac-10-87",
+      "title": "N.J.A.C. 10:87 NJ SNAP Manual (all regulations through N.J. Register Vol. 57 No. 19, 2025-10-06)",
+      "documentType": "regulation",
+      "citation": "N.J.A.C. 10:87",
+      "url": "https://nj.gov/humanservices/notices/documents/rules-and-regulations/SNAPManual_10.14.25.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "njac-10-87.txt",
+      "sha256": "sha256:59d489abcb990fb5107d64a41440d05c6fe8a8d993ee4191deddd08e5416282b",
+      "note": "Official NJ Department of Human Services posting of the chapter (dated 10/14/25). Text extracted from the PDF with pdftotext -layout. Chapter source and effective date given in the file: 2022-11-16.",
+      "raw": "raw/njac-10-87.pdf",
+      "rawSha256": "sha256:34c913b5be2c7e64b8d7b3d9ac89563f7beba474be88a544609ba9fcd3ac2d64"
     }
   ]
 }
