@@ -414,7 +414,18 @@
       "retrievedAt": "2026-10-12",
       "file": "il-89-121.txt",
       "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
-      "note": "Text as published by Cornell LII, extracted from HTML; per-section source line inside the file. 39 sections are repealed or recodified and carry no text. Not yet compared with the official Illinois Administrative Code (ilga.gov)."
+      "note": "Text as published by Cornell LII, extracted from HTML; per-section source line inside the file. 39 sections are repealed or recodified and carry no text. Not yet compared with the official Illinois Administrative Code (ilga.gov). Sections 121.60, 121.61, 121.63 and 121.64 in this copy predate the 2026-02-24 amendment and print FY2025 figures; use il-89-121-ilga for those."
+    },
+    {
+      "id": "il-89-121-ilga",
+      "title": "89 Ill. Adm. Code 121, official JCAR text of sections 121.60, 121.61, 121.63 and 121.64 (amended effective 2026-02-24)",
+      "documentType": "regulation",
+      "citation": "89 Ill. Adm. Code 121 (selected sections)",
+      "url": "https://www.ilga.gov/commission/jcar/admincode/089/",
+      "retrievedAt": "2026-10-12",
+      "file": "il-89-121-ilga.txt",
+      "sha256": "sha256:438b0409fe44f82e04a5b41c750893aab48381e2ced287f48b3b838c4ee2836b",
+      "note": "Primary text from the Illinois General Assembly JCAR site, fetched with TinyFish because the shell cannot verify the ilga.gov certificate. Only four sections returned. The Cornell LII copy (il-89-121) predates the 2026-02-24 amendment for these sections and prints FY2025 figures."
     }
   ]
 }
