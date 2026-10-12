@@ -47,3 +47,13 @@
 
 ## 2026-10-11 USWDS tokens and fonts
 Web UI colors, radius and focus ring now use USWDS tokens (primary #005ea2, ink #1b1b1b, focus #2491ff). Fonts are Source Sans Pro (body), Merriweather (headings), Roboto Mono (code); body is 16px. Rebuilt and rescanned with axe on 17 screens at 2 widths: 0 violations, no reflow overflow. The only target under 44px is a switch control, which is exempt. Figma Foundations were updated to match; the Figma screens were not restyled (Starter plan call limit).
+
+## 2026-10-12 USWDS and accessibility rebuild of the interface
+- The interface now uses USWDS 3.14.0 components and Public Sans for all text. The earlier note that the app uses its own components and Source Sans / Merriweather is out of date.
+- Side navigation follows the USWDS side navigation pattern. On a phone the bar is a labelled header landmark.
+- Two-layer colour tokens (raw USWDS values, then meaning). See docs/DESIGN_TOKENS.md. Figma mirroring and the dark theme are not part of this change; dark comes last.
+- One shared form pattern (`web/src/components/app/form.tsx`): visible labels, hint and error text tied to each field, an error summary at the top of the form, and checks that run when the person submits instead of greyed-out buttons. Converted: sign in and enrolment, change proposal, Try it, change review, corrective actions, disputes, contact log, clearance amendments. Server-side checks are unchanged.
+- Fixed: the error screens crashed with React error 310 on four pages (Users, Alerts rules, Targets, Training team) because a form hook ran after an early return. Hooks are now linted in the build harness.
+- Error screens now have a level-one heading and readable text. Scrollable tables are keyboard focusable and labelled.
+- Board cards say "Here 3 days" instead of an abbreviation. Case page shows "Step n of N" on a phone. The board stacks into one column on a phone.
+- Not yet checked on screen: the phone changes, the token change and the converted forms. Accessibility scans are paused until the whole system is built. Checks run for this entry: typecheck, hooks lint and the web build.
