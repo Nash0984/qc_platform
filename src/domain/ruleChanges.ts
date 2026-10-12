@@ -33,7 +33,7 @@ export const ProposedRuleSchema = z.object({
     citation: text(500).min(3), snippet: text(4000).optional(), url: text(500).optional(), tier: z.number().int().min(0).max(3),
     verifiedBy: text(200).optional(), verifiedAt: isoDate.optional(),
     governing: z.array(z.object({
-      identity: text(80), citation: text(500), documentType: text(40), url: text(500), sha256: text(80),
+      identity: text(80), citation: text(500), documentType: text(40), url: text(500), sha256: text(80).optional(), readOnline: z.boolean().optional(),
       retrievedAt: isoDate, reviewedBy: text(200), role: z.enum(GOVERNING_ROLES), roleExplanation: text(1000),
     }).strict()).max(30).optional(),
   }),

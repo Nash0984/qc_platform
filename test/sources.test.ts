@@ -33,3 +33,14 @@ test('the source check catches an edited quote, a wrong digest and a missing gov
 test('normalizing text ignores layout, case, curly quotes and dashes only', () => {
   assert.equal(normalizeText('Washington’s  Birthday\n— third'), "washington's birthday - third");
 });
+
+test('a governing source read online needs its address and reviewer but no stored copy; without that mark a digest is required', () => {
+  const r = rules.find((x) => x.source.governing?.some((g) => g.readOnline))!;
+  assert.ok(r, 'at least one rule is verified from an online read');
+  assert.deepEqual(governingProblems(r.source.governing), []);
+  assert.deepEqual(ruleSourceProblems([r]), []);
+  const unmarked = structuredClone(r.source.governing!); delete unmarked[0].readOnline;
+  assert.match(governingProblems(unmarked).join(' '), /sha256 digest/);
+  const noUrl = structuredClone(r.source.governing!); (noUrl[0] as any).url = 'http://example.test/x';
+  assert.match(governingProblems(noUrl).join(' '), /https/);
+});

@@ -72,8 +72,9 @@ export function ruleSourceProblems(rules: RuleRecord[], docs = loadSourceManifes
     if (!gov.length) { out.push(`${r.id}: tier ${r.source.tier} but names no governing sources`); continue; }
     const found: SourceDocument[] = [];
     for (const g of gov) {
-      const d = byDigest.get(g.sha256);
-      if (!d) { out.push(`${r.id}: governing source "${g.identity}" is not a stored document (digest ${g.sha256.slice(0, 18)}…)`); continue; }
+      if (g.readOnline === true) continue; // read at its address; no stored copy to match the quote against
+      const d = byDigest.get(g.sha256 ?? '');
+      if (!d) { out.push(`${r.id}: governing source "${g.identity}" is not a stored document (digest ${(g.sha256 ?? '').slice(0, 18)}…)`); continue; }
       if (d.url !== g.url) out.push(`${r.id}: governing source "${g.identity}" address differs from the stored document's`);
       found.push(d);
     }

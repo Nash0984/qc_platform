@@ -77,9 +77,14 @@ export async function openTestDb(): Promise<TestDb> {
   template ??= openDb();
   const d = await (await template).clone() as TestDb; opened.push(d); return d;
 }
-export async function apiEnv(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
+/** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */
+export async function bootWorld(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
   const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024; mut?.(cfg);
   const db = await openTestDb(); const built = await buildApp({ db, cfg, key: randomBytes(32), baseUrl: 'http://localhost:3999' });
+  return { cfg, db, ...built };
+}
+export async function apiEnv(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
+  const { cfg, db, ...built } = await bootWorld(mut);
   await seedDemo(db, cfg, built.auth, built.svc, 4);
   const call = async (jar: Jar, method: string, url: string, body?: unknown) => {
     const r = await built.app.inject({ method: method as 'GET', url, payload: body as object, headers: { ...(jar.cookie ? { cookie: jar.cookie } : {}), ...(jar.csrf && method !== 'GET' ? { 'x-csrf-token': jar.csrf } : {}) } });

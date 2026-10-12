@@ -193,9 +193,9 @@ describe('service accounts never hold decision permissions', () => {
     assert.ok(svc.length >= 1);
     for (const [name, r] of svc) { assert.ok(r.permissions.length > 0, name); for (const p of r.permissions) assert.ok(p.startsWith('intake:'), `${name}: ${p}`); }
   });
-  test('service_adapter has exactly intake:write and none of the decision permissions', () => {
+  test('service_adapter has exactly the intake permissions (write, and call for the call center) and none of the decision permissions', () => {
     const s: Principal = { id: 's', kind: 'service', roles: ['service_adapter'], aal: 2 };
-    assert.deepEqual([...pol.permissionsOf(s)], ['intake:write']);
+    assert.deepEqual([...pol.permissionsOf(s)].sort(), ['intake:call', 'intake:write']);
     for (const p of decision) assert.equal(pol.has(s, p), false, p);
     assert.equal(pol.analyticsScope(s), 'none');
   });

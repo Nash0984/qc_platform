@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openTestDb } from './support.js';
+import { bootWorld } from './support.js';
 import { loadTenantConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService, AuthError } from '../src/auth/service.js';
@@ -8,11 +8,7 @@ import { currentCode } from '../src/auth/totp.js';
 import { randomBytes } from 'node:crypto';
 
 async function setup() {
-  const cfg = loadTenantConfig();
-  cfg.auth.password.scryptN = 1024; // fast for tests only
-  const db = await openTestDb();
-  const audit = new Audit(db, cfg.tenantId);
-  const auth = new AuthService(db, cfg, audit, randomBytes(32));
+  const { cfg, db, audit, auth } = await bootWorld();
   return { cfg, db, audit, auth };
 }
 const PW = 'correct horse battery staple 77';

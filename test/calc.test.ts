@@ -11,10 +11,10 @@ const P = testParams();
 const B: Inputs = { hh: 1, ed: false, cat: false, earned: 0, unearned: 0, medical: 0, depcare: 0, child: 0, rent: 0, util: 0, homeless: false };
 const run = (o: Partial<Inputs>) => calc({ ...B, ...o }, P);
 
-test('FY2027 benefit tables are in force for an October 2026 sample month and name their source (tier 1: secondary quoting the FNS source; tier 0 needs a separate approver)', () => {
+test('FY2027 benefit tables are in force for an October 2026 sample month and name their source (tier 0: checked against the FNS source)', () => {
   const dollars = (id: string) => P.rules.resolve(id, P.scope).rule;
   for (const id of ['snap.param.shelter_cap', 'snap.param.min_benefit', 'snap.param.homeless_ded', 'snap.param.std_ded', 'snap.param.tfp', 'snap.param.tfp_addl', 'snap.param.gross_limit', 'snap.param.gross_addl', 'snap.param.net_limit', 'snap.param.net_addl'])
-    { assert.equal(dollars(id).source.tier, 1, id); assert.ok(dollars(id).source.citation, id); }
+    { assert.equal(dollars(id).source.tier, 0, id); assert.ok(dollars(id).source.citation, id); }
   assert.equal(dollars('snap.param.shelter_cap').value, 76900); assert.equal((dollars('snap.param.tfp').value as any)['1'], 30600); assert.equal(dollars('snap.param.min_benefit').value, 2500);
 });
 

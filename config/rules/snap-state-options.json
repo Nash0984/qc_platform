@@ -17,8 +17,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -28,7 +28,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -53,8 +53,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Certification Period Lengths 12 months, 24 months",
         "snippetHash": "8aa2e880e7de7efc778cfcec77a4a58f0bda143cd58d58d980b2241c24bbf4f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -64,7 +64,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -89,8 +89,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -100,7 +100,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -125,8 +125,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -136,7 +136,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -161,8 +161,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Program Administration State-administered",
         "snippetHash": "bd353bff2d88d5cc06356b108d709193f5b661660f8af334ba3ff00c35abc893",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -172,7 +172,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -197,8 +197,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified and change reporting",
         "snippetHash": "34aaa35cfb26de35738148e4d84b1cc761983d48199f5ccc547c2169b04fd209",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -208,7 +208,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -233,8 +233,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -244,7 +244,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -269,8 +269,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Deducted from income",
         "snippetHash": "cd675a5a7bda346fbd7cac432ad720e2a87de5f03bb748cef796bc8f95db8be6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -280,7 +280,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -305,8 +305,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -316,7 +316,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -341,8 +341,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -352,7 +352,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -377,8 +377,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications Modified disqualification",
         "snippetHash": "9ec59a46d3fb828a0d71323d4f2014a823e809c6a84cb2c299c1f45e2e1eb902",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -388,7 +388,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -413,8 +413,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -424,7 +424,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -449,8 +449,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Arizona (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify the entire household if the head of household Household fails to comply",
         "snippetHash": "3f69fd31c1fda5815c59670f1982d54a27fe5418d3b26b10dee596a16039a7e6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -460,7 +460,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -485,8 +485,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -496,7 +496,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -521,8 +521,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Certification Period Lengths 12 months, 24 months",
         "snippetHash": "8aa2e880e7de7efc778cfcec77a4a58f0bda143cd58d58d980b2241c24bbf4f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -532,7 +532,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -557,8 +557,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -568,7 +568,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -593,8 +593,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -604,7 +604,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -629,8 +629,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Program Administration Region, district, or county administered",
         "snippetHash": "aca893ec684b7246daa43ee38d58c35874a3ec18f21f86eb57538969a824181f",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -640,7 +640,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -665,8 +665,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified reporting",
         "snippetHash": "14c4d42b24b25510e818482ae5a44e6a310f193bb4302f93d6dc8d93780dba57",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -676,7 +676,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -701,8 +701,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -712,7 +712,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -737,8 +737,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -748,7 +748,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -773,8 +773,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -784,7 +784,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -809,8 +809,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -820,7 +820,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -845,8 +845,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications Modified disqualification",
         "snippetHash": "9ec59a46d3fb828a0d71323d4f2014a823e809c6a84cb2c299c1f45e2e1eb902",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -856,7 +856,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -881,8 +881,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -892,7 +892,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -917,8 +917,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: California (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -928,7 +928,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -953,8 +953,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -964,7 +964,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -989,8 +989,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Certification Period Lengths 12 months, 24 months",
         "snippetHash": "8aa2e880e7de7efc778cfcec77a4a58f0bda143cd58d58d980b2241c24bbf4f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1000,7 +1000,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1025,8 +1025,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1036,7 +1036,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1061,8 +1061,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1072,7 +1072,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1097,8 +1097,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Program Administration State-administered",
         "snippetHash": "bd353bff2d88d5cc06356b108d709193f5b661660f8af334ba3ff00c35abc893",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1108,7 +1108,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1133,8 +1133,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified reporting only",
         "snippetHash": "c7b3dc6e87db32c90b5db327f01121a26e2508572e5ae8a0cc792d23d6d408d7",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1144,7 +1144,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1169,8 +1169,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "TBA No TBA",
         "snippetHash": "0387534612cdb072a23f29735c5a87235710c89cbd8725e3636dd00038d590fb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1180,7 +1180,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1205,8 +1205,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1216,7 +1216,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1241,8 +1241,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1252,7 +1252,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1277,8 +1277,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1288,7 +1288,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1313,8 +1313,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications No disqualification",
         "snippetHash": "e5eb347b299d881660a15cae57d27e56cbff37f2724117e1d4f147919ee500cc",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1324,7 +1324,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1349,8 +1349,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1360,7 +1360,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1385,8 +1385,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Delaware (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1396,7 +1396,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1421,8 +1421,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1432,7 +1432,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1457,8 +1457,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Certification Period Lengths 12 months, 24 months",
         "snippetHash": "8aa2e880e7de7efc778cfcec77a4a58f0bda143cd58d58d980b2241c24bbf4f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1468,7 +1468,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1493,8 +1493,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1504,7 +1504,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1529,8 +1529,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1540,7 +1540,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1565,8 +1565,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Program Administration State-administered",
         "snippetHash": "bd353bff2d88d5cc06356b108d709193f5b661660f8af334ba3ff00c35abc893",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1576,7 +1576,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1601,8 +1601,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified and change reporting",
         "snippetHash": "34aaa35cfb26de35738148e4d84b1cc761983d48199f5ccc547c2169b04fd209",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1612,7 +1612,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1637,8 +1637,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1648,7 +1648,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1673,8 +1673,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1684,7 +1684,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1709,8 +1709,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1720,7 +1720,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1745,8 +1745,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Extended disqualification periods",
         "snippetHash": "6d3709d76f5a996f5ddd874c1ba4be0e64883b72d85cc499dae1a24ec018160f",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1756,7 +1756,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1781,8 +1781,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications No disqualification",
         "snippetHash": "e5eb347b299d881660a15cae57d27e56cbff37f2724117e1d4f147919ee500cc",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1792,7 +1792,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1817,8 +1817,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1828,7 +1828,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1853,8 +1853,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Illinois (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1864,7 +1864,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1889,8 +1889,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1900,7 +1900,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1925,8 +1925,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Certification Period Lengths 12 months",
         "snippetHash": "19436c6581c52ec391ffed7a5a369daeb32d814bed52fb30674b43b9c6bcc807",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1936,7 +1936,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1961,8 +1961,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -1972,7 +1972,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -1997,8 +1997,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Comparable Disqualifications Comparable disqualifications",
         "snippetHash": "c9497c6dced9a6ddaf6d7cbc355a66dc99ca567742b01cbaf8d8fe3095064cca",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2008,7 +2008,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2033,8 +2033,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Program Administration State-administered",
         "snippetHash": "bd353bff2d88d5cc06356b108d709193f5b661660f8af334ba3ff00c35abc893",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2044,7 +2044,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2069,8 +2069,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified reporting only",
         "snippetHash": "c7b3dc6e87db32c90b5db327f01121a26e2508572e5ae8a0cc792d23d6d408d7",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2080,7 +2080,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2105,8 +2105,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2116,7 +2116,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2141,8 +2141,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2152,7 +2152,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2177,8 +2177,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2188,7 +2188,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2213,8 +2213,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2224,7 +2224,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2249,8 +2249,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications No disqualification",
         "snippetHash": "e5eb347b299d881660a15cae57d27e56cbff37f2724117e1d4f147919ee500cc",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2260,7 +2260,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2285,8 +2285,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2296,7 +2296,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2321,8 +2321,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maine (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2332,7 +2332,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2357,8 +2357,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2368,7 +2368,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2393,8 +2393,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Certification Period Lengths 4 months, 6 months, 12 months, 24 months",
         "snippetHash": "2555283af3a01c18d4d36e93e2fedce947c65a0036de56c8e7d612d90197a4db",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2404,7 +2404,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2429,8 +2429,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2440,7 +2440,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2465,8 +2465,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2476,7 +2476,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2501,8 +2501,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Program Administration State-administered",
         "snippetHash": "bd353bff2d88d5cc06356b108d709193f5b661660f8af334ba3ff00c35abc893",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2512,7 +2512,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2537,8 +2537,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified reporting only",
         "snippetHash": "c7b3dc6e87db32c90b5db327f01121a26e2508572e5ae8a0cc792d23d6d408d7",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2548,7 +2548,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2573,8 +2573,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2584,7 +2584,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2609,8 +2609,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Deducted from income",
         "snippetHash": "cd675a5a7bda346fbd7cac432ad720e2a87de5f03bb748cef796bc8f95db8be6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2620,7 +2620,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2645,8 +2645,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2656,7 +2656,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2681,8 +2681,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2692,7 +2692,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2717,8 +2717,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications No disqualification",
         "snippetHash": "e5eb347b299d881660a15cae57d27e56cbff37f2724117e1d4f147919ee500cc",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2728,7 +2728,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2753,8 +2753,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2764,7 +2764,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2789,8 +2789,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Maryland (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2800,7 +2800,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2825,8 +2825,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "BBCE No BBCE",
         "snippetHash": "39204813202d0c35775b2fb08f82c5b1565420cf31fd2bfd48666bc7b83ea048",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2836,7 +2836,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2861,8 +2861,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Certification Period Lengths 12 months, 24 months",
         "snippetHash": "8aa2e880e7de7efc778cfcec77a4a58f0bda143cd58d58d980b2241c24bbf4f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2872,7 +2872,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2897,8 +2897,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2908,7 +2908,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2933,8 +2933,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2944,7 +2944,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -2969,8 +2969,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Program Administration State-administered",
         "snippetHash": "bd353bff2d88d5cc06356b108d709193f5b661660f8af334ba3ff00c35abc893",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -2980,7 +2980,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3005,8 +3005,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified reporting only",
         "snippetHash": "c7b3dc6e87db32c90b5db327f01121a26e2508572e5ae8a0cc792d23d6d408d7",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3016,7 +3016,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3041,8 +3041,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "TBA No TBA",
         "snippetHash": "0387534612cdb072a23f29735c5a87235710c89cbd8725e3636dd00038d590fb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3052,7 +3052,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3077,8 +3077,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3088,7 +3088,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3113,8 +3113,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3124,7 +3124,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3149,8 +3149,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3160,7 +3160,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3185,8 +3185,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications Modified disqualification",
         "snippetHash": "9ec59a46d3fb828a0d71323d4f2014a823e809c6a84cb2c299c1f45e2e1eb902",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3196,7 +3196,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3221,8 +3221,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3232,7 +3232,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3257,8 +3257,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Missouri (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3268,7 +3268,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3293,8 +3293,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3304,7 +3304,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3329,8 +3329,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Certification Period Lengths 12 months, 24 months",
         "snippetHash": "8aa2e880e7de7efc778cfcec77a4a58f0bda143cd58d58d980b2241c24bbf4f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3340,7 +3340,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3365,8 +3365,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3376,7 +3376,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3401,8 +3401,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3412,7 +3412,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3437,8 +3437,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Program Administration Region, district, or county administered",
         "snippetHash": "aca893ec684b7246daa43ee38d58c35874a3ec18f21f86eb57538969a824181f",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3448,7 +3448,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3473,8 +3473,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified and change reporting",
         "snippetHash": "34aaa35cfb26de35738148e4d84b1cc761983d48199f5ccc547c2169b04fd209",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3484,7 +3484,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3509,8 +3509,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "TBA No TBA",
         "snippetHash": "0387534612cdb072a23f29735c5a87235710c89cbd8725e3636dd00038d590fb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3520,7 +3520,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3545,8 +3545,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3556,7 +3556,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3581,8 +3581,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3592,7 +3592,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3617,8 +3617,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3628,7 +3628,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3653,8 +3653,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications Modified disqualification",
         "snippetHash": "9ec59a46d3fb828a0d71323d4f2014a823e809c6a84cb2c299c1f45e2e1eb902",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3664,7 +3664,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3689,8 +3689,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3700,7 +3700,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3725,8 +3725,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New Jersey (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3736,7 +3736,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3761,8 +3761,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3772,7 +3772,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3797,8 +3797,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Certification Period Lengths 6 months, 12 months, 24 months",
         "snippetHash": "a40a79bf4c70e84efe42c817b1f24697bcd80ef6b485192ea021bf82d33c5996",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3808,7 +3808,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3833,8 +3833,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3844,7 +3844,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3869,8 +3869,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3880,7 +3880,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3905,8 +3905,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Program Administration Region, district, or county administered",
         "snippetHash": "aca893ec684b7246daa43ee38d58c35874a3ec18f21f86eb57538969a824181f",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3916,7 +3916,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3941,8 +3941,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified and change reporting",
         "snippetHash": "34aaa35cfb26de35738148e4d84b1cc761983d48199f5ccc547c2169b04fd209",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3952,7 +3952,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -3977,8 +3977,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -3988,7 +3988,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4013,8 +4013,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4024,7 +4024,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4049,8 +4049,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4060,7 +4060,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4085,8 +4085,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4096,7 +4096,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4121,8 +4121,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications No disqualification",
         "snippetHash": "e5eb347b299d881660a15cae57d27e56cbff37f2724117e1d4f147919ee500cc",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4132,7 +4132,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4157,8 +4157,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary and mandatory",
         "snippetHash": "3b7d399c3c0832200a84992ec8ba2ca9f9cb3d8021dfadc8c3ff634b8436c88a",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4168,7 +4168,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4193,8 +4193,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: New York (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4204,7 +4204,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4229,8 +4229,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4240,7 +4240,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4265,8 +4265,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Certification Period Lengths 4 months, 6 months, 12 months, 24 months",
         "snippetHash": "2555283af3a01c18d4d36e93e2fedce947c65a0036de56c8e7d612d90197a4db",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4276,7 +4276,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4301,8 +4301,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4312,7 +4312,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4337,8 +4337,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4348,7 +4348,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4373,8 +4373,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Program Administration State-administered",
         "snippetHash": "bd353bff2d88d5cc06356b108d709193f5b661660f8af334ba3ff00c35abc893",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4384,7 +4384,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4409,8 +4409,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified and change reporting",
         "snippetHash": "34aaa35cfb26de35738148e4d84b1cc761983d48199f5ccc547c2169b04fd209",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4420,7 +4420,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4445,8 +4445,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4456,7 +4456,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4481,8 +4481,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Deducted from income",
         "snippetHash": "cd675a5a7bda346fbd7cac432ad720e2a87de5f03bb748cef796bc8f95db8be6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4492,7 +4492,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4517,8 +4517,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses Mandatory SUAs",
         "snippetHash": "26fa789e3729555b1f3264a94b386630704e0dbfe371c1a739eeb1c2dd8fe5bb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4528,7 +4528,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4553,8 +4553,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4564,7 +4564,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4587,10 +4587,10 @@
       },
       "source": {
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
-        "snippet": "No disqualification | Drug Felony Disqualifications | Note: State law allows for modified or no disqualification",
-        "snippetHash": "f2f86f74fe86914bdb20a011356b67188c26d209e4aa2c4c03a346fb9e6cbe37",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "snippet": "No disqualification Drug Felony Disqualifications Note: State law allows for modified or no disqualification",
+        "snippetHash": "0f305e01845f2358b4b6a0c5743d6ff01f2a9c60e7de8243660b3d1efc2d18ef",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4600,7 +4600,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4625,8 +4625,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4636,7 +4636,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4661,8 +4661,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Pennsylvania (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify only the individual who fails to comply",
         "snippetHash": "ccd6edf08a26cb75e2cf6736343581cc64cc4f7e68fd5cc9c512eb55e369f9d0",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4672,7 +4672,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4697,8 +4697,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "BBCE BBCE",
         "snippetHash": "b3e494b58ee26dac3a15be1ef3ac17e870555319bfebe822c89187d22e47e7f6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4708,7 +4708,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4733,8 +4733,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Certification Period Lengths 4 months, 6 months, 12 months, 24 months",
         "snippetHash": "2555283af3a01c18d4d36e93e2fedce947c65a0036de56c8e7d612d90197a4db",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4744,7 +4744,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4769,8 +4769,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Child Support-Related Disqualifications None",
         "snippetHash": "448367046d43f2c34990a654864cdbee28434decb9a7e6c5b5816588d4edec31",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4780,7 +4780,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4805,8 +4805,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Comparable Disqualifications No comparable disqualifications",
         "snippetHash": "d0b18cacececcf17fdd71214b2bc79db88c189532e678f72926c55c619712796",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4816,7 +4816,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4841,8 +4841,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Program Administration Region, district, or county administered",
         "snippetHash": "aca893ec684b7246daa43ee38d58c35874a3ec18f21f86eb57538969a824181f",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4852,7 +4852,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4877,8 +4877,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Reporting Requirements Simplified and change reporting",
         "snippetHash": "34aaa35cfb26de35738148e4d84b1cc761983d48199f5ccc547c2169b04fd209",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4888,7 +4888,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4913,8 +4913,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "TBA TBA",
         "snippetHash": "b787aa4368419a8b3d87ed9ddd28eac03c25a7795893af356e4f63664903e074",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4924,7 +4924,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4949,8 +4949,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Treatment of Child Support Payments Excluded from income",
         "snippetHash": "6c0c3719e08510790f220a9d3367f32e6fe992c89457a8259ac933e1bb1ab13b",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4960,7 +4960,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -4985,8 +4985,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Treatment of Utility Expenses SUAs not mandatory",
         "snippetHash": "34b27635e81415ecd852eec6ff79edc2545ba59619dadde7140f097ee77f89cb",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -4996,7 +4996,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -5021,8 +5021,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Work Requirements: Disqualification Period Policy Minimum disqualification periods",
         "snippetHash": "6fb75216038a2f5a3f6fc5b82ba6c7367638ee0823bc791b0ca145cc5e55f92e",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -5032,7 +5032,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -5057,8 +5057,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Drug Felony Disqualifications No disqualification",
         "snippetHash": "e5eb347b299d881660a15cae57d27e56cbff37f2724117e1d4f147919ee500cc",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -5068,7 +5068,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -5093,8 +5093,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Voluntary and Mandatory SNAP Employment and Voluntary only",
         "snippetHash": "ad278ce6b7e2633fbebbae8bc4972c10ce620d741be8f119a64e832779c88ba2",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -5104,7 +5104,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }
@@ -5129,8 +5129,8 @@
         "citation": "FNS SNAP State Options Report, 17th Edition (2025), State profile: Virginia (data reference period October 2024)",
         "snippet": "Work Requirements: Option to Disqualify the Entire Disqualify the entire household if the head of household Household fails to comply",
         "snippetHash": "3f69fd31c1fda5815c59670f1982d54a27fe5418d3b26b10dee596a16039a7e6",
-        "tier": 1,
-        "verifiedBy": "Claude session read of the FNS report text 2026-10-12; not yet reviewed by a director",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
         "verifiedAt": "2026-10-12",
         "governing": [
           {
@@ -5140,7 +5140,7 @@
             "url": "https://digitalgovernmenthub.org/wp-content/uploads/2025/09/snap-stateOptionsReport-17edition-1.pdf",
             "sha256": "sha256:d5f4b453299703c4e4a6c4a3d8dd2efaa0d6b34d917b59d13b5167907be0e48e",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-12; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "The report records which federal SNAP option this State had chosen as of October 2024; the choice is what differs from the default federal rule"
           }

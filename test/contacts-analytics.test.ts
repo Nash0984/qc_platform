@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { qcFor } from './support.js';
 import { randomBytes } from 'node:crypto';
 import { q } from '../src/db/client.js';
-import { openTestDb } from './support.js';
+import { bootWorld } from './support.js';
 import { loadTenantConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
@@ -12,12 +11,10 @@ import { seedDemo } from '../src/seed.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
-  const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024;
-  const db = await openTestDb(); const qc = await qcFor(db); const audit = new Audit(db, cfg.tenantId);
-  const auth = new AuthService(db, cfg, audit, randomBytes(32)); const svc = new CaseService(db, cfg, audit, qc);
+  const { cfg, db, auth, svc, audit } = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 12);
   const P = async (email: string): Promise<Principal> => auth.principalOf(seeded.ids[email], 2, new Date());
-  return { cfg, db, svc, auth, P, seeded };
+  return { cfg, db, svc, auth, audit, P, seeded };
 }
 
 test('contact log: assigned reviewer logs contacts; bad type, empty outcome and other reviewers are refused', async () => {
@@ -81,8 +78,7 @@ test('tenant filters: user, transmittal and reviewer queries are scoped to the t
 });
 
 test('audit log: a fork of the chain and TRUNCATE are refused by the database', async () => {
-  const w = await world(); const { db, cfg } = w;
-  const audit = new Audit(db, cfg.tenantId);
+  const w = await world(); const { db, cfg } = w; const audit = w.audit;
   await audit.append({ action: 'test.one', outcome: 'success' }); await audit.append({ action: 'test.two', outcome: 'success' });
   const rows = await q<any>(db, 'SELECT prev_hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 2', [cfg.tenantId]);
   await assert.rejects(() => db.query("INSERT INTO audit_log (tenant_id, action, outcome, prev_hash, hash) VALUES ($1,'fork','success',$2,'x')", [cfg.tenantId, rows[1].prev_hash]), (e: any) => e.code === '23505');

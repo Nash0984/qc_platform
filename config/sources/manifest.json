@@ -347,6 +347,17 @@
       "file": "data/giannella-snap_state_options_long_all_years.csv",
       "sha256": "sha256:37417d5b565c4fc96f78275e3d49a4c4f90cd2c65a0fc9abe2c931ab57462749",
       "note": "Third-party derived data, commit eedb3f5027d1e22905c69734a96635c46d031033, Apache-2.0, attribution required (Eric Giannella, Georgetown). Values must be verified against FNS sources before rules cite them. All copied CSVs are in data/ with giannella- prefix."
+    },
+    {
+      "id": "fna-snap-bbce",
+      "title": "FNA Broad-Based Categorical Eligibility chart (page updated 2026-06-29)",
+      "documentType": "notice",
+      "citation": "FNA SNAP BBCE state chart",
+      "url": "https://www.fna.usda.gov/snap/broad-based-categorical-eligibility",
+      "retrievedAt": "2026-10-12",
+      "file": "fna-snap-bbce.txt",
+      "sha256": "sha256:9a49832ec59af4c3d06a7b018f58359e75ce42f0ed5c694ae565407333488809",
+      "note": "Page text as returned by a fetch tool (markdown); original HTML not stored, so the digest is of this stored text. Lists 46 BBCE jurisdictions with the gross income limit of the TANF/MOE program as a percent of the poverty guideline."
     }
   ]
 }

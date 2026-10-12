@@ -51,7 +51,7 @@ const todayYmd = () => new Date().toISOString().slice(0, 10);
 
 export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[]; }
 
-export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules }> {
+export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules; disputes: DisputeService }> {
   const app = Fastify({ logger: false, trustProxy: d.trustedProxies?.length ? d.trustedProxies : false });
   const audit = new Audit(d.db, d.cfg.tenantId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
@@ -164,7 +164,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   // ---------- cases ----------
   const parseIntake = (body: unknown) => {
     const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), initial: z.boolean().optional(), elig: eligibilitySchema.optional() });
-    return z.object({ reviewNo: z.string(), caseNumber: z.string(), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(body)
+    return z.object({ reviewNo: z.string(), caseNumber: z.string().min(1).max(10), type: z.enum(['Active', 'Negative']).optional(), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(body)
   };
   app.post('/api/intake', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req) => {
     const p = await principalOf(req);
@@ -351,5 +351,5 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   await app.register(fstatic, { root: fileURLToPath(new URL('../public/', import.meta.url)), wildcard: false });
   app.setNotFoundHandler((req, reply) => { if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Not found' }); return reply.sendFile('index.html'); });
-  return { app, audit, auth, svc, qc };
+  return { app, audit, auth, svc, qc, disputes };
 }

@@ -18,9 +18,9 @@
         "citation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06, 2026-09-17), Section 120 Review Periods / Section 190",
         "snippet": "All cases (100 percent) selected in a sample month must be disposed of and the findings released to FNA within 115 days of the end of the sample month.",
         "snippetHash": "d67f349dc3d494d55b4ed4c38580386c58c685a8a1295a8b1a812a81e136b79c",
-        "tier": 1,
-        "verifiedBy": "graham.oneill@gmail.com (session read)",
-        "verifiedAt": "2026-10-10",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12",
         "governing": [
           {
             "identity": "fna-handbook-310-2026",
@@ -29,7 +29,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Days after the end of the sample month to dispose of a review)"
           }
@@ -54,9 +54,9 @@
         "citation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06, 2026-09-17), Section 1422, 1433",
         "snippet": "A State agency must request arbitration within 20 calendar days of receipt of the regional findings letter. The first day of the 20-day period begins on the day after the day the State agency receives the findings.",
         "snippetHash": "acd0a324d11081cd878220d29edb24e5a4a679ed02652564ec67e4e9be59d0b5",
-        "tier": 1,
-        "verifiedBy": "graham.oneill@gmail.com (session read)",
-        "verifiedAt": "2026-10-10",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12",
         "governing": [
           {
             "identity": "fna-handbook-310-2026",
@@ -65,7 +65,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:a79af07026cc16d8b9cb52105101a6b7ddabbf045d23163658a906a6f39b1927",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNA Handbook 310, Last Updated October 2026 (QC PM 26-06) sets the procedure recorded in this rule (Days to request arbitration of a regional findings letter)"
           }
@@ -145,9 +145,9 @@
         "citation": "5 U.S.C. 6103(a),(b) (Cornell LII mirror, read 2026-10-10: https://law.cornell.edu/uscode/text/5/6103)",
         "snippet": "Juneteenth National Independence Day, June 19. Independence Day, July 4. Labor Day, the first Monday in September. Columbus Day, the second Monday in October.",
         "snippetHash": "c9c5b82d74a58365265e9ab04b7b132898669b81b7f1e94626f17d4e07875a59",
-        "tier": 1,
-        "verifiedBy": "graham.oneill@gmail.com (session read)",
-        "verifiedAt": "2026-10-10",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12",
         "governing": [
           {
             "identity": "usc-5-6103",
@@ -156,7 +156,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/5/6103",
             "sha256": "sha256:1012187caad462f84b5efbd15c6b2730b0f0a9e35ba5f4f12c2defda0a3bcfd0",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "5 U.S.C. 6103, Holidays states the requirement recorded in this rule (Federal legal public holidays used to extend a deadline)"
           }
@@ -185,9 +185,9 @@
         "citation": "FNS-380-1 (OMB 0584-0299), Item 13 (stored copy; see governing sources)",
         "snippet": "These nature codes may be used in any element: Nature code (97) - Change was not required to be reported by the household or acted upon by the State agency based on timeframes and reporting requirements. Nature code (98) - Transcription or computation errors. Nature code (99) - Use this nature code when 97,98, or none of the listed nature codes under an element apply to the error being recorded.",
         "snippetHash": "018e1f78b8ca1d2a8a5332e304c3f7b0412bbf3cfb004edae9750803c9332ef8",
-        "tier": 1,
-        "verifiedBy": "graham.oneill@gmail.com (session read)",
-        "verifiedAt": "2026-10-10",
+        "tier": 0,
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12",
         "governing": [
           {
             "identity": "fns-380-1-schedule",
@@ -196,7 +196,7 @@
             "url": "https://www.fns.usda.gov/taxonomy/term/142",
             "sha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e",
             "retrievedAt": "2026-10-10",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "defines_procedure",
             "roleExplanation": "FNS-380-1 Quality Control Review Schedule with instructions sets the procedure recorded in this rule (Nature codes valid with any element)"
           }
@@ -220,14 +220,27 @@
       "value": "2025-11-01",
       "source": {
         "citation": "FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03)",
-        "snippet": "120-day variance exclusion ... ends November 1, 2025",
-        "snippetHash": "c1f3598149e8d87f66151aabe67b43909d5f2493d40a5d5aa4d21165468676cd",
-        "tier": 3,
-        "verifiedBy": "Claude session read 2026-10-11 via WebFetch summary; no stored copy; not reviewed by a director",
-        "verifiedAt": "2026-10-11",
-        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf"
+        "snippet": "The exclusionary period end date for all the above provisions is November 1, 2025.",
+        "snippetHash": "8d41975c745eb751241139656bdeb21ee72a2ce6578e31fe1099c00067b29ce3",
+        "tier": 0,
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
+        "governing": [
+          {
+            "identity": "fns-obbb-abawd-exceptions-memo",
+            "citation": "FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03)",
+            "documentType": "memo",
+            "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedAt": "2026-10-12"
       },
-      "notes": "Read through a fetch summary, not a stored copy. Scope detail (which action dates qualify, late-implementing States) should be confirmed from the memo text. Not wired into variance calculation."
+      "notes": "Read through a fetch summary, not a stored copy. Scope detail (which action dates qualify, late-implementing States) should be confirmed from the memo text. Not wired into variance calculation. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
     {
       "layer": "federal",
@@ -245,14 +258,27 @@
       "value": "2025-11-01",
       "source": {
         "citation": "FNS SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Implementation Memorandum (2025-10-31)",
-        "snippet": "120-day variance exclusion ... ends November 1, 2025",
-        "snippetHash": "c1f3598149e8d87f66151aabe67b43909d5f2493d40a5d5aa4d21165468676cd",
-        "tier": 3,
-        "verifiedBy": "Claude session read 2026-10-11 via WebFetch summary; no stored copy; not reviewed by a director",
-        "verifiedAt": "2026-10-11",
-        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-alien-eligibility.pdf"
+        "snippet": "until the exclusionary period end date on November 1, 2025",
+        "snippetHash": "fbe789a9218616969f7e352bffbef590b63deed715f0d1e71bd597ca8af22345",
+        "tier": 0,
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-alien-eligibility.pdf",
+        "governing": [
+          {
+            "identity": "fns-obbb-alien-eligibility-memo",
+            "citation": "FNS SNAP Provisions of the OBBB Act of 2025: Alien SNAP Eligibility - Implementation Memorandum (2025-10-31)",
+            "documentType": "memo",
+            "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-alien-eligibility.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The FNS implementation memo states the end of the quality control exclusion period recorded in this rule"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedAt": "2026-10-12"
       },
-      "notes": "Read through a fetch summary, not a stored copy. Not wired into variance calculation. Confirm the end date against the memo text."
+      "notes": "Read through a fetch summary, not a stored copy. Not wired into variance calculation. Confirm the end date against the memo text. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file."
     },
     {
       "layer": "federal",
@@ -323,7 +349,7 @@
         "citation": "7 CFR 275.11(b)",
         "snippet": "10,000 to 59,999 n = 300 + [0.042(N−10,000)]",
         "snippetHash": "1eb38d184ebac6aefa4375afba6508ed1a63da32b9d968993983782c8cd37b5d",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -332,13 +358,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "N is the average monthly reviewable caseload during the annual review period. The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
@@ -411,7 +437,7 @@
         "citation": "7 CFR 275.11(b)",
         "snippet": "12,942 to 59,999 n = 300 + [0.0153(N−12,941)]",
         "snippetHash": "346e98e4f66d805b9930681a9e7dfedd0eaf9fdefd5cd47fc95545a4c71bb919",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -420,13 +446,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Requires the sampling-plan statement in 275.11(a)(2)(iii). The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
@@ -499,7 +525,7 @@
         "citation": "7 CFR 275.11(b)",
         "snippet": "500 to 4,999 n = 150 + [0.144(N−500)]",
         "snippetHash": "847e8c2da8adad871794c9d0f4d8bb4aee6a33fa0dd26f4aa79179b81604bd16",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -508,13 +534,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "N is the average monthly negative caseload. The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
@@ -587,7 +613,7 @@
         "citation": "7 CFR 275.11(b)",
         "snippet": "684 to 4,999 n = 150 + [ 0.1224(N−683)]",
         "snippetHash": "1a965d89e7596d59907d29897d5c80def5448de33b06526f64f715403457da86",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -596,13 +622,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Requires the sampling-plan statement in 275.11(a)(2)(iv). The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
@@ -623,7 +649,7 @@
         "citation": "7 CFR 275.11(b)(3)",
         "snippet": "If the actual caseload is more than 20 percent larger than the estimated caseload",
         "snippetHash": "8dbfcc4a8dd117b7f5f51e08466be08c8e1c3ecb57605d9851961d4d88b018d7",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -632,13 +658,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Below 20 percent, FNS does not penalize a State that does not adjust its sample size."
     },
@@ -659,7 +685,7 @@
         "citation": "7 CFR 275.20(a)",
         "snippet": "shall submit its review schedule to the appropriate FNS regional office at least 60 days prior to the beginning of the next year's review period",
         "snippetHash": "957582d41440e2ba1061118d6ed4430574c74f62f9d6f68dd0e34291a4f2027f",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -668,13 +694,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -695,7 +721,7 @@
         "citation": "7 CFR 275.21(c)",
         "snippet": "the monthly progress of sample selection and completion within 125 days after the end of the sample month",
         "snippetHash": "8b9ae7c67a46d2f12c09e7b69f943f48dd2ad7db8f49354f3540145a64026d0b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -704,13 +730,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Extends automatically if FNS extends the 275.21(b)(2) disposition time frame."
     },
@@ -731,7 +757,7 @@
         "citation": "7 CFR 275.8(a)",
         "snippet": "FNS will notify State agencies of the minimum program areas to be reviewed at least 90 days before the beginning of each annual review period",
         "snippetHash": "6ce254926ffe5a0532c995f53ddd086db359cdc79728d7ed096951932e15a393",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -740,13 +766,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -767,7 +793,7 @@
         "citation": "7 CFR 275.12",
         "snippet": "The household does not return a signed release of information statement to the reviewer within 10 days of either agreeing to do so or receiving a request from the reviewer sent Certified Mail-Return Receipt Requested",
         "snippetHash": "c2c0c7bcaf87ccd726bff132bc9bc92587a42d15086629adf35343ccdbe25153",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -776,13 +802,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Reviewer must still check whether the household has merely failed rather than refused. Pinpoint paragraph not confirmed; section-level cite."
     },
@@ -803,7 +829,7 @@
         "citation": "7 CFR 275.12",
         "snippet": "does not contact the reviewer within 10 days of the date of the scheduled interview to reschedule the interview",
         "snippetHash": "f77e0b5b5e652b8d4bf52dad8ca252edf00d55efd19bdc5db01bb9d7ed12ae3a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -812,13 +838,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
@@ -839,7 +865,7 @@
         "citation": "7 CFR 275.23",
         "snippet": "within 30 days of the date of the final billing",
         "snippetHash": "75ced57c67f6013ec00141bac05b57f69fe4f41e86bfe1be0fb92dcfb9b4abd8",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -848,13 +874,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Also 30 days from the appeal decision where the following-year liability is not reduced to $0. Pinpoint paragraph not confirmed; section-level cite."
     },
@@ -875,7 +901,7 @@
         "citation": "7 CFR 275.3",
         "snippet": "Within 60 days of receipt of the findings of each review established below, State agencies shall develop corrective action",
         "snippetHash": "bc37eb1105118ef930497b74ba2085cfa81b126a1e4180fb5f7cd50658d82acf",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -884,13 +910,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
@@ -911,7 +937,7 @@
         "citation": "7 CFR 275.12(d)(2)(vii)",
         "snippet": "any variance resulting from application of a new Program regulation or implementing memorandum of a mandatory or optional change in Federal law that occurs during the first 120 days from the required implementation date",
         "snippetHash": "97a627c101eba0b1bbd480eecf5e3fa75dc34375421c1529214424cb89745afb",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -920,13 +946,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Not applied by the variance calculation yet; flagged in ledger."
     },
@@ -947,7 +973,7 @@
         "citation": "7 CFR 273.2(d)",
         "snippet": "reapplies after 125 days from the end of the annual review period, the household shall not be determined ineligible for its refusal to cooperate with a State quality control reviewer",
         "snippetHash": "f635e790e2a05eea2934edc947b58e7dd1a6e2fd3e7040e1704c4e381edc1b45",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -956,13 +982,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -1001,7 +1027,7 @@
         "citation": "7 CFR 275.12(d)(2)(i)",
         "snippet": "Any variance resulting from the nonverified portion of a household's gross nonexempt income where there is conclusive documentation",
         "snippetHash": "734b50e82905f72539667ec41c65822d5e18d45a2dd3ee3cf52be150013a4d77",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1010,13 +1036,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. Without conclusive documentation (a list of attempts and why they failed) nothing is excluded."
     },
@@ -1060,7 +1086,7 @@
         "citation": "7 CFR 275.12(d)(2)(ii)",
         "snippet": "Any variance in cases certified under expedited certification procedures resulting from postponed verification of an element of eligibility",
         "snippetHash": "a448853821a051dfadc036a7ca61e3b5e2188250577c5221cf069f59d3616972",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1069,13 +1095,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. A residency deficiency, basis-of-issuance computation mistake, participant identification mistake or incorrect expedited income accounting is still included."
     },
@@ -1124,7 +1150,7 @@
         "citation": "7 CFR 275.12(d)(2)(iii)",
         "snippet": "Any variance subsequent to certification in an element of eligibility or basis of issuance which was not reported and was not required to have been reported as of the review date",
         "snippetHash": "c67f32f81b8332df0e7f2504f21c8c7378f7928091f3c0881f3e47cf77cdb6b0",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1133,13 +1159,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. If the change was reported and the State did not act under 273.12(c) or 273.21(j), the variance is included."
     },
@@ -1179,7 +1205,7 @@
         "citation": "7 CFR 275.12(d)(2)(iv)",
         "snippet": "Any variance in deductible expenses which was not provided for in determining a household's benefit level in accordance with",
         "snippetHash": "ab4de1c51b07cecb024e06f7b8870af4de250dd4a5d39323a3eee6d522df6688",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1188,13 +1214,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. If the household later gives the verification and the State does not redetermine benefits under 273.12(c), the variance is included."
     },
@@ -1229,7 +1255,7 @@
         "citation": "7 CFR 275.12(d)(2)(v)",
         "snippet": "Any variance resulting from use by the State agency of information concerning households or individuals from an appropriate Federal source",
         "snippetHash": "3aa52569888bdbf7f8395272c550609032eddb3ebf350be2a0e7f94a1e3dac51",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1238,13 +1264,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. An appropriate Federal source verifies income it pays directly, expenses it bills directly, or circumstances it defines. Timely means the most current information available at the worker's action."
     },
@@ -1283,7 +1309,7 @@
         "citation": "7 CFR 275.12(d)(2)(vi)(A)",
         "snippet": "A variance based on a verification of alien documentation by INS",
         "snippetHash": "363d50266705430150bc88e502e71a80fddca61342b6e4ac8a990bb8e1773d4c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1292,13 +1318,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis."
     },
@@ -1337,7 +1363,7 @@
         "citation": "7 CFR 275.12(d)(2)(vi)(B)",
         "snippet": "A variance based on the State agency's wait for the response of INS to the State agency's request for official verification of the alien's documentation",
         "snippetHash": "30f44075eb20c8ddbfed59ae1b2a490cda94406df42d949912598ec83e252855",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1346,13 +1372,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis."
     },
@@ -1396,7 +1422,7 @@
         "citation": "7 CFR 275.12(d)(2)(vii)",
         "snippet": "any variance resulting from application of a new Program regulation or implementing memorandum of a mandatory or optional change in Federal law that occurs during the first 120 days from the required implementation date",
         "snippetHash": "97a627c101eba0b1bbd480eecf5e3fa75dc34375421c1529214424cb89745afb",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1405,13 +1431,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the required date regardless. A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days."
     },
@@ -1446,7 +1472,7 @@
         "citation": "7 CFR 275.12(d)(2)(viii)",
         "snippet": "Any variance resulting from incorrect written policy that a State agency acts on that is provided by a Departmental employee authorized to issue SNAP policy",
         "snippetHash": "147f6047c111d331e826275a686d1896a0d90f372b2599c0d238946e79a2f98c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1455,13 +1481,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis. Written Federal policy includes regulations, notices, handbooks, category three and four Policy Interpretation Response System memoranda, regional memoranda issued under them, and FNS letters commenting on the State manual."
     },
@@ -1496,7 +1522,7 @@
         "citation": "7 CFR 275.12(d)(2)(ix)",
         "snippet": "Any variance in a child support deduction which was the result of an unreported change subsequent to the most recent certification action shall be excluded from the error determination",
         "snippetHash": "6fe3c01b784bea601aea37ade67812af58e74ae8e4844085152279d6247f9690",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1505,13 +1531,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Value is true when the variance is excluded from the error analysis."
     },
@@ -1532,7 +1558,7 @@
         "citation": "7 CFR 275.12(e)",
         "snippet": "the portion of the allotment which is the restored or retroactive benefit shall be excluded from the determination of the household's eligibility and/or basis of issuance",
         "snippetHash": "c1bc2f9642a720431b90f3b5baed7cd88aff64ee3c0a275c8cd8f22417bbbf68",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1541,13 +1567,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -1568,7 +1594,7 @@
         "citation": "7 CFR 275.12(f)(1)",
         "snippet": "Whenever a case contains a variance in an element which results in an ineligibility determination and there are also variances in elements which would cause a basis of issuance error, the case shall be treated as an eligibility error",
         "snippetHash": "62dbd160c45b984b422089db2c811439678272ed7787cff0dd20598ef70c9934",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1577,13 +1603,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -1604,7 +1630,7 @@
         "citation": "7 CFR 275.12(g)(1)(ii)(A)",
         "snippet": "The household does not respond to a letter from the reviewer sent Certified Mail-Return Receipt Requested within 30 days of the date of receipt",
         "snippetHash": "f007fe13169a0fe85424bcecc7f78e74c764cf924ac52370fdda8979d2c7798c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1613,13 +1639,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -1640,7 +1666,7 @@
         "citation": "7 CFR 275.12(g)(1)(i)",
         "snippet": "the reviewer shall attempt to locate the household by contacting at least two sources",
         "snippetHash": "ec5943007111d00cc4fa37cba0ad60a180b66f49cd53403a80f2aac8ce7acf79",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1649,13 +1675,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -1690,7 +1716,7 @@
         "citation": "7 CFR 275.13(c)(1)",
         "snippet": "A negative case shall be considered valid if the reviewer is able to verify through documentation in the household case record that a household was correctly denied, suspended, or terminated",
         "snippetHash": "dad69ebe156514e88891117217d9e34ed16af7a11d9587e555ddbff42a4601d6",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1699,13 +1725,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Contact with the household or a collateral is permitted only when the record cannot verify the action. Unverifiable for the specific reason given means invalid."
     },
@@ -1752,7 +1778,7 @@
         "citation": "7 CFR 275.13(c)(2)",
         "snippet": "The reviewer shall exclude the variance only if the State agency properly used SAVE",
         "snippetHash": "2577e36fc78e0ac6b0338809108ff4d54bea519dd9aa49fa4386440dc3e77138",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1761,13 +1787,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Needs the alien name, alien status, and either the ASVI Query Verification Number or the annotated INS Form G-845. Value true means the variance is excluded."
     },
@@ -1816,7 +1842,7 @@
         "citation": "7 CFR 275.13(e)(1)",
         "snippet": "Negative cases shall be reported as not completed if the reviewer, after all reasonable efforts, is unable to locate the case record.",
         "snippetHash": "a92080d7761a507888db09e47fdd2bc70689a003ff879d3b3a19fa2052727438",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1825,13 +1851,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Late processing alone does not make a case not completed unless FNS approved in advance."
     },
@@ -1866,7 +1892,7 @@
         "citation": "7 CFR 275.13(e)(2)",
         "snippet": "A household which was dropped as a result of a correction for oversampling; (ii) A household which was listed incorrectly in the negative frame.",
         "snippetHash": "99f298cb6811fca03b1d45311afda6d0242e78d938c6a1d9de05b0a7716e15f2",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1875,13 +1901,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "These are in addition to the 275.11(f)(2) reasons."
     },
@@ -1929,7 +1955,7 @@
         "citation": "7 CFR 275.14(c)-(d)",
         "snippet": "Decisions reached by the reviewer in active case reviews shall be coded and recorded on the Integrated Review Worksheet, Form FNS-380-1.",
         "snippetHash": "b720c1da8512327fc3e21041b9b3bf05c1d648bbdb77687b44b8dfb272b1078f",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1938,13 +1964,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Findings on 380-1 must be substantiated by information recorded on 380."
     },
@@ -1965,7 +1991,7 @@
         "citation": "7 CFR 275.3(b)",
         "snippet": "FNS will review each State agency's management evaluation system on a biennial basis",
         "snippetHash": "de792971b5851436a8775b1698e44dd4c61876d619563a4095ea5571ca22d34b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -1974,13 +2000,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "More frequent if a regular review reveals serious ME deficiencies."
     },
@@ -2001,7 +2027,7 @@
         "citation": "7 CFR 275.3(c)",
         "snippet": "FNS will conduct a management evaluation (ME) of at least two State Quality Control systems annually",
         "snippetHash": "1880194f324f1af753705c0896acc33a4e2013b58cf8744fc42831bcf41065f2",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2010,13 +2036,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2037,7 +2063,7 @@
         "citation": "7 CFR 275.3(d)(1)(i)(C)",
         "snippet": "The State agency does not report a change in sampling procedures associated with a revision in its required sample size within 10 days of effecting the change",
         "snippetHash": "d27a843e477f31ef028328a6c62e188ea1e404081cd38040c07bd9b66199221d",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2046,13 +2072,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Failure lets FNS select a lower federal subsample. Same 10-day rule in 275.3(d)(3)(i)(A)."
     },
@@ -2073,7 +2099,7 @@
         "citation": "7 CFR 275.3(d)(1)(i)(A)",
         "snippet": "31,489 and over n′ = 400",
         "snippetHash": "e817b17bf6bc6b7f315e1c3da20d7fc89c08b3460f0f698eec9ee3b03f4ae33a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2082,13 +2108,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Caseload (N) is the State's minimum active sample size per 275.11(b)(1), per (d)(1)(i)(E)."
     },
@@ -2109,7 +2135,7 @@
         "citation": "7 CFR 275.3(d)(1)(i)(A)",
         "snippet": "10,000 and under n′ = 150",
         "snippetHash": "df6d3e19cdadb5f9d8968627e44b5aa8ef4425e332555ea4b6d0d0d1988bc034",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2118,13 +2144,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Same floor of 150 in option (iii) at 275.3(d)(1)(i)(B)."
     },
@@ -2150,7 +2176,7 @@
         "citation": "7 CFR 275.3(d)(1)(i)(A)",
         "snippet": "10,001 to 31,488 n′ = .011634 N + 33.66",
         "snippetHash": "eff93dfc52d0bc8cc48d01ad5feaf7c4b1ae152085bf5308786fba74bca7a1c5",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2159,13 +2185,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2194,7 +2220,7 @@
         "citation": "7 CFR 275.3(d)(1)(i)(B)",
         "snippet": "10,001 to 59,999 n′ = .005 N + 100",
         "snippetHash": "90406e49a9f7c729aabc985c88f654ebbd39e81ba7b1035da739c73626dbfc27",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2203,13 +2229,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2238,7 +2264,7 @@
         "citation": "7 CFR 275.3(d)(3)(i)",
         "snippet": "501 to 4,999 n′ = .0188 N + 65.7",
         "snippetHash": "abfd7cab20df98d7ba060c67496ad66483a01efcc52ece17b4e932f4b5f01c14",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2247,13 +2273,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Regulation leaves N = 500 unaddressed (gap between 'Under 500' and '501 to'); implement as the floor and flag for FNS clarification."
     },
@@ -2274,7 +2300,7 @@
         "citation": "7 CFR 275.4(a)",
         "snippet": "retained without loss or destruction for the 3-year period required by these regulations",
         "snippetHash": "85022ebf33846ddab583453dda888e3b60c17a9ebca0d767ae4d4af60852f970",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2283,13 +2309,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Individual household information is safeguarded per FNS disclosure policy."
     },
@@ -2332,7 +2358,7 @@
         "citation": "7 CFR 275.4(c)",
         "snippet": "including all correspondence with the household and all case notes, digital or otherwise, taken or used by the eligibility worker that are applicable to the review period",
         "snippetHash": "9fb2b5bbbc6204eab36f2d65c7ebc2a787f849669b363ef35ab6481da34f8b65",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2341,13 +2367,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Forms are FNS-380, FNS-380-1 and FNS-245."
     },
@@ -2368,7 +2394,7 @@
         "citation": "7 CFR 275.21(b)(3)",
         "snippet": "within 10 days of receipt of a request for such information",
         "snippetHash": "08002ac21f72728f5caf64e70f3aeb6b246044c4a1e9f1a3df70e838a48bf014",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2377,13 +2403,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2404,7 +2430,7 @@
         "citation": "7 CFR 275.21(b)(4)",
         "snippet": "For each case that remains pending 115 days after the end of the sample month, the State agency shall immediately submit a report",
         "snippetHash": "f4cec5ab50998fe48a23bdc0e3feb517ee98c8e25363bd85f5cf90697d39fa13",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2413,13 +2439,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Report gives the reason, progress to date and the completion date. Extended with any FNS extension of (b)(2)."
     },
@@ -2459,7 +2485,7 @@
         "citation": "7 CFR 275.21(b)(4)",
         "snippet": "If FNS determines that the report in the first sentence of this paragraph (b)(4) does not sufficiently justify the case's pending status, the case shall be considered overdue.",
         "snippetHash": "5adf118ab75c073ddeb59123e237ae02ad453df6e2980afd303af9571d78afef",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2468,13 +2494,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Many overdue cases can lead FNS to find the QC system inefficient or ineffective and suspend or disallow federal administrative funds under 7 CFR 276.4."
     },
@@ -2513,7 +2539,7 @@
         "citation": "7 CFR 275.21(b)(4)",
         "snippet": "a report that includes an explanation of why the case has not been disposed of, documentation describing the progress of the review to date, and the date by which it will be completed",
         "snippetHash": "07d3e0d0e2e5746592e5932f105c3d3e8d9e34487d7cda5f9b10c1278104f984",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2522,13 +2548,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2554,7 +2580,7 @@
         "citation": "7 CFR 275.21(b)(1)",
         "snippet": "The State agency shall utilize SNAPQCS, FNS' automated, web-based QC System, to report all required QC forms",
         "snippetHash": "c5a71a6a651707d1bb09109f181612bc7582523e3a61aa192487c5235a8c4785",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2563,13 +2589,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Technical changes to results after reporting need FNS approval on State request."
     },
@@ -2604,7 +2630,7 @@
         "citation": "7 CFR 275.21(a)",
         "snippet": "Every case selected for review during the sample month must be accounted for and reflected in the appropriate report(s).",
         "snippetHash": "717b7362c3059d46ad46fe4802cfadfa6a034d3b69b91ccf23bd66a005184f56",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2613,13 +2639,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2640,7 +2666,7 @@
         "citation": "7 CFR 275.16(b)(1)",
         "snippet": "Result from a payment error rate of 6 percent or greater",
         "snippetHash": "10054de7ddd3959cd5dd0bb5127f4756fd862009b0392c099958eb7c4a8cc4bc",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2649,13 +2675,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Corrections of individual-case errors are not part of the corrective action plan."
     },
@@ -2676,7 +2702,7 @@
         "citation": "7 CFR 275.16(b)(2)",
         "snippet": "including error rates of 1 percent or more in negative cases",
         "snippetHash": "eae5d17a1b17781e9d3e70d7776a8b6c1f6fcafe3557b22915ce95d0d057b843",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2685,13 +2711,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2712,7 +2738,7 @@
         "citation": "7 CFR 275.16(b)(4)",
         "snippet": "Result from 5 percent or more of the State agency's QC sample being coded",
         "snippetHash": "cf188e4b7ea56fa906ff9b365d0ddfaa2c5230b7ea63ba6c2f4bce7516a0d1b7",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2721,13 +2747,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2813,7 +2839,7 @@
         "citation": "7 CFR 275.16(b)",
         "snippet": "Deficiencies requiring action by the State agency or the combined efforts of the State agency and the project area(s)/management unit(s)",
         "snippetHash": "69e4134c22dd9c5fd718ac2d892f8b20e89b45ce11aa1996d96df31963ccaa57",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2822,13 +2848,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Also covers deficiencies from FNS reviews, GAO or USDA audits or reports on major changes (except isolated cases as indicated by FNS), and underissuances, improper denials, suspensions or terminations caused by State rules, practices or procedures (275.16(b)(3),(5))."
     },
@@ -2849,7 +2875,7 @@
         "citation": "7 CFR 275.17(a)",
         "snippet": "These semiannual updates shall be received by FNS by May 1st and November 1st respectively.",
         "snippetHash": "571569c846f2f268cd2dc18dd72cd5eb3b104141a4cb16d7e1a3e1b9ed88257b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2858,13 +2884,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2885,7 +2911,7 @@
         "citation": "7 CFR 275.17(a)",
         "snippet": "These semiannual updates shall be received by FNS by May 1st and November 1st respectively.",
         "snippetHash": "571569c846f2f268cd2dc18dd72cd5eb3b104141a4cb16d7e1a3e1b9ed88257b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2894,13 +2920,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2939,7 +2965,7 @@
         "citation": "7 CFR 275.17(a)",
         "snippet": "Documentation that a deficiency has been corrected and is therefore being removed from the plan",
         "snippetHash": "d95b9cde87feeda0eff051f45d9e08caddea6603d9100d9bc802c89b3664bb3c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -2948,13 +2974,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2965,7 +2991,7 @@
       "status": "active",
       "id": "qc.cap.plan_content_complete",
       "kind": "validation",
-      "title": "State corrective action plan states, for each deficiency, its description, source, magnitude, geographic extent, causes, completed actions, planned actions with outcomes and target dates, elimination date, and monitoring method",
+      "title": "State corrective action plan: required content",
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -3013,7 +3039,7 @@
         "citation": "7 CFR 275.17(b)",
         "snippet": "an outline of actions to be taken, the expected outcome of each action, the target date for each action, and the date by which each deficiency will have been eliminated",
         "snippetHash": "57e723d40dda38dafa0414c77f289892e27921edecd50482904cc475f8b368a2",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3022,13 +3048,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Plan is open-ended and stays in effect until deficiencies are substantially reduced or eliminated. Inclusion of a deficiency in the plan does not prevent an FNS warning under Part 276 (275.17(d))."
     },
@@ -3049,7 +3075,7 @@
         "citation": "7 CFR 275.18(a)",
         "snippet": "shall be submitted to the State agency within 60 days of identification",
         "snippetHash": "402320c8fe5e9139ded3656c09f6f8ee3f20c410f8a2dc6e203d098d9fcad345",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3058,13 +3084,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Removing a deficiency needs written notice to the State agency with documented reasons, and is subject to State agency and FNS review and validation."
     },
@@ -3090,7 +3116,7 @@
         "citation": "7 CFR 275.16(c)",
         "snippet": "Primary factors to be considered when determining the most serious deficiencies are",
         "snippetHash": "48bf143a12ab2e70d7833060879e706828f753393bd1754bba44b6e92d3ea7f7",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3099,13 +3125,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3150,7 +3176,7 @@
         "citation": "7 CFR 275.19(c)",
         "snippet": "shall promptly reevaluate the deficiency, causes, and the corrective action taken, and develop and implement new corrective actions",
         "snippetHash": "381477453cb4cae13728f9713fbb4b20cc6c3be456ad50be80713c2a9c562fdf",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3159,13 +3185,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3190,7 +3216,7 @@
         "citation": "7 CFR 275.5(b)(1)",
         "snippet": "once every year for large project areas, once every two years for medium project areas, and once every three years for small project areas",
         "snippetHash": "d3b19ff76edb370c0bf1f9c49f80e2292a5c94f7373d87f9fb0490b786fbe4d9",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3199,13 +3225,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Size uses the most current active monthly caseload when the schedule is developed. FNS may require additional on-site reviews for serious problems that could cause substantial dollar or service loss."
     },
@@ -3226,7 +3252,7 @@
         "citation": "7 CFR 275.5(b)(2)",
         "snippet": "In any alternate schedule, each project area must be reviewed at least once every three years.",
         "snippetHash": "132e3700c3878f7b8dbf145ca54f167514df44fbd042ef031aeae90633f59eee",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3235,13 +3261,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Approval needs a written request with a justification that less-frequently reviewed areas perform adequately and have few or corrected problems. Until FNS approves, the standard frequency applies."
     },
@@ -3262,7 +3288,7 @@
         "citation": "7 CFR 275.8(a)",
         "snippet": "State agencies have 60 days in which to establish a plan schedule for such reviews.",
         "snippetHash": "0030346ee41adfc077c0d5c5a419c93cb9011d7cd4f814045951dce2b7ff7183",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3271,13 +3297,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "FNS notifies the minimum program areas at least 90 days before the review year (qc.fns_notice_target_areas_days) and adds national target areas mid-year only for deficiencies of national scope."
     },
@@ -3288,7 +3314,7 @@
       "status": "active",
       "id": "qc.me.management_unit_approvable",
       "kind": "test",
-      "title": "Management unit may be proposed to FNS: matches a State-established administrative structure, has supervisory control over SNAP operations and corrective-action authority, and is not created solely to reduce review frequency",
+      "title": "Management unit: when it may be proposed to FNS",
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -3321,7 +3347,7 @@
         "citation": "7 CFR 275.6",
         "snippet": "establishment of management units solely for the purpose of reducing the frequency of review will not be approved by FNS",
         "snippetHash": "168be3dd774929c016cfe71f37e11b019db4a400cc21757d4411e330ff1f1e25",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3330,13 +3356,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "FNS has final authority over approval and changes. The request lists geographic coverage, participation (persons and households), certification offices, issuance units, allotment dollars and other relevant information."
     },
@@ -3381,7 +3407,7 @@
         "citation": "7 CFR 275.5(b)(4)",
         "snippet": "State agencies shall also establish a system for monitoring those project areas' operations which experience a significant influx of migratory workers during such migrations.",
         "snippetHash": "9795b5ca1ace4fdcf637b04eeee3e0fcbe846acc00d06a061aca5e7c32cf8977",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3390,13 +3416,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3407,7 +3433,7 @@
       "status": "active",
       "id": "qc.me.review_plan_complete",
       "kind": "validation",
-      "title": "ME review plan identifies project area and size, program areas, dates and review period, caseload and organization information, selected sub-units and selection technique, and review method per program area",
+      "title": "ME review plan: required content",
       "unit": "bool",
       "expr": {
         "op": "and",
@@ -3443,7 +3469,7 @@
         "citation": "7 CFR 275.9(b)(1)",
         "snippet": "State agencies shall develop a review plan prior to each ME review.",
         "snippetHash": "3df8a492ed8e681c4652644be9b0c26c809657cc1ab8deaa8d06b34c3b01598f",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3452,13 +3478,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Non-discrimination review indication is optional. Plans are kept in order and given to FNS on request."
     },
@@ -3505,7 +3531,7 @@
         "citation": "7 CFR 275.9(d)(1)",
         "snippet": "State agencies shall use a review worksheet to record all review findings.",
         "snippetHash": "048721c9dd3a3ed2d5ca009a96e2f7180692104fcba635ada730a0a01b646ec3",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-275",
@@ -3514,13 +3540,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-275",
             "sha256": "sha256:97b21e00f1022f0628624d79c58008baaa4f70cbf4fb96b2c248a4efe29ec1e2",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 275, Performance Reporting System implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Findings go promptly to the State office for analysis and corrective action planning."
     }
