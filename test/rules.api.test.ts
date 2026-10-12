@@ -29,7 +29,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   const ev = await e.call(jar, 'POST', '/api/rules/evaluate', { asOf: '2026-03-01', facts: {}, targets: ['snap.param.tolerance'] });
   assert.equal(ev.status, 200);
   assert.equal(ev.json.values['snap.param.tolerance'], 5800);
-  assert.equal(ev.json.trace[0].tier, 1);
+  assert.equal(ev.json.trace[0].tier, 0);
 });
 
 test('rules API: bad input is rejected and a missing fact is a 422 that names the rule', async () => {

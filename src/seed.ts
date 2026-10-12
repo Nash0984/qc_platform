@@ -39,7 +39,7 @@ export function synthCase(i: number, seed = 7) {
   else if (roll < 0.4) sq.rent = Math.max(0, rent - Math.round(150 + r() * 250)) * 100;
   else if (roll < 0.5 && unearned) sq.unearned = (unearned + Math.round(60 + r() * 120)) * 100;
   const month = ['2026-05', '2026-06', '2026-07', '2026-08'][i % 4];
-  return { reviewNo: String(260000 + i + 1).padStart(6, '0'), caseNumber: `SYN-${10000000 + Math.floor(r() * 8999999)}`, sampleMonth: month, office: OFFICES[i % OFFICES.length], face: { head: `${NAMES[i % NAMES.length]} household`, hh, program: 'SNAP', participation: 'Participating' }, ew, sq };
+  return { reviewNo: String(260000 + i + 1).padStart(6, '0'), caseNumber: `SYN-${100000 + Math.floor(r() * 899999)}`, sampleMonth: month, office: OFFICES[i % OFFICES.length], face: { head: `${NAMES[i % NAMES.length]} household`, hh, program: 'SNAP', participation: 'Participating' }, ew, sq };
 }
 
 export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc: CaseService, count = 24) {

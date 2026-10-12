@@ -144,9 +144,10 @@ describe('code tables', () => {
       for (const n of list) assert.ok(NAT[String(n)], `nature ${n} of ${e}`);
     }
   });
-  test('every element except the four proposed ones has a nature list', () => {
+  test('every element except the four proposed ones and element 110 (Age) has a nature list', () => {
     const missing = Object.keys(ELNAME).filter((e) => !ELNAT[e]).map(Number).sort((a, b) => a - b);
-    assert.deepEqual(missing, [214, 362, 540, 542]);
+    // 110 (Age) has no nature list because it is unclear whether it is codable on FNS-380-1; see the todo below.
+    assert.deepEqual(missing, [110, 214, 362, 540, 542]);
   });
   test('every label is non-empty in every table', () => {
     for (const t of [NAT, CAUSE, DISC, OCC, FIND]) for (const [k, v] of Object.entries(t)) assert.ok(v.trim().length > 0, k);

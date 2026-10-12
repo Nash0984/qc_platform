@@ -22,7 +22,7 @@
         "citation": "7 CFR 273.3(a)",
         "snippet": "A household shall live in the State in which it files an application for participation.",
         "snippetHash": "6373a0658d90c523a84ccd95642b6e0b953146dba34f331448167e5c43526e17",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -31,13 +31,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Earliest eCFR version available is 2016-12-22. Fact hh.lives_in_state is true when the household lives in the State where it filed."
     },
@@ -68,7 +68,7 @@
         "citation": "7 CFR 273.3(a)",
         "snippet": "No individual may participate as a member of more than one household or in more than one project area, in any month",
         "snippetHash": "87ce47b3e077ac0cc0bab4fc738e8578919ed628fbc722f8d9b1a598cea1212c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -77,13 +77,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Exception for residents of a shelter for battered women and children is not modelled; set the fact to false for them."
     },
@@ -122,7 +122,7 @@
         "citation": "7 CFR 273.1(b)(1)",
         "snippet": "A person under 22 years of age who is living with his or her natural or adoptive parent(s) or step-parent(s)",
         "snippetHash": "3972d64c8a96e3b8ac772b74ad86c648baa261fee43d1ed027ea5bb4f920f16d",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -131,13 +131,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. True means the individual cannot be split into a separate household. Exceptions in 273.1(b)(1) are not modelled."
     },
@@ -168,7 +168,7 @@
         "citation": "7 CFR 273.1(b)(3)(i)",
         "snippet": "Residents of a commercial boarding house, regardless of the number of residents, are not eligible to participate in the Program.",
         "snippetHash": "02781d1082bc6775d3a124a4abbfb23888fec9bfee95c7b6eb4539694b6c3458",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -177,13 +177,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -209,7 +209,7 @@
         "citation": "7 U.S.C. 2015(f)(1), as amended by P.L. 119-21 sec. 10108",
         "snippet": "a resident of the United States",
         "snippetHash": "f7486e2e1c6a7dc43e13c2d85a9ea6f48f3b58ec947aabc414c372a007dfb6a1",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -218,7 +218,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           },
@@ -229,13 +229,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR 273.4 implements alien eligibility but its stored text predates P.L. 119-21 sec. 10108"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date is the enactment date of P.L. 119-21 (2025-07-04) shown in the statute notes. FNS implementation guidance for the changed alien provisions is not stored, so the date FNS made it operative for state agencies is unverified."
     },
@@ -278,7 +278,7 @@
         "citation": "7 U.S.C. 2015(f)(2), as amended by P.L. 119-21 sec. 10108",
         "snippet": "an individual who lawfully resides in the United States in accordance with a Compact of Free Association",
         "snippetHash": "0e3978ec016766f089af9cb25b8165124fffd75d4f02a1ec3f5eaeff259e56e6",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -287,7 +287,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           },
@@ -298,13 +298,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR 273.4(a) still lists refugees, asylees and other qualified aliens; the statute as amended controls where it is narrower"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "The statute as amended by P.L. 119-21 limits eligibility to citizens or nationals, lawful permanent residents, Cuban and Haitian entrants, and Compact of Free Association residents. The stored 7 CFR 273.4 text lists more categories and has not been amended to match, so this rule follows the statute. The 5-year bar and 40-quarter rules in 273.4 are not modelled. Start date is enactment; FNS operative-date guidance is not stored."
     },
@@ -343,7 +343,7 @@
         "citation": "7 CFR 273.6(a), (c), (d)",
         "snippet": "provide the State agency with the social security number (SSN) of each household member or apply for one before certification",
         "snippetHash": "1cb38deddd3796e20675f54b4ea2d4ddb38d442829b44e76fd425e9aca97eefb",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -352,13 +352,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Disqualification applies to the individual, not the household; their income and resources still count under 273.11(c)."
     },
@@ -445,7 +445,7 @@
         "citation": "7 U.S.C. 2015(e); 7 CFR 273.5",
         "snippet": "if the individual is enrolled at least half-time in an institution of higher education, unless the individual",
         "snippetHash": "622a1eb7076448d85e01b11b88d05b56acd8c4e2a6dad1e2885999c223f3a19b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -454,7 +454,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           },
@@ -465,13 +465,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The student exemptions listed are those in 7 U.S.C. 2015(e)(1)-(8). Facts are true when the exemption applies."
     },
@@ -522,7 +522,7 @@
         "citation": "7 U.S.C. 2015(d)(2)",
         "snippet": "shall be exempt from such requirements if he or she is",
         "snippetHash": "2c468d1d0f54e3e41f9962581fd12374970edd0a236a7ed2caee7d212284fd1b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -531,13 +531,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Statute exemptions (A)-(F) only. The additional exemptions in 7 CFR 273.7(b) are not yet modelled."
     },
@@ -639,7 +639,7 @@
         "citation": "7 U.S.C. 2015(d)(1)(A)",
         "snippet": "No physically and mentally fit individual over the age of 15 and under the age of 60 shall be eligible to participate",
         "snippetHash": "34c7d352fa478a845200a41a89c378cb9f88189549ea32618abe77f6e9f76fa9",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -648,7 +648,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           },
@@ -659,13 +659,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. True means the individual passes. The subparagraph (A) conditions are shown as facts; good cause is decided by the State agency."
     },
@@ -689,7 +689,7 @@
         "citation": "7 U.S.C. 2015(d)(1)(C)(i)",
         "snippet": "the date that is 1 month after the date the individual became ineligible",
         "snippetHash": "ee48ab382b4e4bd1f4a8e2341642059381de8b07c39a471db7edcb1dc1798c2a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -698,13 +698,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Ends at the later of the date the individual complies or the minimum; the State agency sets a date up to the maximum."
     },
@@ -728,7 +728,7 @@
         "citation": "7 U.S.C. 2015(d)(1)(C)(ii)",
         "snippet": "the date that is 3 months after the date the individual became ineligible",
         "snippetHash": "55c232d389ab85811a1bd93b0982ecef331fc5cdd4c3350bdcbb45ebf42e748a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -737,13 +737,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -768,7 +768,7 @@
         "citation": "7 U.S.C. 2015(d)(1)(C)(iii)",
         "snippet": "the date that is 6 months after the date the individual became ineligible",
         "snippetHash": "a7f575556696eff604127052aee5b210e213a87c700e6781c6fce293ef32a696",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -777,13 +777,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The State agency may choose permanent disqualification."
     },
@@ -802,14 +802,27 @@
       },
       "source": {
         "citation": "FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03)",
-        "snippet": "ABAWD time limit applies to individuals aged 18 to 64; 65 and older are excepted",
-        "snippetHash": "0963abf92c19db6bb2c51985025f1d7554571e5b3627f3b96fad0f0df427031d",
-        "tier": 3,
-        "verifiedBy": "Claude session read 2026-10-11 via WebFetch summary; no stored copy; not reviewed by a director",
-        "verifiedAt": "2026-10-11",
-        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf"
+        "snippet": "Therefore, individuals aged 18 to 64 are now subject to the time limit, unless they meet another exception.",
+        "snippetHash": "d522030dd4e5c73c64422574e60990b26450f0e95cab2a59a98a20e4752b7d09",
+        "tier": 0,
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
+        "governing": [
+          {
+            "identity": "fns-obbb-abawd-exceptions-memo",
+            "citation": "FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03)",
+            "documentType": "memo",
+            "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedAt": "2026-10-12"
       },
-      "notes": "Lower bound 18 follows the statute (7 USC 2015(o)(3)(A), under 18) and the FNS memo (ages 18-64). Tier 3 with its pair snap.abawd.age_over_exempt until the memo is stored."
+      "notes": "Lower bound 18 follows the statute (7 USC 2015(o)(3)(A), under 18) and the FNS memo (ages 18-64). Tier 3 with its pair snap.abawd.age_over_exempt until the memo is stored. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
     {
       "layer": "federal",
@@ -826,14 +839,27 @@
       },
       "source": {
         "citation": "FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03)",
-        "snippet": "ABAWD time limit applies to individuals aged 18 to 64; 65 and older are excepted",
-        "snippetHash": "0963abf92c19db6bb2c51985025f1d7554571e5b3627f3b96fad0f0df427031d",
-        "tier": 3,
-        "verifiedBy": "Claude session read 2026-10-11 via WebFetch summary; no stored copy; not reviewed by a director",
-        "verifiedAt": "2026-10-11",
-        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf"
+        "snippet": "The OBBB increases the age of those subject to the time limit to age 64.",
+        "snippetHash": "920f2aaf81d1d7c18ff6c8913f5aa728974c5fd0e0f3c023e6a4c2bd75235a5f",
+        "tier": 0,
+        "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
+        "governing": [
+          {
+            "identity": "fns-obbb-abawd-exceptions-memo",
+            "citation": "FNS SNAP Provisions of the OBBB Act of 2025: ABAWD Exceptions - Implementation Memorandum (2025-10-03)",
+            "documentType": "memo",
+            "url": "https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-obbb-abawd-exceptions-implementation.pdf",
+            "readOnline": true,
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The FNS implementation memo states the changed ABAWD exceptions recorded in this rule"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedAt": "2026-10-12"
       },
-      "notes": "Changed from 65 after reading the FNS implementation memo (through a fetch summary, not a stored copy): the time limit applies to ages 18-64, so a 65-year-old is excepted. The statute text stored in usc-7-2015 reads \"over 65\"; the two disagree for age 65 only. Tier 3 until the memo is stored; the earlier tier 1 version followed the statute text. An individual is exempt when age is greater than this value. Corroborated independently by the Axiom Foundation corpus changelog (18-64 subject, 65+ excepted)."
+      "notes": "Changed from 65 after reading the FNS implementation memo (through a fetch summary, not a stored copy): the time limit applies to ages 18-64, so a 65-year-old is excepted. The statute text stored in usc-7-2015 reads \"over 65\"; the two disagree for age 65 only. Tier 3 until the memo is stored; the earlier tier 1 version followed the statute text. An individual is exempt when age is greater than this value. Corroborated independently by the Axiom Foundation corpus changelog (18-64 subject, 65+ excepted). Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
     {
       "layer": "federal",
@@ -852,7 +878,7 @@
         "citation": "7 U.S.C. 2015(o)(3)(C)",
         "snippet": "a parent or other member of a household with responsibility for a dependent child under 14 years of age",
         "snippetHash": "2d5df4e7af65da3b81a7bc02f3fb688c3d687a57794221a5f3927fb1bf643bce",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -861,13 +887,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date is enactment of P.L. 119-21 sec. 10102(a)."
     },
@@ -961,7 +987,7 @@
         "citation": "7 U.S.C. 2015(o)(3)",
         "snippet": "Paragraph (2) shall not apply to an individual if the individual is",
         "snippetHash": "6ccc5d8b29af7498bcbb53eeb005fc2ae8c621e72b5cf787b438f16781140eae",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -970,13 +996,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "P.L. 119-21 sec. 10102(a) replaced the former exceptions. Veterans, homeless individuals and former foster youth are no longer in the list. Waivers under (o)(4) are applied by the State agency per area and are not modelled here. Start date is enactment."
     },
@@ -1024,7 +1050,7 @@
         "citation": "7 U.S.C. 2015(o)(2)",
         "snippet": "during the preceding 36-month period, the individual received supplemental nutrition assistance program benefits for not less than 3 months",
         "snippetHash": "3c044e2fa9b283375a83d8962db933a41c35730be2496ab23d2a62604144ec56",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1033,13 +1059,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "countable_months_in_window is the count of months in the preceding 36 where benefits were received without working or participating 20 hours, without an exception, and not under a (o)(2)(D) month. Start date is enactment because the exceptions changed then; the 3-in-36 rule itself is older."
     },
@@ -1060,7 +1086,7 @@
         "citation": "7 U.S.C. 2015(b)(1)(i)",
         "snippet": "for a period of 1 year upon the first occasion of any such determination",
         "snippetHash": "1d1e4ab253c5fbc84bd448af202501667f4d671fa7914280a183b72be406daef",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1069,13 +1095,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -1096,7 +1122,7 @@
         "citation": "7 U.S.C. 2015(b)(1)(ii)",
         "snippet": "for a period of 2 years upon",
         "snippetHash": "d826c57084c7798db366e00cefae6ba44b7ab8c2a038528b7ce368b24e45982a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1105,13 +1131,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. A first court finding of trading a controlled substance for benefits also carries 2 years. Third occasion is permanent."
     },
@@ -1142,7 +1168,7 @@
         "citation": "7 U.S.C. 2015(b)(1); 7 CFR 273.16",
         "snippet": "shall, immediately upon the rendering of such determination, become ineligible for further participation in the program",
         "snippetHash": "d5ff299f952748c73df808115b698b6593bc574e943dc50c8c32236073e3931d",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1151,7 +1177,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           },
@@ -1162,13 +1188,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -1208,7 +1234,7 @@
         "citation": "7 U.S.C. 2015(k)(1)",
         "snippet": "fleeing to avoid prosecution, or custody or confinement after conviction",
         "snippetHash": "f7d8863fa5e99e1eb40e44f3e6c310489f6137e4555a2792030ab2d6b3ddb575",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1217,7 +1243,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           },
@@ -1228,13 +1254,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The State agency must follow the verification process in 7 CFR 273.11(n) before treating the fact as true."
     },
@@ -1265,7 +1291,7 @@
         "citation": "7 U.S.C. 2015(c)",
         "snippet": "no household shall be eligible to participate in the supplemental nutrition assistance program if it refuses to cooperate in providing information",
         "snippetHash": "350444f31fc41abb40bdfb7b35a6a8b701ed5ba8feb0b96b24d17c4484257124",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1274,13 +1300,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Does not apply to households receiving transitional benefits."
     },
@@ -1301,7 +1327,7 @@
         "citation": "7 U.S.C. 2015(h)",
         "snippet": "for a period of up to one year from the date of discovery of the transfer",
         "snippetHash": "85b55a95bc97ed40a0a418e61459a5a65684c50ab5556bad097150aacafac72f",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1310,13 +1336,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The State agency sets the period up to this maximum."
     },
@@ -1347,7 +1373,7 @@
         "citation": "7 U.S.C. 2015(h)",
         "snippet": "No household that knowingly transfers assets for the purpose of qualifying or attempting to qualify",
         "snippetHash": "f769825585558697146b3950abe1b5a813a1b7dd87f6f524b6c97515b1a7861f",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -1356,13 +1382,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -1384,7 +1410,7 @@
         "citation": "FNA SNAP COLA FY 2027, Maximum Allotments and Deductions, Table 5; 7 U.S.C. 2014(g)(1)",
         "snippet": "Table 5. Maximum Asset Limits Household with at least one member age 60+ or disabled All other households $4,750 $3,000",
         "snippetHash": "93cda4441e341325735576099315c0aa6c9d848cb9c880784ad3c655029f9dc5",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "fna-snap-cola-fy2027",
@@ -1393,7 +1419,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions changes the requirement recorded in this rule"
           },
@@ -1404,13 +1430,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "Sets the base $2,000 limit and the annual inflation adjustment rounded down to the nearest $250"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Fiscal year 2027 only. Earlier years need the FNS COLA notices for those years, which are not stored."
     },
@@ -1432,7 +1458,7 @@
         "citation": "FNA SNAP COLA FY 2027, Maximum Allotments and Deductions, Table 5; 7 U.S.C. 2014(g)(1)",
         "snippet": "Table 5. Maximum Asset Limits Household with at least one member age 60+ or disabled All other households $4,750 $3,000",
         "snippetHash": "93cda4441e341325735576099315c0aa6c9d848cb9c880784ad3c655029f9dc5",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "fna-snap-cola-fy2027",
@@ -1441,7 +1467,7 @@
             "url": "https://www.fna.usda.gov/snap/allotment/cola",
             "sha256": "sha256:f14a7126bc5ec41dbb543fdb453ed88c5ef88b8017807f776f1529133b5e6e4a",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "SNAP Cost-of-Living Adjustment (COLA) Information, FY 2027 standards, allotments and deductions changes the requirement recorded in this rule"
           },
@@ -1452,13 +1478,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "Sets the base $3,000 limit and the annual inflation adjustment rounded down to the nearest $250"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Fiscal year 2027 only. Earlier years need the FNS COLA notices for those years, which are not stored."
     },
@@ -1479,7 +1505,7 @@
         "citation": "7 CFR 273.8(f)(1)(ii); 7 U.S.C. 2014(g)(2)(B)(iv)",
         "snippet": "that portion of the fair market value that exceeds $4,650 beginning October 1, 1996",
         "snippetHash": "de799f2299106df999134fdf28fd53f72b59e847d5ab3cc8b043ef048b595a68",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1488,7 +1514,7 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           },
@@ -1499,13 +1525,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date is the date the regulation text itself gives."
     },
@@ -1605,7 +1631,7 @@
         "citation": "7 CFR 273.8(f)(1)(ii)-(iv), (f)(2)",
         "snippet": "Count as a resource only the greater of the two amounts if the vehicle has a countable fair market value of more than $4,650",
         "snippetHash": "945f5d10739e1ce7cc9a261d7af2d2b4193c505f76af5c812f3205afdef2aaf1",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1614,13 +1640,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Amounts in cents. v.excluded covers the 273.8(e)(3) exclusions; v.exempt_from_equity_test covers 273.8(f)(2)."
     },
@@ -1641,7 +1667,7 @@
         "citation": "7 CFR 273.2(j)(2)(ii)",
         "snippet": "The State agency, at its option, may extend categorical eligibility to the following households only if doing so will further the purposes of the Food and Nutrition Act of 2008",
         "snippetHash": "5486394eb5a21446358a7189cba4810356a5bedc85d326d5da15a3396d231993",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1650,13 +1676,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Federal baseline is false. A State rule with the same id turns the option on. The option still needs FNS approval for some programs."
     },
@@ -1718,7 +1744,7 @@
         "citation": "7 CFR 273.2(j)(2)(i); 7 U.S.C. 2014(a)",
         "snippet": "The following households are categorically eligible for SNAP benefits unless the entire household is institutionalized",
         "snippetHash": "758451a88093a31ee255c9d37a03a912431a07a439edf050b90b8429a99d190a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1727,7 +1753,7 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           },
@@ -1738,13 +1764,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. General assistance households (7 U.S.C. 2014(a)) are eligible only where the program meets the standards the Secretary set; model that through hh.all_members_receive_qualifying_tanf_services or a State rule."
     },
@@ -1810,7 +1836,7 @@
         "citation": "7 U.S.C. 2014(g)(1)",
         "snippet": "will not be eligible to participate if its resources exceed $2,000",
         "snippetHash": "bf2396ebf46c17c5e1992ba439b2f9642e2ba8c2c46d79e5ed652bb6c46051a0",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2014",
@@ -1819,13 +1845,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Limited to the fiscal year the limit parameters are stored for. Resources are in cents."
     },
@@ -1846,7 +1872,7 @@
         "citation": "7 CFR 273.10(f)",
         "snippet": "the total months of the certification period do not exceed 24 months for households in which all adult members are elderly or disabled, or 12 months for other households",
         "snippetHash": "e3e8a4fe26b07881db424ab23b885026ac7e589bc8b29e421568b1b8d83a084a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1855,13 +1881,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. This quoted passage is the rule for extending a period; the base period rules are in the same paragraph."
     },
@@ -1882,7 +1908,7 @@
         "citation": "7 CFR 273.10(f)",
         "snippet": "the total months of the certification period do not exceed 24 months for households in which all adult members are elderly or disabled, or 12 months for other households",
         "snippetHash": "e3e8a4fe26b07881db424ab23b885026ac7e589bc8b29e421568b1b8d83a084a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1891,13 +1917,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -1918,7 +1944,7 @@
         "citation": "7 CFR 273.2(g)",
         "snippet": "does not determine a household's eligibility and provide an opportunity to participate within 30 days following the date the application was filed",
         "snippetHash": "f33e303f20233d5991fd2050554d3a040598720e52f4259fa4cff545f88f7db3",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1927,13 +1953,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -1954,7 +1980,7 @@
         "citation": "7 U.S.C. 2012(j)(1)",
         "snippet": "is sixty years of age or older",
         "snippetHash": "e96d72bb9aa857da5b666d70d1376f79417112f1b8fe339e645cdf21d29efa48",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2012",
@@ -1963,13 +1989,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2012",
             "sha256": "sha256:acc80e4c49d10a24f030c22384342fe3ff50e22043bebd1ea880a72991ca666b",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2012, Definitions sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Start date is not proven from the stored statute text (it has no date); the earliest eCFR date is used as the conservative bound."
     },
@@ -1990,7 +2016,7 @@
         "citation": "7 CFR 273.2(i)(1)(i)",
         "snippet": "Households with less than $150 in monthly gross income",
         "snippetHash": "82a0e7fbfce894ba85c39bff5521b615a0a9cc10e610e8a72ab524c55ae4fecb",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -1999,13 +2025,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -2026,7 +2052,7 @@
         "citation": "7 CFR 273.2(i)(1)(i)-(ii)",
         "snippet": "do not exceed $100",
         "snippetHash": "0ad2cb28b4e2b9b3a2e9fe99cbe941616797236d946b4a7f273fa5717258173b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2035,13 +2061,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -2139,7 +2165,7 @@
         "citation": "7 CFR 273.2(i)(1)",
         "snippet": "Households whose combined monthly gross income and liquid resources are less than the household's monthly rent or mortgage, and utilities",
         "snippetHash": "4ef18a85334cfcf3fb4f72223653955a9253ec8305a6f15ca1472dc3bb284924",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2148,13 +2174,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Amounts in cents. The three tests are 273.2(i)(1)(i)-(iii)."
     },
@@ -2175,7 +2201,7 @@
         "citation": "7 CFR 273.2(i)(3)(i)",
         "snippet": "not later than the seventh calendar day following the date an application was filed",
         "snippetHash": "25d02e9771c9021e600098527dc8fc697fa991f5480f362eff6c74e9c186c1cd",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2184,13 +2210,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
@@ -2291,7 +2317,7 @@
         "citation": "7 U.S.C. 2014(d); 7 CFR 273.9(c)",
         "snippet": "Household income for purposes of the supplemental nutrition assistance program shall include all income from whatever source excluding only",
         "snippetHash": "4069b241d111702427461a95b510327eac334394687ec9f96149a3efb26919ec",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2014",
@@ -2300,7 +2326,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           },
@@ -2311,13 +2337,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation. This is a reference list of the statutory exclusions as read on 2026-10-11, summarized, not a calculation. The regulation adds detail for each; it is not yet modelled item by item."
     },
@@ -2384,7 +2410,7 @@
         "citation": "7 U.S.C. 2015(a)",
         "snippet": "households and individuals who are members of eligible households must also meet and comply with the specific requirements of this section to be eligible for participation",
         "snippetHash": "fb099b1f65f890ff3952f5961057daf47d443e1dd1698d3622102b31f8cd2669",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2393,13 +2419,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date is the latest start date among the rules it combines."
     },
@@ -2443,7 +2469,7 @@
         "citation": "7 U.S.C. 2014(g), 2015(a)(c)(h)",
         "snippet": "households and individuals who are members of eligible households must also meet and comply with the specific requirements of this section to be eligible for participation",
         "snippetHash": "fb099b1f65f890ff3952f5961057daf47d443e1dd1698d3622102b31f8cd2669",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2014",
@@ -2452,7 +2478,7 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2014",
             "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
           },
@@ -2463,13 +2489,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Limited to the fiscal year of the resource limits. Income tests are in snap.eligible."
     },
@@ -2490,7 +2516,7 @@
         "citation": "7 U.S.C. 2015(b)(1)(iii)",
         "snippet": "permanently upon— (I) the third occasion of any such determination",
         "snippetHash": "c579e960de3d6d04b177ca55db28eeeba2184e40893ab9dde717ebad1fea5dde",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2499,13 +2525,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Also permanent: second court finding of trading a controlled substance for benefits, first finding of trading firearms, ammunition or explosives, and a conviction under 2024(b) or (c) involving $500 or more. Two years: first court finding of trading a controlled substance (2015(b)(1)(ii)(II)). Companion to snap.ipv.first_months and snap.ipv.second_months."
     },
@@ -2526,7 +2552,7 @@
         "citation": "7 U.S.C. 2015(j)",
         "snippet": "for a 10-year period if the individual is found by a State agency to have made, or is convicted in a Federal or State court of having made, a fraudulent statement or representation with respect to the identity or place of residence",
         "snippetHash": "e94e2ef852f4df8861248819761275acdc305ba9c66ac723afdfe1b0278c52e1",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2535,13 +2561,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "10 years = 120 months. Applies as a member of any household."
     },
@@ -2562,7 +2588,7 @@
         "citation": "7 U.S.C. 2015(l)(1)",
         "snippet": "subject to paragraphs (2) and (3), no natural or adoptive parent or other individual",
         "snippetHash": "7645b1f2f0cb85583bde4d3d8db2e5e8c513f8f821d639da411bf900d27f837d",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2571,13 +2597,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false (not required). Good cause for noncooperation is in 2015(l)(2). A State layer sets true."
     },
@@ -2598,7 +2624,7 @@
         "citation": "7 U.S.C. 2015(m)(1)",
         "snippet": "a putative or identified noncustodial parent of a child under the age of 18",
         "snippetHash": "0603286c48cbfb7344fa77c3554d69d574857316672a1d4c16a19951ad039e03",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2607,13 +2633,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. A State layer sets true."
     },
@@ -2634,7 +2660,7 @@
         "citation": "7 U.S.C. 2015(n)(1)",
         "snippet": "during any month that the individual is delinquent in any payment due under a court order for the support of a child of the individual",
         "snippetHash": "657def10d2fb0c8a3e7ecec56c3031e553a665e73871093e724605de1251ba2c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2643,13 +2669,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. Exceptions: a court allows delay, or the individual follows an approved payment plan (2015(n)(2))."
     },
@@ -2694,7 +2720,7 @@
         "citation": "7 U.S.C. 2015(r)(1)",
         "snippet": "the individual is not in compliance with the terms of the sentence of the individual or the restrictions under subsection (k)",
         "snippetHash": "99160dda9db6ca7a2fa5cce5a877825800bdfdc7bf2b31475b416908476a7cec",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2703,13 +2729,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Listed offenses: aggravated sexual abuse, murder, chapter 110 title 18 offenses, sexual assault, and State offenses the Attorney General finds substantially similar. Verification is in 7 CFR 273.11(s)."
     },
@@ -2740,7 +2766,7 @@
         "citation": "7 U.S.C. 2015(s)(1)",
         "snippet": "shall lose eligibility for benefits immediately upon receipt of the winnings",
         "snippetHash": "ab13e75c7e407025a173456be4d8ef4e715d2597d4958e7e8ec53f7df9717c5b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "usc-7-2015",
@@ -2749,13 +2775,13 @@
             "url": "https://www.law.cornell.edu/uscode/text/7/2015",
             "sha256": "sha256:f7fdf210a04d340ec21c906329818aad60c4b5f829270c94e6661297774fd17a",
             "retrievedAt": "2026-10-11",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "establishes_requirement",
             "roleExplanation": "7 U.S.C. 2015, Eligibility disqualifications sets the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "The bar lasts until the household meets the resource and income tests again (2015(s)(2)). The Secretary defines 'substantial'; the fact is supplied by the State's determination."
     },
@@ -2776,7 +2802,7 @@
         "citation": "7 CFR 273.8(b)(1)",
         "snippet": "adjusted and rounded down to the nearest $250 to reflect changes in the Consumer Price Index",
         "snippetHash": "a3dd52fcbdaa8b3f9caa227c6b96b1dd7db76f9a4129c4e3e82a7d1148394f12",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2785,13 +2811,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Each adjustment uses the unrounded prior-year amount (273.8(b)(2))."
     },
@@ -2817,7 +2843,7 @@
         "citation": "7 CFR 273.8(a)",
         "snippet": "Households which are categorically eligible as defined in § 273.2(j)(2) or 273.2(j)(4) do not have to meet the resource limits or definitions in this section",
         "snippetHash": "9de914a3cc2c5a1fea90bedb7eb856d9936057ce66d4a9a75e1f45941b0e96a0",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2826,13 +2852,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2853,7 +2879,7 @@
         "citation": "7 CFR 273.8(c)(2)",
         "snippet": "The value of nonexempt resources, except for licensed vehicles as specified in paragraph (f) of this section, shall be its equity value",
         "snippetHash": "ba3c8f4d7ecb56a27fa4f95666c037a8ec84031f68598bac5c41cb5eb7c5781e",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2862,13 +2888,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -2908,7 +2934,7 @@
         "citation": "7 CFR 273.8(d)",
         "snippet": "Resources owned jointly by separate households shall be considered available in their entirety to each household",
         "snippetHash": "ee9d035a1079d04f0c2a25f3ca84879b784cc845eb17babad42895d1fb658779",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2917,13 +2943,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "If only a portion is accessible, that portion counts. Inaccessible when it cannot practically be subdivided and access depends on a refusing joint owner. Battered-women shelter residents: inaccessible when jointly owned with former household members."
     },
@@ -2949,7 +2975,7 @@
         "citation": "7 CFR 273.8(e)(1)",
         "snippet": "The home and surrounding property which is not separated from the home by intervening property owned by others",
         "snippetHash": "5aa91f8f6438cf65db970168a0414d15dba279509a16aec65c34cf5ada7de9bb",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2958,13 +2984,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Stays exempt while temporarily unoccupied for employment, training, illness or casualty if the household intends to return. A lot where the household is building a permanent home is also excluded."
     },
@@ -2990,7 +3016,7 @@
         "citation": "7 CFR 273.8(e)(2)",
         "snippet": "The cash value of pension plans or funds shall be excluded",
         "snippetHash": "27f4d110889b46777a64a195a7dba561068acdc1050f20fa87371102c3b29f00",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -2999,13 +3025,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Covers IRC 401(a), 403(a), 403(b), 408, 408A, 457(b), 501(c)(18), 529A ABLE, and the Federal Thrift Savings Fund. Also excluded: household goods, personal effects, cash value of life insurance, one burial plot and one funeral agreement per member."
     },
@@ -3031,7 +3057,7 @@
         "citation": "7 CFR 273.8(e)(20)",
         "snippet": "The following education accounts are excluded from allowable financial resources",
         "snippetHash": "06c3f8d18140250e15a9f4c33869a5297b493e1dbcc4df5aa3257875a16334e6",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3040,13 +3066,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3072,7 +3098,7 @@
         "citation": "7 CFR 273.8(e)(4)",
         "snippet": "Property which annually produces income consistent with its fair market value, even if only used on a seasonal basis",
         "snippetHash": "5c3742a881e1cc5f46fb15ce33016dd37dc8c5491c085176fb5d5032bce35eee",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3081,13 +3107,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Includes rental and vacation homes."
     },
@@ -3113,7 +3139,7 @@
         "citation": "7 CFR 273.8(e)(5)",
         "snippet": "Property, such as farm land or work related equipment, such as the tools of a tradesman or the machinery of a farmer, which is essential to the employment or self-employment of a household member",
         "snippetHash": "ef9f59842df54b235fcb88ac77941820cb473d9bf33b0a55c79ba584c896e20b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3122,13 +3148,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Farming property stays excluded for one year after the member stops farm self-employment."
     },
@@ -3154,7 +3180,7 @@
         "citation": "7 CFR 273.8(e)(8)",
         "snippet": "Resources having a cash value which is not accessible to the household, such as but not limited to, irrevocable trust funds",
         "snippetHash": "3918b2294cee185f0e2c4abbd3b6608dd6948535b9aee237bd78c6d7e42b7e9e",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3163,13 +3189,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Examples: irrevocable trusts meeting (e)(8)(i)-(iv), security deposits, property in probate, real property under a good-faith effort to sell at a reasonable price."
     },
@@ -3190,7 +3216,7 @@
         "citation": "7 CFR 273.8(e)(12)",
         "snippet": "for the month of receipt and the following month for the individual and that individual's spouse",
         "snippetHash": "e3ed960c7d00eee82818fd85ddd4980413d2272d515b91ffd108e9f092a08dba",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3199,13 +3225,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Counts the month after receipt; total two months including the month of receipt."
     },
@@ -3226,7 +3252,7 @@
         "citation": "7 CFR 273.8(e)(12)(ii)",
         "snippet": "shall be excluded for 12 months, provided the household was participating in SNAP at the time of receipt",
         "snippetHash": "15c8378acb4530c64732319dd63a27377e71c2c0a8145732d8d00735d4cab385",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3235,13 +3261,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "A break of one month or less for administrative reasons, such as a late recertification or missing monthly report, does not count as nonparticipation."
     },
@@ -3281,7 +3307,7 @@
         "citation": "7 CFR 273.8(e)(17)",
         "snippet": "The resources of a household member who receives SSI or PA benefits",
         "snippetHash": "477421fd803257e78cb8fd42e6aa42f9826ae7f89b47c80d1487ef214165589f",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3290,13 +3316,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Recipient includes benefits authorized but not received, suspended, recouped, or unpaid because below a minimum. Medicaid-only individuals are not recipients."
     },
@@ -3317,7 +3343,7 @@
         "citation": "7 CFR 273.8(e)(18)",
         "snippet": "“Significant return” means any return, after estimating costs of sale or disposition, and taking into account the ownership interest of the household, that the State agency determines are more than $1,500",
         "snippetHash": "88d51e48e26f551995a26578f386e1cee8240a891f07376bf4713c4ebc9e2b14",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3326,13 +3352,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Does not apply to stocks, bonds and negotiable financial instruments. Also applies to vehicles (273.8(e)(3)(i)(G))."
     },
@@ -3353,7 +3379,7 @@
         "citation": "7 CFR 273.8(e)(19)",
         "snippet": "At State agency option, any resources that the State agency excludes when determining eligibility or benefits for TANF cash assistance",
         "snippetHash": "8acc7bde540394f01621e78f815db706cdc17709e6068977857ad623784a23d5",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3362,13 +3388,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. State plan entry required. Cannot exclude licensed vehicles not excluded under 2014(g)(2)(C)-(D), cash on hand or readily available bank, certificate, stock or bond holdings. May exclude IDA deposits."
     },
@@ -3407,7 +3433,7 @@
         "citation": "7 CFR 273.8(f)(2)",
         "snippet": "Only the following vehicles are exempt from the equity value test outlined in paragraph (f)(1)(iii) of this section",
         "snippetHash": "8e45be8573f36dac5c5d04bbfd706dcf6c41e53913352472766f6db518b80541",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3416,13 +3442,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "One licensed vehicle per adult household member (or ineligible alien or disqualified member whose resources count), regardless of use. Also a vehicle a member under 18 drives to commute to work, training or education, or to seek employment, including during temporary unemployment."
     },
@@ -3443,7 +3469,7 @@
         "citation": "7 CFR 273.5(b)(1)",
         "snippet": "Be age 17 or younger or age 50 or older",
         "snippetHash": "89326eac25ab2af9154848d0c6383b2ebaebfbd1c6b96a7a5d7e0c0c16faa289",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3452,13 +3478,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3479,7 +3505,7 @@
         "citation": "7 CFR 273.5(b)(1)",
         "snippet": "Be age 17 or younger or age 50 or older",
         "snippetHash": "89326eac25ab2af9154848d0c6383b2ebaebfbd1c6b96a7a5d7e0c0c16faa289",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3488,13 +3514,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3515,7 +3541,7 @@
         "citation": "7 CFR 273.5(b)(5)",
         "snippet": "Be employed for a minimum of 20 hours per week and be paid for such employment",
         "snippetHash": "91f8d21b0d3b5284aab1b225edf1278026dca5167370acca33fd2fcfd3237b0c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3524,13 +3550,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Self-employed students need weekly earnings at least the Federal minimum wage times 20 hours."
     },
@@ -3551,7 +3577,7 @@
         "citation": "7 CFR 273.5(b)(5)",
         "snippet": "The State agency may choose to determine compliance with this requirement by calculating whether the student worked an average of 20 hours per week",
         "snippetHash": "1fd72dd5b5a0b68fb15192d21bfdeb9ac571699a409ca49bd8b0cb1b20a691ad",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3560,13 +3586,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. State plan entry required, naming the averaging period. Hours accrued in academic breaks up to one month may be excluded."
     },
@@ -3587,7 +3613,7 @@
         "citation": "7 CFR 273.5(b)(8)",
         "snippet": "Be responsible for the care of a dependent household member under the age of 6",
         "snippetHash": "ced6b6e9acfa26ae1a219c9b1cb5ca4368780c911e52368daecc2a38dd42c6bb",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3596,13 +3622,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3623,7 +3649,7 @@
         "citation": "7 CFR 273.5(b)(10)",
         "snippet": "Be a single parent enrolled in an institution of higher education on a full-time basis (as determined by the institution) and be responsible for the care of a dependent child under age 12",
         "snippetHash": "fe1530aee60d4b6e9b7576d86ac9b64db14ec529051dc12ab3f1fb66768f736f",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3632,13 +3658,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3659,7 +3685,7 @@
         "citation": "7 CFR 273.5(b)(9)",
         "snippet": "Be responsible for the care of a dependent household member who has reached the age of 6 but is under age 12 when the State agency has determined that adequate child care is not available",
         "snippetHash": "0539c68ad1f57abb4a7aa2366e177a7099b7c553a6150c9ba14c7777dc253ed7",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3668,13 +3694,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3695,7 +3721,7 @@
         "citation": "7 CFR 273.5(c)",
         "snippet": "Such enrollment shall be deemed to continue through normal periods of class attendance, vacation and recess",
         "snippetHash": "6315820deef2a0d66cbfaad5a984f366726d12f042bcfaf7a9f44e4b6e9eed28",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3704,13 +3730,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Summer school is excluded when judging whether the student will register for the next term."
     },
@@ -3731,7 +3757,7 @@
         "citation": "7 CFR 273.6(b)(4)",
         "snippet": "the household must provide the SSN or proof of application at its next recertification or within 6 months following the month the baby is born, whichever is later",
         "snippetHash": "d49b84f8f8bbab6ec3cd8c3063bc1e228650985e3d2ffa3388efc64dbc756118",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3740,13 +3766,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3767,7 +3793,7 @@
         "citation": "7 CFR 273.6(d)",
         "snippet": "that person shall be allowed to participate for one month in addition to the month of application",
         "snippetHash": "34e776f5d6e0ab54ac2f65c9f414cfc051d15e7a16b6bcf6afbc5024e75d824e",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3776,13 +3802,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Good cause must be shown monthly. Once an application is filed the member may continue pending SSA notice. Delays due to illness, lack of transportation or temporary absence are not good cause."
     },
@@ -3803,7 +3829,7 @@
         "citation": "7 CFR 273.1(b)(1)(ii)",
         "snippet": "A person under 22 years of age who is living with his or her natural or adoptive parent(s) or step-parent(s)",
         "snippetHash": "3972d64c8a96e3b8ac772b74ad86c648baa261fee43d1ed027ea5bb4f920f16d",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3812,13 +3838,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Spouses are always combined (273.1(b)(1)(i)). A child under 18 under the parental control of another household member is also combined (b)(1)(iii), except a foster child."
     },
@@ -3839,7 +3865,7 @@
         "citation": "7 CFR 273.1(b)(1)(iii)",
         "snippet": "A child (other than a foster child) under 18 years of age who lives with and is under the parental control of a household member other than his or her parent",
         "snippetHash": "229b9742c1d3dec7ae3a81f373cf5e41e19d4a0f77b97dd0fbfd32a9d5a853dc",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3848,13 +3874,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3875,7 +3901,7 @@
         "citation": "7 CFR 273.1(b)(2)",
         "snippet": "an otherwise eligible member of a household who is 60 years of age or older and is unable to purchase and prepare meals because he or she suffers from a disability considered permanent",
         "snippetHash": "447471c1538982bb33ca0eb53dc10eb6f7885db6e45e6bdd8e4144a7a4165f45",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3884,13 +3910,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3911,7 +3937,7 @@
         "citation": "7 CFR 273.1(b)(2)",
         "snippet": "Separate household status under this provision must not be granted when the income of the others with whom the elderly disabled individual resides",
         "snippetHash": "4b47395cacdf4cb4bd62e28e65a9a334b8b4e7bfa7dfad941e1ed6a7e4088f9a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3920,13 +3946,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Others' income excludes the income of the elderly or disabled individual and spouse."
     },
@@ -3947,7 +3973,7 @@
         "citation": "7 CFR 273.1(b)(3)(ii)(A)",
         "snippet": "“reasonable compensation” must be an amount that equals or exceeds the maximum SNAP allotment for the appropriate size of the boarder household",
         "snippetHash": "6d25eafe6b1d8f8ae87a7fe54934b921ae268cc2383d8f1a36a487b898d56cc0",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3956,13 +3982,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -3983,7 +4009,7 @@
         "citation": "7 CFR 273.1(b)(3)(ii)(B)",
         "snippet": "“reasonable compensation” must be an amount that equals or exceeds two-thirds of the maximum SNAP allotment for the appropriate size of the boarder household",
         "snippetHash": "c6791b72214fafa7f8ee8728711feba33b1a13377ab9f3da626fcfad8dda757b",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -3992,13 +4018,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Exactly two-thirds, stored to four decimals."
     },
@@ -4019,7 +4045,7 @@
         "citation": "7 CFR 273.1(b)(7)",
         "snippet": "when the institution provides them with the majority of their meals (over 50 percent of three meals daily) as part of the institution's normal services",
         "snippetHash": "f6d08b385dd2529a1ea11165e6912cee771c57b91a47773ce20cf280f076a949",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4028,13 +4054,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4090,7 +4116,7 @@
         "citation": "7 CFR 273.1(b)(7)",
         "snippet": "Exceptions to this requirement include only the individuals listed in paragraphs",
         "snippetHash": "d7d71e84ff31d720ff6be07684e7011da3f6272d3c3788e694adb460cdb7f906",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4099,13 +4125,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Exceptions (A)-(E): subsidized elderly housing, drug or alcohol treatment, disabled or blind group living, battered women shelter (temporary), nonprofit homeless shelters. Treatment-center exception covers the children but not the spouse."
     },
@@ -4126,7 +4152,7 @@
         "citation": "7 CFR 273.1(d)(2)",
         "snippet": "The principal wage earner shall be the household member (including excluded members) who is the greatest source of earned income in the two months prior to the month of the violation",
         "snippetHash": "a51cacb34b7ba64c76c15da0a0d781997381fe6d1593bc5d122fb98fd3494aac",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4135,13 +4161,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4162,7 +4188,7 @@
         "citation": "7 CFR 273.1(d)(2)",
         "snippet": "This provision applies only if the employment involves 20 hours or more per week or provides weekly earnings at least equivalent to the Federal minimum wage multiplied by 20 hours",
         "snippetHash": "950d1114a74ef9bce625c7caaa748f1739d8091fca4e20de82386f4c15043955",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4171,13 +4197,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4198,7 +4224,7 @@
         "citation": "7 CFR 273.3(a)",
         "snippet": "The State agency shall not impose any durational residency requirements",
         "snippetHash": "df706044f14abb745ac84dcf8092e1a24be04154cb67e85e4bf378a3fb11f5eb",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4207,13 +4233,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4234,7 +4260,7 @@
         "citation": "7 CFR 273.3(a)",
         "snippet": "The State agency shall not require an otherwise eligible household to reside in a permanent dwelling or have a fixed mailing address as a condition of eligibility",
         "snippetHash": "757953aca9ac719c3507c396e4ed0559f4d4bd53511845ff29a0bedda55304a6",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4243,13 +4269,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4298,7 +4324,7 @@
         "citation": "7 CFR 273.11(m)",
         "snippet": "shall not be considered an eligible household member unless the State legislature of the State where the individual is domiciled has enacted legislation exempting",
         "snippetHash": "97854735ad3918e4bd15cd355bffdcc90ea4acd7e186acce41f15d1cf095fb66",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4307,13 +4333,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Felony with possession, use or distribution of a controlled substance as an element. If the State legislature limited the period, ineligibility lasts that long. Income and resources are treated under 273.11(c)(1)."
     },
@@ -4334,7 +4360,7 @@
         "citation": "7 CFR 273.11(m)",
         "snippet": "Ineligibility under this provision is only limited to convictions based on behavior which occurred after August 22, 1996",
         "snippetHash": "5f0c7c3609e410b50b2bebea3c832ab2eb27aff0f63abbf85984e4da76b5bbd3",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4343,13 +4369,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4370,7 +4396,7 @@
         "citation": "7 CFR 273.11(s)(3)",
         "snippet": "shall not apply to a conviction if the conviction is for conduct occurring on or before February 7, 2014",
         "snippetHash": "f2d5d45ea3938d65222401e86d3ec201f926e558891b9a44aebfa094a700e6a8",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4379,13 +4405,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4428,7 +4454,7 @@
         "citation": "7 CFR 273.11(n)(1)(i)",
         "snippet": "To establish that an individual is a fleeing felon, the State agency must verify that",
         "snippetHash": "df395feed6bf7c106ffa4622cafb944605c3ae70752df2e0340fda37bc370711",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4437,13 +4463,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Underlying crime must be a felony where the person is fleeing from (a high misdemeanor in New Jersey). Alternative test (n)(1)(ii): a warrant with NCIC code 4901, 4902 or 4999 presented by law enforcement. The State must say in its plan which test it uses."
     },
@@ -4468,7 +4494,7 @@
         "citation": "7 CFR 273.11(n)(1)(ii)",
         "snippet": "(A) Escape (4901); (B) Flight to Avoid (prosecution, confinement, etc.) (4902); or (C) Flight-Escape (4999)",
         "snippetHash": "dc6138b1dcc1a6afdfedd83886210fb7fdae61802fa3f3458c9c731e4b889126",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4477,13 +4503,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4504,7 +4530,7 @@
         "citation": "7 CFR 273.11(n)(3)(i)",
         "snippet": "informs a State agency that it intends to enforce an outstanding felony warrant or to arrest an individual for a probation or parole violation within 20 days of submitting a request for information",
         "snippetHash": "9ebae68c21d9aa684f10f68e70a6ea279d55703182e571178d16ce60102acce2",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4513,13 +4539,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4540,7 +4566,7 @@
         "citation": "7 CFR 273.11(n)(3)(iii)",
         "snippet": "within 30 days of the date of a request from a State agency about a specific outstanding felony warrant or probation or parole violation",
         "snippetHash": "bcda44adc1139875c3762b37f320126a816d51a48737cc3f81f9f8cb289c8a8a",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4549,13 +4575,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4576,7 +4602,7 @@
         "citation": "7 CFR 273.11(n)(4)",
         "snippet": "The State agency shall give the law enforcement agency 20 days to respond to a request for information about the conditions of a felony warrant or a probation or parole violation",
         "snippetHash": "b1b59bc1343905f13e31bece91b98becae17e1a8d4664329f690f129fa723368",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4585,13 +4611,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4612,7 +4638,7 @@
         "citation": "7 CFR 273.11(k)",
         "snippet": "the State agency may impose the same disqualification on the member of the household under SNAP",
         "snippetHash": "c6fe30c87e12bf9249f675d90a655718ea007b916aaad9f4298003abad73421c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4621,13 +4647,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Federal default false. Mandatory for FDPIR intentional program violation disqualifications (253.8). State picks the programs and disqualification types."
     },
@@ -4662,7 +4688,7 @@
         "citation": "7 CFR 273.11(r)(2)(i)",
         "snippet": "Substantial lottery or gambling winnings are defined as a cash prize equal to or greater than the maximum allowable financial resource limit for elderly or disabled households",
         "snippetHash": "5d25b200f94c76bb80492589b5167bd5b79deb877bfaed73b7b5064526debc56",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4671,13 +4697,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "The elderly/disabled limit applies to all households. Only the household member's share of a shared ticket counts. Eligibility resumes when the household meets the resource and income tests (273.11(r)(1))."
     },
@@ -4698,7 +4724,7 @@
         "citation": "7 CFR 273.16(b)(2)",
         "snippet": "shall be ineligible to participate in the Program: (i) For a period of twenty four months upon the first occasion of such violation",
         "snippetHash": "a51dd5441a03ecb2af6dfb1c03ad2558d7b0007d0c525ded7a31b63c92116ce5",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4707,13 +4733,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4734,7 +4760,7 @@
         "citation": "7 CFR 273.16(b)(3)",
         "snippet": "shall be permanently ineligible to participate in the Program upon the first occasion of such violation",
         "snippetHash": "3d1b7403ea98ae516005e98973669ffe63464d8bb13ccc618d6e6568b214efde",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4743,13 +4769,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4770,7 +4796,7 @@
         "citation": "7 CFR 273.16(b)(4)",
         "snippet": "having trafficked benefits for an aggregate amount of $500 or more shall be permanently ineligible",
         "snippetHash": "c9244d95122c8cac35ebeaceab79d7ae19bf022ea53a5b0a4d9f543ff7534e34",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4779,13 +4805,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -4806,7 +4832,7 @@
         "citation": "7 CFR 273.4(a)(6)(ii)(A)",
         "snippet": "can receive credit for 40 qualifying quarters of work as described in paragraph (a)(6)(ii)(A)",
         "snippetHash": "dcb100e2e9b189c8ff5e8b48fa04739124da985fd862fa3f828e2b6f1d25f3ff",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4815,13 +4841,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying. Quarters in which the alien received Federal means-tested benefits or SNAP after 1996-12-31 are not creditable (unless the 40th quarter was earned before applying)."
     },
@@ -4842,7 +4868,7 @@
         "citation": "7 CFR 273.4(a)(6)(iii)",
         "snippet": "must be in a qualified status for 5 years before being eligible to receive SNAP benefits",
         "snippetHash": "7608c603fa13d3258481ddd86ed2036076279258d1411ac26eb095f8783195b1",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4851,13 +4877,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying. The 5 years may be consecutive or not."
     },
@@ -4878,7 +4904,7 @@
         "citation": "7 CFR 273.4(a)",
         "snippet": "If the resident is absent for more than 6 months, the agency shall presume that U.S. residency was interrupted",
         "snippetHash": "9df74c159dbbada095bf7144e84014b30283f481e4c4301c6ebe1de7dabe7ed6",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4887,13 +4913,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying. Pinpoint paragraph not confirmed; section-level cite."
     },
@@ -4914,7 +4940,7 @@
         "citation": "7 CFR 273.4(a)(6)(ii)(J)",
         "snippet": "An individual who is under 18 years of age",
         "snippetHash": "7dc9bd3ca872e2f38e6e353dda69f867cc4f1222d2a91f247dd9b0d419033be7",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4923,13 +4949,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying."
     },
@@ -4950,7 +4976,7 @@
         "citation": "7 CFR 273.4(a)(6)(ii)(I)",
         "snippet": "An individual who on August 22, 1996, was lawfully residing in the U.S., and was born on or before August 22, 1931",
         "snippetHash": "debcb4e2aa955b0a35c897a1589180715a1c47e6640d28ea54e972a6ce15ede4",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4959,13 +4985,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying."
     },
@@ -4986,7 +5012,7 @@
         "citation": "7 CFR 273.4(c)(2)(iv)",
         "snippet": "reduced by $1,500",
         "snippetHash": "39e57631af2ac49297fd1c62f414bcd854c909f94af07bc76a9d75cddd1af4af",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -4995,13 +5021,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -5022,7 +5048,7 @@
         "citation": "7 CFR 273.4(c)(3)(iv)",
         "snippet": "does not exceed 130 percent of the pov",
         "snippetHash": "c68796b558b1a47b12a26f8c93b8137dace5d86abf9415238ea9067c73293a84",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5031,13 +5057,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -5058,7 +5084,7 @@
         "citation": "7 CFR 273.4(c)(3)(iv)",
         "snippet": "ending 12 months after such date",
         "snippetHash": "72cbae6f89873133830d2af17ddad19c150ee89d38a406572cc836daada70dd4",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5067,13 +5093,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -5094,7 +5120,7 @@
         "citation": "7 CFR 273.4(c)(3)(v)",
         "snippet": "for 12 months after the State agency determines that the battering is substantially connected to the need for benefits",
         "snippetHash": "7abc4cc32abb69670e0f31edd59aab2d16a9300fbb49b53620a6988f7170a70e",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5103,13 +5129,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -5130,7 +5156,7 @@
         "citation": "7 CFR 273.4(c)(3)(vi)",
         "snippet": "A sponsored alien child under 18 years of age of a sponsored alien",
         "snippetHash": "970a1fbfc240060827eabfe8dc86c4c0223cf067526f0d00f8283dafd44a4afe",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5139,13 +5165,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -5166,7 +5192,7 @@
         "citation": "7 CFR 273.4",
         "snippet": "When a household indicates inability or unwillingness to provide documentation of alien status for any household member, the State agency must classify that member as an ineligible alien",
         "snippetHash": "04d0c6b907c401c754851cbdf54dbd1ab3f1cb1ee38bd0248a2219fdd6cc62b9",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5175,13 +5201,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Pinpoint paragraph not confirmed; section-level cite. Income and resources of the ineligible alien still count under 273.11(c) (excluding deemed sponsor amounts)."
     },
@@ -5221,7 +5247,7 @@
         "citation": "7 CFR 273.4(c)(2)",
         "snippet": "the State agency must deem the income and resources of sponsor and the sponsor's spouse, if he or she has executed USCIS Form I-864 or I-864A, as the unearned income and resources of the sponsored alien",
         "snippetHash": "1fd0de6d48c09a5f065816245861b1b88344f762aef3063e8b5174252fe9b738",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5230,13 +5256,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Deeming ends at citizenship, 40 qualifying quarters, or the sponsor's death. Exemptions: member of the sponsor's SNAP household, group-sponsored, no sponsor required, indigent (partial), battered, child exemptions. Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying."
     },
@@ -5267,7 +5293,7 @@
         "citation": "7 CFR 273.11(e)(1)",
         "snippet": "Residents must be certified as one-person households unless their children are living with them, in which case their children must be included in the household with the parent.",
         "snippetHash": "69ad71870bfd5229edc50ad7efe76d1aab55144e1002f2e0f85e47dd0a746099",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5276,13 +5302,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "True means the one-person rule applies. Application is through an authorized representative employed and designated by the center; the State may require designating the center as AR for receiving and using the allotment. Before certifying residents the State verifies the center is FNS-authorized as a retailer or falls under Part B of title XIX of the Public Health Service Act."
     },
@@ -5317,7 +5343,7 @@
         "citation": "7 CFR 273.11(e)(2)(i)",
         "snippet": "the State agency must verify that the DAA treatment center is authorized by FNS as a retailer in accordance with",
         "snippetHash": "e1805cbe7008f865d91c185dd11398e843b4bd569b8678f5f64e18bf7bfd7d59",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5326,13 +5352,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Otherwise residents are certified as any other household, with the same notice and fair hearing rights; the center reports changes as in 273.12(a)."
     },
@@ -5358,7 +5384,7 @@
         "citation": "7 CFR 273.11(f)(1)",
         "snippet": "If the residents apply through the use of the GLA's authorized representative, their eligibility must be determined as a one-person household.",
         "snippetHash": "1d83df20f3fb5d1d419034a58e0cd1a5d5755ed99bab702770e8d0e3a20b9c52",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5367,13 +5393,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "True means the one-person rule applies. The GLA decides whether a resident may apply on their own behalf from physical and mental ability to handle affairs; residents of one GLA may use either path. The GLA must be FNS-authorized or State-certified as a nonprofit. If FNS disqualifies the GLA as a retailer, a resident applying on their own behalf still participates if otherwise eligible."
     },
@@ -5408,7 +5434,7 @@
         "citation": "7 CFR 273.11(g)(2)",
         "snippet": "Shelter residents who are included in such certified households may nevertheless apply for and (if otherwise eligible) participate in the Program as separate households if such certified household which includes them is the household containing the person who subjected them to abuse.",
         "snippetHash": "5d47f6086558b087e1a4a7c6b6b39bf0690ea574ac8b1be4fa430533c095ba5c",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5417,13 +5443,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Certified on own income, resources and responsible expenses without the former household's; jointly held resources are inaccessible (273.8); room payments to the shelter are shelter expenses. The State documents that the shelter meets the 271.2 definition; shelters FNS-authorized to redeem at wholesalers are treated as meeting it."
     },
@@ -5444,7 +5470,7 @@
         "citation": "7 CFR 273.11(g)(2)",
         "snippet": "Shelter residents who are included in such certified households may receive an additional allotment as a separate household only once a month.",
         "snippetHash": "a9b81a34fcdb3c6a7bba7c2d955da97a112e066e9b8115dae9a875030e3efc58",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5453,13 +5479,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -5480,7 +5506,7 @@
         "citation": "7 CFR 273.11(j)",
         "snippet": "the State agency may impose a penalty on the household that represents a percentage of the SNAP allotment that does not exceed 25 percent",
         "snippetHash": "4a5a9b3065b6021f8840cc39061cfd4db938dabb71b53275c7c58f662242992e",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5489,13 +5515,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "The SNAP allotment may not increase because of the reduced income. The 25% is applied to the allotment computed on actual (reduced) income. Time limits reached, family caps, failure to reapply, inability to perform, and similar reductions are not within the rule."
     },
@@ -5530,7 +5556,7 @@
         "citation": "7 CFR 273.11(i)",
         "snippet": "shall be allowed to apply for SNAP benefits jointly with their application for SSI prior to their release from the institution",
         "snippetHash": "6bf01b61ac23b4f9fe7135076b294a27cecdd3b902e911b9c4b7f03d6cc8793e",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5539,13 +5565,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Certified under 273.1(e), 273.2(c),(g),(i),(j),(k) and 273.10(a) as appropriate."
     },
@@ -5566,7 +5592,7 @@
         "citation": "7 CFR 273.16(b)(5)",
         "snippet": "shall be ineligible to participate in the Program for a period of 10 years",
         "snippetHash": "139f91e34ef7ca62a1b3007dfdb13dbf54190b4dffec9093ff334925aa465b96",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5575,13 +5601,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Does not displace the permanent penalty for a third intentional program violation."
     },
@@ -5613,7 +5639,7 @@
         "citation": "7 CFR 273.16(b)(2)(ii)",
         "snippet": "Permanently upon the second occasion of such violation.",
         "snippetHash": "3ef7a9919bd648548e4a78a21a28686fdb632aea6957f89a68143f35b95242ea",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5622,13 +5648,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "First occasion: 24 months (snap.ipv.controlled_substance_sale_first_months). The penalties also apply to deferred adjudication when the court finds the conduct (273.16(b)(6)); periods apply to findings made on or after 1994-09-01 regardless of conduct date ((b)(9))."
     },
@@ -5654,7 +5680,7 @@
         "citation": "7 CFR 273.16(b)(8)",
         "snippet": "One or more intentional Program violations which occurred prior to April 1, 1983 shall be considered as only one previous disqualification",
         "snippetHash": "2ec8e63fed6924cf0e91cd91bf8263b8498ee72b7d4d1f1df46ec3311d99b407",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5663,13 +5689,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
@@ -5718,7 +5744,7 @@
         "citation": "7 CFR 273.16(b)(7)",
         "snippet": "the State agency shall impose the appropriate disqualification penalty specified in paragraphs (b)(1), (b)(2), (b)(3), (b)(4), and (b)(5) of this section unless it is contrary to the court order",
         "snippetHash": "c066573bc1885fc39a8957c5b040537598f32878e3d30b7e58ceafa31b9564e1",
-        "tier": 1,
+        "tier": 0,
         "governing": [
           {
             "identity": "ecfr-7cfr-273",
@@ -5727,13 +5753,13 @@
             "url": "https://www.ecfr.gov/current/title-7/part-273",
             "sha256": "sha256:92d5f3baba66e0f7f8ba2a2887a2a664166fcc0deb275b1b143a7ca23a4114a6",
             "retrievedAt": "2026-10-07",
-            "reviewedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
+            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
             "role": "implements_requirement",
             "roleExplanation": "7 CFR Part 273, Certification of Eligible Households implements the requirement recorded in this rule"
           }
         ],
-        "verifiedBy": "Claude session read 2026-10-11; not yet reviewed by a director",
-        "verifiedAt": "2026-10-11"
+        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on the primary-text read",
+        "verifiedAt": "2026-10-12"
       },
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     }

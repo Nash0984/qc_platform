@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { qcFor, testParams, variance } from './support.js';
+import { bootWorld, testParams, variance } from './support.js';
 import { randomBytes } from 'node:crypto';
-import { openTestDb } from './support.js';
 import { loadTenantConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
@@ -11,9 +10,7 @@ import { DEMO_PASSWORD, seedDemo, DEMO_USERS } from '../src/seed.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
-  const cfg = loadTenantConfig(); cfg.auth.password.scryptN = 1024;
-  const db = await openTestDb(); const qc = await qcFor(db); const audit = new Audit(db, cfg.tenantId);
-  const auth = new AuthService(db, cfg, audit, randomBytes(32)); const svc = new CaseService(db, cfg, audit, qc);
+  const { cfg, db, audit, auth, svc } = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 12);
   const P = async (email: string, aal = 2, fresh = true): Promise<Principal> => auth.principalOf(seeded.ids[email], aal, fresh ? new Date() : new Date(Date.now() - 3600_000));
   return { cfg, db, audit, auth, svc, seeded, P };

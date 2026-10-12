@@ -25,8 +25,10 @@ export interface GoverningSource {
   documentType: string;
   /** Credential-free HTTPS address of the document. */
   url: string;
-  /** "sha256:" and 64 hex characters: a digest of the document as it was read, so a later change to it can be noticed. */
-  sha256: string;
+  /** "sha256:" and 64 hex characters: a digest of the document as it was read, so a later change to it can be noticed. Omitted only when readOnline is true. */
+  sha256?: string;
+  /** True when the reviewer read the document at its address and no copy is stored here. The quoted passage is then not matched against a stored file, so the rule is verified more weakly than one with a stored copy. */
+  readOnline?: boolean;
   /** Date the document was read (YYYY-MM-DD), so a later edition can be told apart from the one the rule was checked against. */
   retrievedAt: string;
   /** Who read the document and chose the role. */
@@ -54,7 +56,8 @@ export function governingProblems(list: unknown): string[] {
     const id = typeof s.identity === 'string' ? s.identity.trim() : '';
     if (id) { if (seen.has(id)) out.push(`${at} repeats the name "${id}"`); seen.add(id); }
     if (!httpsOk(s.url)) out.push(`${at} needs a plain https:// address with no sign-in details`);
-    if (typeof s.sha256 !== 'string' || !HEX.test(s.sha256)) out.push(`${at} needs a sha256 digest of the document`);
+    if (s.readOnline === true) { if (s.sha256 !== undefined && (typeof s.sha256 !== 'string' || !HEX.test(s.sha256))) out.push(`${at} has a sha256 that is not a valid digest`); }
+    else if (typeof s.sha256 !== 'string' || !HEX.test(s.sha256)) out.push(`${at} needs a sha256 digest of the document, or must be marked as read online with no stored copy`);
     if (typeof s.retrievedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.retrievedAt) || Number.isNaN(Date.parse(s.retrievedAt))) out.push(`${at} needs the date the document was read (YYYY-MM-DD)`);
     if (typeof s.reviewedBy !== 'string' || !s.reviewedBy.trim()) out.push(`${at} needs the name of who reviewed it`);
     if (!GOVERNING_ROLES.includes(s.role)) out.push(`${at} needs a role chosen from the list`);
