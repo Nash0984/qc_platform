@@ -82,7 +82,6 @@ function Rules() {
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const needsN = f.trigger === "days_to_deadline" || f.trigger === "days_in_stage";
   const tog = (k: "recipients" | "channels", v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
-  const ok = f.name.trim().length >= 3 && f.recipients.length && f.channels.length && (!needsN || f.threshold !== "");
   const add = async () => { try { await api("POST", "/api/alert-rules", { name: f.name.trim(), trigger: f.trigger, threshold: needsN ? Number(f.threshold) : null, recipients: f.recipients, channels: f.channels }); toast.success("Rule added"); setF({ ...f, name: "", threshold: "" }); reload(); } catch (e) { err(e); } };
   const patch = async (id: string, b: object) => { try { await api("PATCH", `/api/alert-rules/${id}`, b); reload(); } catch (e) { err(e); } };
   return (

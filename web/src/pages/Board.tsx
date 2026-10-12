@@ -73,7 +73,6 @@ export default function Board({ go }: { go: (to: string) => void }) {
 
 export function MoveStage({ c, stages, onClose }: { c: BCase; stages: string[]; onClose: (done: boolean) => void }) {
   const [to, setTo] = useState(""); const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
-  const ok = to !== "" && reason.trim().length >= 5;
   const chk = useCheck([["to", to !== "", "Choose a stage"], ["why", reason.trim().length >= 5, "Write at least 5 characters"]]);
   const submit = async () => {
     setBusy(true);

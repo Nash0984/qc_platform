@@ -4,7 +4,7 @@ import { S, has, hasAny, api, isOpen, isLate, marks } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Menu, LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, Gauge, Gavel, Clock, Home, Bell, GraduationCap, Library, LogOut } from "lucide-react";
+import { Menu, LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, Gauge, Gavel, Clock, Home, Bell, GraduationCap, Library } from "lucide-react";
 
 type Item = { to: string; label: string; icon: ReactNode; show: boolean; badge?: number };
 export const canCases = () => hasAny("case:read:assigned", "case:read:unit", "case:read:all");
