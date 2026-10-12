@@ -358,6 +358,17 @@
       "file": "fna-snap-bbce.txt",
       "sha256": "sha256:9a49832ec59af4c3d06a7b018f58359e75ce42f0ed5c694ae565407333488809",
       "note": "Page text as returned by a fetch tool (markdown); original HTML not stored, so the digest is of this stored text. Lists 46 BBCE jurisdictions with the gross income limit of the TANF/MOE program as a percent of the poverty guideline."
+    },
+    {
+      "id": "comar-07-03-17",
+      "title": "COMAR 07.03.17 Food Supplement Program (all 61 regulations; latest amendment shown 2020-07-16)",
+      "documentType": "regulation",
+      "citation": "COMAR 07.03.17",
+      "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17",
+      "retrievedAt": "2026-10-12",
+      "file": "comar-07-03-17.txt",
+      "sha256": "sha256:9ca1480ca67fbc4663aab47aef5aed0dbc8fa797b2e853afb319a224ae3eff0d",
+      "note": "Text as published by Cornell LII (law.cornell.edu/regulations/maryland/title-07/subtitle-03/chapter-07.03.17), extracted from HTML; per-section source line inside the file. Sections .12 and .23 were compared with the official Maryland Library of Regulations (regs.maryland.gov) on 2026-10-12 and match. Other sections have not been compared with the official site."
     }
   ]
 }

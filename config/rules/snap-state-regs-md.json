@@ -1,0 +1,78 @@
+{
+  "rules": [
+    {
+      "layer": "state",
+      "jurisdiction": "MD",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.md.abawd_exempt_age_min",
+      "kind": "parameter",
+      "title": "Maryland regulation: ABAWD time limit exempts individuals aged 47 or older",
+      "unit": "count",
+      "value": 47,
+      "effective": {
+        "from": "2010-11-15"
+      },
+      "source": {
+        "citation": "COMAR 07.03.17.23",
+        "snippet": "Younger than 18 years old, or 47 years old or older;",
+        "snippetHash": "a712675510d17620452dac39af5f13a95d818d790c4d22ddb2efbe54221b8ba7",
+        "tier": 0,
+        "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17.23",
+        "governing": [
+          {
+            "identity": "comar-07-03-17",
+            "citation": "COMAR 07.03.17",
+            "documentType": "regulation",
+            "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17",
+            "sha256": "sha256:9ca1480ca67fbc4663aab47aef5aed0dbc8fa797b2e853afb319a224ae3eff0d",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regs.maryland.gov 2026-10-12",
+            "role": "establishes_requirement",
+            "roleExplanation": "The Maryland regulation states the age band of the able-bodied adult time limit as written in the 2010 amendment"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regs.maryland.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). The regulation was last amended 2010-11-15 and has not followed later federal changes to the age band in 7 U.S.C. 2015(o)(3) (stored source usc-7-2015), which controls. Kept so the difference is visible and so a Maryland amendment can be recognised when it arrives."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "MD",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.md.categorical_programs",
+      "kind": "parameter",
+      "title": "Maryland programs that confer categorical eligibility (regulation text)",
+      "unit": "text",
+      "value": "TANF/MOE cash; TANF/MOE non-cash services; Temporary Disability Assistance Program (TDAP); Public Assistance to Adults (PAA); SSI",
+      "effective": {
+        "from": "2000-12-25"
+      },
+      "source": {
+        "citation": "COMAR 07.03.17.12",
+        "snippet": "Temporary Disability Assistance Program (TDAP); (4) Public Assistance to Adults (PAA); or (5) SSI benefits.",
+        "snippetHash": "7ca8f5dd7860b62cbcf73486e41799e2612743c6ffd2ceb88210cb15167748e7",
+        "tier": 0,
+        "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17.12",
+        "governing": [
+          {
+            "identity": "comar-07-03-17",
+            "citation": "COMAR 07.03.17",
+            "documentType": "regulation",
+            "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17",
+            "sha256": "sha256:9ca1480ca67fbc4663aab47aef5aed0dbc8fa797b2e853afb319a224ae3eff0d",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read from regs.maryland.gov 2026-10-12",
+            "role": "establishes_requirement",
+            "roleExplanation": "The Maryland regulation lists the programs whose recipients are categorically eligible; the list is the State's own"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regs.maryland.gov 2026-10-12",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Adopted 2000-12-25; no later amendment is listed. The BBCE income limit for the TANF/MOE route is in snap-state-bbce.json (FNA chart). Households must have all members receiving or authorized to receive; exclusions in .12D and .12E not encoded here."
+    }
+  ]
+}
