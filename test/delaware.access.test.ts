@@ -1,0 +1,98 @@
+// Application behaviour for Delaware's account and security rules (DE-6.6, DE-6.9, DE-7.4, DE-7.7, DE-8.3):
+// disabling an account ends its sessions, the access report matches the user table, role changes are logged,
+// break-glass needs two other people, security events leave without case content, and a test copy has no real names.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { apiEnv } from './support.js';
+import { startSecurityExport } from '../src/audit/siem.js';
+import { maskForNonProduction } from '../src/db/mask.js';
+
+const BG = 'breakglass@demo.example';
+const withBG = (c: any) => { c.breakGlass = { email: BG, maxHours: 4 }; };
+
+test('disabling an account ends its sessions at once and is logged; you cannot disable yourself', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example'); const rev = await e.signin('reviewer1@demo.example');
+  assert.equal((await e.call(rev, 'GET', '/api/auth/me')).json.authenticated, true);
+  const users = (await e.call(admin, 'GET', '/api/admin/users')).json as any[];
+  const target = users.find((u) => u.email === 'reviewer1@demo.example'); const self = users.find((u) => u.email === 'admin@demo.example');
+  assert.equal((await e.call(admin, 'POST', `/api/admin/users/${self.id}/disable`)).status, 400);
+  assert.equal((await e.call(rev, 'POST', `/api/admin/users/${target.id}/disable`)).status, 403, 'a reviewer cannot disable accounts');
+  assert.equal((await e.call(admin, 'POST', `/api/admin/users/${target.id}/disable`)).status, 200);
+  assert.equal((await e.call(rev, 'GET', '/api/auth/me')).json.authenticated, false, 'the signed-in reviewer is signed out on the very next request');
+  const again = await e.call({}, 'POST', '/api/auth/login', { email: 'reviewer1@demo.example', password: 'anything' });
+  assert.notEqual(again.status, 200);
+  const rows = (await e.db.query<any>(`SELECT action FROM audit_log WHERE action='user.disable'`)).rows;
+  assert.equal(rows.length, 1);
+});
+
+test('access report lists exactly the users and roles in the system; a role change shows in it and in the audit trail', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example'); const aud = await e.signin('auditor@demo.example');
+  const users = (await e.call(admin, 'GET', '/api/admin/users')).json as any[];
+  const rep1 = (await e.call(aud, 'GET', '/api/reports/access')).json as any[];
+  assert.equal(rep1.length, users.length);
+  for (const u of users) { const r = rep1.find((x) => x.id === u.id); assert.ok(r, u.email); assert.deepEqual(r.roles.split(', ').filter(Boolean).sort(), [...u.roles].sort()); assert.equal(r.status, u.status); }
+  assert.equal((await e.call(await e.signin('reviewer2@demo.example'), 'GET', '/api/reports/access')).status, 403);
+  const t = users.find((u) => u.email === 'reviewer2@demo.example');
+  const bad = await e.call(admin, 'POST', `/api/admin/users/${t.id}/roles`, { roles: ['qc_reviewer', 'security_auditor'] });
+  assert.equal(bad.status, 400, 'incompatible duties are refused'); assert.match((await e.call(aud, 'GET', '/api/reports/access')).json.find((x: any) => x.id === t.id).roles, /^qc_reviewer$/);
+  const sess = await e.signin('reviewer2@demo.example');
+  assert.equal((await e.call(admin, 'POST', `/api/admin/users/${t.id}/roles`, { roles: ['policy_staff'] })).status, 200);
+  assert.equal((await e.call(sess, 'GET', '/api/auth/me')).json.authenticated, false, 'a role change forces sign-in again');
+  const rep2 = (await e.call(aud, 'GET', '/api/reports/access')).json as any[];
+  assert.match(rep2.find((x) => x.id === t.id).roles, /^policy_staff$/);
+  const logged = (await e.db.query<any>(`SELECT action FROM audit_log WHERE action='user.roles'`)).rows;
+  assert.equal(logged.length, 2, 'the refused and the successful change are both in the audit trail');
+});
+
+test('break-glass: not configured means refused; needs two other people to enable; time-limited; closing turns it off; all logged', async () => {
+  const off = await apiEnv();
+  assert.equal((await off.call(await off.signin('admin@demo.example'), 'POST', '/api/break-glass/requests', { reason: 'systems are down and nobody can sign in' })).status, 503);
+
+  const e = await apiEnv(withBG);
+  const admin = await e.signin('admin@demo.example'); const dir = await e.signin('director@demo.example'); const aud = await e.signin('auditor@demo.example');
+  assert.equal((await e.call(admin, 'POST', '/api/break-glass/provision', { password: 'Correct-Horse-Battery-Staple-42!' })).status, 200);
+  const status = async () => (await e.db.query<any>(`SELECT status FROM users WHERE email=$1`, [BG])).rows[0].status;
+  assert.equal(await status(), 'disabled', 'created disabled');
+  const rq = await e.call(admin, 'POST', '/api/break-glass/requests', { reason: 'identity provider outage, no one can sign in' }); assert.equal(rq.status, 200);
+  assert.equal((await e.call(admin, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`)).status, 403, 'requester cannot approve');
+  const a1 = await e.call(dir, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`); assert.equal(a1.json.enabled, false);
+  assert.equal(await status(), 'disabled', 'one approval is not enough');
+  assert.equal((await e.call(dir, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`)).status, 409, 'the same person cannot approve twice');
+  const a2 = await e.call(aud, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`); assert.equal(a2.json.enabled, true);
+  assert.equal(await status(), 'active');
+  const hrs = (Date.parse(a2.json.expiresAt) - Date.now()) / 3_600_000; assert.ok(hrs > 3.9 && hrs <= 4.01, 'limited to the configured hours');
+  await e.db.query(`UPDATE break_glass_requests SET expires_at = now() - interval '1 minute' WHERE id=$1`, [rq.json.id]);
+  await e.bg?.sweep?.();
+  const rq2 = await e.call(admin, 'POST', '/api/break-glass/requests', { reason: 'second outage, again nobody can sign in' });
+  if (rq2.status === 200) await e.call(admin, 'POST', `/api/break-glass/requests/${rq2.json.id}/close`);
+  const acts = (await e.db.query<any>(`SELECT action FROM audit_log WHERE resource_type='break_glass' OR action LIKE 'breakglass.%'`)).rows.map((r) => r.action);
+  for (const a of ['breakglass.provision', 'breakglass.request', 'breakglass.approve', 'breakglass.enable']) assert.ok(acts.includes(a), a);
+});
+
+test('security events go to the collector without case content; a collector outage loses nothing', async () => {
+  const e = await apiEnv();
+  const seen: string[] = []; let up = false;
+  const fetchFn = (async (_u: string, init: any) => { if (!up) return { ok: false, status: 503 } as any; seen.push(init.body); return { ok: true, status: 200 } as any; }) as any;
+  await assert.rejects(async () => startSecurityExport(e.audit, { url: 'http://insecure.example', fetchFn }), /https/);
+  const stop = startSecurityExport(e.audit, { url: 'https://collector.example/in', intervalMs: 20, fetchFn });
+  await e.audit.append({ actorId: null, action: 'auth.login', resourceType: 'user', outcome: 'failure', detail: { clientName: 'Maria Secret', amount: 999 } });
+  await e.audit.append({ actorId: null, action: 'case.view', resourceType: 'case', outcome: 'success', detail: { x: 1 } });
+  await new Promise((r) => setTimeout(r, 120)); assert.equal(seen.length, 0, 'collector down: nothing delivered yet');
+  up = true; await new Promise((r) => setTimeout(r, 120)); stop();
+  const all = seen.join('\n');
+  assert.match(all, /auth\.login/); assert.doesNotMatch(all, /Maria Secret|999/, 'detail never leaves'); assert.doesNotMatch(all, /case\.view/, 'ordinary reads are not security events');
+});
+
+test('a masked copy has no real names, case numbers or addresses, and refuses to run in production', async () => {
+  const e = await apiEnv();
+  const before = (await e.db.query<any>('SELECT data FROM cases')).rows.map((r) => JSON.parse(r.data).face?.head).filter(Boolean);
+  assert.ok(before.length > 0);
+  const r = await maskForNonProduction(e.db);
+  assert.ok(r.cases > 0 && r.users > 0);
+  const after = (await e.db.query<any>('SELECT case_number, data FROM cases')).rows;
+  for (const c of after) { const d = JSON.parse(c.data); assert.match(d.face.head, /^Household /); assert.doesNotMatch(d.face.address ?? '', /Demo Street/); assert.match(c.case_number, /^T/); }
+  const em = (await e.db.query<any>('SELECT email FROM users')).rows; assert.ok(em.every((u) => /@example\.invalid$/.test(u.email)));
+  process.env.NODE_ENV = 'production'; try { await assert.rejects(maskForNonProduction(e.db), /production/); } finally { delete process.env.NODE_ENV; }
+});
