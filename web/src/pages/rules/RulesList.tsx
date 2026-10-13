@@ -40,7 +40,7 @@ export function RulesList({ rows, health, onOpen }: { rows: RuleRow[]; health: H
   const issues = health.lintProblems + health.overlaps.length + health.hashMismatch;
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
         <Stat label={`In force ${health.asOf}`} value={health.inForce} note={`${health.total} versions in all`} />
         <Stat label="In force, not checked" value={health.unchecked} tone={health.unchecked ? "warn" : "ok"} note="Tier 2 or 3: shown in traces as below tier" />
         <Stat label="Problems" value={issues} tone={issues ? "bad" : "ok"} note={issues ? `${health.lintProblems} lint · ${health.overlaps.length} overlaps · ${health.hashMismatch} changed quotes` : "Lint, date overlaps and quote hashes are clean"} />
@@ -56,7 +56,7 @@ export function RulesList({ rows, health, onOpen }: { rows: RuleRow[]; health: H
       </div>
       <Panel className="[&>div]:p-0">
         {list.length === 0 ? <Empty>No rules match.</Empty> : (
-          <Table>
+          <Table aria-label="Rules">
             <TableHeader><TableRow><TableHead>Rule</TableHead><TableHead>Applies to</TableHead><TableHead>Effective</TableHead><TableHead>Evidence</TableHead><TableHead>Checks</TableHead></TableRow></TableHeader>
             <TableBody>
               {list.map((r) => (

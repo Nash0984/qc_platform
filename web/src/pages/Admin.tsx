@@ -92,14 +92,14 @@ export function How() {
           <TableBody>{h.gates.map((g: any) => <TableRow key={g.id}><TableCell><b>{g.id}</b> {g.name}</TableCell><TableCell>{g.decides}</TableCell><TableCell>{h.roles[g.requiredRole]?.label ?? g.requiredRole}</TableCell><TableCell>{g.stepUp && <Chip tone="info">recent MFA</Chip>}</TableCell></TableRow>)}</TableBody></Table>
       </Panel>
       <Panel title="Separation of duties" className="mb-4"><ul className="space-y-1 text-sm">{h.sod.map((s: any) => <li key={s.id}><b>{s.id}</b> {s.text}</li>)}{h.exclusions.map((e: string[]) => <li key={e.join()} className="text-xs text-muted-foreground">Cannot hold both: {e[0]} and {e[1]}</li>)}</ul></Panel>
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         {Object.entries<any>(h.roles).map(([k, r]) => (
           <Panel key={k} title={r.label} actions={<div className="flex gap-1">{r.kind === "service" && <Chip tone="warn">service account</Chip>}{r.postTransmissionOnly && <Chip tone="info">results only after transmission</Chip>}{r.readOnly && <Chip>read-only</Chip>}</div>}>
-            <ul className="mb-3 list-disc space-y-1 pl-5 text-sm">{r.duties.map((d: any) => <li key={d.text}>{d.text} <span className="text-xs text-muted-foreground">({d.source})</span></li>)}</ul>
+            <ul className="mb-3 list-disc space-y-1 break-words pl-5 text-sm">{r.duties.map((d: any) => <li key={d.text}>{d.text} <span className="text-xs text-muted-foreground">({d.source})</span></li>)}</ul>
             <div className="flex flex-wrap gap-1">{r.permissions.map((p: string) => <Chip key={p} className="mono">{p}</Chip>)}</div>
           </Panel>))}
       </div>
-      <Panel title="Parameters (benefit tables and threshold)"><ul className="space-y-1 text-sm">{Object.entries<any>(h.params).map(([k, p]) => <li key={k}><span className="mono break-all">{k}</span> <Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "verified" : "not verified"}</Chip> <span className="text-xs text-muted-foreground">{p.source}</span></li>)}</ul></Panel>
+      <Panel title="Parameters (benefit tables and threshold)"><ul className="space-y-1 break-words text-sm">{Object.entries<any>(h.params).map(([k, p]) => <li key={k}><span className="mono break-all">{k}</span> <Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "verified" : "not verified"}</Chip> <span className="text-xs text-muted-foreground">{p.source}</span></li>)}</ul></Panel>
     </>
   );
 }

@@ -30,7 +30,7 @@ export default function PaymentRate() {
       <PageHead title="Payment error rate" sub="Each month's reviews are weighted up to that month's universe of cases (7 CFR 275.23), then compared with what FNS has published." />
       <Panel className="mb-4"><TextField label="Federal fiscal year" hint="October to September" value={fy} onChange={(e) => setFy(e.target.value)} className="w-40" inputMode="numeric" /></Panel>
       {rate.loading ? <Loading /> : rate.error ? <ErrorBox e={rate.error} /> : rate.data && (() => { const r = rate.data; const c = r.computed; return (<>
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Weighted rate (over + under)" value={c.rate === null ? "No rate yet" : pct((c.rate ?? 0) + (c.underRate ?? 0))} tone={c.rate === null ? "warn" : undefined} note={c.rate === null ? "A month with reviews has no universe count" : `${c.completed} completed review(s)`} />
           <Stat label="Overissuance" value={pct(c.rate)} /><Stat label="Underissuance" value={pct(c.underRate)} />
           <Stat label="Published State rate" value={r.published.state ? `${r.published.state.pct}%` : "Not published"} note={r.published.national ? `National ${r.published.national.pct}%` : "National not published"} />

@@ -30,7 +30,7 @@ export function Unit() {
     <>
       <PageHead title="Unit workload" sub="Workload and rework only. Reviewer error counts are deliberately not shown: metrics must not reward undercounting errors (QC Policy Memo 16-02)." />
       <Panel className="mb-4 overflow-x-auto p-0">
-        <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Assigned</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Returned for rework</TableHead></TableRow></TableHeader>
+        <Table aria-label="Workload and rework by reviewer"><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Assigned</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Returned for rework</TableHead></TableRow></TableHeader>
           <TableBody>{(co.data ?? []).map((c) => <TableRow key={c.id}><TableCell>{c.name}</TableCell><TableCell className="text-right">{c.cases}</TableCell><TableCell className="text-right">{c.submitted}</TableCell><TableCell className="text-right">{c.returned}</TableCell></TableRow>)}</TableBody></Table>
       </Panel>
       <Panel title="Cases by stage">
@@ -106,7 +106,7 @@ export function Insights() {
     <>
       <PageHead title="Results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNS. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
       {a.unratedReviewsByMonth && Object.keys(a.unratedReviewsByMonth).length > 0 && <Banner tone="warn">The error tolerance has not been published for {Object.entries<number>(a.unratedReviewsByMonth).map(([m, n]) => `${m} (${n} review${n === 1 ? "" : "s"})`).join(", ")}. Those reviews are counted but not classed as error or no error.</Banner>}
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <Panel title="Dollar error rate by sample month">{months.length === 0 ? <Empty>No results to show yet. They appear after reviews are cleared.</Empty> : <div className="space-y-3">{months.map(([m, v]) => (
           <div key={m}><div className="mb-1 flex justify-between text-sm"><span>{m}</span><span className="text-xs text-muted-foreground">{v.issued ? ((100 * v.dollars) / v.issued).toFixed(2) : "0.00"}% · {v.err} of {v.n} reviews</span></div><Bar pct={(100 * (v.issued ? v.dollars / v.issued : 0)) / maxM} tone="warn" /></div>))}</div>}</Panel>

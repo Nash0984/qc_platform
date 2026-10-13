@@ -25,7 +25,7 @@ export default function Training({ go }: { go: (t: string) => void }) {
   return (
     <>
       <PageHead title="Training and error patterns" sub="Each error element ranked by dollars found, with the corrective actions that cover it. An element with no action is a gap." />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews with errors" value={an.data?.errors ?? "—"} /><Stat label="Error dollars" value={an.data ? money(an.data.errorDollars) : "—"} /><Stat label="Elements with errors" value={elems.length} /><Stat label="Elements with no action" value={elems.filter(([e]) => !covered(e).length).length} tone="warn" /></div>
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Reviews with errors" value={an.data?.errors ?? "—"} /><Stat label="Error dollars" value={an.data ? money(an.data.errorDollars) : "—"} /><Stat label="Elements with errors" value={elems.length} /><Stat label="Elements with no action" value={elems.filter(([e]) => !covered(e).length).length} tone="warn" /></div>
       <Panel title="Error patterns" className="mb-4 overflow-x-auto p-0">
         {!an.data ? <Empty>Your role does not include results.</Empty> : elems.length === 0 ? <Empty>No transmitted results yet.</Empty> : (
           <Table><TableCaption className="sr-only">Error elements ranked by dollars with planned corrective actions</TableCaption><TableHeader><TableRow><TableHead>Element</TableHead><TableHead className="text-right">Findings</TableHead><TableHead>Share of dollars</TableHead><TableHead>Rank by dollars</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>

@@ -11,11 +11,12 @@
  */
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { TableLabel } from "@/components/ui/table";
 import { daysLeft, DUE_SOON_DAYS, marks } from "@/lib/api";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
 const tones: Record<Tone, string> = {
-  ok: "bg-ok-soft text-ok border border-ok", warn: "bg-warn-soft text-warn border border-warn", bad: "bg-bad-soft text-bad border border-bad", info: "bg-info-soft text-info border border-info", neutral: "bg-secondary text-foreground border border-[#565c65]",
+  ok: "bg-ok-soft text-ok border border-ok", warn: "bg-warn-soft text-warn border border-warn", bad: "bg-bad-soft text-bad border border-bad", info: "bg-info-soft text-info border border-info", neutral: "bg-secondary text-foreground border border-input",
 };
 export const Chip = ({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) => (
   <span className={cn("usa-tag text-sm font-bold whitespace-nowrap", tones[tone], className)}>{children}</span>
@@ -39,19 +40,19 @@ export const PageHead = ({ title, sub, actions }: { title: string; sub?: ReactNo
 export const Panel = ({ title, hint, children, className, actions }: { title?: string; hint?: ReactNode; children: ReactNode; className?: string; actions?: ReactNode }) => (
   <section className={cn("border-2 border-border bg-card", className)}>
     {(title || actions) && (
-      <header className="flex items-start justify-between gap-3 border-b-2 border-border px-4 py-3">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-border px-4 py-3">
         <div><h2 className="text-xl font-bold">{title}</h2>{hint && <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>}</div>{actions}
       </header>
     )}
-    <div className="p-4">{children}</div>
+    <TableLabel.Provider value={title}><div className="p-4">{children}</div></TableLabel.Provider>
   </section>
 );
 
 const statTop: Record<Tone, string> = { ok: "border-ok", warn: "border-warn", bad: "border-bad", info: "border-info", neutral: "border-primary" };
 export const Stat = ({ label, value, tone, note }: { label: string; value: ReactNode; tone?: Tone; note?: string }) => (
-  <div className={cn("border-t-4 bg-secondary px-4 py-3", statTop[tone ?? "neutral"])}>
+  <div className={cn("min-w-0 border-t-4 bg-secondary px-4 py-3", statTop[tone ?? "neutral"])}>
     <div className="text-sm text-muted-foreground">{label}</div>
-    <div className="mt-1 text-3xl font-bold">{value}</div>
+    <div className="mt-1 break-words text-3xl font-bold">{value}</div>
     {note && <div className="mt-0.5 text-sm text-muted-foreground">{note}</div>}
   </div>
 );

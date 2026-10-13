@@ -62,7 +62,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
                   const num = c.reviewNo ?? c.caseNumber ?? c.id.slice(0, 8);
                   return (
                     <li key={c.id} className={`border-2 border-l-8 border-border bg-card p-3 ${edge}`}>
-                      <a href={`#/case/${c.id}`} className="usa-link mono font-bold" onClick={(e) => { e.preventDefault(); go(`/case/${c.id}`); }}>{num}</a>
+                      <a href={`#/case/${c.id}`} className="usa-link mono inline-block py-0.5 font-bold" onClick={(e) => { e.preventDefault(); go(`/case/${c.id}`); }}>{num}</a>
                       <div className="mt-2 flex flex-wrap gap-1">
                         {done ? <Chip tone="ok">Done</Chip> : typeof c.daysLeft === "number" && <Chip tone={c.daysLeft < 0 ? "bad" : c.daysLeft <= DUE_SOON_DAYS ? "warn" : "neutral"}>{c.daysLeft < 0 ? `${-c.daysLeft} days over` : `${c.daysLeft} days left`}</Chip>}
                         {typeof c.hoursInStage === "number" && <Chip>{c.hoursInStage < 1 ? "Here less than an hour" : c.hoursInStage < 48 ? `Here ${Math.round(c.hoursInStage)} hours` : `Here ${Math.round(c.hoursInStage / 24)} days`}</Chip>}

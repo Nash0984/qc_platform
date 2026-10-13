@@ -57,9 +57,9 @@ export default function CallCenter({ go }: { go: (t: string) => void }) {
       </Panel>
       <Dialog open={!!fin} onOpenChange={(o) => !o && setFin(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Record the result</DialogTitle><DialogDescription>Write what happened on the call back.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Record the call result</DialogTitle><DialogDescription>Write what happened on the call back.</DialogDescription></DialogHeader>
           <AreaField id={chk.id("res")} error={chk.err("res")} label="Result of the call" rows={3} value={res} onChange={(e) => setRes(e.target.value)} />
-          <DialogFooter><Button onClick={chk.submit(finish)}>Save result</Button><Button variant="outline" onClick={() => setFin(null)}>Cancel</Button></DialogFooter>
+          <DialogFooter><Button onClick={chk.submit(finish)}>Record result</Button><Button variant="outline" onClick={() => setFin(null)}>Cancel</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <Banner>Call numbers are stored only as a one-way code. Names appear as an initial and surname.</Banner>
