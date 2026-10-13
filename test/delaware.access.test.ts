@@ -59,7 +59,7 @@ test('break-glass: not configured means refused; needs two other people to enabl
   assert.equal((await off.call(await off.signin('admin@demo.example'), 'POST', '/api/break-glass/requests', { reason: 'systems are down and nobody can sign in' })).status, 503);
 
   const e = await apiEnv(withBG);
-  const admin = await e.signin('admin@demo.example'); const dir = await e.signin('director@demo.example'); const aud = await e.signin('auditor@demo.example');
+  const admin = await e.signin('admin@demo.example'); const dir = await e.signin('director@demo.example'); const aud = await e.signin('auditor@demo.example'); const sm = await e.signin('securitymgr@demo.example');
   assert.equal((await e.call(admin, 'POST', '/api/break-glass/provision', { password: 'Correct-Horse-Battery-Staple-42!' })).status, 200);
   const status = async () => (await e.db.query<any>(`SELECT status FROM users WHERE email=$1`, [BG])).rows[0].status;
   assert.equal(await status(), 'disabled', 'created disabled');
@@ -68,7 +68,8 @@ test('break-glass: not configured means refused; needs two other people to enabl
   const a1 = await e.call(dir, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`); assert.equal(a1.json.enabled, false);
   assert.equal(await status(), 'disabled', 'one approval is not enough');
   assert.equal((await e.call(dir, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`)).status, 409, 'the same person cannot approve twice');
-  const a2 = await e.call(aud, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`); assert.equal(a2.json.enabled, true);
+  assert.equal((await e.call(aud, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`)).status, 403, 'the independent auditor never approves what it audits');
+  const a2 = await e.call(sm, 'POST', `/api/break-glass/requests/${rq.json.id}/approve`); assert.equal(a2.json.enabled, true);
   assert.equal(await status(), 'active');
   const hrs = (Date.parse(a2.json.expiresAt) - Date.now()) / 3_600_000; assert.ok(hrs > 3.9 && hrs <= 4.01, 'limited to the configured hours');
   await e.db.query(`UPDATE break_glass_requests SET expires_at = now() - interval '1 minute' WHERE id=$1`, [rq.json.id]);
