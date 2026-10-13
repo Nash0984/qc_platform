@@ -1,5 +1,5 @@
 import { TextField, AreaField, Form, useCheck } from "@/components/app/form";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { S, api, has, money, fmtD, marks } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
@@ -15,6 +15,30 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { CaseHistory, RegionalPanel } from "@/pages/CaseExtras";
 import { toast } from "sonner";
+
+const UF: [string, string, string][] = [
+  ["heatCool", "Pays its own heating or cooling cost, separate from rent", "Gives the heating and cooling standard (7 CFR 273.9(d)(6)(iii))."],
+  ["energyAssistance", "Energy-assistance payment of more than $20 in this or the last 12 months", "LIHEAP or a similar program, paid to or for the household. Qualifies for the heating and cooling standard only with an elderly or disabled member (P.L. 119-21)."],
+  ["otherUtility", "Pays another utility (electric, gas, water, sewer, trash)", "Gives the limited standard where the State has one."],
+  ["phone", "Pays for a telephone", "Gives the telephone standard."],
+];
+/** The State's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
+function UtilityCheck({ id, sq, editable, version, patch }: { id: string; sq: any; editable: boolean; version: number; patch: (p: object) => Promise<void> }) {
+  const [r, setR] = useState<any>(null);
+  const key = JSON.stringify([sq.uf, sq.util, sq.hh, sq.ed, version]);
+  useEffect(() => { let on = true; api("GET", `/api/cases/${id}/utility-check`).then((x) => on && setR(x)).catch(() => on && setR({ status: "error", reason: "The check could not be run" })); return () => { on = false; }; }, [id, key]);
+  const uf = sq.uf ?? { heatCool: false, energyAssistance: false, otherUtility: false, phone: false };
+  const msg = !r ? "Checking" : r.status === "facts_missing" ? "Record the utility facts to see the State standard." : r.status === "resolved" ? (r.basis === "none" ? "No qualifying utility cost, so no standard applies." : `State ${String(r.basis).replace("_", "/")} standard: ${money(r.amount)}.`) : r.status === "needs_rule" || r.status === "no_rule" ? `No State standard can be shown: ${r.reason}.` : r.reason;
+  return (
+    <Panel title="Utility standard">
+      <div className="space-y-2">
+        {UF.map(([k, l, h]) => <label key={k} className="flex items-start gap-2 text-sm"><Checkbox disabled={!editable} checked={!!uf[k]} onCheckedChange={(c) => patch({ sq: { ...sq, uf: { ...uf, [k]: !!c } } })} aria-label={l} className="mt-0.5" /><span>{l}<span className="block text-xs text-muted-foreground">{h}</span></span></label>)}
+      </div>
+      <p className="mt-3 text-sm" role="status"><b>{msg}</b></p>
+      {r?.status === "resolved" && r.basis !== "none" && <p className={cn("text-xs", r.relation === "differs" ? "text-bad" : "text-muted-foreground")}>{r.relation === "equals" ? "The utilities entered above match it." : `The utilities entered above are ${money(r.entered)}. A different amount is allowed only if the household uses its actual costs.`} Rule: {r.ruleId}.</p>}
+    </Panel>
+  );
+}
 
 const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
 const INPUTS: [string, string, "n" | "b"][] = [["hh", "Household size", "n"], ["earned", "Gross earned income", "n"], ["unearned", "Gross unearned income", "n"], ["medical", "Medical expenses", "n"], ["depcare", "Dependent care", "n"], ["child", "Child support paid", "n"], ["rent", "Rent / mortgage", "n"], ["util", "Utilities", "n"], ["ed", "Elderly or disabled member", "b"], ["cat", "Categorically eligible", "b"], ["homeless", "Homeless", "b"]];
@@ -158,6 +182,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
               {editable ? <label className="mt-3 flex items-center gap-2 text-sm"><Checkbox checked={!!C.data.compReviewed} onCheckedChange={(c) => patch({ compReviewed: !!c })} /> I have reviewed this computation and accept it</label>
                 : <p className="mt-2 text-xs text-muted-foreground">Computation {C.data.compReviewed ? "accepted" : "not yet accepted"} by the reviewer.</p>}
             </Panel>
+            <UtilityCheck id={id} sq={C.data.sq} editable={editable} version={s.version} patch={patch} />
             <Panel title="From gross income to net income" actions={<div className="flex gap-3 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-3 w-3 border-2 border-foreground" />Certified</span><span className="inline-flex items-center gap-1 text-primary"><span aria-hidden="true" className="inline-block h-3 w-3 bg-primary" />QC total</span><span className="inline-flex items-center gap-1 text-info"><span aria-hidden="true" className="inline-block h-3 w-3 bg-info" />QC deduction</span></div>}><Waterfall V={V} /></Panel>
             <Panel title="What that does to the allotment">
               {[["Certified", V.a], ["QC", V.b]].map(([n, r]: any) => { const mx = Math.max(V.a.L[32], V.b.L[32], 1); return <div key={n} className="mb-2 grid grid-cols-[80px_1fr_70px] items-center gap-3 text-sm"><span>{n}</span><div className="h-2 rounded-sm bg-secondary"><div className={cn("h-full rounded-sm", n === "QC" ? "bg-primary" : "bg-muted-foreground/50")} style={{ width: `${Math.round((100 * r.allot) / mx)}%` }} /></div><b className="mono text-right">{r.elig ? money(r.allot) : "$0"}</b></div>; })}
