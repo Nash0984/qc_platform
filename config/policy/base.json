@@ -114,6 +114,8 @@
         "ops:read",
         "case:move_stage",
         "regional:record",
+        "access:approve",
+        "access:read",
         "breakglass:approve",
         "doc:requirements:approve",
         "doc:dispose:approve",
@@ -198,6 +200,8 @@
         "ops:manage",
         "ops:read",
         "ops:release",
+        "access:propose",
+        "access:read",
         "breakglass:request"
       ],
       "duties": [
@@ -212,6 +216,7 @@
       "casework": false,
       "permissions": [
         "audit:read",
+        "access:read",
         "audit:verify",
         "ops:read"
       ],
@@ -243,6 +248,7 @@
         "audit:read",
         "breakglass:approve",
         "ops:read",
+        "access:read",
         "policy:concur"
       ],
       "duties": [
@@ -386,6 +392,24 @@
       "name": "Parameter changes",
       "decides": "accept or reject a proposed change to a policy parameter value, source or verified status",
       "requiredRole": "qc_director",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-8",
+      "name": "Access changes: approval",
+      "decides": "approve or reject a proposed change to what a role may do",
+      "requiredRole": "qc_director",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-9",
+      "name": "Access changes: concurrence",
+      "decides": "concur in or refuse an approved change to what a role may do, as the State's designated security manager",
+      "requiredRole": "security_manager",
       "stepUp": true,
       "reasonRequired": true,
       "systemMayDecide": false

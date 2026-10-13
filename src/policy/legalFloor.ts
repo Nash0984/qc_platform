@@ -1,0 +1,90 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The legal floor for editable access settings: what no State may change about a role's permissions, and the check that proves a proposed change stays above it.
+ * @module policy/legalFloor
+ * @see docs/ROLE_MODEL.md; QC Policy Memo 16-02; QC Policy Memo 17-01; 7 CFR 277.18(m)
+ * @remarks
+ * Data handled: none - role and permission names only.
+ * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state.
+ */
+import { type TenantConfig, validateInvariants } from '../config.js';
+
+/** One requested change to one role. */
+export interface RoleChange { role: string; add: string[]; remove: string[] }
+
+/** Permissions the editor can never add, remove or hand to another role: they are how the process polices itself. */
+const GOVERNANCE = (p: string) => p.startsWith('access:') || p.startsWith('breakglass:') || p.startsWith('audit:') || p === 'policy:concur' || p === 'user:admin' || p === 'config:admin';
+
+/** Permissions that work or decide a case, or release results. The administrator, the auditor and the security manager can never hold them. */
+const CASE_POWER = (p: string) => p.startsWith('case:') || p.startsWith('suggestion:') || p.startsWith('exception:') || p.startsWith('transmit:') || p.startsWith('doc:write') || p.startsWith('finding');
+
+/** Memo 17-01: a State may not restrict federal reviewer access. These stay, whatever a State prefers. */
+export const FEDERAL_REVIEWER_MINIMUM = ['case:read:all', 'analytics:read:state'];
+
+/** SOD-1 and SOD-2 (Memo 16-02 bias rule): the person who reviewed a case does not clear or amend it, so the reviewer role never holds those powers. */
+const REVIEWER_NEVER = (p: string) => p === 'case:clear' || p === 'case:return' || p.startsWith('case:amend') || p === 'case:assign' || p.startsWith('transmit:') || p === 'case:read:state' || p === 'case:read:all';
+
+const AUDITOR_ONLY_READS = new Set(['audit:read', 'audit:verify', 'ops:read', 'access:read']);
+
+export interface FloorResult { ok: boolean; problems: string[] }
+
+/** Apply changes to a copy of the roles. Unknown roles and no-op changes are reported, never ignored. */
+export function applyChanges(roles: TenantConfig['roles'], changes: RoleChange[]): { roles: TenantConfig['roles']; problems: string[] } {
+  const out: TenantConfig['roles'] = JSON.parse(JSON.stringify(roles));
+  const problems: string[] = [];
+  for (const c of changes) {
+    const r = out[c.role];
+    if (!r) { problems.push(`unknown role ${c.role}`); continue; }
+    if (!c.add.length && !c.remove.length) problems.push(`${c.role}: the change adds and removes nothing`);
+    for (const p of c.add) { if (r.permissions.includes(p)) problems.push(`${c.role} already holds ${p}`); else r.permissions.push(p); }
+    for (const p of c.remove) { if (!r.permissions.includes(p)) problems.push(`${c.role} does not hold ${p}`); else r.permissions = r.permissions.filter((x) => x !== p); }
+  }
+  return { roles: out, problems };
+}
+
+/**
+ * Checks a proposed set of roles against the legal floor and the configuration's own invariants.
+ * `before` is what is in force now; `after` is what would be in force. Every problem is returned, not just the first.
+ */
+export function checkLegalFloor(cfg: TenantConfig, before: TenantConfig['roles'], changes: RoleChange[]): FloorResult {
+  const { roles: after, problems } = applyChanges(before, changes);
+  const known = new Set(Object.values(cfg.roles).flatMap((r) => r.permissions));
+  for (const c of changes) {
+    for (const p of [...c.add, ...c.remove]) {
+      if (GOVERNANCE(p)) problems.push(`${p} cannot be changed here: it controls who may change access, audit it or approve emergency access`);
+    }
+    for (const p of c.add) if (!known.has(p)) problems.push(`${p} is not a permission this product defines`);
+  }
+  problems.push(...standingProblems(cfg, after));
+  return { ok: problems.length === 0, problems: [...new Set(problems)] };
+}
+
+/** The floor as it stands: roles as they are, with nothing proposed. Used to prove every State's merged policy sits on it. */
+export function standingProblems(cfg: TenantConfig, after: TenantConfig['roles']): string[] {
+  const problems: string[] = [];
+  const has = (role: string, test: (p: string) => boolean) => (after[role]?.permissions ?? []).filter(test);
+
+  for (const p of FEDERAL_REVIEWER_MINIMUM) if (after.fns_reviewer && !after.fns_reviewer.permissions.includes(p)) problems.push(`fns_reviewer must keep ${p}: a State may not restrict federal reviewer access (Memo 17-01)`);
+  for (const role of ['system_admin', 'security_auditor', 'security_manager']) {
+    const bad = has(role, CASE_POWER);
+    if (bad.length) problems.push(`${role} may never work, decide or release cases (${bad.join(', ')})`);
+  }
+  const rev = has('qc_reviewer', REVIEWER_NEVER);
+  if (rev.length) problems.push(`qc_reviewer may never hold ${rev.join(', ')}: a reviewer cannot clear, amend or release their own case (separation of duties)`);
+  const aud = has('security_auditor', (p) => !AUDITOR_ONLY_READS.has(p));
+  if (aud.length) problems.push(`security_auditor is read-only and independent; it cannot hold ${aud.join(', ')}`);
+  for (const [role, r] of Object.entries(after)) {
+    if (r.postTransmissionOnly) {
+      const bad = r.permissions.filter(CASE_POWER);
+      if (bad.length) problems.push(`${role} sees results only after transmission to FNS (Memo 16-02) and cannot hold ${bad.join(', ')}`);
+    }
+  }
+  // Roles that exist to police the process keep what polices it (a change may not quietly disable the check on itself).
+  const protectedKeep: Record<string, string[]> = { security_auditor: ['audit:read', 'audit:verify'], security_manager: ['policy:concur', 'breakglass:approve'], qc_director: ['access:approve', 'breakglass:approve'], system_admin: ['access:propose'] };
+  for (const [role, keep] of Object.entries(protectedKeep)) for (const p of keep) if (after[role] && !after[role].permissions.includes(p)) problems.push(`${role} must keep ${p}`);
+
+  problems.push(...validateInvariants({ ...cfg, roles: after }));
+  return problems;
+}
