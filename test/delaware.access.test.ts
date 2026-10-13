@@ -72,7 +72,7 @@ test('break-glass: not configured means refused; needs two other people to enabl
   assert.equal(await status(), 'active');
   const hrs = (Date.parse(a2.json.expiresAt) - Date.now()) / 3_600_000; assert.ok(hrs > 3.9 && hrs <= 4.01, 'limited to the configured hours');
   await e.db.query(`UPDATE break_glass_requests SET expires_at = now() - interval '1 minute' WHERE id=$1`, [rq.json.id]);
-  await e.bg?.sweep?.();
+  await e.bg.sweep();
   const rq2 = await e.call(admin, 'POST', '/api/break-glass/requests', { reason: 'second outage, again nobody can sign in' });
   if (rq2.status === 200) await e.call(admin, 'POST', `/api/break-glass/requests/${rq2.json.id}/close`);
   const acts = (await e.db.query<any>(`SELECT action FROM audit_log WHERE resource_type='break_glass' OR action LIKE 'breakglass.%'`)).rows.map((r) => r.action);

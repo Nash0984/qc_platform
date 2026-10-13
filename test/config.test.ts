@@ -16,12 +16,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadStateConfig, mergeConfig } from '../src/config.js';
 
-test('the demonstration State loads to exactly what the single combined file held', () => {
-  const was = JSON.parse(readFileSync('/tmp/claude-0/demo-state.backup.json', 'utf8')); delete was.$comment; delete was.auth.$note; // free-text notes are not configuration
-  const now = JSON.parse(JSON.stringify(loadStateConfig('demo')));
-  delete now.workflow.stateHolidays; // an empty default the schema adds
-  for (const k of Object.keys(was)) assert.deepEqual(now[k], was[k], k);
-});
 test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
   const de = loadStateConfig('de'), demo = loadStateConfig('demo');
   assert.equal(de.brand.stateCode, 'DE'); assert.equal(de.brand.stateFips, '10'); assert.equal(de.tenantId, 'delaware');

@@ -14,7 +14,9 @@
     "scan:secrets": "tsx scripts/scan-secrets.ts .",
     "check:headers": "tsx scripts/check-headers.ts",
     "headers:fix": "tsx scripts/check-headers.ts --fix",
-    "hooks": "git config core.hooksPath .githooks"
+    "hooks": "git config core.hooksPath .githooks",
+    "test:fast": "bash scripts/test-tier.sh fast",
+    "test:slow": "bash scripts/test-tier.sh slow"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
