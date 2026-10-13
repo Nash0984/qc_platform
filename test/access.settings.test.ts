@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests editable access settings: the legal floor refuses changes below it, and a change runs propose (administrator), approve (director), concur (security manager) with the roles in force changing only at the end.
+ * @module access.settings.test
+ * @see docs/ROLE_MODEL.md (Changing who sees what); QC Policy Memo 16-02; QC Policy Memo 17-01
+ * @remarks
+ * Data handled: synthetic test data only.
+ * Access: enforced by the application under test; the tests act as administrator, director, security manager, auditor and reviewer.
+ */
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadStateConfig } from '../src/config.js';
+import { checkLegalFloor, type RoleChange } from '../src/policy/legalFloor.js';
+import { apiEnv } from './support.js';
+
+const floor = (changes: RoleChange[], state = 'demo') => { const c = loadStateConfig(state); return checkLegalFloor(c, c.roles, changes); };
+const why = (r: { problems: string[] }) => r.problems.join(' | ');
+
+describe('legal floor', () => {
+  test('a harmless change passes', () => assert.equal(floor([{ role: 'county_staff', add: ['config:read'], remove: [] }]).ok, true));
+  test('federal reviewers cannot be restricted (Memo 17-01)', () => assert.match(why(floor([{ role: 'fns_reviewer', add: [], remove: ['case:read:all'] }])), /federal reviewer access/));
+  test('the administrator never gets case powers', () => assert.match(why(floor([{ role: 'system_admin', add: ['case:read:state'], remove: [] }])), /system_admin may never work/));
+  test('committee-type roles see nothing before transmission (Memo 16-02)', () => {
+    assert.match(why(floor([{ role: 'policy_staff', add: ['case:read:state'], remove: [] }])), /after transmission/);
+    assert.match(why(floor([{ role: 'county_staff', add: ['case:read:unit'], remove: [] }])), /after transmission/);
+  });
+  test('a reviewer can never clear, amend or release their own case', () => {
+    for (const p of ['case:clear', 'case:amend:unit', 'transmit:approve', 'case:assign']) assert.match(why(floor([{ role: 'qc_reviewer', add: [p], remove: [] }])), /separation of duties/, p);
+  });
+  test('the permissions that police the process cannot be edited', () => {
+    for (const [role, p] of [['security_auditor', 'audit:verify'], ['security_manager', 'policy:concur'], ['qc_director', 'access:approve']] as const) assert.match(why(floor([{ role, add: [], remove: [p] }])), /cannot be changed here/, p);
+    assert.match(why(floor([{ role: 'security_auditor', add: ['breakglass:approve'], remove: [] }])), /cannot be changed here/);
+  });
+  test('unknown roles, unknown permissions and no-ops are reported', () => {
+    assert.match(why(floor([{ role: 'nobody', add: ['config:read'], remove: [] }])), /unknown role/);
+    assert.match(why(floor([{ role: 'county_staff', add: ['made:up'], remove: [] }])), /not a permission this product defines/);
+    assert.match(why(floor([{ role: 'county_staff', add: [], remove: [] }])), /adds and removes nothing/);
+  });
+  test('every State holds the same floor, checked on its merged policy', () => {
+    for (const s of ['demo', 'de']) assert.match(why(floor([{ role: 'fns_reviewer', add: [], remove: ['analytics:read:state'] }], s)), /federal reviewer access/, s);
+  });
+});
+
+const body = (o: Record<string, unknown> = {}) => ({ changes: [{ role: 'county_staff', add: ['config:read'], remove: [] }], reason: 'County supervisors need to read the published settings', basisKind: 'operational', basisText: 'Local office supervisors ask which settings apply', ...o });
+const note = { note: 'Reviewed against the role model' };
+
+test('propose, approve, concur: roles change only at the end, and every step is audited', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example'), dir = await e.signin('director@demo.example'), sm = await e.signin('securitymgr@demo.example'), aud = await e.signin('auditor@demo.example'), rev = await e.signin('reviewer1@demo.example');
+  assert.equal((await e.call(rev, 'GET', '/api/access')).status, 403, 'a reviewer cannot view access settings');
+  const p = await e.call(admin, 'POST', '/api/access/changes', body()); assert.equal(p.status, 200);
+  const id = p.json.id;
+  assert.equal(e.cfg.roles.county_staff.permissions.includes('config:read'), false, 'proposing changes nothing');
+  assert.equal((await e.call(admin, 'POST', `/api/access/changes/${id}/approve`, note)).status, 403, 'the administrator cannot approve');
+  assert.equal((await e.call(sm, 'POST', `/api/access/changes/${id}/concur`, note)).status, 409, 'cannot concur before approval');
+  assert.equal((await e.call(aud, 'POST', `/api/access/changes/${id}/approve`, note)).status, 403, 'the auditor never approves');
+  assert.equal((await e.call(dir, 'POST', `/api/access/changes/${id}/approve`, note)).status, 200);
+  assert.equal(e.cfg.roles.county_staff.permissions.includes('config:read'), false, 'approval alone changes nothing');
+  assert.equal((await e.call(dir, 'POST', `/api/access/changes/${id}/concur`, note)).status, 403, 'the director cannot also concur');
+  const c = await e.call(sm, 'POST', `/api/access/changes/${id}/concur`, note); assert.equal(c.status, 200); assert.equal(c.json.status, 'active'); assert.equal(c.json.version, 1);
+  assert.equal(e.cfg.roles.county_staff.permissions.includes('config:read'), true);
+  const view = await e.call(aud, 'GET', '/api/access'); assert.equal(view.status, 200, 'the auditor can read the history');
+  assert.equal(view.json.changes[0].status, 'active');
+  assert.equal(view.json.baseline.county_staff.permissions.includes('config:read'), false, 'the State files are unchanged');
+  const acts = (await e.db.query<any>(`SELECT action, outcome FROM audit_log WHERE action LIKE 'access.%' ORDER BY seq`)).rows.map((r) => `${r.action}:${r.outcome}`);
+  assert.ok(['access.propose:success', 'access.approve:success', 'access.concur:success'].every((a) => acts.includes(a)), acts.join());
+  assert.ok(acts.includes('access.approve:deny'), 'refusals are audited too');
+  // Roll back: the same sign-offs, and the original is marked superseded.
+  const rb = await e.call(admin, 'POST', `/api/access/changes/${id}/rollback`, { reason: 'Supervisors no longer need it', basisKind: 'operational', basisText: 'Request withdrawn by the county' });
+  assert.equal(rb.status, 200);
+  await e.call(dir, 'POST', `/api/access/changes/${rb.json.id}/approve`, note); await e.call(sm, 'POST', `/api/access/changes/${rb.json.id}/concur`, note);
+  assert.equal(e.cfg.roles.county_staff.permissions.includes('config:read'), false);
+  assert.equal((await e.call(aud, 'GET', '/api/access')).json.changes.find((x: any) => x.id === id).status, 'superseded');
+});
+
+test('a change below the floor is refused at proposal and audited', async () => {
+  const e = await apiEnv(); const admin = await e.signin('admin@demo.example');
+  const r = await e.call(admin, 'POST', '/api/access/changes', body({ changes: [{ role: 'fns_reviewer', add: [], remove: ['case:read:all'] }] }));
+  assert.equal(r.status, 422); assert.match(JSON.stringify(r.json), /Memo 17-01/);
+  assert.equal((await e.db.query(`SELECT 1 FROM audit_log WHERE action='access.propose' AND outcome='deny'`)).rows.length, 1);
+  assert.equal((await e.db.query(`SELECT 1 FROM access_changes`)).rows.length, 0);
+});
+
+test('the proposer cannot sign off, and a future-dated change waits for its date', async () => {
+  const e = await apiEnv(); const admin = await e.signin('admin@demo.example'), dir = await e.signin('director@demo.example'), sm = await e.signin('securitymgr@demo.example');
+  const when = new Date(Date.now() + 86_400_000).toISOString();
+  const { json } = await e.call(admin, 'POST', '/api/access/changes', body({ effectiveAt: when }));
+  await e.call(dir, 'POST', `/api/access/changes/${json.id}/approve`, note);
+  const c = await e.call(sm, 'POST', `/api/access/changes/${json.id}/concur`, note);
+  assert.equal(c.json.status, 'scheduled'); assert.equal(e.cfg.roles.county_staff.permissions.includes('config:read'), false);
+  await e.db.query(`UPDATE access_changes SET effective_at = now() - interval '1 minute' WHERE id=$1`, [json.id]);
+  assert.equal(await e.access.sweep(), 1); assert.equal(e.cfg.roles.county_staff.permissions.includes('config:read'), true);
+});
+
+test('if the audit entry cannot be saved, the change is refused and nothing is recorded', async () => {
+  const e = await apiEnv(); const admin = await e.signin('admin@demo.example');
+  await e.db.query(`ALTER TABLE audit_log ADD CONSTRAINT no_access_audit CHECK (action NOT LIKE 'access.propose%' OR outcome <> 'success')`);
+  const r = await e.call(admin, 'POST', '/api/access/changes', body());
+  assert.ok(r.status >= 400, `status ${r.status}`);
+  assert.equal((await e.db.query(`SELECT 1 FROM access_changes`)).rows.length, 0, 'the change was not saved');
+});

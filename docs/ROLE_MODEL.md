@@ -39,9 +39,25 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 4. **Break-glass approval** moved from the security auditor to the security manager on 2026-10-13, so the independent auditor no longer approves what it audits. Test: the auditor is refused.
 5. **FNS read-only** stays as a design choice and the policy file's duty text should say so rather than cite Memo 17-01.
 
-## Changing who sees what (decided 2026-10-13, not yet built)
+## Changing who sees what (decided and built 2026-10-13)
 
 - State access settings are editable from the product, per state, and never below the **legal floor**: federal reviewers cannot be blocked (Memo 17-01); the administrator holds no case access; committee-type roles see nothing before transmission (Memo 16-02); a reviewer cannot clear their own case.
 - A change is a versioned, effective-dated record with a reason and a legal or operational basis. Grants, revocations, denials and separation-of-duties violations are audited, and if the audit entry cannot be saved the change is refused (pattern from the JAWN authorization catalog).
 - **Who:** the system administrator proposes; the State QC director approves with step-up sign-in; the security manager concurs. The security auditor never approves; it is alerted and reviews afterwards, so it is not auditing its own sign-off.
 - **What federal regulation says:** 7 CFR 277.18(m) requires a security program, a security plan with personnel security, a designated Agency IS Security Manager, a risk analysis when significant system changes occur, and biennial security reviews. It sets no approval workflow for role changes, and it was the only regulation read for this. 7 CFR 272.1(c) and the NIST access-control families are not yet verified.
+
+### As built
+
+- Table `access_changes` (migration 028): one row per change, versioned when it takes effect, effective-dated, with reason, legal or operational basis and the three sign-offs.
+- Legal floor in `src/policy/legalFloor.ts`. It refuses any change that restricts federal reviewers, gives the administrator, auditor or security manager case powers, gives a committee-type role case access before transmission, lets a reviewer clear, amend, assign or release, or edits the permissions that control access changes, audit and break-glass. It also reruns the configuration's own checks.
+- Steps: the administrator proposes (`access:propose`); the director approves (gate HG-8, step-up); the security manager concurs (gate HG-9, step-up). Nobody signs off a change they proposed or approved. Rollback is a new proposal with the same sign-offs. The floor is checked again at each step.
+- Each change and its audit entry are saved in one database transaction, so if the audit entry cannot be saved the change is refused. Refusals are audited too.
+- The auditor is not alerted separately; it reads `access.*` entries in the audit trail and can read the change history (`access:read`).
+- Roles in force are the State's files plus active changes in version order. A stored change that no longer passes the floor is skipped and audited, never applied.
+- Page: Access settings (`#/access`), for anyone with `access:read`.
+- `test/access.states.test.ts` runs the matrix against every State's merged policy.
+
+### Still open
+
+- Read-only access to transmitted cases for policy staff and county staff, as a per-State setting (default no). Not built.
+- Federal-reviewer read-only is still a design choice.

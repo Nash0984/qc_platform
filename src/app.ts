@@ -56,6 +56,8 @@ import { AlertService } from './domain/alerts.js';
 import { registerLetterRoutes } from './routes/letters.js';
 import { OpsService, assertDeployment } from './domain/ops.js';
 import { registerOpsRoutes } from './routes/ops.js';
+import { registerAccessRoutes } from './routes/access.js';
+import { AccessSettingsService } from './domain/accessSettings.js';
 import { BreakGlassService } from './auth/breakGlass.js';
 import { RegionalService } from './domain/regional.js';
 import { LetterService } from './domain/letters.js';
@@ -78,7 +80,7 @@ const todayYmd = () => new Date().toISOString().slice(0, 10);
 
 export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[]; }
 
-export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules; disputes: DisputeService; bg: BreakGlassService }> {
+export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules; disputes: DisputeService; bg: BreakGlassService; access: AccessSettingsService }> {
   const app = Fastify({ logger: false, trustProxy: d.trustedProxies?.length ? d.trustedProxies : false });
   const audit = new Audit(d.db, d.cfg.tenantId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
@@ -88,6 +90,9 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   const qc = await QcRules.fromDb(d.db, d.cfg.brand.stateCode);
   const svc = new CaseService(d.db, d.cfg, audit, qc);
   const bg = new BreakGlassService(d.db, d.cfg, audit, auth);
+  const access = new AccessSettingsService(d.db, d.cfg, audit);
+  await access.sweep();
+  await access.recompute();
   const disputes = new DisputeService(d.db, d.cfg, audit, qc);
   const fed = new Federation(d.db, d.cfg, audit, auth, d.baseUrl);
   const origin = new URL(d.baseUrl);
@@ -297,6 +302,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     const timers = [
       setInterval(safe('notifications', () => notifySvc.dispatchDue()), 60_000),
       setInterval(safe('break-glass expiry', () => bg.sweep()), 60_000),
+      setInterval(safe('access changes', () => access.sweep()), 60_000),
       setInterval(safe('alerts', () => alertSvc.evaluate()), 15 * 60_000),
       setInterval(safe('alert digests', async () => { const h = new Date(); if (h.getUTCHours() === 12 && h.getUTCMinutes() < 15) await alertSvc.sendDigests(); }), 15 * 60_000),
     ];
@@ -311,6 +317,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.post('/api/break-glass/requests', async (req) => bg.request(await principalOf(req), z.object({ reason: z.string() }).parse(req.body).reason));
   app.post('/api/break-glass/requests/:id/approve', async (req) => bg.approve(await principalOf(req), (req.params as any).id));
   app.post('/api/break-glass/requests/:id/close', async (req) => { await bg.close(await principalOf(req), (req.params as any).id); return { ok: true }; });
+  registerAccessRoutes(app, { svc: access, principalOf });
   registerOpsRoutes(app, { svc: new OpsService(d.db, d.cfg, audit), db: d.db, cfg: d.cfg, principalOf });
   registerTrainingRoutes(app, { svc: new TrainingService(d.db, d.cfg, audit), principalOf });
   registerCallCenterRoutes(app, { svc: new CallCenterService(d.db, d.cfg, audit), principalOf });
@@ -408,5 +415,5 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   await app.register(fstatic, { root: fileURLToPath(new URL('../public/', import.meta.url)), wildcard: false });
   app.setNotFoundHandler((req, reply) => { if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Not found' }); return reply.sendFile('index.html'); });
-  return { app, audit, auth, svc, qc, disputes, bg };
+  return { app, audit, auth, svc, qc, disputes, bg, access };
 }
