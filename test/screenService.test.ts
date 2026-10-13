@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiEnv } from './support.js';
@@ -156,7 +156,10 @@ test('every run is audited, with the model, list digest and result but no case f
 
 // ---- the screen cannot touch QC sample selection ----
 test('PROOF 1 (by reading the code): the screen modules and migration never name the sample tables or the sampling code', () => {
-  for (const f of ['src/domain/screenService.ts', 'src/domain/screenRules.ts', 'src/domain/screenFeatures.ts', 'src/db/029_screen_predictions.sql']) {
+  // Every screen file is found by name, so a file added later (settings, routes) is scanned without anyone remembering to list it.
+  const found = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /(^|[\\/])screen[A-Za-z]*\.ts$/.test(f) || /(^|[\\/])\d+_screen_[a-z_]+\.sql$/.test(f)).map((f) => join('src', f)).sort();
+  for (const must of ['src/domain/screenService.ts', 'src/domain/screenRules.ts', 'src/domain/screenFeatures.ts', 'src/domain/screenSettings.ts', 'src/db/029_screen_predictions.sql', 'src/db/030_screen_runs.sql', 'src/db/031_screen_assignments.sql', 'src/db/032_screen_settings.sql']) assert.ok(found.includes(must), `the scan must cover ${must}`);
+  for (const f of found) {
     const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '');
     assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i, f);
   }
