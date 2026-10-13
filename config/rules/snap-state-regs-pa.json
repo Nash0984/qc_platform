@@ -335,6 +335,43 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "Value is the hours; exemption also covers homeless persons, those expected to return to work within 60 days, certain pregnant women and VISTA volunteers (501.6(b))."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "PA",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.pa.liheap_route_without_elderly_disabled",
+      "kind": "parameter",
+      "title": "Pennsylvania (stale against P.L. 119-21)",
+      "unit": "bool",
+      "value": true,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "55 Pa. Code s. 501.7(a)(1) (Income deductions)",
+        "snippet": "A household that receives energy assistance payments made under the Low Income Home Energy Assistance Program (LIHEAP) is entitled to the heating SUA even if it does not incur out-of-pocket costs",
+        "snippetHash": "5cf0dd9e51d4c9cef78ec9af78842a40bbff67e654f555d75d967d967e849256",
+        "tier": 0,
+        "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
+        "governing": [
+          {
+            "identity": "pa-55-501",
+            "citation": "55 Pa. Code ch. 501",
+            "documentType": "regulation",
+            "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/055/chapter501/chap501toc.html",
+            "sha256": "sha256:74b1c04cfa7f5c6f149666b120a73d0eb8fcd22c4da661024b6c346063c0f498",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+            "role": "establishes_requirement",
+            "roleExplanation": "Pennsylvania as the stored text is written"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+        "verifiedAt": "2026-10-13"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The chapter does not date each paragraph; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }

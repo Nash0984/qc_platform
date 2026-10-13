@@ -554,6 +554,43 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "Transmittal 36 raised the VaCAP amounts from $87 and $157 to $128 and $198 for October 1, 2025. VaCAP participants receive a set benefit, not a computed allotment."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "VA",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.va.liheap_requires_elderly_disabled",
+      "kind": "parameter",
+      "title": "Virginia: energy assistance qualifies a household for the utility standard only if a member is 60 or older or disabled",
+      "unit": "bool",
+      "value": true,
+      "effective": {
+        "from": "2025-11-01"
+      },
+      "source": {
+        "citation": "Virginia SNAP Manual Vol. V, Part X, p. 3 (Transmittal 36)",
+        "snippet": "Recipients of Low-Income Home Energy Assistance payments may claim the utility standard, even if they do not incur direct utility costs, if: 1) they received energy assistance at the current residence during the previous 12 months; and 2) the SNAP household contains a household member who is 60 years of age or older or is disabled",
+        "snippetHash": "62237a308cf523f51124bce74d80e57d4e25e70584b72bcb21cb59a70029d29a",
+        "tier": 0,
+        "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+        "governing": [
+          {
+            "identity": "va-snap-transmittal-36",
+            "citation": "Virginia DSS SNAP Manual Transmittal #36",
+            "documentType": "manual",
+            "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/transmittals/SNAP-Transmittal-36.pdf",
+            "sha256": "sha256:ea169ac67dcec17f36a88214b89cf1721d748f39b92b053570b54b266eb9bec8",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia's manual applies the federal limit from 2025-11-01, the date Transmittal 36 gives for the P.L. 119-21 provisions"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-13; promotion to tier 0 approved by graham.oneill@gmail.com 2026-10-13",
+        "verifiedAt": "2026-10-13"
+      },
+      "notes": "Authority: FEDERAL MANDATORY (7 U.S.C. 2014(e)(6)(C)(iv)(I), as amended by P.L. 119-21); this is a restatement, not an override. Transmittal 36 says P.L. 119-21 provisions are effective 2025-11-01 for Virginia, after FNS's 2025-07-04 date (the 120-day hold-harmless ended 2025-11-01). The manual words the first test as energy assistance 'at the current residence during the previous 12 months'; the federal test is a payment in the current month or the preceding 12 months, and the manual wording is narrower. Reviewer: confirm whether that residence condition is Virginia policy or stale wording."
     }
   ]
 }

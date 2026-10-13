@@ -46,20 +46,30 @@ test('no qualifying utility cost means no standard', () => {
   const r = utilityStandard(F({ heatCool: false }), at('CA', '2026-10-01'));
   assert.deepEqual([r.status, r.basis, r.amount], ['resolved', 'none', 0]);
 });
-test('energy assistance as the only route needs the federal elderly/disabled rule; while it is a draft the answer is needs_rule', () => {
-  const f = F({ heatCool: false, energyAssistance: true, ed: true });
-  assert.equal(utilityStandard(f, at('CA', '2026-10-01')).status, 'needs_rule');
-});
-test('with the federal rule in force, energy assistance qualifies only an elderly or disabled household', () => {
-  const draft = rules.resolve.bind(rules);
-  const base = rules.versions('snap.sua.liheap_requires_elderly_disabled')[0];
-  assert.ok(base, 'the draft federal rule exists'); assert.equal(base.status, 'draft');
-  const active = new RuleSet([...rules.all(), { ...base, status: 'active' } as RuleRecord]);
-  const ctx = { rules: active, scope: { asOf: '2026-10-01', state: 'CA' } };
+test('energy assistance as the only route: with the federal rule in force it qualifies only an elderly or disabled household', () => {
+  const ctx = at('CA', '2026-10-01');
   assert.equal(utilityStandard(F({ heatCool: false, energyAssistance: true, ed: true }), ctx).amount, 68600);
   const no = utilityStandard(F({ heatCool: false, energyAssistance: true, ed: false, otherUtility: true }), ctx);
   assert.deepEqual([no.basis, no.amount], ['non_heating', 17600]);
-  void draft;
+  const none = utilityStandard(F({ heatCool: false, energyAssistance: true, ed: false }), ctx);
+  assert.deepEqual([none.status, none.basis, none.amount], ['resolved', 'none', 0]);
+});
+test('before the amendment took effect the resolver says needs_rule rather than guess which law applied', () => {
+  const r = utilityStandard(F({ heatCool: false, energyAssistance: true, ed: true }), at('CA', '2025-06-30'));
+  assert.equal(r.status, 'needs_rule');
+});
+test('stale State energy-assistance wording is a draft conflict record and never used', () => {
+  for (const st of ['MD', 'PA', 'NJ', 'DE', 'IL', 'NY']) {
+    const id = `snap.state.${st.toLowerCase()}.liheap_route_without_elderly_disabled`;
+    const v = rules.versions(id);
+    assert.equal(v.length, 1, id); assert.equal(v[0]!.status, 'draft', id);
+    assert.throws(() => rules.resolve(id, { asOf: '2026-10-01', state: st }), /no_rule|No rule/i, id);
+  }
+});
+test('Virginia restates the elderly or disabled limit from 2025-11-01 (active), and not before', () => {
+  const id = 'snap.state.va.liheap_requires_elderly_disabled';
+  assert.equal(rules.resolve(id, { asOf: '2025-11-01', state: 'VA' }).rule.id, id);
+  assert.throws(() => rules.resolve(id, { asOf: '2025-10-31', state: 'VA' }));
 });
 test('lint: a State rule that reuses a Federal id must carry an overriding authority', () => {
   const fed = rules.versions('snap.sua.liheap_prorated_over_season')[0];

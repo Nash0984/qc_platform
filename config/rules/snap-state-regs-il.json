@@ -569,6 +569,43 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "Amended at 50 Ill. Reg. 4155, effective 2026-02-24. The end date 2026-09-30 is the end of federal fiscal year 2026, because these amounts are set per fiscal year (7 CFR 273.9(d)(6)(iii)); the rule text states no end date. No FY2027 Illinois amount has been published in the code, so the engine falls back to the federal value from 2026-10-01. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "IL",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.il.liheap_route_without_elderly_disabled",
+      "kind": "parameter",
+      "title": "Illinois (stale against P.L. 119-21)",
+      "unit": "bool",
+      "value": true,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "89 Ill. Adm. Code 121.63(g)(6) (Utility costs)",
+        "snippet": "Households who receive a LIHEAP payment of $21 or more during the month of application or the preceding 12-month period shall be allowed the air conditioning/heating standard allowance",
+        "snippetHash": "f4c400695dd72889692c277579738cc9c5c76478b0a5992ee9063b17f38043cf",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+        "governing": [
+          {
+            "identity": "il-89-121",
+            "citation": "89 Ill. Adm. Code 121",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/illinois/title-89/part-121",
+            "sha256": "sha256:c80ad1408a671aaededfd7b281ccf2b2ee068fdd6426347eccf367347f07a25c",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+            "role": "establishes_requirement",
+            "roleExplanation": "Illinois as the stored text is written"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+        "verifiedAt": "2026-10-13"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The Part does not date each subsection; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }

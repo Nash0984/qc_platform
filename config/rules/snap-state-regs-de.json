@@ -295,6 +295,43 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "CONFLICT, not used by the engine (status draft). The federal homeless shelter deduction is held separately (snap.param.homeless_ded) and is adjusted each year. Effective date is the date the page was read; the section does not state when it was adopted. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "DE",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.de.liheap_route_without_elderly_disabled",
+      "kind": "parameter",
+      "title": "Delaware (stale against P.L. 119-21)",
+      "unit": "bool",
+      "value": true,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "DSSM 9060 G.1 (Determining the mandatory utility and phone allowance)",
+        "snippet": "Households receiving energy payments under the Low Income Home Energy Assistance Program (LIHEAP) in the current month or in the immediately preceding twelve (12) months of an amount greater than twenty dollars ($20.00)",
+        "snippetHash": "57c28b3ca24cecea051718cd88c50485a6d61cc19101babcc9e2e5c859a8020c",
+        "tier": 0,
+        "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+        "governing": [
+          {
+            "identity": "de-dssm-9000",
+            "citation": "DSSM 9000",
+            "documentType": "regulation",
+            "url": "https://regulations.delaware.gov/AdminCode/title16/Department%20of%20Health%20and%20Social%20Services/Division%20of%20Social%20Services/Delaware%20Social%20Services%20Manual/9000.shtml",
+            "sha256": "sha256:4c4a8d517aba0b1df906cf0f73dda99401038ece727f2a328bd58c0ebd6d8927",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+            "role": "establishes_requirement",
+            "roleExplanation": "Delaware as the stored text is written"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+        "verifiedAt": "2026-10-13"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The manual does not date each paragraph; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }
