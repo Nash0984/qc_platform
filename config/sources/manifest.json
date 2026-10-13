@@ -632,6 +632,19 @@
       "note": "Proposed rule fact sheet: states the proposal, retroactive effect October 1, 2026, and that Chart 7 FFY 2026 household of 4 is corrected to $223 from $233. Text extracted with pdftotext -layout.",
       "raw": "raw/me-snap-rule-248p-fact-sheet.pdf",
       "rawSha256": "sha256:341f902104d6b444adf23ab5780268a72ee4933652c82c376952058d702d30d8"
+    },
+    {
+      "id": "me-snap-ch301-2026-217",
+      "title": "Maine 10-144 CMR Chapter 301, Supplemental Nutrition Assistance Program (SNAP) Rules, as amended October 10, 2026 (filing 2026-217), Secretary of State copy",
+      "documentType": "regulation",
+      "citation": "10-144 C.M.R. ch. 301 (filing 2026-217)",
+      "url": "https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/144c301-2026-217-AMD.docx",
+      "retrievedAt": "2026-10-12",
+      "file": "me-snap-ch301-2026-217.txt",
+      "sha256": "sha256:6d8cfd7414d5cd54c195be9e20de4ca3678c4d51f6241d2af282655a17cc61c5",
+      "note": "Official Maine Secretary of State Word copy of the whole chapter (Tables and Standards, Sections 1, 111 to 888, Appendix 999-1 to 999-3). Current through the October 10, 2026 amendment of Section 111-2. The charts end at FFY 2026, so Rule #248P (FFY 2027) is not yet adopted in it. Text converted with pandoc (tables as plain-text grids).",
+      "raw": "raw/me-snap-ch301-2026-217.docx",
+      "rawSha256": "sha256:d9c17296a688d9cc6041791f499e52f2fb2dcad92049a982831fd2868858f229"
     }
   ]
 }
