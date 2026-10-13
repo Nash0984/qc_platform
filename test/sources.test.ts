@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the source checks: stored copies match their digests, tier 0 and 1 rules name governing sources and quote passages found in a stored copy, edits are caught, and read-online sources need an address and reviewer.
+ * @module sources.test
+ * @remarks
+ * Data handled: none (legal source texts and rules).
+ * Access: none - pure computation.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readRuleFiles, governingProblems, snippetProblems, lintAll, RuleSet } from '../src/rules/index.js';

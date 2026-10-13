@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file What-if evaluator: runs chosen rules on a date and state with typed-in facts and shows the result and trace. Read-only; nothing is saved.
+ * @module pages/rules/TryIt
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: Facts the user types, which are sent to the server for evaluation and not saved.
+ * Access: Enforced by the server; the tab is part of the Rules page.
+ */
 import { useState } from "react";
 import { api, money, S } from "@/lib/api";
 import { Banner, Chip, Panel } from "@/components/app/bits";

@@ -1,3 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Consistency checker for a transcribed regression tree: confirms each split's case count equals the sum of its children and each parent mean matches the weighted child mean within rounding. Also provides the load and walk helpers that build.py imports.
+# @module tools/trees/check
+# @remarks
+# Data handled: none; works only on aggregate tree figures with no personal data.
+# Access: run by a developer with a tree file path as the argument; loading executes that Python file, so pass only trusted files; no credentials.
 import sys,importlib.util
 def load(p):
     s=importlib.util.spec_from_file_location('t',p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m.TREE

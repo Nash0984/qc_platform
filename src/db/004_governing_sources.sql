@@ -1,6 +1,11 @@
--- Governing sources and review binding for rule changes.
--- Rules seeded from config/rules/*.json before governing sources existed are left as they are (seeded_from IS NOT NULL).
--- Every rule written through the app at tier 0 or 1 must carry a complete governing-source list; the database refuses it otherwise.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Adds the governing-source check for rule records: rule_governing_valid() and a constraint requiring complete governing sources on rules written through the app at tier 0 or 1. Seeded rules are exempt in this version; later migrations tighten it.
+-- @module db/004_governing_sources
+-- @remarks
+-- Data handled: none - source citations, URLs and document digests only.
+-- Access: none - a database constraint that applies to every writer.
 ALTER TABLE rule_changes ADD COLUMN IF NOT EXISTS proposed_digest TEXT;
 
 CREATE OR REPLACE FUNCTION rule_governing_valid(sources jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$

@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Table of proposed, approved, rejected and withdrawn rule changes, opening the review panel on click.
+ * @module pages/rules/ChangesTab
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: Proposer names and change reasons; no personal data.
+ * Access: config:read or param:propose (the tab is shown only with one).
+ */
 import { useState } from "react";
 import { fmtD } from "@/lib/api";
 import { useApi } from "@/lib/hooks";

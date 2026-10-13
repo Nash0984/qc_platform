@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Live board of open cases by stage, refreshed through a server event stream, with a dialog to move a case to another stage with a recorded reason.
+ * @module pages/Board
+ * @remarks
+ * Data handled: Review and case numbers and stage timing; no household names or other personal data.
+ * Access: Viewing needs a case read permission (case:read:assigned, case:read:unit or case:read:all); the Move action needs case:move_stage. The server enforces both.
+ */
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, has, marks, DUE_SOON_DAYS } from "@/lib/api";

@@ -1,0 +1,191 @@
+{
+ "$comment": "SNAP QC sample sizes, 7 CFR 275.11(b). Tier 2: read from the stored regulation text by the build, awaiting a person's sign-off through the rule change gate (HG-7). Bands are inclusive whole-household caseload ranges.",
+ "rules": [
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "qc.sample.active.standard",
+   "kind": "parameter",
+   "title": "Minimum annual active-case sample size, standard formula (7 CFR 275.11(b)(1)(ii))",
+   "unit": "json",
+   "value": {
+    "bands": [
+     {
+      "from": 0,
+      "to": 9999,
+      "fixed": 300
+     },
+     {
+      "from": 10000,
+      "to": 59999,
+      "base": 300,
+      "slope": 0.042,
+      "offset": 10000
+     },
+     {
+      "from": 60000,
+      "fixed": 2400
+     }
+    ]
+   },
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.11(b), stored text config/sources/ecfr-7cfr-275.xml (eCFR, retrieved 2026-10-07). Read from the stored text; not yet signed off by a person.",
+    "snippet": "60,000 and over n = 2400 10,000 to 59,999 n = 300 + [0.042(n−10,000)] under 10,000 n = 300",
+    "snippetHash": "6fe9d9a208b7ffbfdd8a629367d38db242297b20932d331db4a3cdaea3739036",
+    "tier": 2,
+    "url": "https://www.ecfr.gov/current/title-7/part-275"
+   },
+   "notes": "n is the average monthly reviewable caseload. Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "qc.sample.active.reduced",
+   "kind": "parameter",
+   "title": "Minimum annual active-case sample size, reduced formula with reliability certification (7 CFR 275.11(b)(1)(iii))",
+   "unit": "json",
+   "value": {
+    "bands": [
+     {
+      "from": 0,
+      "to": 12941,
+      "fixed": 300
+     },
+     {
+      "from": 12942,
+      "to": 59999,
+      "base": 300,
+      "slope": 0.0153,
+      "offset": 12941
+     },
+     {
+      "from": 60000,
+      "fixed": 1020
+     }
+    ]
+   },
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.11(b), stored text config/sources/ecfr-7cfr-275.xml (eCFR, retrieved 2026-10-07). Read from the stored text; not yet signed off by a person.",
+    "snippet": "60,000 and over n = 1020 12,942 to 59,999 n = 300 + [0.0153(n−12,941)] under 12,942 n = 300",
+    "snippetHash": "ca5fd708f200474023d4e64b1f7d08d7174b27e93c08c98c07a7332cb4559a19",
+    "tier": 2,
+    "url": "https://www.ecfr.gov/current/title-7/part-275"
+   },
+   "notes": "Allowed only when the sampling plan carries the statement in 275.11(a)(2)(iii). Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "qc.sample.negative.standard",
+   "kind": "parameter",
+   "title": "Minimum annual negative-case sample size, standard formula (7 CFR 275.11(b)(2)(i))",
+   "unit": "json",
+   "value": {
+    "bands": [
+     {
+      "from": 0,
+      "to": 499,
+      "fixed": 150
+     },
+     {
+      "from": 500,
+      "to": 4999,
+      "base": 150,
+      "slope": 0.144,
+      "offset": 500
+     },
+     {
+      "from": 5000,
+      "fixed": 800
+     }
+    ]
+   },
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.11(b), stored text config/sources/ecfr-7cfr-275.xml (eCFR, retrieved 2026-10-07). Read from the stored text; not yet signed off by a person.",
+    "snippet": "5,000 and over n = 800 500 to 4,999 n = 150 + [0.144(n−500)] under 500 n = 150",
+    "snippetHash": "0684785705b54f0be64b1c0d3b24ff8b35aaaed2f8fa71dd74725bd7e25fc810",
+    "tier": 2,
+    "url": "https://www.ecfr.gov/current/title-7/part-275"
+   },
+   "notes": "n is the average monthly reviewable negative caseload. Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "qc.sample.negative.reduced",
+   "kind": "parameter",
+   "title": "Minimum annual negative-case sample size, reduced formula with reliability certification (7 CFR 275.11(b)(2)(ii))",
+   "unit": "json",
+   "value": {
+    "bands": [
+     {
+      "from": 0,
+      "to": 683,
+      "fixed": 150
+     },
+     {
+      "from": 684,
+      "to": 4999,
+      "base": 150,
+      "slope": 0.1224,
+      "offset": 683
+     },
+     {
+      "from": 5000,
+      "fixed": 680
+     }
+    ]
+   },
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.11(b), stored text config/sources/ecfr-7cfr-275.xml (eCFR, retrieved 2026-10-07). Read from the stored text; not yet signed off by a person.",
+    "snippet": "5,000 and over n = 680 684 to 4,999 n = 150 + [ 0.1224(n−683)] under 684 n = 150",
+    "snippetHash": "04531bfd628c812d0b3df0dff183a846402ad04e8cd47d3c96062bca618200b1",
+    "tier": 2,
+    "url": "https://www.ecfr.gov/current/title-7/part-275"
+   },
+   "notes": "Allowed only when the sampling plan carries the statement in 275.11(a)(2)(iv). Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
+  },
+  {
+   "layer": "federal",
+   "jurisdiction": "US",
+   "program": "SNAP",
+   "status": "active",
+   "id": "qc.sample.caseload_change_tolerance_pct",
+   "kind": "parameter",
+   "title": "Caseload growth above the estimate that requires a larger sample (7 CFR 275.11(b)(3))",
+   "unit": "percent",
+   "value": 20,
+   "effective": {
+    "from": "2000-01-01"
+   },
+   "source": {
+    "citation": "7 CFR 275.11(b), stored text config/sources/ecfr-7cfr-275.xml (eCFR, retrieved 2026-10-07). Read from the stored text; not yet signed off by a person.",
+    "snippet": "if the actual caseload is more than 20 percent larger than the estimated caseload",
+    "snippetHash": "a94c9b7b65b02c94987173225686bcd58bc4bbca59ca6cbcd4220c68d658ef02",
+    "tier": 2,
+    "url": "https://www.ecfr.gov/current/title-7/part-275"
+   },
+   "notes": "Effective date to be confirmed."
+  }
+ ]
+}

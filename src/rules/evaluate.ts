@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Evaluates the rules a request depends on against supplied facts as of a date, with a full trace, and finds the smallest input change that flips a result.
+ * @module rules/evaluate
+ * @see DE-9.2 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: Household facts passed in by the caller, such as income and expense amounts, held in memory only. Protection: none; nothing is stored.
+ * Access: none - pure computation.
+ */
 import { evalExpr, reads } from './expr.js';
 import type { RuleSet } from './ruleset.js';
 import { RuleError, type Evaluation, type Facts, type Scope, type Tier, type TraceEntry } from './types.js';

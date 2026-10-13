@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Reads rule files, seeds the database with rules it does not yet hold, and loads rule records and the rule set from the database, refusing a rule whose quote no longer matches its hash.
+ * @module rules/store
+ * @see DE-9.1 (docs/TEST_MAP.md); config/rules; docs/rules-layout.md
+ * @remarks
+ * Data handled: none - rule records only.
+ * Access: enforced by caller; this file does no permission check.
+ */
 import { readFileSync, readdirSync } from 'node:fs';
 import type { Db } from '../db/client.js';
 import { q } from '../db/client.js';

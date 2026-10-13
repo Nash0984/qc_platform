@@ -1,4 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Loads and validates a State's configuration (deployment.json and policy.json, merged over the shared base policy) and checks invariants such as human-only decision gates.
+ * @module config
+ * @see X-1.1 (named in this file); config/policy/base.json; config/states
+ * @remarks
+ * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
+ * Access: none - read at start-up.
+ */
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { stageProblems } from './domain/stages.js';
 
@@ -18,7 +31,7 @@ const Gate = z.object({
 });
 export const TenantConfigSchema = z.object({
   tenantId: z.string(),
-  brand: z.object({ product: z.string(), agency: z.string(), stateFips: z.string(), stateName: z.string(), stateCode: z.string().length(2).optional(), accent: z.string() }),
+  brand: z.object({ product: z.string(), agency: z.string(), stateFips: z.string(), stateName: z.string(), stateCode: z.string().length(2).optional(), /** Set true to run on Federal rules alone, on purpose. Without it, a production deployment must name its State. */ federalOnly: z.boolean().optional(), accent: z.string() }),
   vocabulary: z.record(z.string(), z.string()),
   roles: z.record(z.string(), Role),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
@@ -55,6 +68,12 @@ export const TenantConfigSchema = z.object({
     enabled: z.boolean(), languages: z.array(z.object({ code: z.string().min(2), label: z.string().min(2) })).min(1),
     ttyNotice: z.string().min(10), recordingRequiresAllPartyConsent: z.boolean(), callbackWithinHours: z.number().int().min(1),
   }).optional(),
+  /** The policy chat (X-10, X-19). `provider` names the model layer; "placeholder" means no model has been chosen and answers come from the rules engine and sources alone. */
+  policyChat: z.object({ enabled: z.boolean().default(true), provider: z.string().min(1).default('placeholder'), maxPassages: z.number().int().min(1).max(12).default(6) }).optional(),
+  /** Case documents. `retentionDays` is the state's own record-retention period; with none set, no document is ever scheduled for disposal. */
+  documents: z.object({ retentionDays: z.number().int().min(1).optional(), maxUploadBytes: z.number().int().min(1024).max(25_000_000).default(10_000_000) }).optional(),
+  /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
+  sampling: z.object({ requireSampleList: z.boolean().default(false) }).optional(),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(['production', 'test', 'training']).default('production'),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */
@@ -81,14 +100,42 @@ export function validateInvariants(c: TenantConfig): string[] {
     if (r.postTransmissionOnly && r.permissions.some((p) => p.startsWith('case:'))) errs.push(`role ${id} is post-transmission-only but holds case permissions`);
   }
   for (const [a, b] of c.roleExclusions) if (!c.roles[a] || !c.roles[b]) errs.push(`roleExclusions references unknown role ${a}/${b}`);
+  if (c.brand.federalOnly && c.brand.stateCode) errs.push('brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only');
   if (c.workflow.clearance.enabled && !c.humanGates.some((g) => g.id === 'HG-3')) errs.push('clearance enabled but gate HG-3 is missing');
   return errs;
 }
 
-export function loadTenantConfig(path = new URL('../config/demo-state.json', import.meta.url)): TenantConfig {
-  const raw = JSON.parse(readFileSync(path, 'utf8'));
-  const c = TenantConfigSchema.parse(raw);
+type Json = Record<string, unknown>;
+const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Objects merge key by key, so a State can change one value; arrays and scalars replace, so a State's list is exactly its list. */
+export function mergeConfig(base: Json, over: Json): Json {
+  const out: Json = { ...base };
+  for (const [k, v] of Object.entries(over)) out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k] as Json, v) : v;
+  return out;
+}
+const withoutNotes = (o: Json): Json => Object.fromEntries(Object.entries(o).filter(([k]) => k !== '$comment'));
+function readPolicy(path: string, seen: string[] = []): Json {
+  if (seen.includes(path)) throw new Error(`Policy files extend each other in a loop: ${[...seen, path].join(' -> ')}`);
+  const raw = JSON.parse(readFileSync(path, 'utf8')) as Json;
+  const { extends: parent, ...rest } = raw;
+  if (parent === undefined) return withoutNotes(rest);
+  if (typeof parent !== 'string') throw new Error(`${path}: "extends" must be a path`);
+  return mergeConfig(readPolicy(resolve(dirname(path), parent), [...seen, path]), withoutNotes(rest));
+}
+const STATES_DIR = fileURLToPath(new URL('../config/states/', import.meta.url));
+
+/** X-1.1: a State is two small files. deployment.json says who and where (identity, environment, identity provider); policy.json says how work is done, and extends the shared starting policy.
+ *  The deployment wins where both set a value. `state` is a folder name under config/states, or a path to such a folder. */
+export function loadStateConfig(state: string = process.env.QCP_STATE ?? 'demo'): TenantConfig {
+  if (!/^[a-z0-9_-]+$/i.test(state) && !state.includes('/')) throw new Error(`"${state}" is not a State folder name`);
+  const dir = state.includes('/') ? resolve(state) : resolve(STATES_DIR, state);
+  let dep: Json, pol: Json;
+  try { dep = withoutNotes(JSON.parse(readFileSync(resolve(dir, 'deployment.json'), 'utf8'))); pol = readPolicy(resolve(dir, 'policy.json')); }
+  catch (e: any) { throw new Error(`Cannot load the configuration for "${state}" from ${dir}: ${e.message}`); }
+  const c = TenantConfigSchema.parse(mergeConfig(pol, dep));
   const errs = validateInvariants(c);
   if (errs.length) throw new Error('Invalid tenant configuration:\n - ' + errs.join('\n - '));
   return c;
 }
+/** Kept for callers that want the default State (QCP_STATE, else the demonstration State). */
+export const loadTenantConfig = loadStateConfig;

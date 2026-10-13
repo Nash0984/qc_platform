@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Time-based one-time password helpers: create a secret, check a code with replay information, and make recovery codes and a QR image.
+ * @module auth/totp
+ * @see RFC 6238 (named in docs/AUTH_DESIGN.md)
+ * @remarks
+ * Data handled: TOTP secrets and one-time codes held in memory. Protection: none here; the caller seals the secret before storing it.
+ * Access: none - pure computation.
+ */
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { randomBytes } from 'node:crypto';

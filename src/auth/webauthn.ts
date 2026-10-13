@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file WebAuthn passkey and security-key registration and sign-in checks, with short-lived challenges stored in the database.
+ * @module auth/webauthn
+ * @see docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Public keys, credential ids, counters and labels; no private keys. Challenges expire after 5 minutes and are deleted on use.
+ * Access: enforced by caller: needs a session that has passed the first step; registration is refused while a second factor is still pending.
+ */
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';

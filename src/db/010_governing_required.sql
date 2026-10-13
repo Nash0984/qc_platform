@@ -1,6 +1,12 @@
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Replaces rule_governing_valid() so every rule at tier 0 or 1 must name complete governing sources, with no exemption for seeded rules, and each source records when it was read and who reviewed it.
+-- @module db/010_governing_required
+-- @remarks
+-- Data handled: none - source citations, URLs and digests only.
+-- Access: none - a database constraint that applies to every writer.
 -- NOT VALID: this file runs on every start; the rule function is replaced again by later files, so existing rows must not be re-checked against this older version. New and changed rows are still checked.
--- Every rule at tier 0 or 1 must name complete governing sources, with no exemption for rules loaded from the seed files.
--- A governing source now also records when the document was read and who reviewed it.
 CREATE OR REPLACE FUNCTION rule_governing_valid(sources jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
   SELECT COALESCE(
     jsonb_typeof(sources) = 'array' AND jsonb_array_length(sources) > 0

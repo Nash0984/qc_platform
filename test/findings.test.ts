@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests finding validation and the FNS-380-1 code tables; expected code lists are transcribed from the Handbook text, not from codes.json.
+ * @module findings.test
+ * @see Handbook 310 Appendix C, items 12-19, pp. C-9 to C-23; Handbook 310 s.1231 (Item 8)
+ * @remarks
+ * Data handled: synthetic test data only (invented findings).
+ * Access: none - pure computation.
+ */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { findingProblems, agencyOrClient, type Finding } from '../src/domain/findings.js';
@@ -5,10 +16,6 @@ import { ELEMS, ELNAT, ELNAME, NAT, CAUSE, CLIENT_C, AGENCY_C, DISC, OCC, FIND }
 import type { Variance } from '../src/domain/calc.js';
 import { ANY_NAT } from './support.js';
 
-/**
- * Finding validation and the FNS-380-1 code tables (Handbook 310 Appendix C, items 12-19 on pp. C-9 to C-23; Item 8 in s.1231).
- * Expected code lists below are transcribed from the Handbook text, not from codes.json.
- */
 const OK: Finding = { elem: 311, nature: 41, cause: 2, finding: 2, amount: 100, discovery: 4, verified: 4, occurrence: 2 };
 const fp = (o: Partial<Finding>, V: Variance | null = null) => findingProblems([{ ...OK, ...o } as Finding], V, ANY_NAT);
 const V = (over: boolean, item8: 1 | 2 | 3 | 4): Variance => ({ over, item8, amt: 100, code: item8, diff: 0 } as unknown as Variance);

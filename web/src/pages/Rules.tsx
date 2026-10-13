@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Rules workspace: rule list, version detail, a what-if evaluator, proposed changes, and the element, nature and cause code lists.
+ * @module pages/Rules
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: none - rule configuration only.
+ * Access: Open to any signed-in user; the Changes tab needs config:read or param:propose. The server enforces the rest.
+ */
 import { useState } from "react";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Loading, ErrorBox } from "@/components/app/bits";

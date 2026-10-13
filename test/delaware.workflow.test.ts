@@ -1,4 +1,14 @@
-// Application behaviour for Delaware reviewer grades, the assignment view, stages from configuration and Regional Office outcomes (DE-1.2, DE-1.4, DE-2.2, DE-2.4).
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Application tests for Delaware reviewer grades, the assignment view, stages read from configuration, and Regional Office outcomes.
+ * @module delaware.workflow.test
+ * @see DE-1.2; DE-1.4; DE-2.2; DE-2.4
+ * @remarks
+ * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Access: enforced by the application under test; the tests run as supervisor, director and reviewer roles.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv } from './support.js';

@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Loads every rule record from the JSON files in config/rules, checking quoted passages against their hashes, and builds an in-memory rule set for tests without a database.
+ * @module rules/load
+ * @see config/rules; docs/rules-layout.md
+ * @remarks
+ * Data handled: none - rule records only.
+ * Access: none - reads local files.
+ */
 import { RuleSet } from './ruleset.js';
 import { readRuleFiles } from './store.js';
 import { assertSnippetsIntact } from './integrity.js';

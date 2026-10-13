@@ -1,5 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Builds the worksheet line labels for one sample month from that month's rule values, so a label cannot disagree with the calculation.
+ * @module domain/lines
+ * @see config/sources/fns-380-worksheet.txt (line numbers)
+ * @remarks
+ * Data handled: none - labels and rule values only.
+ * Access: none - pure computation.
+ */
 const dollars = (cents: number) => '$' + (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
-/** Line labels for one sample month, built from that month's rule values so a label can never disagree with the computation. */
 export const lineLabels = (P: { earnedDeductionPct: number; medStdCents: number; excessShelterPct: number; netIncomeFactorPct: number }): [number, string][] => [
   [1, 'Gross earned income'], [9, 'Total gross income'], [10, 'Gross income limit'],
   [11, `Earned income deduction (${P.earnedDeductionPct}%)`], [12, 'Income after earned deduction'], [13, 'Standard deduction'],

@@ -1,0 +1,12 @@
+{
+  "$comment": "Demonstration deployment. Synthetic data only.",
+  "tenantId": "demo-state",
+  "brand": {
+    "product": "QC Platform",
+    "agency": "Demonstration State Department of Human Services",
+    "stateFips": "99",
+    "stateName": "Demonstration State",
+    "accent": "#2f5d8a"
+  },
+  "environment": "test"
+}

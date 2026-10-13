@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Client for the JSON API: shared session state, CSRF header, permission checks (has, hasAny), case-stage helpers, money and date formatting, and WebAuthn passkey helpers.
+ * @module lib/api
+ * @see docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Carries every API payload, including case data. The session is a same-origin cookie; the CSRF token and signed-in profile are held in memory only. Passkey credentials go straight to the server and are not stored.
+ * Access: none - helper code; has()/hasAny() only read the permission list the server sent, and the server enforces access.
+ */
 export const S: { csrf: string | null; me: any; pub: any; ref: any } = { csrf: null, me: null, pub: null, ref: null };
 
 export class ApiError extends Error {

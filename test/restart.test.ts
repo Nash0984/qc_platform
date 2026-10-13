@@ -1,4 +1,13 @@
-// The app must start again on a database that already holds data (every real deployment restarts).
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests that the app starts again on a database that already holds data (as every real deployment restarts), including shipped rules with read-online sources.
+ * @module restart.test
+ * @remarks
+ * Data handled: none (rules only).
+ * Access: none - test code.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';

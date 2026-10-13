@@ -1,7 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
 /**
- * The State's standard utility allowance for a household, read from the State rules (snap.state.*), as of a date.
- * It returns the figure and the rule that gave it, or says plainly why it cannot: no State rule in force, or the federal
- * energy-assistance rule is not in force yet. It never guesses and never falls back to another State or an earlier year.
+ * @file Looks up the State standard utility allowance for a household from the State rules as of a date, returning the figure and the rule that gave it, or saying why it cannot. It never guesses or falls back to another State or year; all money is whole cents.
+ * @module domain/utility
+ * @see 7 CFR 273.9(d)(6)(iii)(D); P.L. 119-21; State rules snap.state.* and snap.sua.liheap_requires_elderly_disabled
+ * @remarks
+ * Data handled: none - household facts (size, utility flags) only; no direct identifiers.
+ * Access: none - pure computation; reads rules supplied by the caller.
+ */
+/**
  * The amount in `Inputs.util` that goes into the FNS-380 shelter line is still the reviewer's; this is what it is checked against.
  * No dollar figure or policy condition lives here. All money is whole cents.
  */

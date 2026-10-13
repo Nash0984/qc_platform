@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the rules engine core: explicit rounding, dependency order and trace, typed errors, effective dates and layering, retired/draft rules, evidence tiers, lint, and flip-point search.
+ * @module rules.core.test
+ * @remarks
+ * Data handled: none (rule definitions only).
+ * Access: none - pure computation.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RuleSet, evaluate, flipPoint, lintRule, pct, RuleError, type RuleRecord } from '../src/rules/index.js';

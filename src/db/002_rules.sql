@@ -1,4 +1,12 @@
--- Rule records are data and live in the database. config/rules/*.json only seeds rows that do not exist yet; it never overwrites an edit.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates rule_records, where rule data lives in the database; config/rules/*.json only seeds rows that do not yet exist.
+-- @module db/002_rules
+-- @see docs/rules-layout.md
+-- @remarks
+-- Data handled: none - rule text and citations only, no personal data.
+-- Access: enforced by caller; rules change only through an approved rule change.
 -- No tenant_id: Federal rules are shared by every tenant; State and office rules are keyed by jurisdiction and office.
 CREATE TABLE IF NOT EXISTS rule_records (
   rule_key     TEXT PRIMARY KEY,            -- id | layer | jurisdiction | office | effective.from

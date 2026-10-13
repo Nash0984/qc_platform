@@ -1,4 +1,11 @@
--- Training: module and lesson library, completions, assignments (push to team), badges.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates the training library: modules, lessons, completions, assignments and badges. A lesson cannot be changed once its module is published.
+-- @module db/017_training
+-- @remarks
+-- Data handled: staff user ids with scores and completion dates; no client data.
+-- Access: enforced by caller; a trigger freezes lessons of a published module.
 CREATE TABLE IF NOT EXISTS training_modules (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,

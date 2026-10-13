@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for governed rule changes: propose, list, read, withdraw, and approve or reject.
+ * @module routes/ruleChanges
+ * @see HG-7 (named in this file); DE-9.5 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: Rule records and reasons only; no personal data. Protection: none.
+ * Access: enforced in `RuleChangeService` (param:propose, config:read; the decision is gate HG-7 with separation of duties), not here.
+ */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';

@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, sends due messages through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
+ * @module domain/notify/service
+ * @see DE-5; DE-5.3; DE-5.6
+ * @remarks
+ * Data handled: client phone number or email address is stored in plain text in contact_preferences, with a keyed hash used for matching; messages carry only the case reference, action and contact number; inbound webhooks are signature-checked by the provider.
+ * Access: `notify:manage` to record consent and schedule; `notify:manage` or `notify:read` to list; sending and inbound STOP handling run as the system.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../../db/client.js';
@@ -22,7 +33,6 @@ export const ScheduleSchema = z.object({
   milestone: z.string().trim().min(1).max(60), action: z.string().trim().min(3).max(100), sendAfter: z.string().datetime().optional(),
 }).strict();
 
-/** DE-5: consent per channel, checked before every send; delivery log with retry; every decision audited. */
 export class NotificationService {
   readonly policy: Policy;
   private consecutiveFailures = 0;

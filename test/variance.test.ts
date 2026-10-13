@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests variance(): the Item 8 code and error amount from EW and State QC figures, including ties, the $58 tolerance, minimum benefit and ineligible cases.
+ * @module variance.test
+ * @see Handbook 310 s.1220, 1231, 1232; FNS-380-1 Item 8
+ * @remarks
+ * Data handled: synthetic test data only (invented household income).
+ * Access: none - pure computation.
+ */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, variance, testParams, withTolerance, toCents, type Inputs } from './support.js';
@@ -6,7 +17,6 @@ import { QcRules } from '../src/domain/qcRules.js';
 import { seedRuleSet } from '../src/rules/load.js';
 
 /**
- * variance(): Item 8 / error amount (Handbook 310 s.1220, 1231, 1232; FNS-380-1 Item 8 codes 1-4).
  * ew = EW (agency) figures = column 1; sq = State QC figures = column 2. Tolerance: error counts only when strictly greater than $58.
  *
  * One-person household allotments used (TFP 306, std 217, no shelter), allotment = 306 - ceil(0.3 * (U - 217)):

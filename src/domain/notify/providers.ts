@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Defines the notification provider interface, an in-memory console provider for tests, and a registry that picks the State-approved provider by configuration. The console provider also checks an HMAC signature on inbound messages.
+ * @module domain/notify/providers
+ * @see DE-5.6
+ * @remarks
+ * Data handled: message recipient and body pass through to the provider; the console provider keeps them in memory only; inbound webhooks are authenticated by HMAC signature (timing-safe compare).
+ * Access: enforced by caller; inbound webhooks require a valid signature.
+ */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError } from '../errors.js';
 

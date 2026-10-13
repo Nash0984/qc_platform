@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Second-party review queue listing completed cases waiting for a supervisor to clear.
+ * @module pages/Review
+ * @see QC Policy Memo 16-02
+ * @remarks
+ * Data handled: Review and case numbers, office, and the result amount; no household names.
+ * Access: case:clear.
+ */
 import { useApi } from "@/lib/hooks";
 import { money } from "@/lib/api";
 import { PageHead, Panel, Loading, ErrorBox, Empty } from "@/components/app/bits";

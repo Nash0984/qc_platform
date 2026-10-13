@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file In-memory toast notification store (shadcn pattern) used to queue and dismiss on-screen messages.
+ * @module hooks/use-toast
+ * @remarks
+ * Data handled: Holds toast text in memory only; callers decide what text goes in.
+ * Access: none - pure client state.
+ */
 import * as React from "react"
 
 import type {

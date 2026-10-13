@@ -1,4 +1,12 @@
--- Operations records (DE-6.5, 6.7, 6.8, 10.1 to 10.5): evidence, releases, agreed targets, deployment marker.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates operations records: the deployment marker, security and recovery evidence, releases and rollbacks, and agreed service targets. All four tables are append-only.
+-- @module db/018_operations
+-- @see DE-6.5, DE-6.7, DE-6.8, DE-10.1 to DE-10.5
+-- @remarks
+-- Data handled: none - operational records and report references only.
+-- Access: enforced by caller; triggers refuse UPDATE and DELETE for every writer.
 CREATE TABLE IF NOT EXISTS deployment_marker (
   singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
   environment TEXT NOT NULL CHECK (environment IN ('production','test','training')),

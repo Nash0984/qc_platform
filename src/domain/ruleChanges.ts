@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Governed changes to rule records: anyone with permission may propose, a director with a fresh second factor approves (never their own proposal), and approval re-checks the rule and writes it in one statement.
+ * @module domain/ruleChanges
+ * @see HG-7; SOD-4
+ * @remarks
+ * Data handled: rule records and reasons only (policy data, not personal data); proposers and deciders are recorded by user id; every step is audited.
+ * Access: `param:propose` to propose; `config:read` or `param:propose` to view; the proposer to withdraw; HG-7 gate (director, step-up, separation of duties) to approve or reject.
+ */
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -40,6 +51,7 @@ export const ProposedRuleSchema = z.object({
   status: z.enum(['active', 'draft', 'retired']),
   notes: text(2000).optional(),
   authority: z.enum(AUTHORITIES).optional(),
+  federalId: z.string().regex(/^[a-z][a-z0-9_.]{2,100}$/).optional(),
   /** Set by the server on approval. Accepted so a record copied from the rules screen can be sent back, then ignored. */
   changedBy: z.unknown().optional(), changedAt: z.unknown().optional(), reason: z.unknown().optional(),
 }).strict();
@@ -64,10 +76,6 @@ export function diffRules(from: RuleRecord, to: RuleRecord): FieldChange[] {
 const reason = (v: unknown, what: string, min = 5) => { const t = String(v ?? '').trim(); if (t.length < min) throw new DomainError('text_required', what, 400); return t.slice(0, 2000); };
 const ymd = (d = new Date()) => d.toISOString().slice(0, 10);
 
-/**
- * Governed changes to rule records (gate HG-7). Anyone with param:propose may propose; only a director with a fresh second factor may approve,
- * and never their own proposal (SOD-4). Approval re-checks everything against the rules as they are now and applies the change in one statement.
- */
 export class RuleChangeService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules, private today: () => string = ymd) { this.policy = new Policy(cfg); }

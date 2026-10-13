@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests non-financial eligibility wired into calc(): resource limits, vehicles, derived categorical eligibility, and the case with no block supplied. Expected values are worked from the statute and regulation text, not engine output.
+ * @module eligibility.test
+ * @see 7 U.S.C. 2015(c), (d), (f), (o); 7 CFR 273.1, 273.4, 273.5, 273.6, 273.8
+ * @remarks
+ * Data handled: synthetic test data only (invented resources and household members).
+ * Access: none - pure computation.
+ */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, asOfSampleMonth } from '../src/domain/calc.js';
@@ -5,10 +16,6 @@ import { evaluateEligibility, eligibilitySchema, type EligibilityBlock } from '.
 import { DomainError } from '../src/domain/errors.js';
 import { testParams } from './support.js';
 
-/**
- * Non-financial eligibility wired into calc(). Expected values are worked from the statute and 7 CFR 273 text the rules quote
- * (7 U.S.C. 2015(c), (d), (f), (o); 7 CFR 273.1, 273.4, 273.5, 273.6, 273.8), not copied from engine output.
- */
 const ctx = testParams('2026-10');
 const MEMBER_KEYS = ['m.age', 'm.age_16_17_not_head_or_in_school', 'm.bona_fide_student_half_time', 'm.california_indian', 'm.cares_for_child_under_6_or_incapacitated_person', 'm.child_under18_under_parental_control_of_member', 'm.citizen_or_national', 'm.cofa_resident', 'm.commercial_boarding_house_resident', 'm.complying_with_tanf_or_ui_work_registration', 'm.countable_months_in_window', 'm.cuban_haitian_entrant', 'm.employed_20_hours_or_work_study', 'm.enrolled_half_time_higher_ed', 'm.enrolled_through_work_incentive_program', 'm.exempt_under_general_work_rules', 'm.fails_sec_2029_requirements', 'm.fleeing_felon', 'm.in_drug_alcohol_treatment', 'm.in_other_household_same_month', 'm.indian_or_urban_indian', 'm.is_spouse_of_member', 'm.lawful_permanent_resident', 'm.medically_certified_unfit', 'm.meets_abawd_work_or_program', 'm.not_physically_mentally_fit', 'm.parent_of_child_6_to_11_without_child_care', 'm.parent_of_child_under_6', 'm.placed_in_school_by_qualifying_program', 'm.pregnant', 'm.quit_job_without_good_cause', 'm.receives_tanf', 'm.refuses_employment_information', 'm.refuses_employment_training', 'm.refuses_suitable_job_offer', 'm.refuses_to_register', 'm.reduced_work_below_30_hours_without_good_cause', 'm.responsible_for_dependent_child', 'm.serving_ipv_disqualification', 'm.single_parent_full_time_student_child_under_12', 'm.ssn_applied', 'm.ssn_good_cause', 'm.ssn_provided', 'm.under22_with_parent_or_stepparent', 'm.us_resident', 'm.violating_probation_or_parole', 'm.works_30_hours_or_equivalent', 'm.youngest_dependent_child_age', 'm.physically_mentally_fit'];
 const member = (id: string, o: Record<string, boolean | number> = {}) => ({

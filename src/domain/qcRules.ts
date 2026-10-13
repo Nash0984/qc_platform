@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Reads QC parameters (disposition days, error tolerance, arbitration period and holidays, cost-share tiers, sample-size bands, line-label values) from rule records as of a sample month, and turns a missing rule into a clear domain error. Also lists rules used below the minimum evidence tier as provisional.
+ * @module domain/qcRules
+ * @see 7 USC 2013(a)(2)(B); rule ids qc.* and snap.param.*
+ * @remarks
+ * Data handled: none - rule parameters only; no personal data.
+ * Access: none - read-only lookups; callers enforce access.
+ */
 import type { Db } from '../db/client.js';
 import { evaluate } from '../rules/evaluate.js';
 import { loadRuleSet } from '../rules/store.js';
@@ -6,6 +17,7 @@ import { RuleError, type TraceEntry } from '../rules/types.js';
 import { asOfSampleMonth, type RuleContext } from './calc.js';
 import type { HolidayRules } from './deadlines.js';
 import { DomainError } from './errors.js';
+import type { Band } from './sampling.js';
 
 /** Evidence tier above which a rule counts as provisional. Tier 2 rules still compute, and the case reports them. */
 const MIN_TIER = 1;
@@ -55,6 +67,13 @@ export class QcRules {
       throw e;
     }
   }
+  /** Sample-size bands for a case type and formula, as of a date, with the tier of the rule they come from. */
+  sampleRule(caseType: 'Active' | 'Negative', formula: 'standard' | 'reduced', asOf: string): { bands: Band[]; ruleId: string; tier: number } {
+    const ruleId = `qc.sample.${caseType === 'Active' ? 'active' : 'negative'}.${formula}`;
+    const { bands } = this.valueAt<{ bands: Band[] }>(ruleId, asOf);
+    return { bands, ruleId, tier: this.rules.resolve(ruleId, { asOf, state: this.state }).rule.source.tier };
+  }
+  caseloadChangeTolerancePct(asOf: string): number { return this.valueAt<number>('qc.sample.caseload_change_tolerance_pct', asOf); }
   /** Every parameter in force on a date, for the rules screens. */
   parametersInForce(asOf: string): Record<string, { value: unknown; unit: string; source: string; tier: number; verified: boolean }> {
     const out: Record<string, { value: unknown; unit: string; source: string; tier: number; verified: boolean }> = {};

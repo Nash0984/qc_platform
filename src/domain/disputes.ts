@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tracks disputes of regional findings and arbitration requests: records the findings letter, computes the arbitration window, keeps the document packet checklist, and records the request, the arbitrator's decision or closure. It records the State's side only; nothing is sent from here.
+ * @module domain/disputes
+ * @see Handbook 310 chapter 14, ss.1410, 1420, 1421, 1422, 1433.1, 1440; HG-6
+ * @remarks
+ * Data handled: case id, finding text, dates and decision notes; no direct identifiers stored here (case data is read elsewhere); every change is audited.
+ * Access: `dispute:respond` or `dispute:decide` to open, revise, list and read; request, decision and close need the HG-6 gate (step-up) and `arbitration:request` to request.
+ */
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
@@ -27,7 +38,6 @@ const today = () => toYmd(new Date());
 const text = (v: unknown, min: number, what: string) => { const t = String(v ?? '').trim(); if (t.length < min) throw new DomainError('text_required', what, 400); return t.slice(0, 4000); };
 const date = (v: unknown, what: string) => { try { parseYmd(String(v)); return String(v); } catch { throw new DomainError('bad_date', `${what} must be a real date (YYYY-MM-DD)`, 400); } };
 
-/** Disputes of regional findings and arbitration requests (Handbook 310 chapter 14). Records the State's side; the regional office and the arbitrator are outside parties and have no accounts. */
 export class DisputeService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }

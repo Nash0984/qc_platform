@@ -1,5 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
 /**
- * QC clocks, all in calendar days on UTC dates (YYYY-MM-DD strings).
+ * @file Date arithmetic for QC clocks in calendar days on UTC dates: the 115-day disposition deadline, the 20-day arbitration window (with late-disposition reduction and weekend/holiday extension), and days remaining.
+ * @module domain/deadlines
+ * @see 7 CFR 275.21(b)(2); Handbook 310 ss.1410, 1420, 1422, 1423, 1433
+ * @remarks
+ * Data handled: none - dates and holiday rules only.
+ * Access: none - pure computation.
+ */
+/**
+ * Notes on the QC clocks (calendar days on UTC YYYY-MM-DD strings):
  *
  * Disposition: 115 days after the end of the sample month (parameter `dispositionDays`; 7 CFR 275.21(b)(2); Handbook 310 s.1423).
  * Arbitration: 20 calendar days; day 1 is the day AFTER the State receives the regional findings letter (s.1422).

@@ -1,4 +1,11 @@
-# Missouri, transcribed from Missouri_reg_2017_2023_any_timeper.png (Georgetown BGL). Left branch = split condition true.
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Hand-transcribed Missouri regression tree from Missouri_reg_2017_2023_any_timeper.png (Georgetown Better Government Lab). Each node is (mean error, n cases, feature, operator, threshold, yes branch, no branch) and each leaf is (mean, n); the left branch is where the split condition is true. Read by check.py and build.py.
+# @module tools/trees/MO
+# @remarks
+# Data handled: none; aggregate averages and case counts from public SNAP QC data, with no individual records or personal data.
+# Access: none; plain data file loaded by check.py and build.py, with no credentials.
 L=lambda m,n:(m,n)
 TREE=(12,3712,'earned_by_hh_size','<',56,
  (5.2,2800,'deductions_by_hh_size','>=',40,

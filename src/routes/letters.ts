@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for letter templates (draft, edit, approve), merged letters for a case, letter batches and files, and returned mail.
+ * @module routes/letters
+ * @see DE-4.1 to DE-4.6 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: Letters are merged with case contact details inside `LetterService`; this file only passes ids, kinds and dates, and does no sealing or redaction.
+ * Access: enforced in `LetterService` (letter:edit, letter:approve, letter:send), not here.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';

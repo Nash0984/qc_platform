@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Searchable lists of the element, nature and cause codes a reviewer picks from.
+ * @module pages/rules/Codes
+ * @see FNS-380-1 items 12-14
+ * @remarks
+ * Data handled: none - reference code lists.
+ * Access: none - open to any signed-in user.
+ */
 import { useMemo, useState } from "react";
 import { S } from "@/lib/api";
 import { Empty, Panel } from "@/components/app/bits";

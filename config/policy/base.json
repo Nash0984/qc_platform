@@ -1,13 +1,5 @@
 {
-  "$comment": "White-label tenant configuration. Everything a state may change lives here: vocabulary, roles, duties, separation-of-duties rules, human-review gates, authentication policy, workflow and parameters. Values marked verified:false are placeholders.",
-  "tenantId": "demo-state",
-  "brand": {
-    "product": "QC Platform",
-    "agency": "Demonstration State Department of Human Services",
-    "stateFips": "99",
-    "stateName": "Demonstration State",
-    "accent": "#2f5d8a"
-  },
+  "$comment": "Starting policy shared by every State: roles and their permissions, separation of duties, human-review gates, authentication policy, workflow, letters and notices. A State's policy file extends this and changes only what the State decides. Values marked as demonstration values are placeholders.",
   "vocabulary": {
     "qc_reviewer": "QC Reviewer",
     "qc_supervisor": "QC Supervisor",
@@ -28,7 +20,8 @@
         "analytics:read:self",
         "alert:own",
         "letter:send",
-        "call:handle"
+        "call:handle",
+        "doc:upload:assigned"
       ],
       "duties": [
         {
@@ -61,7 +54,13 @@
         "call:handle",
         "training:manage",
         "training:verify",
-        "case:move_stage"
+        "case:move_stage",
+        "doc:verify",
+        "doc:upload:unit",
+        "doc:retention:manage",
+        "sample:manage",
+        "person:review",
+        "coaching:errors:unit"
       ],
       "duties": [
         {
@@ -115,7 +114,13 @@
         "ops:read",
         "case:move_stage",
         "regional:record",
-        "breakglass:approve"
+        "breakglass:approve",
+        "doc:requirements:approve",
+        "doc:dispose:approve",
+        "doc:legalhold",
+        "doc:retention:manage",
+        "sample:manage",
+        "person:review"
       ],
       "duties": [
         {
@@ -138,7 +143,8 @@
         "param:propose",
         "letter:edit",
         "training:author",
-        "training:verify"
+        "training:verify",
+        "doc:requirements:edit"
       ],
       "duties": [
         {
@@ -431,24 +437,50 @@
     "PCS II"
   ],
   "letters": {
-    "responseDays": { "interview_request": 10, "verification_request": 10, "reminder": 5 },
+    "responseDays": {
+      "interview_request": 10,
+      "verification_request": 10,
+      "reminder": 5
+    },
     "returnAddress": "State QC Unit, 100 Demo Street, Demo City (demo value, not a real address)"
   },
   "notifications": {
     "provider": "console",
     "contactNumber": "555-0100",
-    "quietHours": { "start": "21:00", "end": "08:00" },
+    "quietHours": {
+      "start": "21:00",
+      "end": "08:00"
+    },
     "maxAttempts": 3,
-    "retryMinutes": [5, 30],
+    "retryMinutes": [
+      5,
+      30
+    ],
     "breakerFailures": 5,
     "breakerPauseMinutes": 15
   },
   "callCenter": {
     "enabled": true,
-    "languages": [{ "code": "en", "label": "English" }, { "code": "es", "label": "Spanish" }],
+    "languages": [
+      {
+        "code": "en",
+        "label": "English"
+      },
+      {
+        "code": "es",
+        "label": "Spanish"
+      }
+    ],
     "ttyNotice": "Callers who use a TTY or relay service can reach this line through their relay provider.",
     "recordingRequiresAllPartyConsent": true,
     "callbackWithinHours": 24
   },
-  "environment": "test"
+  "policyChat": {
+    "enabled": true,
+    "provider": "placeholder",
+    "maxPassages": 6
+  },
+  "documents": {
+    "maxUploadBytes": 2000000
+  }
 }

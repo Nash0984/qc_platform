@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Reviewer grades, the assignment workload view, and the periodic access-review report of users, roles and last sign-in.
+ * @module domain/staff
+ * @see DE-1.2; DE-1.4; DE-8.3
+ * @remarks
+ * Data handled: staff names and email addresses (personnel data, not client data), stored in the clear in the users table; access report is audited.
+ * Access: `user:admin` or `case:assign` to set grades (supervisors only for their own unit); `case:assign` or `case:read:state` for workload, which lists the people whose role holds `case:work:assigned`; `audit:read` or `user:admin` for the access report.
+ */
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
 import type { TenantConfig } from '../config.js';
@@ -5,7 +16,6 @@ import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
 
-/** Reviewer grades (DE-1.2), the assignment workload view (DE-1.4) and the periodic access-review report (DE-8.3). */
 export class StaffService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }

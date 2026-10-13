@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Checks a case's findings against the Handbook code tables and the computed variance, and classifies a cause as agency or client.
+ * @module domain/findings
+ * @see FNS-380-1 Section 2 items 12-19; Handbook 310 Appendix C
+ * @remarks
+ * Data handled: finding codes, dollar amounts and an optional note; no direct identifiers.
+ * Access: none - pure computation.
+ */
 import { AGENCY_C, CAUSE, CLIENT_C, DISC, ELNAME, ELNAT, FIND, NAT, OCC } from './codes.js';
 import type { Variance } from './calc.js';
 
@@ -5,7 +16,6 @@ export interface Finding {
   elem: number; nature: number; cause: number; finding: 2 | 3 | 4; amount: number; discovery: number; verified: number; occurrence: number; note?: string;
 }
 
-/** Checks findings against Handbook code tables and the computed variance (FNS-380-1 Section 2, items 12-19). */
 const has = (o: object, k: string) => Object.hasOwn(o, k);
 
 /** `anyElementNatures` (parameter, Handbook 310 Appendix C) lists nature codes valid with any element. */

@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the dispute and arbitration flow: the 20-day window from the day after receipt, late-disposition reductions, one open dispute per case, director-only arbitration requests with step-up, and the arbitrator decision.
+ * @module disputes.test
+ * @see Handbook 310 s.1421, 1422, 1423
+ * @remarks
+ * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Access: enforced by the services under test; arbitration request and closing need the director with a fresh multi-factor check.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';

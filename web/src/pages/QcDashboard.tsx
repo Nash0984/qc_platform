@@ -1,3 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file QC dashboard: counts of in-progress, awaiting-review, late and cleared cases, flagged cases, error concentration by element, team workload, and the FNS error element list.
+ * @module pages/QcDashboard
+ * @see QC Policy Memo 16-02
+ * @see FNS-380-1 item 12
+ * @remarks
+ * Data handled: Household head names and review numbers; aggregate error dollars; reviewer workload counts only.
+ * Access: A case read permission to open it. The error section needs analytics:read:state, :office or :unit, and team workload needs coaching:read:unit.
+ */
 import { S, has, hasAny, money, fmtD, isOpen, isLate, marks, type Case } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty, Banner } from "@/components/app/bits";

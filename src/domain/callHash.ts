@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Makes a keyed HMAC-SHA256 hash of a phone number so callers can be matched without storing or logging the raw number.
+ * @module domain/callHash
+ * @remarks
+ * Data handled: phone numbers are reduced to a keyed hash (key from CALL_HASH_KEY); the raw number is not kept; returns null when no key is set.
+ * Access: none - pure computation; caller decides who may use it.
+ */
 import { createHmac } from 'node:crypto';
 
 /** Keyed hash of a phone number, so callers can be matched without storing or logging the raw number. Returns null when no key is set. */

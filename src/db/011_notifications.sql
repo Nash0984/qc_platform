@@ -1,4 +1,12 @@
--- DE-5: client contact consent, channel preferences, and the delivery log.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates client contact preferences and consent, an append-only consent history, and the delivery log of messages sent to households.
+-- @module db/011_notifications
+-- @see DE-5 (docs/TEST_MAP.md)
+-- @remarks
+-- Data handled: contact addresses (phone or email) and message bodies are stored as plain text here; the case is referenced by case_ref only.
+-- Access: enforced by caller; consent_events is append-only by trigger.
 CREATE TABLE IF NOT EXISTS contact_preferences (
   tenant_id text NOT NULL,
   case_ref text NOT NULL,

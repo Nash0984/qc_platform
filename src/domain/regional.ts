@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Records the Regional Office outcome for a released case. Approved is recorded, a disagreement opens a dispute, and a return reopens the case at the stage the State named.
+ * @module domain/regional
+ * @see DE-2.4
+ * @remarks
+ * Data handled: case outcome, letter date and a free-text note; no direct identifiers added; changes are written to the audit log and case events.
+ * Access: `regional:record` to record; `regional:record`, `case:read:all` or `case:read:state` to list.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -9,7 +20,6 @@ import { DomainError } from './errors.js';
 import { stageMarks } from './stages.js';
 import type { DisputeService } from './disputes.js';
 
-/** DE-2.4: the Regional Office outcome for a released case. Approved is recorded; a disagreement opens a dispute; a return reopens the case at the stage the state named. */
 export class RegionalService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private disputes: DisputeService) { this.policy = new Policy(cfg); }

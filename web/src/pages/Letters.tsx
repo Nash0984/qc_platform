@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Letters to sampled households: choose cases and prepare letters or a print batch, manage approved templates, and record a household's consent to be contacted.
+ * @module pages/Letters
+ * @remarks
+ * Data handled: Household head names and case numbers; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
+ * Access: letter:send, letter:edit or letter:approve to open the page; writing templates needs letter:edit and approving them needs letter:approve. Enforced by App and the server.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, has } from "@/lib/api";

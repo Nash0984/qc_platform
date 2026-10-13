@@ -1,5 +1,11 @@
--- The result a case was cleared with, frozen at clearance: what was computed, from which inputs, under which dated rules and evidence tiers.
--- Later rule changes never alter it; the transmittal is built from this row, not recomputed.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates case_results, the frozen result a case was cleared with (item 8, allotment, error amount, input hash, rule trace). Rows cannot be updated or removed, and the transmittal is built from them.
+-- @module db/007_case_results
+-- @remarks
+-- Data handled: error and allotment amounts per case, linked by case id; no names or identifiers; inputs are kept only as a hash.
+-- Access: none - triggers refuse UPDATE, DELETE and TRUNCATE for every writer.
 CREATE TABLE IF NOT EXISTS case_results (
   case_id      text PRIMARY KEY REFERENCES cases(id),
   tenant_id    text NOT NULL,

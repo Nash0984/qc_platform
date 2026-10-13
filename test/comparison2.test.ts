@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests Comparison I and Comparison II and the FNS-380-1 Item 71 code, including which figures are used and how the Item 8 code follows them.
+ * @module comparison2.test
+ * @see Handbook 310 s.620-622, s.1220
+ * @remarks
+ * Data handled: synthetic test data only (invented household income).
+ * Access: none - pure computation.
+ */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { testParams, toCents, type Inputs } from './support.js';
@@ -6,7 +17,6 @@ import { seedRuleSet } from '../src/rules/load.js';
 import { evaluate } from '../src/rules/evaluate.js';
 
 /**
- * Comparison I / Comparison II and FNS-380-1 Item 71 (Handbook 310 s.620-622, s.1220).
  * One-person household, no shelter (see variance.test.ts): unearned 217 -> 306, 317 -> 276, 410 -> 248, 517 -> 216, 567 -> 201, 1547 -> 25.
  * Test tolerance is $58 (the FY2026 figure). EW = column 1; sq = Comparison I reviewer figures; cmp2 = Comparison II reviewer figures.
  */

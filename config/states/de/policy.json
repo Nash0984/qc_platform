@@ -1,0 +1,4 @@
+{
+  "$comment": "Delaware policy. Extends the shared starting policy. Delaware has not yet told us its stage names, holidays, which stage a Regional Office return reopens at, or its letter wording, so none is set here: returnedReopensAt stays unset (the engine refuses a return until Delaware chooses) and the letters and notification values are demonstration placeholders that must be replaced before go-live.",
+  "extends": "../../policy/base.json"
+}

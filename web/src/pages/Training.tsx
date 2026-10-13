@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Error-pattern view: error elements ranked by dollars with the corrective actions that cover each, flagging gaps.
+ * @module pages/Training
+ * @remarks
+ * Data handled: Aggregate error figures and corrective-action titles; no personal data.
+ * Access: Any signed-in user can open it as a tab of Training; error figures need analytics:read:state, :office or :unit.
+ */
 import { S, hasAny, money } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, Empty, Chip, Bar } from "@/components/app/bits";

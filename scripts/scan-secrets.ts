@@ -1,4 +1,14 @@
-// DE-10.6: scan the repository for secrets that should be in the host's secret store. Exits 1 if any are found.
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Scans text files in the repository for secrets (private keys, cloud and API tokens, connection strings with passwords, hard-coded secret assignments) that belong in the host's secret store. Prints file, line and kind of each hit and exits 1 if any are found; plainly marked examples are allowed.
+ * @module scripts/scan-secrets
+ * @see DE-10.6 (cited in the original script comment)
+ * @remarks
+ * Data handled: reads repository files and reports only file, line number and kind of match, never the matched secret text; no personal data is stored.
+ * Access: run by a developer or CI job from the command line against a folder (default: current); needs read access to the files only, with no credentials.
+ */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 

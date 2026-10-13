@@ -1,4 +1,12 @@
--- DE-4: versioned letter templates, generated letters, print batches, returned mail.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates versioned letter templates, generated letters, print batches and returned-mail tracking, and widens the contact kinds to cover letters sent and returned. An approved template's wording is frozen.
+-- @module db/013_letters
+-- @see DE-4 (docs/TEST_MAP.md)
+-- @remarks
+-- Data handled: rendered letters and household mailing addresses are stored as plain text.
+-- Access: enforced by caller; a trigger freezes an approved template, so a change needs a new version.
 CREATE TABLE IF NOT EXISTS letter_templates (
   id uuid PRIMARY KEY,
   tenant_id text NOT NULL,

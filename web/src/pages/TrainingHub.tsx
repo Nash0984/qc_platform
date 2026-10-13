@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Training hub: take lessons and quizzes, see assignments and badges, and (for supervisors) assign lessons, view error trends against training, and add or check lessons.
+ * @module pages/TrainingHub
+ * @remarks
+ * Data handled: The user's own assignments and quiz answers; the team view lists reviewer names with progress counts.
+ * Access: Any signed-in user for their own training; My team and Errors and training need training:manage; Add or check lessons needs training:author or training:verify; Error patterns needs ca:read.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, has, fmtD } from "@/lib/api";

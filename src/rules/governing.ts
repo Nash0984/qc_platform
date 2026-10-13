@@ -1,10 +1,14 @@
-/**
- * Governing sources: which documents make a rule what it is, and what each one does for it.
- * A rule is only as good as the sources behind it, so a rule checked against its primary source (tier 0 or 1) must name every document
- * that sets, implements, changes, explains or excepts the requirement, each with a role a reviewer chose and a digest of the document.
- * Free of Node APIs so the rules screen can run the same check as the server.
- */
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
 
+/**
+ * @file Defines the governing-source record for a rule (which documents set, implement, change, explain or except it) and the check that the list is complete. Free of Node APIs so the rules screen runs the same check as the server.
+ * @module rules/governing
+ * @see config/sources (stored copies of the cited documents)
+ * @remarks
+ * Data handled: none - works on document citations and digests only.
+ * Access: none - pure computation.
+ */
 export const GOVERNING_ROLES = ['establishes_requirement', 'implements_requirement', 'adds_or_changes_requirement', 'defines_procedure', 'interprets_requirement', 'authorizes_exception'] as const;
 export type GoverningRole = (typeof GOVERNING_ROLES)[number];
 

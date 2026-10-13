@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Replaces names, numbers and addresses in a copy of the database with fake values so it can be used for testing. Refuses to run when NODE_ENV is production.
+ * @module db/mask
+ * @see DE-6.9
+ * @remarks
+ * Data handled: rewrites personal data (emails, display names, household names and addresses, letters, contact details) to fake values and deletes the call log.
+ * Access: enforced by caller; must be run only on a copy of production data.
+ */
 import type { Db } from './client.js';
 
 /**

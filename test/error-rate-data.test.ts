@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Sanity tests on the shipped state and national payment error rate data files: 53 jurisdictions per year, over plus under within rounding of the rate, and national splits.
+ * @module error-rate-data.test
+ * @see config/data/snap-state-error-rates.json; config/data/snap-national-error-rates.json
+ * @remarks
+ * Data handled: none (published aggregate rates).
+ * Access: none - pure computation.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

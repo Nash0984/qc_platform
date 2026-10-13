@@ -1,4 +1,12 @@
--- Proposed changes to rule records. A rule only changes in rule_records when a change here is approved (gate HG-7).
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates rule_changes, the queue of proposed rule edits; a rule changes in rule_records only when its proposal is approved (gate HG-7). A unique index allows one open proposal per rule version.
+-- @module db/003_rule_changes
+-- @see HG-7 (docs/CHANGELOG.md, 2026-10-10)
+-- @remarks
+-- Data handled: none - rule records and reasons only, no personal data.
+-- Access: enforced by caller; approval is gate HG-7 (QC director).
 CREATE TABLE IF NOT EXISTS rule_changes (
   id            TEXT PRIMARY KEY,
   tenant_id     TEXT NOT NULL,

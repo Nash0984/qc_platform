@@ -1,3 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Management screens: unit workload, transmittal of cleared reviews to FNS, statewide results with a cost-share calculator, and corrective actions.
+ * @module pages/Manage
+ * @see QC Policy Memo 16-02
+ * @see Handbook 623 and 1240
+ * @see H.R.1 section 10105
+ * @see docs/SUPERVISOR_DUTIES.md
+ * @remarks
+ * Data handled: Reviewer names and workload counts, aggregate error figures, the transmittal file with its SHA-256 hash, and corrective-action owners. Reviewer error counts are deliberately not shown.
+ * Access: Unit: coaching:read:unit. Transmit: transmit:create, with step-up to approve. Results: analytics:read:state, :office or :unit. Corrective actions: ca:read, and ca:write to add.
+ */
 import { TextField, Form, Actions as FormActions, useCheck } from "@/components/app/form";
 import { useState } from "react";
 import { S, api, has, money, fmtD } from "@/lib/api";

@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for operating-requirement records: agreed targets, scan and test evidence, releases and rollbacks, and a scan for production identifiers.
+ * @module routes/ops
+ * @remarks
+ * Data handled: Operational records only. The identifier scan reports where production-style identifiers appear in a non-production database; this file does no sealing or redaction.
+ * Access: enforced in `OpsService` (ops:read, ops:manage, ops:release); the identifier scan requires the same permission as reading status.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Principal } from '../policy/permissions.js';
 import { type OpsService, scanForProductionIdentifiers } from '../domain/ops.js';

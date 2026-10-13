@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Works out whether a time falls in a client's quiet hours in their time zone, and the next time a message may be sent.
+ * @module domain/notify/quiet
+ * @remarks
+ * Data handled: none - times and time zones only.
+ * Access: none - pure computation.
+ */
 /** Local clock minutes (0-1439) in an IANA time zone. */
 export function localMinutes(at: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);

@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
-# One gate for the whole project: typecheck both packages, build the web app, run every test.
-# Run it in the foreground. Each step has a time limit; the first failure stops the run and names the step.
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file The single check gate for the project: typechecks the server and web packages, builds the web app into a temporary folder, and runs every test, stopping at the first failure and naming the step. Each step has a time limit, and the test counts are checked as well as the exit code.
+# @module scripts/verify
+# @remarks
+# Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
+# Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory, with no credentials.
 set -u
 cd "$(dirname "$0")/.."
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
@@ -10,6 +16,8 @@ step() { # name, seconds, command...
   if timeout "$secs" "$@" >"$OUT/$name.log" 2>&1; then echo "ok    $name ($((SECONDS - t0))s)"
   else echo "FAIL  $name (exit $?, $((SECONDS - t0))s) -- last lines:"; tail -n 25 "$OUT/$name.log"; exit 1; fi
 }
+step "headers" 60 npx tsx scripts/check-headers.ts
+if command -v reuse >/dev/null 2>&1; then step "reuse-lint" 60 reuse lint; fi
 step "typecheck-server" 120 npx tsc --noEmit
 step "typecheck-web" 180 npx --prefix web tsc -p web/tsconfig.app.json --noEmit
 # The web build goes to a temporary folder so public/ (tracked) is not rewritten by a check.

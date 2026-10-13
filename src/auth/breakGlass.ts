@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Local break-glass administrator: the account exists but is disabled, two other people approve a time-limited enablement, and every use is logged.
+ * @module auth/breakGlass
+ * @see DE-7.7 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: The break-glass account's email, requester and approver ids, and the reason text; the password is hashed by `AuthService` and never returned. Audit entries are hash-chained.
+ * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing needs approve or request; listing also allows audit:read. Humans only.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';

@@ -35,7 +35,8 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "federalId": "snap.cert.max_months_standard"
     },
     {
       "layer": "state",
@@ -72,7 +73,8 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "federalId": "snap.cert.max_months_elderly_disabled"
     },
     {
       "layer": "state",
@@ -183,7 +185,8 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "federalId": "snap.change.report_days"
     },
     {
       "layer": "state",
@@ -220,7 +223,8 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored). The section itself exempts categorically eligible households from the resource test. Effective date is the date the page was read; the section does not state when it was adopted. "
+      "notes": "CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored). The section itself exempts categorically eligible households from the resource test. Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "federalId": "snap.param.resource_limit"
     },
     {
       "layer": "state",
@@ -257,7 +261,8 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft); see the general-household rule. Effective date is the date the page was read; the section does not state when it was adopted. "
+      "notes": "CONFLICT, not used by the engine (status draft); see the general-household rule. Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "federalId": "snap.param.resource_limit_ed"
     },
     {
       "layer": "state",
@@ -294,7 +299,8 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). The federal homeless shelter deduction is held separately (snap.param.homeless_ded) and is adjusted each year. Effective date is the date the page was read; the section does not state when it was adopted. "
+      "notes": "CONFLICT, not used by the engine (status draft). The federal homeless shelter deduction is held separately (snap.param.homeless_ded) and is adjusted each year. Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "federalId": "snap.param.homeless_ded"
     },
     {
       "layer": "state",

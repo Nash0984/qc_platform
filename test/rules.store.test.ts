@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests that rules are seeded into the database once, read back from it, and that a database edit survives a re-seed.
+ * @module rules.store.test
+ * @remarks
+ * Data handled: none (rules only).
+ * Access: none - test code.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { q } from '../src/db/client.js';

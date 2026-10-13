@@ -1,4 +1,12 @@
--- DE-2.4: the Regional Office's outcome on a released case. A return reopens the case; each clearance after a return freezes a new result round.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Records the Regional Office's outcome on a released case, adds a round number to case_results so a return starts a new frozen round, and lets only a recorded return lift the release lock for that one case.
+-- @module db/020_regional_outcomes
+-- @see DE-2.4 (docs/TEST_MAP.md); Handbook 310 section 1240
+-- @remarks
+-- Data handled: case ids, item 8 codes and error amounts; no names.
+-- Access: enforced by caller; regional_outcomes is append-only by trigger.
 CREATE TABLE IF NOT EXISTS regional_outcomes (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,

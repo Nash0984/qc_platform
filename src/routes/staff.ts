@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for reviewer grades, assignment workload, and the access-review report.
+ * @module routes/staff
+ * @see DE-1.2, DE-1.4 and DE-8.3 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: Staff names, grades and role lists; no client data. Protection: none.
+ * Access: enforced in `StaffService` (user:admin, case:assign, case:read:state, audit:read), not here; the grade list needs no permission.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';

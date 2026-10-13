@@ -1,3 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart and utility-standard check, error findings, narratives, second-party clearance, and a record preview.
+ * @module pages/CasePage
+ * @see 7 CFR 273.9(d)(6)(iii)
+ * @see P.L. 119-21
+ * @see FNS-380-1 items 12-19
+ * @see Handbook steps 211-214
+ * @see QC PM 09-02
+ * @remarks
+ * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
+ * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before clearance; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
+ */
 import { TextField, AreaField, Form, useCheck } from "@/components/app/form";
 import { useEffect, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +29,7 @@ import { DialogDescription, Dialog, DialogContent, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { CaseHistory, RegionalPanel } from "@/pages/CaseExtras";
+import { PeoplePanel } from "@/pages/People";
 import { toast } from "sonner";
 
 const UF: [string, string, string][] = [
@@ -148,6 +164,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
             <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {C.toleranceCents == null ? "not yet published by FNS" : money(C.toleranceCents)} · see Rules and sources for its status</div></> : "—"}</Panel>
             <Panel title="Case face"><dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm"><dt className="text-muted-foreground">Case type</dt><dd>{s.type}</dd><dt className="text-muted-foreground">Program</dt><dd>{C.data.face.program}</dd><dt className="text-muted-foreground">Household</dt><dd>{C.data.face.hh} {C.data.face.hh === 1 ? "person" : "people"} · {C.data.face.participation}</dd><dt className="text-muted-foreground">Address</dt><dd>{C.data.face.address ?? "Not on file"}</dd></dl></Panel>
           </div>
+          <PeoplePanel id={id} />
           <CaseHistory key={`${s.stage}:${s.version}`} id={id} />
           {(has("regional:record") || has("case:read:all") || has("case:read:state")) && <RegionalPanel id={id} released={s.stage >= marks().released} />}
           <Panel title="Work log"><ul className="space-y-1">{C.data.history.slice().reverse().map((h: any, i: number) => <li key={i} className="text-xs text-muted-foreground"><span className="mono">{h.at.slice(0, 16).replace("T", " ")}</span> · {h.text}</li>)}</ul></Panel>

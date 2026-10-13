@@ -1,6 +1,14 @@
-// Application behaviour for Delaware's account and security rules (DE-6.6, DE-6.9, DE-7.4, DE-7.7, DE-8.3):
-// disabling an account ends its sessions, the access report matches the user table, role changes are logged,
-// break-glass needs two other people, security events leave without case content, and a test copy has no real names.
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Application tests for Delaware's account and security rules: disabling an account ends its sessions, the access report matches the user table, role changes are logged, break-glass needs two other people, security events leave without case content, and a masked test copy has no real names.
+ * @module delaware.access.test
+ * @see DE-6.6; DE-6.9; DE-7.4; DE-7.7; DE-8.3
+ * @remarks
+ * Data handled: synthetic test data only; checks that security events omit case content and that the masked copy has no real names, case numbers or addresses.
+ * Access: enforced by the application under test; the tests run as administrator and supervisor roles.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv } from './support.js';

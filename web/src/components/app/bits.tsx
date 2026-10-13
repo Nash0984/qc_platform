@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Shared display pieces: status chips, due-date chip, page heading, panel, statistic tile, banner, progress bar, and loading, error and empty states.
+ * @module components/app/bits
+ * @see docs/DESIGN_TOKENS.md
+ * @remarks
+ * Data handled: none - shows whatever values the calling page passes in.
+ * Access: none - presentation only.
+ */
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { daysLeft, DUE_SOON_DAYS, marks } from "@/lib/api";

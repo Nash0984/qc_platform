@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Sign-in screens: email and password, authenticator or passkey enrollment, one-time code check, recovery code, and the one-time display of new recovery codes.
+ * @module components/app/Auth
+ * @see docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Collects email, password, 6-digit code and recovery codes, and shows the authenticator QR code and secret and the recovery codes once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
+ * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
+ */
 import { useEffect, useState, type ReactNode } from "react";
 import { api, S, passkeyAuth, passkeyRegister } from "@/lib/api";
 import { Button } from "@/components/ui/button";

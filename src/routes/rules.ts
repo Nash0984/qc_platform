@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for the read-only rules workspace: list rules with lint and hash status, versions, state comparison, which rule applies on a date, what-if evaluation with its trace, and the state utility allowance.
+ * @module routes/rules
+ * @see DE-9.4 (named in this file)
+ * @remarks
+ * Data handled: Rule records and what-if inputs (household size and yes/no facts) supplied by the caller; the inputs are evaluated and not stored. Protection: none.
+ * Access: any signed-in user with a completed sign-in (`need`); no specific permission is checked.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -56,6 +67,15 @@ const utilityBody = z.object({
 export function registerRuleRoutes(app: FastifyInstance, d: RuleRouteDeps): void {
   app.get('/api/rules', async (req) => { d.need(req); return summarize(await loadRuleRecords(d.db), d.today()); });
 
+  // DE-9.4: the State's rules beside the Federal rules they stand in for.
+  app.get('/api/rules/state-comparison', async (req, reply) => {
+    d.need(req);
+    const qs = req.query as { state?: string; office?: string; asOf?: string };
+    if (!/^[A-Z]{2}$/.test(qs.state ?? '')) return reply.status(400).send({ error: 'bad_state', message: 'Give a 2-letter State code' });
+    const asOf = qs.asOf ?? d.today();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return reply.status(400).send({ error: 'bad_date', message: 'asOf must be YYYY-MM-DD' });
+    return { state: qs.state, asOf, rules: new RuleSet(await loadRuleRecords(d.db)).compare({ asOf, state: qs.state, office: qs.office }) };
+  });
   // Which version applies to a state (and office) on a date, and the lower-layer versions it overrides (DE-9.4).
   app.get('/api/rules/:id/resolved', async (req, reply) => {
     d.need(req);

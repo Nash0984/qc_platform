@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Finds structural problems in a rule expression tree without evaluating it, so a proposed rule is checked before anyone can approve it.
+ * @module rules/exprShape
+ * @remarks
+ * Data handled: none - works on rule expressions only.
+ * Access: none - pure computation.
+ */
 import { ARITY } from './expr.js';
 
 const MODES = new Set(['half-up', 'ceil', 'floor']);

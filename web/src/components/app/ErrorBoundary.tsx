@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Catches render errors so one bad record or screen shows a short error message instead of a blank app.
+ * @module components/app/ErrorBoundary
+ * @remarks
+ * Data handled: Shows the error message text, which could include record text; nothing is stored or sent.
+ * Access: none - wraps whatever page is shown.
+ */
 import { Component, type ReactNode } from "react";
 
 /** Catches render errors so one bad record cannot blank the whole app. Reset by changing resetKey (the route). */

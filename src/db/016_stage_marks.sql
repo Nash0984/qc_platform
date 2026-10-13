@@ -1,4 +1,12 @@
--- The database protections for cleared and released cases follow the state's own stage names, not fixed numbers.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Adds workflow_marks and stage_mark() so the cleared and released protections on cases follow each state's own stage names rather than fixed numbers, and replaces the cases_protect_findings trigger to use them.
+-- @module db/016_stage_marks
+-- @see Handbook 310 section 1240 (see 008_released_findings.sql)
+-- @remarks
+-- Data handled: none - stage numbers only.
+-- Access: none - a database trigger that applies to every writer.
 CREATE TABLE IF NOT EXISTS workflow_marks (kind text PRIMARY KEY, idx integer NOT NULL);
 CREATE OR REPLACE FUNCTION stage_mark(k text) RETURNS integer LANGUAGE plpgsql STABLE AS $$
 DECLARE v integer;

@@ -1,7 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
 /**
- * Stored copies of the documents rules are quoted from (config/sources), and the check that ties a rule's quote to them.
- * A rule at tier 0 or 1 names its governing documents by digest; this module finds the stored copy with that digest, confirms the copy
- * has not changed, and confirms the rule's quoted passage is in it. Node only (reads files).
+ * @file Finds the stored copies of the documents rules are quoted from (config/sources), confirms each copy matches its digest, and confirms a tier 0 or 1 rule's quoted passage appears in them. Node only.
+ * @module rules/sources
+ * @see config/sources/manifest.json; docs/rules-layout.md
+ * @remarks
+ * Data handled: none - public policy documents and rule records only.
+ * Access: none - reads local files.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

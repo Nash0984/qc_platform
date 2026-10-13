@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for alert rules (administrator) and a person's own alert inbox: acknowledge, snooze, escalate and delivery preference.
+ * @module routes/alerts
+ * @see DE-3.1 to DE-3.5 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: Alert text tied to case references; no names, SSN, DOB, addresses or income are handled in the route. Protection: none beyond the service.
+ * Access: enforced in `AlertService` (alert:own, alert:manager, alert:admin), not here; each route hands the principal over.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';

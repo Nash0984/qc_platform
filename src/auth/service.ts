@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Accounts, passwords, sessions, second factors and API keys: create users, check roles, sign in with lockout, run TOTP and recovery-code checks, and issue and read sessions and service keys.
+ * @module auth/service
+ * @see DE-6.4 and DE-8.1 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Email, display name, password, TOTP seed and recovery codes, session and API tokens. Protection: password hashed with scrypt, TOTP seed sealed with AES-256-GCM, recovery codes, session tokens and API keys stored as SHA-256 hashes.
+ * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict.
+ */
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';

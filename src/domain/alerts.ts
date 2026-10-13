@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Alert rules and delivery: defines time-based and event rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and digest. All actions are logged.
+ * @module domain/alerts
+ * @see DE-3; DE-3.2; DE-3.3; DE-3.4
+ * @remarks
+ * Data handled: alert text carries the case reference and reason only (no client name, number or benefit amount); staff email addresses are used to send; preferences and actions are stored and audited.
+ * Access: `alert:admin` to define rules; `alert:own` to view and act on one's own alerts; `alert:manager` marks escalation recipients; evaluate/raise/sendDigests are called by the system.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -27,7 +38,6 @@ const DEFAULTS = [
 
 const SNOOZE_MAX_HOURS = 72;
 
-/** DE-3: alert rules as data; in-app and email (case reference only); digest option; acknowledge, snooze, escalate, all logged. */
 export class AlertService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }

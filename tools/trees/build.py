@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Builds config/screening/georgetown-trees.json from tools/trees/<ST>.py after check.py passes."""
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Builds config/screening/georgetown-trees.json from the AZ, ME, MD and MO tree files once check.py finds no problems, adding provenance notes and the SHA-256 of each source image.
+# @module tools/trees/build
+# @remarks
+# Data handled: aggregate case-review statistics from public SNAP QC data; the output provenance notes name the author and include his work email address and Drive file IDs; no case-level or client data.
+# Access: run by a developer from the repository root; reads the source PNGs from a local scratch folder and writes under config/screening; no credentials.
 import json,hashlib,sys,os
 sys.path.insert(0,os.path.dirname(__file__))
 from check import load,walk
