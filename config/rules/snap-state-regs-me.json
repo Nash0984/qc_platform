@@ -521,12 +521,12 @@
             "url": "https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/144c301-2026-217-AMD.docx",
             "sha256": "sha256:6d8cfd7414d5cd54c195be9e20de4ca3678c4d51f6241d2af282655a17cc61c5",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "authorizes_exception",
             "roleExplanation": "Maine waives the recertification interview for these households, with the stated exceptions"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Authority: FNS WAIVER (7 CFR 272.3(c)); the FNS State Options Report 17th ed. lists Maine under the 'Elderly/disabled recertification interview waiver'. The interview is otherwise required by 7 CFR 273.14, so the State cannot drop it without the waiver. Exceptions: unclear renewal form information, or a result of ineligibility; the interview is held if the household asks.  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
@@ -558,12 +558,12 @@
             "url": "https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/144c301-2026-217-AMD.docx",
             "sha256": "sha256:6d8cfd7414d5cd54c195be9e20de4ca3678c4d51f6241d2af282655a17cc61c5",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "Maine's simplified reporting applies a six-month report to all other households"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Authority: STATE OPTION, reporting system (Food and Nutrition Act s. 6(c); 7 CFR 273.12(a)(5)). The FNS State Options Report lists Maine as 'Simplified reporting only'. All other Maine households must file a six-month report, due before the end of the fifth month; failing to return it by the end of the sixth month closes the case.  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
@@ -595,12 +595,12 @@
             "url": "https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/144c301-2026-217-AMD.docx",
             "sha256": "sha256:6d8cfd7414d5cd54c195be9e20de4ca3678c4d51f6241d2af282655a17cc61c5",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "adds_or_changes_requirement",
             "roleExplanation": "Maine pays for the benefit from State money when the only barrier is the federal asset limit"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Authority: STATE-ONLY (State-funded benefit outside federal SNAP). The federal asset limits and the federal rules for a federally funded case do not change; only who pays does. Federal QC covers the federally funded caseload, so a State-funded case should not be in the federal QC universe: needs a check against how the case file marks funding.  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
@@ -632,12 +632,12 @@
             "url": "https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/144c301-2026-217-AMD.docx",
             "sha256": "sha256:6d8cfd7414d5cd54c195be9e20de4ca3678c4d51f6241d2af282655a17cc61c5",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "implements_requirement",
             "roleExplanation": "Maine's rule mirrors the federal limit on the energy-assistance route to the heating/cooling allowance"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Authority: FEDERAL MANDATORY (7 U.S.C. 2014(e)(6)(C)(iv)(I), as amended by P.L. 119-21); the State has no option to widen it. This is a restatement. It matters for QC because a household with a LIHEAP payment and no elderly or disabled member cannot use the FSUA by that route, and may still qualify on its actual heating or cooling costs (para. 7.B(1)(b)).  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
@@ -669,12 +669,12 @@
             "url": "https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/144c301-2026-217-AMD.docx",
             "sha256": "sha256:6d8cfd7414d5cd54c195be9e20de4ca3678c4d51f6241d2af282655a17cc61c5",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
             "roleExplanation": "Maine sets its own deadline for supplements when a reported change would have raised the month's benefit"
           }
         ],
-        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Authority: STATE-ONLY procedure (the section is headed 'State Mandated Supplements'). Where it is too late to adjust the next month's allotment, the federal rule (7 CFR 273.12) lets the State provide the increase by the 10th day of the following month or the normal issuance cycle, whichever is later; Maine's 5-day limit is stricter, so it binds Maine staff but not the federal QC standard.  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
