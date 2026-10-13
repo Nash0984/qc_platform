@@ -32,6 +32,7 @@ export default function BreakGlass() {
     <>
       <PageHead title="Emergency access" sub="Use only when normal sign-in is not possible. Every sign-in with this account is recorded." />
       <Banner tone="warn">Two people other than the requester must approve. The account then turns on for a limited time and switches itself off.</Banner>
+      {!has("breakglass:request") && !has("breakglass:approve") && <Banner tone="info">You can read these requests. You cannot ask for, approve or switch off emergency access.</Banner>}
       {has("breakglass:request") && (
         <Panel title="Ask for emergency access" className="mb-4">
           <Form onSubmit={ask}>
@@ -47,7 +48,7 @@ export default function BreakGlass() {
               <div className="text-xs text-muted-foreground">Asked {fmtD(r.createdAt)} · {r.approvals} of 2 approvals{r.expiresAt ? ` · switches off ${fmtD(r.expiresAt)}` : ""}</div>
               <div className="mt-2 flex gap-2">
                 {r.status === "pending" && has("breakglass:approve") && <Button variant="outline" size="sm" onClick={() => approve(r.id)}>Approve</Button>}
-                {r.status === "enabled" && <Button variant="outline" size="sm" onClick={() => close(r.id)}>Switch off now</Button>}
+                {r.status === "enabled" && (has("breakglass:approve") || has("breakglass:request")) && <Button variant="outline" size="sm" onClick={() => close(r.id)}>Switch off now</Button>}
               </div>
             </li>))}</ul>)}
       </Panel>
