@@ -14,7 +14,9 @@ Sources: FNS Handbook 310; 7 CFR 275.21; QC Policy Memo 16-02 (FNS-published, re
 
 Memo 17-01: states "may not restrict" federal reviewer access to state systems, certification files and QC information. Read-only roles are an option some states may build, not a requirement.
 
-## The ten roles
+## The nine roles
+
+Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state gives to whichever role does it; the shared file gives it to policy staff. Memo 16-02 names no such role and the Minnesota posting cited for it is a QC Lead Worker title.
 
 | Role | Real-world role | Individual cases | When | Aggregates | Basis |
 |---|---|---|---|---|---|
@@ -22,8 +24,7 @@ Memo 17-01: states "may not restrict" federal reviewer access to state systems, 
 | QC supervisor | Second-party reviewer, QC lead | Their reviewers' cases plus the unassigned pool; assigns, clears, returns | Every stage | Their unit | DE-1.3; Memo 16-02. **Settled** (assign-to-own-reviewers is a design choice) |
 | State QC director | Head of state QC | All cases; approves transmittal to FNS | Every stage | Statewide | 7 CFR 275.21. **Settled** |
 | FNS reviewer | Federal reviewer | All cases and files | Every stage | Statewide | Memo 17-01. **Settled** that access can't be blocked; **read-only is a design choice** |
-| Policy staff | Policy member of an error review committee | Any case, statewide, read only | **Only after transmission to FNS** | Statewide, transmitted results only | Memo 16-02. **Open: confirm** |
-| Corrective action | Corrective action / claims staff | Any case, statewide, read only | **Only after transmission to FNS** | Statewide, transmitted results only | Memo 16-02. **Open: confirm** |
+| Policy staff | Policy member of an error review committee; also plans and tracks corrective actions | Any case, statewide, read only | **Only after transmission to FNS** | Statewide, transmitted results only | Memo 16-02. **Open: confirm** |
 | County staff | Local office / eligibility supervisor receiving findings | Cases from their own office, read only | **Only after transmission to FNS** | Their office, transmitted results only | Memo 16-02 (eligibility worker); X-1.4. **Open: state choice** |
 | System administrator | IT / account administrator | None | Never | None | AUTH_DESIGN separation of duties. **Settled** (design) |
 | Security auditor | Independent auditor | None (audit log only; no case contents) | Never | None | AUTH_DESIGN. **Design choice** |
