@@ -16,14 +16,14 @@ export function CaseHistory({ id }: { id: string }) {
   const { data, error, loading } = useApi<any[]>(`/api/cases/${id}/events`);
   return (
     <Panel title="Stage and assignment history" hint="Entries cannot be edited or removed.">
-      {loading ? <Empty>Loading…</Empty> : error ? <Empty>{error.message}</Empty> : !data?.length ? <Empty>No outcomes have been recorded for this case. Record one below when the Regional Office replies.</Empty> : (
+      {loading ? <Empty>Loading…</Empty> : error ? <Empty>{error.message}</Empty> : !data?.length ? <Empty>No stage moves or assignments have been recorded for this case.</Empty> : (
         <ol className="space-y-2">
           {data.slice().reverse().map((e, i) => (
             <li key={i} className="text-sm">
               <span className="mono text-xs text-muted-foreground">{when(e.at)}</span>{" "}
               <b>{e.kind === "stage" ? "Stage" : "Reviewer"}</b>: {e.from_value ?? e.from ?? "—"} to {e.to_value ?? e.to}
               {HOW[e.how] ? <> <Chip tone={e.how === "return" ? "warn" : "info"}>{HOW[e.how]}</Chip></> : null}
-              {e.by_user || e.by ? <span className="text-muted-foreground"> · by {e.by_name ?? e.by_user ?? e.by}</span> : null}
+              {e.by_user || e.by ? <span className="text-muted-foreground"> · by {e.byName ?? "a former user"}</span> : null}
               {e.reason && <div className="ml-4 text-muted-foreground">Reason: {e.reason}</div>}
             </li>
           ))}
