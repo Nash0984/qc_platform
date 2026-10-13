@@ -36,17 +36,17 @@ export function navGroups(counts: Record<string, number>): { group: string; item
       { to: "/transmittal", label: "Transmittal", icon: i(<Upload size={16} />), show: has("transmit:create") },
       { to: "/disputes", label: "Disputes and arbitration", icon: i(<Gavel size={16} />), show: hasAny("dispute:respond", "dispute:decide") },
     ] },
-    { group: "Results and reports", items: [
+    { group: "Results", items: [
       { to: "/qc", label: "QC dashboard", icon: i(<Gauge size={16} />), show: canCases() },
       { to: "/timeliness", label: "Timeliness", icon: i(<Clock size={16} />), show: canCases(), badge: counts.late },
       { to: "/payment-error-rate", label: "Payment error rate", icon: i(<Percent size={16} />), show: has("analytics:read:state") },
       { to: "/results", label: "Results", icon: i(<BarChart3 size={16} />), show: hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit") },
-      { to: "/unit-workload", label: "Unit workload", icon: i(<Users size={16} />), show: has("coaching:read:unit") },
-      { to: "/reports", label: "Reviewer reports", icon: i(<BarChart3 size={16} />), show: hasAny("coaching:read:unit", "coaching:read:state") },
     ] },
-    { group: "Corrective action", items: [
+    { group: "Follow-up", items: [
       { to: "/corrective-actions", label: "Corrective actions", icon: i(<ListChecks size={16} />), show: has("ca:read") },
       { to: "/training", label: "Training", icon: i(<GraduationCap size={16} />), show: true },
+      { to: "/reports", label: "Reviewer reports", icon: i(<BarChart3 size={16} />), show: hasAny("coaching:read:unit", "coaching:read:state") },
+      { to: "/unit-workload", label: "Unit workload", icon: i(<Users size={16} />), show: has("coaching:read:unit") },
     ] },
     { group: "Reference", items: [
       { to: "/chat", label: "Policy chat", icon: i(<BookOpen size={16} />), show: true },
