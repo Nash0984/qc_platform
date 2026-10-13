@@ -16,7 +16,6 @@ import { openDbFromEnv } from './db/client.js';
 import { seedRules } from './rules/store.js';
 import { QcRules } from './domain/qcRules.js';
 import { loadDataKey } from './auth/crypto.js';
-import { seedDemo } from './seed.js';
 import { syncWorkflowMarks } from './domain/stages.js';
 import { Audit } from './audit/chain.js';
 import { AuthService } from './auth/service.js';
@@ -38,14 +37,8 @@ if (added) console.log(`Seeded ${added} rule records into the database`);
 const key = loadDataKey();
 await syncWorkflowMarks(db, cfg);
 
-if (process.env.QCP_SEED_DEMO === '1') {
-  const n = await db.query('SELECT COUNT(*)::int AS n FROM users');
-  if ((n.rows[0] as any).n === 0) {
-    const audit = new Audit(db, cfg.tenantId);
-    await seedDemo(db, cfg, new AuthService(db, cfg, audit, key), new CaseService(db, cfg, audit, await QcRules.fromDb(db, cfg.brand.stateCode)));
-    console.log('Demo data seeded');
-  }
-}
+const userCount = ((await db.query('SELECT COUNT(*)::int AS n FROM users')).rows[0] as { n: number }).n;
+if (userCount === 0) console.log('This database has no users, so nobody can sign in. Create the first administrator with: npm run admin:create -- --email <address> --name "<name>"');
 // The console provider only records messages. It is registered only when explicitly allowed, so a production state cannot run on it by accident.
 if (process.env.NOTIFY_ALLOW_CONSOLE === '1') registerProvider(new ConsoleProvider());
 const { app } = await buildApp({ db, cfg, key, baseUrl, trustedProxies: (process.env.TRUSTED_PROXIES ?? '').split(',').map((x) => x.trim()).filter(Boolean) });

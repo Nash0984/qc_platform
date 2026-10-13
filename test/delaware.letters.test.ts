@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';
-import { seedDemo } from '../src/seed.js';
+import { seedDemo } from '../tools/demo/seed.js';
 import { LetterService } from '../src/domain/letters.js';
 import type { Principal } from '../src/policy/permissions.js';
 

@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { bootWorld } from './support.js';
 import { loadTenantConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
-import { DEMO_PASSWORD, seedDemo, synthCase } from '../src/seed.js';
+import { DEMO_PASSWORD, seedDemo, synthCase } from '../tools/demo/seed.js';
 import { currentCode } from '../src/auth/totp.js';
 
 type Jar = { cookie?: string; csrf?: string };

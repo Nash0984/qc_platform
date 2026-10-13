@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv } from './support.js';
-import { DEMO_PASSWORD, synthCase } from '../src/seed.js';
+import { DEMO_PASSWORD, synthCase } from '../tools/demo/seed.js';
 import { q } from '../src/db/client.js';
 
 type Jar = Awaited<ReturnType<Awaited<ReturnType<typeof apiEnv>>['signin']>>;

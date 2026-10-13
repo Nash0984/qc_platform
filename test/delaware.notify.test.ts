@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { bootWorld } from './support.js';
-import { seedDemo } from '../src/seed.js';
+import { seedDemo } from '../tools/demo/seed.js';
 import { NotificationService } from '../src/domain/notify/service.js';
 import { ConsoleProvider, registerProvider, type Provider } from '../src/domain/notify/providers.js';
 import type { Principal } from '../src/policy/permissions.js';
