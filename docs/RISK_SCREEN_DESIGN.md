@@ -238,9 +238,10 @@ Slice 4, `src/db/030_screen_runs.sql`, `src/domain/screenService.ts`, `src/domai
 - `scoreFile(month, model, runBy)` scores every case in a sample month as a `file_run` row in `screen_predictions` (no per-case HG-2 tasks) and builds the work list: every flagged case plus an equal number of randomly chosen not-flagged cases (the comparison group), in shuffled order so position says nothing about risk. `unavailable` cases are never listed. If fewer unflagged cases exist than flagged, the group is whatever there is and the counts show the shortfall. The seed is stored, so the same run reproduces.
 - Blind: the person working the list does not see which group a case is in, or which rules fired, until they record a decision. Viewers with `analytics:read:state` see both.
 - Dispositions (reviewed with no issue, reviewed and corrected, not reviewed) are append-only; the newest counts; "not reviewed" needs a reason of at least 10 characters. Runs, work-list rows and dispositions cannot be edited or deleted.
-- Permissions used, none added: read list = `case:read:unit` or `case:read:state`; decide = `case:assign`; run report = `analytics:read:state`. Denials are audited.
-- Open: supervisors are not yet limited to their own unit's cases; a separate permission for screen work is deferred; routes and UI are slice 8.
-- 13 tests in `test/screenWorklist.test.ts`.
+- Permissions (Graham, 2026-10-13), added to `config/policy/base.json`: `screen:run` (State QC Director; the scoring job runs under its own service account), `screen:work` (QC Supervisor and QC Reviewer), `screen:read` (State QC Director, policy staff, FNS reviewer; named `read` because the config check lets a read-only role hold only permissions with a `read` segment), `screen:configure` (System admin proposes, Director signs off; used in slice 5). Denials are audited.
+- Delegation: a supervisor (`screen:work` plus `case:assign`) gives individual cases to a QC reviewer who reports to them (`screen_assignments`, migration 031, append-only, newest wins). A reviewer sees and decides only the cases given to them and stays blind to the group until they decide. Report readers see the whole list unblinded but cannot decide or assign.
+- Open: a supervisor sees the whole list, not only their own unit's cases; routes and UI are slice 8.
+- 16 tests in `test/screenWorklist.test.ts`.
 
 ### Code-review findings still open (engineering code-review skill, 2026-10-13)
 
