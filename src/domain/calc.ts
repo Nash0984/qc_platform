@@ -10,6 +10,8 @@ import { evaluateEligibility, type EligibilityBlock, type EligibilityResult } fr
 export interface Inputs { hh: number; ed: boolean; cat: boolean; earned: number; unearned: number; medical: number; depcare: number; child: number; rent: number; util: number; homeless: boolean;
   /** The sample month is the household's initial month: no minimum benefit applies, and an allotment under $10 is not issued (7 CFR 273.10(e)(2)(ii)(B)-(C)). Absent means not an initial month. */
   initial?: boolean;
+  /** Utility facts that decide which State standard applies; not used by calc(), read by the utility check. */
+  uf?: { heatCool: boolean; energyAssistance: boolean; otherUtility: boolean; phone: boolean; region?: string };
   /** Optional non-financial and resource facts. When present, `cat` is derived from the rules and the non-financial tests decide eligibility too. */
   elig?: EligibilityBlock; }
 /** Rules plus the date they are read as of. For a QC case, asOf is the first day of the sample month. */

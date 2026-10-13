@@ -15,6 +15,9 @@ import { CaseService, DomainError } from './domain/cases.js';
 import { CAUSE, DISC, ELEMS, ELNAME, ELNAT, FIND, NAT, OCC } from './domain/codes.js';
 import { QcRules } from './domain/qcRules.js';
 import { seedRules } from './rules/store.js';
+import { loadRuleRecords, RuleSet, RuleError } from './rules/index.js';
+import { utilityStandard } from './domain/utility.js';
+import { asOfSampleMonth, type Inputs } from './domain/calc.js';
 import { costShare } from './domain/costshare.js';
 import { DisputeService } from './domain/disputes.js';
 import { registerRuleRoutes } from './routes/rules.js';
@@ -183,6 +186,18 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   });
   app.get('/api/cases', async (req) => svc.list(await principalOf(req)));
   app.get('/api/cases/:id', async (req) => svc.get(await principalOf(req), (req.params as any).id));
+  // The State's utility standard for this case's QC finding, from the rules, next to the amount the reviewer entered. A difference is a flag: the household may use actual costs.
+  app.get('/api/cases/:id/utility-check', async (req) => {
+    const c: any = await svc.get(await principalOf(req), (req.params as any).id);
+    const sq = c.data.sq as Inputs; const state = d.cfg.brand.stateCode;
+    if (!state) return { status: 'no_state', reason: 'The State is not configured' };
+    if (!sq.uf) return { status: 'facts_missing', reason: 'Record the utility facts first' };
+    const asOf = asOfSampleMonth(c.summary.sampleMonth);
+    try {
+      const r = utilityStandard({ hh: sq.hh, ed: sq.ed, ...sq.uf }, { rules: new RuleSet(await loadRuleRecords(d.db)), scope: { asOf, state } });
+      return { ...r, asOf, entered: sq.util, relation: r.amount === null ? 'unknown' : r.amount === sq.util ? 'equals' : 'differs' };
+    } catch (e: any) { if (e instanceof RuleError) return { status: 'error', reason: e.message }; throw e; }
+  });
   app.post('/api/cases/:id/assign', async (req) => { const b = z.object({ reviewerId: z.string(), reason: z.string().optional() }).parse(req.body); await svc.assign(await principalOf(req), (req.params as any).id, b.reviewerId, b.reason); return { ok: true }; });
   app.patch('/api/cases/:id', async (req) => {
     const b = z.object({ version: z.number().int().nonnegative(), patch: z.record(z.string(), z.any()) }).parse(req.body);

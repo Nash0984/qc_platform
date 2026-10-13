@@ -40,7 +40,9 @@ const PATCH_SCHEMA = z.object({
   results: z.record(z.string(), z.union([z.literal(1), z.literal(2), z.literal(3)])),
   findings: z.array(z.object({ elem: z.number().int(), nature: z.number().int(), cause: z.number().int(), finding: z.union([z.literal(2), z.literal(3), z.literal(4)]), amount: cents, discovery: z.number().int(), verified: z.number().int(), occurrence: z.number().int(), note: z.string().optional() })),
   narrE: z.string().max(20000), narrF: z.string().max(20000), compReviewed: z.boolean(), negDone: z.boolean(),
-  sq: z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), initial: z.boolean().optional(), elig: eligibilitySchema.optional() }),
+  sq: z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), initial: z.boolean().optional(), elig: eligibilitySchema.optional(),
+    /** Facts that decide which utility standard applies (7 CFR 273.9(d)(6)); read by the utility check. */
+    uf: z.object({ heatCool: z.boolean(), energyAssistance: z.boolean(), otherUtility: z.boolean(), phone: z.boolean(), region: z.string().max(40).regex(/^[a-z0-9_]+$/).optional() }).strict().optional() }),
 }).partial().strict();
 
 const WORK_FIELDS = ['tasks', 'docs', 'results', 'findings', 'narrE', 'narrF', 'compReviewed', 'negDone', 'sq'] as const;

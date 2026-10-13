@@ -55,3 +55,18 @@ test('rules API: utility standard resolves from the State rules and says plainly
   assert.equal((await e.call(jar, 'POST', '/api/rules/utility-standard', { asOf: '2026-10-01', state: 'CA', facts: { ...facts, hh: 0 } })).status, 400);
   assert.equal((await e.call({ cookie: jar.cookie }, 'POST', '/api/rules/utility-standard', { asOf: '2026-10-01', state: 'CA', facts })).status, 403);
 });
+
+test('case utility check: needs the facts, then compares the entered utilities with the State standard', async () => {
+  const e = await apiEnv((c) => { c.brand.stateCode = 'CA'; }); const rev = await e.signin('reviewer1@demo.example');
+  const mine = (await e.call(rev, 'GET', '/api/cases')).json.find((x: any) => x.stage < 99);
+  const c = (await e.call(rev, 'GET', `/api/cases/${mine.id}`)).json;
+  const first = await e.call(rev, 'GET', `/api/cases/${mine.id}/utility-check`);
+  assert.equal(first.status, 200); assert.equal(first.json.status, 'facts_missing');
+  const uf = { heatCool: true, energyAssistance: false, otherUtility: false, phone: false };
+  const set = await e.call(rev, 'PATCH', `/api/cases/${mine.id}`, { version: c.summary.version, patch: { sq: { ...c.data.sq, uf } } });
+  assert.equal(set.status, 200, JSON.stringify(set.json));
+  const chk = (await e.call(rev, 'GET', `/api/cases/${mine.id}/utility-check`)).json;
+  assert.ok(['resolved', 'no_rule'].includes(chk.status), JSON.stringify(chk));
+  assert.equal(chk.entered, c.data.sq.util); assert.equal(chk.asOf, c.summary.sampleMonth + '-01', JSON.stringify(chk));
+  if (chk.status === 'resolved') assert.equal(chk.relation, chk.amount === chk.entered ? 'equals' : 'differs'); else assert.equal(chk.relation, 'unknown');
+});
