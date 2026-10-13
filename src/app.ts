@@ -78,7 +78,7 @@ const todayYmd = () => new Date().toISOString().slice(0, 10);
 
 export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[]; }
 
-export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules; disputes: DisputeService }> {
+export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules; disputes: DisputeService; bg: BreakGlassService }> {
   const app = Fastify({ logger: false, trustProxy: d.trustedProxies?.length ? d.trustedProxies : false });
   const audit = new Audit(d.db, d.cfg.tenantId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
@@ -408,5 +408,5 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   await app.register(fstatic, { root: fileURLToPath(new URL('../public/', import.meta.url)), wildcard: false });
   app.setNotFoundHandler((req, reply) => { if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Not found' }); return reply.sendFile('index.html'); });
-  return { app, audit, auth, svc, qc, disputes };
+  return { app, audit, auth, svc, qc, disputes, bg };
 }
