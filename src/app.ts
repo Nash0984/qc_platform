@@ -15,6 +15,7 @@ import rateLimit from '@fastify/rate-limit';
 import fstatic from '@fastify/static';
 import { z } from 'zod';
 import { fileURLToPath } from 'node:url';
+import type { Principal } from './policy/permissions.js';
 import type { Db } from './db/client.js';
 import { one, q } from './db/client.js';
 import type { TenantConfig } from './config.js';
@@ -115,17 +116,27 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   const ctxOf = (req: FastifyRequest) => ({ ip: req.ip, ua: String(req.headers['user-agent'] ?? '') });
   const setCookie = (reply: FastifyReply, tok: string) => reply.setCookie(cookieName, tok, { httpOnly: true, sameSite: 'strict', secure, path: '/', maxAge: d.cfg.auth.session.absoluteHours * 3600 });
 
+  // Principals the gate has already resolved from a valid API key, so a route does not look the key up twice.
+  const keyed = new WeakMap<object, Principal>();
   // session + CSRF + stage enforcement
   app.addHook('preHandler', async (req, reply) => {
     req.sess = await auth.getSession(req.cookies[cookieName]);
     const url = req.url.split('?')[0];
     if (!url.startsWith('/api/')) return;
-    const bearer = String(req.headers.authorization ?? '').startsWith('Bearer qcp_');
-    if (bearer) return; // service principals use API keys, no cookies, no CSRF
+    const pub = ['/api/auth/login', '/api/auth/me', '/api/auth/providers', '/api/health', '/api/config/public', '/api/notifications/inbound'].includes(url) || url.startsWith('/scim/v2/') || url.startsWith('/api/auth/oidc/') || url.startsWith('/api/auth/saml/');
+    // Service principals use API keys: no cookies, no CSRF, no MFA stage. The key must still be valid here, so a route that
+    // forgets to check who is calling cannot be opened by sending any header that merely starts with "Bearer qcp_".
+    // The sign-in routes under /api/auth/ are session-only, so a key is not accepted there.
+    const authorization = String(req.headers.authorization ?? '');
+    if (!pub && authorization.startsWith('Bearer qcp_') && !url.startsWith('/api/auth/')) {
+      const p = await auth.principalFromApiKey(authorization.slice(7));
+      if (!p) return reply.status(401).send({ error: 'bad_key', message: 'Invalid API key' });
+      keyed.set(req, p);
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.sess && !url.startsWith('/api/auth/login')) {
       if (req.headers['x-csrf-token'] !== req.sess.csrf) return reply.status(403).send({ error: 'csrf', message: 'Missing or invalid CSRF token' });
     }
-    const pub = ['/api/auth/login', '/api/auth/me', '/api/auth/providers', '/api/health', '/api/config/public', '/api/notifications/inbound'].includes(url) || url.startsWith('/scim/v2/') || url.startsWith('/api/auth/oidc/') || url.startsWith('/api/auth/saml/');
     if (pub) return;
     if (!req.sess) return reply.status(401).send({ error: 'unauthenticated', message: 'Sign in required' });
     if (req.sess.stage !== 'full' && !url.startsWith('/api/auth/') ) return reply.status(403).send({ error: 'mfa_required', message: 'Complete multi-factor authentication first', stage: req.sess.stage });
@@ -133,6 +144,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   const need = (req: FastifyRequest) => { if (!req.sess || req.sess.stage !== 'full') throw new AuthError('unauthenticated', 'Sign in required', 401); return req.sess; };
   const principalOf = async (req: FastifyRequest) => {
+    const resolved = keyed.get(req); if (resolved) return resolved;
     const h = String(req.headers.authorization ?? '');
     if (h.startsWith('Bearer qcp_')) { const p = await auth.principalFromApiKey(h.slice(7)); if (!p) throw new AuthError('bad_key', 'Invalid API key', 401); return p; }
     return need(req).principal;

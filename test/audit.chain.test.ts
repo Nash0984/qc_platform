@@ -18,7 +18,7 @@ import { openTestDb } from './support.js';
 test('two writers appending at once make one intact chain with every entry kept', async () => {
   const db = await openTestDb();
   const a = new Audit(db, 'chain-test'), b = new Audit(db, 'chain-test'); // two instances stand in for two servers
-  await Promise.all(Array.from({ length: 40 }, (_, i) => (i % 2 ? a : b).append({ action: 'probe', outcome: 'ok', detail: { i } })));
+  await Promise.all(Array.from({ length: 40 }, (_, i) => (i % 2 ? a : b).append({ action: 'probe', outcome: 'success', detail: { i } })));
   const rows = await q<{ prev_hash: string }>(db, `SELECT prev_hash FROM audit_log WHERE tenant_id='chain-test'`);
   assert.equal(rows.length, 40, 'no entry was lost');
   assert.equal(new Set(rows.map((r) => r.prev_hash)).size, 40, 'no two entries extend the same previous entry');
@@ -27,6 +27,6 @@ test('two writers appending at once make one intact chain with every entry kept'
 test('a different State on the same database has its own chain', async () => {
   const db = await openTestDb();
   const x = new Audit(db, 'one'), y = new Audit(db, 'two');
-  await Promise.all([x.append({ action: 'probe', outcome: 'ok' }), y.append({ action: 'probe', outcome: 'ok' }), x.append({ action: 'probe', outcome: 'ok' })]);
+  await Promise.all([x.append({ action: 'probe', outcome: 'success' }), y.append({ action: 'probe', outcome: 'success' }), x.append({ action: 'probe', outcome: 'success' })]);
   assert.equal((await x.verify()).ok, true); assert.equal((await y.verify()).ok, true);
 });
