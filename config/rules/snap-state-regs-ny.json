@@ -554,6 +554,43 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "CONFLICT, not used by the engine (status draft). Federal vehicle treatment has been replaced by 7 CFR 273.8(h) and state option rules; the 1996 threshold is stale."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "NY",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.ny.liheap_route_without_elderly_disabled",
+      "kind": "parameter",
+      "title": "New York (stale against P.L. 119-21)",
+      "unit": "bool",
+      "value": true,
+      "effective": {
+        "from": "2026-10-12"
+      },
+      "source": {
+        "citation": "18 NYCRR 387.12(f)(3)(v)(a) (Shelter deduction, standard allowances)",
+        "snippet": "or to households entitled to a Home Energy Assistance Program (HEAP) payment or other Low Income Home Energy Assistance Act (LIHEAA) payment",
+        "snippetHash": "0177244f7a5975f2b559f69e2603dc2536902bc877e1ca2eab137561e2db30ec",
+        "tier": 0,
+        "url": "https://www.law.cornell.edu/regulations/new-york/title-18/chapter-II/subchapter-B/article-4/part-387",
+        "governing": [
+          {
+            "identity": "ny-18-nycrr-387",
+            "citation": "18 NYCRR Part 387",
+            "documentType": "regulation",
+            "url": "https://www.law.cornell.edu/regulations/new-york/title-18/chapter-II/subchapter-B/article-4/part-387",
+            "sha256": "sha256:b3acd4181158898f17d9c5989fab55d1c8bd1d14851d161ff5b204098ef6e808",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+            "role": "establishes_requirement",
+            "roleExplanation": "New York as the stored text is written"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+        "verifiedAt": "2026-10-13"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The stored text prints amounts \"as of October 1, 2024\" but does not date this paragraph; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }

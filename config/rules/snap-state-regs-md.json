@@ -73,6 +73,43 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "Adopted 2000-12-25; no later amendment is listed. The BBCE income limit for the TANF/MOE route is in snap-state-bbce.json (FNA chart). Households must have all members receiving or authorized to receive; exclusions in .12D and .12E not encoded here."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "MD",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.md.liheap_route_without_elderly_disabled",
+      "kind": "parameter",
+      "title": "Maryland (stale against P.L. 119-21)",
+      "unit": "bool",
+      "value": true,
+      "effective": {
+        "from": "2000-12-25"
+      },
+      "source": {
+        "citation": "COMAR 07.03.17.38B(3)(c)",
+        "snippet": "Receives direct or indirect assistance under the Low Income Home Energy Assistance Act of 1981",
+        "snippetHash": "c72196953156497badd57d39adfee8c40f893a64b7be1209c9508b4561158a6b",
+        "tier": 0,
+        "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17",
+        "governing": [
+          {
+            "identity": "comar-07-03-17",
+            "citation": "COMAR 07.03.17",
+            "documentType": "regulation",
+            "url": "https://regs.maryland.gov/us/md/exec/comar/07.03.17",
+            "sha256": "sha256:9ca1480ca67fbc4663aab47aef5aed0dbc8fa797b2e853afb319a224ae3eff0d",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+            "role": "establishes_requirement",
+            "roleExplanation": "Maryland as the stored text is written"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
+        "verifiedAt": "2026-10-13"
+      },
+      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. Section .38 was adopted effective 2000-12-25 and its history lists no later amendment of paragraph B(3)(c). Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }
