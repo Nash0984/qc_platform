@@ -73,3 +73,14 @@ test('static: API replies are not cached, and the files outside the public folde
     }
   } finally { await w.app.close(); }
 });
+
+test('public config: the Calls page is offered only when the call-center module can actually run', async () => {
+  const saved = process.env.CALL_HASH_KEY;
+  delete process.env.CALL_HASH_KEY;
+  try {
+    const w = await bootWorld();
+    const r = await w.app.inject({ method: 'GET', url: '/api/config/public' });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.json().callCenterEnabled, false, 'no caller-matching key: the sidebar must not offer a page that cannot load');
+  } finally { if (saved !== undefined) process.env.CALL_HASH_KEY = saved; }
+});

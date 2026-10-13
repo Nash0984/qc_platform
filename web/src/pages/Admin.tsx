@@ -10,7 +10,7 @@
  * Access: Users page: user:admin. Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import { useState } from "react";
-import { S, api, passkeyRegister, roleName } from "@/lib/api";
+import { S, api, has, passkeyRegister, roleName } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Loading, ErrorBox, Chip, Banner } from "@/components/app/bits";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -76,12 +76,12 @@ export function Users() {
 }
 
 export function Audit() {
-  const v = useApi<any>("/api/audit/verify"); const a = useApi<any>("/api/audit");
+  const canVerify = has("audit:verify"); const v = useApi<any>(canVerify ? "/api/audit/verify" : null); const a = useApi<any>("/api/audit");
   if (v.loading || a.loading) return <Loading />; if (v.error || a.error) return <ErrorBox e={(v.error || a.error)!} />;
   return (
     <>
       <PageHead title="Audit log" sub="Append-only. Each entry commits to the one before it with SHA-256; the database refuses edits and deletes." />
-      <Banner tone={v.data.ok ? "ok" : "bad"}>{v.data.ok ? `Chain verified: ${v.data.checked} entries, no break.` : `Chain broken at entry ${v.data.brokenAtSeq}: ${v.data.reason}`}</Banner>
+      {v.data ? <Banner tone={v.data.ok ? "ok" : "bad"}>{v.data.ok ? `Chain verified: ${v.data.checked} entries, no break.` : `Chain broken at entry ${v.data.brokenAtSeq}: ${v.data.reason}`}</Banner> : <Banner tone="info">Your role can read the log but cannot check the chain. The security auditor does that.</Banner>}
       <Panel className="overflow-x-auto p-0">
         <Table aria-label="Audit log"><TableHeader><TableRow>{["#", "Time", "Action", "Outcome", "Resource", "Detail"].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{a.data.rows.map((r: any) => (

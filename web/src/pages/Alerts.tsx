@@ -25,14 +25,14 @@ const WHO: Record<string, string> = { reviewer: "The reviewer", supervisor: "The
 const err = (e: unknown) => toast.error((e as Error).message);
 
 export default function Alerts() {
-  const admin = has("alert:admin");
+  const admin = has("alert:admin"); const own = has("alert:own");
   return (
     <>
       <PageHead title="Alerts" sub="Reminders about deadlines and cases that need attention." />
-      <Tabs defaultValue="inbox">
-        <TabsList className="mb-4"><TabsTrigger value="inbox">My alerts</TabsTrigger><TabsTrigger value="prefs">How I get alerts</TabsTrigger>{admin && <TabsTrigger value="rules">Alert rules</TabsTrigger>}</TabsList>
-        <TabsContent value="inbox"><Inbox /></TabsContent>
-        <TabsContent value="prefs"><Prefs /></TabsContent>
+      <Tabs defaultValue={own ? "inbox" : "rules"}>
+        <TabsList className="mb-4">{own && <TabsTrigger value="inbox">My alerts</TabsTrigger>}{own && <TabsTrigger value="prefs">How I get alerts</TabsTrigger>}{admin && <TabsTrigger value="rules">Alert rules</TabsTrigger>}</TabsList>
+        {own && <TabsContent value="inbox"><Inbox /></TabsContent>}
+        {own && <TabsContent value="prefs"><Prefs /></TabsContent>}
         {admin && <TabsContent value="rules"><Rules /></TabsContent>}
       </Tabs>
     </>

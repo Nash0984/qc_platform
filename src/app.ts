@@ -161,7 +161,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.get('/api/health', async () => ({ ok: true }));
   // What this deployment is and what its State has yet to decide. Needs a full session; holds no secrets.
   app.get('/api/config/deployment', async (req) => { await principalOf(req); return { tenantId: d.cfg.tenantId, brand: d.cfg.brand, environment: d.cfg.environment, roles: Object.keys(d.cfg.roles), stages: d.cfg.workflow.stages, openDecisions: openDecisions(d.cfg) }; });
-  app.get('/api/config/public', async () => ({ brand: d.cfg.brand, vocabulary: d.cfg.vocabulary, stageMarks: stageMarks(d.cfg), environment: d.cfg.environment, callCenterEnabled: !!d.cfg.callCenter?.enabled, providers: fed.list(), mfaMethods: d.cfg.auth.mfa.methods }));
+  app.get('/api/config/public', async () => ({ brand: d.cfg.brand, vocabulary: d.cfg.vocabulary, stageMarks: stageMarks(d.cfg), environment: d.cfg.environment, callCenterEnabled: !!d.cfg.callCenter?.enabled && !!process.env.CALL_HASH_KEY, providers: fed.list(), mfaMethods: d.cfg.auth.mfa.methods }));
   app.get('/api/auth/providers', async () => fed.list());
 
   // ---------- authentication ----------

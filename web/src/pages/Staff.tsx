@@ -24,12 +24,13 @@ const NOT_SET = "__none__";
 /** Reviewer grades, who has how many open cases, and the yearly access review. */
 export default function Staff() {
   const rep = has("audit:read") || has("user:admin");
+  const work = has("case:assign") || has("case:read:state") || has("user:admin");
   return (
     <>
       <PageHead title="Staff" sub="Reviewer grades, current workload, and the list of who can use the system." />
-      <Tabs defaultValue="work">
-        <TabsList className="mb-4"><TabsTrigger value="work">Workload and grades</TabsTrigger>{rep && <TabsTrigger value="access">Who has access</TabsTrigger>}</TabsList>
-        <TabsContent value="work"><Workload /></TabsContent>
+      <Tabs defaultValue={work ? "work" : "access"}>
+        <TabsList className="mb-4">{work && <TabsTrigger value="work">Workload and grades</TabsTrigger>}{rep && <TabsTrigger value="access">Who has access</TabsTrigger>}</TabsList>
+        {work && <TabsContent value="work"><Workload /></TabsContent>}
         {rep && <TabsContent value="access"><Access /></TabsContent>}
       </Tabs>
     </>
