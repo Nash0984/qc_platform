@@ -1,6 +1,6 @@
 # Risk screen: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: slices 1 (feature extraction), 2 (rule-list loader and case screening) and 3 (prediction record, service, HG-2 suggestion) are built and tested; slices 4 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
+Status, 2026-10-13: slices 1 (feature extraction), 2 (rule-list loader and case screening) 3 (prediction record, service, HG-2 suggestion) and 4 (whole-file scoring, work list; service only) are built and tested; slices 5 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
 
 ## What it is for
 
@@ -232,6 +232,15 @@ Slice 3, `src/db/029_screen_predictions.sql` and `src/domain/screenService.ts`: 
 - Proof the screen cannot affect which cases get sampled (7 CFR 275.11 to 275.12): the screen modules and migration never name any sample table or sampling code (static scan), and the sample tables and cases hash the same before and after scoring (test). 12 tests.
 - Case-record facts (months since certification, ABAWD, expedited and so on) come from `certFacts()`, which returns nothing until slice 4 plumbing exists, so real cases read `unavailable` for now.
 - CodeRabbit is signed out on this machine (needs `coderabbit auth login`). Review for this slice used the engineering code-review skill and an independent test pass instead.
+
+Slice 4, `src/db/030_screen_runs.sql`, `src/domain/screenService.ts`, `src/domain/screenRules.ts`: whole-file scoring and a supervisor work list. Service only; no routes or screens yet.
+- Speed: rules are indexed once by household band (`indexRules`, `screenIndexed`; `screenCase` gives the same answers). A checked list is reused only while the list file and manifest keep the same inode, size and modification time; any change re-checks the digest.
+- `scoreFile(month, model, runBy)` scores every case in a sample month as a `file_run` row in `screen_predictions` (no per-case HG-2 tasks) and builds the work list: every flagged case plus an equal number of randomly chosen not-flagged cases (the comparison group), in shuffled order so position says nothing about risk. `unavailable` cases are never listed. If fewer unflagged cases exist than flagged, the group is whatever there is and the counts show the shortfall. The seed is stored, so the same run reproduces.
+- Blind: the person working the list does not see which group a case is in, or which rules fired, until they record a decision. Viewers with `analytics:read:state` see both.
+- Dispositions (reviewed with no issue, reviewed and corrected, not reviewed) are append-only; the newest counts; "not reviewed" needs a reason of at least 10 characters. Runs, work-list rows and dispositions cannot be edited or deleted.
+- Permissions used, none added: read list = `case:read:unit` or `case:read:state`; decide = `case:assign`; run report = `analytics:read:state`. Denials are audited.
+- Open: supervisors are not yet limited to their own unit's cases; a separate permission for screen work is deferred; routes and UI are slice 8.
+- 13 tests in `test/screenWorklist.test.ts`.
 
 ### Code-review findings still open (engineering code-review skill, 2026-10-13)
 

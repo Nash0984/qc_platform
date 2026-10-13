@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs the risk screen on a sampled case: reads the certified figures, scores them against a loaded rule list, stores one append-only prediction row, and (only when flagged) opens one HG-2 suggestion for the case's reviewer. It never reads or writes the QC sample tables.
+ * @file Runs the risk screen: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
  * @module domain/screenService
  * @remarks
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
- * Access: scoring is called by server code on behalf of a signed-in user; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route.
+ * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with case:read:unit or case:read:state; decisions need case:assign; arms and rule numbers show unblinded only with analytics:read:state or after a decision is recorded.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
@@ -18,7 +18,8 @@ import { calc, type CalcResult, type Inputs } from './calc.js';
 import type { QcRules } from './qcRules.js';
 import { DomainError } from './errors.js';
 import { screenFeatures, FEATURE_NAMES, type CertFacts, type FeatureSet } from './screenFeatures.js';
-import { loadDeliveredList, screenCase, type CaseScreen, type RuleList } from './screenRules.js';
+import { loadDeliveredList, indexRules, screenIndexed, type CaseScreen, type RuleIndex, type RuleList } from './screenRules.js';
+import { Policy, type Principal } from '../policy/permissions.js';
 
 /** What was run: the list file, its trusted digest, the review budget and which rule roles were active. */
 export interface ScreenModel {
@@ -42,6 +43,28 @@ export interface PredictionRow {
   result: ScreenResult; unavailableReason: UnavailableReason | null; firedRanks: number[]; needs: string[]; features: Record<string, number | null>; provenance: 'unvalidated_prior' | 'validated'; runBy: string; createdAt: string;
 }
 
+
+export const DISPOSITIONS = ['reviewed_no_issue', 'reviewed_corrected', 'not_reviewed'] as const;
+export type Disposition = (typeof DISPOSITIONS)[number];
+export interface RunSummary {
+  id: string; sampleMonth: string; modelId: string; modelVersion: string; listFile: string; listSha256: string; budget: string; comparisonSeed: string;
+  nCases: number; nFlagged: number; nNotFlagged: number; nUnavailable: number; nComparison: number; runBy: string; createdAt: string;
+}
+/** One line of a supervisor's list. `arm` and `firedRanks` are present only when the viewer may see why the case is listed. */
+export interface WorkItem { position: number; predictionId: string; caseId: string; caseNumber: string; disposition: Disposition | null; decidedAt: string | null; arm?: 'flagged' | 'comparison'; firedRanks?: number[] }
+export interface ArmReport { onList: number; decided: number; notReviewed: number; reviewed: number; corrected: number }
+export interface RunReport { runId: string; sampleMonth: string; nCases: number; nFlagged: number; nNotFlagged: number; nUnavailable: number; nComparison: number; provenance: 'unvalidated_prior'; flagged: ArmReport; comparison: ArmReport }
+
+/** A reproducible shuffle: the same seed and input always give the same order (Fisher-Yates over a generator seeded from SHA-256 of the seed). */
+export function seededShuffle<T>(items: readonly T[], seed: string): T[] {
+  const h = createHash('sha256').update(seed).digest();
+  let s = h.readUInt32BE(0) >>> 0;
+  const next = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
 const DataSchema = z.object({ ew: z.object({ hh: z.number() }).passthrough(), face: z.object({ program: z.string() }).passthrough() }).passthrough();
 const featureValues = (f: FeatureSet): Record<string, number | null> => Object.fromEntries(FEATURE_NAMES.map((n) => [n, f[n].ok ? (f[n] as { value: number }).value : null]));
 
@@ -51,7 +74,8 @@ const featureValues = (f: FeatureSet): Record<string, number | null> => Object.f
  * sample selection, by construction (test/screenService.test.ts reads this file and the migration to prove it).
  */
 export class ScreenService {
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules) {}
+  private policy: Policy;
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }
 
   /** Facts the case record carries beyond the FNS-380 inputs. Empty until the case-record plumbing supplies them; each missing one makes only its own feature unavailable. */
   protected certFacts(_data: unknown): CertFacts { return {}; }
@@ -64,29 +88,7 @@ export class ScreenService {
   async scoreSampledCase(caseId: string, model: ScreenModel, runBy: string): Promise<PredictionRow> {
     const c = await one<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
-    const base = { caseId: c.id as string, sampleMonth: String(c.sample_month) };
-    let screen: CaseScreen | { status: 'unavailable'; reason: UnavailableReason; needs: string[] }; let features: Record<string, number | null> = {};
-    try {
-      if (c.case_type === 'Negative') screen = { status: 'unavailable', reason: 'case_type_not_modelled', needs: [] };
-      else {
-        const parsed = DataSchema.safeParse(JSON.parse(c.data));
-        if (!parsed.success) screen = { status: 'unavailable', reason: 'case_data_unreadable', needs: [] };
-        else {
-          const ew = parsed.data.ew as unknown as Inputs;
-          let result: CalcResult | undefined;
-          try { result = calc(ew, this.qc.context(base.sampleMonth)); } catch { /* a figure the computation refuses is recorded as unavailable below */ }
-          if (!result) screen = { status: 'unavailable', reason: 'calculation_failed', needs: [] };
-          else { const f = screenFeatures({ ew, result, cert: this.certFacts(parsed.data) }); features = featureValues(f); screen = screenCase(model.list, f, { roles: model.roles }); }
-        }
-      }
-    } catch { screen = { status: 'unavailable', reason: 'case_data_unreadable', needs: [] }; }
-
-    const row: PredictionRow = {
-      id: randomUUID(), caseId: base.caseId, runKind: 'sampled_case', sampleMonth: base.sampleMonth, modelId: model.id, modelVersion: model.version, listFile: model.listFile, listSha256: model.list.fileSha256, budget: model.budget,
-      result: screen.status === 'flagged' ? 'flagged' : screen.status === 'not_flagged' ? 'not_flagged' : 'unavailable',
-      unavailableReason: screen.status === 'unavailable' ? screen.reason : null,
-      firedRanks: screen.status === 'flagged' ? screen.firedRanks : [], needs: screen.status === 'unavailable' ? screen.needs : [], features, provenance: 'unvalidated_prior', runBy, createdAt: new Date().toISOString(),
-    };
+    const row = this.evaluate(c, model, indexRules(model.list, model.roles), 'sampled_case', runBy);
     const ruleText = row.firedRanks.map((r) => model.list.rules.find((x) => x.rank === r)?.text).filter(Boolean);
     const gate = this.cfg.humanGates.find((g) => g.id === 'HG-2');
     const done = await this.db.transaction(async (tx) => {
@@ -104,6 +106,132 @@ export class ScreenService {
     });
     done();
     return row;
+  }
+
+  /** Scores one case row against an indexed list and returns the prediction (not yet stored). Never throws for bad case data: that is recorded as unavailable. */
+  private evaluate(c: any, model: ScreenModel, idx: RuleIndex, kind: PredictionRow['runKind'], runBy: string): PredictionRow {
+    const base = { caseId: c.id as string, sampleMonth: String(c.sample_month) };
+    let screen: CaseScreen | { status: 'unavailable'; reason: UnavailableReason; needs: string[] }; let features: Record<string, number | null> = {};
+    try {
+      if (c.case_type === 'Negative') screen = { status: 'unavailable', reason: 'case_type_not_modelled', needs: [] };
+      else {
+        const parsed = DataSchema.safeParse(JSON.parse(c.data));
+        if (!parsed.success) screen = { status: 'unavailable', reason: 'case_data_unreadable', needs: [] };
+        else {
+          const ew = parsed.data.ew as unknown as Inputs;
+          let result: CalcResult | undefined;
+          try { result = calc(ew, this.qc.context(base.sampleMonth)); } catch { /* a figure the computation refuses is recorded as unavailable below */ }
+          if (!result) screen = { status: 'unavailable', reason: 'calculation_failed', needs: [] };
+          else { const f = screenFeatures({ ew, result, cert: this.certFacts(parsed.data) }); features = featureValues(f); screen = screenIndexed(idx, f); }
+        }
+      }
+    } catch { screen = { status: 'unavailable', reason: 'case_data_unreadable', needs: [] }; }
+
+    const row: PredictionRow = {
+      id: randomUUID(), caseId: base.caseId, runKind: kind, sampleMonth: base.sampleMonth, modelId: model.id, modelVersion: model.version, listFile: model.listFile, listSha256: model.list.fileSha256, budget: model.budget,
+      result: screen.status === 'flagged' ? 'flagged' : screen.status === 'not_flagged' ? 'not_flagged' : 'unavailable',
+      unavailableReason: screen.status === 'unavailable' ? screen.reason : null,
+      firedRanks: screen.status === 'flagged' ? screen.firedRanks : [], needs: screen.status === 'unavailable' ? screen.needs : [], features, provenance: 'unvalidated_prior', runBy, createdAt: new Date().toISOString(),
+    };
+    return row;
+  }
+
+  // ---------- whole monthly file ----------
+
+  /**
+   * Scores every case in a month's file, then builds the supervisor's work list: every flagged case, plus an equal number of cases the
+   * screen did not flag, drawn at random (the comparison group), all in a seeded random order. Nothing on the list shows which is which
+   * until the supervisor records a decision. The draw uses only the screen's own results and a recorded seed; it never reads or changes
+   * which cases are sampled for QC. `runBy` is a user id or a job name; the caller authorises the run.
+   */
+  async scoreFile(sampleMonth: string, model: ScreenModel, runBy: string): Promise<RunSummary> {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth)) throw new DomainError('bad_month', 'Month must look like 2026-09', 400);
+    const cases = await q<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE tenant_id=$1 AND sample_month=$2 ORDER BY id', [this.cfg.tenantId, sampleMonth]);
+    if (!cases.length) throw new DomainError('no_cases', 'There are no cases for that month', 404);
+    const idx = indexRules(model.list, model.roles); // built once; every case is checked against only its own household band
+    const rows = cases.map((c) => this.evaluate(c, model, idx, 'file_run', runBy));
+    const seed = randomBytes(8).toString('hex');
+    const flagged = rows.filter((r) => r.result === 'flagged'), notFlagged = rows.filter((r) => r.result === 'not_flagged');
+    const comparison = seededShuffle(notFlagged, `${seed}:draw`).slice(0, flagged.length);
+    const list = seededShuffle([...flagged.map((r) => ({ r, arm: 'flagged' as const })), ...comparison.map((r) => ({ r, arm: 'comparison' as const }))], `${seed}:order`);
+    const run: RunSummary = { id: randomUUID(), sampleMonth, modelId: model.id, modelVersion: model.version, listFile: model.listFile, listSha256: model.list.fileSha256, budget: model.budget, comparisonSeed: seed,
+      nCases: rows.length, nFlagged: flagged.length, nNotFlagged: notFlagged.length, nUnavailable: rows.length - flagged.length - notFlagged.length, nComparison: comparison.length, runBy, createdAt: new Date().toISOString() };
+    const done = await this.db.transaction(async (tx) => {
+      for (let i = 0; i < rows.length; i += 100) {
+        const chunk = rows.slice(i, i + 100); const args: unknown[] = [];
+        const values = chunk.map((row, k) => { const o = k * 18; args.push(row.id, this.cfg.tenantId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy); return `(${Array.from({ length: 18 }, (_, j) => `$${o + j + 1}`).join(',')})`; });
+        await tx.query(`INSERT INTO screen_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ${values.join(',')}`, args);
+      }
+      await tx.query('INSERT INTO screen_runs (id, tenant_id, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, comparison_seed, n_cases, n_flagged, n_not_flagged, n_unavailable, n_comparison, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
+        [run.id, this.cfg.tenantId, sampleMonth, run.modelId, run.modelVersion, run.listFile, run.listSha256, run.budget, model.roles.join(','), seed, run.nCases, run.nFlagged, run.nNotFlagged, run.nUnavailable, run.nComparison, runBy]);
+      for (let i = 0; i < list.length; i++) await tx.query('INSERT INTO screen_worklist (run_id, prediction_id, tenant_id, case_id, position, arm) VALUES ($1,$2,$3,$4,$5,$6)', [run.id, list[i].r.id, this.cfg.tenantId, list[i].r.caseId, i + 1, list[i].arm]);
+      return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'screen.file_run', resourceType: 'screen_run', resourceId: run.id, outcome: 'success',
+        detail: { month: sampleMonth, model: run.modelId, version: run.modelVersion, list: run.listFile, sha256: run.listSha256, cases: run.nCases, flagged: run.nFlagged, unavailable: run.nUnavailable, comparison: run.nComparison } });
+    });
+    done();
+    return run;
+  }
+
+  private async deny(p: Principal, action: string, why: string): Promise<never> {
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'screen_run', outcome: 'deny', detail: { reason: why } });
+    throw new DomainError('forbidden', why, 403);
+  }
+
+  /**
+   * The supervisor's list, in its random order. For the person working the list each item is only a case number and whether a decision has
+   * been recorded; why the case is on the list (flagged or comparison) and the rules that fired show only after they record a decision, or to
+   * someone with state-level analytics access, so the comparison is not tipped off.
+   */
+  async workList(p: Principal, runId: string): Promise<WorkItem[]> {
+    if (p.kind !== 'human' || !(this.policy.has(p, 'case:read:unit') || this.policy.has(p, 'case:read:state'))) return this.deny(p, 'screen.worklist', 'no permission to read the screen work list');
+    const unblinded = this.policy.has(p, 'analytics:read:state');
+    const rows = await q<any>(this.db, `
+      SELECT w.position, w.prediction_id, w.case_id, w.arm, c.case_number, pr.fired_ranks,
+        (SELECT d.disposition FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition,
+        (SELECT d.decided_at FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS decided_at
+      FROM screen_worklist w JOIN cases c ON c.id=w.case_id JOIN screen_predictions pr ON pr.id=w.prediction_id
+      WHERE w.run_id=$1 AND w.tenant_id=$2 ORDER BY w.position`, [runId, this.cfg.tenantId]);
+    return rows.map((r) => {
+      const item: WorkItem = { position: r.position, predictionId: r.prediction_id, caseId: r.case_id, caseNumber: r.case_number, disposition: r.disposition ?? null, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null };
+      if (unblinded || r.disposition) { item.arm = r.arm; item.firedRanks = JSON.parse(r.fired_ranks); }
+      return item;
+    });
+  }
+
+  /**
+   * Records what the supervisor did with one case on the list. Decisions are never edited: a later one is a new row and the newest counts.
+   * A case that was not reviewed needs a reason of at least 10 characters. No household-facing action follows from a decision here.
+   */
+  async recordDisposition(p: Principal, runId: string, predictionId: string, disposition: Disposition, reason?: string): Promise<WorkItem> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'case:assign')) return this.deny(p, 'screen.disposition', 'no permission to record a decision on the screen work list');
+    if (!DISPOSITIONS.includes(disposition)) throw new DomainError('bad_disposition', 'Choose reviewed with no issue, reviewed and corrected, or not reviewed', 400);
+    const text = (reason ?? '').trim();
+    if (disposition === 'not_reviewed' && text.length < 10) throw new DomainError('reason_required', 'Say why the case was not reviewed (at least 10 characters)', 400);
+    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM screen_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
+    if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
+    const done = await this.db.transaction(async (tx) => {
+      await tx.query('INSERT INTO screen_dispositions (id, tenant_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [randomUUID(), this.cfg.tenantId, runId, predictionId, disposition, text || null, p.id]);
+      return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.disposition', resourceType: 'screen_run', resourceId: runId, outcome: 'success', detail: { predictionId, disposition } });
+    });
+    done();
+    const list = await this.workList({ ...p, roles: p.roles }, runId);
+    return list.find((x) => x.predictionId === predictionId)!;
+  }
+
+  /**
+   * How the run went, for reporting: counts, how much of the list has a decision, and among decided cases the share each group had corrected.
+   * That comparison is what shows whether flagging picks out more problems than chance. It carries no names or figures.
+   */
+  async runReport(p: Principal, runId: string): Promise<RunReport> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'analytics:read:state')) return this.deny(p, 'screen.report', 'no permission to read screen reports');
+    const run = await one<any>(this.db, 'SELECT * FROM screen_runs WHERE id=$1 AND tenant_id=$2', [runId, this.cfg.tenantId]);
+    if (!run) throw new DomainError('not_found', 'Run not found', 404);
+    const rows = await q<any>(this.db, `
+      SELECT w.arm, (SELECT d.disposition FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
+      FROM screen_worklist w WHERE w.run_id=$1`, [runId]);
+    const arm = (a: 'flagged' | 'comparison') => { const g = rows.filter((r) => r.arm === a); const reviewed = g.filter((r) => r.disposition === 'reviewed_no_issue' || r.disposition === 'reviewed_corrected');
+      return { onList: g.length, decided: g.filter((r) => r.disposition).length, notReviewed: g.filter((r) => r.disposition === 'not_reviewed').length, reviewed: reviewed.length, corrected: reviewed.filter((r) => r.disposition === 'reviewed_corrected').length }; };
+    return { runId, sampleMonth: run.sample_month, nCases: run.n_cases, nFlagged: run.n_flagged, nNotFlagged: run.n_not_flagged, nUnavailable: run.n_unavailable, nComparison: run.n_comparison, provenance: 'unvalidated_prior', flagged: arm('flagged'), comparison: arm('comparison') };
   }
 
   /** Every recorded look at a case, newest first. The caller checks that the person may read the case. */

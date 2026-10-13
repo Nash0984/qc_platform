@@ -10,7 +10,7 @@
  * Access: none - pure computation and a read of vendored files; the caller decides who may screen a case.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { FEATURE_NAMES, type FeatureName, type FeatureSet } from './screenFeatures.js';
 
@@ -136,13 +136,28 @@ export function loadRuleList(path: string, expectedSha256: string, opts: { requi
   return parseRuleListText(text, sha, opts.requireEveryBand ?? true);
 }
 
-/** Loads a list by file name from a directory whose MANIFEST.json records the trusted digests. */
+const loaded = new Map<string, { sig: string; manifestSig: string; list: RuleList }>();
+const fileSig = (path: string) => {
+  try { const st = statSync(path); return `${st.ino}:${st.size}:${st.mtimeMs}`; } catch { throw new RuleListError(`${q(basename(path))} cannot be read`); }
+};
+
+/**
+ * Loads a list by file name from a directory whose MANIFEST.json records the trusted digests.
+ * A list already read and checked is reused only while the file and the manifest are byte-for-byte the same files
+ * (same inode, size and modification time); any change reads and checks the digest again.
+ */
 export function loadDeliveredList(dir: string, file: string): RuleList {
-  const manifest = JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')) as { sha256?: Record<string, string> };
+  if (basename(file) !== file) throw new RuleListError('list file name must not contain a path');
+  const manifestPath = join(dir, 'MANIFEST.json'), listPath = join(dir, 'lists', file);
+  const key = `${manifestPath}|${file}`; const sig = fileSig(listPath), manifestSig = fileSig(manifestPath);
+  const hit = loaded.get(key);
+  if (hit && hit.sig === sig && hit.manifestSig === manifestSig) return hit.list;
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { sha256?: Record<string, string> };
   const sha = manifest.sha256 && Object.hasOwn(manifest.sha256, file) ? manifest.sha256[file] : undefined;
   if (!sha) throw new RuleListError(`${q(file)} is not in the manifest`);
-  if (basename(file) !== file) throw new RuleListError('list file name must not contain a path');
-  return loadRuleList(join(dir, 'lists', file), sha);
+  const list = loadRuleList(listPath, sha);
+  loaded.set(key, { sig, manifestSig, list });
+  return list;
 }
 
 export const strataOf = (hh: number): Stratum => {
@@ -168,27 +183,37 @@ export const ruleResult = (r: ScreenRule, f: FeatureSet): Tri => {
   return unknown ? 'unknown' : true;
 };
 
+/** A list's active rules grouped by household band, built once so a whole monthly file does not rescan every rule for every case. */
+export interface RuleIndex { byStratum: Map<Stratum, ScreenRule[]> }
+export function indexRules(list: RuleList, roles: ('core' | 'buffer')[] = ['core']): RuleIndex {
+  if (!roles.length) throw new RuleListError('no rule roles are active');
+  const byStratum = new Map<Stratum, ScreenRule[]>(STRATA.map((s) => [s, []]));
+  for (const r of list.rules) if (roles.includes(r.role)) byStratum.get(r.stratum)!.push(r);
+  return { byStratum };
+}
+
 /**
  * Flagged when any active rule for the household's size band fires (a rule that fired is certain, whatever else is missing).
  * Not flagged only when at least one active rule exists for the band, every one could be checked, and none fired.
  * Otherwise unavailable, naming the inputs: a missing fact, or a list with nothing for this band, never reads as "not flagged".
  */
-export function screenCase(list: RuleList, f: FeatureSet, opts: { roles?: ('core' | 'buffer')[] } = {}): CaseScreen {
+export function screenIndexed(idx: RuleIndex, f: FeatureSet): CaseScreen {
   const hh = f.HH_size_n;
   if (!hh.ok) return { status: 'unavailable', reason: 'household_size_unavailable', needs: hh.needs };
-  const roles = opts.roles ?? ['core'];
-  if (!roles.length) throw new RuleListError('no rule roles are active');
-  const st = strataOf(hh.value);
-  const fired: number[] = []; const needs = new Set<string>(); let considered = 0; let anyUnknown = false;
-  for (const r of list.rules) {
-    if (r.stratum !== st || !roles.includes(r.role)) continue;
-    considered++;
+  const rules = idx.byStratum.get(strataOf(hh.value))!;
+  const fired: number[] = []; const needs = new Set<string>(); let anyUnknown = false;
+  for (const r of rules) {
     const t = ruleResult(r, f);
     if (t === true) fired.push(r.rank);
     else if (t === 'unknown') { anyUnknown = true; for (const c of r.conditions) { const x = f[c.feature]; if (!x.ok) x.needs.forEach((n) => needs.add(n)); } }
   }
   if (fired.length) return { status: 'flagged', firedRanks: fired, topRank: fired[0] };
-  if (!considered) return { status: 'unavailable', reason: 'no_rules_for_band', needs: [] };
+  if (!rules.length) return { status: 'unavailable', reason: 'no_rules_for_band', needs: [] };
   if (anyUnknown) return { status: 'unavailable', reason: 'rule_inputs_unavailable', needs: [...needs].sort() };
   return { status: 'not_flagged' };
+}
+
+/** Screens one case: the same result as `screenIndexed`, for callers that have only one case. */
+export function screenCase(list: RuleList, f: FeatureSet, opts: { roles?: ('core' | 'buffer')[] } = {}): CaseScreen {
+  return screenIndexed(indexRules(list, opts.roles ?? ['core']), f);
 }
