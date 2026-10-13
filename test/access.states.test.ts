@@ -37,6 +37,7 @@ for (const state of STATES) describe(`State ${state}`, () => {
     }
     for (const role of NO_CASES) assert.deepEqual(cfg.roles[role].permissions.filter((p) => p.startsWith('case:')), [], role);
   });
+  test('read access to transmitted cases is off until the State turns it on', () => { for (const [r, v] of Object.entries(cfg.roles)) assert.equal(v.permissions.includes('case:read:transmitted'), false, r); });
   test('federal reviewers read every case and the statewide numbers', () => { const p = pol.permissionsOf(who(['fns_reviewer'])); assert.ok(p.has('case:read:all') && p.has('analytics:read:state')); });
   test('committee-type roles see transmitted results only', () => { for (const r of ['policy_staff', 'county_staff']) assert.equal(pol.postTransmissionOnly(who([r])), true, r); });
   test('the administrator, auditor and security manager cannot be combined with each other or with casework roles', () => {

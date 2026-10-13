@@ -86,7 +86,7 @@ export class CaseService {
     await this.audit.append({ actorId: p?.id, actorRoles: p?.roles, action, resourceType: 'case', resourceId: rid, outcome: 'deny', detail: { reason, rule } });
     throw new DomainError('forbidden', reason, 403);
   }
-  private ref(row: any): CaseRef { return { id: row.id, reviewer_id: row.reviewer_id, office: row.office, stage: row.stage, cleared_by: row.cleared_by, reviewer_supervisor_id: row.reviewer_supervisor_id }; }
+  private ref(row: any): CaseRef { return { id: row.id, reviewer_id: row.reviewer_id, office: row.office, stage: row.stage, cleared_by: row.cleared_by, reviewer_supervisor_id: row.reviewer_supervisor_id, transmitted_at: row.transmitted_at }; }
   private async row(id: string) { const r = await one<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.tenant_id=$2`, [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Case not found', 404); return r; }
   private shape(r: any) {
     const data: CaseData = JSON.parse(r.data);

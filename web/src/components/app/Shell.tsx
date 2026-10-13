@@ -14,54 +14,54 @@ import { S, has, hasAny, api, isOpen, isLate, marks } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Menu, LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, Gauge, Gavel, Clock, Home, Bell, GraduationCap, Library } from "lucide-react";
+import { Menu, LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, Gauge, Gavel, Clock, Home, Bell, GraduationCap, Library, KeyRound, ShieldAlert, AlarmClock, Columns3, Upload, Phone, Percent, CircleHelp, User, Activity } from "lucide-react";
 
 type Item = { to: string; label: string; icon: ReactNode; show: boolean; badge?: number };
-export const canCases = () => hasAny("case:read:assigned", "case:read:unit", "case:read:all");
+export const canCases = () => hasAny("case:read:assigned", "case:read:unit", "case:read:all", "case:read:transmitted");
 
 export function navGroups(counts: Record<string, number>): { group: string; items: Item[] }[] {
   const i = (c: ReactNode) => c;
   return [
-    { group: "Do my cases", items: [
+    { group: "My work", items: [
       { to: "/", label: "Home", icon: i(<Home size={16} />), show: true },
       { to: "/cases", label: "Cases", icon: i(<LayoutGrid size={16} />), show: canCases(), badge: counts.open },
       { to: "/review", label: "Second-party review", icon: i(<ClipboardCheck size={16} />), show: has("case:clear"), badge: counts.review },
-      { to: "/board", label: "Live board", icon: i(<LayoutGrid size={16} />), show: canCases() },
-      { to: "/alerts", label: "Alerts", icon: i(<Bell size={16} />), show: hasAny("alert:own", "alert:admin") },
+      { to: "/board", label: "Live board", icon: i(<Columns3 size={16} />), show: canCases() },
+      { to: "/alerts", label: "Alerts", icon: i(<AlarmClock size={16} />), show: hasAny("alert:own", "alert:admin") },
       { to: "/notifications", label: "Notifications", icon: i(<Bell size={16} />), show: true, badge: counts.unread },
     ] },
     { group: "Send and respond", items: [
       { to: "/letters", label: "Letters", icon: i(<Send size={16} />), show: hasAny("letter:send", "letter:edit", "letter:approve") },
-      { to: "/calls", label: "Calls", icon: i(<Clock size={16} />), show: has("call:handle") && !!(S.pub as any)?.callCenterEnabled },
-      { to: "/transmit", label: "Transmittal", icon: i(<Send size={16} />), show: has("transmit:create") },
+      { to: "/calls", label: "Calls", icon: i(<Phone size={16} />), show: has("call:handle") && !!(S.pub as any)?.callCenterEnabled },
+      { to: "/transmittal", label: "Transmittal", icon: i(<Upload size={16} />), show: has("transmit:create") },
       { to: "/disputes", label: "Disputes and arbitration", icon: i(<Gavel size={16} />), show: hasAny("dispute:respond", "dispute:decide") },
     ] },
-    { group: "See how we are doing", items: [
+    { group: "Results and reports", items: [
       { to: "/qc", label: "QC dashboard", icon: i(<Gauge size={16} />), show: canCases() },
-      { to: "/timeliness", label: `Timeliness (${S.ref.dispositionDays}-day)`, icon: i(<Clock size={16} />), show: canCases(), badge: counts.late },
-      { to: "/rate", label: "Payment error rate", icon: i(<Gauge size={16} />), show: has("analytics:read:state") },
-      { to: "/insights", label: "Results", icon: i(<BarChart3 size={16} />), show: hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit") },
-      { to: "/unit", label: "Unit workload", icon: i(<Users size={16} />), show: has("coaching:read:unit") },
+      { to: "/timeliness", label: "Timeliness", icon: i(<Clock size={16} />), show: canCases(), badge: counts.late },
+      { to: "/payment-error-rate", label: "Payment error rate", icon: i(<Percent size={16} />), show: has("analytics:read:state") },
+      { to: "/results", label: "Results", icon: i(<BarChart3 size={16} />), show: hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit") },
+      { to: "/unit-workload", label: "Unit workload", icon: i(<Users size={16} />), show: has("coaching:read:unit") },
       { to: "/reports", label: "Reviewer reports", icon: i(<BarChart3 size={16} />), show: hasAny("coaching:read:unit", "coaching:read:state") },
     ] },
-    { group: "Fix what is wrong", items: [
-      { to: "/actions", label: "Corrective actions", icon: i(<ListChecks size={16} />), show: has("ca:read") },
+    { group: "Corrective action", items: [
+      { to: "/corrective-actions", label: "Corrective actions", icon: i(<ListChecks size={16} />), show: has("ca:read") },
       { to: "/training", label: "Training", icon: i(<GraduationCap size={16} />), show: true },
     ] },
-    { group: "Look something up", items: [
+    { group: "Reference", items: [
       { to: "/chat", label: "Policy chat", icon: i(<BookOpen size={16} />), show: true },
       { to: "/rules", label: "Rules and sources", icon: i(<Library size={16} />), show: true },
-      { to: "/how", label: "How it works", icon: i(<BookOpen size={16} />), show: true },
+      { to: "/how-it-works", label: "How it works", icon: i(<CircleHelp size={16} />), show: true },
     ] },
-    { group: "Set up and oversee", items: [
+    { group: "Administration", items: [
       { to: "/configuration", label: "State configuration", icon: i(<Settings size={16} />), show: true },
-      { to: "/users", label: "Accounts", icon: i(<UserCog size={16} />), show: has("user:admin") },
+      { to: "/accounts", label: "Accounts", icon: i(<UserCog size={16} />), show: has("user:admin") },
       { to: "/staff", label: "Staff", icon: i(<Users size={16} />), show: hasAny("case:assign", "user:admin", "audit:read") },
       { to: "/audit", label: "Audit log", icon: i(<ScrollText size={16} />), show: has("audit:read") },
-      { to: "/access", label: "Access settings", icon: i(<ScrollText size={16} />), show: has("access:read") },
-      { to: "/emergency", label: "Emergency access", icon: i(<ScrollText size={16} />), show: hasAny("breakglass:request", "breakglass:approve", "audit:read") },
-      { to: "/ops", label: "Operations", icon: i(<Gauge size={16} />), show: hasAny("ops:read", "ops:manage") },
-      { to: "/account", label: "My account", icon: i(<Settings size={16} />), show: true },
+      { to: "/access", label: "Access settings", icon: i(<KeyRound size={16} />), show: has("access:read") },
+      { to: "/emergency", label: "Emergency access", icon: i(<ShieldAlert size={16} />), show: hasAny("breakglass:request", "breakglass:approve", "audit:read") },
+      { to: "/ops", label: "Operations", icon: i(<Activity size={16} />), show: hasAny("ops:read", "ops:manage") },
+      { to: "/account", label: "My account", icon: i(<User size={16} />), show: true },
     ] },
   ];
 }

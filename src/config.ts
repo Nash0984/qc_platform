@@ -97,7 +97,7 @@ export function validateInvariants(c: TenantConfig): string[] {
       if (bad.length) errs.push(`service role ${id} holds non-intake permissions: ${bad.join(', ')}`);
     }
     if (r.readOnly) { const w = r.permissions.filter((p) => !p.split(':').includes('read')); if (w.length) errs.push(`read-only role ${id} holds non-read permissions: ${w.join(', ')}`); if (r.casework) errs.push(`read-only role ${id} cannot be a casework role`); }
-    if (r.postTransmissionOnly && r.permissions.some((p) => p.startsWith('case:'))) errs.push(`role ${id} is post-transmission-only but holds case permissions`);
+    if (r.postTransmissionOnly && r.permissions.some((p) => p.startsWith('case:') && p !== 'case:read:transmitted')) errs.push(`role ${id} is post-transmission-only but holds case permissions`);
   }
   for (const [a, b] of c.roleExclusions) if (!c.roles[a] || !c.roles[b]) errs.push(`roleExclusions references unknown role ${a}/${b}`);
   if (c.brand.federalOnly && c.brand.stateCode) errs.push('brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only');
