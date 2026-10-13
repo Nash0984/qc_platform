@@ -10,7 +10,7 @@
  * Access: Users page: user:admin. Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import { useState } from "react";
-import { S, api, passkeyRegister } from "@/lib/api";
+import { S, api, passkeyRegister, roleName } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Loading, ErrorBox, Chip, Banner } from "@/components/app/bits";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,26 +37,38 @@ export function Users() {
             <TextField id={chk.id("email")} error={chk.err("email")} label="Email" type="email" autoComplete="off" value={nu.email} onChange={set("email")} />
             <TextField id={chk.id("name")} error={chk.err("name")} label="Name" value={nu.name} onChange={set("name")} />
             <TextField optional label="Office" value={nu.office} onChange={set("office")} />
-            <PickField id={chk.id("role")} error={chk.err("role")} label="Role" value={nu.role} onChange={(v) => setNu({ ...nu, role: v })} options={roles.map((r) => ({ value: r, label: r }))} />
+            <PickField id={chk.id("role")} error={chk.err("role")} label="Role" value={nu.role} onChange={(v) => setNu({ ...nu, role: v })} options={roles.map((r) => ({ value: r, label: roleName(r) }))} />
             <TextField id={chk.id("pw")} error={chk.err("pw")} label="Temporary password" hint="The person changes it when they first sign in." type="password" autoComplete="new-password" value={nu.password} onChange={set("password")} />
           </div>
           {err && <div role="alert" className="usa-alert usa-alert--error"><div className="usa-alert__body"><p className="usa-alert__text">{err}</p></div></div>}
           <Actions><Button type="submit">Create account</Button></Actions>
         </Form>
       </Panel>
-      <Panel className="overflow-x-auto p-0">
-        <Table><TableHeader><TableRow>{["Name", "Email", "Roles", "Second factor", "Status", ""].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
+      <Panel className="hidden p-0 lg:block">
+        <Table aria-label="Accounts"><TableHeader><TableRow>{["Account", "Roles", "Second factor", "Status", ""].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{(u.data ?? []).map((x) => (
-            <TableRow key={x.id}><TableCell>{x.display_name}</TableCell><TableCell className="text-xs">{x.email}</TableCell>
-              <TableCell>{x.roles.map((r: string) => <Chip key={r} className="mr-1">{r}</Chip>)}</TableCell>
+            <TableRow key={x.id}><TableCell><div>{x.display_name}</div><div className="break-all text-xs text-gray-600">{x.email}</div></TableCell>
+              <TableCell>{x.roles.map((r: string) => <Chip key={r} className="mr-1">{roleName(r)}</Chip>)}</TableCell>
               <TableCell>{x.kind === "service" ? "API key" : <>{x.totp ? "Authenticator " : ""}{x.keys ? `${x.keys} key(s)` : ""}{!x.totp && !x.keys && <Chip tone="warn">not set up</Chip>}</>}</TableCell>
               <TableCell>{x.status}</TableCell>
               <TableCell className="space-x-2 text-right">{x.kind === "service"
                 ? <Button size="sm" variant="outline" onClick={async () => { try { setKey((await api("POST", `/api/admin/users/${x.id}/api-key`, {})).key); } catch (e) { toast.error((e as Error).message); } }}>New API key</Button>
                 : <><Button size="sm" variant="outline" onClick={() => { setRoleFor(x); setNewRole(x.roles[0]); }}>Change role</Button><Button size="sm" variant="outline" onClick={async () => { try { await api("POST", `/api/admin/users/${x.id}/disable`, {}); u.reload(); } catch (e) { toast.error((e as Error).message); } }}>Disable</Button></>}</TableCell></TableRow>))}</TableBody></Table>
       </Panel>
+      <ul className="m-0 grid list-none gap-3 p-0 lg:hidden" aria-label="Accounts">
+        {(u.data ?? []).map((x) => (
+          <li key={x.id} className="rounded border border-input bg-card p-4">
+            <div className="font-semibold">{x.display_name}</div>
+            <div className="break-all text-sm text-gray-600">{x.email}</div>
+            <div className="mt-2 flex flex-wrap gap-1">{x.roles.map((r: string) => <Chip key={r}>{roleName(r)}</Chip>)}</div>
+            <div className="mt-2 text-sm">Second factor: {x.kind === "service" ? "API key" : <>{x.totp ? "Authenticator " : ""}{x.keys ? `${x.keys} key(s)` : ""}{!x.totp && !x.keys && <Chip tone="warn">not set up</Chip>}</>} · {x.status}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{x.kind === "service"
+                ? <Button size="sm" variant="outline" onClick={async () => { try { setKey((await api("POST", `/api/admin/users/${x.id}/api-key`, {})).key); } catch (e) { toast.error((e as Error).message); } }}>New API key</Button>
+                : <><Button size="sm" variant="outline" onClick={() => { setRoleFor(x); setNewRole(x.roles[0]); }}>Change role</Button><Button size="sm" variant="outline" onClick={async () => { try { await api("POST", `/api/admin/users/${x.id}/disable`, {}); u.reload(); } catch (e) { toast.error((e as Error).message); } }}>Disable</Button></>}</div>
+          </li>))}
+      </ul>
       <Dialog open={!!roleFor} onOpenChange={(o) => !o && setRoleFor(null)}><DialogContent><DialogHeader><DialogTitle>Change role</DialogTitle><DialogDescription>The person is signed out everywhere and must sign in again.</DialogDescription></DialogHeader>
-        <PickField label="New role" value={newRole} onChange={setNewRole} options={roles.map((r) => ({ value: r, label: r }))} />
+        <PickField label="New role" value={newRole} onChange={setNewRole} options={roles.map((r) => ({ value: r, label: roleName(r) }))} />
         <Button onClick={async () => { try { await api("POST", `/api/admin/users/${roleFor.id}/roles`, { roles: [newRole] }); setRoleFor(null); u.reload(); } catch (e) { toast.error((e as Error).message); } }}>Save</Button></DialogContent></Dialog>
       <Dialog open={!!key} onOpenChange={(o) => !o && setKey("")}><DialogContent><DialogHeader><DialogTitle>API key</DialogTitle><DialogDescription>Shown once. Store it in the adapter's secret store.</DialogDescription></DialogHeader><pre className="mono break-all rounded bg-secondary p-3 text-xs whitespace-pre-wrap">{key}</pre><Button onClick={() => setKey("")}>Done</Button></DialogContent></Dialog>
     </>
@@ -71,7 +83,7 @@ export function Audit() {
       <PageHead title="Audit log" sub="Append-only. Each entry commits to the one before it with SHA-256; the database refuses edits and deletes." />
       <Banner tone={v.data.ok ? "ok" : "bad"}>{v.data.ok ? `Chain verified: ${v.data.checked} entries, no break.` : `Chain broken at entry ${v.data.brokenAtSeq}: ${v.data.reason}`}</Banner>
       <Panel className="overflow-x-auto p-0">
-        <Table><TableHeader><TableRow>{["#", "Time", "Action", "Outcome", "Resource", "Detail"].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
+        <Table aria-label="Audit log"><TableHeader><TableRow>{["#", "Time", "Action", "Outcome", "Resource", "Detail"].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{a.data.rows.map((r: any) => (
             <TableRow key={r.seq}><TableCell className="mono">{r.seq}</TableCell><TableCell className="mono text-xs">{String(r.ts).slice(0, 19).replace("T", " ")}</TableCell><TableCell>{r.action}</TableCell>
               <TableCell><Chip tone={r.outcome === "deny" || r.outcome === "failure" ? "bad" : "ok"}>{r.outcome}</Chip></TableCell><TableCell className="text-xs">{r.resource_type || ""}</TableCell>
@@ -109,7 +121,7 @@ export function Account() {
   return (
     <>
       <PageHead title="My account" />
-      <Panel className="mb-4"><div><b>{m.user.name}</b> · {m.user.email}</div><div className="text-xs text-muted-foreground">Roles: {m.user.roles.map((r: string) => S.pub.vocabulary[r] ?? r).join(", ")} · Session assurance level {m.aal}</div></Panel>
+      <Panel className="mb-4"><div><b>{m.user.name}</b> · {m.user.email}</div><div className="text-xs text-muted-foreground">Roles: {m.user.roles.map(roleName).join(", ")} · Session assurance level {m.aal}</div></Panel>
       <Panel title="Security keys and passkeys" hint="Add a security key or passkey as another way to sign in and confirm decisions." className="mb-4">
         <Button onClick={async () => { try { await passkeyRegister("Passkey"); setMsg({ ok: true, t: "Passkey added." }); } catch (e) { setMsg({ ok: false, t: (e as Error).message }); } }}>Add a passkey</Button>
         {msg && <p role="status" className={`mt-2 text-sm ${msg.ok ? "text-ok" : "text-bad"}`}>{msg.t}</p>}
