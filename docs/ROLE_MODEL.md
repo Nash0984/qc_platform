@@ -28,7 +28,7 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 | County staff | Local office / eligibility supervisor receiving findings | Cases from their own office, read only | **Only after transmission to FNS** | Their office, transmitted results only | Memo 16-02 (eligibility worker); X-1.4. **Open: state choice** |
 | System administrator | IT / account administrator | None | Never | None | AUTH_DESIGN separation of duties. **Settled** (design) |
 | Security auditor | Independent auditor | None (audit log only; no case contents) | Never | None | AUTH_DESIGN. **Design choice** |
-| Security manager | The state's designated Agency IS Security Manager (7 CFR 277.18(m)(2)(ii)(H)) | None | Never | None | 277.18(m). **Added 2026-10-13.** Concurs in access changes; cannot be combined with administrator, director, reviewer, supervisor or auditor |
+| Security manager | The state's designated Agency IS Security Manager (7 CFR 277.18(m)(2)(ii)(H)) | None | Never | None | 277.18(m). **Added 2026-10-13.** Concurs in access changes and, with the director, approves break-glass emergency access; cannot be combined with administrator, director, reviewer, supervisor or auditor |
 | Service adapter | Eligibility-system feed | Delivers case extracts; can never make or change a finding | Intake only | None | Sidecar design. **Settled** (design) |
 
 ## Questions this raises
@@ -36,7 +36,7 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 1. **The transmission boundary must be a real, testable stage.** Policy staff, corrective action and county staff open nothing before it. The code has stage marks; I have not yet confirmed which stage means "transmitted to FNS".
 2. **Aggregates before transmission.** Memo 16-02 treats committee discussion of findings before transmission as biased. These three roles have statewide or office analytics today. Those must show transmitted results only, or the roles break the memo. Not yet checked in code.
 3. **County staff** may be findings-only rather than case access. This is a state setting; the shared base file should hold the federal default.
-4. **Security auditor** can approve break-glass access. That is a design choice worth a second look: an independent auditor who also grants emergency access is a separation-of-duties question.
+4. **Break-glass approval** moved from the security auditor to the security manager on 2026-10-13, so the independent auditor no longer approves what it audits. Test: the auditor is refused.
 5. **FNS read-only** stays as a design choice and the policy file's duty text should say so rather than cite Memo 17-01.
 
 ## Changing who sees what (decided 2026-10-13, not yet built)

@@ -213,12 +213,11 @@
       "permissions": [
         "audit:read",
         "audit:verify",
-        "ops:read",
-        "breakglass:approve"
+        "ops:read"
       ],
       "duties": [
         {
-          "text": "Read and verify the audit chain. Read only",
+          "text": "Read and verify the audit chain, including every emergency access. Read only, and never part of approving what it audits",
           "source": "Design"
         }
       ]
@@ -242,12 +241,13 @@
       "casework": false,
       "permissions": [
         "audit:read",
+        "breakglass:approve",
         "ops:read",
         "policy:concur"
       ],
       "duties": [
         {
-          "text": "Hold accountability for the state's SNAP systems security program, and concur in any change to who may see case data",
+          "text": "Hold accountability for the state's SNAP systems security program, and concur in any change to who may see case data; approve emergency (break-glass) access with the director",
           "source": "7 CFR 277.18(m)(2)(ii)(H): the security plan designates an Agency IS Security Manager; changes that touch access are significant system changes needing a risk analysis, 277.18(m)(2)(iii)"
         }
       ]

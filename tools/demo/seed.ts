@@ -29,6 +29,7 @@ export const DEMO_USERS = [
   { email: 'county@demo.example', name: 'Luis Ortega', roles: ['county_staff'], office: 'Riverside County' },
   { email: 'fns@demo.example', name: 'Federal Reviewer', roles: ['fns_reviewer'], office: 'FNS Regional Office' },
   { email: 'admin@demo.example', name: 'Sam Okafor', roles: ['system_admin'], office: 'IT' },
+  { email: 'securitymgr@demo.example', name: 'Dana Whitfield', roles: ['security_manager'], office: 'Security' },
   { email: 'auditor@demo.example', name: 'Ines Duarte', roles: ['security_auditor'], office: 'Security' },
 ];
 
