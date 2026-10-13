@@ -1,3 +1,4 @@
+import { syncWorkflowMarks } from './domain/stages.js';
 import { openDb, type Db } from './db/client.js';
 import { loadTenantConfig, type TenantConfig } from './config.js';
 import { Audit } from './audit/chain.js';
@@ -62,6 +63,7 @@ if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
   const cfg = loadTenantConfig();
   const db = await openDb(dir);
   await seedRules(db);
+  await syncWorkflowMarks(db, cfg);
   const audit = new Audit(db, cfg.tenantId);
   const auth = new AuthService(db, cfg, audit, loadDataKey());
   const svc = new CaseService(db, cfg, audit, await QcRules.fromDb(db, cfg.brand.stateCode));
