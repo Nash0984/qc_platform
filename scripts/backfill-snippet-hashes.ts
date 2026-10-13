@@ -7,13 +7,14 @@
  * @see docs/CHANGELOG.md (hash backfill entry)
  * @remarks
  * Data handled: none; it reads and rewrites rule files holding public legal source quotes, with no personal data.
- * Access: run by a developer from the command line; needs only read and write access to config/rules, with no credentials.
+ * Access: run by a developer from the command line; it only reports unless given --write; needs only read and write access to config/rules, with no credentials.
  */
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { hashSnippet } from '../src/rules/integrity.js';
 
 const dir = join(import.meta.dirname, '..', 'config', 'rules');
+const write = process.argv.includes('--write'); // without it, only report what would change
 let added = 0;
 for (const f of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
   const path = join(dir, f);
@@ -23,6 +24,6 @@ for (const f of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
     const s = r.source;
     if (s && s.tier <= 1 && s.snippet && !s.snippetHash) { s.snippetHash = hashSnippet(s.snippet); added++; touched = true; }
   }
-  if (touched) writeFileSync(path, JSON.stringify(doc, null, 2) + '\n');
+  if (touched && write) writeFileSync(path, JSON.stringify(doc, null, 2) + '\n');
 }
-console.log(`added ${added} hashes`);
+console.log(write ? `added ${added} hashes` : `${added} hashes would be added; run again with --write to save them`);

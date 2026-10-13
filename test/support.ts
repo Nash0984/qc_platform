@@ -76,7 +76,7 @@ import type { PGlite } from '@electric-sql/pglite';
 type TestDb = PGlite & DbApi;
 import { loadTenantConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
-import { DEMO_PASSWORD, seedDemo } from '../src/seed.js';
+import { DEMO_PASSWORD, seedDemo } from '../tools/demo/seed.js';
 import { currentCode } from '../src/auth/totp.js';
 
 export type Jar = { cookie?: string; csrf?: string };

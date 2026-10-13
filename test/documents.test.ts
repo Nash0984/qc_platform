@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';
-import { seedDemo } from '../src/seed.js';
+import { seedDemo } from '../tools/demo/seed.js';
 import { DocumentService } from '../src/domain/documents/service.js';
 import type { Principal } from '../src/policy/permissions.js';
 

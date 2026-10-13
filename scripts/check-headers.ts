@@ -88,7 +88,7 @@ function fix(file: string): void {
     const lines = ['@file TODO: one or two plain-language sentences on what this file is for.', `@module ${expectedModule(file)}`, '@remarks', 'Data handled: TODO: personal data touched and how it is protected, or "none".', 'Access: TODO: the permission or role required, or "none - pure computation".'];
     const block = c === '//' ? `/**\n${lines.map((l) => ` * ${l}`).join('\n')}\n */\n` : `${lines.map((l) => `${c} ${l}`).join('\n')}\n`;
     text = a + block + b;
-  } else text = text.replace(/@module\b[ \t]*\S*/, `@module ${expectedModule(file)}`);
+  } else text = text.replace(/^([ \t]*(?:\/\/|#|\*)[ \t]*)@module\b[ \t]*\S*/m, `$1@module ${expectedModule(file)}`); // only the tag line, never the word inside prose
   writeFileSync(file, sb + text);
 }
 

@@ -19,7 +19,7 @@ import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
 import { CaseService } from '../src/domain/cases.js';
 import { DisputeService } from '../src/domain/disputes.js';
-import { seedDemo } from '../src/seed.js';
+import { seedDemo } from '../tools/demo/seed.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {

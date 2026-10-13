@@ -2,22 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates demo users and synthetic cases for test and training deployments; refuses to run in production.
- * @module seed
+ * @file Demo users and synthetic cases for tests and for training copies: the fixtures the tests use, and the opt-in command that fills an empty training database. The product itself never creates demo data.
+ * @module tools/demo/seed
  * @remarks
  * Data handled: synthetic test data only: fictional names, a shared demo password and generated case values.
  * Access: none - start-up script; blocked when the environment is production.
  */
-import { syncWorkflowMarks } from './domain/stages.js';
-import { openDb, type Db } from './db/client.js';
-import { loadTenantConfig, type TenantConfig } from './config.js';
-import { Audit } from './audit/chain.js';
-import { AuthService } from './auth/service.js';
-import { seedRules } from './rules/store.js';
-import { QcRules } from './domain/qcRules.js';
-import { CaseService, type CaseData } from './domain/cases.js';
-import { loadDataKey } from './auth/crypto.js';
-import type { Inputs } from './domain/calc.js';
+import { syncWorkflowMarks } from '../../src/domain/stages.js';
+import { openDb, type Db } from '../../src/db/client.js';
+import { loadTenantConfig, type TenantConfig } from '../../src/config.js';
+import { Audit } from '../../src/audit/chain.js';
+import { AuthService } from '../../src/auth/service.js';
+import { seedRules } from '../../src/rules/store.js';
+import { QcRules } from '../../src/domain/qcRules.js';
+import { CaseService, type CaseData } from '../../src/domain/cases.js';
+import { loadDataKey } from '../../src/auth/crypto.js';
+import type { Inputs } from '../../src/domain/calc.js';
 
 export const DEMO_PASSWORD = 'Demo-Passphrase-2026!';
 export const DEMO_USERS = [
@@ -69,9 +69,13 @@ export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc
 }
 
 if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
-  const dir = process.argv[2] ?? 'data/pgdata';
+  // Usage: seed.ts [folder]. The folder is the argument, else QCP_DB_DIR, else data/pgdata. It only seeds an empty database, so running it twice cannot damage one.
+  const dir = process.argv[2] ?? process.env.QCP_DB_DIR ?? 'data/pgdata';
   const cfg = loadTenantConfig();
+  if (cfg.environment === 'production') { console.error('Refusing to seed: the demo seed is only for test and training deployments.'); process.exit(1); }
   const db = await openDb(dir);
+  const existing = (await db.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM users')).rows[0].n;
+  if (existing > 0) { console.error(`Refusing to seed ${dir}: it already has ${existing} users. Seeding only fills an empty database; give a new folder to start fresh.`); await db.close(); process.exit(1); }
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
   const audit = new Audit(db, cfg.tenantId);

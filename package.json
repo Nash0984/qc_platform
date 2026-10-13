@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "QCP_ALLOW_DEV_KEY=1 tsx src/server.ts",
     "start": "tsx src/server.ts",
-    "seed": "QCP_ALLOW_DEV_KEY=1 tsx src/seed.ts",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "verify": "bash scripts/verify.sh",
@@ -16,7 +15,9 @@
     "headers:fix": "tsx scripts/check-headers.ts --fix",
     "hooks": "git config core.hooksPath .githooks",
     "test:fast": "bash scripts/test-tier.sh fast",
-    "test:slow": "bash scripts/test-tier.sh slow"
+    "test:slow": "bash scripts/test-tier.sh slow",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "demo:seed": "QCP_ALLOW_DEV_KEY=1 tsx tools/demo/seed.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

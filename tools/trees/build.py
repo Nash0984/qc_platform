@@ -6,11 +6,13 @@
 # @module tools/trees/build
 # @remarks
 # Data handled: aggregate case-review statistics from public SNAP QC data; the output provenance notes name the author and include his work email address and Drive file IDs; no case-level or client data.
-# Access: run by a developer from the repository root; reads the source PNGs from a local scratch folder and writes under config/screening; no credentials.
+# Access: run by a developer from the repository root; reads the source PNGs from the folder given on the command line and writes under config/screening only with --write; no credentials.
 import json,hashlib,sys,os
 sys.path.insert(0,os.path.dirname(__file__))
 from check import load,walk
-D='/tmp/claude-0/-home-claude/0230acaf-3745-514b-a3ef-d68e6f6fe28e/scratchpad/trees/'
+if len(sys.argv)<2: sys.exit('usage: build.py <folder holding AZ.png ME.png MD.png MO.png> [--write]')
+D=os.path.join(sys.argv[1],'')
+OUT='config/screening/georgetown-trees.json'
 meta={'AZ':('Arizona','1tFBmHOhVwoBjaB813vORKp47b0kH-Qqp'),'ME':('Maine','1FhYV3_dSzX3VYHJTBT828XsZs5reaSJ7'),
       'MD':('Maryland','11wR1pIa1uUlw0HNd7ZPWZEbXtkQhaw1J'),'MO':('Missouri','1ndzZevCF6C9w6-cwwBJuEOARcMbm6sFv')}
 def node(t):
@@ -32,4 +34,5 @@ out={'$comment':'Regression trees for prioritizing SNAP case reviews, built by E
   'featureDefinitions':'Not stated on the images (earned_by_hh_size, rawben_rel_max, etc.). Ask the author before computing features.',
   'jurisdictionsAvailable':['AZ','ME','MD','MO'],'jurisdictionsMissing':'49 of 53; the zip (Drive id 1ni8XCUXNHpY3xO2EVqj3FBBMuhQpTH0l) is over the connector download limit'},
  'trees':trees}
-json.dump(out,open('config/screening/georgetown-trees.json','w'),indent=1); print('written',[ (t['jurisdiction'],t['n']) for t in trees])
+if '--write' not in sys.argv: sys.exit('checked '+str(len(trees))+' trees; run again with --write to save '+OUT)
+json.dump(out,open(OUT,'w'),indent=1); print('written',[ (t['jurisdiction'],t['n']) for t in trees])

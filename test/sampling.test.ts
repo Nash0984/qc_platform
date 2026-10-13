@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { q } from '../src/db/client.js';
 import { bootWorld } from './support.js';
-import { seedDemo } from '../src/seed.js';
+import { seedDemo } from '../tools/demo/seed.js';
 import { SampleService } from '../src/domain/sampleService.js';
 import { OfficialRates } from '../src/domain/officialRates.js';
 import { checkBands, fiscalYearOf, monthsOfFiscalYear, requiredSample, weightedRate } from '../src/domain/sampling.js';

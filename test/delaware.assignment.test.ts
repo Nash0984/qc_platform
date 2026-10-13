@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';
-import { seedDemo, synthCase } from '../src/seed.js';
+import { seedDemo, synthCase } from '../tools/demo/seed.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
