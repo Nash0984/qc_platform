@@ -336,6 +336,12 @@
       "action": "param:decide",
       "rule": "actor-is-not-proposer",
       "text": "The person who proposes a parameter change cannot decide it"
+    },
+    {
+      "id": "SOD-5",
+      "action": "screen:configure",
+      "rule": "actor-is-not-proposer",
+      "text": "The person who proposes a change to the risk-screen settings cannot approve it"
     }
   ],
   "humanGates": [
@@ -417,6 +423,15 @@
       "name": "Access changes: concurrence",
       "decides": "concur in or refuse an approved change to what a role may do, as the State's designated security manager",
       "requiredRole": "security_manager",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-10",
+      "name": "Risk-screen settings",
+      "decides": "switch the risk screen on or off, or change its rule list or rule roles",
+      "requiredRole": "qc_director",
       "stepUp": true,
       "reasonRequired": true,
       "systemMayDecide": false

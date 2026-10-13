@@ -18,8 +18,9 @@ import { calc, type CalcResult, type Inputs } from './calc.js';
 import type { QcRules } from './qcRules.js';
 import { DomainError } from './errors.js';
 import { screenFeatures, FEATURE_NAMES, type CertFacts, type FeatureSet } from './screenFeatures.js';
-import { loadDeliveredList, indexRules, screenIndexed, type CaseScreen, type RuleIndex, type RuleList } from './screenRules.js';
+import { loadDeliveredList, indexRules, SCREEN_DIR, screenIndexed, type CaseScreen, type RuleIndex, type RuleList } from './screenRules.js';
 import { Policy, type Principal } from '../policy/permissions.js';
+import { ScreenSettingsService } from './screenSettings.js';
 
 /** What was run: the list file, its trusted digest, the review budget and which rule roles were active. */
 export interface ScreenModel {
@@ -27,7 +28,7 @@ export interface ScreenModel {
 }
 export const MODEL_ID = 'snap_qc_rule_list';
 const SOURCE_VERSION = 'giannella-v2.7.0';
-export const SCREEN_DIR = 'config/screening/giannella-snap-qc';
+export { SCREEN_DIR };
 
 /** Builds the model identity for a delivered list, from the manifest. The file name carries the budget (budget05 or budget10). */
 export function loadScreenModel(listFile: string, dir: string = SCREEN_DIR, roles: ('core' | 'buffer')[] = ['core']): ScreenModel {
@@ -144,7 +145,7 @@ export class ScreenService {
    * until the supervisor records a decision. The draw uses only the screen's own results and a recorded seed; it never reads or changes
    * which cases are sampled for QC. `runBy` is a user id or a job name; the caller authorises the run.
    */
-  async scoreFile(sampleMonth: string, model: ScreenModel, runBy: string): Promise<RunSummary> {
+  async scoreFile(sampleMonth: string, model: ScreenModel, runBy: string, settingsVersion: number | null = null): Promise<RunSummary> {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth)) throw new DomainError('bad_month', 'Month must look like 2026-09', 400);
     const cases = await q<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE tenant_id=$1 AND sample_month=$2 ORDER BY id', [this.cfg.tenantId, sampleMonth]);
     if (!cases.length) throw new DomainError('no_cases', 'There are no cases for that month', 404);
@@ -162,11 +163,11 @@ export class ScreenService {
         const values = chunk.map((row, k) => { const o = k * 18; args.push(row.id, this.cfg.tenantId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy); return `(${Array.from({ length: 18 }, (_, j) => `$${o + j + 1}`).join(',')})`; });
         await tx.query(`INSERT INTO screen_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ${values.join(',')}`, args);
       }
-      await tx.query('INSERT INTO screen_runs (id, tenant_id, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, comparison_seed, n_cases, n_flagged, n_not_flagged, n_unavailable, n_comparison, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
-        [run.id, this.cfg.tenantId, sampleMonth, run.modelId, run.modelVersion, run.listFile, run.listSha256, run.budget, model.roles.join(','), seed, run.nCases, run.nFlagged, run.nNotFlagged, run.nUnavailable, run.nComparison, runBy]);
+      await tx.query('INSERT INTO screen_runs (id, tenant_id, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, comparison_seed, n_cases, n_flagged, n_not_flagged, n_unavailable, n_comparison, run_by, settings_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
+        [run.id, this.cfg.tenantId, sampleMonth, run.modelId, run.modelVersion, run.listFile, run.listSha256, run.budget, model.roles.join(','), seed, run.nCases, run.nFlagged, run.nNotFlagged, run.nUnavailable, run.nComparison, runBy, settingsVersion]);
       for (let i = 0; i < list.length; i++) await tx.query('INSERT INTO screen_worklist (run_id, prediction_id, tenant_id, case_id, position, arm) VALUES ($1,$2,$3,$4,$5,$6)', [run.id, list[i].r.id, this.cfg.tenantId, list[i].r.caseId, i + 1, list[i].arm]);
       return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'screen.file_run', resourceType: 'screen_run', resourceId: run.id, outcome: 'success',
-        detail: { month: sampleMonth, model: run.modelId, version: run.modelVersion, list: run.listFile, sha256: run.listSha256, cases: run.nCases, flagged: run.nFlagged, unavailable: run.nUnavailable, comparison: run.nComparison } });
+        detail: { month: sampleMonth, model: run.modelId, version: run.modelVersion, list: run.listFile, sha256: run.listSha256, settings: settingsVersion, cases: run.nCases, flagged: run.nFlagged, unavailable: run.nUnavailable, comparison: run.nComparison } });
     });
     done();
     return run;
@@ -244,10 +245,25 @@ export class ScreenService {
     return (await this.workList(p, runId)).find((x) => x.predictionId === predictionId)!;
   }
 
-  /** Starts a file run for a person. Only screen:run may; the scoring job calls scoreFile directly under its own service account. */
-  async runAs(p: Principal, sampleMonth: string, model: ScreenModel): Promise<RunSummary> {
+  /**
+   * Runs the screen over a month under the approved settings (see ScreenSettingsService): refused when nothing is approved or the screen is off,
+   * and the settings version is recorded on the run. Only screen:run may start one by hand.
+   */
+  async runAs(p: Principal, sampleMonth: string): Promise<RunSummary> {
     if (p.kind !== 'human' || !this.policy.has(p, 'screen:run')) return this.deny(p, 'screen.file_run', 'no permission to start a screen run');
-    return this.scoreFile(sampleMonth, model, p.id);
+    return this.runUnderSettings(sampleMonth, p.id);
+  }
+
+  /** The scheduled scoring job's entry point: the same settings gate, under the job's own service account. */
+  async runJob(sampleMonth: string, jobId: string): Promise<RunSummary> {
+    if (!/^job:[a-z0-9_.-]+$/.test(jobId)) throw new DomainError('bad_job', 'A scheduled run must name its job (job:name)', 400);
+    return this.runUnderSettings(sampleMonth, jobId);
+  }
+
+  private async runUnderSettings(sampleMonth: string, runBy: string): Promise<RunSummary> {
+    const cur = await new ScreenSettingsService(this.db, this.cfg, this.audit).current();
+    if (!cur || !cur.enabled) throw new DomainError('screen_off', 'The risk screen is switched off. Settings must be approved and enabled before it can run', 409);
+    return this.scoreFile(sampleMonth, loadScreenModel(cur.listFile, SCREEN_DIR, cur.roles), runBy, cur.version);
   }
 
   /**

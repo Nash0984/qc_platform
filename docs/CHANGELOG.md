@@ -60,3 +60,7 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 - Error screens now have a level-one heading and readable text. Scrollable tables are keyboard focusable and labelled.
 - Board cards say "Here 3 days" instead of an abbreviation. Case page shows "Step n of N" on a phone. The board stacks into one column on a phone.
 - Not yet checked on screen: the phone changes, the token change and the converted forms. Accessibility scans are paused until the whole system is built. Checks run for this entry: typecheck, hooks lint and the web build.
+
+## 2026-10-13 risk screen slices 4 and 5 (service layer)
+- Whole-file scoring, blind supervisor work list with an equal-count random comparison group, append-only dispositions, supervisor delegation to own reviewers. New permissions screen:run, screen:work, screen:read, screen:configure.
+- Screen settings are governed: System admin proposes, State QC Director approves (new gate HG-10, step-up, SOD-5). Off until approved. No routes or screens yet (slice 8).
