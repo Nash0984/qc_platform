@@ -146,11 +146,11 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {C.toleranceCents == null ? "not yet published by FNS" : money(C.toleranceCents)} · see Rules and sources for its status</div></> : "—"}</Panel>
-            <Panel title="Case face"><div className="text-sm text-muted-foreground">Program {C.data.face.program} · household of {C.data.face.hh} · {C.data.face.participation}</div></Panel>
+            <Panel title="Case face"><dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm"><dt className="text-muted-foreground">Case type</dt><dd>{s.type}</dd><dt className="text-muted-foreground">Program</dt><dd>{C.data.face.program}</dd><dt className="text-muted-foreground">Household</dt><dd>{C.data.face.hh} {C.data.face.hh === 1 ? "person" : "people"} · {C.data.face.participation}</dd><dt className="text-muted-foreground">Address</dt><dd>{C.data.face.address ?? "Not on file"}</dd></dl></Panel>
           </div>
-          <CaseHistory id={id} />
-          <RegionalPanel id={id} released={s.stage >= marks().released} />
-          <Panel title="History"><ul className="space-y-1">{C.data.history.slice().reverse().map((h: any, i: number) => <li key={i} className="text-xs text-muted-foreground"><span className="mono">{h.at.slice(0, 16).replace("T", " ")}</span> · {h.text}</li>)}</ul></Panel>
+          <CaseHistory key={`${s.stage}:${s.version}`} id={id} />
+          {(has("regional:record") || has("case:read:all") || has("case:read:state")) && <RegionalPanel id={id} released={s.stage >= marks().released} />}
+          <Panel title="Work log"><ul className="space-y-1">{C.data.history.slice().reverse().map((h: any, i: number) => <li key={i} className="text-xs text-muted-foreground"><span className="mono">{h.at.slice(0, 16).replace("T", " ")}</span> · {h.text}</li>)}</ul></Panel>
         </TabsContent>
 
         <TabsContent value="field" className="space-y-4">
