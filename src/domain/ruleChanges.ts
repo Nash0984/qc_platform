@@ -7,7 +7,7 @@ import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
 import type { QcRules } from './qcRules.js';
-import { RuleSet, lintRule, overlaps, loadRuleRecords, ruleKey, hashSnippet, governingProblems, GOVERNING_ROLES, type RuleRecord } from '../rules/index.js';
+import { RuleSet, lintRule, overlaps, loadRuleRecords, ruleKey, hashSnippet, governingProblems, GOVERNING_ROLES, AUTHORITIES, type RuleRecord } from '../rules/index.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d, 'Not a real date');
 const text = (max: number) => z.string().trim().max(max);
@@ -39,6 +39,7 @@ export const ProposedRuleSchema = z.object({
   }),
   status: z.enum(['active', 'draft', 'retired']),
   notes: text(2000).optional(),
+  authority: z.enum(AUTHORITIES).optional(),
   /** Set by the server on approval. Accepted so a record copied from the rules screen can be sent back, then ignored. */
   changedBy: z.unknown().optional(), changedAt: z.unknown().optional(), reason: z.unknown().optional(),
 }).strict();
@@ -54,7 +55,7 @@ const FIELDS: [string, (r: RuleRecord) => unknown][] = [
   ['title', (r) => r.title], ['description', (r) => r.description], ['program', (r) => r.program], ['kind', (r) => r.kind], ['unit', (r) => r.unit],
   ['status', (r) => r.status], ['effective.to', (r) => r.effective.to], ['value', (r) => r.value], ['expr', (r) => r.expr], ['inputs', (r) => r.inputs],
   ['source.citation', (r) => r.source.citation], ['source.snippet', (r) => r.source.snippet], ['source.url', (r) => r.source.url], ['source.tier', (r) => r.source.tier],
-  ['source.governing', (r) => r.source.governing], ['source.verifiedBy', (r) => r.source.verifiedBy], ['source.verifiedAt', (r) => r.source.verifiedAt], ['notes', (r) => r.notes],
+  ['source.governing', (r) => r.source.governing], ['source.verifiedBy', (r) => r.source.verifiedBy], ['source.verifiedAt', (r) => r.source.verifiedAt], ['notes', (r) => r.notes], ['authority', (r) => r.authority],
 ];
 export function diffRules(from: RuleRecord, to: RuleRecord): FieldChange[] {
   return FIELDS.filter(([, get]) => canon(get(from)) !== canon(get(to))).map(([field, get]) => ({ field, from: get(from) ?? null, to: get(to) ?? null }));
