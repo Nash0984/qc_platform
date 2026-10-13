@@ -1,0 +1,128 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Signs in as each role over HTTP and checks who may see and change which cases, against what the specification and design documents say, not against what the code happens to do. Two supervisors with their own reviewers and an unassigned case make the unit boundaries real.
+ * @module access.matrix.test
+ * @see DE-1.3, DE-8.1, DQ-1, DQ-5, DO-4.2 (spec baseline); docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: synthetic demo cases and users only; the test also checks that a refused request does not echo the case number back.
+ * Access: none - this test exercises the access rules; it signs in as each demo role.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { apiEnv } from './support.js';
+import { DEMO_PASSWORD, synthCase } from '../src/seed.js';
+import { q } from '../src/db/client.js';
+
+type Jar = Awaited<ReturnType<Awaited<ReturnType<typeof apiEnv>>['signin']>>;
+
+async function world() {
+  const env = await apiEnv();
+  const { db, auth, svc, call, signin } = env;
+  const idOf = async (email: string) => (await q<{ id: string }>(db, 'SELECT id FROM users WHERE email=$1', [email]))[0].id;
+  const P = async (email: string) => auth.principalOf(await idOf(email), 2, new Date());
+  // A second supervisor with their own reviewer and case, so "their supervisor" is a real boundary.
+  const sup2 = await auth.createUser({ email: 'supervisor2@demo.example', name: 'Second Supervisor', password: DEMO_PASSWORD, roles: ['qc_supervisor'], office: 'State QC Unit' });
+  const rev3 = await auth.createUser({ email: 'reviewer3@demo.example', name: 'Third Reviewer', password: DEMO_PASSWORD, roles: ['qc_reviewer'], office: 'Lakeview County', supervisorId: sup2 });
+  const adapter = await auth.principalOf(await idOf('ies-extract@demo.example'));
+  const caseB = await svc.intake(adapter, { ...synthCase(60), reviewNo: '600001' } as any);
+  await svc.assign(await auth.principalOf(sup2, 2, new Date()), caseB, rev3);
+  const caseU = await svc.intake(adapter, { ...synthCase(61), reviewNo: '600002' } as any);
+  const rows = await q<{ id: string; case_number: string; email: string | null }>(db, 'SELECT c.id, c.case_number, u.email FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id');
+  const by = (email: string | null) => rows.filter((r) => r.email === email).map((r) => r.id);
+  const num = new Map(rows.map((r) => [r.id, r.case_number]));
+  const all = rows.map((r) => r.id);
+  const own = { r1: by('reviewer1@demo.example'), r2: by('reviewer2@demo.example'), r3: [caseB], pool: [caseU] };
+  assert.ok(own.r1.length && own.r2.length, 'the demo data gives both seeded reviewers a case');
+
+  /** Who may read which cases, taken from the documents. DE-1.3: only the assigned reviewer, their supervisor and permitted roles. DE-8.1: the federal reviewer reads, statewide management reads. Auth design: the system administrator cannot read cases. */
+  const sees: Record<string, string[]> = {
+    'reviewer1@demo.example': own.r1,
+    'reviewer2@demo.example': own.r2,
+    'reviewer3@demo.example': own.r3,
+    'supervisor@demo.example': [...own.r1, ...own.r2, ...own.pool], // their reviewers' cases and the unassigned pool they assign from
+    'supervisor2@demo.example': [...own.r3, ...own.pool],
+    'director@demo.example': all,
+    'fns@demo.example': all,
+    'admin@demo.example': [],
+  };
+  const jars = new Map<string, Jar>();
+  for (const email of Object.keys(sees).concat('auditor@demo.example')) jars.set(email, await signin(email));
+  return { ...env, P, sees, jars, all, own, num, call, rev3 };
+}
+
+test('DE-1.3 and DE-8.1: each role opens exactly the cases the specification gives it, and a refusal is logged and does not reveal the case', async () => {
+  const w = await world();
+  for (const [email, visible] of Object.entries(w.sees)) {
+    for (const id of w.all) {
+      const before = (await q<{ n: number }>(w.db, `SELECT count(*)::int n FROM audit_log WHERE outcome='deny'`))[0].n;
+      const r = await w.call(w.jars.get(email)!, 'GET', `/api/cases/${id}`);
+      const after = (await q<{ n: number }>(w.db, `SELECT count(*)::int n FROM audit_log WHERE outcome='deny'`))[0].n;
+      if (visible.includes(id)) assert.equal(r.status, 200, `${email} should open ${w.num.get(id)}`);
+      else {
+        assert.equal(r.status, 403, `${email} must not open ${w.num.get(id)}`);
+        assert.ok(!JSON.stringify(r.json).includes(w.num.get(id)!), 'the refusal must not echo the case number');
+        assert.ok(after > before, `${email}'s refused request for ${w.num.get(id)} must be in the audit log`);
+      }
+    }
+  }
+});
+test('DE-1.3: the case list holds exactly the cases each role may open', async () => {
+  const w = await world();
+  for (const [email, visible] of Object.entries(w.sees)) {
+    const r = await w.call(w.jars.get(email)!, 'GET', '/api/cases');
+    const ids = r.status === 200 ? (r.json as { id: string }[]).map((c) => c.id) : [];
+    assert.deepEqual([...ids].sort(), [...visible].sort(), `${email}'s list`);
+  }
+});
+test('every other way into a case is closed to a role that cannot open the case', async () => {
+  const w = await world();
+  const paths = ['events', 'record', 'documents', 'document-checklist', 'members', 'regional-outcomes', 'utility-check'];
+  for (const [email, visible] of Object.entries(w.sees)) {
+    for (const id of w.all.filter((x) => !visible.includes(x))) {
+      for (const p of paths) {
+        const r = await w.call(w.jars.get(email)!, 'GET', `/api/cases/${id}/${p}`);
+        assert.ok(r.status === 403 || r.status === 404, `${email} got ${r.status} from /cases/${w.num.get(id)}/${p}`);
+        assert.ok(!JSON.stringify(r.json).includes(w.num.get(id)!), `${email}: /${p} must not echo the case number`);
+      }
+    }
+  }
+});
+test('DE-1.3: only the assigned reviewer edits a case; the read-only federal reviewer, the auditor and the administrator change nothing', async () => {
+  const w = await world();
+  const id = w.own.r1[0], body = { version: 1, patch: {} };
+  for (const email of ['reviewer2@demo.example', 'reviewer3@demo.example', 'fns@demo.example', 'auditor@demo.example', 'admin@demo.example'])
+    assert.equal((await w.call(w.jars.get(email)!, 'PATCH', `/api/cases/${id}`, body)).status, 403, `${email} must not edit another reviewer's case`);
+});
+test('DE-8.1 and the auth design: the federal reviewer is read-only and the auditor cannot change anything', async () => {
+  const w = await world();
+  const id = w.own.r1[0], rev = (await q<{ id: string }>(w.db, `SELECT id FROM users WHERE email='reviewer2@demo.example'`))[0].id;
+  const writes: [string, string, unknown][] = [
+    ['POST', `/api/cases/${id}/assign`, { reviewerId: rev, reason: 'test reassignment' }],
+    ['POST', `/api/cases/${id}/move-stage`, { toStage: 3, reason: 'test move', version: 1 }],
+    ['POST', `/api/cases/${id}/advance`, { version: 1 }],
+    ['POST', `/api/cases/${id}/contacts`, { kind: 'phone', outcome: 'test' }],
+    ['POST', `/api/cases/${id}/members`, { members: [] }],
+  ];
+  for (const email of ['fns@demo.example', 'auditor@demo.example', 'admin@demo.example'])
+    for (const [m, u, b] of writes) {
+      const r = await w.call(w.jars.get(email)!, m, u, b);
+      assert.equal(r.status, 403, `${email} ${m} ${u} answered ${r.status}`);
+    }
+});
+test('DE-1.3: a supervisor cannot assign or reassign a case that belongs to another supervisor, or one they cannot see', async () => {
+  const w = await world();
+  const rev1 = (await q<{ id: string }>(w.db, `SELECT id FROM users WHERE email='reviewer1@demo.example'`))[0].id;
+  assert.equal((await w.call(w.jars.get('supervisor2@demo.example')!, 'POST', `/api/cases/${w.own.r1[0]}/assign`, { reviewerId: rev1, reason: 'not my unit' })).status, 403);
+  assert.equal((await w.call(w.jars.get('supervisor@demo.example')!, 'POST', `/api/cases/${w.own.r3[0]}/assign`, { reviewerId: rev1, reason: 'not my unit' })).status, 403);
+  assert.equal((await w.call(w.jars.get('reviewer1@demo.example')!, 'POST', `/api/cases/${w.own.r1[0]}/assign`, { reviewerId: rev1, reason: 'reviewers do not assign' })).status, 403);
+});
+test('DQ-5: reviewer error metrics and performance reports are closed to a Level I reviewer', async () => {
+  const w = await world();
+  for (const url of ['/api/reports/reviewers?from=2026-01-01&to=2026-12-31', '/api/reports/error-types?from=2026-01-01&to=2026-12-31', '/api/coaching', '/api/training/error-trends?endMonth=2026-09&months=3'])
+    assert.equal((await w.call(w.jars.get('reviewer1@demo.example')!, 'GET', url)).status, 403, `a reviewer opened ${url}`);
+});
+test('DQ-1: Level II reviewers and supervisors see all of a Level I reviewer\'s work', { todo: 'DQ-1 is only partly built: there is one reviewer role, and the PCS I / PCS II grade does not change what a reviewer can see' }, () => {
+  assert.fail('a Level II reviewer should see every case of the Level I reviewers they review');
+});
