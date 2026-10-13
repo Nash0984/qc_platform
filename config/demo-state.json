@@ -430,6 +430,19 @@
     "PCS I",
     "PCS II"
   ],
+  "letters": {
+    "responseDays": { "interview_request": 10, "verification_request": 10, "reminder": 5 },
+    "returnAddress": "State QC Unit, 100 Demo Street, Demo City (demo value, not a real address)"
+  },
+  "notifications": {
+    "provider": "console",
+    "contactNumber": "555-0100",
+    "quietHours": { "start": "21:00", "end": "08:00" },
+    "maxAttempts": 3,
+    "retryMinutes": [5, 30],
+    "breakerFailures": 5,
+    "breakerPauseMinutes": 15
+  },
   "callCenter": {
     "enabled": true,
     "languages": [{ "code": "en", "label": "English" }, { "code": "es", "label": "Spanish" }],

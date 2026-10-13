@@ -1,0 +1,100 @@
+// Application behaviour for Delaware's mailings (DE-4.1 to DE-4.6): a template is written, approved by someone else,
+// merged into many letters, batched into print and mail-house files, written to each case's contact record, and returned mail is logged.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bootWorld } from './support.js';
+import { seedDemo } from '../src/seed.js';
+import { LetterService } from '../src/domain/letters.js';
+import type { Principal } from '../src/policy/permissions.js';
+
+async function world() {
+  const { cfg, db, audit, auth, svc } = await bootWorld((c) => { c.workflow.stateHolidays = ['2026-10-26']; });
+  const seeded = await seedDemo(db, cfg, auth, svc, 6);
+  const P = (email: string): Promise<Principal> => auth.principalOf(seeded.ids[email], 2, new Date());
+  const letters = new LetterService(db, cfg, audit);
+  return { letters, svc, db, P, seeded };
+}
+const BODY = 'Dear {{household_head}},\n\nReview {{review_no}} (case {{case_number}}, sample month {{sample_month}}). Sent {{sent_on}}. Please reply by {{response_due}} or call {{contact_number}}.';
+const tmpl = (over: Record<string, unknown> = {}) => ({ kind: 'verification_request', language: 'en', title: 'Verification request', body: BODY, ...over });
+
+test('letters: only an approved template is used, never by its author, and each letter names the version it was sent from', async () => {
+  const w = await world();
+  const policy = await w.P('policy@demo.example'), sup = await w.P('supervisor@demo.example'), r1 = await w.P('reviewer1@demo.example');
+  const mine = (await w.svc.list(r1)).map((c: any) => c.id);
+  assert.ok(mine.length >= 3);
+
+  await assert.rejects(w.letters.createTemplate(r1, tmpl()), 'a reviewer cannot write templates');
+  await assert.rejects(w.letters.createTemplate(policy, tmpl({ body: 'Dear {{household_head}}, your SSN is {{ssn}}, reply soon.' })), /Unknown merge field/);
+  const v1 = await w.letters.createTemplate(policy, tmpl());
+  const before = await w.letters.generate(r1, { items: [{ caseId: mine[0], kind: 'verification_request' }], sentOn: '2026-10-14' });
+  assert.equal(before.letterIds.length, 0);
+  assert.match(before.skipped[0].reason, /No approved/, 'a draft template cannot be used');
+
+  await assert.rejects(w.letters.approveTemplate(policy, v1.id), 'the author cannot approve their own template');
+  await w.letters.approveTemplate(sup, v1.id);
+  await assert.rejects(w.letters.editDraft(policy, v1.id, { title: 'Changed', body: BODY }), 'an approved template cannot be edited in place');
+
+  const first = await w.letters.generate(r1, { items: mine.slice(0, 3).map((caseId: string) => ({ caseId, kind: 'verification_request' as const })), sentOn: '2026-10-14' });
+  assert.equal(first.letterIds.length, 3, 'three cases give three letters in one run');
+
+  // A new approved version replaces the old one; letters made afterwards say v2, earlier ones keep v1.
+  const v2 = await w.letters.createTemplate(policy, tmpl({ body: BODY + '\n\nSecond version.' }));
+  assert.equal(v2.version, 2);
+  await w.letters.approveTemplate(sup, v2.id);
+  const second = await w.letters.generate(r1, { items: [{ caseId: mine[3] ?? mine[0], kind: 'verification_request' }], sentOn: '2026-10-14' });
+  const vers = await w.db.query('SELECT id, template_version AS v, rendered FROM letters ORDER BY created_at');
+  const byId = new Map((vers as any).rows.map((r: any) => [r.id, r]));
+  assert.deepEqual(first.letterIds.map((id: string) => (byId.get(id) as any).v), [1, 1, 1]);
+  assert.equal((byId.get(second.letterIds[0]) as any).v, 2);
+  assert.match((byId.get(second.letterIds[0]) as any).rendered, /Second version/);
+});
+
+test('letters: merged content is right, the due date skips weekends and state holidays, a batch gives print and mail-house files and writes the contact record', async () => {
+  const w = await world();
+  const policy = await w.P('policy@demo.example'), sup = await w.P('supervisor@demo.example'), r1 = await w.P('reviewer1@demo.example');
+  const id = (await w.letters.createTemplate(policy, tmpl())).id; await w.letters.approveTemplate(sup, id);
+  const cases = (await w.svc.list(r1)).slice(0, 2);
+  const prev = await w.letters.preview(r1, cases[0].id, 'verification_request', 'en', '2026-10-14');
+  // 14 Oct 2026 + 10 days = Saturday 24 Oct; Monday 26 Oct is a configured holiday; so Tuesday 27 Oct.
+  assert.equal(prev.responseDue, '2026-10-27');
+  assert.match(prev.text, new RegExp(`Review ${cases[0].reviewNo} `));
+  assert.match(prev.text, /Demo household|household,/);
+  assert.match(prev.text, /October 2026|2026/);
+  assert.match(prev.text, /call 555-0100/);
+  assert.doesNotMatch(prev.text, /\{\{/, 'no merge field is left unfilled');
+
+  const made = await w.letters.generate(r1, { items: cases.map((c: any) => ({ caseId: c.id, kind: 'verification_request' as const })), sentOn: '2026-10-14' });
+  const out = await w.letters.createBatch(r1, made.letterIds);
+  assert.equal(out.printHtml.split('class="l"').length - 1, 2, 'one printed page per letter');
+  const rows = out.mailHouseCsv.trim().split('\n');
+  assert.equal(rows.length, 3, 'header plus one row per letter');
+  assert.match(rows[1], /2026-10-27/);
+  const contacts = await w.db.query(`SELECT case_id, kind, outcome FROM contacts WHERE kind='Letter sent'`);
+  assert.equal((contacts as any).rows.length, 2, 'each letter is written to its case contact record');
+  assert.match((contacts as any).rows[0].outcome, /template v1, sent 2026-10-14, response due 2026-10-27/);
+  await assert.rejects(w.letters.createBatch(r1, made.letterIds), 'the same letters cannot be batched twice');
+});
+
+test('letters: returned mail is recorded against the case; a case without an address is reported, not dropped', async () => {
+  const w = await world();
+  const policy = await w.P('policy@demo.example'), sup = await w.P('supervisor@demo.example'), r1 = await w.P('reviewer1@demo.example');
+  const t = (await w.letters.createTemplate(policy, tmpl())).id; await w.letters.approveTemplate(sup, t);
+  const cs = await w.svc.list(r1);
+  // Remove the address from one case's data: the run must say so.
+  const noAddr = cs[0].id;
+  await w.db.query(`UPDATE cases SET data = jsonb_set(data::jsonb, '{face}', (data::jsonb->'face') - 'address')::text WHERE id=$1`, [noAddr]).catch(async () => {
+    const row = (await w.db.query('SELECT data FROM cases WHERE id=$1', [noAddr]) as any).rows[0]; const d = JSON.parse(row.data); delete d.face.address;
+    await w.db.query('UPDATE cases SET data=$2 WHERE id=$1', [noAddr, JSON.stringify(d)]);
+  });
+  const run = await w.letters.generate(r1, { items: [noAddr, cs[1].id].map((caseId: string) => ({ caseId, kind: 'verification_request' as const })), sentOn: '2026-10-14' });
+  assert.equal(run.letterIds.length, 1);
+  assert.deepEqual(run.skipped.map((s: any) => s.reason), ['no mailing address']);
+
+  const batch = await w.letters.createBatch(r1, run.letterIds);
+  await assert.rejects(w.letters.markReturned(r1, run.letterIds[0], { returnedOn: '2026-11-02', reason: 'x' }), 'a reason is required');
+  await w.letters.markReturned(r1, run.letterIds[0], { returnedOn: '2026-11-02', reason: 'Moved, no forwarding address' });
+  const c = await w.db.query(`SELECT outcome FROM contacts WHERE kind='Letter returned'`);
+  assert.equal((c as any).rows.length, 1);
+  assert.match((c as any).rows[0].outcome, /Moved, no forwarding address/);
+  assert.ok(batch.batchId);
+});

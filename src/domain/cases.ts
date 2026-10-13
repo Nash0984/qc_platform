@@ -125,9 +125,10 @@ export class CaseService {
   }
 
   // ---------- intake (sidecar adapters / extracts) ----------
-  async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type?: 'Active' | 'Negative'; sampleMonth: string; office: string; face: CaseData['face']; ew: Inputs }) {
+  async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; face: CaseData['face']; ew: Inputs }) {
     if (!this.policy.has(p, 'intake:write')) return this.deny(p, 'case.intake', undefined, 'no intake permission');
     const issues: string[] = [];
+    if (c.type !== 'Active' && c.type !== 'Negative') issues.push('Case type must be Active or Negative');
     if (!/^\d{6}$/.test(c.reviewNo)) issues.push('Review number must be six digits');
     if (!/^\d{4}-\d{2}$/.test(c.sampleMonth)) issues.push('Sample month must be YYYY-MM');
     if (!(c.ew.hh >= 1)) issues.push('Household size is missing');
@@ -147,7 +148,7 @@ export class CaseService {
     this.hist(d, p, 'Case received from the eligibility system extract');
     try {
       await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9)',
-        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type ?? 'Active', c.sampleMonth, c.office, due, JSON.stringify(d)]);
+        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type, c.sampleMonth, c.office, due, JSON.stringify(d)]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
     await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'Case received from the sample list');
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });

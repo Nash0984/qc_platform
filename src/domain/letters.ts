@@ -8,6 +8,8 @@ import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
 import { addDays, nextWorkDay, toYmd } from './deadlines.js';
 
+/** A date column comes back from the database as a Date; letters and files must show it as YYYY-MM-DD. */
+const ymd = (v: unknown): string => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 export const KINDS = ['interview_request', 'verification_request', 'reminder'] as const;
 type Kind = (typeof KINDS)[number];
 /** The only fields a template may merge. Anything else is refused when the template is saved. */
@@ -150,7 +152,7 @@ export class LetterService {
     for (const l of rows) {
       await this.db.query(`UPDATE letters SET status='batched', batch_id=$2 WHERE id=$1`, [l.id, batchId]);
       await this.db.query('INSERT INTO contacts (id,tenant_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
-        [randomUUID(), this.cfg.tenantId, l.case_id, 'Letter sent', `${l.kind.replace('_', ' ')}, template v${l.template_version}, sent ${l.sent_on}, response due ${l.response_due}`, p.id]);
+        [randomUUID(), this.cfg.tenantId, l.case_id, 'Letter sent', `${l.kind.replace('_', ' ')}, template v${l.template_version}, sent ${ymd(l.sent_on)}, response due ${ymd(l.response_due)}`, p.id]);
     }
     await this.log(p, 'letter.batch', batchId, { count: rows.length });
     return { batchId, ...(await this.files(p, batchId)) };
@@ -163,7 +165,7 @@ export class LetterService {
     if (!rows.length) throw new DomainError('not_found', 'Batch not found', 404);
     const printHtml = `<!doctype html><meta charset="utf-8"><title>Letters ${esc(batchId)}</title><style>.l{page-break-after:always;white-space:pre-wrap;font:12pt serif;margin:1in}</style>` +
       rows.map((r) => `<div class="l"><div>${esc(this.settings().letters.returnAddress)}</div><br><div>${esc(r.address)}</div><br>${esc(r.rendered)}</div>`).join('\n');
-    const mailHouseCsv = ['review_no,kind,template_version,address,sent_on,response_due', ...rows.map((r) => [r.review_no, r.kind, r.template_version, r.address, r.sent_on, r.response_due].map((v) => csv(String(v))).join(','))].join('\r\n');
+    const mailHouseCsv = ['review_no,kind,template_version,address,sent_on,response_due', ...rows.map((r) => [r.review_no, r.kind, r.template_version, r.address, ymd(r.sent_on), ymd(r.response_due)].map((v) => csv(String(v))).join(','))].join('\r\n');
     return { printHtml, mailHouseCsv };
   }
 
