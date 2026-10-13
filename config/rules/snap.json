@@ -1674,7 +1674,20 @@
         "op": "if",
         "args": [
           {
-            "fact": "homeless"
+            "op": "and",
+            "args": [
+              {
+                "fact": "homeless"
+              },
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "fact": "homeless_actual"
+                  }
+                ]
+              }
+            ]
           },
           {
             "ref": "snap.param.homeless_ded"
@@ -1684,10 +1697,11 @@
       },
       "inputs": [
         "fact:homeless",
+        "fact:homeless_actual",
         "snap.param.homeless_ded"
       ],
       "description": "7 CFR 273.9(d)(6)(i): standard homeless shelter deduction, subtracted from net income; excludes excess shelter",
-      "notes": "Does not model the household option to use actual verified costs instead (Handbook 310 s.1157.1); that needs an input recording the election.",
+      "notes": "A homeless household may instead choose its actual verified shelter costs (Handbook 310 s.1157.1); the input homeless_actual records that choice, and then this line is 0 and lines 23-29 apply.",
       "effective": {
         "from": "2000-01-01"
       },
@@ -1798,7 +1812,20 @@
         "op": "if",
         "args": [
           {
-            "fact": "homeless"
+            "op": "and",
+            "args": [
+              {
+                "fact": "homeless"
+              },
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "fact": "homeless_actual"
+                  }
+                ]
+              }
+            ]
           },
           0,
           {
@@ -1816,10 +1843,11 @@
       },
       "inputs": [
         "fact:homeless",
+        "fact:homeless_actual",
         "fact:rent",
         "fact:util"
       ],
-      "description": "Rent plus utilities; none for a household receiving the homeless deduction",
+      "description": "Rent plus utilities; none for a household receiving the standard homeless deduction",
       "effective": {
         "from": "2000-01-01"
       },
@@ -1858,25 +1886,12 @@
         "op": "if",
         "args": [
           {
-            "op": "and",
+            "op": "gt",
             "args": [
               {
-                "op": "gt",
-                "args": [
-                  {
-                    "ref": "snap.l24"
-                  },
-                  0
-                ]
+                "ref": "snap.l24"
               },
-              {
-                "op": "not",
-                "args": [
-                  {
-                    "fact": "homeless"
-                  }
-                ]
-              }
+              0
             ]
           },
           {
@@ -1894,7 +1909,6 @@
       },
       "inputs": [
         "snap.l24",
-        "fact:homeless",
         "snap.l22",
         "snap.param.shelter_threshold_pct"
       ],
