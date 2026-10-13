@@ -4697,6 +4697,42 @@
       "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
+      "status": "draft",
+      "id": "snap.sua.liheap_requires_elderly_disabled",
+      "kind": "parameter",
+      "title": "Energy-assistance (LIHEAP) route to the heating/cooling standard utility allowance is limited to households with an elderly or disabled member",
+      "unit": "bool",
+      "value": true,
+      "effective": {
+        "from": "2025-07-04"
+      },
+      "source": {
+        "citation": "7 U.S.C. 2014(e)(6)(C)(iv)(I), as amended by P.L. 119-21",
+        "snippet": "if a State agency elects to use a standard utility allowance that reflects heating and cooling costs, the standard utility allowance shall be made available to households with an elderly or disabled member that received a payment",
+        "snippetHash": "9bece0a168965dcffba796f4da8ea09ce516d6356e58dfa605d37905f9bcf936",
+        "tier": 0,
+        "governing": [
+          {
+            "identity": "usc-7-2014",
+            "citation": "7 U.S.C. 2014",
+            "documentType": "statute",
+            "url": "https://www.law.cornell.edu/uscode/text/7/2014",
+            "sha256": "sha256:f25793de5dca558d9f67f0ab71e4fabe14f3412160d7c13ed758dcbd57d31f9a",
+            "retrievedAt": "2026-10-11",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending",
+            "role": "establishes_requirement",
+            "roleExplanation": "7 U.S.C. 2014, Eligible households sets the requirement recorded in this rule"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending",
+        "verifiedAt": "2026-10-13"
+      },
+      "notes": "DRAFT because the date the amendment takes effect is not in the stored statute text (Cornell reflects amendments through P.L. 119-21); 2025-07-04 (enactment) is a placeholder. The engine ignores drafts, so the utility-standard resolver reports that the rule is missing instead of guessing. Confirm the effective date from FNS implementation guidance, then set status active. Before the amendment the LIHEAP route applied to any household (7 CFR 273.9(d)(6)(iii))."
+    },
+    {
+      "layer": "federal",
+      "jurisdiction": "US",
+      "program": "SNAP",
       "status": "active",
       "id": "snap.shelter.internet_excluded",
       "kind": "parameter",

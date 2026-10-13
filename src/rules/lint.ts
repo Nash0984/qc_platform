@@ -1,7 +1,7 @@
 import { reads } from './expr.js';
 import { exprProblems } from './exprShape.js';
 import type { RuleSet } from './ruleset.js';
-import type { RuleRecord } from './types.js';
+import { OVERRIDE_AUTHORITIES, type RuleRecord } from './types.js';
 
 const isoDate = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 /** Kinds that decide who may do what. Only the Federal layer may define them; a State or office rule that reuses the id would loosen a control. */
@@ -20,6 +20,10 @@ export function lintRule(r: RuleRecord, rules: RuleSet): string[] {
   if (r.layer === 'federal' && r.jurisdiction !== 'US') p.push('A Federal rule must have jurisdiction "US"');
   if (r.layer !== 'federal' && r.jurisdiction === 'US') p.push('A State or office rule needs a State code, not "US"');
   if (r.layer !== 'federal' && FEDERAL_ONLY_KINDS.has(r.kind)) p.push(`A ${r.kind} rule can only be Federal; State and office rules may not override it`);
+  if (r.authority && r.layer === 'federal') p.push('Only a State or office rule carries an authority label');
+  const overridesFederal = r.layer !== 'federal' && rules.versions(r.id).some((x) => x.layer === 'federal');
+  if (overridesFederal && !r.authority) p.push('A State or office rule that reuses a Federal rule id must say what authority lets it differ (option, demonstration, waiver, state_only or state_set_fns_approved)');
+  if (overridesFederal && r.authority && !OVERRIDE_AUTHORITIES.includes(r.authority)) p.push(`Authority "${r.authority}" records a federal requirement; it cannot override the Federal rule "${r.id}"`);
   if (r.kind === 'parameter') { if (r.value === undefined) p.push('A parameter needs a value'); if (r.expr) p.push('A parameter cannot have an expression'); return p; }
   if (!r.expr) { p.push('A rule needs an expression'); return p; }
   const shape = exprProblems(r.expr); if (shape.length) return [...p, ...shape]; // reads() below assumes a well-formed tree

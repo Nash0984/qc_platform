@@ -15,6 +15,11 @@ export const LAYER_RANK: Record<Layer, number> = { federal: 0, state: 1, office:
 export type Unit = 'cents' | 'percent' | 'count' | 'days' | 'months' | 'bool' | 'code' | 'text' | 'date' | 'json';
 export type RuleKind = 'parameter' | 'computation' | 'test' | 'validation' | 'deadline' | 'gate' | 'transition' | 'permission';
 export type Rounding = 'half-up' | 'ceil' | 'floor';
+/** What lets a State or office rule differ from federal law (FNS State Options Report 17; 7 CFR 272.3(c), 273, 274; Act s.17(b)(1)(A)).
+ *  Only the first five may override a Federal rule of the same id. `federal_restatement` and `federal_mandatory` record a State copy of a federal requirement: it can never override. */
+export const AUTHORITIES = ['option', 'demonstration', 'waiver', 'state_only', 'state_set_fns_approved', 'federal_restatement', 'federal_mandatory'] as const;
+export type Authority = typeof AUTHORITIES[number];
+export const OVERRIDE_AUTHORITIES: readonly Authority[] = ['option', 'demonstration', 'waiver', 'state_only', 'state_set_fns_approved'];
 
 export interface RuleSource {
   citation: string;
@@ -68,6 +73,8 @@ export interface RuleRecord {
   inputs?: string[];
   source: RuleSource;
   status: 'active' | 'draft' | 'retired';
+  /** State and office rules only: the authority under which this differs from, or restates, federal law. Required when the rule reuses a Federal rule id. */
+  authority?: Authority;
   /** What a person needs to know to read the rule (rounding choice, scope, known limits). */
   notes?: string;
   changedBy?: string;

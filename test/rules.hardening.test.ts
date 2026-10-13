@@ -82,7 +82,7 @@ test('lint: overlapping active versions of one rule are reported', () => {
   assert.deepEqual(ok, []);
   const open = lintAll(new RuleSet([P('r', 1), P('r', 2, { effective: { from: '2024-01-01' } })]));
   assert.ok(open.some((x) => x.problems.some((p) => /overlap/.test(p))), 'an open-ended version overlaps any later one');
-  const differentLayers = lintAll(new RuleSet([P('r', 1), P('r', 2, { layer: 'state', jurisdiction: 'PA' })]));
+  const differentLayers = lintAll(new RuleSet([P('r', 1), P('r', 2, { layer: 'state', jurisdiction: 'PA', authority: 'state_only' })]));
   assert.deepEqual(differentLayers, [], 'a State rule overriding Federal is not an overlap');
 });
 
