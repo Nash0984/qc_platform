@@ -48,6 +48,18 @@ describe('homeless shelter deduction (7 CFR 273.9(d)(6)(i), FNS-380 line 21)', (
     const r = run({ homeless: true, unearned: 300 });
     assert.equal(r.L[30], 0); assert.equal(r.L[33], 0); assert.equal(r.allot, 306);
   });
+  test('a homeless household that chooses actual costs is budgeted like any household: $900 rent, 900 - 400 = 500 excess; 800 - 500 = 300; 30% = 90; 306 - 90 = 216', () => {
+    const r = run({ homeless: true, homelessActual: true, unearned: 1017, rent: 900 });
+    assert.equal(r.L[21], 0, 'no standard homeless deduction when actual costs are chosen');
+    assert.equal(r.L[24], 900); assert.equal(r.L[26], 500); assert.equal(r.L[30], 300); assert.equal(r.allot, 216);
+  });
+  test('choosing actual costs with no shelter costs gives no deduction at all (800, 240, 306 - 240 = 66)', () => {
+    const r = run({ homeless: true, homelessActual: true, unearned: 1017 });
+    assert.equal(r.L[21], 0); assert.equal(r.L[26], 0); assert.equal(r.L[30], 800); assert.equal(r.allot, 66);
+  });
+  test('the choice means nothing for a household that is not homeless', () => {
+    assert.equal(run({ homelessActual: true, unearned: 1017, rent: 900 }).allot, 216);
+  });
   test('the homeless deduction does not change the gross income test: one person over $1,729 still fails', () => {
     const over = run({ homeless: true, unearned: 1730 }), at = run({ homeless: true, unearned: 1729 });
     assert.equal(over.grossFail, true); assert.equal(over.elig, false);

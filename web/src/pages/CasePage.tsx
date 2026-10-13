@@ -57,7 +57,7 @@ function UtilityCheck({ id, sq, editable, version, patch }: { id: string; sq: an
 }
 
 const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
-const INPUTS: [string, string, "n" | "b"][] = [["hh", "Household size", "n"], ["earned", "Gross earned income", "n"], ["unearned", "Gross unearned income", "n"], ["medical", "Medical expenses", "n"], ["depcare", "Dependent care", "n"], ["child", "Child support paid", "n"], ["rent", "Rent / mortgage", "n"], ["util", "Utilities", "n"], ["ed", "Elderly or disabled member", "b"], ["cat", "Categorically eligible", "b"], ["homeless", "Homeless", "b"]];
+const INPUTS: [string, string, "n" | "b"][] = [["hh", "Household size", "n"], ["earned", "Gross earned income", "n"], ["unearned", "Gross unearned income", "n"], ["medical", "Medical expenses", "n"], ["depcare", "Dependent care", "n"], ["child", "Child support paid", "n"], ["rent", "Rent / mortgage", "n"], ["util", "Utilities", "n"], ["ed", "Elderly or disabled member", "b"], ["cat", "Categorically eligible", "b"], ["homeless", "Homeless", "b"], ["homelessActual", "Homeless household chose actual shelter costs", "b"]];
 
 function Waterfall({ V }: { V: any }) {
   const A = V.a.L, B = V.b.L;

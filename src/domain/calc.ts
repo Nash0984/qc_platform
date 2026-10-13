@@ -14,7 +14,7 @@ import type { RuleSet } from '../rules/ruleset.js';
 import { RuleError, type Scope, type TraceEntry, type Tier } from '../rules/types.js';
 import { evaluateEligibility, type EligibilityBlock, type EligibilityResult } from './eligibility.js';
 
-export interface Inputs { hh: number; ed: boolean; cat: boolean; earned: number; unearned: number; medical: number; depcare: number; child: number; rent: number; util: number; homeless: boolean;
+export interface Inputs { hh: number; ed: boolean; cat: boolean; earned: number; unearned: number; medical: number; depcare: number; child: number; rent: number; util: number; homeless: boolean; /** A homeless household that chose its actual shelter costs instead of the standard homeless deduction (Handbook 310 s.1157.1). Absent means the standard deduction. */ homelessActual?: boolean;
   /** The sample month is the household's initial month: no minimum benefit applies, and an allotment under $10 is not issued (7 CFR 273.10(e)(2)(ii)(B)-(C)). Absent means not an initial month. */
   initial?: boolean;
   /** Utility facts that decide which State standard applies; not used by calc(), read by the utility check. */
@@ -43,7 +43,7 @@ export const asOfSampleMonth = (sampleMonth: string): string => `${sampleMonth}-
 
 export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
-  const facts = { hh: Math.max(1, i.hh | 0), ed: i.ed, cat: nf ? nf.cat : i.cat, earned: i.earned, unearned: i.unearned, medical: i.medical, depcare: i.depcare, child: i.child, rent: i.rent, util: i.util, homeless: i.homeless, initial: !!i.initial };
+  const facts = { hh: Math.max(1, i.hh | 0), ed: i.ed, cat: nf ? nf.cat : i.cat, earned: i.earned, unearned: i.unearned, medical: i.medical, depcare: i.depcare, child: i.child, rent: i.rent, util: i.util, homeless: i.homeless, homeless_actual: !!i.homelessActual, initial: !!i.initial };
   const ev = evaluate(ctx.rules, facts, ctx.scope, [...LINES.map((n) => `snap.l${n}`), 'snap.gross_fail', 'snap.net_fail', 'snap.eligible', 'snap.allotment', 'snap.ineligible_reason'], opts(ctx));
   const v = ev.values; const L: Record<number, number> = {};
   for (const n of LINES) L[n] = v[`snap.l${n}`] as number;
