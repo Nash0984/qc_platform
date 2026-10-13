@@ -580,6 +580,58 @@
       "note": "Official CDSS posting. States the project was extended through September 30, 2025 (ACL 21-117); no later extension is in the documents held. Text extracted with pdftotext -layout.",
       "raw": "raw/cdss-acl-24-59.pdf",
       "rawSha256": "sha256:cde9de5bf3a3b502c6c1492b87e9667494b26db10a20da6d245e85d59604c964"
+    },
+    {
+      "id": "me-snap-rule-244a-pages",
+      "title": "Maine 10-144 CMR Chapter 301 (SNAP Rules), Section 999-3 appendix charts as adopted by SNAP Rule #244A, effective May 17, 2026 (clean pages)",
+      "documentType": "regulation",
+      "citation": "Maine SNAP Rule #244A, 10-144 CMR ch. 301 s. 999-3",
+      "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Rule%20Pages%20%28Clean%29.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "me-snap-rule-244a-pages.txt",
+      "sha256": "sha256:3315fac8fd3463611c8ba36777eb10a2cca6a5b9fd3be6b5c8be11667b0e8104",
+      "note": "Adopted rule (maine.gov DHHS rulemaking page posted 2026-05-13). Clean pages; first page still shows \"filing 2026 - XXX\". Adopted filing number for the amendment is 2026-115 per the later history page. Text extracted with pdftotext -layout.",
+      "raw": "raw/me-snap-rule-244a-pages.pdf",
+      "rawSha256": "sha256:58bf967ad327ccb583bc64de4ab21ef5b56b783546a2942eab4487553f9624a7"
+    },
+    {
+      "id": "me-snap-rule-244a-basis",
+      "title": "Maine SNAP Rule #244 (FFY 26 Budgeting Figures and FPL Updates), Basis Statement",
+      "documentType": "notice",
+      "citation": "Maine SNAP Rule #244A Basis Statement",
+      "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-05/SNAP%20244A%20Basis%20Statement.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "me-snap-rule-244a-basis.txt",
+      "sha256": "sha256:4a7f5fa9b37557805300b19a947c500e2eec09097bcc827bdd95e4c647d3b43a",
+      "note": "States FNS approved the Maine utility allowances on April 21, 2026, that they are adopted retroactively to October 1, 2025, and that Maine exercises broad-based categorical eligibility with a 200% FPL test. Text extracted with pdftotext -layout.",
+      "raw": "raw/me-snap-rule-244a-basis.pdf",
+      "rawSha256": "sha256:b5dc07a6921340a5e1afceb8a8aec63198875fa6a98528838d16f46924a7efe4"
+    },
+    {
+      "id": "me-snap-rule-248p-pages",
+      "title": "Maine 10-144 CMR Chapter 301 (SNAP Rules), Sections 1, 999-1 and 999-3 as PROPOSED by SNAP Rule #248P, FFY 2027 Budgeting Figures and FPLs (tracked-changes pages)",
+      "documentType": "regulation",
+      "citation": "Maine SNAP Rule #248P (proposed), 10-144 CMR ch. 301 s. 999-3",
+      "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-09/SNAP%20248%20Rule%20Pages%20%28TC%29.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "me-snap-rule-248p-pages.txt",
+      "sha256": "sha256:5aa1c31eb0670eb084f15f9ce03abfcdb49cf110a02f78716fd30132081a1a62",
+      "note": "PROPOSED rule posted 2026-09-30; comment deadline 2026-11-02; proposed effective date October 1, 2026 (retroactive). Tracked-changes pages, so deleted and inserted text can run together in the extracted text; only clean table rows are quoted. Text extracted with pdftotext -layout.",
+      "raw": "raw/me-snap-rule-248p-pages.pdf",
+      "rawSha256": "sha256:c4e9a6bd4fa6d206cee4db0e277d4871415d6e918c11d3c64522016bd46a679e"
+    },
+    {
+      "id": "me-snap-rule-248p-fact-sheet",
+      "title": "Maine SNAP Rule #248P Rulemaking Fact Sheet (revised 2026-08-25)",
+      "documentType": "notice",
+      "citation": "Maine SNAP Rule #248P Fact Sheet",
+      "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-09/SNAP%20248%20Fact%20Sheet.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "me-snap-rule-248p-fact-sheet.txt",
+      "sha256": "sha256:8a981d0282360c859ab4a2b38146628b86c7e6beb55e6ab10c53a6953c25e3b3",
+      "note": "Proposed rule fact sheet: states the proposal, retroactive effect October 1, 2026, and that Chart 7 FFY 2026 household of 4 is corrected to $223 from $233. Text extracted with pdftotext -layout.",
+      "raw": "raw/me-snap-rule-248p-fact-sheet.pdf",
+      "rawSha256": "sha256:341f902104d6b444adf23ab5780268a72ee4933652c82c376952058d702d30d8"
     }
   ]
 }
