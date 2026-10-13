@@ -527,6 +527,157 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "Trial for the remainder of FFY 2026, starting with the December 2025 sample. Before this, the 19 Performance Measurement Counties (about 90% of the caseload) reviewed their own cases and CDSS reviewed the other 39 counties. CDSS will assess the trial at the end of the federal fiscal year; whether it continues in FFY2027 is not stated in the letter."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "CA",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.ca.medical_standard_deduction",
+      "kind": "parameter",
+      "title": "California standard medical deduction (SMD demonstration project)",
+      "unit": "cents",
+      "value": 15000,
+      "effective": {
+        "from": "2024-10-01",
+        "to": "2025-09-30"
+      },
+      "source": {
+        "citation": "CDSS ACL 24-59, Standard Medical Deduction",
+        "snippet": "The SMD amount will increase to $150;",
+        "snippetHash": "a0049c657f5319594cdce17c3e00ad3f3c64e33b06eead76e7f7772e565d85da",
+        "tier": 0,
+        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+        "governing": [
+          {
+            "identity": "cdss-acl-24-59",
+            "citation": "CDSS ACL 24-59",
+            "documentType": "notice",
+            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+            "sha256": "sha256:f6eb2a356eec1a89a7457a08e86ff10e5dc57100067eaf9bdeaafabba9c4bef3",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The letter raises the standard medical deduction under the CalFresh SMD Demonstration Project effective October 1, 2024"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Applies to households with an elderly or disabled member that verify medical expenses from $35.01 to $185.00 a month; they receive $150 instead of actual expenses over $35. Households above $185 may claim actual expenses over $35. This is a federally approved demonstration project (7 CFR 273.2(f)(1)(iv) waiver authority named in the letter). Raised from $120 on October 1, 2024. The letter says the project runs through September 30, 2025."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "CA",
+      "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.ca.medical_standard_deduction",
+      "kind": "parameter",
+      "title": "California standard medical deduction (SMD demonstration project), after September 30, 2025",
+      "unit": "cents",
+      "value": 15000,
+      "effective": {
+        "from": "2025-10-01"
+      },
+      "source": {
+        "citation": "CDSS ACL 24-59, Standard Medical Deduction",
+        "snippet": "The SMD amount will increase to $150;",
+        "snippetHash": "a0049c657f5319594cdce17c3e00ad3f3c64e33b06eead76e7f7772e565d85da",
+        "tier": 0,
+        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+        "governing": [
+          {
+            "identity": "cdss-acl-24-59",
+            "citation": "CDSS ACL 24-59",
+            "documentType": "notice",
+            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+            "sha256": "sha256:f6eb2a356eec1a89a7457a08e86ff10e5dc57100067eaf9bdeaafabba9c4bef3",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The letter raises the standard medical deduction under the CalFresh SMD Demonstration Project effective October 1, 2024"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "DRAFT: the project period in the documents held ends September 30, 2025 (ACL 21-117 extension, as described in ACL 24-59). Neither ACIN I-46-25 (FFY2026) nor ACL 25-68 mentions the SMD, and no extension letter was found, so whether the $150 amount continues after that date is not confirmed. Needs the FNS approval or a CDSS letter for FFY2026."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "CA",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.ca.medical_standard_deduction_verified_expense_ceiling",
+      "kind": "parameter",
+      "title": "California SMD: verified monthly medical expense ceiling above which actual expenses may be claimed",
+      "unit": "cents",
+      "value": 18500,
+      "effective": {
+        "from": "2024-10-01",
+        "to": "2025-09-30"
+      },
+      "source": {
+        "citation": "CDSS ACL 24-59, Standard Medical Deduction",
+        "snippet": "Households with medical expenses above $185.00 per month may verify and claim actual expenses over $35.",
+        "snippetHash": "c390af74550a1427dc419ec3edc60614165d95222fd1416b7c850f4d4f7f2aad",
+        "tier": 0,
+        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+        "governing": [
+          {
+            "identity": "cdss-acl-24-59",
+            "citation": "CDSS ACL 24-59",
+            "documentType": "notice",
+            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+            "sha256": "sha256:f6eb2a356eec1a89a7457a08e86ff10e5dc57100067eaf9bdeaafabba9c4bef3",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The letter raises the standard medical deduction under the CalFresh SMD Demonstration Project effective October 1, 2024"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "Households with verified expenses of $35.01 to $185.00 get the SMD; the floor is the federal $35 threshold."
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "CA",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.ca.sua_offset",
+      "kind": "parameter",
+      "title": "California SUA offset for cost neutrality of the SMD project",
+      "unit": "cents",
+      "value": 400,
+      "effective": {
+        "from": "2024-10-01",
+        "to": "2025-09-30"
+      },
+      "source": {
+        "citation": "CDSS ACL 24-59, Standard Medical Deduction",
+        "snippet": "CDSS will reduce the standard utility allowance (SUA) by $4 per month for all CalFresh households.",
+        "snippetHash": "1863ca001f1ca037b05bceec0686096fcf702d6bd856b9f5f4232f1d3ed570eb",
+        "tier": 0,
+        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+        "governing": [
+          {
+            "identity": "cdss-acl-24-59",
+            "citation": "CDSS ACL 24-59",
+            "documentType": "notice",
+            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+            "sha256": "sha256:f6eb2a356eec1a89a7457a08e86ff10e5dc57100067eaf9bdeaafabba9c4bef3",
+            "retrievedAt": "2026-10-12",
+            "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The letter raises the standard medical deduction under the CalFresh SMD Demonstration Project effective October 1, 2024"
+          }
+        ],
+        "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
+        "verifiedAt": "2026-10-12"
+      },
+      "notes": "California reduces the SUA by $4 a month (from $3) to keep the SMD project cost neutral. The offset is stated in ACL 24-59 for the project period; the SUA amounts in the annual COLA notices are the amounts counties apply. Whether the published SUA is before or after the offset is not stated in the notices held."
     }
   ]
 }
