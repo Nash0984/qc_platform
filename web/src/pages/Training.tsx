@@ -32,7 +32,7 @@ export default function Training({ go }: { go: (t: string) => void }) {
             <TableBody>{elems.map(([e, v], i) => <TableRow key={e}><TableCell>{e} {S.ref.ELNAME[e] ?? ""}</TableCell><TableCell className="text-right">{v.n}</TableCell><TableCell className="w-48"><Bar pct={(100 * v.dollars) / total} /><span className="text-xs text-muted-foreground">{money(v.dollars)}</span></TableCell>
               <TableCell><Chip tone={i < 2 ? "bad" : i < 4 ? "warn" : "neutral"}>#{i + 1}</Chip></TableCell><TableCell>{covered(e).length ? <Chip tone="ok">{covered(e).length} planned</Chip> : <Chip tone="warn">gap</Chip>}</TableCell></TableRow>)}</TableBody></Table>)}
       </Panel>
-      <Panel title="Corrective actions and training" actions={<Button variant="outline" size="sm" onClick={() => go("/actions")}>Manage</Button>}>
+      <Panel title="Corrective actions and training" actions={<Button variant="outline" size="sm" onClick={() => go("/corrective-actions")}>Manage</Button>}>
         {actions.length === 0 ? <Empty>No corrective actions or training are planned yet. Select Manage to add one.</Empty> : <ul className="divide-y">{actions.map((a) => <li key={a.id} className="flex justify-between gap-3 py-2 text-sm"><span>{a.title}{a.element && <span className="text-muted-foreground"> · element {a.element}</span>}</span><Chip>{a.status}</Chip></li>)}</ul>}
       </Panel>
     </>

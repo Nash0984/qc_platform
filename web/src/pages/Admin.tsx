@@ -86,7 +86,7 @@ export function How() {
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   return (
     <>
-      <PageHead title="How this agency's QC works" sub="Every role, duty and rule below is configuration, not code. A state can retitle roles, change duties, add gates or change who may decide what without a software change. Each duty shows the public source it came from." />
+      <PageHead title="How it works" sub="Every role, duty and rule below is configuration, not code. A state can retitle roles, change duties, add gates or change who may decide what without a software change. Each duty shows the public source it came from." />
       <Panel title="Human decision points" className="mb-4 overflow-x-auto">
         <Table><TableHeader><TableRow><TableHead>Gate</TableHead><TableHead>Decision</TableHead><TableHead>Who</TableHead><TableHead>Extra checks</TableHead></TableRow></TableHeader>
           <TableBody>{h.gates.map((g: any) => <TableRow key={g.id}><TableCell><b>{g.id}</b> {g.name}</TableCell><TableCell>{g.decides}</TableCell><TableCell>{h.roles[g.requiredRole]?.label ?? g.requiredRole}</TableCell><TableCell>{g.stepUp && <Chip tone="info">recent MFA</Chip>}</TableCell></TableRow>)}</TableBody></Table>
@@ -108,7 +108,7 @@ export function Account() {
   const m = S.me; const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   return (
     <>
-      <PageHead title="Your account" />
+      <PageHead title="My account" />
       <Panel className="mb-4"><div><b>{m.user.name}</b> · {m.user.email}</div><div className="text-xs text-muted-foreground">Roles: {m.user.roles.map((r: string) => S.pub.vocabulary[r] ?? r).join(", ")} · Session assurance level {m.aal}</div></Panel>
       <Panel title="Security keys and passkeys" hint="Add a security key or passkey as another way to sign in and confirm decisions." className="mb-4">
         <Button onClick={async () => { try { await passkeyRegister("Passkey"); setMsg({ ok: true, t: "Passkey added." }); } catch (e) { setMsg({ ok: false, t: (e as Error).message }); } }}>Add a passkey</Button>

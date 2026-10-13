@@ -57,7 +57,8 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 - Page: Access settings (`#/access`), for anyone with `access:read`.
 - `test/access.states.test.ts` runs the matrix against every State's merged policy.
 
+- Read-only access to transmitted cases (built 2026-10-13): permission `case:read:transmitted`, off by default in every State. A State turns it on for policy staff or county staff through an access change. It opens a case only after it has been transmitted to FNS, never lets the role change anything, and for county staff covers their own office only. No other role may hold it.
+
 ### Still open
 
-- Read-only access to transmitted cases for policy staff and county staff, as a per-State setting (default no). Not built.
 - Federal-reviewer read-only is still a design choice.

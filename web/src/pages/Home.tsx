@@ -16,8 +16,8 @@ import { canCases } from "@/components/app/Shell";
 const loop = [
     ["Detect", "Field work and computation find where certified and QC findings differ.", "/cases"],
   ["Review", "Every case gets a second-party review, error or not.", "/review"],
-  ["Correct", "Corrective actions come only from finalized results.", "/actions"],
-  ["Learn", "Results by office and element, after transmission to FNS.", "/insights"],
+  ["Correct", "Corrective actions come only from finalized results.", "/corrective-actions"],
+  ["Learn", "Results by office and element, after transmission to FNS.", "/results"],
 ] as const;
 
 export default function Home({ go }: { go: (t: string) => void }) {

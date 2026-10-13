@@ -28,7 +28,7 @@ export function Unit() {
   const cases = cs.data ?? []; const stages: string[] = S.ref.stages;
   return (
     <>
-      <PageHead title="Unit workload and coaching" sub="Workload and rework only. Reviewer error counts are deliberately not shown: metrics must not reward undercounting errors (QC Policy Memo 16-02)." />
+      <PageHead title="Unit workload" sub="Workload and rework only. Reviewer error counts are deliberately not shown: metrics must not reward undercounting errors (QC Policy Memo 16-02)." />
       <Panel className="mb-4 overflow-x-auto p-0">
         <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Assigned</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Returned for rework</TableHead></TableRow></TableHeader>
           <TableBody>{(co.data ?? []).map((c) => <TableRow key={c.id}><TableCell>{c.name}</TableCell><TableCell className="text-right">{c.cases}</TableCell><TableCell className="text-right">{c.submitted}</TableCell><TableCell className="text-right">{c.returned}</TableCell></TableRow>)}</TableBody></Table>
@@ -47,7 +47,7 @@ export function Transmit() {
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   return (
     <>
-      <PageHead title="Transmittal to FNS" sub="Cleared reviews are batched into a SNAP-QCS upload file. You approve the batch; you cannot approve a batch containing cases you cleared. This demo produces the file only and does not contact SNAP-QCS." />
+      <PageHead title="Transmittal" sub="Cleared reviews are batched into a SNAP-QCS upload file. You approve the batch; you cannot approve a batch containing cases you cleared. This demo produces the file only and does not contact SNAP-QCS." />
       <Banner tone="warn">The file layout follows the public SNAP-QCS 380 variable-length schema page but has not been validated against a SNAP-QCS test upload.</Banner>
       <Panel className="mb-4"><div className="flex flex-wrap items-end gap-3">
         <TextField label="Fiscal year" type="number" placeholder="e.g. 2026" value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" />
@@ -104,7 +104,7 @@ export function Insights() {
   const maxC = Math.max(1, ...causes.map(([, v]) => v.dollars));
   return (
     <>
-      <PageHead title="Statewide results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNS. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
+      <PageHead title="Results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNS. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
       {a.unratedReviewsByMonth && Object.keys(a.unratedReviewsByMonth).length > 0 && <Banner tone="warn">The error tolerance has not been published for {Object.entries<number>(a.unratedReviewsByMonth).map(([m, n]) => `${m} (${n} review${n === 1 ? "" : "s"})`).join(", ")}. Those reviews are counted but not classed as error or no error.</Banner>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">

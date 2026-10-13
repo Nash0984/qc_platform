@@ -101,3 +101,39 @@ test('if the audit entry cannot be saved, the change is refused and nothing is r
   assert.ok(r.status >= 400, `status ${r.status}`);
   assert.equal((await e.db.query(`SELECT 1 FROM access_changes`)).rows.length, 0, 'the change was not saved');
 });
+
+describe('read-only access to transmitted cases (off by default, a State turns it on)', () => {
+  test('only committee-type roles may hold it, and it is the one case permission they may', () => {
+    assert.equal(floor([{ role: 'policy_staff', add: ['case:read:transmitted'], remove: [] }]).ok, true);
+    assert.equal(floor([{ role: 'county_staff', add: ['case:read:transmitted'], remove: [] }]).ok, true);
+    for (const role of ['qc_reviewer', 'system_admin', 'security_auditor', 'security_manager']) assert.equal(floor([{ role, add: ['case:read:transmitted'], remove: [] }]).ok, false, role);
+    assert.match(why(floor([{ role: 'policy_staff', add: ['case:read:state'], remove: [] }])), /after transmission/);
+  });
+});
+
+test('after sign-off, policy staff read transmitted cases only, county staff only their own office, and neither can change anything', async () => {
+  const e = await apiEnv();
+  const admin = await e.signin('admin@demo.example'), dir = await e.signin('director@demo.example'), sm = await e.signin('securitymgr@demo.example');
+  const pol = await e.signin('policy@demo.example'), cty = await e.signin('county@demo.example');
+  const cases = (await e.db.query<any>('SELECT id, office FROM cases ORDER BY id')).rows;
+  const ownOffice = 'Riverside County';
+  const mine = cases.find((c) => c.office === ownOffice) ?? cases[0], other = cases.find((c) => c.office !== mine.office);
+  assert.ok(other, 'the demo data has a case in a different office');
+  await e.db.query(`UPDATE cases SET transmitted_at=now() WHERE id = ANY($1::text[])`, [[mine.id, other.id]]);
+  const untransmitted = cases.find((c) => c.id !== mine.id && c.id !== other.id)!;
+  for (const jar of [pol, cty]) assert.equal((await e.call(jar, 'GET', `/api/cases/${mine.id}`)).status, 403, 'off by default');
+  const grant = async (role: string) => {
+    const p = await e.call(admin, 'POST', '/api/access/changes', body({ changes: [{ role, add: ['case:read:transmitted'], remove: [] }], reason: 'Corrective action planning needs the transmitted case file', basisKind: 'operational', basisText: 'The error review committee works from transmitted results' }));
+    assert.equal(p.status, 200);
+    await e.call(dir, 'POST', `/api/access/changes/${p.json.id}/approve`, note); assert.equal((await e.call(sm, 'POST', `/api/access/changes/${p.json.id}/concur`, note)).status, 200);
+  };
+  await grant('policy_staff'); await grant('county_staff');
+  assert.equal((await e.call(pol, 'GET', `/api/cases/${mine.id}`)).status, 200);
+  assert.equal((await e.call(pol, 'GET', `/api/cases/${other.id}`)).status, 200, 'policy staff are statewide');
+  assert.equal((await e.call(pol, 'GET', `/api/cases/${untransmitted.id}`)).status, 403, 'nothing before transmission (Memo 16-02)');
+  assert.equal((await e.call(cty, 'GET', `/api/cases/${mine.id}`)).status, 200);
+  assert.equal((await e.call(cty, 'GET', `/api/cases/${other.id}`)).status, 403, 'county staff see their own office only');
+  assert.equal((await e.call(cty, 'GET', `/api/cases/${untransmitted.id}`)).status, 403);
+  assert.ok(((await e.call(pol, 'GET', '/api/cases')).json as any[]).every((c) => [mine.id, other.id].includes(c.id)), 'the list holds transmitted cases only');
+  for (const jar of [pol, cty]) assert.ok([403, 404].includes((await e.call(jar, 'POST', `/api/cases/${mine.id}/assign`, { reviewerId: 'x' })).status), 'read only');
+});

@@ -7,7 +7,7 @@
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-7 and rules SOD-1 to SOD-4 as configured in config/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` and `case:work:assigned`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear` and `param:decide`.
+ * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` , `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear` and `param:decide`.
  */
 import { stageMarks, type StageMarks } from '../domain/stages.js';
 import type { TenantConfig } from '../config.js';
@@ -20,7 +20,7 @@ export interface Principal {
   aal: number;
   mfaAt?: Date | null;
 }
-export interface CaseRef { id: string; reviewer_id: string | null; office: string; stage: number; cleared_by?: string | null; reviewer_supervisor_id?: string | null; }
+export interface CaseRef { id: string; reviewer_id: string | null; office: string; stage: number; cleared_by?: string | null; reviewer_supervisor_id?: string | null; transmitted_at?: Date | string | null; }
 export interface Decision { allow: boolean; reason: string; rule?: string; needsStepUp?: boolean; }
 
 export class Policy {
@@ -42,6 +42,13 @@ export class Policy {
     // A supervisor's unit is the reviewers who report to them, plus the unassigned pool (supervisors assign it).
     if (perms.has('case:read:unit') && (c.reviewer_id === null || c.reviewer_supervisor_id === p.id)) return { allow: true, reason: 'QC unit access', rule: 'case:read:unit' };
     if (perms.has('case:read:assigned') && c.reviewer_id === p.id) return { allow: true, reason: 'assigned reviewer', rule: 'case:read:assigned' };
+    // Read-only, and only once results have gone to FNS (Memo 16-02). An office-scoped role sees only its own office.
+    if (c.transmitted_at) {
+      for (const r of p.roles) {
+        const role = this.cfg.roles[r];
+        if (role?.postTransmissionOnly && role.permissions.includes('case:read:transmitted') && (!role.officeScoped || (p.office != null && c.office === p.office))) return { allow: true, reason: 'transmitted case, read only', rule: 'case:read:transmitted' };
+      }
+    }
     return { allow: false, reason: 'no case read permission for this case' };
   }
 

@@ -18,7 +18,11 @@ export interface RoleChange { role: string; add: string[]; remove: string[] }
 const GOVERNANCE = (p: string) => p.startsWith('access:') || p.startsWith('breakglass:') || p.startsWith('audit:') || p === 'policy:concur' || p === 'user:admin' || p === 'config:admin';
 
 /** Permissions that work or decide a case, or release results. The administrator, the auditor and the security manager can never hold them. */
-const CASE_POWER = (p: string) => p.startsWith('case:') || p.startsWith('suggestion:') || p.startsWith('exception:') || p.startsWith('transmit:') || p.startsWith('doc:write') || p.startsWith('finding');
+/** The one case permission a committee-type role may be given: read-only, for cases already transmitted to FNS. */
+export const TRANSMITTED_READ = 'case:read:transmitted';
+/** Permissions a State may add that no role holds in the shared policy (so they are not found by looking at the roles). */
+export const OPTIONAL_PERMISSIONS = [TRANSMITTED_READ];
+const CASE_POWER = (p: string) => (p.startsWith('case:') && p !== TRANSMITTED_READ) || p.startsWith('suggestion:') || p.startsWith('exception:') || p.startsWith('transmit:') || p.startsWith('doc:write') || p.startsWith('finding');
 
 /** Memo 17-01: a State may not restrict federal reviewer access. These stay, whatever a State prefers. */
 export const FEDERAL_REVIEWER_MINIMUM = ['case:read:all', 'analytics:read:state'];
@@ -50,7 +54,7 @@ export function applyChanges(roles: TenantConfig['roles'], changes: RoleChange[]
  */
 export function checkLegalFloor(cfg: TenantConfig, before: TenantConfig['roles'], changes: RoleChange[]): FloorResult {
   const { roles: after, problems } = applyChanges(before, changes);
-  const known = new Set(Object.values(cfg.roles).flatMap((r) => r.permissions));
+  const known = new Set([...Object.values(cfg.roles).flatMap((r) => r.permissions), ...OPTIONAL_PERMISSIONS]);
   for (const c of changes) {
     for (const p of [...c.add, ...c.remove]) {
       if (GOVERNANCE(p)) problems.push(`${p} cannot be changed here: it controls who may change access, audit it or approve emergency access`);
@@ -66,6 +70,7 @@ export function standingProblems(cfg: TenantConfig, after: TenantConfig['roles']
   const problems: string[] = [];
   const has = (role: string, test: (p: string) => boolean) => (after[role]?.permissions ?? []).filter(test);
 
+  for (const [role, r] of Object.entries(after)) if (r.permissions.includes(TRANSMITTED_READ) && !r.postTransmissionOnly) problems.push(`${role} may not hold ${TRANSMITTED_READ}: only committee-type roles that see results after transmission can, and only to read`);
   for (const p of FEDERAL_REVIEWER_MINIMUM) if (after.fns_reviewer && !after.fns_reviewer.permissions.includes(p)) problems.push(`fns_reviewer must keep ${p}: a State may not restrict federal reviewer access (Memo 17-01)`);
   for (const role of ['system_admin', 'security_auditor', 'security_manager']) {
     const bad = has(role, CASE_POWER);

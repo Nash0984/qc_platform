@@ -17,7 +17,7 @@ import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
-import { applyChanges, checkLegalFloor, type RoleChange } from '../policy/legalFloor.js';
+import { applyChanges, checkLegalFloor, OPTIONAL_PERMISSIONS, type RoleChange } from '../policy/legalFloor.js';
 
 const Perm = z.string().regex(/^[a-z_]+(:[a-z_]+)+$/);
 const ChangeSchema = z.object({ role: z.string().min(1), add: z.array(Perm).default([]), remove: z.array(Perm).default([]) });
@@ -74,7 +74,8 @@ export class AccessSettingsService {
   async view(p: Principal) {
     if (p.kind !== 'human' || !this.policy.has(p, 'access:read')) return this.deny(p, 'access.view', 'requires access:read');
     const changes = await q<any>(this.db, 'SELECT * FROM access_changes WHERE tenant_id=$1 ORDER BY proposed_at DESC', [this.cfg.tenantId]);
-    return { baseline: this.baseRoles, effective: this.cfg.roles, changes: changes.map((c) => ({ ...c, changes: JSON.parse(c.changes) })) };
+    const catalog = [...new Set([...Object.values(this.baseRoles).flatMap((r) => r.permissions), ...OPTIONAL_PERMISSIONS])].sort();
+    return { catalog, baseline: this.baseRoles, effective: this.cfg.roles, changes: changes.map((c) => ({ ...c, changes: JSON.parse(c.changes) })) };
   }
 
   async propose(p: Principal, input: unknown): Promise<{ id: string }> {
