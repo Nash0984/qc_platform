@@ -23,4 +23,4 @@ $$;
 
 ALTER TABLE rule_records DROP CONSTRAINT IF EXISTS rule_records_governing_check;
 ALTER TABLE rule_records ADD CONSTRAINT rule_records_governing_check
-  CHECK (seeded_from IS NOT NULL OR tier > 1 OR rule_governing_valid(record->'source'->'governing'));
+  CHECK (seeded_from IS NOT NULL OR tier > 1 OR rule_governing_valid(record->'source'->'governing')) NOT VALID;

@@ -1,3 +1,4 @@
+-- NOT VALID: this file runs on every start; the rule function is replaced again by later files, so existing rows must not be re-checked against this older version. New and changed rows are still checked.
 -- Every rule at tier 0 or 1 must name complete governing sources, with no exemption for rules loaded from the seed files.
 -- A governing source now also records when the document was read and who reviewed it.
 CREATE OR REPLACE FUNCTION rule_governing_valid(sources jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
@@ -22,4 +23,4 @@ $$;
 
 ALTER TABLE rule_records DROP CONSTRAINT IF EXISTS rule_records_governing_check;
 ALTER TABLE rule_records ADD CONSTRAINT rule_records_governing_check
-  CHECK (tier > 1 OR rule_governing_valid(record->'source'->'governing'));
+  CHECK (tier > 1 OR rule_governing_valid(record->'source'->'governing')) NOT VALID;
