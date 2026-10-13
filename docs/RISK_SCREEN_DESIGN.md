@@ -1,6 +1,6 @@
 # Risk screen: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: slices 1 (feature extraction) and 2 (rule-list loader and case screening) are built and tested; slices 3 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
+Status, 2026-10-13: slices 1 (feature extraction), 2 (rule-list loader and case screening) and 3 (prediction record, service, HG-2 suggestion) are built and tested; slices 4 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
 
 ## What it is for
 
@@ -224,6 +224,14 @@ Slice 2, `src/domain/screenRules.ts`: reads a rule as `feature op number` terms 
 Until the case-record plumbing supplies months since certification, expedited status, member ABAWD status and the like, most real cases will read `unavailable`. That is the contract working, not a bug.
 
 Review of slices 1 and 2: an independent test file written only from the upstream README, data dictionary and rows (199 tests) found one disagreement with the implementation (an empty band, resolved above); an adversarial security pass found 11 items, all fixed or recorded here; a CodeRabbit-style review found the member-list padding and the missing loader tests, both fixed. CodeRabbit may rate-limit, so it runs once per slice, not per edit.
+
+Slice 3, `src/db/029_screen_predictions.sql` and `src/domain/screenService.ts`: scoring a sampled case writes one row to `screen_predictions` and nothing else except, when flagged, one HG-2 suggestion.
+- The table is append-only: updates, deletes and truncates are refused by database triggers. Each row records the model id and version, list file, list SHA-256, budget, roles, result (`flagged`, `not_flagged`, `unavailable`), the reason when unavailable, fired ranks, what was missing, the features used, and `provenance = unvalidated_prior`. A check keeps `unavailable` and its reason together.
+- A flagged case opens one HG-2 task of kind `risk-screen` for the case's reviewer, with the plain-language note "This case matches a pattern seen in past payment errors. It is a reason to look closely, not a finding." A second run on the same list does not open a second task. Only a qc_reviewer can accept or reject, a reason is required, and an open suggestion blocks the case from moving past determination.
+- The audit entry holds result, reason, model, version and list digest, not the figures.
+- Proof the screen cannot affect which cases get sampled (7 CFR 275.11 to 275.12): the screen modules and migration never name any sample table or sampling code (static scan), and the sample tables and cases hash the same before and after scoring (test). 12 tests.
+- Case-record facts (months since certification, ABAWD, expedited and so on) come from `certFacts()`, which returns nothing until slice 4 plumbing exists, so real cases read `unavailable` for now.
+- CodeRabbit is signed out on this machine (needs `coderabbit auth login`). Review for this slice used the engineering code-review skill and an independent test pass instead.
 
 ### Code-review findings still open (engineering code-review skill, 2026-10-13)
 
