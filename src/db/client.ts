@@ -10,6 +10,8 @@
  */
 import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
+import { Pool as NeonPool, neonConfig } from '@neondatabase/serverless';
+import ws from 'ws';
 import { readFileSync } from 'node:fs';
 
 /** What every query runner offers: the database itself and the transaction handed to a `transaction()` callback. */
@@ -89,8 +91,12 @@ export type PgOptions = {
   max?: number;
 };
 
-const newPool = (url: string, max: number) => {
-  const pool = new pg.Pool({ connectionString: url, max, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, query_timeout: 60_000, types });
+/** Neon hosts use Neon's own driver (WebSocket transport); any other Postgres uses the standard driver. */
+const isNeon = (url: string) => /\.neon\.tech(:|\/|$)/.test(new URL(url).host);
+const newPool = (url: string, max: number): pg.Pool => {
+  if (isNeon(url)) neonConfig.webSocketConstructor = ws;
+  const Pool = (isNeon(url) ? NeonPool : pg.Pool) as typeof pg.Pool;
+  const pool = new Pool({ connectionString: url, max, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, query_timeout: 60_000, types });
   // An idle connection dropped by the host must not crash the server; the pool replaces it.
   pool.on('error', (e) => console.error('database pool: idle connection error:', e.message));
   return pool;
