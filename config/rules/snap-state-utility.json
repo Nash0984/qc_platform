@@ -478,21 +478,21 @@
         "snippet": "SUA $663",
         "snippetHash": "bcdf6b55770e1864b528edd9b83917c28853e9a3ed5a1296f5c1164376f17cc3",
         "tier": 0,
-        "url": "https://basicneeds.ucmerced.edu/sites/g/files/ufvvjh411/f/documents/CalFreshFiles/ffy_2026_cola_acin_i-46_25.pdf",
+        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
         "governing": [
           {
-            "identity": "cdss-acin-i-46-25",
+            "identity": "cdss-acin-i-46-25-original",
             "citation": "CDSS All County Information Notice I-46-25 (2025-09-03), FFY 2026 CalFresh COLA",
             "documentType": "notice",
-            "url": "https://basicneeds.ucmerced.edu/sites/g/files/ufvvjh411/f/documents/CalFreshFiles/ffy_2026_cola_acin_i-46_25.pdf",
-            "readOnline": true,
+            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:f4df2be42cf027b6b141d94ac9b19968176bbb7d7a351c74cb39b28a98ff258f"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Copy of the notice hosted by UC Merced; the CDSS original was not fetched. Notice: households with heating and cooling costs separate from rent or mortgage are eligible for the SUA. Copy hosted by UC Merced; the CDSS original was not fetched. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file."
@@ -516,21 +516,21 @@
         "snippet": "LUA $170",
         "snippetHash": "89178dee5d1227c6068d0fa0cafc417f088b894220dfc6f0cfa8de09d6bd9c26",
         "tier": 0,
-        "url": "https://basicneeds.ucmerced.edu/sites/g/files/ufvvjh411/f/documents/CalFreshFiles/ffy_2026_cola_acin_i-46_25.pdf",
+        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
         "governing": [
           {
-            "identity": "cdss-acin-i-46-25",
+            "identity": "cdss-acin-i-46-25-original",
             "citation": "CDSS All County Information Notice I-46-25 (2025-09-03), FFY 2026 CalFresh COLA",
             "documentType": "notice",
-            "url": "https://basicneeds.ucmerced.edu/sites/g/files/ufvvjh411/f/documents/CalFreshFiles/ffy_2026_cola_acin_i-46_25.pdf",
-            "readOnline": true,
+            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:f4df2be42cf027b6b141d94ac9b19968176bbb7d7a351c74cb39b28a98ff258f"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Notice: applies to households that do not qualify for the SUA but have expenses for at least two separate utilities other than heating and cooling. Copy hosted by UC Merced. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file."
@@ -554,21 +554,21 @@
         "snippet": "TUA $20",
         "snippetHash": "fcf77f068aaa86c339db2285ab0980512143af021314b34d0de8d849f7e1ebe1",
         "tier": 0,
-        "url": "https://basicneeds.ucmerced.edu/sites/g/files/ufvvjh411/f/documents/CalFreshFiles/ffy_2026_cola_acin_i-46_25.pdf",
+        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
         "governing": [
           {
-            "identity": "cdss-acin-i-46-25",
+            "identity": "cdss-acin-i-46-25-original",
             "citation": "CDSS All County Information Notice I-46-25 (2025-09-03), FFY 2026 CalFresh COLA",
             "documentType": "notice",
-            "url": "https://basicneeds.ucmerced.edu/sites/g/files/ufvvjh411/f/documents/CalFreshFiles/ffy_2026_cola_acin_i-46_25.pdf",
-            "readOnline": true,
+            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACINs/2025/I-46_25.pdf",
             "retrievedAt": "2026-10-12",
-            "reviewedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+            "reviewedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule"
+            "roleExplanation": "The State notice sets the utility allowances for October 2025 recorded in this rule",
+            "sha256": "sha256:f4df2be42cf027b6b141d94ac9b19968176bbb7d7a351c74cb39b28a98ff258f"
           }
         ],
-        "verifiedBy": "graham.oneill@gmail.com, signed off 2026-10-12 on an online read (no stored copy)",
+        "verifiedBy": "Claude, primary-text read 2026-10-12 of the stored CDSS original; signed off by graham.oneill@gmail.com 2026-10-12 (earlier sign-off was on the UC Merced copy)",
         "verifiedAt": "2026-10-12"
       },
       "notes": "Copy hosted by UC Merced. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file."
