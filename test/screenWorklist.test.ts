@@ -140,7 +140,57 @@ test('the run report compares how many cases in each group were found to need co
   assert.deepEqual(r.comparison, { onList: 10, decided: 6, notReviewed: 0, reviewed: 6, corrected: 1 });
   assert.equal(r.provenance, 'unvalidated_prior'); assert.equal(r.nCases, 52);
   await assert.rejects(() => svc.runReport(supervisor, run.id), (x: any) => x.status === 403);
-  await assert.rejects(() => svc.workList(human('x', 'qc_reviewer'), run.id), (x: any) => x.status === 403);
+  await assert.rejects(() => svc.workList(human('x', 'county_staff'), run.id), (x: any) => x.status === 403);
+  assert.deepEqual(await svc.workList(human('x', 'qc_reviewer'), run.id), [], 'a reviewer sees only what was given to them, which is nothing yet');
+});
+
+async function withReviewers(w: Awaited<ReturnType<typeof world>>) {
+  const { e } = w;
+  const t = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id;
+  const mkUser = async (id: string, supervisor: string | null, role = 'qc_reviewer') => {
+    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)", [id, t, `${id}@example.test`, id, supervisor]);
+    await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
+  };
+  await mkUser('sup-1', null, 'qc_supervisor'); await mkUser('sup-2', null, 'qc_supervisor');
+  await mkUser('rev-a', 'sup-1'); await mkUser('rev-b', 'sup-1'); await mkUser('rev-c', 'sup-2');
+  return { revA: human('rev-a', 'qc_reviewer'), revB: human('rev-b', 'qc_reviewer') };
+}
+
+test('delegation: a supervisor gives a case to their own reviewer, who then sees and decides only that case; the arm stays hidden until they decide', async () => {
+  const w = await world(); const { e, svc, supervisor } = w; const { revA, revB } = await withReviewers(w);
+  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:screen');
+  const [first, second] = await svc.workList(supervisor, run.id);
+  const given = await svc.assign(supervisor, run.id, first.predictionId, 'rev-a');
+  assert.equal(given.assignedTo, 'rev-a');
+  const mine = await svc.workList(revA, run.id);
+  assert.deepEqual(mine.map((x) => x.predictionId), [first.predictionId]); assert.equal(mine[0].arm, undefined, 'a reviewer is not told why the case is on the list');
+  assert.deepEqual(await svc.workList(revB, run.id), [], 'another reviewer sees nothing');
+  await assert.rejects(() => svc.recordDisposition(revB, run.id, first.predictionId, 'reviewed_no_issue'), (x: any) => x.status === 403);
+  await assert.rejects(() => svc.recordDisposition(revA, run.id, second.predictionId, 'reviewed_no_issue'), (x: any) => x.status === 403, 'an unassigned case cannot be decided');
+  const done = await svc.recordDisposition(revA, run.id, first.predictionId, 'reviewed_corrected');
+  assert.ok(done.arm, 'after deciding, the reviewer is shown why'); assert.equal(done.disposition, 'reviewed_corrected');
+  await svc.assign(supervisor, run.id, first.predictionId, 'rev-b');
+  assert.deepEqual(await svc.workList(revA, run.id), [], 'a later assignment replaces the earlier one');
+  assert.equal((await e.db.query<any>('SELECT count(*)::int n FROM screen_assignments WHERE prediction_id=$1', [first.predictionId])).rows[0].n, 2, 'both assignments are kept');
+  await assert.rejects(() => e.db.query('UPDATE screen_assignments SET assigned_to=$1', ['rev-a']), /append-only/);
+});
+
+test('delegation: only a supervisor assigns, only to an active reviewer who reports to them, and the screen reader roles cannot assign or decide', async () => {
+  const w = await world(); const { svc, supervisor, director } = w; const { revA } = await withReviewers(w);
+  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:screen');
+  const item = (await svc.workList(supervisor, run.id))[0];
+  await assert.rejects(() => svc.assign(revA, run.id, item.predictionId, 'rev-a'), (x: any) => x.status === 403);
+  await assert.rejects(() => svc.assign(director, run.id, item.predictionId, 'rev-a'), (x: any) => x.status === 403);
+  await assert.rejects(() => svc.recordDisposition(director, run.id, item.predictionId, 'reviewed_no_issue'), (x: any) => x.status === 403);
+  await assert.rejects(() => svc.assign(supervisor, run.id, item.predictionId, 'rev-c'), (x: any) => x.status === 400, 'rev-c reports to another supervisor');
+  await assert.rejects(() => svc.assign(supervisor, run.id, item.predictionId, 'sup-2'), (x: any) => x.status === 400, 'the assignee must be a reviewer');
+  await assert.rejects(() => svc.assign(supervisor, run.id, randomUUID(), 'rev-a'), (x: any) => x.status === 404);
+});
+
+test('who may start a run: screen:run (the director) may; a supervisor, a reviewer and an admin may not', async () => {
+  const { svc, supervisor, director } = await world();
+  for (const p of [supervisor, human('r', 'qc_reviewer'), human('a', 'system_admin')]) await assert.rejects(() => svc.runAs(p, MONTH, bigOnly()), (x: any) => x.status === 403);
+  const run = await svc.runAs(director, MONTH, bigOnly()); assert.equal(run.runBy, 'dir-1');
 });
 
 test('an empty month is a 404 and a malformed month a 400, and nothing is written', async () => {

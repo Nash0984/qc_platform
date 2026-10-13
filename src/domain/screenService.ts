@@ -6,7 +6,7 @@
  * @module domain/screenService
  * @remarks
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
- * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with case:read:unit or case:read:state; decisions need case:assign; arms and rule numbers show unblinded only with analytics:read:state or after a decision is recorded.
+ * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with screen:work (a supervisor sees all of it, a reviewer only the cases given to them) or screen:read (all of it, unblinded); decisions need screen:work, and a reviewer can decide only an assigned case; a supervisor assigns with screen:work and case:assign, to a reviewer who reports to them; a run is started by a person with screen:run; reports need screen:read.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -51,7 +51,7 @@ export interface RunSummary {
   nCases: number; nFlagged: number; nNotFlagged: number; nUnavailable: number; nComparison: number; runBy: string; createdAt: string;
 }
 /** One line of a supervisor's list. `arm` and `firedRanks` are present only when the viewer may see why the case is listed. */
-export interface WorkItem { position: number; predictionId: string; caseId: string; caseNumber: string; disposition: Disposition | null; decidedAt: string | null; arm?: 'flagged' | 'comparison'; firedRanks?: number[] }
+export interface WorkItem { position: number; predictionId: string; caseId: string; caseNumber: string; disposition: Disposition | null; decidedAt: string | null; assignedTo: string | null; arm?: 'flagged' | 'comparison'; firedRanks?: number[] }
 export interface ArmReport { onList: number; decided: number; notReviewed: number; reviewed: number; corrected: number }
 export interface RunReport { runId: string; sampleMonth: string; nCases: number; nFlagged: number; nNotFlagged: number; nUnavailable: number; nComparison: number; provenance: 'unvalidated_prior'; flagged: ArmReport; comparison: ArmReport }
 
@@ -183,16 +183,19 @@ export class ScreenService {
    * someone with state-level analytics access, so the comparison is not tipped off.
    */
   async workList(p: Principal, runId: string): Promise<WorkItem[]> {
-    if (p.kind !== 'human' || !(this.policy.has(p, 'case:read:unit') || this.policy.has(p, 'case:read:state'))) return this.deny(p, 'screen.worklist', 'no permission to read the screen work list');
-    const unblinded = this.policy.has(p, 'analytics:read:state');
+    const canWork = this.policy.has(p, 'screen:work'), canReport = this.policy.has(p, 'screen:read');
+    if (p.kind !== 'human' || !(canWork || canReport)) return this.deny(p, 'screen.worklist', 'no permission to read the screen work list');
+    const unblinded = canReport; // report readers see the whole list and why each case is on it; they cannot decide
+    const seesAll = canReport || this.policy.has(p, 'case:assign'); // a supervisor sees the whole list; anyone else sees only what was given to them
     const rows = await q<any>(this.db, `
       SELECT w.position, w.prediction_id, w.case_id, w.arm, c.case_number, pr.fired_ranks,
         (SELECT d.disposition FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition,
-        (SELECT d.decided_at FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS decided_at
+        (SELECT d.decided_at FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS decided_at,
+        (SELECT a.assigned_to FROM screen_assignments a WHERE a.run_id=w.run_id AND a.prediction_id=w.prediction_id ORDER BY a.assigned_at DESC, a.id DESC LIMIT 1) AS assigned_to
       FROM screen_worklist w JOIN cases c ON c.id=w.case_id JOIN screen_predictions pr ON pr.id=w.prediction_id
       WHERE w.run_id=$1 AND w.tenant_id=$2 ORDER BY w.position`, [runId, this.cfg.tenantId]);
-    return rows.map((r) => {
-      const item: WorkItem = { position: r.position, predictionId: r.prediction_id, caseId: r.case_id, caseNumber: r.case_number, disposition: r.disposition ?? null, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null };
+    return rows.filter((r) => seesAll || r.assigned_to === p.id).map((r) => {
+      const item: WorkItem = { position: r.position, predictionId: r.prediction_id, caseId: r.case_id, caseNumber: r.case_number, disposition: r.disposition ?? null, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null, assignedTo: r.assigned_to ?? null };
       if (unblinded || r.disposition) { item.arm = r.arm; item.firedRanks = JSON.parse(r.fired_ranks); }
       return item;
     });
@@ -203,12 +206,16 @@ export class ScreenService {
    * A case that was not reviewed needs a reason of at least 10 characters. No household-facing action follows from a decision here.
    */
   async recordDisposition(p: Principal, runId: string, predictionId: string, disposition: Disposition, reason?: string): Promise<WorkItem> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'case:assign')) return this.deny(p, 'screen.disposition', 'no permission to record a decision on the screen work list');
+    if (p.kind !== 'human' || !this.policy.has(p, 'screen:work')) return this.deny(p, 'screen.disposition', 'no permission to record a decision on the screen work list');
     if (!DISPOSITIONS.includes(disposition)) throw new DomainError('bad_disposition', 'Choose reviewed with no issue, reviewed and corrected, or not reviewed', 400);
     const text = (reason ?? '').trim();
     if (disposition === 'not_reviewed' && text.length < 10) throw new DomainError('reason_required', 'Say why the case was not reviewed (at least 10 characters)', 400);
     const item = await one<any>(this.db, 'SELECT 1 AS ok FROM screen_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
     if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
+    if (!this.policy.has(p, 'case:assign')) { // a reviewer decides only the cases a supervisor gave them
+      const mine = await one<any>(this.db, 'SELECT assigned_to FROM screen_assignments WHERE run_id=$1 AND prediction_id=$2 ORDER BY assigned_at DESC, id DESC LIMIT 1', [runId, predictionId]);
+      if (mine?.assigned_to !== p.id) return this.deny(p, 'screen.disposition', 'that case on the screen work list is not assigned to you');
+    }
     const done = await this.db.transaction(async (tx) => {
       await tx.query('INSERT INTO screen_dispositions (id, tenant_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [randomUUID(), this.cfg.tenantId, runId, predictionId, disposition, text || null, p.id]);
       return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.disposition', resourceType: 'screen_run', resourceId: runId, outcome: 'success', detail: { predictionId, disposition } });
@@ -219,11 +226,36 @@ export class ScreenService {
   }
 
   /**
+   * A supervisor gives one case on the list to one of their own QC reviewers (one who reports to them). A later assignment replaces the
+   * earlier one in the list; every assignment is kept. The reviewer then sees and decides only the cases given to them.
+   */
+  async assign(p: Principal, runId: string, predictionId: string, assigneeId: string): Promise<WorkItem> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'screen:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'screen.assign', 'no permission to assign cases on the screen work list');
+    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM screen_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
+    if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
+    const who = await one<any>(this.db, `SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='qc_reviewer'
+      WHERE u.id=$1 AND u.tenant_id=$2 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$3`, [assigneeId, this.cfg.tenantId, p.id]);
+    if (!who) throw new DomainError('bad_assignee', 'Choose an active QC reviewer who reports to you', 400);
+    const done = await this.db.transaction(async (tx) => {
+      await tx.query('INSERT INTO screen_assignments (id, tenant_id, run_id, prediction_id, assigned_to, assigned_by) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.tenantId, runId, predictionId, assigneeId, p.id]);
+      return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.assign', resourceType: 'screen_run', resourceId: runId, outcome: 'success', detail: { predictionId, assignedTo: assigneeId } });
+    });
+    done();
+    return (await this.workList(p, runId)).find((x) => x.predictionId === predictionId)!;
+  }
+
+  /** Starts a file run for a person. Only screen:run may; the scoring job calls scoreFile directly under its own service account. */
+  async runAs(p: Principal, sampleMonth: string, model: ScreenModel): Promise<RunSummary> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'screen:run')) return this.deny(p, 'screen.file_run', 'no permission to start a screen run');
+    return this.scoreFile(sampleMonth, model, p.id);
+  }
+
+  /**
    * How the run went, for reporting: counts, how much of the list has a decision, and among decided cases the share each group had corrected.
    * That comparison is what shows whether flagging picks out more problems than chance. It carries no names or figures.
    */
   async runReport(p: Principal, runId: string): Promise<RunReport> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'analytics:read:state')) return this.deny(p, 'screen.report', 'no permission to read screen reports');
+    if (p.kind !== 'human' || !this.policy.has(p, 'screen:read')) return this.deny(p, 'screen.report', 'no permission to read screen reports');
     const run = await one<any>(this.db, 'SELECT * FROM screen_runs WHERE id=$1 AND tenant_id=$2', [runId, this.cfg.tenantId]);
     if (!run) throw new DomainError('not_found', 'Run not found', 404);
     const rows = await q<any>(this.db, `

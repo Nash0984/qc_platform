@@ -21,7 +21,8 @@
         "alert:own",
         "letter:send",
         "call:handle",
-        "doc:upload:assigned"
+        "doc:upload:assigned",
+        "screen:work"
       ],
       "duties": [
         {
@@ -60,7 +61,8 @@
         "doc:retention:manage",
         "sample:manage",
         "person:review",
-        "coaching:errors:unit"
+        "coaching:errors:unit",
+        "screen:work"
       ],
       "duties": [
         {
@@ -122,7 +124,9 @@
         "doc:legalhold",
         "doc:retention:manage",
         "sample:manage",
-        "person:review"
+        "person:review",
+        "screen:run",
+        "screen:read"
       ],
       "duties": [
         {
@@ -148,7 +152,8 @@
         "training:verify",
         "doc:requirements:edit",
         "ca:read",
-        "ca:write"
+        "ca:write",
+        "screen:read"
       ],
       "duties": [
         {
@@ -179,7 +184,8 @@
       "readOnly": true,
       "permissions": [
         "case:read:all",
-        "analytics:read:state"
+        "analytics:read:state",
+        "screen:read"
       ],
       "duties": [
         {
@@ -202,7 +208,8 @@
         "ops:release",
         "access:propose",
         "access:read",
-        "breakglass:request"
+        "breakglass:request",
+        "screen:configure"
       ],
       "duties": [
         {
