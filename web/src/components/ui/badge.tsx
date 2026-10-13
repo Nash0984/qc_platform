@@ -12,7 +12,7 @@ const badgeVariants = cva(
         default: "bg-primary text-primary-foreground",
         secondary: "",
         destructive: "bg-destructive text-destructive-foreground",
-        outline: "border border-[#565c65] bg-background text-foreground",
+        outline: "border border-input bg-background text-foreground",
       },
     },
     defaultVariants: {

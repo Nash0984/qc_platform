@@ -2,18 +2,26 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** The title of the panel a table sits in; it names the table for screen readers when the table has no label of its own. */
+export const TableLabel = React.createContext<string | undefined>(undefined)
+
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
-  <div tabIndex={0} {...(props["aria-label"] ? { role: "region", "aria-label": props["aria-label"] } : {})} className="relative w-full overflow-auto">
-    <table
-      ref={ref}
-      className={cn("usa-table usa-table--borderless margin-y-0 w-full", className)}
-      {...props}
-    />
-  </div>
-))
+>(({ className, ...props }, ref) => {
+  const panel = React.useContext(TableLabel)
+  const label = props["aria-label"] ?? panel
+  return (
+    <div tabIndex={0} {...(label ? { role: "region", "aria-label": label } : {})} className="relative w-full overflow-auto">
+      <table
+        ref={ref}
+        className={cn("usa-table usa-table--borderless margin-y-0 w-full", className)}
+        {...props}
+        aria-label={label}
+      />
+    </div>
+  )
+})
 Table.displayName = "Table"
 
 const TableHeader = React.forwardRef<

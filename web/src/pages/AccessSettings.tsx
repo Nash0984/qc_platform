@@ -69,7 +69,7 @@ export default function AccessSettings() {
       <ul className="divide-y text-sm">{Object.keys(data.effective).sort().map((r) => { const c = changed(r); return (
         <li key={r} className="py-3">
           <div className="font-semibold">{roleName(r)}{data.effective[r].postTransmissionOnly && <span className="ml-2 font-normal"><Chip>after transmission only</Chip></span>}</div>
-          <details className="mt-1"><summary>{data.effective[r].permissions.length} permissions</summary><p className="mt-1 break-words text-xs">{[...data.effective[r].permissions].sort().join(", ")}</p></details>
+          <details className="mt-1"><summary className="min-h-11 cursor-pointer py-2">{data.effective[r].permissions.length} permissions</summary><p className="mt-1 break-words text-xs">{[...data.effective[r].permissions].sort().join(", ")}</p></details>
           <div className="mt-1 break-words">{c.add.length + c.remove.length === 0 ? <span className="text-muted-foreground">No change from the policy files</span> : <>{c.add.length > 0 && <div>Added: {c.add.join(", ")}</div>}{c.remove.length > 0 && <div>Removed: {c.remove.join(", ")}</div>}</>}</div>
         </li>); })}</ul>
     </Panel>);

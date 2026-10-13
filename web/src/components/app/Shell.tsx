@@ -92,7 +92,7 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
         return (
           <div key={g.group} className="margin-top-2">
             <p className="font-sans-xs text-base-dark text-uppercase text-bold margin-0 padding-x-2 padding-y-1" style={{ letterSpacing: ".1em" }}>{g.group}</p>
-            <ul className="usa-sidenav">
+            <ul className="usa-sidenav [&_a]:!py-2">
               {items.map((x) => (
                 <li key={x.to} className={cn("usa-sidenav__item")}>
                   <a href={"#" + x.to} onClick={(e) => { e.preventDefault(); go(x.to); }} className={cn(active(x.to) && "usa-current")} aria-current={active(x.to) ? "page" : undefined}>

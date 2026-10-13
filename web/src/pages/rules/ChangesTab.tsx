@@ -32,7 +32,7 @@ export function ChangesTab({ onChanged, focus }: { onChanged: () => void; focus?
       {loading ? <Loading /> : error ? <ErrorBox e={error} /> : (
         <Panel className="[&>div]:p-0">
           {!data?.length ? <Empty>No {status} changes.</Empty> : (
-            <Table>
+            <Table aria-label="Proposed rule changes">
               <TableHeader><TableRow><TableHead>Rule</TableHead><TableHead>Change</TableHead><TableHead>Proposed by</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
               <TableBody>{data.map((c) => (
                 <TableRow key={c.id} className="cursor-pointer" tabIndex={0} onClick={() => setOpen(c.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpen(c.id))}>

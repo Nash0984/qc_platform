@@ -158,7 +158,7 @@ function Releases({ can }: { can: boolean }) {
               ? <PickField className="max-w-sm" label="Approved by" id={chk.id("appr")} error={chk.err("appr")} placeholder="Choose a person" value={f.approvedBy} onChange={(v) => setF({ ...f, approvedBy: v })} options={people.data.filter((u) => u.status === "active").map((u) => ({ value: u.id, label: u.name }))} />
               : <TextField className="max-w-sm" label="Approved by" id={chk.id("appr")} error={chk.err("appr")} hint="The approver's account ID." value={f.approvedBy} onChange={(e) => setF({ ...f, approvedBy: e.target.value })} />}
             <AreaField label="Notes" id={chk.id("notes")} error={chk.err("notes")} hint="Write at least 5 characters." rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
-            <Actions><Button type="submit">Record</Button></Actions>
+            <Actions><Button type="submit">Record release</Button></Actions>
           </Form>
         </Panel>)}
     </>

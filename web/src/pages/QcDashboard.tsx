@@ -28,7 +28,7 @@ export default function QcDashboard({ go }: { go: (t: string) => void }) {
   return (
     <>
       <PageHead title="QC dashboard" sub="Payment accuracy work in one place: what needs attention now, where errors concentrate, and how the unit is loaded." />
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
         <Stat label="In progress" value={open.length - pending.length} />
         <Stat label="Awaiting review" value={pending.length} tone={pending.length ? "info" : undefined} /><Stat label={`Past ${S.ref.dispositionDays} days`} value={late.length} tone={late.length ? "bad" : undefined} /><Stat label="Cleared or sent" value={done.length} tone="ok" />
       </div>

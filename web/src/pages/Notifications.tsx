@@ -48,7 +48,7 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
   return (
     <>
       <PageHead title="Notifications" sub="Built from your live cases and decision queue. Reading one only marks it on this device." actions={<Button variant="outline" size="sm" onClick={() => mark(notes.map((n) => n.id))}><Check className="mr-1 h-4 w-4" />Mark all read</Button>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Total" value={notes.length} /><Stat label="Unread" value={unread} tone={unread ? "info" : undefined} /><Stat label="Action needed" value={notes.filter((n) => n.kind === "action").length} tone="warn" /><Stat label="Approvals" value={notes.filter((n) => n.kind === "approval").length} /></div>
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Total" value={notes.length} /><Stat label="Unread" value={unread} tone={unread ? "info" : undefined} /><Stat label="Action needed" value={notes.filter((n) => n.kind === "action").length} tone="warn" /><Stat label="Approvals" value={notes.filter((n) => n.kind === "approval").length} /></div>
       <ToggleGroup type="single" value={f} onValueChange={(v) => v && setF(v)} variant="outline" className="mb-3 justify-start"><ToggleGroupItem value="all">All</ToggleGroupItem><ToggleGroupItem value="unread">Unread ({unread})</ToggleGroupItem><ToggleGroupItem value="action">Action needed</ToggleGroupItem></ToggleGroup>
       <Panel className="p-0">
         {shown.length === 0 ? <Empty>You have no notifications. New ones appear here when something needs you.</Empty> : <ul className="divide-y">{shown.map((n) => { const I = n.kind === "alert" && n.title.startsWith("Past") ? AlertTriangle : Icon[n.kind]; return (

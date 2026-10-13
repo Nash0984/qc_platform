@@ -33,7 +33,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
     <>
       <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`} sub="Prevention, detection, review, correction and learning in one loop. Start with what is due." />
       {canCases() && (
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
           <Stat label="Due in 14 days" value={soon} tone={soon ? "warn" : undefined} />
           <Stat label={`Past ${S.ref.dispositionDays} days`} value={late} tone={late ? "bad" : undefined} />
