@@ -1,6 +1,6 @@
 # Risk screen: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: slices 1 (feature extraction), 2 (rule-list loader and case screening) 3 (prediction record, service, HG-2 suggestion) and 4 (whole-file scoring, work list; service only) are built and tested; slices 5 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
+Status, 2026-10-13: slices 1 (feature extraction), 2 (rule-list loader and case screening) 3 (prediction record, service, HG-2 suggestion) 4 (whole-file scoring, work list; service only) and 5 (governed settings; service only) are built and tested; slices 6 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
 
 ## What it is for
 
@@ -242,6 +242,14 @@ Slice 4, `src/db/030_screen_runs.sql`, `src/domain/screenService.ts`, `src/domai
 - Delegation: a supervisor (`screen:work` plus `case:assign`) gives individual cases to a QC reviewer who reports to them (`screen_assignments`, migration 031, append-only, newest wins). A reviewer sees and decides only the cases given to them and stays blind to the group until they decide. Report readers see the whole list unblinded but cannot decide or assign.
 - Open: a supervisor sees the whole list, not only their own unit's cases; routes and UI are slice 8.
 - 16 tests in `test/screenWorklist.test.ts`.
+
+Slice 5, `src/db/032_screen_settings.sql`, `src/domain/screenSettings.ts`: the screen's on/off switch, rule list and rule roles are a governed, versioned setting. Service only; no routes or screens yet.
+- With nothing approved the screen is off. Both `ScreenService.runAs` (a person with `screen:run`) and `runJob` (the scheduled job, which must be named `job:...`) refuse to run unless the active settings say enabled, and each run records the settings version it ran under (`screen_runs.settings_version`). `scoreFile` stays as the low-level call that tests and the back-test (slice 6) use with an explicit model.
+- Propose: System admin (`screen:configure`), with `enabled`, a delivered list file (its name must match the budget pattern and it must load and match its manifest digest), `core` or `core,buffer`, and a reason of at least 10 characters.
+- Approve or reject: new gate HG-10 (State QC Director, human, AAL2, step-up, note of at least 10 characters). SOD-5: the proposer cannot decide. The list is checked again at approval. Approval is refused as `stale` if the active version moved since the proposal; the active version becomes `superseded` and the new one takes the next version number in one transaction. Rolling back is a new proposal. Only the proposer can withdraw.
+- `screen_settings` is append-only in the way that matters: a trigger refuses any edit to the settings columns, deletes and truncates, and allows status to move only forward (proposed to active, rejected or withdrawn; active to superseded).
+- Open: there is no fast "off" for an emergency; it takes a proposal and a Director's step-up approval. If Graham wants an immediate switch-off by one role, it needs its own decision (and its own audit). Budget is taken from the list file name, so there is no separate budget setting. Routes and UI are slice 8.
+- 8 tests in `test/screenSettings.test.ts`; `test/policy.test.ts` now expects ten gates.
 
 ### Code-review findings still open (engineering code-review skill, 2026-10-13)
 

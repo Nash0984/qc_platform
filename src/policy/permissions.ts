@@ -4,10 +4,10 @@
 /**
  * @file Permission engine: what each role may do, who can see or work a case, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
  * @module policy/permissions
- * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-7 and rules SOD-1 to SOD-4 as configured in config/policy/base.json
+ * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-10 and rules SOD-1 to SOD-5 as configured in config/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` , `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear` and `param:decide`.
+ * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` , `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide` and `screen:configure`.
  */
 import { stageMarks, type StageMarks } from '../domain/stages.js';
 import type { TenantConfig } from '../config.js';
@@ -77,8 +77,9 @@ export class Policy {
       const sod = this.sod(p, 'case:clear', ctx.case);
       if (!sod.allow) return sod;
     }
-    if (gateId === 'HG-7') {
-      const sod = this.sod(p, 'param:decide', undefined, { proposedBy: ctx.proposedBy });
+    const sodAction = gateId === 'HG-7' ? 'param:decide' : gateId === 'HG-10' ? 'screen:configure' : null;
+    if (sodAction) {
+      const sod = this.sod(p, sodAction, undefined, { proposedBy: ctx.proposedBy });
       if (!sod.allow) return sod;
     }
     return { allow: true, reason: 'human gate satisfied', rule: g.id };

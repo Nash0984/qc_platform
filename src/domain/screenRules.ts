@@ -160,6 +160,9 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   return list;
 }
 
+/** Where the delivered rule lists and their manifest live. */
+export const SCREEN_DIR = 'config/screening/giannella-snap-qc';
+
 export const strataOf = (hh: number): Stratum => {
   if (!Number.isInteger(hh) || hh < 1) throw new RuleListError('household size must be a whole number of at least 1');
   return hh === 1 ? '1' : hh <= 3 ? '2-3' : '4+';

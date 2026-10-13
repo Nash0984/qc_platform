@@ -28,7 +28,7 @@ Every test builds its world through `bootWorld` in `test/support.ts` (the app's 
 | DE-7.4 | Removed or disabled user loses access within TBD minutes | delaware.access: "disabling an account ends its sessions at once..." | Covered |
 | DE-7.5 | Accept Okta MFA assertion when the state trusts it | api OIDC test checks the opposite case (local MFA still required) | Partly covered |
 | DE-7.7 | Break-glass administrator | delaware.access: "break-glass..." | Covered for configuration, two approvers, time limit and logging; expiry sweep and close not asserted |
-| DE-8.1 | Roles and permissions defined in configuration | delaware.access: role change refused when duties conflict, applied and logged; policy: "config defines SOD-1 to SOD-4...", "scope per role", "validateInvariants accepts the shipped config" | Partly covered |
+| DE-8.1 | Roles and permissions defined in configuration | delaware.access: role change refused when duties conflict, applied and logged; policy: "config defines SOD-1 to SOD-5...", "scope per role", "validateInvariants accepts the shipped config" | Partly covered |
 | DE-8.2 | Same person cannot prepare and approve | policy: "SOD-1...", "sod() for case:clear and case:amend..."; rulechanges: "SOD-4..."; workflow: "full review... SoD and step-up enforced" | Covered |
 | DE-8.3 | Role changes logged; periodic access report | delaware.access: "access report lists exactly the users and roles..." | Covered |
 | DE-9.1 | Rules held as dated records | rules.core, rules.store, rules.hardening, calc: "FY2027 benefit tables are in force..." | Covered |

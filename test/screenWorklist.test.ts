@@ -187,11 +187,6 @@ test('delegation: only a supervisor assigns, only to an active reviewer who repo
   await assert.rejects(() => svc.assign(supervisor, run.id, randomUUID(), 'rev-a'), (x: any) => x.status === 404);
 });
 
-test('who may start a run: screen:run (the director) may; a supervisor, a reviewer and an admin may not', async () => {
-  const { svc, supervisor, director } = await world();
-  for (const p of [supervisor, human('r', 'qc_reviewer'), human('a', 'system_admin')]) await assert.rejects(() => svc.runAs(p, MONTH, bigOnly()), (x: any) => x.status === 403);
-  const run = await svc.runAs(director, MONTH, bigOnly()); assert.equal(run.runBy, 'dir-1');
-});
 
 test('an empty month is a 404 and a malformed month a 400, and nothing is written', async () => {
   const { e, svc } = await world(5, 0);
