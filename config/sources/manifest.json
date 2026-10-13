@@ -567,6 +567,19 @@
       "note": "Official CDSS posting (older address). Superseded in part by ACL 25-68; the SUAS payment amount is stated here. Text extracted with pdftotext -layout.",
       "raw": "raw/cdss-acl-14-66.pdf",
       "rawSha256": "sha256:53fe8360e88da6394c36f3931d2e6b96ce005f913c59d073ff0584197372cdbe"
+    },
+    {
+      "id": "cdss-acl-24-59",
+      "title": "CDSS All County Letter 24-59 (2024-08-16), CalFresh Standard Medical Deduction Demonstration Project: increased standard medical deduction amount",
+      "documentType": "notice",
+      "citation": "CDSS ACL 24-59",
+      "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+      "retrievedAt": "2026-10-12",
+      "file": "cdss-acl-24-59.txt",
+      "sha256": "sha256:f6eb2a356eec1a89a7457a08e86ff10e5dc57100067eaf9bdeaafabba9c4bef3",
+      "note": "Official CDSS posting. States the project was extended through September 30, 2025 (ACL 21-117); no later extension is in the documents held. Text extracted with pdftotext -layout.",
+      "raw": "raw/cdss-acl-24-59.pdf",
+      "rawSha256": "sha256:cde9de5bf3a3b502c6c1492b87e9667494b26db10a20da6d245e85d59604c964"
     }
   ]
 }
