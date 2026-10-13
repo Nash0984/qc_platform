@@ -45,26 +45,26 @@ export class Audit {
   subscribe(fn: (r: { ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string }) => void): void { this.listeners.push(fn); }
 
   append(e: AuditEntry): Promise<void> {
-    const attempt = async () => {
-      const last = await one<{ hash: string }>(this.db, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.tenantId]);
-      const prev = last?.hash ?? GENESIS;
-      const rec = {
-        tenant: this.tenantId, ts: new Date().toISOString(), actor: e.actorId ?? '', roles: (e.actorRoles ?? []).join(','),
-        action: e.action, rtype: e.resourceType ?? '', rid: e.resourceId ?? '', outcome: e.outcome, detail: canonical(e.detail ?? {}),
-      };
-      const hash = hashRecord(prev, rec);
-      await this.db.query(
-        'INSERT INTO audit_log (tenant_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
-        [rec.tenant, rec.ts, rec.actor || null, rec.roles, rec.action, rec.rtype || null, rec.rid || null, rec.outcome, rec.detail, prev, hash],
-      );
+    const run = async () => {
+      // The lock is held to the end of the transaction, so writers in any process take turns and the chain cannot fork.
+      // (The unique index in 006 stays as the database's own backstop.)
+      const rec = await this.db.transaction(async (tx) => {
+        await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`audit:${this.tenantId}`]);
+        const last = await one<{ hash: string }>(tx, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.tenantId]);
+        const prev = last?.hash ?? GENESIS;
+        const rec = {
+          tenant: this.tenantId, ts: new Date().toISOString(), actor: e.actorId ?? '', roles: (e.actorRoles ?? []).join(','),
+          action: e.action, rtype: e.resourceType ?? '', rid: e.resourceId ?? '', outcome: e.outcome, detail: canonical(e.detail ?? {}),
+        };
+        await tx.query(
+          'INSERT INTO audit_log (tenant_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+          [rec.tenant, rec.ts, rec.actor || null, rec.roles, rec.action, rec.rtype || null, rec.rid || null, rec.outcome, rec.detail, prev, hashRecord(prev, rec)],
+        );
+        return rec;
+      });
       for (const l of this.listeners) { try { l(rec); } catch { /* exporting must never break auditing */ } }
     };
-    // A second writer (another process) can read the same last entry. The database refuses the fork; read the new last entry and try again.
-    const run = async () => {
-      for (let i = 0; ; i++) {
-        try { return await attempt(); } catch (err: any) { if (err?.code !== '23505' || i >= 5) throw err; }
-      }
-    };
+    // Appends from this process queue up, so a burst holds one connection at a time instead of many waiting on the lock.
     const next = this.chain.then(run, run) as Promise<void>;
     this.chain = next.catch(() => undefined);
     return next;
