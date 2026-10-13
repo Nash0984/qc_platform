@@ -74,7 +74,7 @@ test('flags map to 1 and 0', () => {
 // Missing-input rule: every certified-record fact, when absent, makes exactly its own feature unavailable and never a zero.
 const missing: [Partial<CertFacts>, FeatureName][] = [
   [{ monthsSinceCert: null }, 'months_since_cert_n'], [{ monthsSinceCert: undefined }, 'months_since_cert_n'], [{ monthsSinceCert: -1 }, 'months_since_cert_n'], [{ monthsSinceCert: NaN }, 'months_since_cert_n'],
-  [{ expedited: null }, 'expedited_i'], [{ memberAbawd: null }, 'percent_abawd'], [{ memberAbawd: [] }, 'percent_abawd'], [{ memberAbawd: [true, true, true] }, 'percent_abawd'],
+  [{ expedited: null }, 'expedited_i'], [{ memberAbawd: null }, 'percent_abawd'], [{ memberAbawd: [] }, 'percent_abawd'], [{ memberAbawd: [true, true, true] }, 'percent_abawd'], [{ memberAbawd: [true] }, 'percent_abawd'], [{ memberAbawd: [true, null as unknown as boolean] }, 'percent_abawd'], [{ memberAbawd: ['false' as unknown as boolean, true] }, 'percent_abawd'],
   [{ married: null }, 'married'], [{ children: null }, 'children_i'], [{ bbce: null }, 'bbce_state_i'],
   [{ suaAnchorCents: null }, 'utilities_sua'], [{ suaAnchorCents: 0 }, 'utilities_sua'],
   [{ reportedAmountsCents: null }, 'count_divisible_by_100'], [{ reportedAmountsCents: [1.5] }, 'count_divisible_by_100'], [{ reportedAmountsCents: [-100] }, 'count_divisible_by_100'],
@@ -105,4 +105,22 @@ test('bad certified figures make the dependent features unavailable, never zero'
 test('the unavailable result names what it needed, so a reviewer can see why', () => {
   const x = feats({}, { monthsSinceCert: null }).months_since_cert_n;
   assert.ok(!x.ok && x.needs.includes('cert.monthsSinceCert'));
+});
+
+test('shelter expenses: a null or non-numeric rent or utility is unavailable and names the field at fault, never read as zero', () => {
+  const direct = (o: Partial<Inputs>) => screenFeatures({ ew: { ...base, ...o }, result: calc(base, P), cert }).shelter_expenses_by_hh_size;
+  const a = direct({ rent: null as unknown as number });
+  assert.ok(!a.ok && a.needs.join() === 'ew.rent');
+  const b = direct({ util: true as unknown as number });
+  assert.ok(!b.ok && b.needs.join() === 'ew.util');
+  const c = direct({ rent: undefined as unknown as number, util: -1 });
+  assert.ok(!c.ok && c.needs.join() === 'ew.rent,ew.util');
+});
+
+test('benefit ratios stay between 0 and 1 for the capped one, and are never infinite', () => {
+  const f = feats();
+  assert.ok(val(f, 'rawben_rel_max') >= 0 && val(f, 'rawben_rel_max') <= 1);
+  const r = calc(base, P);
+  const bad = screenFeatures({ ew: base, result: { ...r, L: { ...r.L, 32: 1e-300 } }, cert });
+  for (const n of ['rawben_rel_max', 'unc_rawben_rel_max'] as FeatureName[]) { const x = bad[n]; assert.ok(!x.ok || Number.isFinite(x.value), n); }
 });

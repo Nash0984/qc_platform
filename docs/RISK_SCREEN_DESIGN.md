@@ -1,6 +1,6 @@
 # Risk screen: design (DRAFT for Graham's review)
 
-Status: design only, 2026-10-13. Nothing here is built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
+Status, 2026-10-13: slices 1 (feature extraction) and 2 (rule-list loader and case screening) are built and tested; slices 3 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the screen deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
 
 ## What it is for
 
@@ -208,3 +208,27 @@ Two public examples are the closest to what this screen is. The design now takes
 2. FNS "Introduction to Risk Assessment" guide (Westat). Taken: (a) leave out fields that are often corrected in interviews, so every feature carries a provenance note and only the certified case record feeds it; (b) log the case ID of every flagged case and the benefit amount before any review; (c) stratified confusion matrices, including family and parental status; (d) prefer interpretable models (our rule lists qualify); (e) set the flag threshold by review capacity (our budget of 5 or 10 percent); (f) track the hit share of flagged cases in real time and reassess after caseload or policy change; (g) decide whether local offices may customise the tool (answer for V1: no).
 
 Not available to us: the Connecticut analysis plan and models are restricted. Nothing was copied from them.
+
+## Built so far (2026-10-13)
+
+Slice 1, `src/domain/screenFeatures.ts`: 19 features from the agency's certified figures only, in dollars; each is a number or `unavailable` with the inputs it needed. Review fixes: a household-member list shorter than the household is unavailable (never padded); a null or non-numeric rent or utility is unavailable and named; ratios are never infinite. An empty list of income and deduction amounts means "the record was read and has none" and counts as zero; callers pass `null` when the record has not been loaded.
+
+Slice 2, `src/domain/screenRules.ts`: reads a rule as `feature op number` terms joined by `&` (four operators, no `eval`), checks the file's SHA-256 against `MANIFEST.json`, and screens a case. Rules:
+- A rule that fired is certain, whatever else is missing. A rule with one definitely-false condition is false even if another input is missing.
+- `not_flagged` only when at least one active rule exists for the household's size band, every one could be checked, and none fired. Otherwise `unavailable`, naming the inputs.
+- A list with nothing for a household's band is `unavailable` (`no_rules_for_band`), never `not_flagged`. The delivered-list loader also refuses a list with no core rule in any band.
+- Active rules are `core` by default; `buffer` rules are substitutes. Roles cannot be empty.
+- Limits: file 1 MB, 10,000 rows, 60 columns, 2,000 characters a field, 12 conditions a rule. Numbers must be plain decimals in range; quotes must be well-formed; repeated column names, a bad UTF-8 file or a file that is not a regular file are refused. Error text never contains the file path or the real digest.
+- The digest proves the file is the one on record. It proves nothing about who wrote it unless the manifest comes from a separate, trusted place. When lists become admin-supplied (slice 5) the digest must come from a signed or two-person-approved change, not from the upload.
+
+Until the case-record plumbing supplies months since certification, expedited status, member ABAWD status and the like, most real cases will read `unavailable`. That is the contract working, not a bug.
+
+Review of slices 1 and 2: an independent test file written only from the upstream README, data dictionary and rows (199 tests) found one disagreement with the implementation (an empty band, resolved above); an adversarial security pass found 11 items, all fixed or recorded here; a CodeRabbit-style review found the member-list padding and the missing loader tests, both fixed. CodeRabbit may rate-limit, so it runs once per slice, not per edit.
+
+### Code-review findings still open (engineering code-review skill, 2026-10-13)
+
+1. `homeless` coding is unverified. Upstream builds it as `homeded != 1` (a homeless-deduction code), so it means "a homeless shelter deduction was applied". Our `ew.homeless` is "household is homeless" and the household may choose actual costs instead (`homelessActual`). Until checked against the FNS tech documentation, derive it as `homeless && !homelessActual` and test it. Only 4 rules use it (all `homeless <= 0`).
+2. `unc_rawben_rel_max` for an ineligible household: our computation still yields a number. Upstream may not include such cases in that column. Check against the tech documentation before back-testing (slice 6).
+3. Dollar year: thresholds are in upstream's 2026 dollars; our FY2027 amounts are one year later. The CPI question is still open for Graham.
+4. Performance and reuse: `screenCase` scans every rule on every call (fine for one case; for the whole monthly file in slice 4, pre-index rules by band once) and `loadRuleList` reads and hashes the file each call (load once per list change and cache the result with its digest).
+5. `topRank` is the lowest rank that fired; it is a display aid, not a score. The UI must say "matches a pattern seen in past errors", never a probability.
