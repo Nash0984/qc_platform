@@ -14,7 +14,7 @@ Sources: FNS Handbook 310; 7 CFR 275.21; QC Policy Memo 16-02 (FNS-published, re
 
 Memo 17-01: states "may not restrict" federal reviewer access to state systems, certification files and QC information. Read-only roles are an option some states may build, not a requirement.
 
-## The nine roles
+## The ten roles
 
 Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state gives to whichever role does it; the shared file gives it to policy staff. Memo 16-02 names no such role and the Minnesota posting cited for it is a QC Lead Worker title.
 
@@ -28,6 +28,7 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 | County staff | Local office / eligibility supervisor receiving findings | Cases from their own office, read only | **Only after transmission to FNS** | Their office, transmitted results only | Memo 16-02 (eligibility worker); X-1.4. **Open: state choice** |
 | System administrator | IT / account administrator | None | Never | None | AUTH_DESIGN separation of duties. **Settled** (design) |
 | Security auditor | Independent auditor | None (audit log only; no case contents) | Never | None | AUTH_DESIGN. **Design choice** |
+| Security manager | The state's designated Agency IS Security Manager (7 CFR 277.18(m)(2)(ii)(H)) | None | Never | None | 277.18(m). **Added 2026-10-13.** Concurs in access changes; cannot be combined with administrator, director, reviewer, supervisor or auditor |
 | Service adapter | Eligibility-system feed | Delivers case extracts; can never make or change a finding | Intake only | None | Sidecar design. **Settled** (design) |
 
 ## Questions this raises
@@ -37,3 +38,10 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 3. **County staff** may be findings-only rather than case access. This is a state setting; the shared base file should hold the federal default.
 4. **Security auditor** can approve break-glass access. That is a design choice worth a second look: an independent auditor who also grants emergency access is a separation-of-duties question.
 5. **FNS read-only** stays as a design choice and the policy file's duty text should say so rather than cite Memo 17-01.
+
+## Changing who sees what (decided 2026-10-13, not yet built)
+
+- State access settings are editable from the product, per state, and never below the **legal floor**: federal reviewers cannot be blocked (Memo 17-01); the administrator holds no case access; committee-type roles see nothing before transmission (Memo 16-02); a reviewer cannot clear their own case.
+- A change is a versioned, effective-dated record with a reason and a legal or operational basis. Grants, revocations, denials and separation-of-duties violations are audited, and if the audit entry cannot be saved the change is refused (pattern from the JAWN authorization catalog).
+- **Who:** the system administrator proposes; the State QC director approves with step-up sign-in; the security manager concurs. The security auditor never approves; it is alerted and reviews afterwards, so it is not auditing its own sign-off.
+- **What federal regulation says:** 7 CFR 277.18(m) requires a security program, a security plan with personnel security, a designated Agency IS Security Manager, a risk analysis when significant system changes occur, and biennial security reviews. It sets no approval workflow for role changes, and it was the only regulation read for this. 7 CFR 272.1(c) and the NIST access-control families are not yet verified.

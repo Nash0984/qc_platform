@@ -236,6 +236,21 @@
           "source": "Sidecar design"
         }
       ]
+    },
+    "security_manager": {
+      "kind": "human",
+      "casework": false,
+      "permissions": [
+        "audit:read",
+        "ops:read",
+        "policy:concur"
+      ],
+      "duties": [
+        {
+          "text": "Hold accountability for the state's SNAP systems security program, and concur in any change to who may see case data",
+          "source": "7 CFR 277.18(m)(2)(ii)(H): the security plan designates an Agency IS Security Manager; changes that touch access are significant system changes needing a risk analysis, 277.18(m)(2)(iii)"
+        }
+      ]
     }
   },
   "roleExclusions": [
@@ -262,6 +277,26 @@
     [
       "security_auditor",
       "system_admin"
+    ],
+    [
+      "security_manager",
+      "system_admin"
+    ],
+    [
+      "security_manager",
+      "qc_director"
+    ],
+    [
+      "security_manager",
+      "qc_reviewer"
+    ],
+    [
+      "security_manager",
+      "qc_supervisor"
+    ],
+    [
+      "security_manager",
+      "security_auditor"
     ]
   ],
   "separationOfDuties": [

@@ -265,7 +265,8 @@ describe('rolesAreCompatible', () => {
       assert.equal(pol.rolesAreCompatible([a, b]), `${a} and ${b} cannot be held by the same person`);
       assert.equal(pol.rolesAreCompatible([b, a]), `${a} and ${b} cannot be held by the same person`);
     }
-    assert.equal(cfg.roleExclusions.length, 6);
+    assert.equal(cfg.roleExclusions.length, 11);
+    for (const r of ['system_admin', 'qc_director', 'qc_reviewer', 'qc_supervisor', 'security_auditor']) assert.ok(cfg.roleExclusions.some(([a, b]) => a === 'security_manager' && b === r), `the security manager cannot also be ${r}`);
   });
   test('allowed combinations return null: single roles, reviewer+supervisor, empty list', () => {
     for (const r of Object.keys(cfg.roles)) assert.equal(pol.rolesAreCompatible([r]), null, r);
