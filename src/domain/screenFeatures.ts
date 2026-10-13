@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Turns one certified case (the agency's own figures and its computed FNS-380 lines) into the 19 numeric features the risk-screen rule lists read, in dollars, and returns each as a number or as unavailable with the inputs it needed. Nothing is defaulted: a missing fact never becomes zero or "low".
+ * @module domain/screenFeatures
+ * @see docs/RISK_SCREEN_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md; 7 CFR 275.11
+ * @remarks
+ * Data handled: household size, income, shelter and deduction amounts and yes/no facts about a case; no names, addresses or identifiers; nothing is stored here.
+ * Access: none - pure computation; the caller decides who may screen a case.
+ */
+import type { CalcResult, Inputs } from './calc.js';
+
+/**
+ * Evidence contract for the risk screen (design: docs/RISK_SCREEN_DESIGN.md).
+ * A feature is either a number or `unavailable` with the inputs it needed. Nothing is ever defaulted to zero or "low":
+ * a missing input never looks like a real value. Only the agency's certified figures feed these features, never the
+ * reviewer's, and never a field that interviews often correct.
+ */
+export type Feature = { ok: true; value: number } | { ok: false; needs: string[] };
+
+export const FEATURE_NAMES = [
+  'HH_size_n', 'earned_by_hh_size', 'unearned_by_hh_size', 'gross_by_hh_size', 'total_deductions_by_hh_size',
+  'shelter_expenses_by_hh_size', 'medical_deductions', 'rawben_rel_max', 'unc_rawben_rel_max', 'utilities_sua',
+  'bbce_state_i', 'elderly_disabled_i', 'children_i', 'married', 'homeless', 'expedited_i', 'months_since_cert_n',
+  'percent_abawd', 'count_divisible_by_100',
+] as const;
+export type FeatureName = (typeof FEATURE_NAMES)[number];
+export type FeatureSet = Record<FeatureName, Feature>;
+
+/** Facts the certified case record carries that calc() does not. Each is optional; an absent one makes only its own features unavailable. */
+export interface CertFacts {
+  /** Months since the last certification, from the case record. */
+  monthsSinceCert?: number | null;
+  /** True for expedited service (timely or not). */
+  expedited?: boolean | null;
+  /** One entry per household member: true when the member is an able-bodied adult without dependents (ABAWD status 2 to 5 in the FNS data). */
+  memberAbawd?: boolean[] | null;
+  /** A spouse is a household member. */
+  married?: boolean | null;
+  /** The household has a child. */
+  children?: boolean | null;
+  /** Certified under broad-based categorical eligibility specifically (not any categorical eligibility). */
+  bbce?: boolean | null;
+  /** The State's published heating and cooling standard utility allowance for the review year, in whole cents. Null when none is published. */
+  suaAnchorCents?: number | null;
+  /** Every income and deduction amount on the certified record, in whole cents, one entry per source. */
+  reportedAmountsCents?: number[] | null;
+}
+
+export interface ScreenInput {
+  /** The agency's certified figures (EW side). Never the reviewer's. */
+  ew: Inputs;
+  /** calc(ew) for the same sample month. */
+  result: CalcResult;
+  cert: CertFacts;
+}
+
+const ok = (value: number): Feature => ({ ok: true, value });
+const no = (...needs: string[]): Feature => ({ ok: false, needs });
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const flag = (v: boolean | null | undefined, need: string): Feature => (typeof v === 'boolean' ? ok(v ? 1 : 0) : no(need));
+/** Whole cents to dollars. The only place this screen turns cents into dollars: the upstream rule lists are written in dollars. */
+const dollars = (cents: number) => cents / 100;
+const ELIGIBLE_BAND_DOLLARS = 10;
+
+/** Utility tier from the upstream definition: 0 none; 1 positive and more than $10 below the anchor; 2 within $10 of the anchor or above. */
+function utilitiesSua(util: number, anchor: number | null | undefined): Feature {
+  if (!isNum(util) || util < 0) return no('ew.util');
+  if (util === 0) return ok(0);
+  if (!isNum(anchor) || anchor <= 0) return no('cert.suaAnchorCents');
+  return ok(dollars(anchor - util) > ELIGIBLE_BAND_DOLLARS ? 1 : 2);
+}
+
+export function screenFeatures(inp: ScreenInput): FeatureSet {
+  const { ew, result: r, cert } = inp;
+  const hhOk = Number.isInteger(ew.hh) && ew.hh >= 1;
+  const money = (...v: number[]) => v.every((x) => isNum(x) && x >= 0);
+  const L = r.L;
+  const perHh = (cents: number, need: string): Feature => (!hhOk ? no('ew.hh') : !money(cents) ? no(need) : ok(dollars(cents) / ew.hh));
+
+  const maxAllot = L[32];
+  const benOk = hhOk && isNum(maxAllot) && maxAllot > 0 && isNum(L[34]) && isNum(L[33]);
+  const gross = isNum(L[9]) ? L[9] : NaN;
+  const dedParts = [L[11], L[15], L[17], L[19], L[29]];
+  const abawd = cert.memberAbawd;
+  const amounts = cert.reportedAmountsCents;
+
+  return {
+    HH_size_n: hhOk ? ok(ew.hh) : no('ew.hh'),
+    earned_by_hh_size: perHh(ew.earned, 'ew.earned'),
+    unearned_by_hh_size: perHh(ew.unearned, 'ew.unearned'),
+    gross_by_hh_size: perHh(gross, 'calc.L9'),
+    total_deductions_by_hh_size: dedParts.every(isNum) ? perHh(dedParts.reduce((a, b) => a + b, 0), 'calc.L11-L29') : no('calc.L11', 'calc.L15', 'calc.L17', 'calc.L19', 'calc.L29'),
+    shelter_expenses_by_hh_size: perHh(ew.rent + ew.util, 'ew.rent'),
+    medical_deductions: isNum(L[15]) && L[15] >= 0 ? ok(dollars(L[15])) : no('calc.L15'),
+    // Benefit relative to the maximum for the household size. Upstream "uncapped" is the maximum less 30 percent of net income, before the floor and the cap.
+    rawben_rel_max: benOk ? ok(L[34] / maxAllot) : no('calc.L32', 'calc.L34'),
+    unc_rawben_rel_max: benOk ? ok((maxAllot - L[33]) / maxAllot) : no('calc.L32', 'calc.L33'),
+    utilities_sua: utilitiesSua(ew.util, cert.suaAnchorCents),
+    bbce_state_i: flag(cert.bbce, 'cert.bbce'),
+    elderly_disabled_i: typeof ew.ed === 'boolean' ? ok(ew.ed ? 1 : 0) : no('ew.ed'),
+    children_i: flag(cert.children, 'cert.children'),
+    married: flag(cert.married, 'cert.married'),
+    homeless: typeof ew.homeless === 'boolean' ? ok(ew.homeless ? 1 : 0) : no('ew.homeless'),
+    expedited_i: flag(cert.expedited, 'cert.expedited'),
+    months_since_cert_n: isNum(cert.monthsSinceCert) && cert.monthsSinceCert >= 0 ? ok(cert.monthsSinceCert) : no('cert.monthsSinceCert'),
+    percent_abawd: !hhOk ? no('ew.hh') : Array.isArray(abawd) && abawd.length > 0 && abawd.length <= ew.hh ? ok(abawd.filter(Boolean).length / ew.hh) : no('cert.memberAbawd'),
+    count_divisible_by_100: Array.isArray(amounts) && amounts.every((c) => Number.isInteger(c) && c >= 0) ? ok(amounts.filter((c) => c > 0 && c % 10000 === 0).length) : no('cert.reportedAmountsCents'),
+  };
+}
