@@ -34,7 +34,7 @@ export interface CertFacts {
   monthsSinceCert?: number | null;
   /** True for expedited service (timely or not). */
   expedited?: boolean | null;
-  /** One entry per household member: true when the member is an able-bodied adult without dependents (ABAWD status 2 to 5 in the FNS data). */
+  /** Exactly one entry per household member (a shorter list is unavailable, never padded): true when the member is an able-bodied adult without dependents (ABAWD status 2 to 5 in the FNS data). */
   memberAbawd?: boolean[] | null;
   /** A spouse is a household member. */
   married?: boolean | null;
@@ -44,7 +44,7 @@ export interface CertFacts {
   bbce?: boolean | null;
   /** The State's published heating and cooling standard utility allowance for the review year, in whole cents. Null when none is published. */
   suaAnchorCents?: number | null;
-  /** Every income and deduction amount on the certified record, in whole cents, one entry per source. */
+  /** Every income and deduction amount on the certified record, in whole cents, one entry per source. Pass null when the record has not been loaded: an empty list means the record was read and has no amounts (a household with none), and counts as zero. */
   reportedAmountsCents?: number[] | null;
 }
 
@@ -92,11 +92,11 @@ export function screenFeatures(inp: ScreenInput): FeatureSet {
     unearned_by_hh_size: perHh(ew.unearned, 'ew.unearned'),
     gross_by_hh_size: perHh(gross, 'calc.L9'),
     total_deductions_by_hh_size: dedParts.every(isNum) ? perHh(dedParts.reduce((a, b) => a + b, 0), 'calc.L11-L29') : no('calc.L11', 'calc.L15', 'calc.L17', 'calc.L19', 'calc.L29'),
-    shelter_expenses_by_hh_size: perHh(ew.rent + ew.util, 'ew.rent'),
+    shelter_expenses_by_hh_size: !hhOk ? no('ew.hh') : money(ew.rent, ew.util) ? ok(dollars(ew.rent + ew.util) / ew.hh) : no(...(money(ew.rent) ? [] : ['ew.rent']), ...(money(ew.util) ? [] : ['ew.util'])),
     medical_deductions: isNum(L[15]) && L[15] >= 0 ? ok(dollars(L[15])) : no('calc.L15'),
     // Benefit relative to the maximum for the household size. Upstream "uncapped" is the maximum less 30 percent of net income, before the floor and the cap.
-    rawben_rel_max: benOk ? ok(L[34] / maxAllot) : no('calc.L32', 'calc.L34'),
-    unc_rawben_rel_max: benOk ? ok((maxAllot - L[33]) / maxAllot) : no('calc.L32', 'calc.L33'),
+    rawben_rel_max: benOk && L[34] >= 0 && L[34] <= maxAllot ? ok(L[34] / maxAllot) : no('calc.L32', 'calc.L34'),
+    unc_rawben_rel_max: benOk && L[33] >= 0 && Number.isFinite((maxAllot - L[33]) / maxAllot) ? ok((maxAllot - L[33]) / maxAllot) : no('calc.L32', 'calc.L33'),
     utilities_sua: utilitiesSua(ew.util, cert.suaAnchorCents),
     bbce_state_i: flag(cert.bbce, 'cert.bbce'),
     elderly_disabled_i: typeof ew.ed === 'boolean' ? ok(ew.ed ? 1 : 0) : no('ew.ed'),
@@ -105,7 +105,7 @@ export function screenFeatures(inp: ScreenInput): FeatureSet {
     homeless: typeof ew.homeless === 'boolean' ? ok(ew.homeless ? 1 : 0) : no('ew.homeless'),
     expedited_i: flag(cert.expedited, 'cert.expedited'),
     months_since_cert_n: isNum(cert.monthsSinceCert) && cert.monthsSinceCert >= 0 ? ok(cert.monthsSinceCert) : no('cert.monthsSinceCert'),
-    percent_abawd: !hhOk ? no('ew.hh') : Array.isArray(abawd) && abawd.length > 0 && abawd.length <= ew.hh ? ok(abawd.filter(Boolean).length / ew.hh) : no('cert.memberAbawd'),
+    percent_abawd: !hhOk ? no('ew.hh') : Array.isArray(abawd) && abawd.length === ew.hh && abawd.every((x) => typeof x === 'boolean') ? ok(abawd.filter(Boolean).length / ew.hh) : no('cert.memberAbawd'),
     count_divisible_by_100: Array.isArray(amounts) && amounts.every((c) => Number.isInteger(c) && c >= 0) ? ok(amounts.filter((c) => c > 0 && c % 10000 === 0).length) : no('cert.reportedAmountsCents'),
   };
 }

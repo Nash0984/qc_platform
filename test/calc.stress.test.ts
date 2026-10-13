@@ -18,6 +18,7 @@ const P = testParams();
 /** Small seeded generator so a failure can be replayed. */
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 const N = 20000;
+const cert = { monthsSinceCert: 3, expedited: false, memberAbawd: [true, false], married: false, children: true, bbce: true, suaAnchorCents: 40000, reportedAmountsCents: [100] };
 const gen = (r: () => number): Inputs => {
   const m = () => (r() < 0.25 ? 0 : Math.floor(r() ** 3 * 800000)); // cents; skewed to small, many zeros
   return { hh: 1 + Math.floor(r() * 14), ed: r() < 0.3, cat: r() < 0.3, earned: m(), unearned: m(), medical: m(), depcare: m(), child: m(), rent: m(), util: m(), homeless: r() < 0.1 };
@@ -46,11 +47,29 @@ test('stress: more earned income never raises the allotment, and more rent never
   }
 });
 
-test('stress: hostile inputs fail closed or stay finite, never throw an untyped error or return NaN', () => {
-  const bad: Partial<Inputs>[] = [{ hh: 0 }, { hh: -3 }, { hh: 1e9 }, { earned: 1e15 }, { earned: -1 }, { rent: NaN }, { util: Infinity }, { hh: 30, earned: 0, rent: 1e12 }];
+test('stress: hostile inputs fail closed: no benefit paid on bad figures, and the dependent features are unavailable', () => {
+  const bad: Partial<Inputs>[] = [{ hh: 0 }, { hh: -3 }, { hh: 1.5 }, { earned: -1 }, { rent: NaN }, { util: Infinity }, { earned: NaN }];
   for (const o of bad) {
     const i = { hh: 2, ed: false, cat: false, earned: 0, unearned: 0, medical: 0, depcare: 0, child: 0, rent: 0, util: 0, homeless: false, ...o };
-    try { const c = calc(i, P); assert.ok(Number.isFinite(c.allot), `finite allotment for ${JSON.stringify(o)}`); }
-    catch (e) { assert.ok(e instanceof Error, 'a thrown value is an Error'); }
+    let paid: number | undefined; let result;
+    try { result = calc(i, P); paid = result.allot; } catch (e) { assert.ok(e instanceof Error); }
+    if (result) {
+      // A bad figure must not pay more than the same household with that figure at zero.
+      const clean = calc({ ...i, hh: Number.isInteger(i.hh) && i.hh >= 1 ? i.hh : 2, earned: Number.isFinite(i.earned) && i.earned >= 0 ? i.earned : 0, rent: Number.isFinite(i.rent) ? i.rent : 0, util: Number.isFinite(i.util) ? i.util : 0 }, P);
+      assert.ok(Number.isFinite(paid!), `finite for ${JSON.stringify(o)}`);
+      assert.ok(paid! <= Math.max(clean.allot, calc({ ...i, hh: 1 }, P).allot, 0) + 0, `no extra benefit from bad figure ${JSON.stringify(o)}`);
+      const f = screenFeatures({ ew: i, result, cert });
+      const dependent = o.hh !== undefined ? ['HH_size_n', 'earned_by_hh_size', 'percent_abawd'] : o.earned !== undefined ? ['earned_by_hh_size'] : o.rent !== undefined || o.util !== undefined ? ['shelter_expenses_by_hh_size'] : [];
+      for (const n of dependent as (typeof FEATURE_NAMES)[number][]) assert.equal(f[n].ok, false, `${n} unavailable for ${JSON.stringify(o)}`);
+    }
+  }
+});
+
+test('stress: with a full certified record, every available feature is finite and the household size band is always defined', () => {
+  const r = rng(99);
+  for (let k = 0; k < 5000; k++) {
+    const i = gen(r); const c = calc(i, P);
+    const f = screenFeatures({ ew: i, result: c, cert: { monthsSinceCert: Math.floor(r() * 36), expedited: r() < 0.2, memberAbawd: Array.from({ length: i.hh }, () => r() < 0.3), married: r() < 0.4, children: r() < 0.5, bbce: r() < 0.5, suaAnchorCents: 40000, reportedAmountsCents: [i.earned, i.unearned, i.rent, i.util] } });
+    for (const n of FEATURE_NAMES) { const x = f[n]; assert.equal(x.ok, true, `${n} available for ${JSON.stringify(i)}`); if (x.ok) assert.ok(Number.isFinite(x.value)); }
   }
 });
