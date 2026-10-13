@@ -10,7 +10,7 @@
  */
 import { toast } from "sonner";
 import { useEffect, useState, type ReactNode } from "react";
-import { S, has, hasAny, api, isOpen, isLate, marks } from "@/lib/api";
+import { S, has, hasAny, api, isOpen, isLate, marks, roleName } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -82,9 +82,8 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
     })();
     return () => { live = false; };
   }, [route, tick]);
-  const vocab = (r: string) => S.pub?.vocabulary?.[r] ?? r;
   useEffect(() => { setMenu(false); }, [route]);
-  const active = (to: string) => (to === "/" ? route === "/" : route.startsWith(to));
+  const active = (to: string) => (to === "/" ? route === "/" : route === to || route.startsWith(to + "/"));
   const navBody = (
     <div className="flex-1 overflow-y-auto px-2 pb-4">
       {navGroups(counts).map((g) => {
@@ -109,7 +108,7 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
   const navFoot = (
         <div className="border-t p-3 text-sm">
           <div className="font-medium">{S.me?.user?.name}</div>
-          <div>{S.me?.user?.roles?.map(vocab).join(", ")}</div>
+          <div>{S.me?.user?.roles?.map(roleName).join(", ")}</div>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={async () => { try { await api("POST", "/api/auth/logout", {}); location.hash = ""; location.reload(); } catch (e) { toast.error((e as Error).message); } }} className="usa-button usa-button--outline margin-top-1">Sign out</button>
           </div>

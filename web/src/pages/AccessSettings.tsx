@@ -11,7 +11,7 @@
  */
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ApiError, api, has, fmtD, S } from "@/lib/api";
+import { ApiError, api, has, fmtD, S, roleName } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Actions, AreaField, CheckRow, Form, PickField, TextField, useCheck } from "@/components/app/form";
@@ -25,7 +25,6 @@ const TONE: Record<string, "ok" | "warn" | "bad" | "neutral" | "info"> = { propo
 const WORDS: Record<string, string> = { proposed: "Waiting for director approval", approved: "Waiting for security manager", scheduled: "Approved, starts on its date", active: "In force", rejected: "Rejected", withdrawn: "Withdrawn", superseded: "No longer in force" };
 /** Permissions the editor never changes (the server refuses them too). They are shown, not offered. */
 const LOCKED = (p: string) => /^(access|breakglass|audit):/.test(p) || p === "policy:concur" || p === "user:admin" || p === "config:admin";
-const roleName = (r: string) => { const t = r.split("_").map((w) => (w === "qc" || w === "fns" ? w.toUpperCase() : w)).join(" "); return t[0].toUpperCase() + t.slice(1); };
 const err = (e: unknown) => {
   const d = (e as ApiError).detail as { problems?: string[] } | undefined;
   toast.error(d?.problems?.length ? `${(e as Error).message} ${d.problems.join("; ")}` : (e as Error).message);

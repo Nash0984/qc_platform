@@ -104,8 +104,10 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   await app.register(rateLimit, { global: false });
 
   app.addHook('onSend', async (_req, reply) => {
-    reply.header('X-Content-Type-Options', 'nosniff').header('X-Frame-Options', 'DENY').header('Referrer-Policy', 'no-referrer')
-      .header('Cache-Control', 'no-store')
+    reply.header('X-Content-Type-Options', 'nosniff').header('X-Frame-Options', 'DENY').header('Referrer-Policy', 'no-referrer');
+    // Case data is never cached. The one exception is the built web app, whose static handler sets its own caching below.
+    if (!reply.getHeader('cache-control')) reply.header('Cache-Control', 'no-store');
+    reply
       .header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     if (secure) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   });
@@ -413,7 +415,19 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     const r = await audit.verify(); await audit.append({ actorId: p.id, action: 'audit.verify', outcome: r.ok ? 'success' : 'failure', detail: r as any }); return r;
   });
 
-  await app.register(fstatic, { root: fileURLToPath(new URL('../public/', import.meta.url)), wildcard: false });
-  app.setNotFoundHandler((req, reply) => { if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Not found' }); return reply.sendFile('index.html'); });
+  // The built web app. Files are looked up on each request (not listed once at startup), so a new build is served without a restart.
+  // Built asset names carry a content hash, so they can be cached for a year; index.html and everything else must be re-checked every time.
+  await app.register(fstatic, {
+    root: fileURLToPath(new URL('../public/', import.meta.url)),
+    dotfiles: 'ignore',
+    setHeaders: (reply, filePath) => { reply.header('cache-control', /[\\/]assets[\\/]/.test(filePath) ? 'public, max-age=31536000, immutable' : 'no-cache'); },
+  });
+  // A missing API path or a missing file (anything with an extension, such as a stale /assets/ name) is a real 404. Only page addresses fall back to the app.
+  app.setNotFoundHandler((req, reply) => {
+    const path = req.url.split('?')[0];
+    if (path.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Not found' });
+    if (/\.[A-Za-z0-9]+$/.test(path)) return reply.status(404).type('text/plain').send('Not found');
+    return reply.sendFile('index.html');
+  });
   return { app, audit, auth, svc, qc, disputes, bg, access };
 }

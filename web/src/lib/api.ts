@@ -10,6 +10,12 @@
  * Access: none - helper code; has()/hasAny() only read the permission list the server sent, and the server enforces access.
  */
 export const S: { csrf: string | null; me: any; pub: any; ref: any } = { csrf: null, me: null, pub: null, ref: null };
+/** A role's display name: the State's own word for it when it has one, otherwise the role code made readable ("system_admin" becomes "System admin"). Use this everywhere a role is shown. */
+export const roleName = (r: string): string => {
+  const own = S.pub?.vocabulary?.[r]; if (typeof own === "string" && own) return own;
+  const t = r.split("_").map((w) => (w === "qc" || w === "fns" ? w.toUpperCase() : w)).join(" ");
+  return t ? t[0].toUpperCase() + t.slice(1) : r;
+};
 
 export class ApiError extends Error {
   status: number; code?: string; detail?: unknown;
