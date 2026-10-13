@@ -1,5 +1,14 @@
-// Application behaviour for Delaware's mailings (DE-4.1 to DE-4.6): a template is written, approved by someone else,
-// merged into many letters, batched into print and mail-house files, written to each case's contact record, and returned mail is logged.
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Application tests for Delaware's mailings: templates are approved by someone other than the author, merged into letters, batched into print and mail-house files, written to each case's contact record, and returned mail is logged.
+ * @module delaware.letters.test
+ * @see DE-4.1 to DE-4.6
+ * @remarks
+ * Data handled: synthetic test data only (fabricated names and mailing addresses in merged letters).
+ * Access: enforced by the application under test; the tests run as administrator, supervisor and reviewer roles.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';

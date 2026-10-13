@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Evaluator for rule expression trees: arithmetic, comparison, lookup tables, and percentages in whole cents using BigInt with an explicit rounding mode.
+ * @module rules/expr
+ * @remarks
+ * Data handled: Facts supplied by the caller, in memory only. Protection: none; nothing is stored.
+ * Access: none - pure computation.
+ */
 import { RuleError, type Expr, type Rounding } from './types.js';
 
 /** Integer division of n by d (d > 0) with an explicit rounding mode. BigInt so there is no floating-point drift. */

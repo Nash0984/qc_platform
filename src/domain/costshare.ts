@@ -1,5 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
 /**
- * State share of SNAP benefit costs by payment error rate (PER), H.R.1 section 10105. Tier cutoffs and shares come from the `costShareTiers` parameter (fiscal-year versioned).
+ * @file Works out the State share of SNAP benefit costs from a payment error rate and tier table, returning the share, tier and State cost in cents.
+ * @module domain/costshare
+ * @see H.R.1 section 10105
+ * @remarks
+ * Data handled: none - aggregate rates and dollars only.
+ * Access: none - pure computation.
+ */
+/**
+ * Tier cutoffs and shares come from the `costShareTiers` parameter (fiscal-year versioned).
  * NOT MODELLED (unverified here): which fiscal year's PER applies, and the delayed-implementation provision for high-PER states.
  */
 export interface CostShare { per: number; sharePct: number; benefitCosts: number; stateCost: number; tier: string; }

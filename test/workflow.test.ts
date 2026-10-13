@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears as second party, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; and fixed review tasks.
+ * @module workflow.test
+ * @see HG-2; Handbook 310 section 1240
+ * @remarks
+ * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Access: enforced by the services under test; the tests run as reviewer, supervisor, director and adapter.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld, testParams, variance } from './support.js';

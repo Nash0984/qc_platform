@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Optional call-center module: records inbound calls matched to a case by keyed phone hash, pushes a masked screen-pop to staff, tracks answer/complete and recording consent, and runs a consent-gated callback queue. Off unless the State enables it.
+ * @module domain/callcenter
+ * @remarks
+ * Data handled: raw phone numbers are never stored (keyed hash only); staff screens show a masked name (first initial and surname); callback needs recorded client consent; every action is audited.
+ * Access: `intake:call` (service account) to report calls; `call:handle` (human staff) to subscribe, answer, complete and work callbacks.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -17,7 +27,6 @@ export const maskName = (n: string | null | undefined): string | null => {
   return p.length === 0 ? null : p.length === 1 ? `${p[0][0]}.` : `${p[0][0].toUpperCase()}. ${p[p.length - 1]}`;
 };
 
-/** Optional call-center module. Off unless the state's configuration enables it. The raw phone number is never stored on a call record. */
 export class CallCenterService {
   readonly policy: Policy;
   private sinks = new Map<string, Set<Sink>>();

@@ -1,3 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tracks disagreements with Regional Office findings: the 20-day arbitration clock, the document packet, revised letters, arbitration request, accepting the finding, and the arbitrator's decision.
+ * @module pages/Disputes
+ * @see Handbook 310 section 1421
+ * @see Handbook 310 section 1440
+ * @remarks
+ * Data handled: Review numbers, office, dates and free-text findings and reasons; no household identifiers.
+ * Access: dispute:respond or dispute:decide to open the page. Starting and recording the clock follows the server; requesting arbitration, closing and recording the decision need dispute:decide with step-up.
+ */
 import { useState } from "react";
 import { api, has, fmtD, marks } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";

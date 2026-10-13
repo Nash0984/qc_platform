@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Staff screen: reviewer grades and open-case workload by stage, and the list of everyone with an account for access review.
+ * @module pages/Staff
+ * @remarks
+ * Data handled: Staff names, emails, roles, grades and last sign-in dates.
+ * Access: case:assign, user:admin or audit:read to open the page; the Who has access tab needs audit:read or user:admin.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, has, fmtD } from "@/lib/api";

@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the disposal deadline, days late, and the request-window rules using the Handbook chapter 14 examples (the Handbook gives no year; 2025 is used because the example dates fall on work days).
+ * @module deadlines.test
+ * @see Handbook 310 s.1422, 1423, 1433, chapter 14
+ * @remarks
+ * Data handled: none (dates only).
+ * Access: none - pure computation.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arbitrationDeadline, daysLate, daysRemaining, disposalDeadline, federalHolidays, isTimely, nextWorkDay } from '../src/domain/deadlines.js';

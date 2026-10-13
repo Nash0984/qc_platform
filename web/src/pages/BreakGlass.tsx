@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Emergency access: request it with a reason, approve requests (two other people), switch the account off, and set up the emergency account.
+ * @module pages/BreakGlass
+ * @remarks
+ * Data handled: Free-text emergency reasons and the emergency account password. The password is typed, sent to the server and never kept in the browser.
+ * Access: Open the page with breakglass:request, breakglass:approve or audit:read. Request needs breakglass:request, approve needs breakglass:approve with step-up, setup needs user:admin with step-up.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, has, fmtD } from "@/lib/api";

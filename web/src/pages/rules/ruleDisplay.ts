@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Types and display helpers for rules: evidence tier and hash labels, place and date-span text, value formatting, and change-status colors.
+ * @module pages/rules/ruleDisplay
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: none
+ * Access: none - pure computation.
+ */
 import { money } from "@/lib/api";
 
 export type RuleRow = {

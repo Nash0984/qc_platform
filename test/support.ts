@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters (with a labelled test-only tolerance fixture), and boots the app and API environment on a fresh database.
+ * @module support
+ * @see config/rules
+ * @remarks
+ * Data handled: synthetic test data only; includes a labelled test-only tolerance fixture, never loaded by the product.
+ * Access: none - test helpers; sign-in helpers act as the seeded demo users.
+ */
 import { after } from 'node:test';
 import { calc as calcC, variance as varianceC, asOfSampleMonth, type Inputs, type RuleContext, type CalcResult, type Variance } from '../src/domain/calc.js';
 import { seedRuleSet } from '../src/rules/load.js';
@@ -60,7 +71,9 @@ export async function qcFor(db: Db): Promise<QcRules> { await seedRules(db); ret
 // ---- API harness: an in-memory app with demo data and a signed-in session per demo user ----
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { openDb, type Db as TestDb } from '../src/db/client.js';
+import { openLocalDb, type Db as DbApi } from '../src/db/client.js';
+import type { PGlite } from '@electric-sql/pglite';
+type TestDb = PGlite & DbApi;
 import { loadTenantConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
 import { DEMO_PASSWORD, seedDemo } from '../src/seed.js';
@@ -74,7 +87,7 @@ const opened: TestDb[] = [];
 // Clones hold the process open, so every one is closed here.
 after(async () => { for (const d of opened) await d.close().catch(() => {}); if (template) await (await template).close().catch(() => {}); });
 export async function openTestDb(): Promise<TestDb> {
-  template ??= openDb();
+  template ??= openLocalDb() as Promise<TestDb>;
   const d = await (await template).clone() as TestDb; opened.push(d); return d;
 }
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */

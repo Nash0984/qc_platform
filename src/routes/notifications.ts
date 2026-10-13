@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for client contact consent (grant, revoke), the notification queue, and the provider's inbound delivery callback.
+ * @module routes/notifications
+ * @see DE-5.2 to DE-5.5 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: Client contact consent and queued messages by case reference and channel (sms, email, voice, mail). Nothing is sealed or redacted here; the inbound callback is trusted only through the provider's signature.
+ * Access: enforced in `NotificationService` (notify:manage, notify:read), not here; the inbound route is open to the provider and checked by its signature.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';

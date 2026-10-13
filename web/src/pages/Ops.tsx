@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Operations records: status against agreed targets, setting targets, recording checks (scans, restore tests, drills), release history, and a scan for real-looking identifiers.
+ * @module pages/Ops
+ * @remarks
+ * Data handled: No personal data in normal use; the real-data scan shows any possible real Social Security numbers or email addresses it found, as returned by the server.
+ * Access: ops:read or ops:manage to open the page; recording checks and the scan need ops:manage; recording a release needs ops:release.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, has, fmtD } from "@/lib/api";

@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the contact log, placeholder letter drafts, dollar error-rate analytics, tenant-scoped queries, database refusal of audit-chain forks and TRUNCATE, and supervisor-unit scoping.
+ * @module contacts-analytics.test
+ * @remarks
+ * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Access: enforced by the services under test; the tests run as the assigned reviewer, supervisor and director.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';

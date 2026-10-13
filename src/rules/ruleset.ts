@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Holds all versions of all rules and resolves which one applies on a date: office over State over Federal, then latest start date; also compares State rules with the Federal ones.
+ * @module rules/ruleset
+ * @see DE-9.1, DE-9.2 and DE-9.4 (docs/TEST_MAP.md; DE-9.4 is named in this file)
+ * @remarks
+ * Data handled: none - rule records only.
+ * Access: none - pure computation.
+ */
 import { LAYER_RANK, RuleError, type RuleRecord, type Scope } from './types.js';
 
 const inForce = (r: RuleRecord, asOf: string) => r.status === 'active' && r.effective.from <= asOf && (!r.effective.to || r.effective.to >= asOf);
@@ -27,4 +38,27 @@ export class RuleSet {
   }
   /** Ids that have at least one rule in force at `s`. */
   activeIds(s: Scope): string[] { return this.ids().filter((id) => { try { this.resolve(id, s); return true; } catch { return false; } }); }
+
+  /** DE-9.4: every State (or office) rule in force at `s` beside the Federal rule it stands in for, by shared id or by its federalId.
+   *  `federal` is null when no Federal rule is in force that day; `differs` is judged on parameter values only. */
+  compare(s: Scope): StateComparison[] {
+    const out: StateComparison[] = [];
+    for (const id of this.ids()) {
+      let own: RuleRecord;
+      try { own = this.resolve(id, s).rule; } catch { continue; }
+      if (own.layer === 'federal') continue;
+      const fid = own.federalId ?? id;
+      let fed: RuleRecord | null = null;
+      try { fed = this.resolve(fid, { asOf: s.asOf }).rule; } catch { fed = null; }
+      if (fed && fed.layer !== 'federal') fed = null;
+      const sv = own.kind === 'parameter' ? own.value : undefined, fv = fed && fed.kind === 'parameter' ? fed.value : undefined;
+      out.push({ id, title: own.title, layer: own.layer, jurisdiction: own.jurisdiction, authority: own.authority ?? null, unit: own.unit, stateValue: sv ?? null, federalId: fed ? fid : null, federalTitle: fed?.title ?? null, federalValue: fv ?? null, federalCitation: fed?.source.citation ?? null, differs: sv !== undefined && fv !== undefined ? JSON.stringify(sv) !== JSON.stringify(fv) : null, citation: own.source.citation, tier: own.source.tier });
+    }
+    return out.filter((c) => c.federalId !== null).sort((a, b) => a.id.localeCompare(b.id));
+  }
+}
+
+export interface StateComparison {
+  id: string; title: string; layer: RuleRecord['layer']; jurisdiction: string; authority: string | null; unit: string; stateValue: unknown;
+  federalId: string | null; federalTitle: string | null; federalValue: unknown; federalCitation: string | null; differs: boolean | null; citation: string; tier: number;
 }

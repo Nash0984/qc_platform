@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Forwards security events to the state's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap.
+ * @module audit/siem
+ * @see DE-6.6 (named in this file)
+ * @remarks
+ * Data handled: Sends actor, roles, action, resource type and id, outcome and time; never the detail field, which can hold case content. Protection: HTTPS only, optional bearer token.
+ * Access: none - started by the server; no user calls it.
+ */
 import type { Audit } from './chain.js';
 
 const SECURITY = /^(auth\.|user\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;

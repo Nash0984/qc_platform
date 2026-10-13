@@ -1,16 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Edge, boundary and property tests for the FNS-380 computation (lines 1-34) with FY2027 parameters; expected values are worked by hand, not copied from calc(). Cases without a primary-source answer are named CHARACTERIZATION (unverified rule).
+ * @module calc.edge.test
+ * @see 7 CFR 273.9; 7 CFR 273.10; Handbook 310 s.1120, 1140, 1150, 1170
+ * @remarks
+ * Data handled: synthetic test data only (invented household income and expenses).
+ * Access: none - pure computation.
+ */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, testParams, type Inputs } from './support.js';
 
 /**
- * Edge, boundary and property tests for calc() (FNS-380 lines 1-34), FY2027 parameters from config/demo-state.json
- * (USDA FNS COLA memo, eff. 2026-10-01). Companion to calc.test.ts; no case here duplicates a case there.
+ * Every expected value is worked by hand from 7 CFR 273.9 / 273.10 and Handbook 310, never copied from calc() output.
  *
- * Every expected value is worked by hand from 7 CFR 273.9 / 273.10 and Handbook 310 (s.1120, 1140, 1150, 1170), never copied
- * from calc() output. Where the primary sources do not fix the answer the test is named
- * 'CHARACTERIZATION (unverified rule): ...'.
- *
- * Parameters used (config/demo-state.json):
+ * Parameters used (config/policy/base.json and config/states/demo):
  *   std 1-3: 217, 4: 229, 5: 268, 6+: 308 | shelter cap 769 | min benefit 25 (1-2 persons) | medical threshold 35
  *   TFP  1:306 2:562 3:808 4:1023 5:1217 6:1463 7:1616 8:1841, +225 per person above 8
  *   gross 1:1729 2:2345 3:2960 4:3575 5:4191 6:4806 7:5421 8:6037, +616 per person above 8

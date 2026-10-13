@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Cryptographic helpers: the data-encryption key, AES-256-GCM seal and open, SHA-256 and random tokens, the password policy check, and scrypt password hashing.
+ * @module auth/crypto
+ * @see docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Passwords and secrets such as TOTP seeds. Protection: sealed with AES-256-GCM, passwords hashed with scrypt and salt, compared in constant time.
+ * Access: none - pure computation; the data key must be supplied by the environment (QCP_DATA_KEY).
+ */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';

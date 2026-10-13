@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Side panel listing every version of one rule across layers and dates, with its source, evidence tier, quote hash status and lint problems.
+ * @module pages/rules/RuleDetail
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: none - rule configuration only.
+ * Access: Viewing is open; the Propose buttons need param:propose.
+ */
 import { useApi } from "@/lib/hooks";
 import { Banner, Chip, ErrorBox, Loading } from "@/components/app/bits";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";

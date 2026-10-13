@@ -1,5 +1,14 @@
-// Application behaviour for Delaware's client reminders (DE-5.2 to DE-5.6): consent per channel, a STOP reply ends texts at once,
-// quiet hours, content limits, delivery status with retries, and the provider chosen by configuration.
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Application tests for Delaware's client reminders: consent per channel, STOP reply, quiet hours, content limits, delivery status with retries, and provider chosen by configuration.
+ * @module delaware.notify.test
+ * @see DE-5.2 to DE-5.6
+ * @remarks
+ * Data handled: synthetic test data only (fabricated phone numbers and contact preferences); checks that messages hold only the case reference, action and phone.
+ * Access: enforced by the application under test; the tests run as administrator and supervisor roles.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';

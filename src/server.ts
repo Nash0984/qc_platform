@@ -1,8 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Process entry point: loads the State configuration, applies production safety checks, opens the database, seeds rules, optionally seeds demo data, and starts the web server.
+ * @module server
+ * @remarks
+ * Data handled: none directly; it hands the encryption key and database to the application and demo data is synthetic.
+ * Access: none - start-up script.
+ */
 import { mkdirSync } from 'node:fs';
 import { buildApp } from './app.js';
 import { registerProvider, ConsoleProvider } from './domain/notify/providers.js';
-import { loadTenantConfig } from './config.js';
-import { openDb } from './db/client.js';
+import { loadStateConfig } from './config.js';
+import { openDbFromEnv } from './db/client.js';
 import { seedRules } from './rules/store.js';
 import { QcRules } from './domain/qcRules.js';
 import { loadDataKey } from './auth/crypto.js';
@@ -12,18 +22,17 @@ import { Audit } from './audit/chain.js';
 import { AuthService } from './auth/service.js';
 import { CaseService } from './domain/cases.js';
 
-const cfg = loadTenantConfig();
-if (!cfg.brand.stateCode) {
-  const msg = 'brand.stateCode is not set in the state configuration, so every State-layer rule (the state\'s options and waivers) would be silently ignored.';
+const cfg = loadStateConfig();
+if (!cfg.brand.stateCode && !cfg.brand.federalOnly) {
+  const msg = 'brand.stateCode is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state\'s options and waivers) would be silently ignored.';
   if (process.env.NODE_ENV === 'production') { console.error(`Refusing to start: ${msg}`); process.exit(1); }
   console.warn(`WARNING: ${msg}`);
 }
 const port = Number(process.env.PORT ?? 3000);
 const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;
 if (process.env.NODE_ENV === 'production' && !baseUrl.startsWith('https://')) { console.error('Refusing to start: BASE_URL must be https:// in production, so every connection is encrypted in transit.'); process.exit(1); }
-const dir = process.env.QCP_DB_DIR ?? 'data/pgdata';
-mkdirSync(dir, { recursive: true });
-const db = await openDb(dir);
+if (!process.env.DATABASE_URL) mkdirSync(process.env.QCP_DB_DIR ?? 'data/pgdata', { recursive: true });
+const db = await openDbFromEnv();
 const added = await seedRules(db);
 if (added) console.log(`Seeded ${added} rule records into the database`);
 const key = loadDataKey();

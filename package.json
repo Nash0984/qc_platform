@@ -11,7 +11,10 @@
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "verify": "bash scripts/verify.sh",
-    "scan:secrets": "tsx scripts/scan-secrets.ts ."
+    "scan:secrets": "tsx scripts/scan-secrets.ts .",
+    "check:headers": "tsx scripts/check-headers.ts",
+    "headers:fix": "tsx scripts/check-headers.ts --fix",
+    "hooks": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
@@ -23,11 +26,13 @@
     "fastify": "^5.12.5",
     "openid-client": "^6.8.8",
     "otpauth": "^9.5.2",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "oauth2-mock-server": "^9.2.0",
     "tsx": "^4.23.15",

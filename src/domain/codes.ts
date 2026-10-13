@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Loads the FNS-380-1 code tables (elements, natures, causes, discovery, occurrence, findings) from codes.json and builds an element-name lookup.
+ * @module domain/codes
+ * @see src/domain/codes.json (FNS-380-1 code tables)
+ * @remarks
+ * Data handled: none - reference code tables only.
+ * Access: none - pure lookup.
+ */
 import raw from './codes.json' with { type: 'json' };
 
 export const ELEMS = raw.ELEMS as [string, [number, string][]][];

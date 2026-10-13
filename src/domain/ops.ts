@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Operating-requirement checks: refuses to start if the database belongs to another environment or tenant, scans non-production databases for real-looking identifiers, and records agreed targets, test evidence and releases, then reports status against the agreed targets.
+ * @module domain/ops
+ * @see DE-10.1; DE-10.2; DE-10.3; DE-6.1
+ * @remarks
+ * Data handled: the scan reads case data and user emails only to count SSN-like patterns and non-synthetic emails and returns case ids and counts, not the values; ops records hold report references and summaries, no client data.
+ * Access: `ops:manage` to set targets and record evidence; `ops:release` to record releases (approver must be someone else); `ops:read` to read targets, releases and status; the startup check and scan are run by the system.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';

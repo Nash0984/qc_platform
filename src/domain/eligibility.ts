@@ -1,5 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
 /**
- * Non-financial and resource eligibility, evaluated from rule records (config/rules/snap-eligibility.json).
+ * @file Evaluates non-financial and resource SNAP eligibility for a household and its members from rule records, and returns pass/fail by rule id with a trace.
+ * @module domain/eligibility
+ * @see config/rules/snap-eligibility.json; 7 CFR 273.11
+ * @remarks
+ * Data handled: household and member facts supplied by the caller (no names or SSN); nothing is stored here.
+ * Access: enforced by caller.
+ */
+/**
  * No policy number lives here. The block of facts is optional on a case: when it is absent calc() behaves as before
  * and reports the non-financial tests as not evaluated.
  *

@@ -1,14 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the policy engine: permissions, deny by default, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
+ * @module policy.test
+ * @see HG-1 to HG-6; config/policy/base.json; config/states/demo
+ * @remarks
+ * Data handled: none (roles and permissions only).
+ * Access: none - pure computation.
+ */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { Policy, type Principal, type CaseRef } from '../src/policy/permissions.js';
-import { loadTenantConfig, validateInvariants, type TenantConfig } from '../src/config.js';
+import { loadStateConfig, validateInvariants, type TenantConfig } from '../src/config.js';
 
-/**
- * Policy engine: permissions, deny by default, human gates HG-1..HG-6, separation of duties, role compatibility.
- * Expectations come from config/demo-state.json (roles, humanGates, separationOfDuties, roleExclusions) read by hand, and from the
- * design rule in the task: service accounts never hold decision permissions. Step-up window = auth.mfa.stepUpMinutes = 5 minutes.
- */
-const cfg = loadTenantConfig(new URL('../config/demo-state.json', import.meta.url));
+const cfg = loadStateConfig('demo');
 const pol = new Policy(cfg);
 const NOW = new Date('2026-10-07T12:00:00Z');
 const fresh = new Date(NOW.getTime() - 60_000);

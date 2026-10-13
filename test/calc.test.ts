@@ -1,12 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Golden-case tests for the FNS-380 computation (lines 1-34) using FY2027 parameters; expected values are worked by hand, not produced by calc().
+ * @module calc.test
+ * @see 7 CFR 273.9; 7 CFR 273.10; Handbook 310 s.1151, 1157; USDA FNS FY2027 COLA memo (eff. 2026-10-01)
+ * @remarks
+ * Data handled: synthetic test data only (invented household income and expenses).
+ * Access: none - pure computation.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calc, variance, testParams, type Inputs } from './support.js';
 
-/**
- * Golden cases for the FNS-380 computation (lines 1-34), FY2027 parameters (USDA FNS COLA memo, eff. 2026-10-01).
- * Expected values were worked by hand from the rules (7 CFR 273.9-273.10; Handbook 310 s.1151, 1157), NOT produced by calc().
- */
 const P = testParams();
 const B: Inputs = { hh: 1, ed: false, cat: false, earned: 0, unearned: 0, medical: 0, depcare: 0, child: 0, rent: 0, util: 0, homeless: false };
 const run = (o: Partial<Inputs>) => calc({ ...B, ...o }, P);

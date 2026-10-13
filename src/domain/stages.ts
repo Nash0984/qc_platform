@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Maps the State's named review stages to fixed workflow roles, validates the stage setup, and writes the stage positions to the workflow_marks table at start.
+ * @module domain/stages
+ * @remarks
+ * Data handled: none - configuration and stage positions only.
+ * Access: enforced by caller; sync runs at startup with database access.
+ */
 import type { TenantConfig } from '../config.js';
 import type { Db } from '../db/client.js';
 

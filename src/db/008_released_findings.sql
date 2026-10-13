@@ -1,5 +1,12 @@
--- Handbook 310 section 1240: once a case is transmitted/released to FNS, its protected findings may not be changed.
--- A cleared case is also fixed: only the release (stage 5 to 6) may touch it. The database enforces this, not just the application.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Adds a trigger on cases that fixes the findings of a cleared case and of a case released to FNS, so only the release step can touch them. The database enforces this, not just the application.
+-- @module db/008_released_findings
+-- @see Handbook 310 section 1240
+-- @remarks
+-- Data handled: none - compares case columns but stores nothing new.
+-- Access: none - a database trigger that applies to every writer.
 CREATE OR REPLACE FUNCTION cases_protect_findings() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD.stage = 6 AND (NEW.stage IS DISTINCT FROM OLD.stage OR NEW.data IS DISTINCT FROM OLD.data OR NEW.item8 IS DISTINCT FROM OLD.item8

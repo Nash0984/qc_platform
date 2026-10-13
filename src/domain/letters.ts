@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Manages letter templates (versioned, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a contact record entry for each letter, and returned-mail tracking.
+ * @module domain/letters
+ * @see DE-4; DE-4.1; DE-4.2; DE-4.3; DE-4.4; DE-4.5; DE-4.6
+ * @remarks
+ * Data handled: household head name and mailing address are merged into letters and stored as plain text in the letters table; protection is case-visibility checks and the audit log, not encryption here; mail-house CSV cells are neutralised against formula injection.
+ * Access: `letter:edit` to write templates; `letter:approve` to approve; `letter:send` to preview, generate, batch and mark returned; each case must be readable by the user.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -28,7 +39,6 @@ export function merge(body: string, v: Record<string, string>): string {
   return body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, f) => v[f] ?? '');
 }
 
-/** DE-4: versioned, approved templates; merged letters; print and mail-house files; contact record; returned mail. */
 export class LetterService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }

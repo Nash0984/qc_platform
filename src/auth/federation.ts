@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0, mapping identity-provider groups to roles and optionally creating accounts on first sign-in.
+ * @module auth/federation
+ * @see DE-7.1 to DE-7.3 and DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Identity-provider subject, email, display name and group claims. Protection: sign-in challenges expire in 10 minutes and are deleted on use; provider secrets come from the environment; no password is kept for accounts created this way.
+ * Access: none before sign-in; this establishes the session. Roles come from the configured group mapping, and the local second factor still applies unless the provider is trusted to assert MFA.
+ */
 import * as client from 'openid-client';
 import { SAML } from '@node-saml/node-saml';
 import { randomUUID } from 'node:crypto';

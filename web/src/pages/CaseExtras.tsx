@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Parts of the case page: stage and assignment history, the Regional Office outcome panel, and the dialog that asks for a reason when a case is reassigned.
+ * @module pages/CaseExtras
+ * @remarks
+ * Data handled: Reviewer names, change reasons and Regional Office notes and letter dates; no household identifiers.
+ * Access: History: whoever can open the case. Recording an outcome needs regional:record on a released case. The reassign dialog is gated by its caller (case:assign on the Cases page).
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, has, fmtD } from "@/lib/api";

@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Timeliness screen: open cases grouped as past due, due within 14 days, and on track.
+ * @module pages/Prevent
+ * @remarks
+ * Data handled: Household head names and review numbers.
+ * Access: A case read permission (case:read:assigned, case:read:unit or case:read:all).
+ */
 import { useApi } from "@/lib/hooks";
 import { S, daysLeft, fmtD, isOpen, isLate, isDueSoon, DUE_SOON_DAYS, type Case } from "@/lib/api";
 import { PageHead, Panel, Loading, ErrorBox, Empty, Bar, Chip } from "@/components/app/bits";

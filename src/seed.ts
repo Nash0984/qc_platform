@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Creates demo users and synthetic cases for test and training deployments; refuses to run in production.
+ * @module seed
+ * @remarks
+ * Data handled: synthetic test data only: fictional names, a shared demo password and generated case values.
+ * Access: none - start-up script; blocked when the environment is production.
+ */
 import { syncWorkflowMarks } from './domain/stages.js';
 import { openDb, type Db } from './db/client.js';
 import { loadTenantConfig, type TenantConfig } from './config.js';

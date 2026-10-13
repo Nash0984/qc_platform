@@ -1,5 +1,14 @@
-// Adds snippetHash to checked (tier 0 and 1) rules in config/rules/*.json that quote a source but have no hash.
-// Lower tiers are left alone: their quotes have not been checked, so a hash would imply assurance they do not have.
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file One-off maintenance script that adds a snippetHash to every checked (tier 0 and 1) rule in config/rules/*.json that quotes a source but has no hash. Lower tiers are left alone because their quotes are unchecked and a hash would imply assurance they lack.
+ * @module scripts/backfill-snippet-hashes
+ * @see docs/CHANGELOG.md (hash backfill entry)
+ * @remarks
+ * Data handled: none; it reads and rewrites rule files holding public legal source quotes, with no personal data.
+ * Access: run by a developer from the command line; needs only read and write access to config/rules, with no credentials.
+ */
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { hashSnippet } from '../src/rules/integrity.js';

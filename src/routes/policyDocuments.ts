@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes to register a policy notice or memo, list them, and let a director record whether each applies.
+ * @module routes/policyDocuments
+ * @remarks
+ * Data handled: Policy documents (notices, memos) and review notes; no personal data of clients. Protection: none.
+ * Access: enforced in `PolicyDocumentService` (param:propose, config:read), not here.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';

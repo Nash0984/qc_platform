@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Data-loading hook (useApi) and the step-up provider that asks for a fresh second factor when the server says a decision needs one, then retries.
+ * @module lib/hooks
+ * @see docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Collects a 6-digit authenticator code, held in component state only and sent to the server, never stored.
+ * Access: none - the server decides when step-up is required; the dialog appears when it answers step_up_required.
+ */
 import { useCallback, useEffect, useRef, useState, createContext, useContext, type ReactNode } from "react";
 import { api, ApiError, passkeyAuth } from "./api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";

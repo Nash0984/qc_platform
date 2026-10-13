@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Landing page: the user's open, due-soon, late and awaiting-review counts, the next cases due, and a guide to the review loop.
+ * @module pages/Home
+ * @remarks
+ * Data handled: The user's first name and household head names in the due-next list.
+ * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear.
+ */
 import { S, has, fmtD, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty } from "@/components/app/bits";

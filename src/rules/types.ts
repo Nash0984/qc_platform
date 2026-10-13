@@ -1,11 +1,15 @@
-import type { GoverningSource } from './governing.js';
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * Rule records. A rule is data: who made it, what it says, where it comes from, when it applies, and the expression that computes it.
- * Field names follow the JAWN rules workbook (axiom / policy variable / program parameter) where they exist: jurisdiction, program,
- * statutory citation, source snippet, evidence tier, effective/expires dates, jurisdiction layer.
- * This module must stay free of Node APIs: the same code runs in the server and in the browser.
+ * @file Types and constants for rule records: layers, evidence tiers, units, expressions, override authorities, evaluation results and the rule error. Free of Node APIs so the server and browser share it.
+ * @module rules/types
+ * @see 7 CFR 272.3(c), 273 and 274; FNS State Options Report 17 (named in this file); docs/rules-layout.md
+ * @remarks
+ * Data handled: none - types only.
+ * Access: none - pure definitions.
  */
+import type { GoverningSource } from './governing.js';
 
 /** Evidence tier. 0 = checked against the primary source (regulation, Handbook, FNS notice) for this project; 1 = taken from a secondary
  *  source that quotes the primary one; 2 = seeded or recalled, not checked; 3 = citation only, no text seen. */
@@ -75,6 +79,8 @@ export interface RuleRecord {
   status: 'active' | 'draft' | 'retired';
   /** State and office rules only: the authority under which this differs from, or restates, federal law. Required when the rule reuses a Federal rule id. */
   authority?: Authority;
+  /** State and office rules only: the Federal rule this one stands in for when the ids differ, so the two values can be shown side by side. A State rule that reuses a Federal id is already paired by id. */
+  federalId?: string;
   /** What a person needs to know to read the rule (rounding choice, scope, known limits). */
   notes?: string;
   changedBy?: string;

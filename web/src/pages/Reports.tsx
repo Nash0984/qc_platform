@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Reviewer reports for a chosen period: activity, cycle times, Regional Office outcomes, monthly review time with CSV download, and error types by reviewer.
+ * @module pages/Reports
+ * @remarks
+ * Data handled: Reviewer names with their workload and timing figures; error types are shown by element and cause counts.
+ * Access: coaching:read:unit or coaching:read:state; the Error types tab needs coaching:errors:unit.
+ */
+import { useState } from "react";
+import { has } from "@/lib/api";
+import { useApi } from "@/lib/hooks";
+import { PageHead, Panel, Loading, ErrorBox, Empty, Banner, Chip } from "@/components/app/bits";
+import { TextField } from "@/components/app/form";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const num = (v: number | null | undefined, d = 1) => v === null || v === undefined ? "n/a" : v.toFixed(d);
+
+function Activity({ q }: { q: string }) {
+  const { data, error, loading } = useApi<any>(`/api/reports/reviewers?${q}`, [q]);
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  const stages = [...new Set((data.reviewers as any[]).flatMap((r) => Object.keys(r.avgHoursInStage)))];
+  return (
+    <>
+      <Panel className="mb-4 overflow-x-auto p-0">
+        {!data.reviewers.length ? <Empty>No reviewers in your view.</Empty> : (
+          <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Open</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Cleared</TableHead><TableHead className="text-right">Returned</TableHead><TableHead className="text-right">Late</TableHead><TableHead className="text-right">Overdue now</TableHead><TableHead className="text-right">Days to submit</TableHead></TableRow></TableHeader>
+            <TableBody>{data.reviewers.map((r: any) => (
+              <TableRow key={r.reviewerId}><TableCell className="font-medium">{r.name}</TableCell><TableCell className="text-right">{r.open}</TableCell><TableCell className="text-right">{r.submitted}</TableCell><TableCell className="text-right">{r.cleared}</TableCell>
+                <TableCell className="text-right">{r.returnedForRework}</TableCell><TableCell className="text-right">{r.submittedLate ? <Chip tone="warn">{r.submittedLate}</Chip> : 0}</TableCell><TableCell className="text-right">{r.overdueOpen ? <Chip tone="bad">{r.overdueOpen}</Chip> : 0}</TableCell><TableCell className="text-right">{num(r.avgCycleDays)}</TableCell></TableRow>))}</TableBody></Table>)}
+      </Panel>
+      {stages.length > 0 && <Panel title="Average hours in each stage" hint="Counted when a case left the stage during the period." className="mb-4 overflow-x-auto p-0">
+        <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead>{stages.map((s) => <TableHead key={s} className="text-right">{s}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{data.reviewers.map((r: any) => <TableRow key={r.reviewerId}><TableCell>{r.name}</TableCell>{stages.map((s) => <TableCell key={s} className="text-right">{num(r.avgHoursInStage[s])}</TableCell>)}</TableRow>)}</TableBody></Table>
+      </Panel>}
+      <Panel title="Regional Office outcomes" className="overflow-x-auto p-0">
+        <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Approved</TableHead><TableHead className="text-right">Returned</TableHead><TableHead className="text-right">Disagreement</TableHead></TableRow></TableHeader>
+          <TableBody>{data.reviewers.map((r: any) => <TableRow key={r.reviewerId}><TableCell>{r.name}</TableCell>{["approved", "returned", "disagreement"].map((k) => <TableCell key={k} className="text-right">{r.regionalOutcomes[k] ?? 0}</TableCell>)}</TableRow>)}</TableBody></Table>
+      </Panel>
+    </>
+  );
+}
+function Monthly({ q }: { q: string }) {
+  const { data, error, loading } = useApi<any>(`/api/reports/monthly?${q}`, [q]);
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  return (
+    <Panel title="Review time and returns by month" actions={<a className="usa-button usa-button--outline" href={`/api/reports/monthly?${q}&format=csv`}>Download CSV</a>} className="overflow-x-auto">
+      {!data.months.length ? <Empty>No reviews were submitted in this period.</Empty> : (
+        <Table><TableHeader><TableRow><TableHead>Month</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Returned</TableHead><TableHead className="text-right">Days to submit</TableHead><TableHead className="text-right">Returned rate</TableHead></TableRow></TableHeader>
+          <TableBody>{data.months.map((m: any) => <TableRow key={m.month}><TableCell>{m.month}</TableCell><TableCell className="text-right">{m.submitted}</TableCell><TableCell className="text-right">{m.returned}</TableCell><TableCell className="text-right">{num(m.avgReviewDays)}</TableCell><TableCell className="text-right">{m.returnedRate === null ? "n/a" : `${(m.returnedRate * 100).toFixed(1)}%`}</TableCell></TableRow>)}</TableBody></Table>)}
+    </Panel>
+  );
+}
+function ErrorTypes({ q }: { q: string }) {
+  const { data, error, loading } = useApi<any>(`/api/reports/error-types?${q}`, [q]);
+  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  return (
+    <>
+      <Banner tone="warn">{data.notice}</Banner>
+      <div className="mt-4 space-y-3">{data.reviewers.map((r: any) => (
+        <Panel key={r.reviewerId} title={r.name} hint={`${r.reviews} review(s) submitted in the period`}>
+          {!Object.keys(r.byElement).length ? <Empty>No errors found in these reviews.</Empty> : (
+            <Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead className="text-right">Findings</TableHead><TableHead className="text-right">Dollars</TableHead></TableRow></TableHeader>
+              <TableBody>{Object.entries<any>(r.byElement).map(([k, v]) => <TableRow key={k}><TableCell>{k}</TableCell><TableCell className="text-right">{v.n}</TableCell><TableCell className="text-right">${(v.dollars / 100).toFixed(0)}</TableCell></TableRow>)}</TableBody></Table>)}
+          {Object.keys(r.byCause).length > 0 && <p className="mt-2 text-sm text-muted-foreground">Causes: {Object.entries(r.byCause).map(([k, n]) => `${k} (${n})`).join(", ")}</p>}
+        </Panel>))}</div>
+    </>
+  );
+}
+export default function Reports() {
+  const [from, setFrom] = useState(iso(new Date(Date.now() - 90 * 864e5))); const [to, setTo] = useState(iso(new Date()));
+  const q = `from=${from}&to=${to}`;
+  return (
+    <>
+      <PageHead title="Reviewer reports" sub="Computed from the case history for the period you choose. Supervisors see their own reviewers; the director sees all." />
+      <Panel className="mb-4"><div className="flex flex-wrap items-end gap-3"><TextField label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" /><TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-44" /><Button variant="outline" onClick={() => { setFrom(iso(new Date(Date.now() - 90 * 864e5))); setTo(iso(new Date())); }}>Last 90 days</Button></div></Panel>
+      <Tabs defaultValue="activity"><TabsList><TabsTrigger value="activity">Activity</TabsTrigger><TabsTrigger value="monthly">By month</TabsTrigger>{has("coaching:errors:unit") && <TabsTrigger value="errors">Error types (coaching)</TabsTrigger>}</TabsList>
+        <TabsContent value="activity"><Activity q={q} /></TabsContent><TabsContent value="monthly"><Monthly q={q} /></TabsContent>
+        {has("coaching:errors:unit") && <TabsContent value="errors"><ErrorTypes q={q} /></TabsContent>}</Tabs>
+    </>
+  );
+}

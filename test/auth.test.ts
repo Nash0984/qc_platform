@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests password policy, MFA enrolment and TOTP login (including replay and lockout), tamper detection on the audit chain, and the rule that service accounts never hold decision permissions.
+ * @module auth.test
+ * @remarks
+ * Data handled: synthetic test data only (demo users, throwaway passwords and TOTP secrets).
+ * Access: none - exercises the auth service directly.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';

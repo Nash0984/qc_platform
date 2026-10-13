@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Training library and learner progress: modules and lessons are authored as drafts, verified by someone other than the author, then published; learners take quizzes, supervisors push assignments, and error-finding trends point to modules for each element. Also awards badges.
+ * @module domain/training
+ * @remarks
+ * Data handled: staff names (display names) in progress and assignment views and aggregate finding counts by element; no client personal data is returned; every change is audited.
+ * Access: `training:author`, `training:verify` and `training:manage` for authoring, verifying and managing (supervisors only for their own unit unless `user:admin`); `case:read:state` or `user:admin` widens training views to the whole State; any signed-in person can take modules and see their own progress; trends also need `training:manage`.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -38,7 +48,6 @@ export const ModuleSchema = z.object({
 const j = (v: unknown) => JSON.stringify(v);
 const unj = (s: string) => JSON.parse(s);
 
-/** Training: module and lesson library, verified before publishing, tied to the error findings; assignments, completions and badges. */
 export class TrainingService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }

@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file All-cases or my-cases view as a stage board or a list, with filters and (for supervisors) reviewer assignment.
+ * @module pages/Cases
+ * @remarks
+ * Data handled: Household head name, review number and office. The view choice is kept in browser local storage.
+ * Access: case:read:assigned, case:read:unit or case:read:all to see cases; assigning a reviewer needs case:assign.
+ */
 import type React from "react";
 import { ReassignDialog } from "@/pages/CaseExtras";
 import { useEffect, useMemo, useState } from "react";

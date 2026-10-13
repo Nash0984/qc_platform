@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work and findings, computes the variance, handles second-party clearance and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal. Also draws analytics from completed reviews.
+ * @module domain/cases
+ * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; src/export/snapqcs.ts
+ * @remarks
+ * Data handled: the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is tenant scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
+ * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); HG-2, HG-3 and HG-5 gates for decisions.
+ */
 import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -133,6 +144,7 @@ export class CaseService {
     if (!/^\d{4}-\d{2}$/.test(c.sampleMonth)) issues.push('Sample month must be YYYY-MM');
     if (!(c.ew.hh >= 1)) issues.push('Household size is missing');
     if (issues.length) { await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { issues, reviewNo: c.reviewNo } }); throw new DomainError('invalid_case', issues.join('; '), 422); }
+    const listed = await this.checkSampleList(p, c);
     const due = disposalDeadline(c.sampleMonth, this.qc.dispositionDays(c.sampleMonth));
     const id = randomUUID();
     const d: CaseData = {
@@ -150,9 +162,24 @@ export class CaseService {
       await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9)',
         [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type, c.sampleMonth, c.office, due, JSON.stringify(d)]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
+    if (listed) await this.db.query('UPDATE sample_list SET case_id=$2 WHERE tenant_id=$1 AND review_no=$3', [this.cfg.tenantId, id, c.reviewNo]);
     await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'Case received from the sample list');
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });
     return id;
+  }
+
+  /** DE-1.7: when a sample list is loaded for the month (or the State requires one), a case must be on it. Returns true when it matched a list row. */
+  private async checkSampleList(p: Principal, c: { reviewNo: string; caseNumber: string; type: string; sampleMonth: string }): Promise<boolean> {
+    const have = await one<{ n: string }>(this.db, 'SELECT count(*) AS n FROM sample_list WHERE tenant_id=$1 AND sample_month=$2 AND case_type=$3', [this.cfg.tenantId, c.sampleMonth, c.type]);
+    if (Number(have?.n ?? 0) === 0) {
+      if (!this.cfg.sampling?.requireSampleList) return false;
+      await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { reviewNo: c.reviewNo, issue: 'no sample list loaded' } });
+      throw new DomainError('no_sample_list', `No ${c.type} sample list is loaded for ${c.sampleMonth}, and this State requires one before cases are received.`, 422);
+    }
+    const hit = await one<{ case_id: string | null }>(this.db, 'SELECT case_id FROM sample_list WHERE tenant_id=$1 AND review_no=$2 AND case_number=$3 AND sample_month=$4 AND case_type=$5', [this.cfg.tenantId, c.reviewNo, c.caseNumber, c.sampleMonth, c.type]);
+    if (!hit) { await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { reviewNo: c.reviewNo, issue: 'not on the sample list' } }); throw new DomainError('not_on_sample_list', 'This record is not on the sample list for that month and type', 422); }
+    if (hit.case_id) throw new DomainError('duplicate', 'This sample record has already been received', 409);
+    return true;
   }
 
   // ---------- reading ----------
@@ -486,9 +513,28 @@ export class CaseService {
     return q(this.db, 'SELECT id, fiscal_year, case_type, review_count, status, created_at, approved_at FROM transmittals WHERE tenant_id=$1 ORDER BY created_at DESC', [this.cfg.tenantId]);
   }
 
+  /** The dollar facts of one completed review, in cents: what was issued, and the error amount split into over- and underissuance.
+   *  Item 10 stores the actual amount; it counts as error only when item 8 is 4 (ineligible) or the amount exceeds the tolerance (7 CFR 275.12(f)).
+   *  `rated` is false when FNS has not published the tolerance for the sample month, so the review cannot be classed as error or not. */
+  private reviewFacts(s: any): { allot: number; over: number; under: number; rated: boolean } {
+    const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    const amt = Number(s.error_amount ?? 0);
+    const tol = this.qc.toleranceCentsOrNull(s.sample_month);
+    const err = (Number(s.item8) === 4 || (tol !== null && amt > tol)) ? amt : 0;
+    return { allot: V.a.allot, over: V.code === 3 ? 0 : err, under: V.code === 3 ? err : 0, rated: !(tol === null && Number(s.item8) !== 4) };
+  }
+  /** Completed Active reviews for the whole State, as dollar facts, for the weighted payment error rate. Only a statewide role may ask,
+   *  and a role limited to transmitted results sees only transmitted cases. */
+  async paymentErrorFacts(p: Principal) {
+    if (this.policy.analyticsScope(p) !== 'state') return this.deny(p, 'analytics.read', undefined, 'statewide access is required');
+    const post = this.policy.postTransmissionOnly(p);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
+    return rows.filter((r) => !post || r.stage === this.marks.released).map((r) => this.shape(r)).map((s) => ({ id: s.id as string, sampleMonth: s.sample_month as string, office: s.office as string, ...this.reviewFacts(s) }));
+  }
+
   // ---------- statewide analytics (post-transmission only for statewide roles) ----------
   // Dollar error rate = error dollars / dollars issued, over completed Active reviews only (Negative reviews have a separate case and procedural error rate).
-  // This is the sample rate, not the weighted payment error rate: sampling weights are not stored yet.
+  // This is the sample rate, not the weighted payment error rate; the weighted rate is computed by PaymentErrorRateService from the sample frames.
   async analytics(p: Principal) {
     const scope = this.policy.analyticsScope(p);
     if (scope === 'none') return this.deny(p, 'analytics.read', undefined, 'no analytics access');
@@ -514,17 +560,14 @@ export class CaseService {
     const unrated: Record<string, number> = {};
     let errors = 0, dollars = 0, issued = 0, over = 0, under = 0;
     for (const s of use) {
-      const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
-      const amt = Number(s.error_amount ?? 0);
-      // Item 10 stores the actual amount; it counts toward the error rate only when item 8 is 4 (ineligible) or the amount exceeds the tolerance (7 CFR 275.12(f)).
-      const tol = this.qc.toleranceCentsOrNull(s.sample_month);
-      if (tol === null && Number(s.item8) !== 4) { unrated[s.sample_month] = (unrated[s.sample_month] ?? 0) + 1; }
-      const err = (Number(s.item8) === 4 || (tol !== null && amt > tol)) ? amt : 0;
-      issued += V.a.allot;
-      for (const b of [(byOffice[s.office] ??= blank()), (byMonth[s.sample_month] ??= blank()), (byFiscalYear[fyKey(s.sample_month)] ??= blank())]) { b.n++; b.issued += V.a.allot; }
+      const f = this.reviewFacts(s);
+      if (!f.rated) unrated[s.sample_month] = (unrated[s.sample_month] ?? 0) + 1;
+      const err = f.over + f.under;
+      issued += f.allot;
+      for (const b of [(byOffice[s.office] ??= blank()), (byMonth[s.sample_month] ??= blank()), (byFiscalYear[fyKey(s.sample_month)] ??= blank())]) { b.n++; b.issued += f.allot; }
       if (err > 0) {
         errors++; dollars += err;
-        if (V.code === 3) under += err; else over += err;
+        under += f.under; over += f.over;
         for (const b of [byOffice[s.office], byMonth[s.sample_month], byFiscalYear[fyKey(s.sample_month)]]) { b.err++; b.dollars += err; }
         for (const f of s.data.findings) {
           const e = (byElem[f.elem] ??= { n: 0, dollars: 0, agency: 0, client: 0 });

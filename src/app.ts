@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Builds the web application: wires services and routes, session, CSRF and sign-in stage checks, security headers, rate limits and error handling, and registers all API routes.
+ * @module app
+ * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Handles case data, client contact details, documents and credentials by delegating to the services; session tokens are stored hashed and cookies are HttpOnly and SameSite strict.
+ * Access: checks sign-in, CSRF and completed MFA for every /api route. The routes defined here also gate on `coaching:read:unit` (and `coaching:read:state` for the director's statewide view), `ca:read` and `ca:write` (cause-and-analysis), `user:admin`, `config:read`, `audit:read` and `audit:verify`; every other permission is enforced in the services these routes call.
+ */
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -24,6 +35,18 @@ import { registerRuleRoutes } from './routes/rules.js';
 import { registerRuleChangeRoutes } from './routes/ruleChanges.js';
 import { RuleChangeService } from './domain/ruleChanges.js';
 import { registerPolicyDocumentRoutes } from './routes/policyDocuments.js';
+import { registerPolicyChatRoutes } from './routes/policyChat.js';
+import { PolicyChatService } from './domain/policyChat/service.js';
+import { registerDocumentRoutes } from './routes/documents.js';
+import { DocumentService } from './domain/documents/service.js';
+import { registerSampleRoutes } from './routes/sample.js';
+import { registerIdentityRoutes } from './routes/identity.js';
+import { IdentityService } from './domain/identity.js';
+import { openDecisions } from './domain/deployment.js';
+import { registerReportRoutes } from './routes/reports.js';
+import { ReviewerReportService } from './domain/reviewerReports.js';
+import { SampleService } from './domain/sampleService.js';
+import { OfficialRates } from './domain/officialRates.js';
 import { PolicyDocumentService } from './domain/policyDocuments.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { NotificationService } from './domain/notify/service.js';
@@ -117,6 +140,8 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
 
   // ---------- public ----------
   app.get('/api/health', async () => ({ ok: true }));
+  // What this deployment is and what its State has yet to decide. Needs a full session; holds no secrets.
+  app.get('/api/config/deployment', async (req) => { await principalOf(req); return { tenantId: d.cfg.tenantId, brand: d.cfg.brand, environment: d.cfg.environment, roles: Object.keys(d.cfg.roles), stages: d.cfg.workflow.stages, openDecisions: openDecisions(d.cfg) }; });
   app.get('/api/config/public', async () => ({ brand: d.cfg.brand, vocabulary: d.cfg.vocabulary, stageMarks: stageMarks(d.cfg), environment: d.cfg.environment, callCenterEnabled: !!d.cfg.callCenter?.enabled, providers: fed.list(), mfaMethods: d.cfg.auth.mfa.methods }));
   app.get('/api/auth/providers', async () => fed.list());
 
@@ -279,6 +304,11 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   registerCallCenterRoutes(app, { svc: new CallCenterService(d.db, d.cfg, audit), principalOf });
   registerScimRoutes(app, { db: d.db, cfg: d.cfg, audit, auth });
   registerStaffRoutes(app, { svc: new StaffService(d.db, d.cfg, audit), principalOf });
+  registerPolicyChatRoutes(app, { svc: new PolicyChatService(d.db, d.cfg, audit, svc, todayYmd), principalOf });
+  registerSampleRoutes(app, { svc: new SampleService(d.db, d.cfg, audit, svc, qc, new OfficialRates()), principalOf });
+  registerIdentityRoutes(app, { svc: new IdentityService(d.db, d.cfg, audit, svc, d.key), principalOf });
+  registerReportRoutes(app, { svc: new ReviewerReportService(d.db, d.cfg, audit), principalOf });
+  registerDocumentRoutes(app, { svc: new DocumentService(d.db, d.cfg, audit, todayYmd), principalOf });
   registerRuleChangeRoutes(app, { svc: new RuleChangeService(d.db, d.cfg, audit, qc, todayYmd), principalOf });
   app.get('/api/gates', async () => ({ gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties }));
 
@@ -299,7 +329,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.get('/api/coaching', async (req) => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'coaching:read:unit')) { await audit.append({ actorId: p.id, action: 'coaching.read', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
-    // Reviewer quality view: workload and rework rates only. Deliberately NOT error counts per reviewer (QC Policy Memo 16-02: metrics must not incentivize undercounting errors).
+    // Reviewer quality view: workload and rework rates only. Deliberately NOT error counts per reviewer (QC Policy Memo 16-02: metrics must not incentivize undercounting errors). Error types by reviewer exist only as a supervisor-only training report, /api/reports/error-types, labelled not for ranking.
     const statewide = auth.policy.has(p, 'coaching:read:state'); // the director oversees all supervisors; a supervisor sees only their own reviewers
     const rows = await q<any>(d.db, `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=$2 THEN 1 ELSE 0 END) AS submitted,
       (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.tenant_id=u.tenant_id AND cl.decision='returned') AS returned

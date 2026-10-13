@@ -1,4 +1,11 @@
--- Optional call-center module: caller lookup by keyed hash, call log, callback queue.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Adds the optional call-center tables: a call log keyed by a caller hash, and a callback queue, plus an address hash on contact preferences for caller lookup.
+-- @module db/014_callcenter
+-- @remarks
+-- Data handled: caller phone numbers are kept only as keyed hashes; the call log holds no names or content.
+-- Access: enforced by caller.
 ALTER TABLE contact_preferences ADD COLUMN IF NOT EXISTS address_hash text;
 CREATE INDEX IF NOT EXISTS contact_prefs_hash ON contact_preferences (tenant_id, address_hash);
 

@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Intake of policy documents (memos, transmittals, regulations) that may change a rule: someone registers one with its link and hash, and a director decides whether it applies and links the rule changes it led to. A document never changes a rule by itself.
+ * @module domain/policyDocuments
+ * @see HG-7
+ * @remarks
+ * Data handled: document metadata (identifier, title, issuer, https link, sha256) and review notes; no personal data; every step is audited.
+ * Access: `param:propose` to register; `config:read` or `param:propose` to list; the HG-7 gate (director, step-up, not the registrant) to review.
+ */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -17,10 +28,6 @@ export const RegisterSchema = z.object({
   url: httpsUrl, sha256: z.string().trim().regex(/^sha256:[0-9a-f]{64}$/i, 'Use sha256: followed by 64 hex characters'), effectiveOn: isoDate.optional(),
 }).strict();
 
-/**
- * Intake of policy documents that may change a rule. Anyone who can propose rule changes can register one; a director (gate HG-7, never the
- * person who registered it) decides whether it applies and links the rule changes it led to. A document never changes a rule by itself.
- */
 export class PolicyDocumentService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }

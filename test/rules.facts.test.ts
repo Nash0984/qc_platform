@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the facts-text parser used by the rules page: typed values, comments, blank lines, and bad-line reporting.
+ * @module rules.facts.test
+ * @remarks
+ * Data handled: none.
+ * Access: none - pure computation.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFacts } from '../web/src/pages/rules/parseFacts.js';

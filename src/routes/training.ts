@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for the training library: modules and lessons, taking a module, assignments, error-trend link and badges.
+ * @module routes/training
+ * @remarks
+ * Data handled: Staff training progress and attempt answers; no client data. Protection: none.
+ * Access: enforced in `TrainingService` (training:author, training:verify, training:manage, user:admin), not here.
+ */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';

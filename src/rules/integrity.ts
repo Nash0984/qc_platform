@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Hashes a rule's quoted source passage and flags or refuses rules whose passage no longer matches its recorded hash.
+ * @module rules/integrity
+ * @remarks
+ * Data handled: none - works on rule text only.
+ * Access: none - pure computation.
+ */
 import { createHash } from 'node:crypto';
 import type { RuleRecord } from './types.js';
 

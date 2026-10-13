@@ -1,4 +1,12 @@
--- DE-3: staff alert rules, alerts, preferences.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates staff alert rules, alerts, snooze and escalate actions, preferences and email records, and records when a case entered its current stage.
+-- @module db/012_alerts
+-- @see DE-3 (docs/TEST_MAP.md)
+-- @remarks
+-- Data handled: staff user ids and case references only; email bodies hold alert text.
+-- Access: enforced by caller; recipients are chosen by the alert rule.
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS stage_entered_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE OR REPLACE FUNCTION cases_stage_entered() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN IF NEW.stage IS DISTINCT FROM OLD.stage THEN NEW.stage_entered_at := now(); END IF; RETURN NEW; END $$;

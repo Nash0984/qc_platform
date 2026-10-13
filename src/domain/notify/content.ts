@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Builds the text of a client notification: case reference, action needed and a contact number only, with the SMS opt-out line and a 160-character limit.
+ * @module domain/notify/content
+ * @see DE-5.3
+ * @remarks
+ * Data handled: case reference and a contact phone number only; no names or other personal data in the message.
+ * Access: none - pure computation.
+ */
 import { DomainError } from '../errors.js';
 
 export const SMS_LIMIT = 160;

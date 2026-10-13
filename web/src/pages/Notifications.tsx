@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Builds the user's notification list from live cases and the decision queue, with read marks and filters.
+ * @module pages/Notifications
+ * @remarks
+ * Data handled: Household head names and review numbers inside notice text. Read marks (ids only) are kept in browser local storage per user.
+ * Access: Any signed-in user; notices are built only when the user has a case read permission, and second-party review notices need case:clear.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { S, api, has, hasAny, daysLeft, fmtD, isOpen, marks } from "@/lib/api";
 import { PageHead, Panel, Stat, Loading, Chip, Empty, ErrorBox } from "@/components/app/bits";

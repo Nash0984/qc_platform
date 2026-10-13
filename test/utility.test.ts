@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests utility-standard lookup from State rules: California, Arizona, Virginia and Illinois figures, date-effective versions, regional variants, drafts never used, and no borrowing across States or years.
+ * @module utility.test
+ * @remarks
+ * Data handled: none (published standards).
+ * Access: none - pure computation.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { utilityStandard, type UtilityFacts } from '../src/domain/utility.js';

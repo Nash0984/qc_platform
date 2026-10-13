@@ -1,5 +1,14 @@
-// Application behaviour for Delaware's case assignment and stage tracking (DE-1.1, 1.3, 1.5, 2.4-2.5).
-// Each test runs a supervisor's real job against the running app on a fresh database.
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Application tests for Delaware's case assignment and stage tracking: active/negative must be stated, supervisor reassignment needs a reason, and stage skips are recorded. Each test runs a supervisor's real job on a fresh database.
+ * @module delaware.assignment.test
+ * @see DE-1.1, 1.3, 1.5; DE-2.4, 2.5
+ * @remarks
+ * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
+ * Access: enforced by the application under test; the tests run as supervisor and reviewer roles.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';

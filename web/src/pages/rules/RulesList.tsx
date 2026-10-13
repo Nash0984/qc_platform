@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Rules health strip and filterable table of every rule version, opening the detail panel on click.
+ * @module pages/rules/RulesList
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: none - rule configuration only.
+ * Access: none - gated by the Rules page.
+ */
 import { useMemo, useState } from "react";
 import { Chip, Empty, Panel, Stat } from "@/components/app/bits";
 import { Input } from "@/components/ui/input";

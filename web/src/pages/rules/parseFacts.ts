@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Parses the Try it facts box (name=value per line) into typed values and error messages.
+ * @module pages/rules/parseFacts
+ * @remarks
+ * Data handled: Handles only the facts text the user typed; nothing is stored.
+ * Access: none - pure computation.
+ */
 /** "earned=120000" per line. true/false/null and numbers are typed; anything else is text. */
 export function parseFacts(text: string): { facts: Record<string, number | boolean | string | null>; errors: string[] } {
   const facts: Record<string, number | boolean | string | null> = {}; const errors: string[] = [];

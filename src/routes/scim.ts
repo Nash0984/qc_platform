@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for minimal SCIM 2.0: the identity provider looks up users and switches them off or on; switching off ends every live session.
+ * @module routes/scim
+ * @see DE-7.4 (named in this file)
+ * @remarks
+ * Data handled: User email, display name and status. Protection: bearer token from SCIM_TOKEN compared by hash in constant time; the audit entry holds no personal data beyond the user id.
+ * Access: none from the role system; the SCIM bearer token (SCIM_TOKEN, at least 32 characters) is the credential, and the endpoint is closed when it is unset.
+ */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/client.js';

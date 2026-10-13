@@ -1,5 +1,12 @@
--- Federal and State policy documents (notices, memos, handbook changes) that may change a rule. A named reviewer decides whether each applies,
--- and can link it to the rule changes it led to. Nothing here changes a rule by itself: rules change only through an approved rule change (HG-7).
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates policy_documents, the register of Federal and State notices, memos and handbook changes with a reviewer's decision on whether each applies. Registering a document never changes a rule by itself.
+-- @module db/005_policy_documents
+-- @see HG-7 (docs/CHANGELOG.md, 2026-10-10)
+-- @remarks
+-- Data handled: none - public policy document references only; reviewer and registrant are user ids.
+-- Access: enforced by caller; rules change only through an approved rule change (HG-7).
 CREATE TABLE IF NOT EXISTS policy_documents (
   id           TEXT PRIMARY KEY,
   tenant_id    TEXT NOT NULL,

@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Static checks run before a rule can be approved: citation and quote, dates, layer and jurisdiction, override authority, declared inputs; also finds overlapping versions.
+ * @module rules/lint
+ * @see DE-9.1 and DE-9.5 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: none - works on rule records only.
+ * Access: none - pure computation.
+ */
 import { reads } from './expr.js';
 import { exprProblems } from './exprShape.js';
 import type { RuleSet } from './ruleset.js';
@@ -21,6 +32,11 @@ export function lintRule(r: RuleRecord, rules: RuleSet): string[] {
   if (r.layer !== 'federal' && r.jurisdiction === 'US') p.push('A State or office rule needs a State code, not "US"');
   if (r.layer !== 'federal' && FEDERAL_ONLY_KINDS.has(r.kind)) p.push(`A ${r.kind} rule can only be Federal; State and office rules may not override it`);
   if (r.authority && r.layer === 'federal') p.push('Only a State or office rule carries an authority label');
+  if (r.federalId !== undefined) {
+    if (r.layer === 'federal') p.push('Only a State or office rule names a Federal counterpart');
+    else if (r.federalId === r.id) p.push('A rule that reuses the Federal id is already paired with it; leave federalId out');
+    else if (!rules.versions(r.federalId).some((x) => x.layer === 'federal')) p.push(`federalId "${r.federalId}" is not a Federal rule`);
+  }
   const overridesFederal = r.layer !== 'federal' && rules.versions(r.id).some((x) => x.layer === 'federal');
   if (overridesFederal && !r.authority) p.push('A State or office rule that reuses a Federal rule id must say what authority lets it differ (option, demonstration, waiver, state_only or state_set_fns_approved)');
   if (overridesFederal && r.authority && !OVERRIDE_AUTHORITIES.includes(r.authority)) p.push(`Authority "${r.authority}" records a federal requirement; it cannot override the Federal rule "${r.id}"`);

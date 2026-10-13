@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Append-only audit log in which every row commits to the previous one by SHA-256, with a verifier that recomputes the chain.
+ * @module audit/chain
+ * @see DE-6.2 (docs/TEST_MAP.md)
+ * @remarks
+ * Data handled: Who did what, when and with what outcome, plus a detail field that can hold case content. Protection: tamper-evident by hash chain; a database trigger blocks update and delete.
+ * Access: none for appending; reading and verifying are enforced by the caller (audit:read, audit:verify).
+ */
 import { createHash } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { q, one } from '../db/client.js';

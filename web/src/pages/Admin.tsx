@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Account administration (create accounts, change roles, disable, issue API keys), the audit log viewer with its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @module pages/Admin
+ * @see docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Staff names, emails and roles; a temporary password is typed and sent to the server, and a new API key is shown once. Audit rows show action, outcome and a clipped detail. The server stores passwords hashed and API keys hashed.
+ * Access: Users page: user:admin. Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
+ */
 import { useState } from "react";
 import { S, api, passkeyRegister } from "@/lib/api";
 import { useApi } from "@/lib/hooks";

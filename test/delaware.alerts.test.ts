@@ -1,5 +1,14 @@
-// Application behaviour for Delaware's reminders and alerts to staff (DE-3.1 to DE-3.5).
-// Time is moved by handing the engine a later "now"; nothing else is faked.
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Application tests for Delaware's reminders and alerts to staff: rule definition and firing, default rules off, email with no client details, and acknowledge/snooze/escalate. Time is moved by handing the engine a later 'now'.
+ * @module delaware.alerts.test
+ * @see DE-3.1 to DE-3.5
+ * @remarks
+ * Data handled: synthetic test data only; checks that alert email carries the case reference but no client name, number or amount.
+ * Access: enforced by the application under test; the tests run as administrator, supervisor and reviewer roles.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';

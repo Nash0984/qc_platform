@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Dialog for proposing a change to a rule, or a new version of one, with evidence tier, citation and reason; nothing takes effect until a director approves it.
+ * @module pages/rules/ChangeForm
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: Rule text and citations; pre-fills the proposer's email as the person who checked the rule.
+ * Access: param:propose (the buttons that open it are shown only with it). The server enforces it and the director approval.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, S } from "@/lib/api";

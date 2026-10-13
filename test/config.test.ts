@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests that a State is a deployment file plus a policy file extending the shared one, that Delaware starts from its own files with no code change, and how configuration is merged and open decisions are listed.
+ * @module config.test
+ * @see X-1.1/X-1.2
+ * @remarks
+ * Data handled: none (configuration files only).
+ * Access: none - pure computation.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadStateConfig, mergeConfig } from '../src/config.js';
+
+test('the demonstration State loads to exactly what the single combined file held', () => {
+  const was = JSON.parse(readFileSync('/tmp/claude-0/demo-state.backup.json', 'utf8')); delete was.$comment; delete was.auth.$note; // free-text notes are not configuration
+  const now = JSON.parse(JSON.stringify(loadStateConfig('demo')));
+  delete now.workflow.stateHolidays; // an empty default the schema adds
+  for (const k of Object.keys(was)) assert.deepEqual(now[k], was[k], k);
+});
+test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
+  const de = loadStateConfig('de'), demo = loadStateConfig('demo');
+  assert.equal(de.brand.stateCode, 'DE'); assert.equal(de.brand.stateFips, '10'); assert.equal(de.tenantId, 'delaware');
+  assert.deepEqual(de.roles, demo.roles, 'the shared starting roles');
+  assert.equal(de.workflow.returnedReopensAt, undefined, 'Delaware has not chosen where a Regional Office return reopens, so none is set');
+  assert.equal(de.documents?.retentionDays, undefined, 'no retention period until Delaware sets one, so nothing is ever scheduled for disposal');
+  assert.notEqual(de.brand.agency, demo.brand.agency);
+});
+test('merging: objects change one value, arrays are replaced whole; a loop, a missing folder or both brand modes are refused', () => {
+  assert.deepEqual(mergeConfig({ a: { x: 1, y: 2 }, l: [1, 2] }, { a: { y: 3 }, l: [9] }), { a: { x: 1, y: 3 }, l: [9] });
+  assert.throws(() => loadStateConfig('nowhere'), /Cannot load the configuration/);
+  assert.throws(() => loadStateConfig('../etc'), /not a State folder name|Cannot load/);
+  const d = mkdtempSync(join(tmpdir(), 'st-'));
+  writeFileSync(join(d, 'policy.json'), JSON.stringify({ extends: './policy.json' })); writeFileSync(join(d, 'deployment.json'), '{}');
+  assert.throws(() => loadStateConfig(d), /loop/);
+  const e = mkdtempSync(join(tmpdir(), 'st-'));
+  writeFileSync(join(e, 'policy.json'), JSON.stringify({ extends: join(process.cwd(), 'config/policy/base.json') }));
+  writeFileSync(join(e, 'deployment.json'), JSON.stringify({ tenantId: 'x', environment: 'test', brand: { product: 'p', agency: 'a', stateFips: '10', stateName: 'S', stateCode: 'DE', federalOnly: true, accent: '#000' } }));
+  assert.throws(() => loadStateConfig(e), /federalOnly/);
+});
+
+import { openDecisions } from '../src/domain/deployment.js';
+test('open decisions are read from the configuration: Delaware lists what it has not chosen, and a decided value drops off the list', () => {
+  const de = loadStateConfig('de');
+  const keys = openDecisions(de).map((d) => d.key);
+  for (const k of ['identity_provider', 'break_glass', 'returned_reopens_at', 'retention', 'holidays', 'notification_provider', 'return_address', 'environment']) assert.ok(keys.includes(k), k);
+  assert.ok(!keys.includes('state_code'));
+  de.workflow.returnedReopensAt = 'determination';
+  assert.ok(!openDecisions(de).some((d) => d.key === 'returned_reopens_at'));
+  assert.ok(openDecisions(de).find((d) => d.key === 'identity_provider')!.blocksGoLive);
+});

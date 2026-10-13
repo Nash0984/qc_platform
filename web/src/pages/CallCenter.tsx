@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Optional phone module: shows incoming-call screen pops with the matched case, records recording consent, and manages the call-back queue.
+ * @module pages/CallCenter
+ * @remarks
+ * Data handled: Caller name (shown as initial and surname), language and review number. The page notes that call numbers are stored only as a one-way code.
+ * Access: call:handle, and the call center must be enabled in the public config. Enforced by App and the server.
+ */
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, fmtD } from "@/lib/api";

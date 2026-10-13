@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Deadline and attention alerts: the user's own inbox (acknowledge, snooze, pass to supervisor), delivery preferences, and the alert rules editor.
+ * @module pages/Alerts
+ * @remarks
+ * Data handled: Alert messages with case references and dates; no household names. An email-delivery preference is saved.
+ * Access: alert:own or alert:admin to open the page; the Alert rules tab needs alert:admin. Enforced by App and the server.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, has, fmtD } from "@/lib/api";

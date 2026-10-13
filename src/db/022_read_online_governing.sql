@@ -1,4 +1,11 @@
--- A governing source may be marked readOnline (read at its address, no stored copy). It then needs no digest; if a digest is given it must still be well formed.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Replaces rule_governing_valid() so a governing source marked readOnline needs no stored digest, though a digest that is given must still be well formed.
+-- @module db/022_read_online_governing
+-- @remarks
+-- Data handled: none - source citations and URLs only.
+-- Access: none - a database constraint that applies to every writer.
 CREATE OR REPLACE FUNCTION rule_governing_valid(sources jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
   SELECT COALESCE(
     jsonb_typeof(sources) = 'array' AND jsonb_array_length(sources) > 0

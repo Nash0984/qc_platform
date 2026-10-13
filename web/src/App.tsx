@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Top-level screen: boots the session, shows the sign-in flow until the user is fully authenticated, then routes hash URLs to the right page inside the shell.
+ * @module App
+ * @see docs/AUTH_DESIGN.md
+ * @remarks
+ * Data handled: Keeps the signed-in user's profile and permission list in memory only; nothing is written to browser storage.
+ * Access: Each route is gated by has()/hasAny() permission checks (e.g. case:clear, user:admin, audit:read); a route the user may not open falls back to Home. The server enforces the same permissions.
+ */
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { S, api, loadMe, loadContext, has, hasAny } from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
@@ -24,6 +35,10 @@ import Letters from "@/pages/Letters";
 import Staff from "@/pages/Staff";
 import BreakGlass from "@/pages/BreakGlass";
 import CallCenter from "@/pages/CallCenter";
+import Configuration from "@/pages/Configuration";
+import Reports from "@/pages/Reports";
+import PaymentRate from "@/pages/PaymentRate";
+import PolicyChat from "@/pages/PolicyChat";
 import { Users, Audit, How, Account } from "@/pages/Admin";
 
 const hashPath = () => (location.hash.replace(/^#/, "") || "/");
@@ -49,7 +64,7 @@ export default function App() {
     "": [Home, true], cases: [Cases, canCases()], review: [Review, has("case:clear")], timeliness: [Timeliness, canCases()],
     unit: [Unit, has("coaching:read:unit")], transmit: [Transmit, has("transmit:create")], insights: [Insights, hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit")],
     disputes: [Disputes, hasAny("dispute:respond", "dispute:decide")],
-    actions: [Actions, has("ca:read")], notifications: [Notifications, true], qc: [QcDashboard, canCases()], training: [TrainingHub, true], rules: [Rules, true], board: [Board, canCases()], ops: [Ops, hasAny("ops:read", "ops:manage")], alerts: [Alerts, hasAny("alert:own", "alert:admin")], letters: [Letters, hasAny("letter:send", "letter:edit", "letter:approve")], staff: [Staff, hasAny("case:assign", "user:admin", "audit:read")], emergency: [BreakGlass, hasAny("breakglass:request", "breakglass:approve", "audit:read")], calls: [CallCenter, has("call:handle") && !!S.pub?.callCenterEnabled], users: [Users, has("user:admin")], audit: [Audit, has("audit:read")], how: [How, true], account: [Account, true],
+    actions: [Actions, has("ca:read")], notifications: [Notifications, true], qc: [QcDashboard, canCases()], training: [TrainingHub, true], rules: [Rules, true], configuration: [Configuration, true], reports: [Reports, hasAny("coaching:read:unit", "coaching:read:state")], rate: [PaymentRate, has("analytics:read:state")], chat: [PolicyChat, true], board: [Board, canCases()], ops: [Ops, hasAny("ops:read", "ops:manage")], alerts: [Alerts, hasAny("alert:own", "alert:admin")], letters: [Letters, hasAny("letter:send", "letter:edit", "letter:approve")], staff: [Staff, hasAny("case:assign", "user:admin", "audit:read")], emergency: [BreakGlass, hasAny("breakglass:request", "breakglass:approve", "audit:read")], calls: [CallCenter, has("call:handle") && !!S.pub?.callCenterEnabled], users: [Users, has("user:admin")], audit: [Audit, has("audit:read")], how: [How, true], account: [Account, true],
   };
   let view;
   if (seg[0] === "case" && seg[1] && /^[\w-]+$/.test(seg[1])) view = <CasePage key={seg[1]} id={seg[1]} go={go} />;

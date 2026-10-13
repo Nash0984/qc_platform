@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the state cost-share tiers: boundaries fall in the higher tier, dollars are the tier percentage of benefit costs, bad input is rejected, and the stored statute tiers.
+ * @module costshare.test
+ * @remarks
+ * Data handled: none (percentages and dollar totals only).
+ * Access: none - pure computation.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { costShare } from '../src/domain/costshare.js';

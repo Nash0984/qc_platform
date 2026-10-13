@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the rules API: session requirement, rule listing with health and versions, evaluation with a trace, input validation, the utility-standard check, and the case utility comparison.
+ * @module rules.api.test
+ * @remarks
+ * Data handled: synthetic test data only (invented utility facts).
+ * Access: enforced by the API under test; needs a full session.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv } from './support.js';

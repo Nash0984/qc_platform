@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the rule-change workflow: policy staff propose, the director approves, proposals are checked, stale ones are refused, and step-up and separation of duties are enforced and audited.
+ * @module rulechanges.test
+ * @see SOD-4
+ * @remarks
+ * Data handled: none (rule definitions only).
+ * Access: enforced by the API under test; propose needs policy staff, approve needs the director with step-up.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv, type Jar } from './support.js';

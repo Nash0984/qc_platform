@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file End-to-end tests of the HTTP API through the real app: session stages and CSRF, API keys, step-up re-confirmation, and OIDC sign-in with a mock identity provider.
+ * @module api.test
+ * @remarks
+ * Data handled: synthetic test data only (demo users, fabricated households); passwords, TOTP secrets and tokens are throwaway test values.
+ * Access: enforced by the API under test; the tests sign in as demo roles (reviewer, supervisor, admin, adapter key).
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';

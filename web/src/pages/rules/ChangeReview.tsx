@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Side panel showing one proposed rule change (who, why, what differs, evidence) with approve, reject and withdraw controls.
+ * @module pages/rules/ChangeReview
+ * @see docs/rules-layout.md
+ * @remarks
+ * Data handled: Names of the proposer and decider and the rule text under review.
+ * Access: Opening the list needs config:read or param:propose; approving or rejecting is for a director other than the proposer, with step-up. The server decides canDecide.
+ */
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, fmtD } from "@/lib/api";

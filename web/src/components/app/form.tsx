@@ -1,3 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Shared form building blocks (text, textarea and dropdown fields, error summary, submit-time validation, checkboxes, field groups) in USWDS markup.
+ * @module components/app/form
+ * @see docs/DESIGN_TOKENS.md
+ * @remarks
+ * Data handled: none - passes through whatever the user types; storage and protection are up to the calling form.
+ * Access: none - presentation only.
+ */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

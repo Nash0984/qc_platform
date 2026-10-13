@@ -1,5 +1,11 @@
--- QC Platform schema. Portable Postgres: runs on PGlite (embedded) or any Postgres 14+.
--- Every table carries tenant_id (white-label / multi-state ready). Row-level security should be added on a server Postgres.
+-- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+-- SPDX-License-Identifier: LicenseRef-Proprietary
+
+-- @file Creates the base schema: users and their sign-in factors, sessions, the hash-chained audit log, cases, clearances, review tasks, transmittals, contacts and disputes. The audit log is made append-only by trigger.
+-- @module db/001_init
+-- @remarks
+-- Data handled: emails and display names are stored as plain text; passwords, recovery codes, API keys and session ids are kept only as hashes and TOTP secrets are sealed; case data (household face, income) is JSON text with no column-level protection in this schema.
+-- Access: the application role only; roles are checked by the calling code. The audit_log trigger refuses UPDATE, DELETE and TRUNCATE for everyone.
 
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
