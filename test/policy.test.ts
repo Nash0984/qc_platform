@@ -64,8 +64,8 @@ describe('canReadCase', () => {
     assert.equal(pol.canReadCase(dir, CASE({ reviewer_id: 'x', reviewer_supervisor_id: 'sup2' })).rule, 'case:read:state');
   });
   test('FNS reviewer reads all cases (case:read:all)', () => assert.equal(pol.canReadCase(h('f', ['fns_reviewer']), CASE({ reviewer_id: 'x' })).rule, 'case:read:all'));
-  test('roles without case permissions never read cases: policy_staff, corrective_action, county_staff, system_admin, security_auditor', () => {
-    for (const r of ['policy_staff', 'corrective_action', 'county_staff', 'system_admin', 'security_auditor'])
+  test('roles without case permissions never read cases: policy_staff, county_staff, system_admin, security_auditor', () => {
+    for (const r of ['policy_staff', 'county_staff', 'system_admin', 'security_auditor'])
       assert.equal(pol.canReadCase(h('p', [r]), CASE({ reviewer_id: 'p' })).allow, false, r);
   });
   test('a service principal with the service_adapter role cannot read cases', () => {
@@ -240,7 +240,7 @@ describe('service accounts never hold decision permissions', () => {
 
 describe('analytics scope and post-transmission-only roles', () => {
   test('scope per role', () => {
-    const exp: Record<string, string> = { qc_reviewer: 'self', qc_supervisor: 'unit', qc_director: 'state', policy_staff: 'state', corrective_action: 'state',
+    const exp: Record<string, string> = { qc_reviewer: 'self', qc_supervisor: 'unit', qc_director: 'state', policy_staff: 'state',
       county_staff: 'office', fns_reviewer: 'state', system_admin: 'none', security_auditor: 'none', service_adapter: 'none' };
     for (const [r, s] of Object.entries(exp)) assert.equal(pol.analyticsScope(h('x', [r])), s, r);
   });
@@ -252,7 +252,7 @@ describe('analytics scope and post-transmission-only roles', () => {
   test('postTransmissionOnly is true only when every role is flagged and there is at least one role', () => {
     assert.equal(pol.postTransmissionOnly(h('x', [])), false);
     assert.equal(pol.postTransmissionOnly(h('x', ['policy_staff'])), true);
-    assert.equal(pol.postTransmissionOnly(h('x', ['county_staff', 'corrective_action'])), true);
+    assert.equal(pol.postTransmissionOnly(h('x', ['county_staff', 'policy_staff'])), true);
     assert.equal(pol.postTransmissionOnly(h('x', ['policy_staff', 'qc_reviewer'])), false);
     assert.equal(pol.postTransmissionOnly(h('x', ['unknown'])), false);
     assert.equal(pol.postTransmissionOnly(h('x', ['qc_director'])), false);

@@ -144,28 +144,14 @@
         "letter:edit",
         "training:author",
         "training:verify",
-        "doc:requirements:edit"
+        "doc:requirements:edit",
+        "ca:read",
+        "ca:write"
       ],
       "duties": [
         {
-          "text": "Use finalized results to find policy and procedure causes of error",
-          "source": "QC Policy Memo 16-02 (error review committees act only after transmission)"
-        }
-      ]
-    },
-    "corrective_action": {
-      "kind": "human",
-      "casework": false,
-      "postTransmissionOnly": true,
-      "permissions": [
-        "analytics:read:state",
-        "ca:write",
-        "ca:read"
-      ],
-      "duties": [
-        {
-          "text": "Plan and track corrective actions and training from finalized results",
-          "source": "QC Policy Memo 16-02; Minnesota QC Lead Worker posting"
+          "text": "Use finalized results to find policy and procedure causes of error, and plan and track the corrective actions and training that follow",
+          "source": "QC Policy Memo 16-02 (error review committees act only after transmission; states act on every error regardless of dollar amount)"
         }
       ]
     },

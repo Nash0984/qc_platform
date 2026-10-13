@@ -26,7 +26,6 @@ export const DEMO_USERS = [
   { email: 'reviewer2@demo.example', name: 'Tom Brennan', roles: ['qc_reviewer'], office: 'Riverside County' },
   { email: 'director@demo.example', name: 'Marcus Hale', roles: ['qc_director'], office: 'State QC Unit' },
   { email: 'policy@demo.example', name: 'Priya Nair', roles: ['policy_staff'], office: 'State Policy' },
-  { email: 'corrective@demo.example', name: 'Jo Kim', roles: ['corrective_action'], office: 'State Policy' },
   { email: 'county@demo.example', name: 'Luis Ortega', roles: ['county_staff'], office: 'Riverside County' },
   { email: 'fns@demo.example', name: 'Federal Reviewer', roles: ['fns_reviewer'], office: 'FNS Regional Office' },
   { email: 'admin@demo.example', name: 'Sam Okafor', roles: ['system_admin'], office: 'IT' },
