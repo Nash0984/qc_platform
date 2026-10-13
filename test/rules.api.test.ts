@@ -41,3 +41,17 @@ test('rules API: bad input is rejected and a missing fact is a 422 that names th
   const noCsrf = await e.call({ cookie: jar.cookie }, 'POST', '/api/rules/evaluate', { asOf: '2026-03-01', facts: {}, targets: ['snap.param.tolerance'] });
   assert.equal(noCsrf.status, 403);
 });
+
+test('rules API: utility standard resolves from the State rules and says plainly when it cannot', async () => {
+  const e = await apiEnv(); const jar = await e.signin('reviewer1@demo.example');
+  const facts = { hh: 2, ed: true, heatCool: false, energyAssistance: true, otherUtility: false, phone: false };
+  const ok = await e.call(jar, 'POST', '/api/rules/utility-standard', { asOf: '2026-10-01', state: 'CA', facts });
+  assert.equal(ok.status, 200);
+  assert.deepEqual([ok.json.status, ok.json.basis, ok.json.amount, ok.json.ruleId], ['resolved', 'heating_cooling', 68600, 'snap.state.hcsua']);
+  const noEd = await e.call(jar, 'POST', '/api/rules/utility-standard', { asOf: '2026-10-01', state: 'CA', facts: { ...facts, ed: false } });
+  assert.deepEqual([noEd.json.status, noEd.json.basis, noEd.json.amount], ['resolved', 'none', 0]);
+  const none = await e.call(jar, 'POST', '/api/rules/utility-standard', { asOf: '2026-10-01', state: 'DE', facts: { ...facts, heatCool: true, energyAssistance: false } });
+  assert.deepEqual([none.status, none.json.status, none.json.amount], [200, 'no_rule', null]);
+  assert.equal((await e.call(jar, 'POST', '/api/rules/utility-standard', { asOf: '2026-10-01', state: 'CA', facts: { ...facts, hh: 0 } })).status, 400);
+  assert.equal((await e.call({ cookie: jar.cookie }, 'POST', '/api/rules/utility-standard', { asOf: '2026-10-01', state: 'CA', facts })).status, 403);
+});

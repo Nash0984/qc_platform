@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { RuleSet, RuleError, evaluate, lintRule, overlaps, loadRuleRecords, hashSnippet, type RuleRecord } from '../rules/index.js';
+import { utilityStandard } from '../domain/utility.js';
 
 export interface RuleRouteDeps { db: Db; need: (req: FastifyRequest) => unknown; today: () => string }
 
@@ -43,6 +44,14 @@ const evalBody = z.object({
   targets: z.array(z.string().max(120)).min(1).max(20),
 });
 
+const utilityBody = z.object({
+  asOf: asOfSchema, state: z.string().length(2), office: z.string().max(80).optional(),
+  facts: z.object({
+    hh: z.number().int().min(1).max(40), ed: z.boolean(), heatCool: z.boolean(), energyAssistance: z.boolean(), otherUtility: z.boolean(), phone: z.boolean(),
+    region: z.string().max(40).regex(/^[a-z0-9_]+$/).optional(),
+  }),
+});
+
 /** Read-only rules workspace API: list, versions with lint and hash status, and a what-if evaluation with its full trace. */
 export function registerRuleRoutes(app: FastifyInstance, d: RuleRouteDeps): void {
   app.get('/api/rules', async (req) => { d.need(req); return summarize(await loadRuleRecords(d.db), d.today()); });
@@ -72,6 +81,15 @@ export function registerRuleRoutes(app: FastifyInstance, d: RuleRouteDeps): void
     const b = evalBody.parse(req.body);
     const set = new RuleSet(await loadRuleRecords(d.db));
     try { return evaluate(set, b.facts, { asOf: b.asOf, state: b.state, office: b.office }, b.targets); }
+    catch (e) { if (e instanceof RuleError) return reply.status(422).send({ error: e.code, message: e.message, detail: { ruleId: e.ruleId } }); throw e; }
+  });
+
+  // The State's standard utility allowance for a household on a date, with the rule that gave it. Says plainly when no State rule is in force.
+  app.post('/api/rules/utility-standard', async (req, reply) => {
+    d.need(req);
+    const b = utilityBody.parse(req.body);
+    const set = new RuleSet(await loadRuleRecords(d.db));
+    try { return utilityStandard(b.facts, { rules: set, scope: { asOf: b.asOf, state: b.state, office: b.office } }); }
     catch (e) { if (e instanceof RuleError) return reply.status(422).send({ error: e.code, message: e.message, detail: { ruleId: e.ruleId } }); throw e; }
   });
 }
