@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuses a commit when a source file has missing or stale top matter (see docs/CONVENTIONS.md).
+exec npx tsx scripts/check-headers.ts
