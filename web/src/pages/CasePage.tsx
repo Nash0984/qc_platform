@@ -127,7 +127,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       <PageHead
         title={s.head}
         sub={<><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</>}
-        actions={<><DueChip due={s.due} stage={s.stage} /><Chip tone="info">{S.ref.dispositionDays}-day due {fmtD(s.due)}</Chip></>}
+        actions={<><DueChip due={s.due} stage={s.stage} /><Chip tone="info">Due {fmtD(s.due)} ({S.ref.dispositionDays}-day limit)</Chip></>}
       />
       <p className="mb-1 text-sm md:hidden">Step {s.stage + 1} of {stages.length}: <b>{stages[s.stage]}</b></p>
       <ol tabIndex={0} className="mb-4 flex overflow-x-auto rounded-md border text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label="Review stages">
