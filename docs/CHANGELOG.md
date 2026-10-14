@@ -11,6 +11,13 @@
 - Found, not yet fixed: Kansas file page cites are off against the printed footers (sample size is p. 6, strata and 115 days p. 2, repeat selection p. 3, random start and FR300/301 p. 5); research/jawn-rule-cards/qc-lifecycle.md cites 275.11 for the 115-day window, which is 275.21.
 - Delaware: the 2004-07-01 start date is wrong for all three rules. Homeless shelter deduction took effect 2010-05-10 (Final Order 10-12, 13 DE Reg 1464); the resource limits have no provable date. Maine: Rule #248P (FFY2027 allowances) is still proposed, comments close 2026-11-02; Maine's printed $233 for 4 people is a typo for $223.
 
+## 2026-10-14 copy standard and plain-language pass
+- Added docs/COPY_STANDARD.md, built from the Federal Plain Language Guidelines, 18F, USWDS, GOV.UK, UK Analysis Function, NY State, WCAG 2.2 AA and the ADA Title II web rule.
+- Menu names (Graham): Transmittal is "Send to Federal office", QC dashboard is "QC summary", Live board is "Case board", Operations is "System health". Routes and permissions unchanged.
+- Agency name: "FNA (formerly FNS)" on first use. Form numbers such as FNS-380-1 keep their printed name.
+- Rewrote text on sign-in, Home, Cases, Review, the case page, How it works (no gate or rule codes shown), Manage, Admin and Second-look list; fixed leftover "the screen" wording in messages, docs and one database error.
+- Casing rule: State, Federal and acronyms are capitalized the same way everywhere.
+
 ## 2026-10-14 renamed everywhere: "Risk screen" is now "Second-look list"
 
 - Decided by Graham 2026-10-14: plain-language name, applied once and in place (greenfield, no rename migration). Renamed: menu, page titles, messages, files (`secondLook*`), routes (`/second-look`, `/api/second-look/*`), code names, permissions (`second_look:work`, `:read`, `:run`, `:configure`), audit actions (`second_look.*`), tables and migrations (edited in place), and docs (docs/SECOND_LOOK_DESIGN.md). Say "the list" for the screen, never "the screen". Fairness table on the page is now keyboard-scrollable with a region label (axe fix).
