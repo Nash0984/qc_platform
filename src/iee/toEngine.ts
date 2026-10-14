@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns a canonical IEE case into the shapes the platform's own engine reads (calc inputs, the risk screen's certified facts, the agency's figures) and compares the engine's recompute with the agency's allotment. Missing facts are listed, never defaulted, and the agency's figure never feeds the recompute.
+ * @file Turns a canonical IEE case into the shapes the platform's own engine reads (calc inputs, the second-look list's certified facts, the agency's figures) and compares the engine's recompute with the agency's allotment. Missing facts are listed, never defaulted, and the agency's figure never feeds the recompute.
  * @module iee/toEngine
  * @see docs/IEE_ADAPTERS_DESIGN.md; 7 CFR 273.9
  * @remarks
@@ -10,7 +10,7 @@
  * Access: none - pure computation; the caller decides who may use it.
  */
 import type { Inputs } from '../domain/calc.js';
-import type { CertFacts } from '../domain/screenFeatures.js';
+import type { CertFacts } from '../domain/secondLookFeatures.js';
 import type { CanonicalCase, Fact } from './canonical.js';
 
 export type Converted<T> = { ok: true; value: T } | { ok: false; needs: string[] };

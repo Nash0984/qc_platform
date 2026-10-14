@@ -22,7 +22,7 @@
         "letter:send",
         "call:handle",
         "doc:upload:assigned",
-        "screen:work"
+        "second_look:work"
       ],
       "duties": [
         {
@@ -62,7 +62,7 @@
         "sample:manage",
         "person:review",
         "coaching:errors:unit",
-        "screen:work"
+        "second_look:work"
       ],
       "duties": [
         {
@@ -125,8 +125,8 @@
         "doc:retention:manage",
         "sample:manage",
         "person:review",
-        "screen:run",
-        "screen:read",
+        "second_look:run",
+        "second_look:read",
         "iee:load",
         "iee:read"
       ],
@@ -155,7 +155,7 @@
         "doc:requirements:edit",
         "ca:read",
         "ca:write",
-        "screen:read",
+        "second_look:read",
         "iee:read"
       ],
       "duties": [
@@ -188,7 +188,7 @@
       "permissions": [
         "case:read:all",
         "analytics:read:state",
-        "screen:read",
+        "second_look:read",
         "iee:read"
       ],
       "duties": [
@@ -213,7 +213,7 @@
         "access:propose",
         "access:read",
         "breakglass:request",
-        "screen:configure",
+        "second_look:configure",
         "iee:configure"
       ],
       "duties": [
@@ -344,9 +344,9 @@
     },
     {
       "id": "SOD-5",
-      "action": "screen:configure",
+      "action": "second_look:configure",
       "rule": "actor-is-not-proposer",
-      "text": "The person who proposes a change to the risk-screen settings cannot approve it"
+      "text": "The person who proposes a change to the second-look settings cannot approve it"
     },
     {
       "id": "SOD-6",
@@ -440,8 +440,8 @@
     },
     {
       "id": "HG-10",
-      "name": "Risk-screen settings",
-      "decides": "switch the risk screen on or off, or change its rule list or rule roles",
+      "name": "Second-look list settings",
+      "decides": "switch the second-look list on or off, or change its rule list or rule roles",
       "requiredRole": "qc_director",
       "stepUp": true,
       "reasonRequired": true,

@@ -1,13 +1,13 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 -- SPDX-License-Identifier: LicenseRef-Proprietary
 
--- @file Creates screen_predictions: one append-only row for every time the risk screen looked at a case, with the model, list digest, result, matched rules, missing inputs and the feature values used.
--- @module db/029_screen_predictions
--- @see docs/RISK_SCREEN_DESIGN.md (Prediction record); docs/NORTH_STAR_TECHNICAL.md sections 5 and 7
+-- @file Creates second_look_predictions: one append-only row for every time the second-look list looked at a case, with the model, list digest, result, matched rules, missing inputs and the feature values used.
+-- @module db/029_second_look_predictions
+-- @see docs/SECOND_LOOK_DESIGN.md (Prediction record); docs/NORTH_STAR_TECHNICAL.md sections 5 and 7
 -- @remarks
 -- Data handled: case id, model identity, rule numbers and numeric feature values (dollars and counts); no names, addresses or other identifiers.
 -- Access: enforced by caller; triggers block edits, deletes and TRUNCATE, so a score can be re-run but never changed. The screen never writes to the sample tables.
-CREATE TABLE IF NOT EXISTS screen_predictions (
+CREATE TABLE IF NOT EXISTS second_look_predictions (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
   case_id TEXT REFERENCES cases(id),
@@ -31,14 +31,14 @@ CREATE TABLE IF NOT EXISTS screen_predictions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK ((result = 'unavailable') = (unavailable_reason IS NOT NULL))
 );
-CREATE INDEX IF NOT EXISTS screen_predictions_case ON screen_predictions (tenant_id, case_id, created_at);
-CREATE INDEX IF NOT EXISTS screen_predictions_month ON screen_predictions (tenant_id, sample_month, result);
+CREATE INDEX IF NOT EXISTS second_look_predictions_case ON second_look_predictions (tenant_id, case_id, created_at);
+CREATE INDEX IF NOT EXISTS second_look_predictions_month ON second_look_predictions (tenant_id, sample_month, result);
 
-CREATE OR REPLACE FUNCTION screen_predictions_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION second_look_predictions_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION 'screen_predictions is append-only: re-run the screen to record a new result';
+  RAISE EXCEPTION 'second_look_predictions is append-only: re-run the screen to record a new result';
 END $$;
-DROP TRIGGER IF EXISTS screen_predictions_no_change ON screen_predictions;
-CREATE TRIGGER screen_predictions_no_change BEFORE UPDATE OR DELETE ON screen_predictions FOR EACH ROW EXECUTE FUNCTION screen_predictions_immutable();
-DROP TRIGGER IF EXISTS screen_predictions_no_truncate ON screen_predictions;
-CREATE TRIGGER screen_predictions_no_truncate BEFORE TRUNCATE ON screen_predictions FOR EACH STATEMENT EXECUTE FUNCTION screen_predictions_immutable();
+DROP TRIGGER IF EXISTS second_look_predictions_no_change ON second_look_predictions;
+CREATE TRIGGER second_look_predictions_no_change BEFORE UPDATE OR DELETE ON second_look_predictions FOR EACH ROW EXECUTE FUNCTION second_look_predictions_immutable();
+DROP TRIGGER IF EXISTS second_look_predictions_no_truncate ON second_look_predictions;
+CREATE TRIGGER second_look_predictions_no_truncate BEFORE TRUNCATE ON second_look_predictions FOR EACH STATEMENT EXECUTE FUNCTION second_look_predictions_immutable();

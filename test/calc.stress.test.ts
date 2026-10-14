@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Stress tests for the FNS-380 computation and the risk-screen features: 20,000 seeded random households must keep the allotment whole, non-negative and no higher than the maximum, earned income and rent must move the allotment the right way, and hostile figures must not produce NaN.
+ * @file Stress tests for the FNS-380 computation and the second-look features: 20,000 seeded random households must keep the allotment whole, non-negative and no higher than the maximum, earned income and rent must move the allotment the right way, and hostile figures must not produce NaN.
  * @module calc.stress.test
- * @see 7 CFR 273.9; 7 CFR 273.10; docs/RISK_SCREEN_DESIGN.md
+ * @see 7 CFR 273.9; 7 CFR 273.10; docs/SECOND_LOOK_DESIGN.md
  * @remarks
  * Data handled: generated test households only; no real data.
  * Access: none - pure computation.
@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, testParams, type Inputs } from './support.js';
-import { screenFeatures, FEATURE_NAMES } from '../src/domain/screenFeatures.js';
+import { secondLookFeatures, FEATURE_NAMES } from '../src/domain/secondLookFeatures.js';
 
 const P = testParams();
 /** Small seeded generator so a failure can be replayed. */
@@ -33,7 +33,7 @@ test(`stress: ${N} random households keep the computation's invariants`, () => {
     assert.ok(c.allot <= c.L[32], `allotment never exceeds the maximum allotment ${tag}`);
     if (!c.elig) assert.equal(c.allot, 0, `ineligible pays nothing ${tag}`);
     for (const n of Object.keys(c.L)) assert.ok(Number.isFinite(c.L[+n]), `line ${n} is finite ${tag}`);
-    const f = screenFeatures({ ew: i, result: c, cert: {} });
+    const f = secondLookFeatures({ ew: i, result: c, cert: {} });
     for (const n of FEATURE_NAMES) if (f[n].ok) assert.ok(Number.isFinite((f[n] as any).value), `${n} finite ${tag}`);
   }
 });
@@ -58,7 +58,7 @@ test('stress: hostile inputs fail closed: no benefit paid on bad figures, and th
       const clean = calc({ ...i, hh: Number.isInteger(i.hh) && i.hh >= 1 ? i.hh : 2, earned: Number.isFinite(i.earned) && i.earned >= 0 ? i.earned : 0, rent: Number.isFinite(i.rent) ? i.rent : 0, util: Number.isFinite(i.util) ? i.util : 0 }, P);
       assert.ok(Number.isFinite(paid!), `finite for ${JSON.stringify(o)}`);
       assert.ok(paid! <= Math.max(clean.allot, calc({ ...i, hh: 1 }, P).allot, 0) + 0, `no extra benefit from bad figure ${JSON.stringify(o)}`);
-      const f = screenFeatures({ ew: i, result, cert });
+      const f = secondLookFeatures({ ew: i, result, cert });
       const dependent = o.hh !== undefined ? ['HH_size_n', 'earned_by_hh_size', 'percent_abawd'] : o.earned !== undefined ? ['earned_by_hh_size'] : o.rent !== undefined || o.util !== undefined ? ['shelter_expenses_by_hh_size'] : [];
       for (const n of dependent as (typeof FEATURE_NAMES)[number][]) assert.equal(f[n].ok, false, `${n} unavailable for ${JSON.stringify(o)}`);
     }
@@ -69,7 +69,7 @@ test('stress: with a full certified record, every available feature is finite an
   const r = rng(99);
   for (let k = 0; k < 5000; k++) {
     const i = gen(r); const c = calc(i, P);
-    const f = screenFeatures({ ew: i, result: c, cert: { monthsSinceCert: Math.floor(r() * 36), expedited: r() < 0.2, memberAbawd: Array.from({ length: i.hh }, () => r() < 0.3), married: r() < 0.4, children: r() < 0.5, bbce: r() < 0.5, suaAnchorCents: 40000, reportedAmountsCents: [i.earned, i.unearned, i.rent, i.util] } });
+    const f = secondLookFeatures({ ew: i, result: c, cert: { monthsSinceCert: Math.floor(r() * 36), expedited: r() < 0.2, memberAbawd: Array.from({ length: i.hh }, () => r() < 0.3), married: r() < 0.4, children: r() < 0.5, bbce: r() < 0.5, suaAnchorCents: 40000, reportedAmountsCents: [i.earned, i.unearned, i.rent, i.util] } });
     for (const n of FEATURE_NAMES) { const x = f[n]; assert.equal(x.ok, true, `${n} available for ${JSON.stringify(i)}`); if (x.ok) assert.ok(Number.isFinite(x.value)); }
   }
 });

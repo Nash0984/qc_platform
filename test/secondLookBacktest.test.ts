@@ -2,23 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the risk-screen back-test: Wilson intervals, no-data nulls, unavailable cases counted apart, precision, recall, lift and dollar recall, the latest-year hold-out and the two-list comparison.
- * @module screenBacktest.test
- * @see docs/RISK_SCREEN_DESIGN.md (slice 6)
+ * @file Tests for the second-look back-test: Wilson intervals, no-data nulls, unavailable cases counted apart, precision, recall, lift and dollar recall, the latest-year hold-out and the two-list comparison.
+ * @module secondLookBacktest.test
+ * @see docs/SECOND_LOOK_DESIGN.md (slice 6)
  * @remarks
  * Data handled: synthetic cases and a one-rule list built in memory; no real data.
  * Access: none - pure computation.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wilson, backtest, holdOutLatestYear, compareLists, type LabelledCase } from '../src/domain/screenBacktest.js';
-import { FEATURE_NAMES, type FeatureSet } from '../src/domain/screenFeatures.js';
-import { STRATA, type RuleIndex, type ScreenRule, type Stratum } from '../src/domain/screenRules.js';
+import { wilson, backtest, holdOutLatestYear, compareLists, type LabelledCase } from '../src/domain/secondLookBacktest.js';
+import { FEATURE_NAMES, type FeatureSet } from '../src/domain/secondLookFeatures.js';
+import { STRATA, type RuleIndex, type SecondLookRule, type Stratum } from '../src/domain/secondLookRules.js';
 
 const v = (value: number) => ({ ok: true as const, value });
 const feats = (o: Record<string, number | null>): FeatureSet =>
   Object.fromEntries(FEATURE_NAMES.map((n) => [n, o[n] === undefined || o[n] === null ? { ok: false, needs: ['x.' + n] } : v(o[n] as number)])) as FeatureSet;
-const rule = (rank: number, stratum: Stratum, value: number): ScreenRule => ({ rank, role: 'core', stratum, pool: 'national', conditions: [{ feature: 'children_i', op: '>=', value }], text: `children_i >= ${value}`, precisionTrain: 0.5, precisionTrainLcb: 0.4, dollarsPerFlagTrain: 100, nFlaggedState: 10 });
+const rule = (rank: number, stratum: Stratum, value: number): SecondLookRule => ({ rank, role: 'core', stratum, pool: 'national', conditions: [{ feature: 'children_i', op: '>=', value }], text: `children_i >= ${value}`, precisionTrain: 0.5, precisionTrainLcb: 0.4, dollarsPerFlagTrain: 100, nFlaggedState: 10 });
 const idx = (value: number): RuleIndex => ({ byStratum: new Map(STRATA.map((s) => [s, [rule(1, s, value)]])) });
 const c = (key: string, month: string, kids: number | null, error: boolean, errorDollars = 0, hh: number | null = 2): LabelledCase =>
   ({ key, month, features: feats({ HH_size_n: hh, children_i: kids }), error, errorDollars });

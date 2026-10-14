@@ -26,18 +26,18 @@ export function navGroups(counts: Record<string, number>): { group: string; item
       { to: "/", label: "Home", icon: i(<Home size={16} />), show: true },
       { to: "/cases", label: "Cases", icon: i(<LayoutGrid size={16} />), show: canCases(), badge: counts.open },
       { to: "/review", label: "Second-party review", icon: i(<ClipboardCheck size={16} />), show: has("case:clear"), badge: counts.review },
-      { to: "/board", label: "Live board", icon: i(<Columns3 size={16} />), show: canCases() },
+      { to: "/board", label: "Case board", icon: i(<Columns3 size={16} />), show: canCases() },
       { to: "/alerts", label: "Alerts", icon: i(<AlarmClock size={16} />), show: hasAny("alert:own", "alert:admin") },
       { to: "/notifications", label: "Notifications", icon: i(<Bell size={16} />), show: true, badge: counts.unread },
     ] },
     { group: "Send and respond", items: [
       { to: "/letters", label: "Letters", icon: i(<Send size={16} />), show: hasAny("letter:send", "letter:edit", "letter:approve") },
       { to: "/calls", label: "Calls", icon: i(<Phone size={16} />), show: has("call:handle") && !!(S.pub as any)?.callCenterEnabled },
-      { to: "/transmittal", label: "Transmittal", icon: i(<Upload size={16} />), show: has("transmit:create") },
+      { to: "/transmittal", label: "Send to Federal office", icon: i(<Upload size={16} />), show: has("transmit:create") },
       { to: "/disputes", label: "Disputes and arbitration", icon: i(<Gavel size={16} />), show: hasAny("dispute:respond", "dispute:decide") },
     ] },
     { group: "Results", items: [
-      { to: "/qc", label: "QC dashboard", icon: i(<Gauge size={16} />), show: canCases() },
+      { to: "/qc", label: "QC summary", icon: i(<Gauge size={16} />), show: canCases() },
       { to: "/timeliness", label: "Timeliness", icon: i(<Clock size={16} />), show: canCases(), badge: counts.late },
       { to: "/payment-error-rate", label: "Payment error rate", icon: i(<Percent size={16} />), show: has("analytics:read:state") },
       { to: "/results", label: "Results", icon: i(<BarChart3 size={16} />), show: hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit") },
@@ -59,10 +59,10 @@ export function navGroups(counts: Record<string, number>): { group: string; item
       { to: "/staff", label: "Staff", icon: i(<Users size={16} />), show: hasAny("case:assign", "user:admin", "audit:read") },
       { to: "/audit", label: "Audit log", icon: i(<ScrollText size={16} />), show: has("audit:read") },
       { to: "/eligibility-system", label: "Eligibility system", icon: i(<Database size={16} />), show: hasAny("iee:read", "iee:configure") },
-      { to: "/risk-screen", label: "Risk screen", icon: i(<Gauge size={16} />), show: hasAny("screen:work", "screen:read", "screen:run", "screen:configure") },
+      { to: "/second-look", label: "Second-look list", icon: i(<Gauge size={16} />), show: hasAny("second_look:work", "second_look:read", "second_look:run", "second_look:configure") },
       { to: "/access", label: "Access settings", icon: i(<KeyRound size={16} />), show: has("access:read") },
       { to: "/emergency", label: "Emergency access", icon: i(<ShieldAlert size={16} />), show: hasAny("breakglass:request", "breakglass:approve", "audit:read") },
-      { to: "/ops", label: "Operations", icon: i(<Activity size={16} />), show: hasAny("ops:read", "ops:manage") },
+      { to: "/ops", label: "System health", icon: i(<Activity size={16} />), show: hasAny("ops:read", "ops:manage") },
       { to: "/account", label: "My account", icon: i(<User size={16} />), show: true },
     ] },
   ];
@@ -126,7 +126,7 @@ export function Shell({ route, go, children }: { route: string; go: (to: string)
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <aside aria-label="Environment notice" className="flex flex-wrap items-center justify-between gap-2 border-b bg-warn-soft px-4 py-1.5 text-sm text-warn">
-          <span>{S.pub?.environment === "production" ? <><b>Production.</b> Live cases.</> : <><b>{S.pub?.environment === "training" ? "Training environment." : "Test environment."}</b> Synthetic cases only.<span className="hidden md:inline"> Nothing here is a real case or is sent to FNS. Benefit tables use the FY2027 USDA figures; the error tolerance is still unverified.</span></>}</span>
+          <span>{S.pub?.environment === "production" ? <><b>Production.</b> Live cases.</> : <><b>{S.pub?.environment === "training" ? "Training environment." : "Test environment."}</b> Synthetic cases only.<span className="hidden md:inline"> Nothing here is a real case or is sent to FNA. Benefit tables use the FY2027 USDA figures; the error tolerance is still unverified.</span></>}</span>
           <span className="hidden md:inline">{S.pub?.brand?.agency}</span>
         </aside>
         <header className="flex items-center gap-2 border-b bg-background px-2 py-1 text-foreground md:hidden">

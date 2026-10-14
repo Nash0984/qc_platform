@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fairness report and promotion gates for the risk screen, as pure evaluators: flag rate, error rate, precision, recall and review burden per group the State names (aggregate only, with a minimum group size and an insufficient_data state), a two-proportion test of each group against the rest, and the gate check a rule list must pass before it goes live (sample size, accuracy floor, availability, hold-out, fairness evidence, health on labelled results, and an approver who is not the preparer).
- * @module domain/screenFairness
- * @see docs/RISK_SCREEN_DESIGN.md (Fairness and regulatory guardrails; Labels, validation and promotion; slice 7); X-16.3; X-16.4
+ * @file Fairness report and promotion gates for the second-look list, as pure evaluators: flag rate, error rate, precision, recall and review burden per group the State names (aggregate only, with a minimum group size and an insufficient_data state), a two-proportion test of each group against the rest, and the gate check a rule list must pass before it goes live (sample size, accuracy floor, availability, hold-out, fairness evidence, health on labelled results, and an approver who is not the preparer).
+ * @module domain/secondLookFairness
+ * @see docs/SECOND_LOOK_DESIGN.md (Fairness and regulatory guardrails; Labels, validation and promotion; slice 7); X-16.3; X-16.4
  * @remarks
  * Data handled: group labels and outcome counts only. A report carries counts and rates, never a case key. Protected attributes are never screen inputs; groups here are for monitoring only.
  * Access: none - pure computation; the caller decides who may run or read it.
  */
-import type { LabelledCase, BacktestResult, Interval } from './screenBacktest.js';
-import { wilson } from './screenBacktest.js';
-import { screenIndexed, type RuleIndex } from './screenRules.js';
+import type { LabelledCase, BacktestResult, Interval } from './secondLookBacktest.js';
+import { wilson } from './secondLookBacktest.js';
+import { secondLookIndexed, type RuleIndex } from './secondLookRules.js';
 
 export const MIN_GROUP_DEFAULT = 30;
 /** Minimum errors in a group before its recall is compared. */
@@ -68,7 +68,7 @@ export function fairnessReport(cases: readonly LabelledCase[], idx: RuleIndex, g
     const g = c.groups?.[groupName] ?? 'unknown';
     const a = acc.get(g) ?? { n: 0, scored: 0, unavail: 0, flagged: 0, errors: 0, flaggedErrors: 0 };
     a.n += 1;
-    const s = screenIndexed(idx, c.features);
+    const s = secondLookIndexed(idx, c.features);
     if (s.status === 'unavailable') a.unavail += 1;
     else { a.scored += 1; if (c.error) a.errors += 1; if (s.status === 'flagged') { a.flagged += 1; if (c.error) a.flaggedErrors += 1; } }
     acc.set(g, a);

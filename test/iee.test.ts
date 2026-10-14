@@ -122,8 +122,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiEnv } from './support.js';
 import { IeeExtractStore } from '../src/iee/extractStore.js';
-import { ScreenService, MODEL_ID, type ScreenModel } from '../src/domain/screenService.js';
-import { loadRuleList } from '../src/domain/screenRules.js';
+import { SecondLookService, MODEL_ID, type SecondLookModel } from '../src/domain/secondLookService.js';
+import { loadRuleList } from '../src/domain/secondLookRules.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
@@ -193,23 +193,23 @@ test('a test-only mapping is refused in a production deployment', async () => {
   await assert.rejects(prod.record(dir, input(generate('t', 2))), /test-only/);
 });
 
-test('the risk screen reads the case record: facts the IEE supplied are used, facts it did not stay unavailable', async () => {
+test('the second-look list reads the case record: facts the IEE supplied are used, facts it did not stay unavailable', async () => {
   const { e } = await world();
   const t = (await e.db.query<any>('SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1')).rows[0];
   const text = ['rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state', ...(['1', '2-3', '4+'] as const).map((s, i) => `${i + 1},core,"HH_size_n >= 1",${s},national,0.6,0.5,100,10`)].join('\n') + '\n';
   const f = join(mkdtempSync(join(tmpdir(), 'ie-')), 'all.csv'); writeFileSync(f, text);
-  const model: ScreenModel = { id: MODEL_ID, version: 'test', listFile: 'all_budget05.csv', budget: '05', roles: ['core'], list: loadRuleList(f, createHash('sha256').update(text).digest('hex')) };
-  const svc = new ScreenService(e.db, e.cfg, e.audit, e.qc);
+  const model: SecondLookModel = { id: MODEL_ID, version: 'test', listFile: 'all_budget05.csv', budget: '05', roles: ['core'], list: loadRuleList(f, createHash('sha256').update(text).digest('hex')) };
+  const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const base = JSON.parse(t.data);
   const c = load(generate('scr', 3)).cases[0];
   const withIee = { ...c, married: { ok: true as const, value: true }, bbce: { ok: true as const, value: true } };
   const mkCase = async (data: any) => { const id = randomUUID(); await e.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)', [id, t.tenant_id, `IE-${id.slice(0, 4)}`, `IE${id.slice(0, 5)}`, 'Active', t.sample_month, t.office, t.reviewer_id, t.due_date, JSON.stringify(data)]); return id; };
-  const a = await svc.scoreSampledCase(await mkCase({ ...base, iee: withIee }), model, 'job:screen');
-  const b = await svc.scoreSampledCase(await mkCase(base), model, 'job:screen');
+  const a = await svc.scoreSampledCase(await mkCase({ ...base, iee: withIee }), model, 'job:second_look');
+  const b = await svc.scoreSampledCase(await mkCase(base), model, 'job:second_look');
   const fa = (a as any).features, fb = (b as any).features;
   assert.equal(fa.married, 1); assert.equal(fa.bbce_state_i, 1);
   assert.equal(fb.married, null); assert.equal(fb.bbce_state_i, null);
-  const bad = await svc.scoreSampledCase(await mkCase({ ...base, iee: { version: 99 } }), model, 'job:screen');
+  const bad = await svc.scoreSampledCase(await mkCase({ ...base, iee: { version: 99 } }), model, 'job:second_look');
   assert.equal((bad as any).features.married, null);
 });
 

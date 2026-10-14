@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Independent characterization tests for the risk-screen rule loader and evaluator, written only from the upstream Giannella lists, README, data dictionary and manifest, so they catch places where the implementation misreads upstream.
- * @module screenRules.independent.test
+ * @file Independent characterization tests for the second-look rule loader and evaluator, written only from the upstream Giannella lists, README, data dictionary and manifest, so they catch places where the implementation misreads upstream.
+ * @module secondLookRules.independent.test
  * @remarks
  * Data handled: none; fixtures are the public upstream rule lists and synthetic feature values.
  * Access: none - pure computation; reads config files and writes only to a temp directory.
@@ -16,10 +16,10 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  parseRule, parseCsv, loadRuleList, screenCase, ruleResult, strataOf, RuleListError,
-  type RuleList, type ScreenRule,
-} from '../src/domain/screenRules.js';
-import { FEATURE_NAMES, type Feature, type FeatureName, type FeatureSet } from '../src/domain/screenFeatures.js';
+  parseRule, parseCsv, loadRuleList, secondLookCase, ruleResult, strataOf, RuleListError,
+  type RuleList, type SecondLookRule,
+} from '../src/domain/secondLookRules.js';
+import { FEATURE_NAMES, type Feature, type FeatureName, type FeatureSet } from '../src/domain/secondLookFeatures.js';
 
 // ---------------------------------------------------------------------------------------------
 // Expectations come only from the upstream README, the data dictionary, the four CSVs, the
@@ -461,7 +461,7 @@ describe('strataOf: certified household size to stratum', () => {
   }
 });
 
-describe('screenCase: strata', () => {
+describe('secondLookCase: strata', () => {
   const list = mini(
     csvRow(1, 'core', 'children_i >= 1', '1'),
     csvRow(2, 'core', 'children_i >= 1', '2-3'),
@@ -470,61 +470,61 @@ describe('screenCase: strata', () => {
   const expectRank: [number, number][] = [[1, 1], [2, 2], [3, 2], [4, 3], [30, 3]];
   for (const [hh, rank] of expectRank) {
     it(`household size ${hh}: only the rank-${rank} rule applies`, () => {
-      const r = screenCase(list, feats({ HH_size_n: hh, children_i: 1 }));
+      const r = secondLookCase(list, feats({ HH_size_n: hh, children_i: 1 }));
       assert.deepEqual(r, { status: 'flagged', firedRanks: [rank], topRank: rank });
     });
   }
   it('a rule in another stratum never fires, even with a true condition', () => {
     const only4 = mini(csvRow(1, 'core', 'children_i >= 1', '4+'));
-    assert.deepEqual(screenCase(only4, feats({ HH_size_n: 3, children_i: 1 })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] }); // the 4+ rule never fires for a household of 3
-    assert.deepEqual(screenCase(only4, feats({ HH_size_n: 4, children_i: 1 })), { status: 'flagged', firedRanks: [1], topRank: 1 });
+    assert.deepEqual(secondLookCase(only4, feats({ HH_size_n: 3, children_i: 1 })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] }); // the 4+ rule never fires for a household of 3
+    assert.deepEqual(secondLookCase(only4, feats({ HH_size_n: 4, children_i: 1 })), { status: 'flagged', firedRanks: [1], topRank: 1 });
   });
   it('unknown inputs of a rule in another stratum do not make the case unavailable', () => {
     const l = mini(csvRow(1, 'core', 'children_i >= 1', '1'), csvRow(2, 'core', 'married >= 1', '4+'));
-    assert.deepEqual(screenCase(l, feats({ HH_size_n: 1, children_i: 0, married: no('cert.married') })), { status: 'not_flagged' });
+    assert.deepEqual(secondLookCase(l, feats({ HH_size_n: 1, children_i: 0, married: no('cert.married') })), { status: 'not_flagged' });
   });
   it('a stratum with no rules is unavailable, never not_flagged (a list with nothing for the band is not evidence of a clean case; Graham, 2026-10-13)', () => {
     const l = mini(csvRow(1, 'core', 'children_i >= 1', '1'));
-    assert.deepEqual(screenCase(l, feats({ HH_size_n: 6, children_i: 1 })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] });
+    assert.deepEqual(secondLookCase(l, feats({ HH_size_n: 6, children_i: 1 })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] });
   });
 });
 
-describe('screenCase: roles', () => {
+describe('secondLookCase: roles', () => {
   const list = mini(
     csvRow(1, 'core', 'children_i >= 1', '1'),
     csvRow(2, 'buffer', 'married >= 1', '1'),
   );
   it('default is core only: a buffer-only hit is not flagged', () => {
-    assert.deepEqual(screenCase(list, feats({ HH_size_n: 1, children_i: 0, married: 1 })), { status: 'not_flagged' });
+    assert.deepEqual(secondLookCase(list, feats({ HH_size_n: 1, children_i: 0, married: 1 })), { status: 'not_flagged' });
   });
   it('default core hit flags with only the core rank', () => {
-    assert.deepEqual(screenCase(list, feats({ HH_size_n: 1, children_i: 1, married: 1 })), { status: 'flagged', firedRanks: [1], topRank: 1 });
+    assert.deepEqual(secondLookCase(list, feats({ HH_size_n: 1, children_i: 1, married: 1 })), { status: 'flagged', firedRanks: [1], topRank: 1 });
   });
   it('roles [core, buffer] activates both and reports both ranks', () => {
-    const r = screenCase(list, feats({ HH_size_n: 1, children_i: 1, married: 1 }), { roles: ['core', 'buffer'] });
+    const r = secondLookCase(list, feats({ HH_size_n: 1, children_i: 1, married: 1 }), { roles: ['core', 'buffer'] });
     assert.equal(r.status, 'flagged');
     if (r.status === 'flagged') { assert.deepEqual([...r.firedRanks].sort(), [1, 2]); assert.equal(r.topRank, 1); }
   });
   it('roles [buffer] uses only buffers (substitution)', () => {
-    const r = screenCase(list, feats({ HH_size_n: 1, children_i: 1, married: 1 }), { roles: ['buffer'] });
+    const r = secondLookCase(list, feats({ HH_size_n: 1, children_i: 1, married: 1 }), { roles: ['buffer'] });
     assert.deepEqual(r, { status: 'flagged', firedRanks: [2], topRank: 2 });
   });
   it('an unknown input on an inactive buffer rule is ignored', () => {
-    assert.deepEqual(screenCase(list, feats({ HH_size_n: 1, children_i: 0, married: no('cert.married') })), { status: 'not_flagged' });
+    assert.deepEqual(secondLookCase(list, feats({ HH_size_n: 1, children_i: 0, married: no('cert.married') })), { status: 'not_flagged' });
   });
   it('an unknown input on an active buffer rule counts', () => {
-    const r = screenCase(list, feats({ HH_size_n: 1, children_i: 0, married: no('cert.married') }), { roles: ['core', 'buffer'] });
+    const r = secondLookCase(list, feats({ HH_size_n: 1, children_i: 0, married: no('cert.married') }), { roles: ['core', 'buffer'] });
     assert.equal(r.status, 'unavailable');
   });
   it('topRank is the lowest rank among fired rules', () => {
     const l = mini(csvRow(7, 'core', 'children_i >= 1', '1'), csvRow(3, 'core', 'married >= 1', '1'), csvRow(9, 'core', 'homeless >= 1', '1'));
-    const r = screenCase(l, feats({ HH_size_n: 1, children_i: 1, married: 1, homeless: 1 }));
+    const r = secondLookCase(l, feats({ HH_size_n: 1, children_i: 1, married: 1, homeless: 1 }));
     assert.equal(r.status, 'flagged');
     if (r.status === 'flagged') { assert.deepEqual([...r.firedRanks].sort((a, b) => a - b), [3, 7, 9]); assert.equal(r.topRank, 3); }
   });
 });
 
-describe('screenCase and ruleResult: missing inputs', () => {
+describe('secondLookCase and ruleResult: missing inputs', () => {
   const rule = ruleOf('children_i >= 1 & married >= 1');
   it('one definitely-false condition makes the rule false even if another input is missing (missing second)', () => {
     assert.equal(ruleResult(rule, feats({ children_i: 0, married: no('cert.married') })), false);
@@ -545,17 +545,17 @@ describe('screenCase and ruleResult: missing inputs', () => {
     csvRow(2, 'core', 'homeless >= 1', '1'),
   );
   it('flagged when one rule fires even though another rule cannot be checked', () => {
-    const r = screenCase(list, feats({ HH_size_n: 1, homeless: 1, children_i: 1, married: no('cert.married') }));
+    const r = secondLookCase(list, feats({ HH_size_n: 1, homeless: 1, children_i: 1, married: no('cert.married') }));
     assert.deepEqual(r, { status: 'flagged', firedRanks: [2], topRank: 2 });
   });
   it('not_flagged when every rule is checkable and none fires', () => {
-    assert.deepEqual(screenCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 1, married: 0 })), { status: 'not_flagged' });
+    assert.deepEqual(secondLookCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 1, married: 0 })), { status: 'not_flagged' });
   });
   it('not_flagged when the unchecked rule is already definitely false on another condition', () => {
-    assert.deepEqual(screenCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 0, married: no('cert.married') })), { status: 'not_flagged' });
+    assert.deepEqual(secondLookCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 0, married: no('cert.married') })), { status: 'not_flagged' });
   });
   it('unavailable (not not_flagged) when a rule is unknown and nothing fired; names the missing input', () => {
-    const r = screenCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 1, married: no('cert.married') }));
+    const r = secondLookCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 1, married: no('cert.married') }));
     assert.equal(r.status, 'unavailable');
     if (r.status === 'unavailable') {
       assert.equal(r.reason, 'rule_inputs_unavailable');
@@ -563,22 +563,22 @@ describe('screenCase and ruleResult: missing inputs', () => {
     }
   });
   it('unavailable names the inputs of every unknown rule', () => {
-    const r = screenCase(list, feats({ HH_size_n: 1, homeless: no('cert.homeless'), children_i: 1, married: no('cert.married') }));
+    const r = secondLookCase(list, feats({ HH_size_n: 1, homeless: no('cert.homeless'), children_i: 1, married: no('cert.married') }));
     assert.equal(r.status, 'unavailable');
     if (r.status === 'unavailable') { assert.ok(r.needs.includes('cert.married')); assert.ok(r.needs.includes('cert.homeless')); }
   });
   it('a missing input that no applicable rule reads does not matter', () => {
-    assert.deepEqual(screenCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 0, married: 0, percent_abawd: no('cert.abawd'), expedited_i: no('cert.exp') })), { status: 'not_flagged' });
+    assert.deepEqual(secondLookCase(list, feats({ HH_size_n: 1, homeless: 0, children_i: 0, married: 0, percent_abawd: no('cert.abawd'), expedited_i: no('cert.exp') })), { status: 'not_flagged' });
   });
   it('household size unavailable makes the whole case unavailable, even if a rule could fire', () => {
-    const r = screenCase(list, feats({ HH_size_n: no('ew.hh'), homeless: 1, children_i: 1, married: 1 }));
+    const r = secondLookCase(list, feats({ HH_size_n: no('ew.hh'), homeless: 1, children_i: 1, married: 1 }));
     assert.equal(r.status, 'unavailable');
     if (r.status === 'unavailable') { assert.equal(r.reason, 'household_size_unavailable'); assert.deepEqual(r.needs, ['ew.hh']); }
   });
 });
 
 // ---------------------------------------------------------------------------------------------
-describe('screenCase: differential check of the real lists against an independent evaluator', () => {
+describe('secondLookCase: differential check of the real lists against an independent evaluator', () => {
   function prng(seed: number) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }
   const stratumOf = (hh: number) => (hh <= 1 ? '1' : hh <= 3 ? '2-3' : '4+');
   const test = (op: string, x: number, v: number) => (op === '<' ? x < v : op === '<=' ? x <= v : op === '>' ? x > v : x >= v);
@@ -604,7 +604,7 @@ describe('screenCase: differential check of the real lists against an independen
           }
           values['HH_size_n'] = rnd() < 0.04 ? no('need:hh') : ok(hh);
           const fs = values as FeatureSet;
-          const got = screenCase(list, fs, { roles: [...roles] });
+          const got = secondLookCase(list, fs, { roles: [...roles] });
 
           if (!values['HH_size_n']!.ok) {
             assert.equal(got.status, 'unavailable');
@@ -656,7 +656,7 @@ describe('screenCase: differential check of the real lists against an independen
 describe('loadRuleList: digest check against MANIFEST.json', () => {
   const f = 'blended_delivery_Delaware_2022_2024_budget05.csv';
   const good = MANIFEST.sha256[f]!;
-  const dir = mkdtempSync(join(tmpdir(), 'screenrules-'));
+  const dir = mkdtempSync(join(tmpdir(), 'secondlookrules-'));
   const copy = (name: string, mutate?: (s: string) => string) => {
     const p = join(dir, name);
     if (!mutate) copyFileSync(join(LISTS, f), p);

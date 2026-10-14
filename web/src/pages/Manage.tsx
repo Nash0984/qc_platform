@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Management screens: unit workload, transmittal of cleared reviews to FNS, statewide results with a cost-share calculator, and corrective actions.
+ * @file Management screens: unit workload, transmittal of cleared reviews to FNA, statewide results with a cost-share calculator, and corrective actions.
  * @module pages/Manage
  * @see QC Policy Memo 16-02
  * @see Handbook 623 and 1240
@@ -47,7 +47,7 @@ export function Transmit() {
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   return (
     <>
-      <PageHead title="Transmittal" sub="Cleared reviews are batched into a SNAP-QCS upload file. You approve the batch; you cannot approve a batch containing cases you cleared. This demo produces the file only and does not contact SNAP-QCS." />
+      <PageHead title="Send to Federal office" sub="Cleared reviews are batched into a SNAP-QCS upload file. You approve the batch; you cannot approve a batch containing cases you cleared. This demo produces the file only and does not contact SNAP-QCS." />
       <Banner tone="warn">The file layout follows the public SNAP-QCS 380 variable-length schema page but has not been validated against a SNAP-QCS test upload.</Banner>
       <Panel className="mb-4"><div className="flex flex-wrap items-end gap-3">
         <TextField label="Fiscal year" type="number" placeholder="e.g. 2026" value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" />
@@ -104,7 +104,7 @@ export function Insights() {
   const maxC = Math.max(1, ...causes.map(([, v]) => v.dollars));
   return (
     <>
-      <PageHead title="Results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNS. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
+      <PageHead title="Results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNA. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
       {a.unratedReviewsByMonth && Object.keys(a.unratedReviewsByMonth).length > 0 && <Banner tone="warn">The error tolerance has not been published for {Object.entries<number>(a.unratedReviewsByMonth).map(([m, n]) => `${m} (${n} review${n === 1 ? "" : "s"})`).join(", ")}. Those reviews are counted but not classed as error or no error.</Banner>}
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">

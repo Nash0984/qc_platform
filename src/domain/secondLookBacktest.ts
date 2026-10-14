@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Back-test of a risk-screen rule list against cases whose final QC result is known: how many it flags, precision, recall, lift over the base error rate and share of error dollars caught, each with a Wilson interval, plus a held-out latest year and a side-by-side comparison of two lists. Pure functions; cases the screen could not score are counted apart and never read as correct or incorrect.
- * @module domain/screenBacktest
- * @see docs/RISK_SCREEN_DESIGN.md (Labels, validation and promotion; slice 6); X-16.1
+ * @file Back-test of a second-look rule list against cases whose final QC result is known: how many it flags, precision, recall, lift over the base error rate and share of error dollars caught, each with a Wilson interval, plus a held-out latest year and a side-by-side comparison of two lists. Pure functions; cases the screen could not score are counted apart and never read as correct or incorrect.
+ * @module domain/secondLookBacktest
+ * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion; slice 6); X-16.1
  * @remarks
  * Data handled: certified-record features and the final QC outcome per case, keyed by an opaque case key; results are aggregate counts and rates with no case keys.
  * Access: none - pure computation; the caller decides who may run or read it.
  */
-import type { FeatureSet } from './screenFeatures.js';
-import { screenIndexed, type RuleIndex } from './screenRules.js';
+import type { FeatureSet } from './secondLookFeatures.js';
+import { secondLookIndexed, type RuleIndex } from './secondLookRules.js';
 
 /** A sampled case as it stood at certification, with its final QC result. Only random-sample cases may be used as labels (cases sent for extra review by the screen never are). */
 export interface LabelledCase {
@@ -68,7 +68,7 @@ export function backtest(cases: readonly LabelledCase[], idx: RuleIndex): Backte
   let dollarsAll = 0; let dollarsFlagged = 0;
   for (const c of cases) {
     if (!Number.isFinite(c.errorDollars) || c.errorDollars < 0) throw new RangeError('errorDollars must be a number of at least 0');
-    const s = screenIndexed(idx, c.features);
+    const s = secondLookIndexed(idx, c.features);
     if (s.status === 'unavailable') { unavailable += 1; if (c.error) unavailableErrors += 1; continue; }
     scored += 1;
     if (c.error) { errors += 1; dollarsAll += c.errorDollars; }

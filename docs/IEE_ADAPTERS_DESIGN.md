@@ -1,6 +1,6 @@
 # Eligibility-system (IEE) adapters: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: nothing in this document is built yet. It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the risk screen, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per State, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the State allows; exclude federal tax information until handling is confirmed), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
+Status, 2026-10-13: nothing in this document is built yet. It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the second-look list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per State, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the State allows; exclude federal tax information until handling is confirmed), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
 
 ## Why this exists
 
@@ -47,7 +47,7 @@ The historical case data for a State is not ours and not available to us. It liv
                                    |              allowed-field raw copy) -> reproduces the worker's view (X-4.2)
                                    v
                                   toEngine    -> calc Inputs + EligibilityBlock (recompute)
-                                              -> CertFacts (risk screen)
+                                              -> CertFacts (second-look list)
                                               -> agency-certified figures (to compare against the recompute)
 ```
 
@@ -126,7 +126,7 @@ Anything marked R has **no seen layout**. The example IEE fills it, labelled as 
 
 ### toEngine
 
-Pure functions: `toInputs(case, asOf, stateConfig) -> Inputs | Unavailable`, `toEligibilityBlock(...)`, `toCertFacts(...)`, `toAgencyFigures(...)`. They convert the canonical case into the exact shapes `calc()`, `evaluateEligibility()` and `screenFeatures()` already take. If a field the engine needs is `unavailable`, the result lists what is missing and which downstream results are therefore `unavailable`; the screen's evidence contract (missing is never low) carries through unchanged.
+Pure functions: `toInputs(case, asOf, stateConfig) -> Inputs | Unavailable`, `toEligibilityBlock(...)`, `toCertFacts(...)`, `toAgencyFigures(...)`. They convert the canonical case into the exact shapes `calc()`, `evaluateEligibility()` and `secondLookFeatures()` already take. If a field the engine needs is `unavailable`, the result lists what is missing and which downstream results are therefore `unavailable`; the screen's evidence contract (missing is never low) carries through unchanged.
 
 ### Recompute and comparison
 
@@ -181,9 +181,9 @@ One suite every connector, mapping and State configuration must pass:
 - Replay: a recorded run's scenarios can be replayed and give identical results.
 - Static scans: no live import of fixtures or the generator; no hard-coded State constant outside config; no use of the current date in a resolver.
 
-## Integration with the risk screen and the back-test
+## Integration with the second-look list and the back-test
 
-- `toCertFacts` replaces the empty `certFacts()` stub in `ScreenService`; this is slice 4b (case-record plumbing). Screen features that need a field marked `unavailable` stay `unavailable`.
+- `toCertFacts` replaces the empty `certFacts()` stub in `SecondLookService`; this is slice 4b (case-record plumbing). Screen features that need a field marked `unavailable` stay `unavailable`.
 - The screen reads IEE facts as the agency certified them (never the reviewer's findings), consistent with the evidence contract.
 - **Back-test (slice 6)**: labels are final QC outcomes, joined to screen predictions; they are never the IEE's own confidence or verification results (the Replit conformal service calibrates on those, which is circular). The split is temporal-first with an evidence cutoff before the as-of date, approved parameters only, minimum class counts, and an empirical-coverage-style monitor. Scope is checked against the scope-conformance registry.
 - **Fairness and promotion (slice 7)**: aggregate-only fairness reports; a promotion gate wired into HG-10 (the Replit `adminBurdenReduction` equity-metrics idea is the only part worth keeping: disparity flags by group on aggregates).
@@ -250,7 +250,7 @@ Built and tested: items 1 to 3 below, the extract store (migration 033), `iee:*`
 3. `src/iee/mapping.ts`, `src/iee/readers.ts` (delimited, fixed-width, JSON lines), `src/iee/rejects.ts`, extract digest, policy field exclusion, with tests. *Task 203.*
 4. `src/iee/parameters.ts` (resolver and scope registry) and migration 033 (extract store, append-only). *Task 203 continued.*
 5. Composite example IEE config, fixtures, deterministic generator under `test/` and `tools/`; conformance suite with failure injection. *Task 204.*
-6. Verify (tsc, fast suite, headers), update `RISK_SCREEN_DESIGN.md`, `CHANGELOG.md`, `TEST_MAP.md`; extend the sampling firewall scan; commit. *Task 205.*
+6. Verify (tsc, fast suite, headers), update `SECOND_LOOK_DESIGN.md`, `CHANGELOG.md`, `TEST_MAP.md`; extend the sampling firewall scan; commit. *Task 205.*
 
 Later, in order: connector kinds 2 to 4 with test doubles; permissions and publication gate for `iee:configure`; freshness monitor; routes and screens for extracts, rejects and the case "came from this extract" view (screenshots at four widths, per the standing rule); slice 6 back-test; slice 7 fairness and promotion gates; scheduled loads (X-4.4).
 

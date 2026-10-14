@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the risk-screen service end to end on the real Delaware list: unavailable cases, flagged cases opening exactly one HG-2 task, reviewer-only decisions, the append-only prediction table, and proof the screen cannot touch QC sample selection.
- * @module screenService.test
+ * @file Tests the second-look service end to end on the real Delaware list: unavailable cases, flagged cases opening exactly one HG-2 task, reviewer-only decisions, the append-only prediction table, and proof the screen cannot touch QC sample selection.
+ * @module secondLookService.test
  * @remarks
  * Data handled: synthetic test cases only; no real household data.
  * Access: none - runs in an in-memory test database with test users.
@@ -15,22 +15,22 @@ import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiEnv } from './support.js';
-import { ScreenService, loadScreenModel, MODEL_ID, type ScreenModel } from '../src/domain/screenService.js';
-import { loadRuleList } from '../src/domain/screenRules.js';
-import type { CertFacts } from '../src/domain/screenFeatures.js';
+import { SecondLookService, loadSecondLookModel, MODEL_ID, type SecondLookModel } from '../src/domain/secondLookService.js';
+import { loadRuleList } from '../src/domain/secondLookRules.js';
+import type { CertFacts } from '../src/domain/secondLookFeatures.js';
 
 const HEAD = 'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
 /** A list that flags every household, so the flagged path can be tested without inventing case-record facts. */
-function everyoneModel(): ScreenModel {
+function everyoneModel(): SecondLookModel {
   const text = [HEAD, ...(['1', '2-3', '4+'] as const).map((s, i) => `${i + 1},core,"HH_size_n >= 1",${s},national,0.6,0.5,100,10`)].join('\n') + '\n';
   const f = join(mkdtempSync(join(tmpdir(), 'ss-')), 'all.csv'); writeFileSync(f, text);
   return { id: MODEL_ID, version: 'test', listFile: 'all_budget05.csv', budget: '05', roles: ['core'], list: loadRuleList(f, createHash('sha256').update(text).digest('hex')) };
 }
-class FullFacts extends ScreenService { protected override certFacts(): CertFacts { return { monthsSinceCert: 5, expedited: false, memberAbawd: undefined, married: false, children: true, bbce: true, suaAnchorCents: 40000, reportedAmountsCents: [] }; } }
+class FullFacts extends SecondLookService { protected override certFacts(): CertFacts { return { monthsSinceCert: 5, expedited: false, memberAbawd: undefined, married: false, children: true, bbce: true, suaAnchorCents: 40000, reportedAmountsCents: [] }; } }
 
 async function world() {
   const e = await apiEnv();
-  const svc = new ScreenService(e.db, e.cfg, e.audit, e.qc);
+  const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const cases = (await e.db.query<any>("SELECT id, reviewer_id, case_type FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number")).rows;
   return { e, svc, cases };
 }
@@ -43,11 +43,11 @@ const sampleSnapshot = async (e: any) => {
 
 test('the real Delaware list with no case-record facts: every result is recorded, none is silently low, and no blocking suggestion is opened for an unavailable result', async () => {
   const { e, svc, cases } = await world();
-  const model = loadScreenModel('blended_delivery_Delaware_2022_2024_budget05.csv');
+  const model = loadSecondLookModel('blended_delivery_Delaware_2022_2024_budget05.csv');
   assert.equal(model.list.rules.length, 65); assert.equal(model.budget, '05'); assert.equal(model.version, 'giannella-v2.7.0');
   let unavailable = 0;
   for (const c of cases) {
-    const r = await svc.scoreSampledCase(c.id, model, 'job:screen');
+    const r = await svc.scoreSampledCase(c.id, model, 'job:second_look');
     assert.ok(['flagged', 'not_flagged', 'unavailable'].includes(r.result));
     assert.equal(r.provenance, 'unvalidated_prior'); assert.equal(r.listSha256, model.list.fileSha256);
     if (r.result === 'unavailable') { unavailable++; assert.ok(r.unavailableReason); assert.equal(r.firedRanks.length, 0); }
@@ -55,19 +55,19 @@ test('the real Delaware list with no case-record facts: every result is recorded
     if (r.unavailableReason === 'rule_inputs_unavailable') assert.ok(r.needs.some((n) => n.startsWith('cert.')), 'names the missing record facts');
   }
   assert.ok(unavailable > 0, 'with no months-since-certification or ABAWD facts, most rules cannot be checked');
-  const n = (await e.db.query<any>("SELECT count(*)::int n FROM screen_predictions")).rows[0].n; assert.equal(n, cases.length);
-  const blocking = (await e.db.query<any>("SELECT count(*)::int n FROM hitl_tasks h JOIN screen_predictions p ON p.case_id=h.case_id WHERE h.kind='risk-screen' AND p.result='unavailable' AND NOT EXISTS (SELECT 1 FROM screen_predictions f WHERE f.case_id=h.case_id AND f.result='flagged')")).rows[0].n;
+  const n = (await e.db.query<any>("SELECT count(*)::int n FROM second_look_predictions")).rows[0].n; assert.equal(n, cases.length);
+  const blocking = (await e.db.query<any>("SELECT count(*)::int n FROM hitl_tasks h JOIN second_look_predictions p ON p.case_id=h.case_id WHERE h.kind='second-look' AND p.result='unavailable' AND NOT EXISTS (SELECT 1 FROM second_look_predictions f WHERE f.case_id=h.case_id AND f.result='flagged')")).rows[0].n;
   assert.equal(blocking, 0, 'an unavailable result never opens a suggestion');
 });
 
 test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer; a re-run adds a prediction row but no second suggestion; the reviewer must give a reason', async () => {
   const { e, svc, cases } = await world();
   const model = everyoneModel(); const c = cases[0];
-  const r1 = await svc.scoreSampledCase(c.id, model, 'job:screen');
+  const r1 = await svc.scoreSampledCase(c.id, model, 'job:second_look');
   assert.equal(r1.result, 'flagged'); assert.deepEqual(r1.firedRanks.length, 1);
-  await svc.scoreSampledCase(c.id, model, 'job:screen');
+  await svc.scoreSampledCase(c.id, model, 'job:second_look');
   assert.equal((await svc.history(c.id)).length, 2);
-  const tasks = (await e.db.query<any>("SELECT * FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-2' AND kind='risk-screen'", [c.id])).rows;
+  const tasks = (await e.db.query<any>("SELECT * FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-2' AND kind='second-look'", [c.id])).rows;
   assert.equal(tasks.length, 1); assert.equal(tasks[0].status, 'open'); assert.equal(tasks[0].assignee_id, c.reviewer_id); assert.equal(tasks[0].required_role, 'qc_reviewer');
   const p = JSON.parse(tasks[0].payload);
   assert.equal(p.provenance, 'unvalidated_prior'); assert.match(p.note, /not a finding/); assert.equal(p.rules[0], 'HH_size_n >= 1');
@@ -84,34 +84,34 @@ test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer;
 
 test('another reviewer cannot decide the suggestion', async () => {
   const { e, svc, cases } = await world();
-  await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:screen');
-  const t = (await e.db.query<any>("SELECT id FROM hitl_tasks WHERE case_id=$1 AND kind='risk-screen'", [cases[0].id])).rows[0];
+  await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:second_look');
+  const t = (await e.db.query<any>("SELECT id FROM hitl_tasks WHERE case_id=$1 AND kind='second-look'", [cases[0].id])).rows[0];
   const other = (await e.db.query<any>("SELECT email FROM users WHERE id<>$1 AND email LIKE 'reviewer%'", [cases[0].reviewer_id])).rows[0];
   const jar = await e.signin(other.email);
   assert.equal((await e.call(jar, 'POST', `/api/hitl/${t.id}/decide`, { accept: true, reason: 'looks fine' })).status, 403);
 });
 
-test('an open risk-screen suggestion blocks moving a sampled case past determination, as every HG-2 suggestion does', async () => {
+test('an open second-look suggestion blocks moving a sampled case past determination, as every HG-2 suggestion does', async () => {
   const { e, svc, cases } = await world();
   const c = (await e.db.query<any>("SELECT id FROM cases WHERE reviewer_id IS NOT NULL AND stage >= $1 ORDER BY case_number LIMIT 1", [e.cfg.workflow.stages.length > 3 ? 3 : 1])).rows[0] ?? cases[0];
-  await svc.scoreSampledCase(c.id, everyoneModel(), 'job:screen');
+  await svc.scoreSampledCase(c.id, everyoneModel(), 'job:second_look');
   const open = (await e.db.query<any>("SELECT count(*)::int n FROM hitl_tasks WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [c.id])).rows[0].n;
   assert.ok(open >= 1);
 });
 
 test('predictions are append-only: no update, delete or truncate, even by the application user', async () => {
   const { e, svc, cases } = await world();
-  const r = await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:screen');
-  await assert.rejects(e.db.query("UPDATE screen_predictions SET result='not_flagged' WHERE id=$1", [r.id]), /append-only/);
-  await assert.rejects(e.db.query('DELETE FROM screen_predictions WHERE id=$1', [r.id]), /append-only/);
-  await assert.rejects(e.db.query('TRUNCATE screen_predictions'), /append-only|cannot truncate/);
+  const r = await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:second_look');
+  await assert.rejects(e.db.query("UPDATE second_look_predictions SET result='not_flagged' WHERE id=$1", [r.id]), /append-only/);
+  await assert.rejects(e.db.query('DELETE FROM second_look_predictions WHERE id=$1', [r.id]), /append-only/);
+  await assert.rejects(e.db.query('TRUNCATE second_look_predictions'), /append-only|cannot truncate/);
   assert.equal((await svc.history(cases[0].id)).length, 1);
 });
 
 test('the table itself refuses an unavailable result with no reason, and a reason on a result that is available', async () => {
   const { e, cases } = await world();
   const ins = (result: string, reason: string | null) => e.db.query(
-    "INSERT INTO screen_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, run_by) VALUES (gen_random_uuid()::text,$1,$2,'sampled_case','2026-10','m','v','f',$3,'05','core',$4,$5,'t')",
+    "INSERT INTO second_look_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, run_by) VALUES (gen_random_uuid()::text,$1,$2,'sampled_case','2026-10','m','v','f',$3,'05','core',$4,$5,'t')",
     [e.cfg.tenantId, cases[0].id, 'a'.repeat(64), result, reason]);
   await assert.rejects(ins('unavailable', null)); await assert.rejects(ins('flagged', 'x')); await assert.rejects(ins('low', null));
   await ins('unavailable', 'rule_inputs_unavailable');
@@ -119,37 +119,37 @@ test('the table itself refuses an unavailable result with no reason, and a reaso
 
 test('a negative case, unreadable case data, and a figure the computation refuses are each recorded as unavailable with a reason, never low', async () => {
   const { e, svc, cases } = await world();
-  const model = loadScreenModel('blended_delivery_Delaware_2022_2024_budget05.csv');
+  const model = loadSecondLookModel('blended_delivery_Delaware_2022_2024_budget05.csv');
   await e.db.query("UPDATE cases SET case_type='Negative' WHERE id=$1", [cases[0].id]);
   await e.db.query("UPDATE cases SET data='{}' WHERE id=$1", [cases[1].id]);
   const d = JSON.parse((await e.db.query<any>('SELECT data FROM cases WHERE id=$1', [cases[2].id])).rows[0].data); d.ew.rent = null;
   await e.db.query('UPDATE cases SET data=$2 WHERE id=$1', [cases[2].id, JSON.stringify(d)]);
-  assert.equal((await svc.scoreSampledCase(cases[0].id, model, 'job:screen')).unavailableReason, 'case_type_not_modelled');
-  assert.equal((await svc.scoreSampledCase(cases[1].id, model, 'job:screen')).unavailableReason, 'case_data_unreadable');
-  const r = await svc.scoreSampledCase(cases[2].id, model, 'job:screen');
+  assert.equal((await svc.scoreSampledCase(cases[0].id, model, 'job:second_look')).unavailableReason, 'case_type_not_modelled');
+  assert.equal((await svc.scoreSampledCase(cases[1].id, model, 'job:second_look')).unavailableReason, 'case_data_unreadable');
+  const r = await svc.scoreSampledCase(cases[2].id, model, 'job:second_look');
   assert.equal(r.result, 'unavailable'); assert.ok(['calculation_failed', 'rule_inputs_unavailable'].includes(r.unavailableReason!));
 });
 
 test('an unknown case is a 404 and nothing is written', async () => {
   const { e, svc } = await world();
-  await assert.rejects(svc.scoreSampledCase('no-such-case', everyoneModel(), 'job:screen'), (x: any) => x.status === 404);
-  assert.equal((await e.db.query<any>('SELECT count(*)::int n FROM screen_predictions')).rows[0].n, 0);
+  await assert.rejects(svc.scoreSampledCase('no-such-case', everyoneModel(), 'job:second_look'), (x: any) => x.status === 404);
+  assert.equal((await e.db.query<any>('SELECT count(*)::int n FROM second_look_predictions')).rows[0].n, 0);
 });
 
 test('with a full set of case-record facts the screen can reach not_flagged, and the features used are stored with the result', async () => {
   const { e, cases } = await world();
   const full = new FullFacts(e.db, e.cfg, e.audit, e.qc);
-  const model = loadScreenModel('blended_delivery_Delaware_2022_2024_budget05.csv');
+  const model = loadSecondLookModel('blended_delivery_Delaware_2022_2024_budget05.csv');
   const seen = new Set<string>();
-  for (const c of cases) { const r = await full.scoreSampledCase(c.id, model, 'job:screen'); seen.add(r.result); assert.equal(Object.keys(r.features).length, 19); }
+  for (const c of cases) { const r = await full.scoreSampledCase(c.id, model, 'job:second_look'); seen.add(r.result); assert.equal(Object.keys(r.features).length, 19); }
   assert.ok(seen.size >= 1);
 });
 
 test('every run is audited, with the model, list digest and result but no case figures', async () => {
   const { e, svc, cases } = await world();
-  const before = (await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='screen.run'")).rows[0].n;
-  const r = await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:screen');
-  const rows = (await e.db.query<any>("SELECT detail, actor_id FROM audit_log WHERE action='screen.run'")).rows;
+  const before = (await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='second_look.run'")).rows[0].n;
+  const r = await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:second_look');
+  const rows = (await e.db.query<any>("SELECT detail, actor_id FROM audit_log WHERE action='second_look.run'")).rows;
   assert.equal(rows.length, before + 1);
   const d = JSON.parse(rows[rows.length - 1].detail); assert.equal(d.result, 'flagged'); assert.equal(d.sha256, r.listSha256); assert.ok(!('features' in d));
 });
@@ -157,8 +157,8 @@ test('every run is audited, with the model, list digest and result but no case f
 // ---- the screen cannot touch QC sample selection ----
 test('PROOF 1 (by reading the code): the screen modules and migration never name the sample tables or the sampling code', () => {
   // Every screen file is found by name, so a file added later (settings, routes) is scanned without anyone remembering to list it.
-  const found = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /(^|[\\/])screen[A-Za-z]*\.ts$/.test(f) || /(^|[\\/])\d+_screen_[a-z_]+\.sql$/.test(f)).map((f) => join('src', f)).sort();
-  for (const must of ['src/domain/screenService.ts', 'src/domain/screenRules.ts', 'src/domain/screenFeatures.ts', 'src/domain/screenSettings.ts', 'src/db/029_screen_predictions.sql', 'src/db/030_screen_runs.sql', 'src/db/031_screen_assignments.sql', 'src/db/032_screen_settings.sql']) assert.ok(found.includes(must), `the scan must cover ${must}`);
+  const found = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /(^|[\\/])secondLook[A-Za-z]*\.ts$/.test(f) || /(^|[\\/])\d+_second_look_[a-z_]+\.sql$/.test(f)).map((f) => join('src', f)).sort();
+  for (const must of ['src/domain/secondLookService.ts', 'src/domain/secondLookRules.ts', 'src/domain/secondLookFeatures.ts', 'src/domain/secondLookSettings.ts', 'src/db/029_second_look_predictions.sql', 'src/db/030_second_look_runs.sql', 'src/db/031_second_look_assignments.sql', 'src/db/032_second_look_settings.sql']) assert.ok(found.includes(must), `the scan must cover ${must}`);
   for (const f of found) {
     const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '');
     assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i, f);
@@ -168,6 +168,6 @@ test('PROOF 1 (by reading the code): the screen modules and migration never name
 test('PROOF 2 (by running it): scoring every case, flagged or not, leaves the sample frames, plans, drawn list and the cases themselves exactly as they were', async () => {
   const { e, svc, cases } = await world();
   const before = await sampleSnapshot(e);
-  for (const c of cases) { await svc.scoreSampledCase(c.id, everyoneModel(), 'job:screen'); await svc.scoreSampledCase(c.id, loadScreenModel('national_delivery_Delaware_2022_2024_budget10.csv'), 'job:screen'); }
+  for (const c of cases) { await svc.scoreSampledCase(c.id, everyoneModel(), 'job:second_look'); await svc.scoreSampledCase(c.id, loadSecondLookModel('national_delivery_Delaware_2022_2024_budget10.csv'), 'job:second_look'); }
   assert.deepEqual(await sampleSnapshot(e), before);
 });

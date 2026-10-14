@@ -3,8 +3,8 @@
 
 /**
  * @file Tests for the rule-list loader's hardening: file size and type limits, digest checks, strict CSV and number reading, and that a list with nothing for a household band reads as unavailable.
- * @module screenRules.test
- * @see docs/RISK_SCREEN_DESIGN.md; config/screening/giannella-snap-qc/MANIFEST.json
+ * @module secondLookRules.test
+ * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/MANIFEST.json
  * @remarks
  * Data handled: synthetic rule lists written to a temp directory; no real data.
  * Access: none - pure computation.
@@ -15,9 +15,9 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadRuleList, loadDeliveredList, parseCsv, parseRule, strataOf, screenCase, RuleListError, LIMITS } from '../src/domain/screenRules.js';
-import type { FeatureSet } from '../src/domain/screenFeatures.js';
-import { FEATURE_NAMES } from '../src/domain/screenFeatures.js';
+import { loadRuleList, loadDeliveredList, parseCsv, parseRule, strataOf, secondLookCase, RuleListError, LIMITS } from '../src/domain/secondLookRules.js';
+import type { FeatureSet } from '../src/domain/secondLookFeatures.js';
+import { FEATURE_NAMES } from '../src/domain/secondLookFeatures.js';
 
 const DIR = 'config/screening/giannella-snap-qc';
 const HEAD = 'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
@@ -102,12 +102,12 @@ test('a list with no core rule in a household band is refused as delivered, and 
   assert.throws(() => load(one), /no core rule/);
   assert.throws(() => load(HEAD + '\n'), /no core rule/);
   const l = load(one, { requireEveryBand: false });
-  assert.deepEqual(screenCase(l, feats({ HH_size_n: v(5), children_i: v(1) })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] });
-  assert.deepEqual(screenCase(load(HEAD + '\n', { requireEveryBand: false }), feats({ HH_size_n: v(1) })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] });
+  assert.deepEqual(secondLookCase(l, feats({ HH_size_n: v(5), children_i: v(1) })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] });
+  assert.deepEqual(secondLookCase(load(HEAD + '\n', { requireEveryBand: false }), feats({ HH_size_n: v(1) })), { status: 'unavailable', reason: 'no_rules_for_band', needs: [] });
 });
 
 test('no roles active is an error, not a clean result', () => {
-  assert.throws(() => screenCase(load(full), feats({ HH_size_n: v(1), children_i: v(1) }), { roles: [] }), RuleListError);
+  assert.throws(() => secondLookCase(load(full), feats({ HH_size_n: v(1), children_i: v(1) }), { roles: [] }), RuleListError);
 });
 
 test('the bad household size cannot be sorted into a band', () => {
@@ -118,15 +118,15 @@ test('the bad household size cannot be sorted into a band', () => {
 test('a rule with an unknown input and no false condition makes the case unavailable and names the input; a false condition settles it', () => {
   const l = load([HEAD, row(1, '1', 'children_i >= 1 & married >= 1'), row(2, '2-3'), row(3, '4+')].join('\n'));
   const base = { HH_size_n: v(1) };
-  assert.deepEqual(screenCase(l, feats({ ...base, children_i: v(1) })), { status: 'unavailable', reason: 'rule_inputs_unavailable', needs: ['x.married'] });
-  assert.deepEqual(screenCase(l, feats({ ...base, children_i: v(0) })), { status: 'not_flagged' });
-  assert.deepEqual(screenCase(l, feats({ ...base, children_i: v(1), married: v(1) })), { status: 'flagged', firedRanks: [1], topRank: 1 });
+  assert.deepEqual(secondLookCase(l, feats({ ...base, children_i: v(1) })), { status: 'unavailable', reason: 'rule_inputs_unavailable', needs: ['x.married'] });
+  assert.deepEqual(secondLookCase(l, feats({ ...base, children_i: v(0) })), { status: 'not_flagged' });
+  assert.deepEqual(secondLookCase(l, feats({ ...base, children_i: v(1), married: v(1) })), { status: 'flagged', firedRanks: [1], topRank: 1 });
 });
 
 test('an unknown with an empty needs list still reads as unavailable', () => {
   const l = load(full);
   const f = feats({ HH_size_n: v(1), children_i: { ok: false, needs: [] } });
-  assert.equal(screenCase(l, f).status, 'unavailable');
+  assert.equal(secondLookCase(l, f).status, 'unavailable');
 });
 
 test('hostile feature names in a list are refused, not looked up', () => {

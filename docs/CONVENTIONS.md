@@ -38,3 +38,7 @@ Rules:
 | `git commit` | `.githooks/pre-commit` runs the check (turn on once with `npm run hooks`) |
 
 For a new file, run `npm run headers:fix -- path/to/file`. It adds the license lines and the correct `@module`, and a stub whose `TODO` lines fail the check until a person fills them in with what the file really does.
+
+## Copy standard
+
+Everything a person reads follows [COPY_STANDARD.md](COPY_STANDARD.md). Review new and changed text against it in the same change.

@@ -20,7 +20,7 @@ import { Actions, CheckRow, Form, Group, PickField, TextField, useCheck } from "
 import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const TRIGGER: Record<string, string> = { days_to_deadline: "Days left before the deadline", days_in_stage: "Days a case has sat in one stage", item_missing: "A required item is missing", federal_return: "FNS sent a case back" };
+const TRIGGER: Record<string, string> = { days_to_deadline: "Days left before the deadline", days_in_stage: "Days a case has sat in one stage", item_missing: "A required item is missing", federal_return: "FNA sent a case back" };
 const WHO: Record<string, string> = { reviewer: "The reviewer", supervisor: "The supervisor", manager: "The manager" };
 const err = (e: unknown) => toast.error((e as Error).message);
 

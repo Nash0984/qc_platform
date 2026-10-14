@@ -29,14 +29,14 @@ export default function Home({ go }: { go: (t: string) => void }) {
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
           <Stat label="Due in 14 days" value={soon} tone={soon ? "warn" : undefined} />
-          <Stat label={`Past ${S.ref.dispositionDays} days`} value={late} tone={late ? "bad" : undefined} />
+          <Stat label={`Past the ${S.ref.dispositionDays}-day limit`} value={late} tone={late ? "bad" : undefined} />
           {has("case:clear") && <Stat label="Awaiting your review" value={waiting} />}
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         {canCases() && (
-          <Panel title="Due next" hint={`Soonest ${S.ref.dispositionDays}-day disposition dates first.`}>
-            {next.length === 0 ? <Empty>No open cases.</Empty> : (
+          <Panel title="Due next" hint={`Cases with the earliest due dates first. The limit for a final decision is ${S.ref.dispositionDays} days.`}>
+            {next.length === 0 ? <Empty>No open cases right now. Cases appear here when they are open and due.</Empty> : (
               <ul className="divide-y">
                 {next.map((c) => (
                   <li key={c.id}><button onClick={() => go(`/case/${c.id}`)} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-accent/50">

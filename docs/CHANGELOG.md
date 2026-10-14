@@ -11,28 +11,32 @@
 - Found, not yet fixed: Kansas file page cites are off against the printed footers (sample size is p. 6, strata and 115 days p. 2, repeat selection p. 3, random start and FR300/301 p. 5); research/jawn-rule-cards/qc-lifecycle.md cites 275.11 for the 115-day window, which is 275.21.
 - Delaware: the 2004-07-01 start date is wrong for all three rules. Homeless shelter deduction took effect 2010-05-10 (Final Order 10-12, 13 DE Reg 1464); the resource limits have no provable date. Maine: Rule #248P (FFY2027 allowances) is still proposed, comments close 2026-11-02; Maine's printed $233 for 4 people is a typo for $223.
 
-## 2026-10-14 risk screen: gaps from slice 8 closed
+## 2026-10-14 renamed everywhere: "Risk screen" is now "Second-look list"
+
+- Decided by Graham 2026-10-14: plain-language name, applied once and in place (greenfield, no rename migration). Renamed: menu, page titles, messages, files (`secondLook*`), routes (`/second-look`, `/api/second-look/*`), code names, permissions (`second_look:work`, `:read`, `:run`, `:configure`), audit actions (`second_look.*`), tables and migrations (edited in place), and docs (docs/SECOND_LOOK_DESIGN.md). Say "the list" for the screen, never "the screen". Fairness table on the page is now keyboard-scrollable with a region label (axe fix).
+
+## 2026-10-14 second-look list: gaps from slice 8 closed
 - Health for the gate is now computed on the server (reviewed flagged cases under the live list, newest decision per case) and any caller figure is ignored while a list is live; with nothing reviewed it is null, not zero.
 - Approval with evidence that no longer passes now answers 409 evidence_failing (audited as a denial); the stale check is repeated inside the approval transaction.
 - Names, not user ids, on proposals and evidence (proposedByName, preparedByName).
-- Supervisor screen: assign each case to one of their own reviewers (GET /api/screen/reviewers). Case page: Risk screen panel for screen:read holders only (GET /api/screen/cases/:id; feature values never sent). The reviewer working the list cannot call it.
-- Emergency switch-off (decided by Graham 2026-10-14): one QC Director, fresh second factor, written reason, no evidence or second person; POST /api/screen/settings/emergency-off. Migration 038 adds screen_settings.emergency (an emergency row can only turn the screen off). Audited as screen.settings.emergency_off; turning back on needs the full path.
+- Supervisor screen: assign each case to one of their own reviewers (GET /api/second-look/reviewers). Case page: Second-look list panel for second_look:read holders only (GET /api/second-look/cases/:id; feature values never sent). The reviewer working the list cannot call it.
+- Emergency switch-off (decided by Graham 2026-10-14): one QC Director, fresh second factor, written reason, no evidence or second person; POST /api/second-look/settings/emergency-off. Migration 038 adds second_look_settings.emergency (an emergency row can only turn the screen off). Audited as second_look.settings.emergency_off; turning back on needs the full path.
 - Fairness table no longer breaks words at 375 (scrolls inside its box). Checked at 375, 768, 900, 1280 with no sideways scroll.
 
-## 2026-10-14 risk screen slice 8: routes and Risk screen page
+## 2026-10-14 second-look list slice 8: routes and Second-look list page
 - Routes (src/routes/screen.ts): runs and run report, work list, decision and assignment, delivered lists, settings (propose, decide, withdraw), evidence (prepare, list). The run list never returns the comparison seed.
-- Page web/src/pages/RiskScreen.tsx (#/risk-screen): Work list tab (run picker, run report, decide each case, training note) and Settings and evidence tab (prepare evidence from a labelled JSON file, propose, approve with step-up, back-test and fairness on file). Checked at 375, 768, 900 and 1280 with no sideways scroll.
+- Page web/src/pages/SecondLookList.tsx (#/second-look): Work list tab (run picker, run report, decide each case, training note) and Settings and evidence tab (prepare evidence from a labelled JSON file, propose, approve with step-up, back-test and fairness on file). Checked at 375, 768, 900 and 1280 with no sideways scroll.
 - (The case-page panel, assigning and names were added later the same day; see the entry above.)
 
-## 2026-10-14 risk screen slices 6 and 7: back-test, fairness, promotion gates wired into settings (HG-10)
-- screenBacktest.ts and screenFairness.ts (pure): Wilson intervals, lift and its lower bound, dollar recall, latest-year hold-out, two-list comparison; group fairness with minimum group size 30, Bonferroni-corrected two-proportion tests and an insufficient_data state; seven promotion gates (sample, accuracy, availability, hold-out, fairness, health, separation).
-- Migration 037 adds screen_evidence (append-only: counts, rates, group names, a digest of the labelled file, the policy used; never a case key) and screen_settings.evidence_id (fixed once proposed).
+## 2026-10-14 second-look list slices 6 and 7: back-test, fairness, promotion gates wired into settings (HG-10)
+- secondLookBacktest.ts and secondLookFairness.ts (pure): Wilson intervals, lift and its lower bound, dollar recall, latest-year hold-out, two-list comparison; group fairness with minimum group size 30, Bonferroni-corrected two-proportion tests and an insufficient_data state; seven promotion gates (sample, accuracy, availability, hold-out, fairness, health, separation).
+- Migration 037 adds second_look_evidence (append-only: counts, rates, group names, a digest of the labelled file, the policy used; never a case key) and second_look_settings.evidence_id (fixed once proposed).
 - Turning the screen on now needs evidence that passes every gate, checked at proposal and again at approval with the approver in place. The approver must differ from the proposer (existing rule) and from whoever prepared the evidence. Replacing a live list also needs a health record from labelled production results. Evidence older than 180 days, or for another list or roles, is refused. Turning the screen off needs none.
 - The policy minimum flagged sample (253) is computed from a stated basis: detect precision 1.5 times a 10 percent error rate, 5 percent one-sided, 80 percent power. Health figures are supplied by the caller for now; nothing yet computes them from production results.
 - Labels must come from random-sample cases (caller attests). Check unc_rawben_rel_max for ineligible households before the first real back-test.
 
-## 2026-10-14 risk screen: docs corrected, Georgetown file retired
-- ARCHITECTURE.md, NORTH_STAR_TECHNICAL.md, COMPETITOR_PARITY.md and test/README.rule-engine.md no longer say the risk screen is Built. They now say slices 1 to 5 exist as services only (no routes or screens), untrained and not back-tested; slices 6 to 9 are not built. The README lists the screen tests instead of the deleted test/risk.test.ts.
+## 2026-10-14 second-look list: docs corrected, Georgetown file retired
+- ARCHITECTURE.md, NORTH_STAR_TECHNICAL.md, COMPETITOR_PARITY.md and test/README.rule-engine.md no longer say the second-look list is Built. They now say slices 1 to 5 exist as services only (no routes or screens), untrained and not back-tested; slices 6 to 9 are not built. The README lists the screen tests instead of the deleted test/risk.test.ts.
 - config/screening/georgetown-trees.json and tools/trees (the scripts that built it) are removed; the hand-transcribed trees had errors and no licence text. The Giannella snap_qc v2.7.0 lists replace them. Both stay in git history.
 
 ## 2026-10-14 Kansas sampling plan rules, start-date corrections reach existing databases, LIHEAP rules bounded
@@ -68,7 +72,7 @@
 - test/calc.test.ts: 16 hand-computed golden and boundary cases. Suite: 31 of 31 pass; typecheck clean.
 - Shell banner no longer says the benefit tables are placeholders.
 - Rule engine (from the test-engineer run, each checked against Handbook 310 text): Item 8 is now recorded as code 1-4 even when the difference is at or below the error threshold (s.621.3, s.1231); nature codes 97, 98, 99 are valid with any element (Appendix C); with more than one variance, findings need not equal Item 8 (Appendix C item 15); code-table lookups use Object.hasOwn so inherited property names cannot pass or crash validation.
-- New tests: calc.edge, variance, findings, risk, policy (see test/README.rule-engine.md). Open: element 110 (Age) codability is a to-do; risk screen adds a medical driver for non-elderly households.
+- New tests: calc.edge, variance, findings, risk, policy (see test/README.rule-engine.md). Open: element 110 (Age) codability is a to-do; second-look list adds a medical driver for non-elderly households.
 
 ## 2026-10-09 merge of prototypes into qc-platform
 - Analytics: error rate is now dollar based (error dollars / issued dollars), Active reviews only, completed (stage 4+) only; below-tolerance variances no longer counted as errors (regression from the Item 8 change); month series, over/under split, cause totals by agency/client.
@@ -123,14 +127,14 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 - Board cards say "Here 3 days" instead of an abbreviation. Case page shows "Step n of N" on a phone. The board stacks into one column on a phone.
 - Not yet checked on screen: the phone changes, the token change and the converted forms. Accessibility scans are paused until the whole system is built. Checks run for this entry: typecheck, hooks lint and the web build.
 
-## 2026-10-13 risk screen slices 4 and 5 (service layer)
-- Whole-file scoring, blind supervisor work list with an equal-count random comparison group, append-only dispositions, supervisor delegation to own reviewers. New permissions screen:run, screen:work, screen:read, screen:configure.
+## 2026-10-13 second-look list slices 4 and 5 (service layer)
+- Whole-file scoring, blind supervisor work list with an equal-count random comparison group, append-only dispositions, supervisor delegation to own reviewers. New permissions second_look:run, second_look:work, second_look:read, second_look:configure.
 - Screen settings are governed: System admin proposes, State QC Director approves (new gate HG-10, step-up, SOD-5). Off until approved. No routes or screens yet (slice 8).
 
 ## 2026-10-13 eligibility-system (IEE) adapter layer, first increment
 - Added `src/iee/`: canonical case model v1 (every fact a value or unavailable with a reason; whole cents; per-field provenance S/J/R), delimited / fixed-width / JSON-lines readers (bad header, wrong trailer, empty or binary file refuse the whole file; bad rows are rejected by line number alone), a declarative per-State mapper (money needs a declared unit; unmapped code is unavailable; duplicates and orphans rejected; case number kept only as a keyed digest), `toEngine` (calc inputs, screen facts, agency figures, independent recompute and variance), and an append-only extract store (migration 033) that recognises a repeat load of the same bytes and audits every load and refusal.
 - Permissions: `iee:read` (director, policy staff, FNS reviewer), `iee:load` (director), `iee:configure` (system admin; not yet used).
-- The risk screen's `certFacts()` now reads the case's canonical IEE record when it has one; a case without one still reads unavailable for the facts only that record carries.
+- The second-look list's `certFacts()` now reads the case's canonical IEE record when it has one; a case without one still reads unavailable for the facts only that record carries.
 - Example IEE: `config/iee/composite-test.json` (test-only mapping, refused in production) with a deterministic generator in `test/iee/composite.ts`.
 - Not yet: connector kinds beyond an uploaded file, the parameter resolver, `iee:configure` publication gate, routes and screens, a hand-worked golden set, failure-injection conformance suite.
 

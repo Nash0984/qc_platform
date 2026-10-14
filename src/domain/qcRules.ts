@@ -46,7 +46,7 @@ export class QcRules {
   toleranceCents(sampleMonth: string): number {
     try { return this.value<number>('snap.param.tolerance', sampleMonth); }
     catch (e) {
-      if (e instanceof DomainError && e.code === 'no_parameters') throw new DomainError('tolerance_not_published', `The QC error tolerance threshold for sample month ${sampleMonth} has not been published by FNS and has not been entered, so this review cannot be completed.`, 409);
+      if (e instanceof DomainError && e.code === 'no_parameters') throw new DomainError('tolerance_not_published', `The QC error tolerance threshold for sample month ${sampleMonth} has not been published by FNA and has not been entered, so this review cannot be completed.`, 409);
       throw e;
     }
   }

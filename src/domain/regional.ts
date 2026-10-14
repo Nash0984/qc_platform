@@ -35,7 +35,7 @@ export class RegionalService {
     const c = await one<any>(this.db, 'SELECT * FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const marks = stageMarks(this.cfg);
-    if (c.stage !== marks.released) throw new DomainError('not_released', 'The case has not been released to FNS, so there is no Regional Office outcome to record', 409);
+    if (c.stage !== marks.released) throw new DomainError('not_released', 'The case has not been released to FNA, so there is no Regional Office outcome to record', 409);
     const id = randomUUID();
     let disputeId: string | undefined, reopenedTo: string | undefined;
     if (b.outcome === 'disagreement') {

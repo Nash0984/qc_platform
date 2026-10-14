@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the risk screen's emergency switch-off: one QC Director with a fresh second factor and a written reason turns the screen off at once; the administrator, a stale second factor, a thin reason or an already-off screen are refused; runs stop; the row is flagged and audited; turning the screen back on still needs evidence and a second person.
- * @module screenEmergencyOff.test
- * @see docs/RISK_SCREEN_DESIGN.md; HG-10
+ * @file Tests the second-look list's emergency switch-off: one QC Director with a fresh second factor and a written reason turns the screen off at once; the administrator, a stale second factor, a thin reason or an already-off screen are refused; runs stop; the row is flagged and audited; turning the screen back on still needs evidence and a second person.
+ * @module secondLookEmergencyOff.test
+ * @see docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks
  * Data handled: demo-tenant cases and test users; no real data.
  * Access: none - runs in an in-memory test database with test principals.
@@ -12,10 +12,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv } from './support.js';
-import { ScreenService } from '../src/domain/screenService.js';
-import { ScreenSettingsService } from '../src/domain/screenSettings.js';
+import { SecondLookService } from '../src/domain/secondLookService.js';
+import { SecondLookSettingsService } from '../src/domain/secondLookSettings.js';
 import type { Principal } from '../src/policy/permissions.js';
-import { insertEvidence } from './screenEvidenceFixture.js';
+import { insertEvidence } from './secondLookEvidenceFixture.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 
@@ -28,7 +28,7 @@ async function world() {
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const admin = await mk('adm-1', 'system_admin'), director = await mk('dir-1', 'qc_director'), director2 = await mk('dir-2', 'qc_director');
-  const settings = new ScreenSettingsService(e.db, e.cfg, e.audit), svc = new ScreenService(e.db, e.cfg, e.audit, e.qc);
+  const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit), svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const on = async () => {
     const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: await insertEvidence(e.db, tenant, FILE, 'core', admin.id) });
     await settings.decide(director, id, { approve: true, note: 'Approved for the pilot' });
@@ -42,10 +42,10 @@ test('one director switches the screen off at once; the row is flagged, audited 
   const r = await settings.emergencyOff(director, 'Fault found in the extract; stop now');
   assert.equal(r.version, 2);
   const cur = (await settings.current())!; assert.equal(cur.enabled, false); assert.equal(cur.version, 2);
-  const row = (await e.db.query<any>('SELECT emergency, status, proposed_by, decided_by FROM screen_settings WHERE version=2')).rows[0];
+  const row = (await e.db.query<any>('SELECT emergency, status, proposed_by, decided_by FROM second_look_settings WHERE version=2')).rows[0];
   assert.deepEqual({ ...row }, { emergency: true, status: 'active', proposed_by: 'dir-1', decided_by: 'dir-1' });
-  assert.equal((await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='screen.settings.emergency_off' AND outcome='success'")).rows[0].n, 1);
-  await assert.rejects(() => svc.runAs(director, '2026-09'), (x: any) => x.status === 409 && x.code === 'screen_off');
+  assert.equal((await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='second_look.settings.emergency_off' AND outcome='success'")).rows[0].n, 1);
+  await assert.rejects(() => svc.runAs(director, '2026-09'), (x: any) => x.status === 409 && x.code === 'second_look_off');
   assert.equal((await settings.list(director)).changes.find((c) => c.version === 2)!.emergency, true);
 });
 
@@ -70,6 +70,6 @@ test('turning the screen back on after an emergency off still needs evidence and
 
 test('the emergency off works over the API for the director only', async () => {
   const e = await apiEnv(); const admin = await e.signin('admin@demo.example'), dir = await e.signin('director@demo.example');
-  assert.equal((await e.call(admin, 'POST', '/api/screen/settings/emergency-off', { reason: 'Administrator tries the fast off' })).status, 403);
-  assert.equal((await e.call(dir, 'POST', '/api/screen/settings/emergency-off', { reason: 'Nothing on, nothing to stop' })).json.error, 'already_off');
+  assert.equal((await e.call(admin, 'POST', '/api/second-look/settings/emergency-off', { reason: 'Administrator tries the fast off' })).status, 403);
+  assert.equal((await e.call(dir, 'POST', '/api/second-look/settings/emergency-off', { reason: 'Nothing on, nothing to stop' })).json.error, 'already_off');
 });

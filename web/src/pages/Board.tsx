@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Live board of open cases by stage, refreshed through a server event stream, with a dialog to move a case to another stage with a recorded reason.
+ * @file Case board of open cases by stage, refreshed through a server event stream, with a dialog to move a case to another stage with a recorded reason.
  * @module pages/Board
  * @remarks
  * Data handled: Review and case numbers and stage timing; no household names or other personal data.
@@ -19,7 +19,7 @@ import { Chip, PageHead, Stat, Loading, ErrorBox, Empty } from "@/components/app
 
 type BCase = { id: string; caseNumber?: string; reviewNo?: string; stage: number; hoursInStage?: number; daysLeft?: number; due?: string; reviewerId?: string | null; stageName?: string; version: number };
 
-/** Live board: every open case in its stage. Refreshes when the server reports a change. */
+/** Case board: every open case in its stage. Refreshes when the server reports a change. */
 export default function Board({ go }: { go: (to: string) => void }) {
   const { data, error, loading, reload } = useApi<{ stages: string[]; cases: BCase[] }>("/api/board", []);
   const [live, setLive] = useState(false);
@@ -39,7 +39,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
   const shown = stages.map((name, i) => ({ name, i })).filter((s) => show === "" || show === String(s.i));
   return (
     <>
-      <PageHead title="Live board" sub="Every open case by stage. Move a case when its work is done." actions={<Chip tone={live ? "ok" : "warn"}>{live ? "Live" : "Reconnecting. Showing the last update."}</Chip>} />
+      <PageHead title="Case board" sub="Every open case by stage. Move a case when its work is done." actions={<Chip tone={live ? "ok" : "warn"}>{live ? "Live" : "Reconnecting. Showing the last update."}</Chip>} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Open cases" value={all.filter((c) => c.stage < marks().cleared).length} />
         <Stat label="Past due" value={pastDue} tone={pastDue ? "bad" : "ok"} note={pastDue ? "Past the 115-day limit" : "None past the limit"} />
