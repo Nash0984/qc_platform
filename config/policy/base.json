@@ -347,6 +347,12 @@
       "action": "screen:configure",
       "rule": "actor-is-not-proposer",
       "text": "The person who proposes a change to the risk-screen settings cannot approve it"
+    },
+    {
+      "id": "SOD-6",
+      "action": "iee:configure",
+      "rule": "actor-is-not-proposer",
+      "text": "The person who proposes an eligibility-system mapping cannot approve it"
     }
   ],
   "humanGates": [
@@ -436,6 +442,15 @@
       "id": "HG-10",
       "name": "Risk-screen settings",
       "decides": "switch the risk screen on or off, or change its rule list or rule roles",
+      "requiredRole": "qc_director",
+      "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-11",
+      "name": "Eligibility-system mappings",
+      "decides": "approve or reject a State's mapping from its eligibility-system extract to the platform's case model",
       "requiredRole": "qc_director",
       "stepUp": true,
       "reasonRequired": true,

@@ -91,11 +91,11 @@ describe('canWorkCase', () => {
 });
 
 describe('human gates: role, kind, assurance, step-up', () => {
-  const required: Record<string, string> = { 'HG-1': 'qc_reviewer', 'HG-2': 'qc_reviewer', 'HG-3': 'qc_supervisor', 'HG-4': 'qc_reviewer', 'HG-5': 'qc_director', 'HG-6': 'qc_director', 'HG-7': 'qc_director', 'HG-8': 'qc_director', 'HG-9': 'security_manager', 'HG-10': 'qc_director' };
-  const stepUp: Record<string, boolean> = { 'HG-1': false, 'HG-2': false, 'HG-3': true, 'HG-4': false, 'HG-5': true, 'HG-6': true, 'HG-7': true, 'HG-8': true, 'HG-9': true, 'HG-10': true };
+  const required: Record<string, string> = { 'HG-1': 'qc_reviewer', 'HG-2': 'qc_reviewer', 'HG-3': 'qc_supervisor', 'HG-4': 'qc_reviewer', 'HG-5': 'qc_director', 'HG-6': 'qc_director', 'HG-7': 'qc_director', 'HG-8': 'qc_director', 'HG-9': 'security_manager', 'HG-10': 'qc_director', 'HG-11': 'qc_director' };
+  const stepUp: Record<string, boolean> = { 'HG-1': false, 'HG-2': false, 'HG-3': true, 'HG-4': false, 'HG-5': true, 'HG-6': true, 'HG-7': true, 'HG-8': true, 'HG-9': true, 'HG-10': true, 'HG-11': true };
   test('gate table matches the design: required role and step-up per gate', () => {
     for (const g of cfg.humanGates) { assert.equal(g.requiredRole, required[g.id], g.id); assert.equal(g.stepUp, stepUp[g.id], g.id); assert.equal(g.systemMayDecide, false); }
-    assert.equal(cfg.humanGates.length, 10);
+    assert.equal(cfg.humanGates.length, 11);
   });
   test('the right role with AAL2 and fresh MFA is allowed at every gate', () => {
     for (const [g, role] of Object.entries(required)) {
@@ -186,8 +186,8 @@ describe('separation of duties', () => {
   test('CHARACTERIZATION (unverified rule): HG-3 without a case in context skips separation of duties', () => {
     assert.equal(pol.canDecide(sup, 'HG-3', { now: NOW }).allow, true);
   });
-  test('config defines SOD-1 to SOD-5 with the expected actions', () => {
-    assert.deepEqual(cfg.separationOfDuties.map((s) => [s.id, s.action]), [['SOD-1', 'case:clear'], ['SOD-2', 'case:amend'], ['SOD-3', 'transmit:approve'], ['SOD-4', 'param:decide'], ['SOD-5', 'screen:configure']]);
+  test('config defines SOD-1 to SOD-6 with the expected actions', () => {
+    assert.deepEqual(cfg.separationOfDuties.map((s) => [s.id, s.action]), [['SOD-1', 'case:clear'], ['SOD-2', 'case:amend'], ['SOD-3', 'transmit:approve'], ['SOD-4', 'param:decide'], ['SOD-5', 'screen:configure'], ['SOD-6', 'iee:configure']]);
   });
 });
 
