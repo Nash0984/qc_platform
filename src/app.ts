@@ -320,7 +320,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     ];
     app.addHook('onClose', async () => { timers.forEach(clearInterval); });
   }
-  registerLetterRoutes(app, { svc: new LetterService(d.db, d.cfg, audit), principalOf });
+  registerLetterRoutes(app, { svc: new LetterService(d.db, d.cfg, audit, alertSvc), principalOf });
   const regional = new RegionalService(d.db, d.cfg, audit, disputes);
   app.get('/api/cases/:id/regional-outcomes', async (req) => regional.list(await principalOf(req), (req.params as any).id));
   app.post('/api/cases/:id/regional-outcomes', async (req) => regional.record(await principalOf(req), (req.params as any).id, req.body));
