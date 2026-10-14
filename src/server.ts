@@ -22,6 +22,7 @@ import { Audit } from './audit/chain.js';
 import { AuthService } from './auth/service.js';
 import { CaseService } from './domain/cases.js';
 
+if (process.env.NODE_ENV === 'production' && !process.env.QCP_STATE) { console.error('Refusing to start: QCP_STATE is not set. In production, name the State folder to run (for example QCP_STATE=de); the demonstration State is never used by default.'); process.exit(1); }
 const cfg = loadStateConfig();
 if (!cfg.brand.stateCode && !cfg.brand.federalOnly) {
   const msg = 'brand.stateCode is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state\'s options and waivers) would be silently ignored.';
