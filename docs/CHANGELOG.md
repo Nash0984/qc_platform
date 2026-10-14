@@ -1,3 +1,6 @@
+## 2026-10-14 demo seed: every role has a demo user
+- The demo seed had no user for the trainer, IEE supervisor or IEE worker roles. It now has all three. The two eligibility-system roles are created the way that system's sign-in creates them (with a staff id and a manager id), because nobody may grant them by hand. `npm run demo:seed` now loads 13 users and 24 cases. The second-look "seed" is a recorded random-draw seed, not seed data, so nothing changed there. All 65 test files pass (831 tests).
+
 ## 2026-10-14 app.ts split into route modules
 - `src/app.ts` held 71 route handlers beside the set-up code (436 lines). It is now 144 lines and only builds the services and registers modules. The handlers moved, unchanged, into `routes/authRoutes`, `reference`, `cases`, `disputes` (with regional outcomes), `breakGlass`, `transmittals`, `analytics` and `admin`; the web app and 404 handling into `routes/web`; the request gate (headers, error handler, session, CSRF, sign-in stage, who is calling) into `routes/gate`; the timers and security-log export into `background`. `routes/hub` holds the shared types.
 - No behaviour changed. All 65 test files pass (831 tests), run file by file.
