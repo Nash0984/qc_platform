@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Administration routes: accounts, roles, service keys, the configuration view, and the audit log and its check.
+ * @module routes/admin
+ * @remarks
+ * Data handled: Account details (names, emails, roles) and the audit log. No case data.
+ * Access: user:admin for accounts and roles, config:read for the configuration view, audit:read for the log and audit:verify for the check.
+ */
+import type { Hub } from './hub.js';
+import { z } from 'zod';
+import { one, q } from '../db/client.js';
+import { AuthError } from '../auth/service.js';
+import { DomainError } from '../domain/cases.js';
+
+export function registerAdminRoutes(h: Hub): void {
+  const { app, d, audit, auth, principalOf } = h;
+  // ---------- administration: accounts, roles, audit (no case access) ----------
+  app.get('/api/admin/users', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const rows = await q<any>(d.db, `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until,
+      (SELECT string_agg(role_id, ',') FROM user_roles WHERE user_id=u.id) AS roles,
+      EXISTS(SELECT 1 FROM totp_secrets t WHERE t.user_id=u.id AND t.confirmed_at IS NOT NULL) AS totp,
+      (SELECT COUNT(*) FROM webauthn_credentials w WHERE w.user_id=u.id) AS keys FROM users u WHERE u.tenant_id=$1 ORDER BY u.display_name`, [d.cfg.tenantId]);
+    return rows.map((r) => ({ ...r, roles: (r.roles ?? '').split(',').filter(Boolean), keys: Number(r.keys) }));
+  });
+  app.post('/api/admin/users', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) { await audit.append({ actorId: p.id, action: 'user.create', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
+    const b = z.object({ email: z.string().email(), name: z.string().min(1), password: z.string(), roles: z.array(z.string()).min(1), office: z.string().optional() }).parse(req.body);
+    return { id: await auth.createUser({ ...b, mustChange: true, actorId: p.id }) };
+  });
+  app.post('/api/admin/users/:id/roles', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const b = z.object({ roles: z.array(z.string()).min(1) }).parse(req.body); await auth.setRoles((req.params as any).id, b.roles, p.id); return { ok: true };
+  });
+  app.post('/api/admin/users/:id/disable', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const id = (req.params as any).id; if (id === p.id) throw new DomainError('self', 'You cannot disable your own account', 400);
+    const hit = await q<any>(d.db, "UPDATE users SET status='disabled' WHERE id=$1 AND tenant_id=$2 RETURNING id", [id, d.cfg.tenantId]); if (!hit.length) throw new DomainError('not_found', 'User not found', 404); await auth.revokeSessions(id);
+    await audit.append({ actorId: p.id, action: 'user.disable', resourceType: 'user', resourceId: id, outcome: 'success' }); return { ok: true };
+  });
+  app.post('/api/admin/users/:id/api-key', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const u = await one<any>(d.db, 'SELECT kind FROM users WHERE id=$1 AND tenant_id=$2', [(req.params as any).id, d.cfg.tenantId]); if (u?.kind !== 'service') throw new DomainError('not_service', 'API keys are only for service accounts', 400);
+    return { key: await auth.createApiKey((req.params as any).id, 'adapter key', p.id) };
+  });
+  app.get('/api/admin/config', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'config:read')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const { auth: a, ...rest } = d.cfg; return { ...rest, auth: { ...a, oidc: { providers: a.oidc.providers.map((x: any) => ({ id: x.id, label: x.label })) }, saml: { providers: a.saml.providers.map((x: any) => ({ id: x.id, label: x.label })) } } };
+  });
+  app.get('/api/audit', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'audit:read')) throw new AuthError('forbidden', 'Not permitted', 403);
+    return { rows: await audit.recent(300) };
+  });
+  app.get('/api/audit/verify', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'audit:verify')) throw new AuthError('forbidden', 'Not permitted', 403);
+    const r = await audit.verify(); await audit.append({ actorId: p.id, action: 'audit.verify', outcome: r.ok ? 'success' : 'failure', detail: r as any }); return r;
+  });
+}

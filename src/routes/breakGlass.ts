@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Emergency-access routes: provision the sealed account, request and approve use, and close it.
+ * @module routes/breakGlass
+ * @remarks
+ * Data handled: A sealed account password arrives once in a request body and goes straight to the service.
+ * Access: permissions are checked in the break-glass service.
+ */
+import type { Hub } from './hub.js';
+import { z } from 'zod';
+
+export function registerBreakGlassRoutes(h: Hub): void {
+  const { app, bg, principalOf } = h;
+  app.get('/api/break-glass', async (req) => bg.list(await principalOf(req)));
+  app.post('/api/break-glass/provision', async (req) => bg.provision(await principalOf(req), z.object({ password: z.string() }).parse(req.body).password));
+  app.post('/api/break-glass/requests', async (req) => bg.request(await principalOf(req), z.object({ reason: z.string() }).parse(req.body).reason));
+  app.post('/api/break-glass/requests/:id/approve', async (req) => bg.approve(await principalOf(req), (req.params as any).id));
+  app.post('/api/break-glass/requests/:id/close', async (req) => { await bg.close(await principalOf(req), (req.params as any).id); return { ok: true }; });
+}

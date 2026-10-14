@@ -1,3 +1,7 @@
+## 2026-10-14 app.ts split into route modules
+- `src/app.ts` held 71 route handlers beside the set-up code (436 lines). It is now 144 lines and only builds the services and registers modules. The handlers moved, unchanged, into `routes/authRoutes`, `reference`, `cases`, `disputes` (with regional outcomes), `breakGlass`, `transmittals`, `analytics` and `admin`; the web app and 404 handling into `routes/web`; the request gate (headers, error handler, session, CSRF, sign-in stage, who is calling) into `routes/gate`; the timers and security-log export into `background`. `routes/hub` holds the shared types.
+- No behaviour changed. All 65 test files pass (831 tests), run file by file.
+
 ## 2026-10-14 rules at start: one insert instead of one per rule
 - Loading the delivered rules at start now stops early when the database already holds every delivered rule, and otherwise adds the missing ones in a single set-based insert. Before, every start read and checked each rule one at a time (about 1.6 seconds). Same rows, same start-date correction path. The rule store and hardening tests pass (20 of 20).
 
