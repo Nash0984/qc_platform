@@ -235,6 +235,10 @@ Disposition for every idea read in the Replit/JAWN files. **Build** = in this in
 | de.rulesEngine, DE.ts, de.rules.ts | Delaware figures | **Reject as sources**; contested parameters recorded as contested; the engine's BBCE net-test, 5% MAGI and current-year issues become test cases against our own engine |
 | mailroom, noticeVault, plainLanguageCompliance, appointment, callCenter.schema, communityResourceSearchTerms | Notices, mail, appointments, call center | **Reject for QC** (appointment cancel-without-ownership is an anti-pattern test) |
 
+## Decisions from Graham (2026-10-13)
+- **Recompute scope: every loaded case.** Not flagged-plus-sample. The aim is to predict errors before determination and to catch them after it. Cost on large extracts is accepted; the run must therefore be batched, resumable and idempotent per extract.
+- **Amount unit:** each money column in a State's mapping declares dollars or cents; a mapping without it is refused when proposed.
+
 ## Build status (2026-10-13)
 
 Built and tested: items 1 to 3 below, the extract store (migration 033), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set, routes and screens.
