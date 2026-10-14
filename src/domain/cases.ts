@@ -523,6 +523,20 @@ export class CaseService {
     const err = (Number(s.item8) === 4 || (tol !== null && amt > tol)) ? amt : 0;
     return { allot: V.a.allot, over: V.code === 3 ? 0 : err, under: V.code === 3 ? err : 0, rated: !(tol === null && Number(s.item8) !== 4) };
   }
+  /** Error rates by office over transmitted Active reviews: the same counting as `analytics` (cases with an error over cases reviewed, error dollars over dollars issued).
+   *  Run by the system, so no one's access limit applies; it feeds the office error-rate alerts (X-18.3) and returns counts only. */
+  async officeRates(): Promise<{ office: string; cases: number; errors: number; caseRate: number | null; issuedCents: number; errorCents: number; dollarRate: number | null }[]> {
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage=$2`, [this.cfg.tenantId, this.marks.released]);
+    const by = new Map<string, { cases: number; errors: number; issued: number; err$: number }>();
+    for (const s of rows.map((r) => this.shape(r))) {
+      const f = this.reviewFacts(s);
+      const b = by.get(s.office) ?? { cases: 0, errors: 0, issued: 0, err$: 0 };
+      b.cases++; b.issued += f.allot;
+      if (f.over + f.under > 0) { b.errors++; b.err$ += f.over + f.under; }
+      by.set(s.office, b);
+    }
+    return [...by].map(([office, b]) => ({ office, cases: b.cases, errors: b.errors, caseRate: b.cases ? b.errors / b.cases : null, issuedCents: b.issued, errorCents: b.err$, dollarRate: b.issued ? b.err$ / b.issued : null }));
+  }
   /** Completed Active reviews for the whole State, as dollar facts, for the weighted payment error rate. Only a statewide role may ask,
    *  and a role limited to transmitted results sees only transmitted cases. */
   async paymentErrorFacts(p: Principal) {

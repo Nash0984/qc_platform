@@ -49,10 +49,10 @@ test('alerts: an administrator defines a rule and it fires on the cases it shoul
 test('alerts: the shipped default rules stay off until the state sets a threshold', async () => {
   const w = await world();
   const admin = await w.P('admin@demo.example'), r1 = await w.P('reviewer1@demo.example');
-  assert.equal((await w.alerts.installDefaults(admin)).installed, 3);
+  assert.equal((await w.alerts.installDefaults(admin)).installed, 9);
   assert.equal((await w.alerts.installDefaults(admin)).installed, 0, 'installing twice adds nothing');
   assert.equal((await w.alerts.evaluate(days(200))).created, 0, 'defaults do nothing before configuration');
-  const rules = await w.alerts.listRules(admin) as any[];
+  const rules = (await w.alerts.listRules(admin) as any[]).filter((x) => x.trigger === 'days_to_deadline');
   await assert.rejects(w.alerts.setRule(admin, rules[0].id, { enabled: true }), /threshold/i, 'cannot be switched on without a threshold');
   await w.alerts.setRule(admin, rules[0].id, { enabled: true, threshold: 30 });
   assert.ok((await w.alerts.evaluate(days(200))).created > 0);
