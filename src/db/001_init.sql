@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS users (
   idp_issuer    TEXT,
   idp_subject   TEXT,
   office        TEXT,
+  staff_ref     TEXT,
+  staff_manager_ref TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, email)
 );
@@ -115,6 +117,7 @@ CREATE TABLE IF NOT EXISTS cases (
   office TEXT NOT NULL,
   stage INT NOT NULL DEFAULT 0,
   reviewer_id TEXT REFERENCES users(id),
+  ew_ref TEXT,
   assigned_date DATE,
   due_date DATE NOT NULL,
   data TEXT NOT NULL,

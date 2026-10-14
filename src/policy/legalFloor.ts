@@ -7,7 +7,7 @@
  * @see docs/ROLE_MODEL.md; QC Policy Memo 16-02; QC Policy Memo 17-01; 7 CFR 277.18(m)
  * @remarks
  * Data handled: none - role and permission names only.
- * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state.
+ * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
  */
 import { type TenantConfig, validateInvariants } from '../config.js';
 
@@ -82,9 +82,16 @@ export function standingProblems(cfg: TenantConfig, after: TenantConfig['roles']
   if (aud.length) problems.push(`security_auditor is read-only and independent; it cannot hold ${aud.join(', ')}`);
   for (const [role, r] of Object.entries(after)) {
     if (r.postTransmissionOnly) {
-      const bad = r.permissions.filter(CASE_POWER);
+      // finding:read:own and finding:read:team on a staff-scoped role are the post-transmission reads themselves: the findings service returns only cases already sent to FNA.
+      const bad = r.permissions.filter((p) => CASE_POWER(p) && !(r.staffScoped && p.startsWith('finding:read:')));
       if (bad.length) problems.push(`${role} sees results only after transmission to FNS (Memo 16-02) and cannot hold ${bad.join(', ')}`);
     }
+  }
+  const tr = has('trainer', (p) => CASE_POWER(p) || p.startsWith('ca:') || p.startsWith('finding:') || p.startsWith('analytics:'));
+  if (tr.length) problems.push(`trainer writes and publishes lessons only; it cannot hold ${tr.join(', ')} (corrective action plans are a separate QC procedure)`);
+  for (const [role, r] of Object.entries(after)) {
+    if (r.permissions.some((p) => p.startsWith('finding:read:')) && !r.staffScoped) problems.push(`${role} may not hold finding:read permissions: only roles signed in through the eligibility system and scoped to their own or their team's cases may`);
+    if (r.staffScoped && r.permissions.includes('analytics:read:unit')) problems.push(`${role} is limited to its own results and statewide totals`);
   }
   // Roles that exist to police the process keep what polices it (a change may not quietly disable the check on itself).
   const protectedKeep: Record<string, string[]> = { security_auditor: ['audit:read', 'audit:verify'], security_manager: ['policy:concur', 'breakglass:approve'], qc_director: ['access:approve', 'breakglass:approve'], system_admin: ['access:propose'] };

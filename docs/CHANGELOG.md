@@ -1,3 +1,9 @@
+## 2026-10-14 new roles: trainer, eligibility supervisor, eligibility worker
+- Added the three roles, 24 exclusion pairs, the `finding:read:own` and `finding:read:team` permissions, and `GET /api/findings/mine` with the page "Findings for my work". Findings show only after transmission and never rank or score a person (Memo 16-02).
+- Eligibility roles come only from the eligibility system sign-in or SCIM. SCIM now creates users (enterprise extension: staff id, office, manager) and accepts `application/scim+json`, which identity providers send and the server had been rejecting with 415.
+- Case intake takes `ewRef` (the worker's staff id).
+- Test suite: each test now closes its database when it ends. One test file had reached 3.5 GB and was killed by the memory limit when files ran side by side; it now peaks near 1.1 GB. The exclusion count test was updated to 35.
+
 ## 2026-10-14 rule changes approved by Graham: the 21 State drafts, Kansas page cites
 - Approved by graham.oneill@gmail.com in session. Active now: VA medical standard deduction FFY2026 ($200), CA SMD ($150, 2025-10-01 to 2029-09-30, from the CDSS ACL 26-04 PDF, now stored), ME household-of-4 standard deduction FFY2026 ($223), MD ABAWD exemption age 65 from 2025-11-01 (tier 2), NY resource limits FFY2026 ($3,000 / $4,500, tier 2, OTDA GIS 25DC059), and Pennsylvania's heating/cooling, non-heating and telephone standards under the shared ids the resolver reads (the 2001 figures printed in 55 Pa. Code 501.7, the only PA primary source held; flagged in the title and notes as probably out of date).
 - Retired: NY vehicle threshold (correct, not a conflict), PA homeless allowance (federal deduction applies), the three PA-specific allowance ids (same figures now under shared ids).

@@ -9,7 +9,7 @@
  * Data handled: synthetic test data only; includes a labelled test-only tolerance fixture, never loaded by the product.
  * Access: none - test helpers; sign-in helpers act as the seeded demo users.
  */
-import { after } from 'node:test';
+import { after, afterEach } from 'node:test';
 import { calc as calcC, variance as varianceC, asOfSampleMonth, type Inputs, type RuleContext, type CalcResult, type Variance } from '../src/domain/calc.js';
 import { seedRuleSet } from '../src/rules/load.js';
 import { evaluate } from '../src/rules/evaluate.js';
@@ -86,9 +86,12 @@ const opened: TestDb[] = [];
 // Registered when this module loads (the file's root), not inside a test, so it runs once after the whole file.
 // Clones hold the process open, so every one is closed here.
 after(async () => { for (const d of opened) await d.close().catch(() => {}); if (template) await (await template).close().catch(() => {}); });
+/** Databases opened by the test that is running. Each PGlite clone holds roughly 300 MB, so a file of eleven tests that kept every clone open until the end reached 3.5 GB and was killed by the memory limit when files ran side by side. */
+let current: TestDb[] = [];
+afterEach(async () => { const done = current; current = []; for (const d of done) await d.close().catch(() => {}); });
 export async function openTestDb(): Promise<TestDb> {
   template ??= openLocalDb() as Promise<TestDb>;
-  const d = await (await template).clone() as TestDb; opened.push(d); return d;
+  const d = await (await template).clone() as TestDb; opened.push(d); current.push(d); return d;
 }
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */
 export async function bootWorld(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {

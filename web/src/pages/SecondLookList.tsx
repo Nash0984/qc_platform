@@ -37,7 +37,7 @@ const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = { proposed: "war
 const DISP: Record<string, string> = { reviewed_no_issue: "Reviewed, no issue", reviewed_corrected: "Reviewed and corrected", not_reviewed: "Not reviewed" };
 const err = (e: unknown) => toast.error((e as ApiError).message);
 
-/** A short note on what the screen is, shown wherever people act on it (the training copy the design asks for). */
+/** A short note on what the list is, shown wherever people act on it (the training copy the design asks for). */
 function Training() {
   return (
     <Banner tone="info">
@@ -114,7 +114,7 @@ function WorkTab() {
       <Training />
       {has("second_look:run") && (
         <Panel title="Start a run" hint="Scores every sampled case in the month under the approved settings. It does nothing while the list is off." className="mb-4">
-          <Form onSubmit={start}><TextField label="Sample month" hint="Year and month as YYYY-MM, for example 2026-09." className="max-w-xs" value={month} onChange={(e) => setMonth(e.target.value)} /><Actions><Button type="submit" disabled={!/^\d{4}-(0[1-9]|1[0-2])$/.test(month.trim())}>Run the screen</Button></Actions></Form>
+          <Form onSubmit={start}><TextField label="Sample month" hint="Year and month as YYYY-MM, for example 2026-09." className="max-w-xs" value={month} onChange={(e) => setMonth(e.target.value)} /><Actions><Button type="submit" disabled={!/^\d{4}-(0[1-9]|1[0-2])$/.test(month.trim())}>Start the run</Button></Actions></Form>
         </Panel>)}
       {!runs.data?.length ? <Panel><Empty>No run yet. When the list is switched on and a run is made, the cases to look at again appear here.</Empty></Panel> : (
         <>

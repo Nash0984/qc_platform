@@ -7,7 +7,7 @@
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; src/export/snapqcs.ts
  * @remarks
  * Data handled: the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is tenant scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
- * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); HG-2, HG-3 and HG-5 gates for decisions.
+ * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
  */
 import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -136,7 +136,7 @@ export class CaseService {
   }
 
   // ---------- intake (sidecar adapters / extracts) ----------
-  async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; face: CaseData['face']; ew: Inputs }) {
+  async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; ewRef?: string | null; face: CaseData['face']; ew: Inputs }) {
     if (!this.policy.has(p, 'intake:write')) return this.deny(p, 'case.intake', undefined, 'no intake permission');
     const issues: string[] = [];
     if (c.type !== 'Active' && c.type !== 'Negative') issues.push('Case type must be Active or Negative');
@@ -159,8 +159,8 @@ export class CaseService {
     d.docs = [{ elem: 150, label: 'Household composition', st: 'Missing' }, ...(c.ew.earned > 0 ? [{ elem: 311, label: 'Wage verification', st: 'Missing' as const }] : []), ...(c.ew.rent + c.ew.util > 0 ? [{ elem: 363, label: 'Shelter verification', st: 'Missing' as const }] : [])];
     this.hist(d, p, 'Case received from the eligibility system extract');
     try {
-      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9)',
-        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type, c.sampleMonth, c.office, due, JSON.stringify(d)]);
+      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data, ew_ref) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
+        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type, c.sampleMonth, c.office, due, JSON.stringify(d), c.ewRef ?? null]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
     if (listed) await this.db.query('UPDATE sample_list SET case_id=$2 WHERE tenant_id=$1 AND review_no=$3', [this.cfg.tenantId, id, c.reviewNo]);
     await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'Case received from the sample list');
@@ -530,6 +530,27 @@ export class CaseService {
     const post = this.policy.postTransmissionOnly(p);
     const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
     return rows.filter((r) => !post || r.stage === this.marks.released).map((r) => this.shape(r)).map((s) => ({ id: s.id as string, sampleMonth: s.sample_month as string, office: s.office as string, ...this.reviewFacts(s) }));
+  }
+
+  // ---------- results about an eligibility worker's own cases, or a team's (IEE staff, after transmission only) ----------
+  /** Findings on cases already sent to FNS (Memo 16-02) for the signed-in eligibility worker's own cases, or for a supervisor's team.
+   *  The team is the people the eligibility system names the supervisor as manager of (SCIM manager). It never shows who reviewed the case,
+   *  and it never ranks or scores people: it lists cases and their findings only. */
+  async staffFindings(p: Principal) {
+    const scope = this.policy.staffScope(p);
+    const need = scope === 'team' ? 'finding:read:team' : 'finding:read:own';
+    if (!scope || !this.policy.has(p, need)) return this.deny(p, 'findings.read', undefined, 'no permission to read findings about eligibility work');
+    if (!p.staffRef) throw new DomainError('no_staff_ref', 'Your sign-in did not carry your staff id from the eligibility system, so your cases cannot be found. Ask the eligibility system team to send it.', 409);
+    const rows = scope === 'self'
+      ? await q<any>(this.db, 'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE tenant_id=$1 AND transmitted_at IS NOT NULL AND ew_ref=$2 ORDER BY sample_month DESC, review_no', [this.cfg.tenantId, p.staffRef])
+      : await q<any>(this.db, 'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE tenant_id=$1 AND transmitted_at IS NOT NULL AND ew_ref IN (SELECT staff_ref FROM users WHERE tenant_id=$1 AND staff_manager_ref=$2 AND staff_ref IS NOT NULL) ORDER BY sample_month DESC, review_no', [this.cfg.tenantId, p.staffRef]);
+    const cases = rows.map((r) => {
+      const d = JSON.parse(r.data) as CaseData;
+      return { id: r.id as string, reviewNo: r.review_no as string, caseNumber: r.case_number as string, sampleMonth: r.sample_month as string, office: r.office as string, ...(scope === 'team' ? { workerRef: r.ew_ref as string } : {}),
+        findings: (d.findings ?? []).map((f) => ({ elem: f.elem, nature: f.nature, cause: f.cause, finding: f.finding, amount: f.amount, note: f.note ?? null })) };
+    });
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'findings.read', outcome: 'success', detail: { scope, cases: cases.length } });
+    return { scope, cases, withFindings: cases.filter((c) => c.findings.length > 0).length };
   }
 
   // ---------- statewide analytics (post-transmission only for statewide roles) ----------

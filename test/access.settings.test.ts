@@ -20,6 +20,12 @@ const why = (r: { problems: string[] }) => r.problems.join(' | ');
 
 describe('legal floor', () => {
   test('a harmless change passes', () => assert.equal(floor([{ role: 'county_staff', add: ['config:read'], remove: [] }]).ok, true));
+  test('eligibility staff roles keep their transmitted-only findings reads; no other role may be given them', () => {
+    assert.equal(floor([]).ok, true);
+    assert.match(why(floor([{ role: 'policy_staff', add: ['finding:read:own'], remove: [] }])), /after transmission|finding:read/);
+    assert.match(why(floor([{ role: 'trainer', add: ['finding:read:team'], remove: [] }])), /trainer/);
+    assert.match(why(floor([{ role: 'iee_worker', add: ['analytics:read:unit'], remove: [] }])), /own results and statewide totals/);
+  });
   test('federal reviewers cannot be restricted (Memo 17-01)', () => assert.match(why(floor([{ role: 'fns_reviewer', add: [], remove: ['case:read:all'] }])), /federal reviewer access/));
   test('the administrator never gets case powers', () => assert.match(why(floor([{ role: 'system_admin', add: ['case:read:state'], remove: [] }])), /system_admin may never work/));
   test('committee-type roles see nothing before transmission (Memo 16-02)', () => {
