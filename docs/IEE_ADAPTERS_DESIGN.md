@@ -237,7 +237,7 @@ Disposition for every idea read in the Replit/JAWN files. **Build** = in this in
 
 ## Build status (2026-10-13)
 
-Built and tested: items 1 to 3 below, the extract store (migration 033), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Not built: `parameters.ts`, connector kinds beyond an uploaded file, the `iee:configure` publication gate, the hand-worked golden set, the failure-injection suite, routes and screens.
+Built and tested: items 1 to 3 below, the extract store (migration 033), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set, routes and screens.
 
 ## Build order (this increment)
 

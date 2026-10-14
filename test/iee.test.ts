@@ -226,3 +226,19 @@ test('PROOF: nothing under src/iee names the sample tables or sampling code, and
   }
   assert.doesNotMatch(readFileSync('src/db/033_iee_extracts.sql', 'utf8').replace(/^--.*$/gm, ''), /sample_frames|sample_plans|sample_list/);
 });
+
+// ---- State parameters come from the platform's rules ----
+import { seedRuleSet } from '../src/rules/load.js';
+import { withStateParameters } from '../src/iee/parameters.js';
+test('the State utility anchor comes from the platform rules for that State and date, never from the extract, and is unavailable without a rule', () => {
+  const rules = seedRuleSet();
+  const c = load(generate('par', 5)).cases.find((x) => x.members.length && x.householdSize.ok)!;
+  const ca = withStateParameters(c, { rules, scope: { asOf: '2026-10-01', state: 'CA' } });
+  assert.deepEqual(ca.suaAnchorCents, { ok: true, value: 68600 });
+  assert.deepEqual(withStateParameters(c, { rules, scope: { asOf: '2026-09-30', state: 'CA' } }).suaAnchorCents, { ok: true, value: 66300 });
+  assert.deepEqual((withStateParameters(c, { rules, scope: { asOf: '2026-10-01', state: 'ZZ' } }).suaAnchorCents as any).reason, 'no_rule');
+  const planted = { ...c, suaAnchorCents: { ok: true as const, value: 1 } };
+  assert.equal((withStateParameters(planted, { rules, scope: { asOf: '2026-10-01', state: 'CA' } }).suaAnchorCents as any).value, 1);
+  const noHh = { ...c, householdSize: { ok: false as const, reason: 'blank' } };
+  assert.deepEqual(withStateParameters(noHh, { rules, scope: { asOf: '2026-10-01', state: 'CA' } }).suaAnchorCents, { ok: false, reason: 'household_size_unavailable' });
+});
