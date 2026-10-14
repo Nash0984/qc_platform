@@ -1,3 +1,9 @@
+## 2026-10-14 corrective action plan alerts and office error-rate flags (X-18.2, X-18.3)
+- Alert rules have four new kinds: a plan nearly due (days before its due date), a plan past its due date, and an office whose error rate passes a line, measured two ways (dollars, or cases with an error). Plan alerts go to the plan's owner, the owner's supervisor and managers, as each rule names. Office alerts go to the office's plan writers and managers. An alert is raised once, and clears when the plan closes or the office drops back under the line.
+- Error-rate lines are the State's to set, so every rule ships switched off. Three dollar-rate lines come ready at 6%, 8% and 10% (the cost-share bands, 7 USC 2013(a)(2)(B)); 6% is where penalties start, but it is not the only line, and the State can add or change lines. The 6% definition in 7 CFR 275.16 and the "105% of the national measure" liability test are not wired in yet (the second is relative, not a fixed number).
+- The office rate counts only transmitted Active reviews and uses the same counting as the analytics report.
+- Alerts screen: new rule names in plain words, an owner choice, and percent entry for rate lines. The inbox says Plan or Office instead of Case. Checked on screen with demo data. The shipped-defaults test now expects 9 rules. No new tests were added.
+
 ## 2026-10-14 demo seed: every role has a demo user
 - The demo seed had no user for the trainer, IEE supervisor or IEE worker roles. It now has all three. The two eligibility-system roles are created the way that system's sign-in creates them (with a staff id and a manager id), because nobody may grant them by hand. `npm run demo:seed` now loads 13 users and 24 cases. The second-look "seed" is a recorded random-draw seed, not seed data, so nothing changed there. All 65 test files pass (831 tests).
 

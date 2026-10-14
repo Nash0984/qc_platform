@@ -116,7 +116,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   registerAdminRoutes(hub);
 
   const notifySvc = new NotificationService(d.db, d.cfg, audit);
-  const alertSvc = new AlertService(d.db, d.cfg, audit);
+  const alertSvc = new AlertService(d.db, d.cfg, audit, () => svc.officeRates());
   startBackground(app, { cfg: d.cfg, audit, bg, access, notifySvc, alertSvc });
 
   registerRuleRoutes(app, { db: d.db, need, today: todayYmd });
