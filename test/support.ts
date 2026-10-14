@@ -86,12 +86,26 @@ const opened: TestDb[] = [];
 // Registered when this module loads (the file's root), not inside a test, so it runs once after the whole file.
 // Clones hold the process open, so every one is closed here.
 after(async () => { for (const d of opened) await d.close().catch(() => {}); if (template) await (await template).close().catch(() => {}); });
-/** Databases opened by the test that is running. Each PGlite clone holds roughly 300 MB, so a file of eleven tests that kept every clone open until the end reached 3.5 GB and was killed by the memory limit when files ran side by side. */
+/** One database per test file is reused: the first one a test opens is the file's pooled database, emptied after every test, and any further one in the same test is a fresh clone. Emptying keeps the migrated tables and costs a fraction of cloning (clone about 0.6 to 1 second, empty well under 0.1). */
+let pooled: TestDb | undefined;
+let pooledTaken = false;
 let current: TestDb[] = [];
-afterEach(async () => { const done = current; current = []; for (const d of done) await d.close().catch(() => {}); });
+/** Removes every row from every table and restarts the counters. The append-only guards fire on row changes, so they are switched off for the emptying only. */
+async function emptyAll(d: TestDb): Promise<void> {
+  const { rows } = await d.query<{ t: string }>(`SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) AS t FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'`);
+  if (!rows.length) return;
+  await d.exec(`SET session_replication_role = replica; TRUNCATE ${rows.map((r) => r.t).join(', ')} RESTART IDENTITY CASCADE; RESET session_replication_role;`);
+}
+afterEach(async () => {
+  const done = current; current = [];
+  for (const d of done) { if (d === pooled) { await emptyAll(d).catch(async () => { await d.close().catch(() => {}); pooled = undefined; }); pooledTaken = false; } else await d.close().catch(() => {}); }
+});
 export async function openTestDb(): Promise<TestDb> {
   template ??= openLocalDb() as Promise<TestDb>;
-  const d = await (await template).clone() as TestDb; opened.push(d); current.push(d); return d;
+  let d: TestDb;
+  if (!pooledTaken) { pooled ??= await (await template).clone() as TestDb; pooledTaken = true; d = pooled; if (!opened.includes(d)) opened.push(d); }
+  else { d = await (await template).clone() as TestDb; opened.push(d); }
+  current.push(d); return d;
 }
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */
 export async function bootWorld(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
