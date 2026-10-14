@@ -7,7 +7,7 @@
  * @see X-1.1 (named in this file); config/policy/base.json; config/states
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up.
+ * Access: none - read at start-up. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -22,6 +22,8 @@ const Role = z.object({
   readOnly: z.boolean().optional(),
   postTransmissionOnly: z.boolean().optional(),
   officeScoped: z.boolean().optional(),
+  /** IEE staff see only results about their own cases ('self') or their team's ('team'), and only after transmission. */
+  staffScoped: z.enum(['self', 'team']).optional(),
   permissions: z.array(z.string()),
   duties: z.array(Duty),
 });
@@ -45,6 +47,8 @@ export const TenantConfigSchema = z.object({
     oidc: z.object({ providers: z.array(z.any()) }),
     saml: z.object({ providers: z.array(z.any()) }),
     idpRoleMapping: z.object({ claim: z.string(), map: z.record(z.string(), z.array(z.string())) }),
+    /** The sign-in claim or attribute that carries the person's id in the eligibility system. IEE staff roles need it. */
+    idpStaffRefClaim: z.string().optional(),
   }),
   workflow: z.object({
     stages: z.array(z.string()), stageKinds: z.object({ assignment: z.string(), field_work: z.string(), determination: z.string(), file_assembly: z.string(), clearance: z.string(), cleared: z.string(), released: z.string() }),
@@ -97,6 +101,13 @@ export function validateInvariants(c: TenantConfig): string[] {
       if (bad.length) errs.push(`service role ${id} holds non-intake permissions: ${bad.join(', ')}`);
     }
     if (r.readOnly) { const w = r.permissions.filter((p) => !p.split(':').includes('read')); if (w.length) errs.push(`read-only role ${id} holds non-read permissions: ${w.join(', ')}`); if (r.casework) errs.push(`read-only role ${id} cannot be a casework role`); }
+    if (r.staffScoped) {
+      if (r.kind !== 'human') errs.push(`role ${id} is staff-scoped but not a human role`);
+      if (!r.postTransmissionOnly) errs.push(`role ${id} is staff-scoped, so it must be post-transmission-only (Memo 16-02)`);
+      const want = r.staffScoped === 'team' ? 'finding:read:team' : 'finding:read:own';
+      if (!r.permissions.includes(want)) errs.push(`role ${id} is staff-scoped (${r.staffScoped}) but lacks ${want}`);
+    }
+    if (!r.staffScoped && r.permissions.some((p) => p.startsWith('finding:read:'))) errs.push(`role ${id} holds a finding:read permission but is not staff-scoped`);
     if (r.postTransmissionOnly && r.permissions.some((p) => p.startsWith('case:') && p !== 'case:read:transmitted')) errs.push(`role ${id} is post-transmission-only but holds case permissions`);
   }
   for (const [a, b] of c.roleExclusions) if (!c.roles[a] || !c.roles[b]) errs.push(`roleExclusions references unknown role ${a}/${b}`);

@@ -14,7 +14,7 @@ Sources: FNS Handbook 310; 7 CFR 275.21; QC Policy Memo 16-02 (FNS-published, re
 
 Memo 17-01: states "may not restrict" federal reviewer access to state systems, certification files and QC information. Read-only roles are an option some states may build, not a requirement.
 
-## The ten roles
+## The thirteen roles
 
 Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state gives to whichever role does it; the shared file gives it to policy staff. Memo 16-02 names no such role and the Minnesota posting cited for it is a QC Lead Worker title.
 
@@ -29,7 +29,18 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 | System administrator | IT / account administrator | None | Never | None | AUTH_DESIGN separation of duties. **Settled** (design) |
 | Security auditor | Independent auditor | None (audit log only; no case contents) | Never | None | AUTH_DESIGN. **Design choice** |
 | Security manager | The state's designated Agency IS Security Manager (7 CFR 277.18(m)(2)(ii)(H)) | None | Never | None | 277.18(m). **Added 2026-10-13.** Concurs in access changes and, with the director, approves break-glass emergency access; cannot be combined with administrator, director, reviewer, supervisor or auditor |
+| Trainer | Training author | None | Never | None | Writes and publishes lessons; cannot verify a lesson, assign training or work corrective actions. Someone else checks each lesson against its cited sources before it can be published. **Design choice (Graham, 2026-10-14).** Cannot be combined with administrator, security manager or auditor |
+| Eligibility supervisor (`iee_supervisor`) | Supervisor in the eligibility system | None. Sees findings on cases handled by the people the eligibility system names them manager of | **Only after transmission to FNS** | Statewide totals; corrective actions read only; training progress for their team | Memo 16-02 (findings go to eligibility staff for action). **Design choice (Graham, 2026-10-14).** Role comes from the eligibility system sign-in (group claim) or SCIM, never from an administrator |
+| Eligibility worker (`iee_worker`) | Worker in the eligibility system | None. Sees findings on their own cases | **Only after transmission to FNS** | Statewide totals; corrective actions read only | Memo 16-02. **Design choice (Graham, 2026-10-14).** Same sign-in rule as the supervisor |
 | Service adapter | Eligibility-system feed | Delivers case extracts; can never make or change a finding | Intake only | None | Sidecar design. **Settled** (design) |
+
+## Eligibility staff and the trainer (built 2026-10-14)
+
+- **Where the roles come from.** The two eligibility roles belong to the eligibility system being monitored, wherever it was bought. They arrive through that system's sign-in (OIDC or SAML group claim) or through SCIM 2.0 (RFC 7643/7644). An administrator here cannot grant them (`iee_role_from_idp`). The person's staff id comes from the `staff_id` claim (`auth.idpStaffRefClaim`) or SCIM `employeeNumber`; the office from SCIM `department`; the team link from SCIM `manager.value`.
+- **How a case is tied to a worker.** The case extract carries `ewRef`, the worker's staff id. The supervisor's team is the set of users whose manager id is the supervisor's staff id. One source of truth: the eligibility system.
+- **Memo 16-02 check.** Findings show only for cases already sent to FNA. The page lists cases and findings. It shows no rate, score or rank for any person, and it never shows who reviewed the case. A worker with no staff id gets a plain error, not an empty list. The Replit burnout score was not copied for this reason.
+- **Tests.** `test/ieeStaff.test.ts` (scoping, transmission, manual grants refused, SCIM, trainer limits) and the exclusion pairs in `test/policy.test.ts`.
+- **Open.** The JAWN IEE case-read contract (`jawn-iee.case-read.1.0.0`) carries a worker id but no supervisor id and is not yet approved on their side, so the team link rests on SCIM. A provider version with a supervisor id would be a second source and is not assumed.
 
 ## Questions this raises
 

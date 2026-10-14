@@ -28,7 +28,7 @@ export default function TrainingHub({ go }: { go: (t: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const manage = has("training:manage"); const author = has("training:author") || has("training:verify");
   if (open) return <ModuleView id={open} onBack={() => setOpen(null)} />;
-  const tabs: [string, string, boolean][] = [["mine", "My training", true], ["library", "All lessons", true], ["badges", "My badges", true], ["team", "My team", manage], ["trends", "Errors and training", manage], ["patterns", "Error patterns", has("ca:read")], ["create", "Add or check lessons", author]];
+  const tabs: [string, string, boolean][] = [["mine", "My training", true], ["library", "All lessons", true], ["badges", "My badges", true], ["team", "My team", manage || has("training:progress:team")], ["trends", "Errors and training", manage], ["patterns", "Error patterns", has("ca:read")], ["create", "Add or check lessons", author]];
   return (
     <>
       <PageHead title="Training" sub="Lessons on how to review cases correctly. Your supervisor can assign lessons to you. Each lesson says where its facts come from." />

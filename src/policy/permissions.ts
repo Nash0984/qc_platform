@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Permission engine: what each role may do, who can see or work a case, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
+ * @file Access rules: what each role may do, who can see or work a case, human-gate decisions with step-up and separation of duties, analytics scope, and role compatibility.
  * @module policy/permissions
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in config/policy/base.json
  * @remarks
@@ -17,6 +17,8 @@ export interface Principal {
   kind: 'human' | 'service';
   roles: string[];
   office?: string | null;
+  /** The person's id in the eligibility system, set for IEE staff so their own and their team's cases can be found. */
+  staffRef?: string | null;
   aal: number;
   mfaAt?: Date | null;
 }
@@ -101,6 +103,11 @@ export class Policy {
     if (perms.has('analytics:read:office')) return 'office';
     if (perms.has('analytics:read:self')) return 'self';
     return 'none';
+  }
+  /** IEE staff see results about their own cases ('self') or their team's ('team'). Anyone else gets null. */
+  staffScope(p: Principal): 'self' | 'team' | null {
+    const scopes = new Set(p.roles.map((r) => this.cfg.roles[r]?.staffScoped).filter(Boolean));
+    return scopes.has('team') ? 'team' : scopes.has('self') ? 'self' : null;
   }
   postTransmissionOnly(p: Principal): boolean {
     return p.roles.length > 0 && p.roles.every((r) => !!this.cfg.roles[r]?.postTransmissionOnly);

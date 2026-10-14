@@ -44,6 +44,7 @@ export function navGroups(counts: Record<string, number>): { group: string; item
     ] },
     { group: "Follow-up", items: [
       { to: "/corrective-actions", label: "Corrective actions", icon: i(<ListChecks size={16} />), show: has("ca:read") },
+      { to: "/my-findings", label: "Findings for my work", icon: i(<ListChecks size={16} />), show: hasAny("finding:read:own", "finding:read:team") },
       { to: "/training", label: "Training", icon: i(<GraduationCap size={16} />), show: true },
       { to: "/reports", label: "Reviewer reports", icon: i(<BarChart3 size={16} />), show: hasAny("coaching:read:unit", "coaching:read:state") },
       { to: "/unit-workload", label: "Unit workload", icon: i(<Users size={16} />), show: has("coaching:read:unit") },

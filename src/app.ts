@@ -220,7 +220,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   // ---------- cases ----------
   const parseIntake = (body: unknown) => {
     const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), homelessActual: z.boolean().optional(), initial: z.boolean().optional(), elig: eligibilitySchema.optional() });
-    return z.object({ reviewNo: z.string(), caseNumber: z.string().min(1).max(10), type: z.enum(['Active', 'Negative']), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(body)
+    return z.object({ reviewNo: z.string(), caseNumber: z.string().min(1).max(10), type: z.enum(['Active', 'Negative']), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), ewRef: z.string().max(60).nullish(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional() }), ew: Inp }).parse(body)
   };
   app.post('/api/intake', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req) => {
     const p = await principalOf(req);
@@ -237,6 +237,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     }
     return { created: created.length, rejected };
   });
+  app.get('/api/findings/mine', async (req) => svc.staffFindings(await principalOf(req)));
   app.get('/api/cases', async (req) => svc.list(await principalOf(req)));
   app.get('/api/cases/:id', async (req) => svc.get(await principalOf(req), (req.params as any).id));
   // The State's utility standard for this case's QC finding, from the rules, next to the amount the reviewer entered. A difference is a flag: the household may use actual costs.

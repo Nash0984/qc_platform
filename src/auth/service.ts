@@ -30,7 +30,7 @@ export class AuthService {
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private key: Buffer) { this.policy = new Policy(cfg); }
 
   // ---------- accounts ----------
-  async createUser(a: { email: string; name: string; password?: string; roles: string[]; kind?: 'human' | 'service'; office?: string; mustChange?: boolean; actorId?: string; supervisorId?: string }) {
+  async createUser(a: { email: string; name: string; password?: string; roles: string[]; kind?: 'human' | 'service'; office?: string; staffRef?: string; mustChange?: boolean; actorId?: string; supervisorId?: string; viaIdp?: boolean }) {
     const kind = a.kind ?? 'human';
     if (a.supervisorId) {
       if (!a.roles.includes('qc_reviewer')) throw new AuthError('bad_supervisor', 'Only a QC reviewer reports to a supervisor', 400);
@@ -40,6 +40,7 @@ export class AuthService {
     const email = a.email.trim().toLowerCase();
     const conflict = this.policy.rolesAreCompatible(a.roles);
     if (conflict) throw new AuthError('role_conflict', conflict, 400);
+    if (!a.viaIdp) this.refuseIeeRoles(a.roles);
     for (const r of a.roles) if (this.cfg.roles[r].kind !== kind) throw new AuthError('role_kind', `role ${r} is not a ${kind} role`, 400);
     let hash: string | null = null;
     if (kind === 'human') {
@@ -49,20 +50,26 @@ export class AuthService {
       hash = await hashPassword(a.password, this.cfg.auth.password.scryptN);
     }
     const id = randomUUID();
-    await this.db.query('INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [id, this.cfg.tenantId, email, a.name, kind, hash, !!a.mustChange, a.office ?? null, a.supervisorId ?? null]);
+    await this.db.query('INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [id, this.cfg.tenantId, email, a.name, kind, hash, !!a.mustChange, a.office ?? null, a.supervisorId ?? null, a.staffRef ?? null]);
     for (const r of a.roles) await this.db.query('INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)', [id, r, a.actorId ?? null]);
     await this.audit.append({ actorId: a.actorId ?? null, action: 'user.create', resourceType: 'user', resourceId: id, outcome: 'success', detail: { email, roles: a.roles, kind } });
     return id;
   }
 
   async principalOf(userId: string, aal = 1, mfaAt: Date | null = null): Promise<Principal> {
-    const u = await one<any>(this.db, 'SELECT id, kind, office FROM users WHERE id=$1', [userId]);
+    const u = await one<any>(this.db, 'SELECT id, kind, office, staff_ref FROM users WHERE id=$1', [userId]);
     const roles = (await q<{ role_id: string }>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [userId])).map((r) => r.role_id);
-    return { id: u!.id, kind: u!.kind, roles, office: u!.office, aal, mfaAt };
+    return { id: u!.id, kind: u!.kind, roles, office: u!.office, staffRef: u!.staff_ref ?? null, aal, mfaAt };
   }
 
-  async setRoles(userId: string, roles: string[], actorId: string) {
+  /** IEE staff roles belong to the eligibility system's own sign-in. Nobody here may grant them by hand. */
+  private refuseIeeRoles(roles: string[]) {
+    const ieeRoles = roles.filter((r) => this.cfg.roles[r]?.staffScoped);
+    if (ieeRoles.length) throw new AuthError('iee_role_from_idp', `${ieeRoles.join(', ')} comes from the eligibility system sign-in. Ask the eligibility system team to put the person in the matching group.`, 400);
+  }
+  async setRoles(userId: string, roles: string[], actorId: string, viaIdp = false) {
+    if (!viaIdp) this.refuseIeeRoles(roles);
     const conflict = this.policy.rolesAreCompatible(roles);
     if (conflict) { await this.audit.append({ actorId, action: 'user.roles', resourceType: 'user', resourceId: userId, outcome: 'deny', detail: { reason: conflict } }); throw new AuthError('role_conflict', conflict, 400); }
     if (!(await one(this.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND tenant_id=$2', [userId, this.cfg.tenantId]))) throw new AuthError('not_found', 'User not found', 404);

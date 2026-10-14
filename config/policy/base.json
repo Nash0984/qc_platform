@@ -165,6 +165,55 @@
         }
       ]
     },
+    "trainer": {
+      "kind": "human",
+      "casework": false,
+      "permissions": [
+        "training:author",
+        "training:manage"
+      ],
+      "duties": [
+        {
+          "text": "Write and publish training lessons. Someone else checks each lesson against its cited sources before it can be published",
+          "source": "Design choice (Graham, 2026-10-14). Corrective action plans are a separate QC procedure and are not a trainer task"
+        }
+      ]
+    },
+    "iee_supervisor": {
+      "kind": "human",
+      "casework": false,
+      "postTransmissionOnly": true,
+      "staffScoped": "team",
+      "permissions": [
+        "ca:read",
+        "analytics:read:state",
+        "finding:read:team",
+        "training:progress:team"
+      ],
+      "duties": [
+        {
+          "text": "See error results about the work of your own team after they go to the Federal office, to plan corrective action and training. Signed in through the eligibility system",
+          "source": "QC Policy Memo 16-02 (findings go to the eligibility staff for action only after transmission)"
+        }
+      ]
+    },
+    "iee_worker": {
+      "kind": "human",
+      "casework": false,
+      "postTransmissionOnly": true,
+      "staffScoped": "self",
+      "permissions": [
+        "ca:read",
+        "analytics:read:state",
+        "finding:read:own"
+      ],
+      "duties": [
+        {
+          "text": "See error results about your own cases after they go to the Federal office, and the statewide totals. Signed in through the eligibility system",
+          "source": "QC Policy Memo 16-02 (the eligibility worker receives findings for action after transmission)"
+        }
+      ]
+    },
     "county_staff": {
       "kind": "human",
       "casework": false,
@@ -315,6 +364,102 @@
     [
       "security_manager",
       "security_auditor"
+    ],
+    [
+      "iee_worker",
+      "qc_reviewer"
+    ],
+    [
+      "iee_worker",
+      "qc_supervisor"
+    ],
+    [
+      "iee_worker",
+      "qc_director"
+    ],
+    [
+      "iee_worker",
+      "policy_staff"
+    ],
+    [
+      "iee_worker",
+      "county_staff"
+    ],
+    [
+      "iee_worker",
+      "fns_reviewer"
+    ],
+    [
+      "iee_worker",
+      "security_auditor"
+    ],
+    [
+      "iee_worker",
+      "security_manager"
+    ],
+    [
+      "iee_worker",
+      "system_admin"
+    ],
+    [
+      "iee_worker",
+      "trainer"
+    ],
+    [
+      "iee_supervisor",
+      "qc_reviewer"
+    ],
+    [
+      "iee_supervisor",
+      "qc_supervisor"
+    ],
+    [
+      "iee_supervisor",
+      "qc_director"
+    ],
+    [
+      "iee_supervisor",
+      "policy_staff"
+    ],
+    [
+      "iee_supervisor",
+      "county_staff"
+    ],
+    [
+      "iee_supervisor",
+      "fns_reviewer"
+    ],
+    [
+      "iee_supervisor",
+      "security_auditor"
+    ],
+    [
+      "iee_supervisor",
+      "security_manager"
+    ],
+    [
+      "iee_supervisor",
+      "system_admin"
+    ],
+    [
+      "iee_supervisor",
+      "trainer"
+    ],
+    [
+      "iee_worker",
+      "iee_supervisor"
+    ],
+    [
+      "trainer",
+      "security_auditor"
+    ],
+    [
+      "trainer",
+      "security_manager"
+    ],
+    [
+      "trainer",
+      "system_admin"
     ]
   ],
   "separationOfDuties": [
@@ -491,6 +636,7 @@
       "claim": "groups",
       "map": {}
     },
+    "idpStaffRefClaim": "staff_id",
     "$note": "OIDC and SAML providers are added here per state (IAL2/AAL2 federation). Built-in accounts remain for the sidecar mode."
   },
   "workflow": {

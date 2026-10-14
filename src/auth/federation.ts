@@ -68,7 +68,7 @@ export class Federation {
     const v = JSON.parse(ch.value); if (v.id !== id) throw new AuthError('bad_state', 'Provider mismatch', 400);
     const tokens = await client.authorizationCodeGrant(cfg, currentUrl, { pkceCodeVerifier: v.verifier, expectedState: state, expectedNonce: v.nonce });
     const claims: any = tokens.claims()!;
-    return this.finish(p, { sub: String(claims.sub), email: claims.email_verified === false ? undefined : claims.email, name: claims.name, groups: claims[this.cfg.auth.idpRoleMapping.claim] as string[] | undefined, mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa') }, ctx);
+    return this.finish(p, { sub: String(claims.sub), email: claims.email_verified === false ? undefined : claims.email, name: claims.name, groups: claims[this.cfg.auth.idpRoleMapping.claim] as string[] | undefined, staffRef: this.staffRefOf(claims), mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa') }, ctx);
   }
 
   private samlFor(id: string) {
@@ -83,10 +83,16 @@ export class Federation {
     if (!profile) throw new AuthError('saml_invalid', 'Sign-in response was not valid', 400);
     const attrs: any = profile.attributes ?? {};
     const groups = p.groupAttribute ? ([] as string[]).concat(attrs[p.groupAttribute] ?? []) : undefined;
-    return this.finish(p, { sub: String(profile.nameID), email: profile.email ?? attrs.email, name: attrs.displayName ?? profile.nameID, groups, mfa: false }, ctx);
+    return this.finish(p, { sub: String(profile.nameID), email: profile.email ?? attrs.email, name: attrs.displayName ?? profile.nameID, groups, staffRef: this.staffRefOf(attrs), mfa: false }, ctx);
   }
 
-  private async finish(p: { id: string; trustIdpMfa?: boolean; jitProvision?: boolean } & Record<string, any>, id: { sub: string; email?: string; name?: string; groups?: string[]; mfa: boolean }, ctx: { ip?: string; ua?: string }) {
+  /** The person's id in the eligibility system, from the claim or attribute the State names. */
+  private staffRefOf(src: Record<string, unknown>): string | undefined {
+    const name = this.cfg.auth.idpStaffRefClaim; const v = name ? src[name] : undefined;
+    return typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : undefined;
+  }
+
+  private async finish(p: { id: string; trustIdpMfa?: boolean; jitProvision?: boolean } & Record<string, any>, id: { sub: string; email?: string; name?: string; groups?: string[]; staffRef?: string; mfa: boolean }, ctx: { ip?: string; ua?: string }) {
     const issuer = (p as any).issuer ?? p.id;
     let u = await one<any>(this.db, 'SELECT * FROM users WHERE tenant_id=$1 AND idp_issuer=$2 AND idp_subject=$3', [this.cfg.tenantId, issuer, id.sub]);
     const mapped = new Set<string>();
@@ -97,13 +103,14 @@ export class Federation {
     }
     if (!u) {
       if (!p.jitProvision || !id.email || !mapped.size) { await this.audit.append({ action: 'auth.federated', outcome: 'deny', detail: { provider: p.id, why: 'no account and no provisioning rule' } }); throw new AuthError('no_account', 'Your account is not set up for this system. Contact your administrator.', 403); }
-      const uid = await this.auth.createUser({ email: id.email, name: id.name ?? id.email, roles: [...mapped], kind: 'human', password: token(24) + 'Aa1!' });
+      const uid = await this.auth.createUser({ email: id.email, name: id.name ?? id.email, roles: [...mapped], kind: 'human', password: token(24) + 'Aa1!', staffRef: id.staffRef, viaIdp: true });
       await this.db.query('UPDATE users SET idp_issuer=$2, idp_subject=$3, password_hash=NULL WHERE id=$1', [uid, issuer, id.sub]);
       u = await one<any>(this.db, 'SELECT * FROM users WHERE id=$1', [uid]);
     } else if (p.jitProvision && mapped.size) {
       const cur = (await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [u.id])).map((r) => r.role_id).sort().join(',');
-      if (cur !== [...mapped].sort().join(',')) await this.auth.setRoles(u.id, [...mapped], 'idp');
+      if (cur !== [...mapped].sort().join(',')) await this.auth.setRoles(u.id, [...mapped], 'idp', true);
     }
+    if (id.staffRef && id.staffRef !== u.staff_ref) await this.db.query('UPDATE users SET staff_ref=$2 WHERE id=$1', [u.id, id.staffRef]);
     if (u.status !== 'active') throw new AuthError('disabled', 'Account is disabled', 403);
     const skipLocal = !!(p.trustIdpMfa && id.mfa);
     const has = await this.auth.hasMfa(u.id);

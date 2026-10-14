@@ -96,6 +96,8 @@ Page-specific meanings that are not in the table must be added here before use.
 - The list screen is "Second-look list". Say "the list" for it, never "the screen".
 - USDA renamed the Food and Nutrition Service (FNS) the Food and Nutrition Administration (FNA) on June 1, 2026. On first use on a page write "Food and Nutrition Administration (FNA, formerly FNS)". Regulation and handbook titles keep the name printed in the source. Open question for Graham: how long to keep "formerly FNS".
 
+- Never call the code that decides who may do what an "engine". It is the "access rules" (page: Access settings). "Engine" is kept for the eligibility engine only, so the two are never confused. (user decision 2026-10-14)
+
 ## Letters and notices
 Letters to households follow the same rules plus the notice content set by 7 CFR 273.2 and 273.13 (adverse action and fair hearing rights). Required wording comes from the regulation and the State's approved notices, not from this file. Do not shorten or reword it without a legal check. Add the USDA nondiscrimination statement where the State's notices already carry it.
 

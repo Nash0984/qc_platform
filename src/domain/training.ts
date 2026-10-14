@@ -6,7 +6,7 @@
  * @module domain/training
  * @remarks
  * Data handled: staff names (display names) in progress and assignment views and aggregate finding counts by element; no client personal data is returned; every change is audited.
- * Access: `training:author`, `training:verify` and `training:manage` for authoring, verifying and managing (supervisors only for their own unit unless `user:admin`); `case:read:state` or `user:admin` widens training views to the whole State; any signed-in person can take modules and see their own progress; trends also need `training:manage`.
+ * Access: `training:author`, `training:verify` and `training:manage` for authoring, verifying and managing (supervisors only for their own unit unless `user:admin`); `case:read:state` or `user:admin` widens training views to the whole State; `training:progress:team` shows an eligibility supervisor the progress of the people the eligibility system names them manager of; any signed-in person can take modules and see their own progress; trends also need `training:manage`.
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -232,6 +232,15 @@ export class TrainingService {
   }
   /** Who in my unit has passed what. */
   async progress(p: Principal) {
+    // An IEE supervisor sees training progress for the people the eligibility system names them as manager of, and no one else.
+    if (this.can(p, 'training:progress:team') && !this.can(p, 'training:manage')) {
+      if (!p.staffRef) throw new DomainError('no_staff_ref', 'Your sign-in did not carry your staff id from the eligibility system.', 409);
+      return q(this.db, `SELECT u.id AS "userId", u.display_name AS name, u.grade,
+        (SELECT count(*)::int FROM training_completions c WHERE c.user_id=u.id AND c.status='passed') AS passed,
+        (SELECT count(*)::int FROM training_assignments a JOIN training_modules m ON m.id=a.module_id WHERE a.user_id=u.id AND m.status='published'
+           AND NOT EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=a.module_id AND c.user_id=u.id AND c.status='passed')) AS outstanding
+        FROM users u WHERE u.tenant_id=$1 AND u.status='active' AND u.staff_manager_ref=$2 ORDER BY u.display_name`, [this.cfg.tenantId, p.staffRef]);
+    }
     if (!this.can(p, 'training:manage')) return this.deny(p, 'training.progress', 'no permission to manage training');
     const all = this.can(p, 'user:admin');
     return q(this.db, `SELECT u.id AS "userId", u.display_name AS name, u.grade,

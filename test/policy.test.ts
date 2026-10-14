@@ -265,7 +265,12 @@ describe('rolesAreCompatible', () => {
       assert.equal(pol.rolesAreCompatible([a, b]), `${a} and ${b} cannot be held by the same person`);
       assert.equal(pol.rolesAreCompatible([b, a]), `${a} and ${b} cannot be held by the same person`);
     }
-    assert.equal(cfg.roleExclusions.length, 11);
+    assert.equal(cfg.roleExclusions.length, 35, '11 QC and security pairs plus 24 for the eligibility staff roles and the trainer');
+    // Eligibility staff are the people whose work QC checks, so they never also hold a QC, policy, oversight or administrator role, and are never both worker and supervisor.
+    for (const staff of ['iee_worker', 'iee_supervisor']) for (const r of ['qc_reviewer', 'qc_supervisor', 'qc_director', 'policy_staff', 'county_staff', 'fns_reviewer', 'security_auditor', 'security_manager', 'system_admin', 'trainer'])
+      assert.notEqual(pol.rolesAreCompatible([staff, r]), null, `${staff} and ${r} must be excluded`);
+    assert.notEqual(pol.rolesAreCompatible(['iee_worker', 'iee_supervisor']), null);
+    for (const r of ['security_auditor', 'security_manager', 'system_admin']) assert.notEqual(pol.rolesAreCompatible(['trainer', r]), null, `trainer and ${r} must be excluded`);
     for (const r of ['system_admin', 'qc_director', 'qc_reviewer', 'qc_supervisor', 'security_auditor']) assert.ok(cfg.roleExclusions.some(([a, b]) => a === 'security_manager' && b === r), `the security manager cannot also be ${r}`);
   });
   test('allowed combinations return null: single roles, reviewer+supervisor, empty list', () => {
