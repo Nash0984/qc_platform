@@ -290,6 +290,14 @@ export class ScreenService {
     return { runId, sampleMonth: run.sample_month, nCases: run.n_cases, nFlagged: run.n_flagged, nNotFlagged: run.n_not_flagged, nUnavailable: run.n_unavailable, nComparison: run.n_comparison, provenance: 'unvalidated_prior', flagged: arm('flagged'), comparison: arm('comparison') };
   }
 
+  /** Runs, newest first, so a person can open the work list or report of one. Counts only; the seed that fixed the comparison draw is not returned, so nobody can rebuild which cases were the comparison. */
+  async runs(p: Principal): Promise<Omit<RunSummary, 'comparisonSeed'>[]> {
+    if (p.kind !== 'human' || !(this.policy.has(p, 'screen:work') || this.policy.has(p, 'screen:read') || this.policy.has(p, 'screen:run'))) return this.deny(p, 'screen.runs', 'no permission to list screen runs');
+    const rows = await q<any>(this.db, 'SELECT * FROM screen_runs WHERE tenant_id=$1 ORDER BY created_at DESC, id LIMIT 100', [this.cfg.tenantId]);
+    return rows.map((r) => ({ id: r.id, sampleMonth: r.sample_month, modelId: r.model_id, modelVersion: r.model_version, listFile: r.list_file, listSha256: r.list_sha256, budget: r.budget,
+      nCases: r.n_cases, nFlagged: r.n_flagged, nNotFlagged: r.n_not_flagged, nUnavailable: r.n_unavailable, nComparison: r.n_comparison, runBy: r.run_by, createdAt: new Date(r.created_at).toISOString() }));
+  }
+
   /** Every recorded look at a case, newest first. The caller checks that the person may read the case. */
   async history(caseId: string): Promise<PredictionRow[]> {
     const rows = await q<any>(this.db, 'SELECT * FROM screen_predictions WHERE case_id=$1 AND tenant_id=$2 ORDER BY created_at DESC, id', [caseId, this.cfg.tenantId]);

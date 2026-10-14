@@ -1,3 +1,8 @@
+## 2026-10-14 risk screen slice 8: routes and Risk screen page
+- Routes (src/routes/screen.ts): runs and run report, work list, decision and assignment, delivered lists, settings (propose, decide, withdraw), evidence (prepare, list). The run list never returns the comparison seed.
+- Page web/src/pages/RiskScreen.tsx (#/risk-screen): Work list tab (run picker, run report, decide each case, training note) and Settings and evidence tab (prepare evidence from a labelled JSON file, propose, approve with step-up, back-test and fairness on file). Checked at 375, 768, 900 and 1280 with no sideways scroll.
+- Not yet built: the case-page panel, a screen for assigning cases to reviewers (the route exists), and showing names instead of user ids.
+
 ## 2026-10-14 risk screen slices 6 and 7: back-test, fairness, promotion gates wired into settings (HG-10)
 - screenBacktest.ts and screenFairness.ts (pure): Wilson intervals, lift and its lower bound, dollar recall, latest-year hold-out, two-list comparison; group fairness with minimum group size 30, Bonferroni-corrected two-proportion tests and an insufficient_data state; seven promotion gates (sample, accuracy, availability, hold-out, fairness, health, separation).
 - Migration 037 adds screen_evidence (append-only: counts, rates, group names, a digest of the labelled file, the policy used; never a case key) and screen_settings.evidence_id (fixed once proposed).

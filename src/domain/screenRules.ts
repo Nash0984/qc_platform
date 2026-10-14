@@ -160,6 +160,12 @@ export function loadDeliveredList(dir: string, file: string): RuleList {
   return list;
 }
 
+/** File names in the manifest, sorted; the lists a setting may choose from. */
+export function deliveredListNames(dir: string): string[] {
+  const m = JSON.parse(readFileSync(join(dir, 'MANIFEST.json'), 'utf8')) as { sha256?: Record<string, string> };
+  return Object.keys(m.sha256 ?? {}).sort();
+}
+
 /** Where the delivered rule lists and their manifest live. */
 export const SCREEN_DIR = 'config/screening/giannella-snap-qc';
 
