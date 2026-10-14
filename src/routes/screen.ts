@@ -41,6 +41,7 @@ export function registerScreenRoutes(app: FastifyInstance, d: { svc: ScreenServi
   app.get('/api/screen/settings', async (req) => d.settings.list(await d.principalOf(req)));
   app.post('/api/screen/settings/changes', async (req) => d.settings.propose(await d.principalOf(req), body(req) as any));
   app.post('/api/screen/settings/changes/:id/decision', async (req) => d.settings.decide(await d.principalOf(req), p(req), { approve: body(req).approve === true, note: body(req).note }));
+  app.post('/api/screen/settings/emergency-off', async (req) => d.settings.emergencyOff(await d.principalOf(req), String(body(req).reason ?? '')));
   app.post('/api/screen/settings/changes/:id/withdraw', async (req) => { await d.settings.withdraw(await d.principalOf(req), p(req)); return { ok: true }; });
 
   app.get('/api/screen/evidence', async (req) => d.settings.evidence.list(await d.principalOf(req)));

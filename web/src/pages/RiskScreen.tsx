@@ -21,12 +21,12 @@ import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel, Stat } from "@
 type Interval = { estimate: number | null; low: number | null; high: number | null; n: number };
 type Back = { nCases: number; nScored: number; nUnavailable: number; nFlagged: number; flagRate: Interval; baseRate: Interval; precision: Interval; recall: Interval; lift: number | null; liftLow: number | null; dollarRecall: number | null };
 type Fair = { groupName: string; comparable: boolean; findings: string[]; rows: { group: string; n: number; status: string; nFlagged: number; flagRate: Interval; burdenShare: number | null }[] };
-type Evidence = { id: string; listFile: string; roles: string; nCases: number; groupName: string; backtest: Back; holdout: Back | null; fairness: Fair | null; preparedBy: string; preparedAt: string };
+type Evidence = { id: string; listFile: string; roles: string; nCases: number; groupName: string; backtest: Back; holdout: Back | null; fairness: Fair | null; preparedBy: string; preparedByName: string | null; preparedAt: string };
 type Gate = { id: string; pass: boolean; detail: string };
-type Change = { id: string; version: number | null; baseVersion: number; enabled: boolean; listFile: string; roles: string; reason: string; evidenceId: string | null; status: string; proposedBy: string; proposedAt: string; decisionNote: string | null };
+type Change = { id: string; version: number | null; baseVersion: number; enabled: boolean; listFile: string; roles: string; reason: string; evidenceId: string | null; emergency: boolean; status: string; proposedBy: string; proposedByName: string | null; proposedAt: string; decisionNote: string | null };
 type SettingsView = { current: { version: number; enabled: boolean; listFile: string; rolesText: string } | null; changes: Change[] };
 type Run = { id: string; sampleMonth: string; listFile: string; budget: string; nCases: number; nFlagged: number; nNotFlagged: number; nUnavailable: number; nComparison: number; runBy: string; createdAt: string };
-type Item = { position: number; predictionId: string; caseId: string; caseNumber: string; disposition: string | null; decidedAt: string | null; assignedTo: string | null; arm?: string; firedRanks?: number[] };
+type Item = { position: number; predictionId: string; caseId: string; caseNumber: string; disposition: string | null; decidedAt: string | null; assignedTo: string | null; assignedToName?: string | null; arm?: string; firedRanks?: number[] };
 type Arm = { onList: number; decided: number; notReviewed: number; reviewed: number; corrected: number };
 type Report = { sampleMonth: string; nCases: number; nFlagged: number; nNotFlagged: number; nUnavailable: number; nComparison: number; flagged: Arm; comparison: Arm };
 
@@ -67,7 +67,7 @@ function EvidenceCard({ e }: { e: Evidence }) {
   return (
     <li className="min-w-0 py-3 text-sm [overflow-wrap:anywhere]">
       <div className="font-semibold [overflow-wrap:anywhere]">{e.listFile} <span className="font-normal text-muted-foreground">· {e.roles === "core" ? "core rules" : "core and buffer rules"}</span></div>
-      <div className="text-xs text-muted-foreground">{e.nCases} labelled cases · prepared {fmtD(e.preparedAt)} by {e.preparedBy}</div>
+      <div className="text-xs text-muted-foreground">{e.nCases} labelled cases · prepared {fmtD(e.preparedAt)} by {e.preparedByName ?? e.preparedBy}</div>
       <details className="mt-1"><summary className="min-h-11 cursor-pointer py-2 font-semibold">Back-test and fairness</summary>
         <Backtest b={e.backtest} label="All cases" />
         {e.holdout ? <Backtest b={e.holdout} label="Latest year, held out" /> : <p className="mt-2 text-warn">No held-out year: the data covers one year or less.</p>}
@@ -75,7 +75,7 @@ function EvidenceCard({ e }: { e: Evidence }) {
           <div className="mt-3">
             <div className="font-semibold">Groups by {e.fairness.groupName}</div>
             {!e.fairness.comparable && <p className="text-warn">Fewer than two groups had enough cases to compare.</p>}
-            <div className="mt-1 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr><th className="py-1 pr-3">Group</th><th className="pr-3">Cases</th><th className="pr-3">Flagged</th><th className="pr-3">Flag rate</th><th>Share of flags</th></tr></thead>
+            <div className="mt-1 overflow-x-auto"><table className="w-full whitespace-nowrap text-left text-xs"><thead><tr><th className="py-1 pr-3">Group</th><th className="pr-3">Cases</th><th className="pr-3">Flagged</th><th className="pr-3">Flag rate</th><th>Share of flags</th></tr></thead>
               <tbody>{e.fairness.rows.map((r) => <tr key={r.group} className="border-t"><td className="py-1 pr-3">{r.group}{r.status === "insufficient_data" ? " (too few to compare)" : ""}</td><td className="pr-3">{r.n}</td><td className="pr-3">{r.nFlagged}</td><td className="pr-3">{pct(r.flagRate.estimate)}</td><td>{pct(r.burdenShare)}</td></tr>)}</tbody></table></div>
             {e.fairness.findings.map((f) => <p key={f} className="mt-1 text-xs">{f}</p>)}
           </div>)}
@@ -89,6 +89,9 @@ function WorkTab() {
   const [runId, setRunId] = useState("");
   const [month, setMonth] = useState("");
   const [reason, setReason] = useState<Record<string, string>>({});
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const canAssign = has("screen:work") && has("case:assign");
+  const reviewers = useApi<{ id: string; name: string }[]>(canAssign ? "/api/screen/reviewers" : null);
   const id = runId || runs.data?.[0]?.id || "";
   const work = useApi<Item[]>(id ? `/api/screen/runs/${id}/work` : null, [id]);
   const report = useApi<Report>(id && has("screen:read") ? `/api/screen/runs/${id}/report` : null, [id]);
@@ -99,6 +102,11 @@ function WorkTab() {
     if (disposition === "not_reviewed" && why.length < 10) { toast.error("Say why the case was not reviewed (at least 10 characters)"); return; }
     try { await api("POST", `/api/screen/runs/${id}/work/${it.predictionId}/decision`, { disposition, reason: why }); toast.success("Decision recorded"); work.reload(); report.reload(); } catch (e) { err(e); }
   };
+  const assign = async (it: Item) => {
+    const to = pick[it.predictionId]; if (!to) { toast.error("Choose a reviewer first"); return; }
+    try { await api("POST", `/api/screen/runs/${id}/work/${it.predictionId}/assign`, { assigneeId: to }); toast.success("Assigned"); work.reload(); } catch (e) { err(e); }
+  };
+  const nameOf = (uid: string | null) => (uid ? reviewers.data?.find((r) => r.id === uid)?.name ?? "a reviewer" : null);
   const run = runs.data?.find((r) => r.id === id);
   const arm = (a: Arm | undefined) => (a ? `${a.corrected} of ${a.reviewed} reviewed cases corrected` : "");
   return (
@@ -123,6 +131,11 @@ function WorkTab() {
                   <div className="flex flex-wrap items-center gap-2"><a className="font-semibold underline" href={`#/case/${it.caseId}`}>{it.caseNumber}</a>
                     {it.disposition ? <Chip tone={it.disposition === "reviewed_corrected" ? "warn" : "neutral"}>{DISP[it.disposition]}</Chip> : <Chip tone="info">Waiting for your decision</Chip>}
                     {it.arm && <span className="text-xs text-muted-foreground">{it.arm === "flagged" ? "Flagged" : "Chance comparison"}{it.firedRanks?.length ? ` · rules ${it.firedRanks.join(", ")}` : ""}</span>}</div>
+                  {canAssign && !it.disposition && (
+                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                      <PickField label={it.assignedTo ? `Assigned to ${nameOf(it.assignedTo)}. Reassign to` : "Assign to"} value={pick[it.predictionId] ?? ""} onChange={(v) => setPick({ ...pick, [it.predictionId]: v })} className="min-w-0 max-w-xs flex-1" options={(reviewers.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
+                      <Button size="sm" variant="outline" className="mb-3 min-h-11" disabled={!pick[it.predictionId]} onClick={() => assign(it)}>Assign</Button>
+                    </div>)}
                   {has("screen:work") && !it.disposition && (
                     <div className="mt-2">
                       <AreaField label="Why was it not reviewed?" optional hint="Only if you choose Not reviewed. At least 10 characters." rows={2} className="max-w-xl" value={reason[it.predictionId] ?? ""} onChange={(e) => setReason({ ...reason, [it.predictionId]: e.target.value })} />
@@ -142,6 +155,7 @@ function SettingsTab() {
   const stepUp = useStepUp();
   const [listFile, setListFile] = useState(""); const [roles, setRoles] = useState("core"); const [enabled, setEnabled] = useState("on"); const [evidenceId, setEvidenceId] = useState(""); const [reason, setReason] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [offReason, setOffReason] = useState("");
   const [groupName, setGroupName] = useState("household"); const [attest, setAttest] = useState(false); const [file, setFile] = useState<File | null>(null); const [gates, setGates] = useState<Gate[] | null>(null); const [busy, setBusy] = useState(false);
   const chk = useCheck([["list", !!listFile, "Choose a rule list"], ["reason", reason.trim().length >= 10, "Write at least 10 characters on why"], ["evidence", enabled === "off" || !!evidenceId, "Choose the evidence this rests on"]]);
   const mine = S.me?.user?.id as string | undefined;
@@ -156,6 +170,11 @@ function SettingsTab() {
     const note = (notes[c.id] ?? "").trim(); if (note.length < 10) { toast.error("Write at least 10 characters in the note for your decision"); return; }
     try { await stepUp(() => api("POST", `/api/screen/settings/changes/${c.id}/decision`, { approve, note })); toast.success(approve ? "Approved" : "Rejected"); setNotes({ ...notes, [c.id]: "" }); view.reload(); } catch (e) { err(e); }
   };
+  const isDirector = !!(S.me?.user?.roles as string[] | undefined)?.includes("qc_director");
+  const emergencyOff = async () => {
+    const why = offReason.trim(); if (why.length < 10) { toast.error("Write at least 10 characters on why the screen is being switched off"); return; }
+    try { await stepUp(() => api("POST", "/api/screen/settings/emergency-off", { reason: why })); toast.success("The screen is off"); setOffReason(""); view.reload(); } catch (e) { err(e); }
+  };
   const withdraw = async (c: Change) => { try { await api("POST", `/api/screen/settings/changes/${c.id}/withdraw`); toast.success("Withdrawn"); view.reload(); } catch (e) { err(e); } };
   const upload = async () => {
     if (!file) return; setBusy(true); setGates(null);
@@ -166,6 +185,13 @@ function SettingsTab() {
   return (
     <>
       <Banner tone={cur?.enabled ? "ok" : "warn"}>{cur?.enabled ? <>The screen is <b>on</b> (version {cur.version}) using <span className="[overflow-wrap:anywhere]">{cur.listFile}</span>.</> : <>The screen is <b>off</b>. {cur ? `Version ${cur.version} switched it off.` : "Nothing has been approved yet."}</>}</Banner>
+      {cur?.enabled && isDirector && (
+        <Panel title="Switch off now" hint="For a fault or a harm you cannot wait to fix. One director, a reason and a fresh second factor; no evidence or second approver. Turning the screen back on takes the full path." className="mb-4">
+          <Form onSubmit={emergencyOff}>
+            <AreaField label="Why is the screen being switched off now?" hint="At least 10 characters. This goes in the audit trail." rows={2} className="max-w-xl" value={offReason} onChange={(e) => setOffReason(e.target.value)} />
+            <Actions><Button type="submit" variant="destructive" disabled={offReason.trim().length < 10}>Switch the screen off now</Button></Actions>
+          </Form>
+        </Panel>)}
       {has("screen:configure") && (
         <>
           <Panel title="Prepare evidence" hint="Score a delivered rule list against past cases whose final result is known. Only counts and rates are kept; the file is not." className="mb-4">
@@ -195,9 +221,9 @@ function SettingsTab() {
           <ul className="divide-y text-sm">{view.data.changes.map((c) => (
             <li key={c.id} className="py-3">
               <Chip tone={TONE[c.status] ?? "neutral"}>{WORDS[c.status] ?? c.status}</Chip>{c.version != null && <span className="ml-2 text-xs">Version {c.version}</span>}
-              <div className="mt-1 [overflow-wrap:anywhere]"><b>{c.enabled ? "Turn on" : "Turn off"}</b> · {c.listFile} · {c.roles === "core" ? "core rules" : "core and buffer rules"}</div>
+              <div className="mt-1 [overflow-wrap:anywhere]"><b>{c.emergency ? "Emergency switch-off" : c.enabled ? "Turn on" : "Turn off"}</b> · {c.listFile} · {c.roles === "core" ? "core rules" : "core and buffer rules"}</div>
               <div className="mt-1">{c.reason}</div>
-              <div className="text-xs text-muted-foreground">Proposed {fmtD(c.proposedAt)} by {c.proposedBy}{c.evidenceId ? " · rests on stored evidence" : ""}{c.decisionNote ? ` · Note: ${c.decisionNote}` : ""}</div>
+              <div className="text-xs text-muted-foreground">{c.emergency ? "Switched off" : "Proposed"} {fmtD(c.proposedAt)} by {c.proposedByName ?? c.proposedBy}{c.evidenceId ? " · rests on stored evidence" : ""}{c.decisionNote ? ` · Note: ${c.decisionNote}` : ""}</div>
               {c.status === "proposed" && has("screen:configure") && c.proposedBy !== mine && <AreaField label="Note for your decision" hint="At least 10 characters." rows={2} className="mt-2 max-w-xl" value={notes[c.id] ?? ""} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} />}
               <div className="mt-2 flex flex-wrap gap-2">
                 {c.status === "proposed" && c.proposedBy !== mine && <><Button size="sm" onClick={() => decide(c, true)}>Approve</Button><Button size="sm" variant="outline" onClick={() => decide(c, false)}>Reject</Button></>}

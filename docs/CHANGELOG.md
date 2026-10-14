@@ -1,7 +1,15 @@
+## 2026-10-14 risk screen: gaps from slice 8 closed
+- Health for the gate is now computed on the server (reviewed flagged cases under the live list, newest decision per case) and any caller figure is ignored while a list is live; with nothing reviewed it is null, not zero.
+- Approval with evidence that no longer passes now answers 409 evidence_failing (audited as a denial); the stale check is repeated inside the approval transaction.
+- Names, not user ids, on proposals and evidence (proposedByName, preparedByName).
+- Supervisor screen: assign each case to one of their own reviewers (GET /api/screen/reviewers). Case page: Risk screen panel for screen:read holders only (GET /api/screen/cases/:id; feature values never sent). The reviewer working the list cannot call it.
+- Emergency switch-off (decided by Graham 2026-10-14): one QC Director, fresh second factor, written reason, no evidence or second person; POST /api/screen/settings/emergency-off. Migration 038 adds screen_settings.emergency (an emergency row can only turn the screen off). Audited as screen.settings.emergency_off; turning back on needs the full path.
+- Fairness table no longer breaks words at 375 (scrolls inside its box). Checked at 375, 768, 900, 1280 with no sideways scroll.
+
 ## 2026-10-14 risk screen slice 8: routes and Risk screen page
 - Routes (src/routes/screen.ts): runs and run report, work list, decision and assignment, delivered lists, settings (propose, decide, withdraw), evidence (prepare, list). The run list never returns the comparison seed.
 - Page web/src/pages/RiskScreen.tsx (#/risk-screen): Work list tab (run picker, run report, decide each case, training note) and Settings and evidence tab (prepare evidence from a labelled JSON file, propose, approve with step-up, back-test and fairness on file). Checked at 375, 768, 900 and 1280 with no sideways scroll.
-- Not yet built: the case-page panel, a screen for assigning cases to reviewers (the route exists), and showing names instead of user ids.
+- (The case-page panel, assigning and names were added later the same day; see the entry above.)
 
 ## 2026-10-14 risk screen slices 6 and 7: back-test, fairness, promotion gates wired into settings (HG-10)
 - screenBacktest.ts and screenFairness.ts (pure): Wilson intervals, lift and its lower bound, dollar recall, latest-year hold-out, two-list comparison; group fairness with minimum group size 30, Bonferroni-corrected two-proportion tests and an insufficient_data state; seven promotion gates (sample, accuracy, availability, hold-out, fairness, health, separation).
