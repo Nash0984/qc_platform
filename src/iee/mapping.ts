@@ -14,7 +14,8 @@ import { createHmac } from 'node:crypto';
 import { caseSchema, emptyCase, has, lack, type CanonicalCase, type Fact, type Member } from './canonical.js';
 import type { Row } from './readers.js';
 
-const colRule = z.object({ col: z.string(), as: z.enum(['int', 'bool', 'cents']), unit: z.enum(['dollars', 'cents']).optional(), trueValues: z.array(z.string()).optional(), falseValues: z.array(z.string()).optional(), prov: z.enum(['S', 'J', 'R']) });
+const colRule = z.object({ col: z.string(), as: z.enum(['int', 'bool', 'cents']), unit: z.enum(['dollars', 'cents']).optional(), trueValues: z.array(z.string()).optional(), falseValues: z.array(z.string()).optional(), prov: z.enum(['S', 'J', 'R']) })
+  .refine((r) => r.as !== 'cents' || r.unit !== undefined, { message: 'a money column must declare its unit (dollars or cents)' });
 const layout = z.discriminatedUnion('format', [
   z.object({ format: z.literal('delimited'), delimiter: z.string().length(1), columns: z.array(z.string().min(1)).min(1).max(200), trailerCount: z.number().int().nonnegative().optional() }),
   z.object({ format: z.literal('fixed'), width: z.number().int().positive().max(5000), fields: z.array(z.tuple([z.string().min(1), z.number().int().nonnegative(), z.number().int().positive()])).min(1).max(200) }),

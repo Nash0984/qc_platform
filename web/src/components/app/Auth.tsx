@@ -22,8 +22,7 @@ const Frame = ({ children }: { children: ReactNode }) => (
       <img src="/login-plate.png" alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40" />
       <div className="relative flex items-center gap-2 text-sm tracking-widest uppercase"><ShieldCheck className="h-5 w-5" />{S.pub?.brand?.product}</div>
       <div className="relative">
-        <p className="serif max-w-md text-4xl leading-tight">Prevent. Detect. Review. Correct. Learn.</p>
-        <p className="mt-4 max-w-md text-sm opacity-85">One loop for payment accuracy: every review, decision and clearance is recorded and tied to its source.</p>
+        <p className="serif max-w-md text-4xl leading-tight">Every review, decision and clearance is recorded and tied to its source.</p>
       </div>
       <p className="relative text-xs opacity-80">{S.pub?.brand?.agency ? `${S.pub.brand.agency}. ` : ""}Authorized use only. Activity is recorded.</p>
     </aside>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Landing page: the user's open, due-soon, late and awaiting-review counts, the next cases due, and a guide to the review loop.
+ * @file Landing page: the user's open, due-soon, late and awaiting-review counts, the next cases due.
  * @module pages/Home
  * @remarks
  * Data handled: The user's first name and household head names in the due-next list.
@@ -12,13 +12,6 @@ import { S, has, fmtD, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty } from "@/components/app/bits";
 import { canCases } from "@/components/app/Shell";
-
-const loop = [
-    ["Detect", "Field work and computation find where certified and QC findings differ.", "/cases"],
-  ["Review", "Every case gets a second-party review, error or not.", "/review"],
-  ["Correct", "Corrective actions come only from finalized results.", "/corrective-actions"],
-  ["Learn", "Results by office and element, after transmission to FNS.", "/results"],
-] as const;
 
 export default function Home({ go }: { go: (t: string) => void }) {
   const { data, error, loading } = useApi<Case[]>(canCases() ? "/api/cases" : null);
@@ -31,7 +24,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
   const waiting = open.filter((c) => c.stage === marks().clearance).length;
   return (
     <>
-      <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`} sub="Prevention, detection, review, correction and learning in one loop. Start with what is due." />
+      <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`} sub="Start with what is due." />
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
@@ -55,16 +48,6 @@ export default function Home({ go }: { go: (t: string) => void }) {
             )}
           </Panel>
         )}
-        <Panel title="The loop" hint="How the screens fit together.">
-          <ol className="space-y-3">
-            {loop.map(([n, t, to], i) => (
-              <li key={n}><button onClick={() => go(to)} className="flex w-full gap-3 text-left">
-                <span className="serif flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm">{i + 1}</span>
-                <span><b>{n}</b><span className="block text-xs text-muted-foreground">{t}</span></span>
-              </button></li>
-            ))}
-          </ol>
-        </Panel>
       </div>
     </>
   );
