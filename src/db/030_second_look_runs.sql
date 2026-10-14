@@ -6,7 +6,7 @@
 -- @see docs/SECOND_LOOK_DESIGN.md (Human control); 7 CFR 275.11 to 275.12
 -- @remarks
 -- Data handled: case ids, rule numbers, counts, the random seed used to draw the comparison group, and a supervisor's free-text reason when a flagged case was not reviewed; no names, addresses or figures.
--- Access: enforced by the service; triggers block edits, deletes and TRUNCATE. Nothing here refers to the QC sample tables: the comparison group is drawn from the screen's own results and never decides which cases are sampled.
+-- Access: enforced by the service; triggers block edits, deletes and TRUNCATE. Nothing here refers to the QC sample tables: the comparison group is drawn from the list's own results and never decides which cases are sampled.
 CREATE TABLE IF NOT EXISTS second_look_runs (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -62,7 +62,7 @@ CREATE INDEX IF NOT EXISTS second_look_dispositions_item ON second_look_disposit
 
 CREATE OR REPLACE FUNCTION second_look_runs_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION '% is append-only: run the screen again or record a new decision instead', TG_TABLE_NAME;
+  RAISE EXCEPTION '% is append-only: run the list again or record a new decision instead', TG_TABLE_NAME;
 END $$;
 DROP TRIGGER IF EXISTS second_look_runs_no_change ON second_look_runs;
 CREATE TRIGGER second_look_runs_no_change BEFORE UPDATE OR DELETE ON second_look_runs FOR EACH ROW EXECUTE FUNCTION second_look_runs_immutable();

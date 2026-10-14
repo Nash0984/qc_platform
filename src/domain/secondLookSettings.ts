@@ -54,7 +54,7 @@ export class SecondLookSettingsService {
 
   async propose(p: Principal, input: { enabled: boolean; listFile: string; roles?: string; reason: string; evidenceId?: string }): Promise<{ id: string }> {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure')) return this.deny(p, 'second_look.settings.propose', undefined, 'no permission to propose second-look settings');
-    if (typeof input.enabled !== 'boolean') throw new DomainError('bad_settings', 'Say whether the screen is on or off', 400);
+    if (typeof input.enabled !== 'boolean') throw new DomainError('bad_settings', 'Say whether the second-look list is on or off', 400);
     const roles = (input.roles ?? 'core') as RuleRoles;
     if (roles !== 'core' && roles !== 'core,buffer') throw new DomainError('bad_settings', 'Rule roles must be core, or core and buffer', 400);
     const listFile = String(input.listFile ?? '');
@@ -64,7 +64,7 @@ export class SecondLookSettingsService {
     const cur = await this.current(); const base = cur?.version ?? 0;
     let evidenceId: string | null = null;
     if (input.enabled) {
-      if (!input.evidenceId) throw new DomainError('evidence_required', 'Turning the screen on needs evidence: run the back-test on labelled cases first and name it', 400);
+      if (!input.evidenceId) throw new DomainError('evidence_required', 'Turning the second-look list on needs evidence: run the back-test on labelled cases first and name it', 400);
       const ev = await this.evidence.assertFits(String(input.evidenceId), listFile, roles);
       const failed = this.evidence.check(ev, 'pending-approver', cur?.enabled === true).gates.filter((g) => !g.pass);
       if (failed.length) throw new DomainError('evidence_failing', `The evidence does not pass: ${failed.map((g) => `${g.id} (${g.detail})`).join('; ')}`, 409);
@@ -100,7 +100,7 @@ export class SecondLookSettingsService {
     const why = text(reason, 10, 'Say why the screen is being switched off now (at least 10 characters)');
     const done = await this.db.transaction(async (tx) => {
       const cur = (await tx.query<any>("SELECT * FROM second_look_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId])).rows[0];
-      if (!cur || !cur.enabled) throw new DomainError('already_off', 'The screen is already off', 409);
+      if (!cur || !cur.enabled) throw new DomainError('already_off', 'The second-look list is already off', 409);
       const id = randomUUID();
       const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
       await tx.query("INSERT INTO second_look_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)", [id, this.cfg.tenantId, cur.version, cur.list_file, cur.roles, why, p.id]);
@@ -125,9 +125,9 @@ export class SecondLookSettingsService {
       await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.reject', resourceType: 'second_look_settings', resourceId: id, outcome: 'success' });
       return { status: 'rejected' };
     }
-    if (((await this.current())?.version ?? 0) !== r.base_version) throw new DomainError('stale', 'The screen settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
+    if (((await this.current())?.version ?? 0) !== r.base_version) throw new DomainError('stale', 'The second-look list settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
     if (r.enabled) {
-      if (!r.evidence_id) throw new DomainError('evidence_required', 'This change turns the screen on but names no evidence', 409);
+      if (!r.evidence_id) throw new DomainError('evidence_required', 'This change turns the second-look list on but names no evidence', 409);
       const ev = await this.evidence.assertFits(r.evidence_id, r.list_file, r.roles);
       const failed = this.evidence.check(ev, p.id, (await this.current())?.enabled === true).gates.filter((g) => !g.pass);
       if (failed.length) {
@@ -139,7 +139,7 @@ export class SecondLookSettingsService {
     this.checkList(r.list_file); // checked again at approval: the file may have changed since it was proposed
     const done = await this.db.transaction(async (tx) => {
       const live = (await tx.query<any>("SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId])).rows[0].v as number;
-      if (live !== r.base_version) throw new DomainError('stale', 'The screen settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
+      if (live !== r.base_version) throw new DomainError('stale', 'The second-look list settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
       const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
       await tx.query("UPDATE second_look_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
       const u = await tx.query("UPDATE second_look_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, note]);

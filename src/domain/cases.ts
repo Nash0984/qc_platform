@@ -474,7 +474,7 @@ export class CaseService {
     const fyOf = (sm: string) => { const [y, m] = sm.split('-').map(Number); return m >= 10 ? y + 1 : y; };
     const all = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND stage=$2 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId, this.marks.cleared]);
     const rows = all.filter((r) => !taken.has(r.id) && fyOf(r.sample_month) === fy);
-    if (!rows.length) throw new DomainError('nothing_to_send', `No cleared cases for fiscal year ${fy} that are not already in a transmittal`, 409);
+    if (!rows.length) throw new DomainError('nothing_to_send', `No cleared cases for fiscal year ${fy} that are not already sent to the Federal office`, 409);
     const cases = await this.exportRows(rows);
     const errs = validateExport(cases, fy, this.cfg.brand.stateFips);
     if (errs.length) throw new DomainError('export_invalid', 'Export validation failed', 422, errs);
@@ -494,7 +494,7 @@ export class CaseService {
     const ids: string[] = JSON.parse(t.case_ids);
     const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
     const still = await q<any>(this.db, "SELECT id FROM cases WHERE tenant_id=$1 AND stage=$3 AND id = ANY($2::text[])", [this.cfg.tenantId, ids, this.marks.cleared]);
-    if (still.length !== ids.length) throw new DomainError('case_set_changed', 'The cases in this transmittal have changed since it was drafted; draft it again', 409);
+    if (still.length !== ids.length) throw new DomainError('case_set_changed', 'The cases in this upload have changed since you drafted it. Draft it again.', 409);
     if (clearedBy.some((x) => x.cleared_by === p.id)) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { rule: 'SOD-3' } }); throw new DomainError('forbidden', 'The approver cleared cases in this batch', 403); }
     const upd = await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1 AND status='drafted' RETURNING id", [id, p.id]);
     if (!(upd as any).rows?.length) throw new DomainError('wrong_state', 'This upload has already been approved or is not ready. Refresh the page to see its status.', 409);

@@ -119,14 +119,14 @@ export class DisputeService {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'dispute.packet', resourceType: 'dispute', resourceId: id, outcome: 'success', detail: { ready: Object.values(clean).filter(Boolean).length } });
   }
 
-  /** Record that the State asked the arbitrator to review. Nothing is sent from here: requests go to the arbitrator by e-mail (s.1433.1). */
+  /** Record that the State asked the arbitrator to review. Nothing is sent from here: requests go to the arbitrator by email (s.1433.1). */
   async requestArbitration(p: Principal, id: string, b: { requestDate: string; basis: 'postmark' | 'email received'; regionCopiedOn: string; reason: string }) {
     const r = await this.row(id);
     const dec = this.policy.canDecide(p, 'HG-6');
     if (!dec.allow) return this.deny(p, 'dispute.request', id, dec.reason, !!dec.needsStepUp);
     if (!this.policy.has(p, 'arbitration:request')) return this.deny(p, 'dispute.request', id, 'role cannot request arbitration');
     if (r.status !== 'Informal resolution') throw new DomainError('wrong_state', 'Arbitration can only be requested once, from informal resolution', 409);
-    if (!['postmark', 'email received'].includes(b.basis)) throw new DomainError('bad_basis', 'Say whether the date is the postmark or the day the e-mail reached the arbitrator', 400);
+    if (!['postmark', 'email received'].includes(b.basis)) throw new DomainError('bad_basis', 'Say whether the date is the postmark or the day the email reached the arbitrator', 400);
     const reqDate = date(b.requestDate, 'Request date'); const copied = date(b.regionCopiedOn, 'Date the regional office was sent a copy');
     const reason = text(b.reason, 5, 'A reason is required');
     const k = this.clock(await this.sampleMonthOf(r.case_id), ymd(r.letter_received), r.days_late);

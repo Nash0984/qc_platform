@@ -130,7 +130,7 @@ function Team() {
   const chk = useCheck([["lesson", !!f.moduleId, "Choose a lesson"], ["who", who.length > 0, "Choose at least one person"], ["why", f.reason.trim().length >= 3, "Say why you are assigning this"]]);
   if (prog.loading || mods.loading) return <Loading />; if (prog.error) return <ErrorBox e={prog.error} />;
   const ok = f.moduleId && who.length && f.reason.trim().length >= 3;
-  const send = async () => { if (!ok) return; try { await api("POST", `/api/training/modules/${f.moduleId}/push`, { userIds: who, reason: f.reason.trim(), ...(f.due ? { due: f.due } : {}) }); toast.success("Assigned"); setWho([]); prog.reload(); } catch (e) { err(e); } };
+  const send = async () => { if (!ok) return; try { await api("POST", `/api/training/modules/${f.moduleId}/push`, { userIds: who, reason: f.reason.trim(), ...(f.due ? { due: f.due } : {}) }); toast.success("Lesson assigned"); setWho([]); prog.reload(); } catch (e) { err(e); } };
   return (
     <>
       <Panel title="Assign a lesson" hint="Choose the lesson and the people, then say why." className="mb-4">

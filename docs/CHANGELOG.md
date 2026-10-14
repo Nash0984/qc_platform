@@ -84,7 +84,7 @@
 
 ## 2026-10-09 deadline calculator and disputes and arbitration
 - Added `src/domain/deadlines.ts` (deadline calculator): 115-day disposition date, days late, federal holidays, next work day, and the 20-day arbitration window from Handbook 310 ch.14 (s.1410, 1420, 1423, 1433). 11 tests.
-- Added `src/domain/disputes.ts` and the `disputes` table: open from the regional findings letter, revised letters restart the 20 days, document packet checklist (s.1421), arbitration request (director, step-up, reason, postmark or e-mail basis, regional office copied), recorded decision (final), close. Gate HG-6. 9 tests.
+- Added `src/domain/disputes.ts` and the `disputes` table: open from the regional findings letter, revised letters restart the 20 days, document packet checklist (s.1421), arbitration request (director, step-up, reason, postmark or email basis, regional office copied), recorded decision (final), close. Gate HG-6. 9 tests.
 - Added web page "Disputes and arbitration" and nav item (needs dispute:respond or dispute:decide).
 - Renamed `src/policy/engine.ts` to `src/policy/permissions.ts`.
 - Added `stateHolidays` to the workflow config.

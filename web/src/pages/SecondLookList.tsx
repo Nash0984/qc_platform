@@ -70,7 +70,7 @@ function EvidenceCard({ e }: { e: Evidence }) {
       <div className="text-xs text-muted-foreground">{e.nCases} labelled cases · prepared {fmtD(e.preparedAt)} by {e.preparedByName ?? e.preparedBy}</div>
       <details className="mt-1"><summary className="min-h-11 cursor-pointer py-2 font-semibold">Back-test and fairness</summary>
         <Backtest b={e.backtest} label="All cases" />
-        {e.holdout ? <Backtest b={e.holdout} label="Latest year, held out" /> : <p className="mt-2 text-warn">No held-out year: the data covers one year or less.</p>}
+        {e.holdout ? <Backtest b={e.holdout} label="Latest year, held out" /> : <p className="mt-2 text-warn">No year was held back for testing: the data covers one year or less.</p>}
         {e.fairness && (
           <div className="mt-3">
             <div className="font-semibold">Groups by {e.fairness.groupName}</div>
@@ -104,7 +104,7 @@ function WorkTab() {
   };
   const assign = async (it: Item) => {
     const to = pick[it.predictionId]; if (!to) { toast.error("Choose a reviewer first"); return; }
-    try { await api("POST", `/api/second-look/runs/${id}/work/${it.predictionId}/assign`, { assigneeId: to }); toast.success("Assigned"); work.reload(); } catch (e) { err(e); }
+    try { await api("POST", `/api/second-look/runs/${id}/work/${it.predictionId}/assign`, { assigneeId: to }); toast.success("Case assigned"); work.reload(); } catch (e) { err(e); }
   };
   const nameOf = (uid: string | null) => (uid ? reviewers.data?.find((r) => r.id === uid)?.name ?? "a reviewer" : null);
   const run = runs.data?.find((r) => r.id === id);
@@ -114,7 +114,7 @@ function WorkTab() {
       <Training />
       {has("second_look:run") && (
         <Panel title="Start a run" hint="Scores every sampled case in the month under the approved settings. It does nothing while the list is off." className="mb-4">
-          <Form onSubmit={start}><TextField label="Sample month" hint="YYYY-MM, for example 2026-09." className="max-w-xs" value={month} onChange={(e) => setMonth(e.target.value)} /><Actions><Button type="submit" disabled={!/^\d{4}-(0[1-9]|1[0-2])$/.test(month.trim())}>Run the screen</Button></Actions></Form>
+          <Form onSubmit={start}><TextField label="Sample month" hint="Year and month as YYYY-MM, for example 2026-09." className="max-w-xs" value={month} onChange={(e) => setMonth(e.target.value)} /><Actions><Button type="submit" disabled={!/^\d{4}-(0[1-9]|1[0-2])$/.test(month.trim())}>Run the screen</Button></Actions></Form>
         </Panel>)}
       {!runs.data?.length ? <Panel><Empty>No run yet. When the list is switched on and a run is made, the cases to look at again appear here.</Empty></Panel> : (
         <>
@@ -186,7 +186,7 @@ function SettingsTab() {
     <>
       <Banner tone={cur?.enabled ? "ok" : "warn"}>{cur?.enabled ? <>The second-look list is <b>on</b> (version {cur.version}) using <span className="[overflow-wrap:anywhere]">{cur.listFile}</span>.</> : <>The second-look list is <b>off</b>. {cur ? `Version ${cur.version} switched it off.` : "Nothing has been approved yet."}</>}</Banner>
       {cur?.enabled && isDirector && (
-        <Panel title="Switch off now" hint="For a fault or a harm you cannot wait to fix. One director, a reason and a fresh second factor; no evidence or second approver. Turning the list back on takes the full path." className="mb-4">
+        <Panel title="Switch off now" hint="For a fault or a harm you cannot wait to fix. One director, a reason and a recent second sign-in step; no evidence or second approver. Turning the list back on takes the full path." className="mb-4">
           <Form onSubmit={emergencyOff}>
             <AreaField label="Why is the list being switched off now?" hint="At least 10 characters. This goes in the audit trail." rows={2} className="max-w-xl" value={offReason} onChange={(e) => setOffReason(e.target.value)} />
             <Actions><Button type="submit" variant="destructive" disabled={offReason.trim().length < 10}>Switch the list off now</Button></Actions>
@@ -200,7 +200,7 @@ function SettingsTab() {
               <PickField label="Rules used" value={roles} onChange={setRoles} className="max-w-sm" options={[{ value: "core", label: "Core rules" }, { value: "core,buffer", label: "Core and buffer rules" }]} />
               <TextField label="Group to compare" hint="The field in each case's groups, for example household." className="max-w-sm" value={groupName} onChange={(e) => setGroupName(e.target.value)} />
               <TextField label="Labelled cases (JSON file)" hint="One entry per case: key, month, features, error, errorDollars and groups." type="file" accept="application/json,.json" className="max-w-md" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <label className="mb-3 flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-5" checked={attest} onChange={(e) => setAttest(e.target.checked)} /><span>Every case is from the random QC sample. None was sent for extra review because the screen flagged it.</span></label>
+              <label className="mb-3 flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-5" checked={attest} onChange={(e) => setAttest(e.target.checked)} /><span>Every case is from the random QC sample. None was sent for extra review because the second-look list flagged it.</span></label>
               <Actions><Button type="submit" disabled={!listFile || !file || !attest || busy}>{busy ? "Scoring…" : "Score and keep the results"}</Button></Actions>
             </Form>
             {gates && <ul className="mt-3 space-y-1 text-sm" aria-label="Checks">{gates.map((g) => <li key={g.id}><Chip tone={g.pass ? "ok" : "bad"}>{g.pass ? "Pass" : "Fails"}</Chip> <b className="capitalize">{g.id}</b>: {g.detail}</li>)}</ul>}

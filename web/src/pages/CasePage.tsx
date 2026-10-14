@@ -91,7 +91,7 @@ function Waterfall({ V }: { V: any }) {
 function RecordPreview({ id }: { id: string }) {
   const { data, error, loading } = useApi<any>(`/api/cases/${id}/record`);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
-  return <Panel title="Case record preview" hint="Preview only. Nothing is transmitted from this view.">
+  return <Panel title="Case record preview" hint="Preview only. Nothing is sent from this page.">
     <pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{JSON.stringify(data.record, null, 2)}</pre>
     <p className="mt-2 text-xs text-muted-foreground">The FNS-380-1 record layout is not verified. Household characteristics, members and income sections are not filled in. Item 8, item 10 and items 12 to 19 follow the Handbook code tables.</p>
   </Panel>;
@@ -112,7 +112,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
   const editable = has("case:work:assigned") && s.reviewerId === S.me.user.id && s.stage < marks().clearance;
   const canClear = has("case:clear") && s.stage === marks().clearance;
   const patch = async (p: object) => { try { await api("PATCH", `/api/cases/${id}`, { version: s.version, patch: p }); await reload(); } catch (e: any) { toast.error(e.message); if (e.status === 409) reload(); } };
-  const advance = async () => { try { await api("POST", `/api/cases/${id}/advance`, { version: s.version }); await reload(); toast.success("Moved to the next stage"); } catch (e: any) { toast.error(e.code === "gate_open" ? "Resolve the open items first" : e.message); reload(); } };
+  const advance = async () => { try { await api("POST", `/api/cases/${id}/advance`, { version: s.version }); await reload(); toast.success("Moved to the next stage"); } catch (e: any) { toast.error(e.code === "gate_open" ? "Finish the open items first, then move the case on." : e.message); reload(); } };
   const decide = async (decision: "cleared" | "returned") => {
     if (busy) return; setBusy(true);
     const amendments = am.field ? [{ field: am.field, from: C.data[am.field], to: am.text, reason: am.reason }] : [];
@@ -133,11 +133,11 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       <ol tabIndex={0} className="mb-4 flex overflow-x-auto rounded-md border text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label="Review stages">
         {stages.map((n, i) => <li key={n} aria-current={i === s.stage ? "step" : undefined} className={cn("flex-1 whitespace-nowrap border-r px-3 py-2 last:border-r-0", i < s.stage && "bg-ok-soft text-ok", i === s.stage && "bg-primary font-semibold text-primary-foreground")}>{i + 1}. {n}</li>)}
       </ol>
-      {!editable && s.stage < marks().clearance && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "Read-only view."}</Banner>}
+      {!editable && s.stage < marks().clearance && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "You can view this case but not change it."}</Banner>}
       {s.stage >= marks().clearance && has("case:work:assigned") && <Banner>Submitted for second-party review. The case is locked until it is cleared or returned.</Banner>}
       {C.data.returnComment && s.stage < marks().clearance && <Banner tone="warn"><b>Returned by supervisor:</b> {C.data.returnComment}</Banner>}
 
-      <Panel className="mb-4" title={s.stage < marks().clearance ? "Before this step can be completed" : s.stage === marks().clearance ? "Second-party review" : "Status"} actions={editable && lbl ? <Button onClick={advance} disabled={!C.gate.ok}>{lbl}</Button> : undefined}>
+      <Panel className="mb-4" title={s.stage < marks().clearance ? "To finish this step" : s.stage === marks().clearance ? "Second-party review" : "Status"} actions={editable && lbl ? <Button onClick={advance} disabled={!C.gate.ok}>{lbl}</Button> : undefined}>
         <ul className="space-y-1 text-sm">{C.gate.items.map((i: any) => <li key={i.text} className={i.ok ? "text-ok" : "text-muted-foreground"}>{i.ok ? "Done:" : "To do:"} {i.text}</li>)}</ul>
       </Panel>
 
@@ -145,7 +145,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         <Panel className="mb-4" title="Second-party review and clearance" hint="FNS-380 Section A: supervisor, date cleared">
           {C.clearances.map((c: any, i: number) => <div key={i} className="text-xs text-muted-foreground">{fmtD(c.at)} · <b>{c.decision}</b>{c.comment ? `: ${c.comment}` : ""}{c.amendments.length ? ` · ${c.amendments.length} amendment(s): ${c.amendments.map((a: any) => `${a.field} (${a.reason})`).join("; ")}` : ""}</div>)}
           {canClear && <div className="mt-3 space-y-3">
-            <Banner tone="warn">Review every case, error or not. Your decision needs a recent second factor. You cannot clear a case you reviewed.</Banner>
+            <Banner tone="warn">Review every case, whether or not it has an error. You must have signed in with a second step recently to decide. You cannot clear a case you reviewed yourself.</Banner>
             <AreaField label="Comment (required if returning)" value={comment} onChange={(e) => setComment(e.target.value)} />
             <details><summary className="cursor-pointer text-sm">Record an amendment (changes you make must be written into the review record)</summary>
               <div className="mt-2 space-y-2">
@@ -162,7 +162,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
 
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {C.toleranceCents == null ? "not yet published by FNA" : money(C.toleranceCents)} · see Rules and sources for its status</div></> : "—"}</Panel>
+            <Panel title="Result so far">{V ? <><div className="serif text-3xl">{V.over ? `${FIND[V.item8]} ${money(V.amt)}` : "No error above the threshold"}</div><div className="mt-1 text-xs text-muted-foreground">Certified {money(V.a.allot)} vs QC {money(V.b.allot)} · threshold {C.toleranceCents == null ? "not yet published by FNA" : money(C.toleranceCents)} · see Rules and sources for its status</div></> : "—"}</Panel>
             <Panel title="Case face"><dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm"><dt className="text-muted-foreground">Case type</dt><dd>{s.type}</dd><dt className="text-muted-foreground">Program</dt><dd>{C.data.face.program}</dd><dt className="text-muted-foreground">Household</dt><dd>{C.data.face.hh} {C.data.face.hh === 1 ? "person" : "people"} · {C.data.face.participation}</dd><dt className="text-muted-foreground">Address</dt><dd>{C.data.face.address ?? "Not on file"}</dd></dl></Panel>
           </div>
           <PeoplePanel id={id} />
@@ -183,14 +183,14 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
             {C.contacts?.length ? <Table><TableHeader><TableRow><TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>By</TableHead><TableHead>Outcome</TableHead></TableRow></TableHeader><TableBody>{C.contacts.map((c: any) => <TableRow key={c.id}><TableCell className="mono text-xs">{String(c.at).slice(0, 16).replace("T", " ")}</TableCell><TableCell>{c.kind}</TableCell><TableCell>{c.by}</TableCell><TableCell>{c.outcome}</TableCell></TableRow>)}</TableBody></Table> : <p className="text-sm text-muted-foreground">No contacts logged yet.</p>}
             <p className="mt-2 text-xs text-muted-foreground">Letters are drafted here but not sent. No mail, email or text delivery exists.</p>
           </Panel>
-          <Dialog open={letter !== null} onOpenChange={(o) => !o && setLetter(null)}><DialogContent><DialogHeader><DialogTitle>Draft letter</DialogTitle><DialogDescription>Placeholder wording. Client notice language, response deadlines and rights text must come from the state's approved QC letters. Not sent.</DialogDescription></DialogHeader><pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs">{letter}</pre><Button onClick={async () => { try { await api("POST", `/api/cases/${id}/contacts`, { kind: "Letter drafted", outcome: "Draft letter prepared; not sent" }); setLetter(null); await reload(); } catch (e: any) { toast.error(e.message); } }}>Record in contact log</Button></DialogContent></Dialog>
+          <Dialog open={letter !== null} onOpenChange={(o) => !o && setLetter(null)}><DialogContent><DialogHeader><DialogTitle>Draft letter</DialogTitle><DialogDescription>This is sample wording. Notice language, response deadlines and rights text must come from your State's approved QC letters. Nothing has been sent.</DialogDescription></DialogHeader><pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs">{letter}</pre><Button onClick={async () => { try { await api("POST", `/api/cases/${id}/contacts`, { kind: "Letter drafted", outcome: "Draft letter prepared; not sent" }); setLetter(null); await reload(); } catch (e: any) { toast.error(e.message); } }}>Record in contact log</Button></DialogContent></Dialog>
           <Panel title="Verification documents by element number" hint="QC PM 09-02 file order" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead>Document</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
             {C.data.docs.map((d: any, i: number) => <TableRow key={i}><TableCell className="mono">{d.elem}</TableCell><TableCell>{d.label}</TableCell><TableCell>{!editable ? d.st :
               <Select value={d.st} onValueChange={(v) => patch({ docs: C.data.docs.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={d.label}><SelectValue /></SelectTrigger><SelectContent>{["Filed", "Requested", "Missing"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell></TableRow>)}</TableBody></Table></Panel>
         </TabsContent>
 
         <TabsContent value="comp" className="space-y-4">
-          {!V ? <Panel>Negative-case determination (FNS-245) is not built yet.</Panel> : <>
+          {!V ? <Panel>This page cannot yet show negative-case determinations (FNS-245).</Panel> : <>
             <Panel title="QC findings for the sample month" className="overflow-x-auto">
               <Table><TableHeader><TableRow><TableHead>Item</TableHead><TableHead className="text-right">Certified (EW)</TableHead><TableHead className="text-right">QC finding</TableHead></TableRow></TableHeader><TableBody>
                 {INPUTS.map(([k, l, t]) => { const ev = C.data.ew[k], sv = C.data.sq[k]; return (
@@ -214,12 +214,12 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         </TabsContent>
 
         <TabsContent value="findings" className="space-y-3">
-          <Panel title="Error findings (FNS-380-1 items 12-19)" hint={V?.over ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.` : "The computation shows no error above the threshold."} actions={editable ? <Button size="sm" onClick={() => setAddF(true)}>+ Add finding</Button> : undefined}><span /></Panel>
+          <Panel title="Error findings (FNS-380-1 items 12-19)" hint={V?.over ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.` : "The computation shows no error above the threshold."} actions={editable ? <Button size="sm" onClick={() => setAddF(true)}>Add a finding</Button> : undefined}><span /></Panel>
           {C.data.findings.map((f: any, i: number) => (
             <Panel key={i} title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ""}`} actions={editable ? <Button size="sm" variant="outline" onClick={() => patch({ findings: C.data.findings.filter((_: any, j: number) => j !== i) })}>Remove</Button> : undefined}>
               <div className="text-sm text-muted-foreground">Nature {f.nature}: {R.NAT[f.nature]}<br />Cause {f.cause}: {R.CAUSE[f.cause]}<br />{R.FIND[f.finding]} · {money(f.amount)} · discovery {f.discovery} · verified {f.verified} · occurrence {f.occurrence}{f.note && <><br />{f.note}</>}</div>
             </Panel>))}
-          {!C.data.findings.length && <Panel><span className="text-sm text-muted-foreground">No findings recorded.</span></Panel>}
+          {!C.data.findings.length && <Panel><span className="text-sm text-muted-foreground">No findings yet. Add one if the review found an error.</span></Panel>}
           {addF && <FindingDialog C={C} onClose={() => setAddF(false)} onSave={(f) => { setAddF(false); patch({ findings: [...C.data.findings, f] }); }} />}
         </TabsContent>
 

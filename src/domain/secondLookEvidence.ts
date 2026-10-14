@@ -95,7 +95,7 @@ export class SecondLookEvidenceService {
 
   async prepare(p: Principal, input: { listFile: string; roles?: string; cases: unknown; groupName?: string; health?: { labelled: number; rollingPrecision: number | null }; requireHealth?: boolean; attestRandomSample: boolean }): Promise<{ id: string; gates: Gate[]; pass: boolean }> {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure')) return this.deny(p, 'second_look.evidence.prepare', 'no permission to prepare second-look evidence');
-    if (input.attestRandomSample !== true) throw new DomainError('attestation_required', 'Confirm that every labelled case is from the random QC sample, not a case the screen sent for extra review', 400);
+    if (input.attestRandomSample !== true) throw new DomainError('attestation_required', 'Confirm that every labelled case is from the random QC sample, not a case the second-look list sent for extra review', 400);
     const roles = (input.roles ?? 'core') as RuleRoles;
     if (roles !== 'core' && roles !== 'core,buffer') throw new DomainError('bad_settings', 'Rule roles must be core, or core and buffer', 400);
     let list; try { list = loadDeliveredList(this.dir, String(input.listFile ?? '')); } catch { throw new DomainError('bad_list', 'That rule list is not one of the delivered lists, or it does not match its recorded digest', 400); }

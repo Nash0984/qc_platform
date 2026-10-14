@@ -52,10 +52,10 @@ function Detail({ id, close, reload }: { id: string; close: () => void; reload: 
           <TextField label="Date received" type="date" value={f.letterReceived} onChange={set("letterReceived")} />
           <TextField label="What the revised finding says" value={f.finding} onChange={set("finding")} /></div>
           <Button className="mt-3" variant="outline" onClick={() => run(() => api("POST", `/api/disputes/${id}/revised-letter`, { letterReceived: f.letterReceived, finding: f.finding }), "New period started")}>Record revised letter</Button></Panel>
-        {decide && <Panel title="Request arbitration" hint="Requests go to the arbitrator by e-mail; this records it. Nothing is sent from here.">
+        {decide && <Panel title="Request arbitration" hint="Requests go to the arbitrator by email; this records it. Nothing is sent from here.">
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField label="Date of request" type="date" value={f.requestDate} onChange={set("requestDate")} />
-            <PickField label="That date is" value={f.basis} onChange={(v) => setF({ ...f, basis: v || "email received" })} options={[{ value: "email received", label: "The day the e-mail reached the arbitrator" }, { value: "postmark", label: "The postmark" }]} />
+            <PickField label="That date is" value={f.basis} onChange={(v) => setF({ ...f, basis: v || "email received" })} options={[{ value: "email received", label: "The day the email reached the arbitrator" }, { value: "postmark", label: "The postmark" }]} />
             <TextField label="Copy sent to regional office on" type="date" value={f.regionCopiedOn} onChange={set("regionCopiedOn")} /></div>
           <AreaField className="mt-3" label="Why the State disagrees" value={f.reason} onChange={set("reason")} />
           <Button className="mt-3" onClick={() => run(() => stepUp(() => api("POST", `/api/disputes/${id}/arbitration-request`, { requestDate: f.requestDate, basis: f.basis, regionCopiedOn: f.regionCopiedOn, reason: f.reason })), "Arbitration request recorded")}>Record arbitration request</Button></Panel>}

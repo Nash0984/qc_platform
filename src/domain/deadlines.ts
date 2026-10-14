@@ -17,7 +17,7 @@
  *   - Each day the disposition was late removes a day from the arbitration period (s.1423).
  *   - If the last day is a Saturday, Sunday, or Federal or State holiday, the period runs to the end of the next work day (s.1433).
  *   - Informal resolution does not stop the clock (s.1410). A revised regional findings letter starts a new 20 days (s.1410, s.1420).
- *   - A mailed request counts on its postmark; an e-mailed request counts on the day it reaches the arbitrator's inbox (s.1422).
+ *   - A mailed request counts on its postmark; an emailed request counts on the day it reaches the arbitrator's inbox (s.1422).
  *
  * INTERPRETATION (the Handbook does not say): the weekend/holiday extension is applied to the last day AFTER the late-disposition reduction.
  * NOTE: the Handbook's own example in s.1422 gives August 3 as the disposition deadline for an April sample month; 115 days after April 30 is August 23.

@@ -24,7 +24,7 @@ export const Chip = ({ tone = "neutral", children, className }: { tone?: Tone; c
 export const DueChip = ({ due, stage }: { due: string; stage: number }) => {
   if (stage >= marks().cleared) return <Chip tone="ok">Done</Chip>;
   const d = daysLeft(due);
-  return <Chip tone={d < 0 ? "bad" : d <= DUE_SOON_DAYS ? "warn" : "neutral"}>{d < 0 ? `${Math.abs(d)} days over` : `${d} days left`}</Chip>;
+  return <Chip tone={d < 0 ? "bad" : d <= DUE_SOON_DAYS ? "warn" : "neutral"}>{d < 0 ? `${Math.abs(d)} days late` : `${d} days left`}</Chip>;
 };
 
 export const PageHead = ({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) => (
