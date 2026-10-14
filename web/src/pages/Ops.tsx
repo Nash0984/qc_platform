@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file System health records: status against agreed targets, setting targets, recording checks (scans, restore tests, drills), release history, and a scan for real-looking identifiers.
+ * @file System health records: status against targets (agreed, or provisional until agreed), setting targets, recording checks (scans, backups, restore tests, drills), the incident register with the clock for telling the State, release history, and a scan for real-looking identifiers.
  * @module pages/Ops
  * @remarks
  * Data handled: No personal data in normal use; the real-data scan shows any possible real Social Security numbers or email addresses it found, as returned by the server.
- * Access: ops:read or ops:manage to open the page; recording checks and the scan need ops:manage; recording a release needs ops:release.
+ * Access: ops:read or ops:manage to open the page; recording checks, incidents and the scan need ops:manage; recording a release needs ops:release.
  */
 import { useState } from "react";
 import { toast } from "sonner";
@@ -31,19 +31,22 @@ const show = (v: unknown): string => {
   return Object.entries(o).map(([k, x]) => `${words(k)}: ${show(x)}`).join("; ");
 };
 const err = (e: unknown) => toast.error((e as Error).message);
-const TARGET: Record<string, string> = { availability_pct: "Uptime (percent)", backup_interval_hours: "Hours between backups", rpo_minutes: "Most data we can lose (minutes)", rto_minutes: "Longest time to get back up (minutes)", scan_fix_days: "Days to fix a scan finding", pen_test_interval_days: "Days between security tests", incident_notify_hours: "Hours to tell the state about an incident" };
-const EVID: Record<string, string> = { dependency_scan: "Check of software parts for known flaws", code_scan: "Scan of our own code", pen_test: "Security test by an outside team", restore_test: "Test of restoring from backup", incident_drill: "Practice incident", tls_scan: "Check that connections are encrypted", encryption_check: "Check that stored data is encrypted" };
+const TARGET: Record<string, string> = { availability_pct: "Uptime (percent)", backup_interval_hours: "Hours between backups", rpo_minutes: "Most data we can lose (minutes)", rto_minutes: "Longest time to get back up (minutes)", restore_test_interval_days: "Days between restore tests", scan_fix_days_critical: "Days to fix a critical scan finding", scan_fix_days_high: "Days to fix a high scan finding", scan_fix_days_moderate: "Days to fix a moderate scan finding", scan_fix_days_low: "Days to fix a low scan finding", pen_test_interval_days: "Days between security tests", incident_notify_hours: "Hours to tell the State about an incident", incident_drill_interval_days: "Days between practice incidents" };
+const EVID: Record<string, string> = { dependency_scan: "Check of software parts for known flaws", code_scan: "Scan of our own code", pen_test: "Security test by an outside team", restore_test: "Test of restoring from backup", incident_drill: "Practice incident", tls_scan: "Check that connections are encrypted", encryption_check: "Check that stored data is encrypted", backup_run: "Backup that was taken" };
+const STATUS: Record<string, string> = { environment: "System", scans: "Scans for known flaws", penTest: "Security test by an outside team", backup: "Latest backup", restore: "Latest restore test", incidentDrill: "Latest practice incident", transport: "Encrypted connections", storageEncryption: "Encrypted storage", incidents: "Incidents", lastRelease: "Latest release" };
+const SEV: Record<string, string> = { critical: "Critical", high: "High", moderate: "Moderate", low: "Low" };
 
 /** System health: status against agreed targets, evidence records, releases, identifier scan. */
 export default function Ops() {
   const manage = has("ops:manage"); const rel = has("ops:release");
   return (
     <>
-      <PageHead title="System health" sub="Records and checks against the targets your State has agreed. A target that is not set shows as “target not set”." />
+      <PageHead title="System health" sub="Records and checks against your targets. Until your State agrees a target, a provisional value is used and marked provisional." />
       <Tabs defaultValue="status">
-        <TabsList className="mb-4 flex h-auto flex-wrap justify-start"><TabsTrigger value="status">Status</TabsTrigger><TabsTrigger value="targets">Targets</TabsTrigger>{manage && <TabsTrigger value="evidence">Record a check</TabsTrigger>}<TabsTrigger value="releases">Releases</TabsTrigger>{manage && <TabsTrigger value="scan">Real-data scan</TabsTrigger>}</TabsList>
+        <TabsList className="mb-4 flex h-auto flex-wrap justify-start"><TabsTrigger value="status">Status</TabsTrigger><TabsTrigger value="targets">Targets</TabsTrigger><TabsTrigger value="incidents">Incidents</TabsTrigger>{manage && <TabsTrigger value="evidence">Record a check</TabsTrigger>}<TabsTrigger value="releases">Releases</TabsTrigger>{manage && <TabsTrigger value="scan">Real-data scan</TabsTrigger>}</TabsList>
         <TabsContent value="status"><Status /></TabsContent>
         <TabsContent value="targets"><Targets manage={manage} /></TabsContent>
+        <TabsContent value="incidents"><Incidents manage={manage} /></TabsContent>
         {manage && <TabsContent value="evidence"><Evidence /></TabsContent>}
         <TabsContent value="releases"><Releases can={rel} /></TabsContent>
         {manage && <TabsContent value="scan"><Scan /></TabsContent>}
@@ -57,14 +60,14 @@ const opts = (o: Record<string,string>) => Object.entries(o).map(([value, label]
 function Status() {
   const st = useApi<any>("/api/ops/status", []);
   if (st.loading && !st.data) return <Loading />; if (st.error) return <ErrorBox e={st.error} />;
-  const entries: [string, any][] = Object.entries(st.data ?? {});
+  const entries: [string, any][] = Object.entries(st.data ?? {}).filter(([k]) => k !== "targets");
   return (
-    <Panel title="Status">
+    <Panel title="Status" hint="This system records backups and restore tests. The backups themselves are taken by the hosting service.">
       {entries.length === 0 ? <Empty>No status to show. Set targets and record checks on the other tabs.</Empty> : (
         <Table>
           <TableCaption className="sr-only">System health status</TableCaption>
           <TableHeader><TableRow><TableHead>Item</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
-          <TableBody>{entries.map(([k, v]) => <TableRow key={k}><TableCell className="font-medium">{TARGET[k] ?? EVID[k] ?? k}</TableCell><TableCell className="whitespace-normal break-words">{show(v)}</TableCell></TableRow>)}</TableBody>
+          <TableBody>{entries.map(([k, v]) => <TableRow key={k}><TableCell className="font-medium">{STATUS[k] ?? TARGET[k] ?? EVID[k] ?? k}</TableCell><TableCell className="whitespace-normal break-words">{show(v)}</TableCell></TableRow>)}</TableBody>
         </Table>)}
     </Panel>
   );
@@ -79,11 +82,11 @@ function Targets({ manage }: { manage: boolean }) {
   const save = async () => { if (!ok) return; try { await api("POST", "/api/ops/targets", { name: f.name, value: Number(f.value), agreementRef: f.agreementRef.trim(), agreedOn: f.agreedOn }); toast.success("Target saved"); setF({ ...f, value: "", agreementRef: "" }); reload(); } catch (e) { err(e); } };
   return (
     <>
-      <Panel title="Agreed targets" hint="Each target must point to the agreement it came from. Saving a new value keeps the old one on record." className="mb-4">
+      <Panel title="Agreed targets" hint="A provisional value stands in until your State agrees one. Each agreed target must point to the agreement it came from. Saving a new value keeps the old one on record." className="mb-4">
         <Table>
           <TableCaption className="sr-only">Agreed operating targets</TableCaption>
           <TableHeader><TableRow><TableHead>Target</TableHead><TableHead>Value</TableHead><TableHead>Agreed in</TableHead></TableRow></TableHeader>
-          <TableBody>{Object.entries(TARGET).map(([k, l]) => { const t = data?.[k]; return <TableRow key={k}><TableCell className="font-medium">{l}</TableCell><TableCell>{t ? t.value : <Chip tone="warn">Not set</Chip>}</TableCell><TableCell>{t ? `${t.agreementRef}, ${t.agreedOn}` : "—"}</TableCell></TableRow>; })}</TableBody>
+          <TableBody>{Object.entries(TARGET).map(([k, l]) => { const t = data?.[k]; return <TableRow key={k}><TableCell className="font-medium">{l}</TableCell><TableCell>{t?.value}{t?.provisional && <> <Chip tone="warn">Provisional</Chip></>}</TableCell><TableCell>{t && !t.provisional ? `${t.agreementRef}, ${t.agreedOn}` : "Not agreed yet"}</TableCell></TableRow>; })}</TableBody>
         </Table>
       </Panel>
       {manage && (
@@ -101,14 +104,18 @@ function Targets({ manage }: { manage: boolean }) {
 }
 
 function Evidence() {
-  const [f, setF] = useState<any>({ kind: "dependency_scan", performedOn: "", performedBy: "", result: "pass", findingsOpen: "", restoreMinutes: "", notifyMinutes: "", reportRef: "", summary: "" });
+  const [f, setF] = useState<any>({ kind: "dependency_scan", performedOn: "", performedBy: "", result: "pass", findingsOpen: "", restoreMinutes: "", notifyMinutes: "", reportRef: "", summary: "", sev: { critical: { open: "", oldest: "" }, high: { open: "", oldest: "" }, moderate: { open: "", oldest: "" }, low: { open: "", oldest: "" } } });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
-  const ok = f.performedOn && f.performedBy.trim().length >= 2 && f.reportRef.trim().length >= 3 && f.summary.trim().length >= 10 && (f.kind !== "restore_test" || f.restoreMinutes !== "") && (f.kind !== "incident_drill" || f.notifyMinutes !== "");
-  const chk = useCheck([["on", !!f.performedOn, "Enter the date the check was done"], ["by", f.performedBy.trim().length >= 2, "Enter who did the check"], ["ref", f.reportRef.trim().length >= 3, "Say where the report is kept"], ["sum", f.summary.trim().length >= 10, "Write at least 10 characters"], ["rest", f.kind !== "restore_test" || f.restoreMinutes !== "", "Enter the minutes the restore took"], ["notify", f.kind !== "incident_drill" || f.notifyMinutes !== "", "Enter the minutes it took"]]);
+  const scan = (f.kind === "dependency_scan" || f.kind === "code_scan") && f.result !== "pass";
+  const sevRows = Object.entries(f.sev as Record<string, { open: string; oldest: string }>).filter(([, v]) => v.open !== "" || v.oldest !== "");
+  const sevOk = !scan || (sevRows.length > 0 && sevRows.every(([, v]) => Number(v.open) >= 1 && !!v.oldest));
+  const ok = sevOk && f.performedOn && f.performedBy.trim().length >= 2 && f.reportRef.trim().length >= 3 && f.summary.trim().length >= 10 && (f.kind !== "restore_test" || f.restoreMinutes !== "") && (f.kind !== "incident_drill" || f.notifyMinutes !== "");
+  const chk = useCheck([["on", !!f.performedOn, "Enter the date the check was done"], ["by", f.performedBy.trim().length >= 2, "Enter who did the check"], ["ref", f.reportRef.trim().length >= 3, "Say where the report is kept"], ["sum", f.summary.trim().length >= 10, "Write at least 10 characters"], ["rest", f.kind !== "restore_test" || f.restoreMinutes !== "", "Enter the minutes the restore took"], ["notify", f.kind !== "incident_drill" || f.notifyMinutes !== "", "Enter the minutes it took"], ["sev", sevOk, "Add at least one severity with how many are open and the date the oldest was found"]]);
   const save = async () => {
     if (!ok) return;
     const b: any = { kind: f.kind, performedOn: f.performedOn, performedBy: f.performedBy.trim(), result: f.result, reportRef: f.reportRef.trim(), summary: f.summary.trim() };
-    if (f.findingsOpen !== "") b.findingsOpen = Number(f.findingsOpen); if (f.restoreMinutes !== "") b.restoreMinutes = Number(f.restoreMinutes); if (f.notifyMinutes !== "") b.notifyMinutes = Number(f.notifyMinutes);
+    if (scan) b.findingsBySeverity = Object.fromEntries(sevRows.map(([k, v]) => [k, { open: Number(v.open), oldest: v.oldest }]));
+    if (f.findingsOpen !== "" && !scan) b.findingsOpen = Number(f.findingsOpen); if (f.restoreMinutes !== "") b.restoreMinutes = Number(f.restoreMinutes); if (f.notifyMinutes !== "") b.notifyMinutes = Number(f.notifyMinutes);
     try { await api("POST", "/api/ops/evidence", b); toast.success("Check recorded"); setF({ ...f, reportRef: "", summary: "" }); } catch (e) { err(e); }
   };
   return (
@@ -118,7 +125,17 @@ function Evidence() {
         <TextField className="max-w-xs" label="Date it was done" id={chk.id("on")} error={chk.err("on")} type="date" value={f.performedOn} onChange={set("performedOn")} />
         <TextField className="max-w-sm" label="Who did it" id={chk.id("by")} error={chk.err("by")} value={f.performedBy} onChange={set("performedBy")} />
         <PickField className="max-w-xs" label="Result" value={f.result} onChange={(v) => setF({ ...f, result: v || "pass" })} options={[{ value: "pass", label: "Passed" }, { value: "findings", label: "Found problems" }, { value: "fail", label: "Failed" }]} />
-        {f.result !== "pass" && <TextField className="max-w-[10rem]" label="Problems still open" type="number" min={0} value={f.findingsOpen} onChange={set("findingsOpen")} />}
+        {f.result !== "pass" && !scan && <TextField className="max-w-[10rem]" label="Problems still open" type="number" min={0} value={f.findingsOpen} onChange={set("findingsOpen")} />}
+        {scan && (
+          <fieldset id={chk.id("sev")} className="grid max-w-xl gap-3">
+            <legend className="font-bold">Problems still open, by severity</legend>
+            {chk.err("sev") && <p className="text-bad" role="alert">{chk.err("sev")}</p>}
+            {Object.keys(SEV).map((k) => (
+              <div key={k} className="grid grid-cols-2 gap-3">
+                <TextField label={`${SEV[k]}: how many are open`} type="number" min={0} value={f.sev[k].open} onChange={(e) => setF({ ...f, sev: { ...f.sev, [k]: { ...f.sev[k], open: e.target.value } } })} />
+                <TextField label={`${SEV[k]}: date the oldest was found`} type="date" value={f.sev[k].oldest} onChange={(e) => setF({ ...f, sev: { ...f.sev, [k]: { ...f.sev[k], oldest: e.target.value } } })} />
+              </div>))}
+          </fieldset>)}
         {f.kind === "restore_test" && <TextField className="max-w-[10rem]" label="Minutes the restore took" id={chk.id("rest")} error={chk.err("rest")} type="number" min={0} value={f.restoreMinutes} onChange={set("restoreMinutes")} />}
         {f.kind === "incident_drill" && <TextField className="max-w-[10rem]" label="Minutes it took to tell the State" id={chk.id("notify")} error={chk.err("notify")} type="number" min={0} value={f.notifyMinutes} onChange={set("notifyMinutes")} />}
         <TextField className="max-w-md" label="Where the report is kept" id={chk.id("ref")} error={chk.err("ref")} value={f.reportRef} onChange={set("reportRef")} />
@@ -174,5 +191,45 @@ function Scan() {
       <Button disabled={busy} onClick={run}>Run scan</Button>
       {scan && <div role="status" className="mt-4">{hits.length === 0 ? <Chip tone="ok">Nothing found</Chip> : <Chip tone="bad">{hits.length} possible real record(s)</Chip>}<pre className="mono mt-2 overflow-x-auto rounded border bg-secondary/40 p-3 text-sm">{JSON.stringify(scan, null, 2)}</pre></div>}
     </Panel>
+  );
+}
+
+function Incidents({ manage }: { manage: boolean }) {
+  const inc = useApi<any[]>("/api/ops/incidents", []);
+  const [f, setF] = useState({ detectedAt: "", severity: "moderate", involvesClientData: "no", summary: "" });
+  const chk = useCheck([["when", !!f.detectedAt, "Enter when the incident was found"], ["sum", f.summary.trim().length >= 10, "Write at least 10 characters"]]);
+  const save = async () => {
+    try { await api("POST", "/api/ops/incidents", { detectedAt: new Date(f.detectedAt).toISOString(), severity: f.severity, involvesClientData: f.involvesClientData === "yes", summary: f.summary.trim() }); toast.success("Incident recorded"); setF({ ...f, summary: "" }); inc.reload(); } catch (e) { err(e); }
+  };
+  const update = async (id: string, kind: "state_notified" | "closed") => {
+    try { await api("POST", `/api/ops/incidents/${id}/updates`, { kind, at: new Date().toISOString(), note: kind === "closed" ? "Incident closed." : "The State was told." }); toast.success("Recorded"); inc.reload(); } catch (e) { err(e); }
+  };
+  if (inc.loading && !inc.data) return <Loading />; if (inc.error) return <ErrorBox e={inc.error} />;
+  const tone = (n: string) => (n === "Notice overdue" || n === "State told late" ? "bad" : n === "State told in time" ? "ok" : "warn");
+  return (
+    <>
+      <Panel title="Incidents" hint="The time to tell the State starts when the incident is found. Do not put client names or numbers in a summary." className="mb-4">
+        {!(inc.data ?? []).length ? <Empty>No incidents have been recorded.</Empty> : (
+          <ul className="divide-y">{(inc.data ?? []).map((i: any) => (
+            <li key={i.id} className="py-3">
+              <Chip tone={tone(i.notice)}>{i.notice}</Chip> <Chip>{SEV[i.severity]}</Chip> {i.closed && <Chip tone="ok">Closed</Chip>} <span className="text-muted-foreground">Found {fmtD(i.detectedAt)}. Tell the State by {fmtD(i.noticeDueAt)}.</span>
+              <div>{i.summary}</div>
+              {manage && !i.closed && <div className="mt-2 flex flex-wrap gap-2">
+                {!i.stateNotifiedAt && <Button variant="outline" size="sm" onClick={() => update(i.id, "state_notified")}>The State was told now<span className="sr-only"> for this incident</span></Button>}
+                <Button variant="outline" size="sm" onClick={() => update(i.id, "closed")}>Close incident<span className="sr-only"> {i.summary.slice(0, 40)}</span></Button>
+              </div>}
+            </li>))}</ul>)}
+      </Panel>
+      {manage && (
+        <Panel title="Record an incident">
+          <Form check={chk} onSubmit={chk.submit(save)}>
+            <TextField className="max-w-xs" label="When it was found" id={chk.id("when")} error={chk.err("when")} type="datetime-local" value={f.detectedAt} onChange={(e) => setF({ ...f, detectedAt: e.target.value })} />
+            <PickField className="max-w-xs" label="How serious" value={f.severity} onChange={(v) => setF({ ...f, severity: v || "moderate" })} options={opts(SEV)} />
+            <PickField className="max-w-xs" label="Is client data involved?" value={f.involvesClientData} onChange={(v) => setF({ ...f, involvesClientData: v || "no" })} options={[{ value: "no", label: "No" }, { value: "yes", label: "Yes" }]} />
+            <AreaField label="What happened" id={chk.id("sum")} error={chk.err("sum")} hint="Write at least 10 characters." rows={3} value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} />
+            <Actions><Button type="submit">Record incident</Button></Actions>
+          </Form>
+        </Panel>)}
+    </>
   );
 }
