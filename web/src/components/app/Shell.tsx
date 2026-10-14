@@ -59,6 +59,7 @@ export function navGroups(counts: Record<string, number>): { group: string; item
       { to: "/staff", label: "Staff", icon: i(<Users size={16} />), show: hasAny("case:assign", "user:admin", "audit:read") },
       { to: "/audit", label: "Audit log", icon: i(<ScrollText size={16} />), show: has("audit:read") },
       { to: "/eligibility-system", label: "Eligibility system", icon: i(<Database size={16} />), show: hasAny("iee:read", "iee:configure") },
+      { to: "/risk-screen", label: "Risk screen", icon: i(<Gauge size={16} />), show: hasAny("screen:work", "screen:read", "screen:run", "screen:configure") },
       { to: "/access", label: "Access settings", icon: i(<KeyRound size={16} />), show: has("access:read") },
       { to: "/emergency", label: "Emergency access", icon: i(<ShieldAlert size={16} />), show: hasAny("breakglass:request", "breakglass:approve", "audit:read") },
       { to: "/ops", label: "Operations", icon: i(<Activity size={16} />), show: hasAny("ops:read", "ops:manage") },
