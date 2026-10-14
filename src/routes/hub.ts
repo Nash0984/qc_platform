@@ -1,0 +1,38 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The shared pieces every route module receives: the settings, the services built at start, and the helpers that say who is calling.
+ * @module routes/hub
+ * @remarks
+ * Data handled: none - types only.
+ * Access: none - types only.
+ */
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Principal } from '../policy/permissions.js';
+import type { Db } from '../db/client.js';
+import type { TenantConfig } from '../config.js';
+import type { Audit } from '../audit/chain.js';
+import type { AuthService } from '../auth/service.js';
+import type { Federation } from '../auth/federation.js';
+import type { WebAuthn } from '../auth/webauthn.js';
+import type { BreakGlassService } from '../auth/breakGlass.js';
+import type { CaseService } from '../domain/cases.js';
+import type { QcRules } from '../domain/qcRules.js';
+import type { DisputeService } from '../domain/disputes.js';
+import type { AccessSettingsService } from '../domain/accessSettings.js';
+
+declare module 'fastify' { interface FastifyRequest { sess?: Awaited<ReturnType<AuthService['getSession']>>; } }
+
+export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[]; }
+
+export const todayYmd = () => new Date().toISOString().slice(0, 10);
+
+/** What a route module needs. `d` keeps its old name so the moved route code reads the same as before. */
+export interface Hub {
+  app: FastifyInstance; d: Deps; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules; disputes: DisputeService; bg: BreakGlassService; access: AccessSettingsService; fed: Federation; wa: WebAuthn;
+  principalOf: (req: FastifyRequest) => Promise<Principal>;
+  need: (req: FastifyRequest) => NonNullable<FastifyRequest['sess']>;
+  ctxOf: (req: FastifyRequest) => { ip: string; ua: string };
+  setCookie: (reply: FastifyReply, tok: string) => unknown;
+}
