@@ -103,9 +103,11 @@ test('the proposer cannot sign off, and a future-dated change waits for its date
 test('if the audit entry cannot be saved, the change is refused and nothing is recorded', async () => {
   const e = await apiEnv(); const admin = await e.signin('admin@demo.example');
   await e.db.query(`ALTER TABLE audit_log ADD CONSTRAINT no_access_audit CHECK (action NOT LIKE 'access.propose%' OR outcome <> 'success')`);
-  const r = await e.call(admin, 'POST', '/api/access/changes', body());
-  assert.ok(r.status >= 400, `status ${r.status}`);
-  assert.equal((await e.db.query(`SELECT 1 FROM access_changes`)).rows.length, 0, 'the change was not saved');
+  try {
+    const r = await e.call(admin, 'POST', '/api/access/changes', body());
+    assert.ok(r.status >= 400, `status ${r.status}`);
+    assert.equal((await e.db.query(`SELECT 1 FROM access_changes`)).rows.length, 0, 'the change was not saved');
+  } finally { await e.db.query(`ALTER TABLE audit_log DROP CONSTRAINT no_access_audit`); } // the database is reused by the next test
 });
 
 describe('read-only access to transmitted cases (off by default, a State turns it on)', () => {
