@@ -92,7 +92,7 @@ export class OpsService {
     await this.need(p, 'ops:manage', 'ops.evidence');
     const b = z.object({
       kind: z.enum(['dependency_scan', 'code_scan', 'pen_test', 'restore_test', 'incident_drill', 'tls_scan', 'encryption_check', 'backup_run']), performedOn: ymd, performedBy: z.string().trim().min(2).max(200),
-      result: z.enum(['pass', 'fail', 'findings']), findingsOpen: z.number().int().min(0).optional(), oldestOpenFinding: ymd.optional(),
+      result: z.enum(['pass', 'fail', 'findings']), findingsOpen: z.number().int().min(0).optional(),
       findingsBySeverity: z.record(z.enum(SEVERITIES), z.object({ open: z.number().int().min(1), oldest: ymd }).strict()).optional(),
       restoreMinutes: z.number().int().min(0).optional(), notifyMinutes: z.number().int().min(0).optional(),
       reportRef: z.string().trim().min(3).max(300), summary: z.string().trim().min(10).max(2000),
@@ -102,8 +102,8 @@ export class OpsService {
     if (['dependency_scan', 'code_scan'].includes(b.kind) && b.result !== 'pass' && !Object.keys(b.findingsBySeverity ?? {}).length) throw new DomainError('needs_severity', 'List the open problems by severity, with the date the oldest was found', 400);
     if (b.performedOn > toYmd(new Date())) throw new DomainError('future', 'The date cannot be in the future', 400);
     const id = randomUUID();
-    await this.db.query(`INSERT INTO ops_evidence (id,tenant_id,kind,performed_on,performed_by,result,findings_open,oldest_open_finding,findings_by_severity,restore_minutes,notify_minutes,report_ref,summary,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-      [id, this.cfg.tenantId, b.kind, b.performedOn, b.performedBy, b.result, b.findingsOpen ?? (b.findingsBySeverity ? Object.values(b.findingsBySeverity).reduce((n, v) => n + v.open, 0) : null), b.oldestOpenFinding ?? null, b.findingsBySeverity ? JSON.stringify(b.findingsBySeverity) : null, b.restoreMinutes ?? null, b.notifyMinutes ?? null, b.reportRef, b.summary, p.id]);
+    await this.db.query(`INSERT INTO ops_evidence (id,tenant_id,kind,performed_on,performed_by,result,findings_open,findings_by_severity,restore_minutes,notify_minutes,report_ref,summary,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [id, this.cfg.tenantId, b.kind, b.performedOn, b.performedBy, b.result, b.findingsOpen ?? (b.findingsBySeverity ? Object.values(b.findingsBySeverity).reduce((n, v) => n + v.open, 0) : null), b.findingsBySeverity ? JSON.stringify(b.findingsBySeverity) : null, b.restoreMinutes ?? null, b.notifyMinutes ?? null, b.reportRef, b.summary, p.id]);
     await this.log(p, 'ops.evidence', id, { kind: b.kind, result: b.result });
     return { id };
   }

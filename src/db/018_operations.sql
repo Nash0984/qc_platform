@@ -21,7 +21,6 @@ CREATE TABLE IF NOT EXISTS ops_evidence (
   performed_by TEXT NOT NULL,
   result TEXT NOT NULL CHECK (result IN ('pass','fail','findings')),
   findings_open INTEGER CHECK (findings_open IS NULL OR findings_open >= 0),
-  oldest_open_finding DATE,
   findings_by_severity JSONB,
   restore_minutes INTEGER CHECK (restore_minutes IS NULL OR restore_minutes >= 0),
   notify_minutes INTEGER CHECK (notify_minutes IS NULL OR notify_minutes >= 0),
