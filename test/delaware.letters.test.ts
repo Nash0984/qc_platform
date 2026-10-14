@@ -21,10 +21,12 @@ async function world() {
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
   const P = (email: string): Promise<Principal> => auth.principalOf(seeded.ids[email], 2, new Date());
   const letters = new LetterService(db, cfg, audit);
+  // The State enters its own language wording; the tests use plain stand-in text.
+  await letters.setLanguage(await P('supervisor@demo.example'), 'en', { label: 'English', tagline: 'Test tagline: free help in other languages.', fairHearing: 'Test fair hearing text.', enabled: true });
   return { letters, svc, db, P, seeded };
 }
 const BODY = 'Dear {{household_head}},\n\nReview {{review_no}} (case {{case_number}}, sample month {{sample_month}}). Sent {{sent_on}}. Please reply by {{response_due}} or call {{contact_number}}.';
-const tmpl = (over: Record<string, unknown> = {}) => ({ kind: 'verification_request', language: 'en', title: 'Verification request', body: BODY, ...over });
+const tmpl = (over: Record<string, unknown> = {}) => ({ kind: 'verification_request', language: 'en', title: 'Verification request', summary: 'We need papers from you for review {{review_no}}.', body: BODY, ...over });
 
 test('letters: only an approved template is used, never by its author, and each letter names the version it was sent from', async () => {
   const w = await world();
