@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for operating-requirement records: agreed targets, scan and test evidence, releases and rollbacks, and a scan for production identifiers.
+ * @file HTTP routes for operating-requirement records: agreed and provisional targets, scan and test evidence, security incidents, releases and rollbacks, and a scan for production identifiers.
  * @module routes/ops
  * @remarks
  * Data handled: Operational records only. The identifier scan reports where production-style identifiers appear in a non-production database; this file does no sealing or redaction.
@@ -20,6 +20,9 @@ export function registerOpsRoutes(app: FastifyInstance, d: { svc: OpsService; db
   app.get('/api/ops/targets', async (req) => d.svc.targets(await d.principalOf(req)));
   app.post('/api/ops/targets', async (req) => d.svc.setTarget(await d.principalOf(req), req.body));
   app.post('/api/ops/evidence', async (req) => d.svc.recordEvidence(await d.principalOf(req), req.body));
+  app.get('/api/ops/incidents', async (req) => d.svc.incidents(await d.principalOf(req)));
+  app.post('/api/ops/incidents', async (req) => d.svc.openIncident(await d.principalOf(req), req.body));
+  app.post('/api/ops/incidents/:id/updates', async (req) => d.svc.updateIncident(await d.principalOf(req), (req.params as { id: string }).id, req.body));
   app.get('/api/ops/releases', async (req) => d.svc.releases(await d.principalOf(req)));
   app.post('/api/ops/releases', async (req) => d.svc.recordRelease(await d.principalOf(req), req.body));
   app.get('/api/ops/identifier-scan', async (req) => {
