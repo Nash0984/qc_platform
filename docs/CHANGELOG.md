@@ -1,3 +1,6 @@
+## 2026-10-14 DE and ME approximate start dates
+- DE (8 rules) now start 2004-07-01 and ME (5 rules) 2020-01-01. Both are approximate, set on instruction because the stored text gives no date; each rule's notes say START DATE APPROXIMATE and not proven. DE and ME runs for months from those dates on are no longer refused for missing State rules.
+
 ## 2026-10-14 State rule start dates
 - PA 501.7 (2001-10-01), IL 121.63 (2020-02-05), NY 387.12 (2025-01-15) and NJ 10:87-5.10 (2024-05-20): the LIHEAP rule now starts on the section's latest amendment date. This is the earliest date proven from the stored text, not the adoption date, and each rule's notes say so. Snippets and hashes are unchanged.
 - DE (8 rules) and ME (5 rules) have no amendment date in the stored text, so their start dates stay as the date the source was read and the notes now say START DATE UNCONFIRMED. A DE or ME run for an earlier month is still refused until a real date is found. DE 9068 (2004-07-01 from the 9068.1 history) was not used: it is a different section.
