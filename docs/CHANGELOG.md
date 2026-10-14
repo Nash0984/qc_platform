@@ -1,3 +1,9 @@
+## 2026-10-14 rule sources research (21 draft State rules) and 275.11 recheck
+- Research report: State SNAP rule sources 2026 (five researchers, one writer). Verdict table for all 21 drafts; nothing in the rule files changed except below. Needs Graham's go-ahead per rule (HG-7).
+- snap-qc-sampling.json: four 275.11(b) formula snippets now write the caseload as N, as the regulation does (they had a lowercase n). All other 275.11 to 275.13 citations match the staged eCFR text (unchanged since 86 FR 44586, 2021-08-13).
+- Found, not yet fixed: Kansas file page cites are off against the printed footers (sample size is p. 6, strata and 115 days p. 2, repeat selection p. 3, random start and FR300/301 p. 5); research/jawn-rule-cards/qc-lifecycle.md cites 275.11 for the 115-day window, which is 275.21.
+- Delaware: the 2004-07-01 start date is wrong for all three rules. Homeless shelter deduction took effect 2010-05-10 (Final Order 10-12, 13 DE Reg 1464); the resource limits have no provable date. Maine: Rule #248P (FFY2027 allowances) is still proposed, comments close 2026-11-02; Maine's printed $233 for 4 people is a typo for $223.
+
 ## 2026-10-14 risk screen: gaps from slice 8 closed
 - Health for the gate is now computed on the server (reviewed flagged cases under the live list, newest decision per case) and any caller figure is ignored while a list is live; with nothing reviewed it is null, not zero.
 - Approval with evidence that no longer passes now answers 409 evidence_failing (audited as a denial); the stale check is repeated inside the approval transaction.
