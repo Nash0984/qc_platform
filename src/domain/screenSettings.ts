@@ -24,10 +24,10 @@ export type RuleRoles = 'core' | 'core,buffer';
 export interface ScreenSettings { version: number; enabled: boolean; listFile: string; roles: ('core' | 'buffer')[]; rolesText: RuleRoles }
 export interface SettingsChange {
   id: string; version: number | null; baseVersion: number; enabled: boolean; listFile: string; roles: RuleRoles; reason: string;
-  evidenceId: string | null; status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn'; proposedBy: string; proposedAt: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
+  evidenceId: string | null; status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn'; proposedBy: string; proposedByName: string | null; proposedAt: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
 }
 const toChange = (r: any): SettingsChange => ({ id: r.id, version: r.version, baseVersion: r.base_version, enabled: r.enabled, listFile: r.list_file, roles: r.roles, reason: r.reason, evidenceId: r.evidence_id ?? null, status: r.status,
-  proposedBy: r.proposed_by, proposedAt: new Date(r.proposed_at).toISOString(), decidedBy: r.decided_by, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null, decisionNote: r.decision_note });
+  proposedBy: r.proposed_by, proposedByName: r.proposed_by_name ?? null, proposedAt: new Date(r.proposed_at).toISOString(), decidedBy: r.decided_by, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null, decisionNote: r.decision_note });
 const text = (s: unknown, min: number, msg: string) => { const t = String(s ?? '').trim().slice(0, 2000); if (t.length < min) throw new DomainError('reason_required', msg, 400); return t; };
 
 export class ScreenSettingsService {
@@ -78,7 +78,7 @@ export class ScreenSettingsService {
 
   async list(p: Principal): Promise<{ current: ScreenSettings | null; changes: SettingsChange[] }> {
     if (p.kind !== 'human' || !(this.policy.has(p, 'screen:configure') || this.policy.has(p, 'screen:read'))) return this.deny(p, 'screen.settings.read', undefined, 'no permission to read risk-screen settings');
-    const rows = await q<any>(this.db, 'SELECT * FROM screen_settings WHERE tenant_id=$1 ORDER BY proposed_at DESC, id', [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT s.*, u.display_name AS proposed_by_name FROM screen_settings s JOIN users u ON u.id=s.proposed_by WHERE s.tenant_id=$1 ORDER BY s.proposed_at DESC, s.id', [this.cfg.tenantId]);
     return { current: await this.current(), changes: rows.map(toChange) };
   }
 
@@ -107,10 +107,16 @@ export class ScreenSettingsService {
       if (!r.evidence_id) throw new DomainError('evidence_required', 'This change turns the screen on but names no evidence', 409);
       const ev = await this.evidence.assertFits(r.evidence_id, r.list_file, r.roles);
       const failed = this.evidence.check(ev, p.id, (await this.current())?.enabled === true).gates.filter((g) => !g.pass);
-      if (failed.length) return this.deny(p, 'screen.settings.approve', id, `the evidence does not pass: ${failed.map((g) => `${g.id} (${g.detail})`).join('; ')}`);
+      if (failed.length) {
+        const why = `The evidence does not pass: ${failed.map((g) => `${g.id} (${g.detail})`).join('; ')}`;
+        await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.settings.approve', resourceType: 'screen_settings', resourceId: id, outcome: 'deny', detail: { reason: why } });
+        throw new DomainError('evidence_failing', why, 409);
+      }
     }
     this.checkList(r.list_file); // checked again at approval: the file may have changed since it was proposed
     const done = await this.db.transaction(async (tx) => {
+      const live = (await tx.query<any>("SELECT COALESCE(MAX(version),0) AS v FROM screen_settings WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId])).rows[0].v as number;
+      if (live !== r.base_version) throw new DomainError('stale', 'The screen settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
       const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM screen_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
       await tx.query("UPDATE screen_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
       const u = await tx.query("UPDATE screen_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, note]);

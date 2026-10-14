@@ -18,7 +18,7 @@ import { deliveredListNames, SCREEN_DIR } from '../domain/screenRules.js';
 /** Largest evidence upload: labelled cases carry 19 features each. */
 const EVIDENCE_BODY_LIMIT = 64 * 1024 * 1024;
 
-export function registerScreenRoutes(app: FastifyInstance, d: { svc: ScreenService; settings: ScreenSettingsService; principalOf: (req: FastifyRequest) => Promise<Principal>; listDir?: string }): void {
+export function registerScreenRoutes(app: FastifyInstance, d: { svc: ScreenService; readCase: (p: Principal, id: string) => Promise<unknown>; settings: ScreenSettingsService; principalOf: (req: FastifyRequest) => Promise<Principal>; listDir?: string }): void {
   const p = (req: FastifyRequest, k = 'id') => (req.params as Record<string, string>)[k]!;
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, any>;
 
@@ -28,6 +28,14 @@ export function registerScreenRoutes(app: FastifyInstance, d: { svc: ScreenServi
   app.get('/api/screen/runs/:id/work', async (req) => d.svc.workList(await d.principalOf(req), p(req)));
   app.post('/api/screen/runs/:id/work/:pid/decision', async (req) => d.svc.recordDisposition(await d.principalOf(req), p(req), p(req, 'pid'), body(req).disposition, body(req).reason));
   app.post('/api/screen/runs/:id/work/:pid/assign', async (req) => d.svc.assign(await d.principalOf(req), p(req), p(req, 'pid'), String(body(req).assigneeId ?? '')));
+
+  app.get('/api/screen/reviewers', async (req) => d.svc.myReviewers(await d.principalOf(req)));
+  // The look the screen took at one case. Only people who may see why cases are listed (screen:read) and may read the case; never the reviewer who is deciding it, who must not see the flag first.
+  app.get('/api/screen/cases/:id', async (req) => {
+    const pr = await d.principalOf(req); await d.readCase(pr, p(req));
+    const rows = await d.svc.historyAs(pr, p(req));
+    return rows.map(({ features: _f, needs: _n, ...r }) => r);
+  });
 
   app.get('/api/screen/lists', async (req) => { await d.principalOf(req); return { lists: deliveredListNames(d.listDir ?? SCREEN_DIR) }; });
   app.get('/api/screen/settings', async (req) => d.settings.list(await d.principalOf(req)));

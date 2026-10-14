@@ -62,7 +62,7 @@ test('evidence for another list, or older than the limit, cannot back a change',
 test('the director cannot approve evidence they prepared, even though a different person proposed', async () => {
   const { propose, settings, director, ev, admin } = await world();
   const { id } = await propose(await ev({}, director.id));
-  await assert.rejects(() => settings.decide(director, id, { approve: true, note: 'Approving my own evidence' }), (x: any) => x.status === 403 && /separation|prepared/.test(x.message));
+  await assert.rejects(() => settings.decide(director, id, { approve: true, note: 'Approving my own evidence' }), (x: any) => x.status === 409 && x.code === 'evidence_failing' && /separation|prepared/.test(x.message));
   assert.equal(await settings.current(), null);
   const other = await ev({}, admin.id); const ok = await propose(other);
   assert.equal((await settings.decide(director, ok.id, { approve: true, note: 'Approved for the pilot' })).status, 'active');
