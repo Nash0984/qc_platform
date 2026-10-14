@@ -14,7 +14,7 @@ import { S, has, hasAny, api, isOpen, isLate, marks, roleName } from "@/lib/api"
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Menu, LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, Gauge, Gavel, Clock, Home, Bell, GraduationCap, Library, KeyRound, ShieldAlert, AlarmClock, Columns3, Upload, Phone, Percent, CircleHelp, User, Activity } from "lucide-react";
+import { Menu, LayoutGrid, ClipboardCheck, Users, Send, BarChart3, ListChecks, UserCog, ScrollText, BookOpen, Settings, Gauge, Gavel, Clock, Home, Bell, GraduationCap, Library, KeyRound, ShieldAlert, AlarmClock, Columns3, Upload, Phone, Percent, CircleHelp, User, Activity, Database } from "lucide-react";
 
 type Item = { to: string; label: string; icon: ReactNode; show: boolean; badge?: number };
 export const canCases = () => hasAny("case:read:assigned", "case:read:unit", "case:read:all", "case:read:transmitted");
@@ -58,6 +58,7 @@ export function navGroups(counts: Record<string, number>): { group: string; item
       { to: "/accounts", label: "Accounts", icon: i(<UserCog size={16} />), show: has("user:admin") },
       { to: "/staff", label: "Staff", icon: i(<Users size={16} />), show: hasAny("case:assign", "user:admin", "audit:read") },
       { to: "/audit", label: "Audit log", icon: i(<ScrollText size={16} />), show: has("audit:read") },
+      { to: "/eligibility-system", label: "Eligibility system", icon: i(<Database size={16} />), show: hasAny("iee:read", "iee:configure") },
       { to: "/access", label: "Access settings", icon: i(<KeyRound size={16} />), show: has("access:read") },
       { to: "/emergency", label: "Emergency access", icon: i(<ShieldAlert size={16} />), show: hasAny("breakglass:request", "breakglass:approve", "audit:read") },
       { to: "/ops", label: "Operations", icon: i(<Activity size={16} />), show: hasAny("ops:read", "ops:manage") },

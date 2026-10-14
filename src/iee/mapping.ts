@@ -15,7 +15,15 @@ import { caseSchema, emptyCase, has, lack, type CanonicalCase, type Fact, type M
 import type { Row } from './readers.js';
 
 const colRule = z.object({ col: z.string(), as: z.enum(['int', 'bool', 'cents']), unit: z.enum(['dollars', 'cents']).optional(), trueValues: z.array(z.string()).optional(), falseValues: z.array(z.string()).optional(), prov: z.enum(['S', 'J', 'R']) });
+const layout = z.discriminatedUnion('format', [
+  z.object({ format: z.literal('delimited'), delimiter: z.string().length(1), columns: z.array(z.string().min(1)).min(1).max(200), trailerCount: z.number().int().nonnegative().optional() }),
+  z.object({ format: z.literal('fixed'), width: z.number().int().positive().max(5000), fields: z.array(z.tuple([z.string().min(1), z.number().int().nonnegative(), z.number().int().positive()])).min(1).max(200) }),
+  z.object({ format: z.literal('jsonl'), columns: z.array(z.string().min(1)).min(1).max(200) }),
+]);
+export type FileLayout = z.infer<typeof layout>;
 export const mappingSchema = z.object({
+  /** How each of the two extract files is laid out. */
+  files: z.object({ cases: layout, members: layout }),
   id: z.string(), version: z.number().int().positive(), state: z.string(), testOnly: z.boolean().default(false),
   caseKeyCol: z.string(), memberCaseKeyCol: z.string(), memberSeqCol: z.string(),
   case: z.record(z.string(), colRule),

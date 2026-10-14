@@ -1,3 +1,7 @@
+## 2026-10-14 eligibility-system routes and screen
+- IEE: routes under /api/iee (mappings in force, propose, approve/reject with QC-director step-up, withdraw; load extract; list extracts and rejects), a loader that reads both files under the State's approved mapping and loads nothing if either is damaged, and the Eligibility system page (Administration for propose, QC director for approve and load). Screens checked at 375, 768, 900 and 1280.
+- Administrator has no iee:read, so the page hides the Extracts panel rather than show an empty list.
+
 
 ## 2026-10-07
 - calc.ts: no change to the homeless treatment. An earlier edit that moved the standard into the 50% shelter test was wrong and was reverted after checking 7 CFR 273.9(d)(6)(i) (the standard is subtracted from net income; excess shelter cannot also apply). Not modelled: the household's option to use actual costs (Handbook 310 s.1157.1).

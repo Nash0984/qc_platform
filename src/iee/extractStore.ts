@@ -33,6 +33,11 @@ export class IeeExtractStore {
     throw new DomainError('forbidden', why, 403);
   }
 
+  /** Refuses (and audits) anyone who may not load, before any file is read or mapped. */
+  async assertCanLoad(p: Principal): Promise<void> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'iee:load')) await this.deny(p, 'iee.load', 'no permission to load an IEE extract');
+  }
+
   /** Records one extract. Loading the same bytes again returns the extract already recorded (same id) and writes nothing. A test-only mapping is refused in production. */
   async record(p: Principal, input: LoadInput): Promise<ExtractRow & { alreadyLoaded: boolean }> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:load')) return this.deny(p, 'iee.load', 'no permission to load an IEE extract');
@@ -60,6 +65,12 @@ export class IeeExtractStore {
   async list(p: Principal): Promise<ExtractRow[]> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read')) return this.deny(p, 'iee.list', 'no permission to read IEE extracts');
     return (await q<any>(this.db, 'SELECT * FROM iee_extracts WHERE tenant_id=$1 ORDER BY loaded_at DESC, id', [this.cfg.tenantId])).map((r) => this.shape(r));
+  }
+
+  /** Why rows were rejected, by source, line and reason only: never the row itself. */
+  async rejects(p: Principal, extractId: string): Promise<{ source: string; line: number | null; reason: string }[]> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'iee:read')) return this.deny(p, 'iee.read', 'no permission to read IEE extracts');
+    return (await q<any>(this.db, 'SELECT r.source, r.line_no, r.reason FROM iee_rejects r JOIN iee_extracts e ON e.id=r.extract_id WHERE r.extract_id=$1 AND e.tenant_id=$2 ORDER BY r.source, r.line_no NULLS LAST, r.id LIMIT 500', [extractId, this.cfg.tenantId])).map((r) => ({ source: r.source, line: r.line_no, reason: r.reason }));
   }
 
   /** The canonical cases of one extract, re-validated on the way out: a stored record that no longer parses is an error, not an empty case. */
