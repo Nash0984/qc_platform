@@ -14,13 +14,14 @@ import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';
 import type { MappingRegistry } from '../iee/mappingRegistry.js';
 import type { IeeExtractStore } from '../iee/extractStore.js';
+import type { IeeRecompute } from '../iee/recompute.js';
 import { prepareLoad } from '../iee/loadRun.js';
 import { ExtractRefused } from '../iee/readers.js';
 import { DomainError } from '../domain/errors.js';
 
 const upload = z.object({ stateCode: z.string().regex(/^[A-Za-z]{2}$/), sourceLabel: z.string().min(1).max(120), cases: z.string().min(1), members: z.string().min(1) });
 
-export function registerIeeRoutes(app: FastifyInstance, d: { registry: MappingRegistry; store: IeeExtractStore; caseKey: () => string; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
+export function registerIeeRoutes(app: FastifyInstance, d: { registry: MappingRegistry; store: IeeExtractStore; recompute: IeeRecompute; caseKey: () => string; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
   const id = (req: FastifyRequest) => (req.params as { id: string }).id;
   const note = (req: FastifyRequest) => z.object({ approve: z.boolean().optional(), note: z.string().optional() }).parse(req.body ?? {});
   app.get('/api/iee', async (req) => {
@@ -43,4 +44,8 @@ export function registerIeeRoutes(app: FastifyInstance, d: { registry: MappingRe
     return d.store.record(p, input);
   });
   app.get('/api/iee/extracts/:id/rejects', async (req) => d.store.rejects(await d.principalOf(req), id(req)));
+  app.post('/api/iee/extracts/:id/recompute', async (req) => { const b = z.object({ stateCode: z.string(), sampleMonth: z.string() }).parse(req.body); return d.recompute.start(await d.principalOf(req), id(req), b.stateCode, b.sampleMonth); });
+  app.post('/api/iee/runs/:id/resume', async (req) => d.recompute.resume(await d.principalOf(req), id(req)));
+  app.get('/api/iee/extracts/:id/runs', async (req) => d.recompute.runs(await d.principalOf(req), id(req)));
+  app.get('/api/iee/runs/:id/results', async (req) => d.recompute.results(await d.principalOf(req), id(req)));
 }
