@@ -1,3 +1,7 @@
+## 2026-10-14 sampling-plan rules from the stored federal text
+- 10 federal rules added to config/rules/snap-qc-sampling.json from 7 CFR 275.11 and 272.2(e)(4): monthly draws, no substitution, reselected cases reviewed each time, under- and oversampling corrections, the reduced-sample statement, FNS approval of alternative designs, and the 60-day (initial or major change) and 30-day (minor change) plan submission deadlines. Each quote was checked against the stored text. Tier 2, effective date set to the earliest and to be confirmed, as for the existing sample-size rules.
+- State sampling plans are not public for most States (trial: Kansas FY2025 found; Delaware and Pennsylvania not published). FNS Handbook 311 (March 1990) full text not located.
+
 ## 2026-10-14 IEE recompute of every loaded case
 - A run is refused (409 no_rules_in_force, audited, nothing computed, no run recorded) when there are no federal benefit rules, or no State-layer rules of any kind, in force for the State and sample month; the page shows it as a persistent alert.
 - New append-only tables (migration 035) and `IeeRecompute`: each run recomputes every case in an extract with the platform's engine and the State's own rules, compares with the agency's allotment (match, variance, unavailable or error), can be resumed, and a rerun adds a new run. iee:load runs it, iee:read reads it. Routes: POST /api/iee/extracts/:id/recompute, POST /api/iee/runs/:id/resume, GET /api/iee/extracts/:id/runs, GET /api/iee/runs/:id/results.
