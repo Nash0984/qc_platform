@@ -11,6 +11,14 @@
 - Found, not yet fixed: Kansas file page cites are off against the printed footers (sample size is p. 6, strata and 115 days p. 2, repeat selection p. 3, random start and FR300/301 p. 5); research/jawn-rule-cards/qc-lifecycle.md cites 275.11 for the 115-day window, which is 275.21.
 - Delaware: the 2004-07-01 start date is wrong for all three rules. Homeless shelter deduction took effect 2010-05-10 (Final Order 10-12, 13 DE Reg 1464); the resource limits have no provable date. Maine: Rule #248P (FFY2027 allowances) is still proposed, comments close 2026-11-02; Maine's printed $233 for 4 people is a typo for $223.
 
+## 2026-10-14 decisions by Graham (not yet built unless noted)
+- "(formerly FNS)" stays for 12 months, then FNA only except form numbers and citations.
+- Household letter languages follow the State's language-access plan; the list lives in settings, filled from that plan.
+- New Trainer role: writes and publishes lessons. Corrective action plans stay a specific QC procedure and format, not a Trainer task.
+- IEE supervisors and IEE eligibility workers get access to Training and Corrective actions: supervisors see items tied to their own and their team's work; workers see items about their own work and aggregate data. Needs a check against QC Policy Memo 16-02 before any per-worker error figures are shown.
+- FY2027: use only values published for the year; block the result and name the missing value when one is missing (same as the error tolerance today).
+- "Usability" means: does the whole workflow work end to end in a browser. Accessibility was a separate check.
+
 ## 2026-10-14 copy standard and plain-language pass
 - Added docs/COPY_STANDARD.md, built from the Federal Plain Language Guidelines, 18F, USWDS, GOV.UK, UK Analysis Function, NY State, WCAG 2.2 AA and the ADA Title II web rule.
 - Menu names (Graham): Transmittal is "Send to Federal office", QC dashboard is "QC summary", Live board is "Case board", Operations is "System health". Routes and permissions unchanged.
