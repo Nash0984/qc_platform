@@ -21,6 +21,8 @@ import { screenFeatures, FEATURE_NAMES, type CertFacts, type FeatureSet } from '
 import { loadDeliveredList, indexRules, SCREEN_DIR, screenIndexed, type CaseScreen, type RuleIndex, type RuleList } from './screenRules.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { ScreenSettingsService } from './screenSettings.js';
+import { caseSchema } from '../iee/canonical.js';
+import { toCertFacts } from '../iee/toEngine.js';
 
 /** What was run: the list file, its trusted digest, the review budget and which rule roles were active. */
 export interface ScreenModel {
@@ -79,7 +81,13 @@ export class ScreenService {
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }
 
   /** Facts the case record carries beyond the FNS-380 inputs. Empty until the case-record plumbing supplies them; each missing one makes only its own feature unavailable. */
-  protected certFacts(_data: unknown): CertFacts { return {}; }
+  /** Facts beyond calc(), read from the case's canonical IEE record when it carries one. A case without one (or with an unreadable one) supplies none, so only the features that need them are unavailable: never defaulted. */
+  protected certFacts(data: unknown): CertFacts {
+    const iee = (data as { iee?: unknown } | null)?.iee;
+    if (iee === undefined) return {};
+    const parsed = caseSchema.safeParse(iee);
+    return parsed.success ? toCertFacts(parsed.data) : {};
+  }
 
   /**
    * Screens one case already drawn for the QC sample, using only the agency's certified figures (the EW side), never the reviewer's.

@@ -126,7 +126,9 @@
         "sample:manage",
         "person:review",
         "screen:run",
-        "screen:read"
+        "screen:read",
+        "iee:load",
+        "iee:read"
       ],
       "duties": [
         {
@@ -153,7 +155,8 @@
         "doc:requirements:edit",
         "ca:read",
         "ca:write",
-        "screen:read"
+        "screen:read",
+        "iee:read"
       ],
       "duties": [
         {
@@ -185,7 +188,8 @@
       "permissions": [
         "case:read:all",
         "analytics:read:state",
-        "screen:read"
+        "screen:read",
+        "iee:read"
       ],
       "duties": [
         {
@@ -209,7 +213,8 @@
         "access:propose",
         "access:read",
         "breakglass:request",
-        "screen:configure"
+        "screen:configure",
+        "iee:configure"
       ],
       "duties": [
         {
