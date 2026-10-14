@@ -16,7 +16,9 @@ import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from '../domain/errors.js';
-import { calc } from '../domain/calc.js';
+import { calc, type Inputs } from '../domain/calc.js';
+import { RuleError } from '../rules/types.js';
+import { loadRuleSet } from '../rules/store.js';
 import { QcRules } from '../domain/qcRules.js';
 import { caseSchema } from './canonical.js';
 import { compareAllotment } from './toEngine.js';
@@ -46,12 +48,29 @@ export class IeeRecompute {
     const state = stateCode.toUpperCase();
     const reg = await one<any>(this.db, "SELECT state_code FROM iee_mappings WHERE tenant_id=$1 AND status IN ('active','superseded') AND (mapping::jsonb->>'id')=$2 AND (mapping::jsonb->>'version')::int=$3 LIMIT 1", [this.cfg.tenantId, ex.mapping_id, ex.mapping_version]);
     if (reg && reg.state_code !== state) throw new DomainError('state_mismatch', `This extract was read under ${reg.state_code}'s mapping, not ${state}'s`, 409);
+    await this.assertRulesInForce(p, extractId, state, sampleMonth);
     const id = randomUUID();
     await this.db.transaction(async (tx) => {
       await tx.query('INSERT INTO iee_recompute_runs (id, tenant_id, extract_id, state_code, sample_month, n_cases, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, this.cfg.tenantId, extractId, state, sampleMonth, ex.n_cases, p.id]);
       return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'iee.recompute.start', resourceType: 'iee_recompute', resourceId: id, outcome: 'success', detail: { extract: extractId, state, sampleMonth, cases: ex.n_cases } });
     }).then((n) => n());
     return this.resume(p, id);
+  }
+
+  /**
+   * Refuses, loudly and on the audit trail, when the platform has no rules to recompute with for this State and month: no federal benefit rules in force,
+   * or no State-layer rules at all (options, waivers, allowances, certification rules). Nothing is computed and no run is recorded.
+   */
+  private async assertRulesInForce(p: Principal, extractId: string, state: string, sampleMonth: string): Promise<void> {
+    const asOf = `${sampleMonth}-01`; const missing: string[] = [];
+    const rs = await loadRuleSet(this.db);
+    const probe = { hh: 1, ed: false, cat: false, earned: 0, unearned: 0, medical: 0, depcare: 0, child: 0, rent: 0, util: 0, homeless: false } as Inputs;
+    try { calc(probe, { rules: rs, scope: { asOf, state }, enforceTier: false }); } catch (e) { if (!(e instanceof RuleError)) throw e; missing.push('federal benefit rules'); }
+    const stateRules = rs.all().filter((r) => r.layer === 'state' && r.jurisdiction === state && r.status === 'active' && r.effective.from <= asOf && (!r.effective.to || asOf <= r.effective.to));
+    if (!stateRules.length) missing.push(`${state} State rules`);
+    if (!missing.length) return;
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'iee.recompute.start', resourceType: 'iee_recompute', outcome: 'deny', detail: { extract: extractId, state, sampleMonth, missing } });
+    throw new DomainError('no_rules_in_force', `Nothing was computed: the platform has no ${missing.join(' and no ')} in force for ${sampleMonth}. Enter and approve them for that month first`, 409);
   }
 
   /** Computes whichever cases of the run have no result yet, in batches; safe to call again after an interruption. */

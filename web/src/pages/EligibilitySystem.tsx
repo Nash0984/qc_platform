@@ -42,13 +42,13 @@ export default function EligibilitySystem() {
   const [state, setState] = useState(""); const [layout, setLayout] = useState(""); const [reason, setReason] = useState("");
   const [rc, setRc] = useState<{ id: string; state: string; month: string } | null>(null);
   const [runs, setRuns] = useState<Record<string, Run[]>>({}); const [results, setResults] = useState<{ id: string; rows: Result[] } | null>(null);
-  const [busy, setBusy] = useState(false); const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false); const [tried, setTried] = useState(false); const [refused, setRefused] = useState<string | null>(null);
   const loadRuns = async (id: string) => { try { const r = await api<Run[]>("GET", `/api/iee/extracts/${id}/runs`); setRuns((o) => ({ ...o, [id]: r })); } catch (e) { err(e); } };
   const showResults = async (id: string) => { try { setResults({ id, rows: await api<Result[]>("GET", `/api/iee/runs/${id}/results`) }); } catch (e) { err(e); } };
   const monthErr = rc && tried && !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month) ? "Choose the sample month" : undefined;
   const runRecompute = async () => {
-    setTried(true); if (!rc || !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month) || !rc.state) return; setBusy(true);
-    try { await stepUp(() => api("POST", `/api/iee/extracts/${rc.id}/recompute`, { stateCode: rc.state, sampleMonth: rc.month })); toast.success("Recompute finished"); await loadRuns(rc.id); setRc(null); } catch (e) { err(e); } finally { setBusy(false); }
+    setTried(true); if (!rc || !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month) || !rc.state) return; setBusy(true); setRefused(null);
+    try { await stepUp(() => api("POST", `/api/iee/extracts/${rc.id}/recompute`, { stateCode: rc.state, sampleMonth: rc.month })); toast.success("Recompute finished"); await loadRuns(rc.id); setRc(null); } catch (e) { setRefused((e as ApiError).message); } finally { setBusy(false); }
   };
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [ls, setLs] = useState(""); const [label, setLabel] = useState(""); const [cases, setCases] = useState<File | null>(null); const [members, setMembers] = useState<File | null>(null);
@@ -134,9 +134,10 @@ export default function EligibilitySystem() {
               <div className="flex flex-wrap items-center gap-2"><b className="break-words">{x.sourceLabel}</b><Chip tone={x.nRejects ? "warn" : "ok"}>{x.nCases} cases{x.nRejects ? `, ${x.nRejects} rejected` : ""}</Chip></div>
               <div className="text-xs text-muted-foreground">Loaded {fmtD(x.loadedAt)} · mapping {x.mappingId}, layout version {x.mappingVersion}</div>
               {x.nRejects > 0 && <div className="mt-2"><Button size="sm" variant="outline" onClick={() => showRejects(x.id)}>Why were rows rejected?</Button></div>}
-              {has("iee:load") && <div className="mt-2"><Button size="sm" variant="outline" onClick={() => { setTried(false); setRc({ id: x.id, state: "", month: "" }); loadRuns(x.id); }}>Recompute every case</Button></div>}
+              {has("iee:load") && <div className="mt-2"><Button size="sm" variant="outline" onClick={() => { setTried(false); setRefused(null); setRc({ id: x.id, state: "", month: "" }); loadRuns(x.id); }}>Recompute every case</Button></div>}
               {rc?.id === x.id && (
                 <Form onSubmit={runRecompute} className="mt-3 max-w-md">
+                  {refused && <Banner tone="bad"><b>Not run.</b> {refused}</Banner>}
                   <PickField id={`rc-state-${x.id}`} label="State" hint="The State whose rules apply." value={rc.state} error={tried && !rc.state ? "Choose a State" : undefined} onChange={(v) => setRc({ ...rc, state: v })} options={Object.keys(data.active).sort().map((k) => ({ value: k, label: k }))} />
                   <TextField id={`rc-month-${x.id}`} label="Sample month" hint="The review date falls in this month (7 CFR 275.12(a)); it sets the benefit tables and allowances used." type="month" value={rc.month} onChange={(e) => setRc({ ...rc, month: e.target.value })} error={monthErr} />
                   <Actions><Button type="submit" disabled={busy}>{busy ? "Recomputing" : "Run recompute"}</Button><Button type="button" variant="outline" onClick={() => setRc(null)}>Cancel</Button></Actions>

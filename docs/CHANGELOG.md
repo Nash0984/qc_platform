@@ -1,4 +1,5 @@
 ## 2026-10-14 IEE recompute of every loaded case
+- A run is refused (409 no_rules_in_force, audited, nothing computed, no run recorded) when there are no federal benefit rules, or no State-layer rules of any kind, in force for the State and sample month; the page shows it as a persistent alert.
 - New append-only tables (migration 035) and `IeeRecompute`: each run recomputes every case in an extract with the platform's engine and the State's own rules, compares with the agency's allotment (match, variance, unavailable or error), can be resumed, and a rerun adds a new run. iee:load runs it, iee:read reads it. Routes: POST /api/iee/extracts/:id/recompute, POST /api/iee/runs/:id/resume, GET /api/iee/extracts/:id/runs, GET /api/iee/runs/:id/results.
 - Eligibility system page: "Recompute every case" with a required State and sample month (no default: 7 CFR 275.12(a) puts the review date inside the sample month, and the month sets the tables and allowances), run history with match, variance, unavailable and error counts, and the cases that need a look. Checked at 375, 768, 900 and 1280.
 

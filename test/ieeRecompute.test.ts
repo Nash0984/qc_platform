@@ -81,3 +81,12 @@ test('only the QC director runs a recompute; the reviewer and administrator are 
   assert.equal((await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='iee.recompute' AND outcome='deny'")).rows[0].n, 2);
   await assert.rejects(rc.runs(admin, x.id), /no permission/);
 });
+
+test('with no rules in force for the State and month the run is refused loudly: nothing computed, no run recorded, refusal audited', async () => {
+  const { e, dir, rc, load } = await world();
+  const g = generate('rc5', 3); const x = await load('rc5', g.cases, g.members);
+  await assert.rejects(rc.start(dir, x.id, 'DE', '2001-01'), (er: any) => er.code === 'no_rules_in_force' && er.status === 409 && /federal benefit rules/.test(er.message));
+  await assert.rejects(rc.start(dir, x.id, 'ZZ', '2026-10'), (er: any) => er.code === 'no_rules_in_force' && /ZZ State rules/.test(er.message));
+  assert.equal((await e.db.query<any>('SELECT count(*)::int n FROM iee_recompute_runs')).rows[0].n, 0);
+  assert.equal((await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='iee.recompute.start' AND outcome='deny'")).rows[0].n, 2);
+});
