@@ -35,7 +35,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. ",
       "federalId": "snap.cert.max_months_standard"
     },
     {
@@ -73,7 +73,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. ",
       "federalId": "snap.cert.max_months_elderly_disabled"
     },
     {
@@ -148,7 +148,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. "
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. "
     },
     {
       "layer": "state",
@@ -185,7 +185,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. ",
       "federalId": "snap.change.report_days"
     },
     {
@@ -223,7 +223,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored). The section itself exempts categorically eligible households from the resource test. Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored). The section itself exempts categorically eligible households from the resource test. ",
       "federalId": "snap.param.resource_limit"
     },
     {
@@ -261,7 +261,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft); see the general-household rule. Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. CONFLICT, not used by the engine (status draft); see the general-household rule. ",
       "federalId": "snap.param.resource_limit_ed"
     },
     {
@@ -299,7 +299,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regulations.delaware.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). The federal homeless shelter deduction is held separately (snap.param.homeless_ded) and is adjusted each year. Effective date is the date the page was read; the section does not state when it was adopted. ",
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. CONFLICT, not used by the engine (status draft). The federal homeless shelter deduction is held separately (snap.param.homeless_ded) and is adjusted each year. ",
       "federalId": "snap.param.homeless_ded"
     },
     {
@@ -337,7 +337,7 @@
         "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
         "verifiedAt": "2026-10-13"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The manual does not date each paragraph; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
+      "notes": "START DATE UNCONFIRMED: the stored text gives no adoption or amendment date for this paragraph; the start date shown is the date the source was read and must not be treated as a legal effective date. CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The manual does not date each paragraph; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }
