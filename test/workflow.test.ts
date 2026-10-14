@@ -173,7 +173,7 @@ test('a case cannot be drafted into two transmittals, a wrong fiscal year finds 
   const first = await workCase(w, rev1, mine[0].id); await svc.clearance(sup, first.summary.id, { decision: 'cleared' });
   await assert.rejects(() => svc.draftTransmittal(dir, 2031), (e: any) => /No cleared cases for fiscal year 2031/.test(e.message));
   const t = await svc.draftTransmittal(dir, 2026); assert.equal(t.count, 1);
-  await assert.rejects(() => svc.draftTransmittal(dir, 2026), (e: any) => /not already in a transmittal/.test(e.message), 'the same case is not drafted twice');
+  await assert.rejects(() => svc.draftTransmittal(dir, 2026), (e: any) => /not already sent to the Federal office/.test(e.message), 'the same case is not drafted twice');
   await svc.approveTransmittal(dir, t.id);
   await assert.rejects(() => svc.approveTransmittal(dir, t.id), (e: any) => e.code === 'wrong_state', 'approval happens once');
 });
