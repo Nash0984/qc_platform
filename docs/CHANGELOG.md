@@ -1,3 +1,6 @@
+## 2026-10-14 rules at start: one insert instead of one per rule
+- Loading the delivered rules at start now stops early when the database already holds every delivered rule, and otherwise adds the missing ones in a single set-based insert. Before, every start read and checked each rule one at a time (about 1.6 seconds). Same rows, same start-date correction path. The rule store and hardening tests pass (20 of 20).
+
 ## 2026-10-14 database: 38 migration files become one baseline
 - Nothing has shipped, so the 38 numbered files are now one `src/db/001_baseline.sql`. The schema is identical, checked by comparing both databases' catalogs (every column, constraint, index, trigger and function). The one difference is deliberate: `rule_records_governing_check` is now a validated constraint instead of "not valid" (the table is empty on a new database, and new rows were already checked).
 - Folded in: the 14 later column and constraint changes now sit in their `CREATE TABLE`; three functions that were redefined (`rule_governing_valid`, `cases_protect_findings`, `second_look_settings_guard`) appear once, in their final form; `second_look_evidence` moved ahead of the table that points at it.
