@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Operations records: status against agreed targets, setting targets, recording checks (scans, restore tests, drills), release history, and a scan for real-looking identifiers.
+ * @file System health records: status against agreed targets, setting targets, recording checks (scans, restore tests, drills), release history, and a scan for real-looking identifiers.
  * @module pages/Ops
  * @remarks
  * Data handled: No personal data in normal use; the real-data scan shows any possible real Social Security numbers or email addresses it found, as returned by the server.
@@ -34,12 +34,12 @@ const err = (e: unknown) => toast.error((e as Error).message);
 const TARGET: Record<string, string> = { availability_pct: "Uptime (percent)", backup_interval_hours: "Hours between backups", rpo_minutes: "Most data we can lose (minutes)", rto_minutes: "Longest time to get back up (minutes)", scan_fix_days: "Days to fix a scan finding", pen_test_interval_days: "Days between security tests", incident_notify_hours: "Hours to tell the state about an incident" };
 const EVID: Record<string, string> = { dependency_scan: "Check of software parts for known flaws", code_scan: "Scan of our own code", pen_test: "Security test by an outside team", restore_test: "Test of restoring from backup", incident_drill: "Practice incident", tls_scan: "Check that connections are encrypted", encryption_check: "Check that stored data is encrypted" };
 
-/** Operations: status against agreed targets, evidence records, releases, identifier scan. */
+/** System health: status against agreed targets, evidence records, releases, identifier scan. */
 export default function Ops() {
   const manage = has("ops:manage"); const rel = has("ops:release");
   return (
     <>
-      <PageHead title="Operations" sub="Records and checks against the targets this state has agreed. A target that is not set shows as “target not set”." />
+      <PageHead title="System health" sub="Records and checks against the targets this state has agreed. A target that is not set shows as “target not set”." />
       <Tabs defaultValue="status">
         <TabsList className="mb-4 flex h-auto flex-wrap justify-start"><TabsTrigger value="status">Status</TabsTrigger><TabsTrigger value="targets">Targets</TabsTrigger>{manage && <TabsTrigger value="evidence">Record a check</TabsTrigger>}<TabsTrigger value="releases">Releases</TabsTrigger>{manage && <TabsTrigger value="scan">Real-data scan</TabsTrigger>}</TabsList>
         <TabsContent value="status"><Status /></TabsContent>
@@ -62,7 +62,7 @@ function Status() {
     <Panel title="Status">
       {entries.length === 0 ? <Empty>No status to show. Set targets and record checks on the other tabs.</Empty> : (
         <Table>
-          <TableCaption className="sr-only">Operations status</TableCaption>
+          <TableCaption className="sr-only">System health status</TableCaption>
           <TableHeader><TableRow><TableHead>Item</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
           <TableBody>{entries.map(([k, v]) => <TableRow key={k}><TableCell className="font-medium">{TARGET[k] ?? EVID[k] ?? k}</TableCell><TableCell className="whitespace-normal break-words">{show(v)}</TableCell></TableRow>)}</TableBody>
         </Table>)}

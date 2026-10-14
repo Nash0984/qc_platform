@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the risk screen's production health figure (computed from reviewed flagged cases and never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
- * @module screenGaps.test
- * @see docs/RISK_SCREEN_DESIGN.md (slices 7 and 8)
+ * @file Tests for the second-look list's production health figure (computed from reviewed flagged cases and never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
+ * @module secondLookGaps.test
+ * @see docs/SECOND_LOOK_DESIGN.md (slices 7 and 8)
  * @remarks
  * Data handled: demo-tenant cases and test users; no real data.
  * Access: none - runs in an in-memory test database with test principals.
@@ -16,16 +16,16 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiEnv } from './support.js';
-import { ScreenService, MODEL_ID, type ScreenModel } from '../src/domain/screenService.js';
-import { loadRuleList } from '../src/domain/screenRules.js';
-import { productionHealth } from '../src/domain/screenEvidence.js';
-import { insertEvidence } from './screenEvidenceFixture.js';
+import { SecondLookService, MODEL_ID, type SecondLookModel } from '../src/domain/secondLookService.js';
+import { loadRuleList } from '../src/domain/secondLookRules.js';
+import { productionHealth } from '../src/domain/secondLookEvidence.js';
+import { insertEvidence } from './secondLookEvidenceFixture.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 const HEAD = 'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
 const text = [HEAD, ...(['1', '2-3', '4+'] as const).map((s, i) => `${i + 1},core,"HH_size_n >= 1",${s},national,0.6,0.5,100,10`)].join('\n') + '\n';
 const f = join(mkdtempSync(join(tmpdir(), 'sg-')), 'l.csv'); writeFileSync(f, text);
-const model = (): ScreenModel => ({ id: MODEL_ID, version: 'test', listFile: 'x_budget05.csv', budget: '05', roles: ['core'], list: loadRuleList(f, createHash('sha256').update(text).digest('hex')) });
+const model = (): SecondLookModel => ({ id: MODEL_ID, version: 'test', listFile: 'x_budget05.csv', budget: '05', roles: ['core'], list: loadRuleList(f, createHash('sha256').update(text).digest('hex')) });
 const MONTH = '2026-09';
 
 async function world() {
@@ -40,16 +40,16 @@ async function world() {
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const sup = await mk('sup-1', 'qc_supervisor'); const rev = await mk('rev-1', 'qc_reviewer', 'sup-1'); await mk('rev-9', 'qc_reviewer');
-  return { e, tenant, svc: new ScreenService(e.db, e.cfg, e.audit, e.qc), sup, rev, mk };
+  return { e, tenant, svc: new SecondLookService(e.db, e.cfg, e.audit, e.qc), sup, rev, mk };
 }
 
 test('production health counts reviewed flagged cases only, and nothing reviewed is null not zero', async () => {
   const { e, tenant, svc, sup } = await world();
   assert.deepEqual(await productionHealth(e.db, tenant, 'x_budget05.csv'), { labelled: 0, rollingPrecision: null });
-  const run = await svc.scoreFile(MONTH, model(), 'job:screen');
+  const run = await svc.scoreFile(MONTH, model(), 'job:second_look');
   const flagged = (await svc.workList({ ...sup, roles: ['qc_supervisor'] }, run.id)).filter((x) => x.arm !== 'comparison');
   assert.ok(flagged.length >= 4);
-  const items = (await e.db.query<any>("SELECT prediction_id FROM screen_worklist WHERE run_id=$1 AND arm='flagged' ORDER BY position", [run.id])).rows.map((r) => r.prediction_id as string);
+  const items = (await e.db.query<any>("SELECT prediction_id FROM second_look_worklist WHERE run_id=$1 AND arm='flagged' ORDER BY position", [run.id])).rows.map((r) => r.prediction_id as string);
   await svc.recordDisposition(sup, run.id, items[0]!, 'reviewed_corrected');
   await svc.recordDisposition(sup, run.id, items[1]!, 'reviewed_no_issue');
   await svc.recordDisposition(sup, run.id, items[2]!, 'not_reviewed', 'No time before the deadline');
@@ -67,18 +67,18 @@ test('the supervisor sees only their own reviewers; others are refused', async (
 test('case history is for screen readers who can read the case; the work-list reviewer never gets it', async () => {
   const e = await apiEnv(); const dir = await e.signin('director@demo.example'), rev = await e.signin('reviewer1@demo.example');
   const id = (await e.db.query<any>('SELECT id FROM cases LIMIT 1')).rows[0].id as string;
-  assert.equal((await e.call(rev, 'GET', `/api/screen/cases/${id}`)).status, 403);
-  const r = await e.call(dir, 'GET', `/api/screen/cases/${id}`);
+  assert.equal((await e.call(rev, 'GET', `/api/second-look/cases/${id}`)).status, 403);
+  const r = await e.call(dir, 'GET', `/api/second-look/cases/${id}`);
   assert.equal(r.status, 200); assert.ok(Array.isArray(r.json));
-  assert.equal((await e.call(dir, 'GET', '/api/screen/reviewers')).status, 403);
+  assert.equal((await e.call(dir, 'GET', '/api/second-look/reviewers')).status, 403);
 });
 
 test('while a list is live its health is computed on the server and a supplied figure is ignored; proposals and evidence carry names', async () => {
   const { e, tenant, sup } = await world();
   const admin = await (async () => { await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','Sam Admin','human','active')", [tenant]); await e.db.query("INSERT INTO user_roles (user_id, role_id) VALUES ('adm-1','system_admin')"); return { id: 'adm-1', kind: 'human', roles: ['system_admin'], aal: 2, office: null, mfaAt: new Date() } as Principal; })();
-  const { ScreenSettingsService } = await import('../src/domain/screenSettings.js');
-  const { syntheticCases } = await import('./screenEvidenceFixture.js');
-  const settings = new ScreenSettingsService(e.db, e.cfg, e.audit);
+  const { SecondLookSettingsService } = await import('../src/domain/secondLookSettings.js');
+  const { syntheticCases } = await import('./secondLookEvidenceFixture.js');
+  const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
   const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
   const ev = await insertEvidence(e.db, tenant, FILE, 'core', 'sup-1');
   const p = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: ev });
@@ -86,7 +86,7 @@ test('while a list is live its health is computed on the server and a supplied f
   await e.db.query("INSERT INTO user_roles (user_id, role_id) VALUES ('dir-1','qc_director')");
   await settings.decide({ id: 'dir-1', kind: 'human', roles: ['qc_director'], aal: 2, office: null, mfaAt: new Date() }, p.id, { approve: true, note: 'Approved for the pilot' });
   const r = await settings.evidence.prepare(admin, { listFile: FILE, roles: 'core', cases: syntheticCases({ perGroup: 10 }), groupName: 'g', attestRandomSample: true, health: { labelled: 999, rollingPrecision: 0.99 } });
-  const stored = (await e.db.query<any>('SELECT health FROM screen_evidence WHERE id=$1', [r.id])).rows[0].health;
+  const stored = (await e.db.query<any>('SELECT health FROM second_look_evidence WHERE id=$1', [r.id])).rows[0].health;
   const h = typeof stored === 'string' ? JSON.parse(stored) : stored;
   assert.deepEqual(h, { labelled: 0, rollingPrecision: null }, 'nothing reviewed yet under this list, whatever the caller said');
   const list = await settings.list(admin); assert.equal(list.changes[0]!.proposedByName, 'Sam Admin');

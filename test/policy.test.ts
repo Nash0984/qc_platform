@@ -187,7 +187,7 @@ describe('separation of duties', () => {
     assert.equal(pol.canDecide(sup, 'HG-3', { now: NOW }).allow, true);
   });
   test('config defines SOD-1 to SOD-6 with the expected actions', () => {
-    assert.deepEqual(cfg.separationOfDuties.map((s) => [s.id, s.action]), [['SOD-1', 'case:clear'], ['SOD-2', 'case:amend'], ['SOD-3', 'transmit:approve'], ['SOD-4', 'param:decide'], ['SOD-5', 'screen:configure'], ['SOD-6', 'iee:configure']]);
+    assert.deepEqual(cfg.separationOfDuties.map((s) => [s.id, s.action]), [['SOD-1', 'case:clear'], ['SOD-2', 'case:amend'], ['SOD-3', 'transmit:approve'], ['SOD-4', 'param:decide'], ['SOD-5', 'second_look:configure'], ['SOD-6', 'iee:configure']]);
   });
 });
 

@@ -215,7 +215,7 @@ export class CaseService {
     if (k === 'field_work') d.tasks.forEach((t) => items.push({ ok: !t.req || t.st === 'Done' || t.st === 'N/A', text: `${t.label} (${t.st})` }));
     if (k === 'determination') {
       items.push({ ok: d.compReviewed, text: 'Computation sheet reviewed and accepted by the reviewer' });
-      if (V && V.over === null) items.push({ ok: false, text: `The error tolerance threshold for sample month ${s.sample_month} has not been published by FNS, so this review cannot be completed` });
+      if (V && V.over === null) items.push({ ok: false, text: `The error tolerance threshold for sample month ${s.sample_month} has not been published by FNA, so this review cannot be completed` });
       if (V?.over) items.push({ ok: d.findings.length > 0, text: `Variance of ${usd(V.amt)} exceeds the ${usd(this.qc.toleranceCents(s.sample_month))} threshold: at least one finding is required` });
       const fp = findingProblems(d.findings, V, this.qc.anyElementNatures(s.sample_month));
       fp.forEach((x) => items.push({ ok: false, text: x }));
@@ -489,15 +489,15 @@ export class CaseService {
     const dec = this.policy.canDecide(p, 'HG-5');
     if (!dec.allow) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { reason: dec.reason } }); throw new DomainError(dec.needsStepUp ? 'step_up_required' : 'forbidden', dec.reason, dec.needsStepUp ? 401 : 403); }
     const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
-    if (!t) throw new DomainError('not_found', 'Transmittal not found', 404);
-    if (t.status !== 'drafted') throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
+    if (!t) throw new DomainError('not_found', 'That Federal office upload was not found. Check the list and try again.', 404);
+    if (t.status !== 'drafted') throw new DomainError('wrong_state', 'This upload has already been approved or is not ready. Refresh the page to see its status.', 409);
     const ids: string[] = JSON.parse(t.case_ids);
     const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
     const still = await q<any>(this.db, "SELECT id FROM cases WHERE tenant_id=$1 AND stage=$3 AND id = ANY($2::text[])", [this.cfg.tenantId, ids, this.marks.cleared]);
     if (still.length !== ids.length) throw new DomainError('case_set_changed', 'The cases in this transmittal have changed since it was drafted; draft it again', 409);
     if (clearedBy.some((x) => x.cleared_by === p.id)) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { rule: 'SOD-3' } }); throw new DomainError('forbidden', 'The approver cleared cases in this batch', 403); }
     const upd = await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1 AND status='drafted' RETURNING id", [id, p.id]);
-    if (!(upd as any).rows?.length) throw new DomainError('wrong_state', 'Transmittal is not awaiting approval', 409);
+    if (!(upd as any).rows?.length) throw new DomainError('wrong_state', 'This upload has already been approved or is not ready. Refresh the page to see its status.', 409);
     await this.db.query("UPDATE cases SET stage=$3, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=$4 AND id = ANY($2::text[])", [this.cfg.tenantId, ids, this.marks.released, this.marks.cleared]);
     for (const cid of ids) await this.event(p, cid, 'stage', this.stageName(this.marks.cleared), this.stageName(this.marks.released), 'normal', `Released in transmittal ${id}`);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: t.review_count, fileHash: t.file_hash, note: 'Released in this demo to a file only; no live submission to SNAP-QCS' } });
@@ -505,7 +505,7 @@ export class CaseService {
   async getTransmittal(p: Principal, id: string) {
     if (!this.policy.has(p, 'transmit:create') && !this.policy.has(p, 'case:read:all')) return this.deny(p, 'transmittal.read', undefined, 'no access');
     const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
-    if (!t) throw new DomainError('not_found', 'Transmittal not found', 404);
+    if (!t) throw new DomainError('not_found', 'That Federal office upload was not found. Check the list and try again.', 404);
     return t;
   }
   async listTransmittals(p: Principal) {

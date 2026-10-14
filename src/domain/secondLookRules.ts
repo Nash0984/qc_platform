@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads the delivered risk-screen rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file whose SHA-256 differs from the manifest, and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.
- * @module domain/screenRules
- * @see docs/RISK_SCREEN_DESIGN.md; config/screening/giannella-snap-qc/UPSTREAM_LISTS_README.md; 7 CFR 275.11
+ * @file Loads the delivered second-look rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file whose SHA-256 differs from the manifest, and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.
+ * @module domain/secondLookRules
+ * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/UPSTREAM_LISTS_README.md; 7 CFR 275.11
  * @remarks
  * Data handled: rule lists and the numeric features of one case (no names, addresses or identifiers); nothing is stored here.
  * Access: none - pure computation and a read of vendored files; the caller decides who may screen a case.
@@ -12,13 +12,13 @@
 import { createHash } from 'node:crypto';
 import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { FEATURE_NAMES, type FeatureName, type FeatureSet } from './screenFeatures.js';
+import { FEATURE_NAMES, type FeatureName, type FeatureSet } from './secondLookFeatures.js';
 
 export type Op = '<' | '<=' | '>' | '>=';
 export interface Condition { feature: FeatureName; op: Op; value: number }
 export type Stratum = '1' | '2-3' | '4+';
 export const STRATA: readonly Stratum[] = ['1', '2-3', '4+'];
-export interface ScreenRule {
+export interface SecondLookRule {
   rank: number;
   role: 'core' | 'buffer';
   stratum: Stratum;
@@ -30,7 +30,7 @@ export interface ScreenRule {
   /** Upstream training evidence. Provenance only: it is the public-data prior, not Delaware evidence. */
   precisionTrain: number; precisionTrainLcb: number; dollarsPerFlagTrain: number; nFlaggedState: number;
 }
-export interface RuleList { fileSha256: string; rules: ScreenRule[] }
+export interface RuleList { fileSha256: string; rules: SecondLookRule[] }
 
 /** Limits: a delivered list is about 40 KB; anything far larger is refused before it is read or parsed. */
 export const LIMITS = { fileBytes: 1_048_576, rows: 10_000, columns: 60, fieldChars: 2_000, conditions: 12 } as const;
@@ -111,7 +111,7 @@ function parseRuleListText(csv: string, fileSha256: string, requireEveryBand: bo
     if (dollarsPerFlagTrain < 0) throw new RuleListError(`rank ${rank}: dollars per flag is negative`);
     const nFlaggedState = int(get('n_flagged_state'), 'n_flagged_state');
     if (nFlaggedState < 0) throw new RuleListError(`rank ${rank}: flagged count is negative`);
-    return { rank, role, stratum, pool, conditions: parseRule(text), text, precisionTrain, precisionTrainLcb, dollarsPerFlagTrain, nFlaggedState } as ScreenRule;
+    return { rank, role, stratum, pool, conditions: parseRule(text), text, precisionTrain, precisionTrainLcb, dollarsPerFlagTrain, nFlaggedState } as SecondLookRule;
   }).sort((a, b) => a.rank - b.rank);
   if (requireEveryBand) for (const st of STRATA) if (!rules.some((r) => r.stratum === st && r.role === 'core')) throw new RuleListError(`rule list has no core rule for household stratum ${st}`);
   return { fileSha256, rules };
@@ -167,7 +167,7 @@ export function deliveredListNames(dir: string): string[] {
 }
 
 /** Where the delivered rule lists and their manifest live. */
-export const SCREEN_DIR = 'config/screening/giannella-snap-qc';
+export const SECOND_LOOK_DIR = 'config/screening/giannella-snap-qc';
 
 export const strataOf = (hh: number): Stratum => {
   if (!Number.isInteger(hh) || hh < 1) throw new RuleListError('household size must be a whole number of at least 1');
@@ -175,7 +175,7 @@ export const strataOf = (hh: number): Stratum => {
 };
 
 export type Tri = true | false | 'unknown';
-export type CaseScreen =
+export type CaseSecondLook =
   | { status: 'flagged'; firedRanks: number[]; topRank: number }
   | { status: 'not_flagged' }
   | { status: 'unavailable'; reason: 'household_size_unavailable' | 'rule_inputs_unavailable' | 'no_rules_for_band'; needs: string[] };
@@ -186,17 +186,17 @@ const test = (c: Condition, f: FeatureSet): Tri => {
   switch (c.op) { case '<': return x.value < c.value; case '<=': return x.value <= c.value; case '>': return x.value > c.value; default: return x.value >= c.value; }
 };
 /** Three-valued AND: one false condition settles the rule as false even when another input is missing. */
-export const ruleResult = (r: ScreenRule, f: FeatureSet): Tri => {
+export const ruleResult = (r: SecondLookRule, f: FeatureSet): Tri => {
   let unknown = false;
   for (const c of r.conditions) { const t = test(c, f); if (t === false) return false; if (t === 'unknown') unknown = true; }
   return unknown ? 'unknown' : true;
 };
 
 /** A list's active rules grouped by household band, built once so a whole monthly file does not rescan every rule for every case. */
-export interface RuleIndex { byStratum: Map<Stratum, ScreenRule[]> }
+export interface RuleIndex { byStratum: Map<Stratum, SecondLookRule[]> }
 export function indexRules(list: RuleList, roles: ('core' | 'buffer')[] = ['core']): RuleIndex {
   if (!roles.length) throw new RuleListError('no rule roles are active');
-  const byStratum = new Map<Stratum, ScreenRule[]>(STRATA.map((s) => [s, []]));
+  const byStratum = new Map<Stratum, SecondLookRule[]>(STRATA.map((s) => [s, []]));
   for (const r of list.rules) if (roles.includes(r.role)) byStratum.get(r.stratum)!.push(r);
   return { byStratum };
 }
@@ -206,7 +206,7 @@ export function indexRules(list: RuleList, roles: ('core' | 'buffer')[] = ['core
  * Not flagged only when at least one active rule exists for the band, every one could be checked, and none fired.
  * Otherwise unavailable, naming the inputs: a missing fact, or a list with nothing for this band, never reads as "not flagged".
  */
-export function screenIndexed(idx: RuleIndex, f: FeatureSet): CaseScreen {
+export function secondLookIndexed(idx: RuleIndex, f: FeatureSet): CaseSecondLook {
   const hh = f.HH_size_n;
   if (!hh.ok) return { status: 'unavailable', reason: 'household_size_unavailable', needs: hh.needs };
   const rules = idx.byStratum.get(strataOf(hh.value))!;
@@ -222,7 +222,7 @@ export function screenIndexed(idx: RuleIndex, f: FeatureSet): CaseScreen {
   return { status: 'not_flagged' };
 }
 
-/** Screens one case: the same result as `screenIndexed`, for callers that have only one case. */
-export function screenCase(list: RuleList, f: FeatureSet, opts: { roles?: ('core' | 'buffer')[] } = {}): CaseScreen {
-  return screenIndexed(indexRules(list, opts.roles ?? ['core']), f);
+/** Screens one case: the same result as `secondLookIndexed`, for callers that have only one case. */
+export function secondLookCase(list: RuleList, f: FeatureSet, opts: { roles?: ('core' | 'buffer')[] } = {}): CaseSecondLook {
+  return secondLookIndexed(indexRules(list, opts.roles ?? ['core']), f);
 }

@@ -2,24 +2,24 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Test helper that stores a piece of risk-screen evidence directly in the test database: by default one that passes every promotion gate, or a variant that fails one, without needing a labelled file scored against a real delivered list.
- * @module screenEvidenceFixture
- * @see docs/RISK_SCREEN_DESIGN.md (slice 7)
+ * @file Test helper that stores a piece of second-look evidence directly in the test database: by default one that passes every promotion gate, or a variant that fails one, without needing a labelled file scored against a real delivered list.
+ * @module secondLookEvidenceFixture
+ * @see docs/SECOND_LOOK_DESIGN.md (slice 7)
  * @remarks
  * Data handled: synthetic counts built from invented cases; no real data.
  * Access: none - test support only.
  */
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../src/db/client.js';
-import { backtest, type LabelledCase } from '../src/domain/screenBacktest.js';
-import { defaultPolicy } from '../src/domain/screenEvidence.js';
-import { fairnessReport } from '../src/domain/screenFairness.js';
-import { FEATURE_NAMES, type FeatureSet } from '../src/domain/screenFeatures.js';
-import { STRATA, type RuleIndex, type ScreenRule } from '../src/domain/screenRules.js';
+import { backtest, type LabelledCase } from '../src/domain/secondLookBacktest.js';
+import { defaultPolicy } from '../src/domain/secondLookEvidence.js';
+import { fairnessReport } from '../src/domain/secondLookFairness.js';
+import { FEATURE_NAMES, type FeatureSet } from '../src/domain/secondLookFeatures.js';
+import { STRATA, type RuleIndex, type SecondLookRule } from '../src/domain/secondLookRules.js';
 
 const v = (value: number) => ({ ok: true as const, value });
 const feats = (kids: number): FeatureSet => Object.fromEntries(FEATURE_NAMES.map((n) => [n, n === 'HH_size_n' ? v(2) : n === 'children_i' ? v(kids) : { ok: false, needs: ['x.' + n] }])) as FeatureSet;
-const rule = (stratum: (typeof STRATA)[number]): ScreenRule => ({ rank: 1, role: 'core', stratum, pool: 'national', conditions: [{ feature: 'children_i', op: '>=', value: 1 }], text: 'children_i >= 1', precisionTrain: 0.5, precisionTrainLcb: 0.4, dollarsPerFlagTrain: 100, nFlaggedState: 10 });
+const rule = (stratum: (typeof STRATA)[number]): SecondLookRule => ({ rank: 1, role: 'core', stratum, pool: 'national', conditions: [{ feature: 'children_i', op: '>=', value: 1 }], text: 'children_i >= 1', precisionTrain: 0.5, precisionTrainLcb: 0.4, dollarsPerFlagTrain: 100, nFlaggedState: 10 });
 const idx: RuleIndex = { byStratum: new Map(STRATA.map((s) => [s, [rule(s)]])) };
 
 export function syntheticCases(opts: { perGroup?: number; flaggedPrecision?: number; skewB?: boolean } = {}): LabelledCase[] {
@@ -40,7 +40,7 @@ export async function insertEvidence(db: Db, tenantId: string, listFile: string,
   const cases = syntheticCases({ flaggedPrecision: o.failAccuracy ? 0.05 : 0.6, skewB: o.skewB });
   const hold = cases.filter((c) => c.month.startsWith('2024'));
   const id = randomUUID();
-  await db.query('INSERT INTO screen_evidence (id, tenant_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by, prepared_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14::timestamptz, now()))',
+  await db.query('INSERT INTO second_look_evidence (id, tenant_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by, prepared_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14::timestamptz, now()))',
     [id, tenantId, listFile, roles, 'a'.repeat(64), cases.length, 'g', JSON.stringify(defaultPolicy(o.requireHealth === true)), JSON.stringify(backtest(cases, idx)), JSON.stringify(backtest(hold, idx)),
       JSON.stringify(fairnessReport(cases, idx, 'g')), JSON.stringify(o.health === undefined ? { labelled: 300, rollingPrecision: 0.6 } : o.health), preparedBy, o.preparedAt ?? null]);
   return id;

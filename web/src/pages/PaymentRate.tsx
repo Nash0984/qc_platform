@@ -27,7 +27,7 @@ export default function PaymentRate() {
   const plan = useApi<any>(ok ? `/api/sample/plan?fy=${fy}&caseType=Active` : null, [fy]);
   return (
     <>
-      <PageHead title="Payment error rate" sub="Each month's reviews are weighted up to that month's universe of cases (7 CFR 275.23), then compared with what FNS has published." />
+      <PageHead title="Payment error rate" sub="Each month's reviews are weighted up to that month's universe of cases (7 CFR 275.23), then compared with what FNA has published." />
       <Panel className="mb-4"><TextField label="Federal fiscal year" hint="October to September" value={fy} onChange={(e) => setFy(e.target.value)} className="w-40" inputMode="numeric" /></Panel>
       {rate.loading ? <Loading /> : rate.error ? <ErrorBox e={rate.error} /> : rate.data && (() => { const r = rate.data; const c = r.computed; return (<>
         <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
@@ -39,7 +39,7 @@ export default function PaymentRate() {
         <Panel title="Cost-share tier" hint="State cost sharing of benefits under the 2025 reconciliation law (P.L. 119-21) starts with fiscal year 2028; before that the answer says so instead of naming a tier." className="mb-4">
           {r.costShare.computed?.inForce === false ? <Chip tone="info">Not in force for fiscal year {r.fiscalYear}</Chip> : <pre className="mono text-xs">{JSON.stringify(r.costShare, null, 1)}</pre>}
         </Panel>
-        <div className="mb-4"><Banner tone="info">Method: {r.method.replaceAll("_", " ")}. The federal re-review regression (275.23(b)(2)) needs FNS's own findings, which this platform does not hold, so this is the State's rate before that adjustment.</Banner></div>
+        <div className="mb-4"><Banner tone="info">Method: {r.method.replaceAll("_", " ")}. The federal re-review regression (275.23(b)(2)) needs FNA's own findings, which this platform does not hold, so this is the State's rate before that adjustment.</Banner></div>
       </>); })()}
       <Panel title="Sample plan (Active cases)" className="overflow-x-auto">
         {plan.loading ? <Loading /> : plan.error ? <Empty>{plan.error.message}</Empty> : !plan.data ? <Empty>No plan.</Empty> : (

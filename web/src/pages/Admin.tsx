@@ -98,20 +98,20 @@ export function How() {
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   return (
     <>
-      <PageHead title="How it works" sub="Every role, duty and rule below is configuration, not code. A state can retitle roles, change duties, add gates or change who may decide what without a software change. Each duty shows the public source it came from." />
-      <Panel title="Human decision points" className="mb-4 overflow-x-auto">
-        <Table><TableHeader><TableRow><TableHead>Gate</TableHead><TableHead>Decision</TableHead><TableHead>Who</TableHead><TableHead>Extra checks</TableHead></TableRow></TableHeader>
-          <TableBody>{h.gates.map((g: any) => <TableRow key={g.id}><TableCell><b>{g.id}</b> {g.name}</TableCell><TableCell>{g.decides}</TableCell><TableCell>{h.roles[g.requiredRole]?.label ?? g.requiredRole}</TableCell><TableCell>{g.stepUp && <Chip tone="info">recent MFA</Chip>}</TableCell></TableRow>)}</TableBody></Table>
+      <PageHead title="How it works" sub="Roles, duties and rules here are settings, not code. Your State can rename roles, change duties, add decision points, or change who decides what, without a software update. Each duty shows the public source it comes from. USDA's Food and Nutrition Administration (FNA, formerly FNS) is the federal agency." />
+      <Panel title="Decisions a person must make" className="mb-4 overflow-x-auto">
+        <Table><TableHeader><TableRow><TableHead>Decision point</TableHead><TableHead>Decision</TableHead><TableHead>Who</TableHead><TableHead>Extra check</TableHead></TableRow></TableHeader>
+          <TableBody>{h.gates.map((g: any) => <TableRow key={g.id}><TableCell>{g.name}</TableCell><TableCell>{g.decides}</TableCell><TableCell>{h.roles[g.requiredRole]?.label ?? g.requiredRole}</TableCell><TableCell>{g.stepUp && <Chip tone="info">Needs a recent multi-factor sign-in</Chip>}</TableCell></TableRow>)}</TableBody></Table>
       </Panel>
-      <Panel title="Separation of duties" className="mb-4"><ul className="space-y-1 text-sm">{h.sod.map((s: any) => <li key={s.id}><b>{s.id}</b> {s.text}</li>)}{h.exclusions.map((e: string[]) => <li key={e.join()} className="text-xs text-muted-foreground">Cannot hold both: {e[0]} and {e[1]}</li>)}</ul></Panel>
+      <Panel title="Jobs one person cannot combine" className="mb-4"><ul className="space-y-1 text-sm">{h.sod.map((s: any) => <li key={s.id}>{s.text}</li>)}{h.exclusions.map((e: string[]) => <li key={e.join()} className="text-xs text-muted-foreground">One person cannot hold both {e[0]} and {e[1]}</li>)}</ul></Panel>
       <div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         {Object.entries<any>(h.roles).map(([k, r]) => (
-          <Panel key={k} title={r.label} actions={<div className="flex gap-1">{r.kind === "service" && <Chip tone="warn">service account</Chip>}{r.postTransmissionOnly && <Chip tone="info">results only after transmission</Chip>}{r.readOnly && <Chip>read-only</Chip>}</div>}>
+          <Panel key={k} title={r.label} actions={<div className="flex gap-1">{r.kind === "service" && <Chip tone="warn">System account</Chip>}{r.postTransmissionOnly && <Chip tone="info">Sees results only after they go to FNA</Chip>}{r.readOnly && <Chip>View only</Chip>}</div>}>
             <ul className="mb-3 list-disc space-y-1 break-words pl-5 text-sm">{r.duties.map((d: any) => <li key={d.text}>{d.text} <span className="text-xs text-muted-foreground">({d.source})</span></li>)}</ul>
-            <div className="flex flex-wrap gap-1">{r.permissions.map((p: string) => <Chip key={p} className="mono">{p}</Chip>)}</div>
+            <details className="text-xs"><summary className="cursor-pointer">Permission names (for administrators)</summary><div className="mt-2 flex flex-wrap gap-1">{r.permissions.map((p: string) => <Chip key={p} className="mono">{p}</Chip>)}</div></details>
           </Panel>))}
       </div>
-      <Panel title="Parameters (benefit tables and threshold)"><ul className="space-y-1 break-words text-sm">{Object.entries<any>(h.params).map(([k, p]) => <li key={k}><span className="mono break-all">{k}</span> <Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "verified" : "not verified"}</Chip> <span className="text-xs text-muted-foreground">{p.source}</span></li>)}</ul></Panel>
+      <Panel title="Benefit tables and error threshold"><ul className="space-y-1 break-words text-sm">{Object.entries<any>(h.params).map(([k, p]) => <li key={k}><span className="mono break-all">{k}</span> <Chip tone={p.verified ? "ok" : "warn"}>{p.verified ? "Checked" : "Not checked"}</Chip> <span className="text-xs text-muted-foreground">{p.source}</span></li>)}</ul></Panel>
     </>
   );
 }

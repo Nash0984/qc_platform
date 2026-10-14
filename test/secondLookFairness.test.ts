@@ -2,24 +2,24 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the risk-screen fairness report and promotion gates: normal and two-proportion statistics, minimum group size and insufficient_data, disparity detection with correction, sample-size basis, and every promotion gate including preparer and approver separation.
- * @module screenFairness.test
- * @see docs/RISK_SCREEN_DESIGN.md (slice 7)
+ * @file Tests for the second-look fairness report and promotion gates: normal and two-proportion statistics, minimum group size and insufficient_data, disparity detection with correction, sample-size basis, and every promotion gate including preparer and approver separation.
+ * @module secondLookFairness.test
+ * @see docs/SECOND_LOOK_DESIGN.md (slice 7)
  * @remarks
  * Data handled: synthetic grouped cases and a one-rule list built in memory; no real data.
  * Access: none - pure computation.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalCdf, twoProportionP, fairnessReport, minFlaggedForLift, evaluatePromotion, type PromotionPolicy, type PromotionEvidence } from '../src/domain/screenFairness.js';
-import { backtest, type LabelledCase } from '../src/domain/screenBacktest.js';
-import { FEATURE_NAMES, type FeatureSet } from '../src/domain/screenFeatures.js';
-import { STRATA, type RuleIndex, type ScreenRule } from '../src/domain/screenRules.js';
+import { normalCdf, twoProportionP, fairnessReport, minFlaggedForLift, evaluatePromotion, type PromotionPolicy, type PromotionEvidence } from '../src/domain/secondLookFairness.js';
+import { backtest, type LabelledCase } from '../src/domain/secondLookBacktest.js';
+import { FEATURE_NAMES, type FeatureSet } from '../src/domain/secondLookFeatures.js';
+import { STRATA, type RuleIndex, type SecondLookRule } from '../src/domain/secondLookRules.js';
 
 const v = (value: number) => ({ ok: true as const, value });
 const feats = (kids: number | null): FeatureSet =>
   Object.fromEntries(FEATURE_NAMES.map((n) => [n, n === 'HH_size_n' ? v(2) : n === 'children_i' && kids !== null ? v(kids) : { ok: false, needs: ['x.' + n] }])) as FeatureSet;
-const rule = (stratum: (typeof STRATA)[number]): ScreenRule => ({ rank: 1, role: 'core', stratum, pool: 'national', conditions: [{ feature: 'children_i', op: '>=', value: 1 }], text: 'children_i >= 1', precisionTrain: 0.5, precisionTrainLcb: 0.4, dollarsPerFlagTrain: 100, nFlaggedState: 10 });
+const rule = (stratum: (typeof STRATA)[number]): SecondLookRule => ({ rank: 1, role: 'core', stratum, pool: 'national', conditions: [{ feature: 'children_i', op: '>=', value: 1 }], text: 'children_i >= 1', precisionTrain: 0.5, precisionTrainLcb: 0.4, dollarsPerFlagTrain: 100, nFlaggedState: 10 });
 const idx: RuleIndex = { byStratum: new Map(STRATA.map((s) => [s, [rule(s)]])) };
 let k = 0;
 const many = (n: number, group: string, flagged: number, errorsWhenFlagged: number, errorsWhenNot = 0, month = '2024-03'): LabelledCase[] =>

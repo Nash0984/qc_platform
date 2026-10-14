@@ -1,11 +1,11 @@
-# OMB M-25-21 determination for the risk screen
+# OMB M-25-21 determination for the second-look list
 
 Status: DRAFT for Graham O'Neill's decision. Prepared 2026-10-14. Nobody has signed it.
 
 ## What was asked
-Whether the risk screen is a "high-impact" use of AI under OMB memorandum M-25-21 (which replaced M-24-10), and what follows either way.
+Whether the second-look list is a "high-impact" use of AI under OMB memorandum M-25-21 (which replaced M-24-10), and what follows either way.
 
-## The test, from the primary text as read for docs/RISK_SCREEN_DESIGN.md
+## The test, from the primary text as read for docs/SECOND_LOOK_DESIGN.md
 High-impact means the AI output is a principal basis for a decision or action with a legal, material, binding or significant effect, whether or not a human is involved. The minimum practices for such uses are pre-deployment testing, an impact assessment, human oversight with a fail-safe, an appeal path and end-user feedback.
 
 ## Determination proposed

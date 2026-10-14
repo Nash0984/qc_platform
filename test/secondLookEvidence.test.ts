@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that turning the risk screen on needs passing, stored evidence: none, failing, wrong-list, old, or self-prepared evidence is refused; turning it off needs none; the evidence table is append-only; uploaded labelled cases are checked field by field and only aggregates are stored.
- * @module screenEvidence.test
- * @see docs/RISK_SCREEN_DESIGN.md (Labels, validation and promotion); HG-10; SOD-5
+ * @file Tests that turning the second-look list on needs passing, stored evidence: none, failing, wrong-list, old, or self-prepared evidence is refused; turning it off needs none; the evidence table is append-only; uploaded labelled cases are checked field by field and only aggregates are stored.
+ * @module secondLookEvidence.test
+ * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion); HG-10; SOD-5
  * @remarks
  * Data handled: synthetic labelled cases and test users only; no real data.
  * Access: none - runs in an in-memory test database with test principals.
@@ -12,9 +12,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv } from './support.js';
-import { ScreenSettingsService } from '../src/domain/screenSettings.js';
-import { parseLabelledCases, MAX_EVIDENCE_AGE_DAYS } from '../src/domain/screenEvidence.js';
-import { insertEvidence, syntheticCases } from './screenEvidenceFixture.js';
+import { SecondLookSettingsService } from '../src/domain/secondLookSettings.js';
+import { parseLabelledCases, MAX_EVIDENCE_AGE_DAYS } from '../src/domain/secondLookEvidence.js';
+import { insertEvidence, syntheticCases } from './secondLookEvidenceFixture.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
@@ -30,7 +30,7 @@ async function world() {
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const admin = await mk('adm-1', 'system_admin'), director = await mk('dir-1', 'qc_director'), admin2 = await mk('adm-2', 'system_admin');
-  const settings = new ScreenSettingsService(e.db, e.cfg, e.audit);
+  const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
   const ev = (o = {}, by = admin.id, list = FILE) => insertEvidence(e.db, tenant, list, 'core', by, o);
   const propose = (evidenceId?: string, enabled = true, list = FILE) => settings.propose(admin, { enabled, listFile: list, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId });
   return { e, tenant, admin, admin2, director, settings, ev, propose, mk };
@@ -79,9 +79,9 @@ test('replacing a live list also needs a healthy record from production', async 
 test('evidence rows cannot be changed, and a proposal cannot be repointed to other evidence', async () => {
   const { e, propose, ev } = await world();
   const id = await ev(); const { id: pid } = await propose(id);
-  for (const sql of ["UPDATE screen_evidence SET n_cases = 1", 'DELETE FROM screen_evidence', 'TRUNCATE screen_evidence']) await assert.rejects(() => e.db.query(sql), /append-only|cannot truncate/);
+  for (const sql of ["UPDATE second_look_evidence SET n_cases = 1", 'DELETE FROM second_look_evidence', 'TRUNCATE second_look_evidence']) await assert.rejects(() => e.db.query(sql), /append-only|cannot truncate/);
   const other = await ev();
-  await assert.rejects(() => e.db.query('UPDATE screen_settings SET evidence_id=$1 WHERE id=$2', [other, pid]), /append-only/);
+  await assert.rejects(() => e.db.query('UPDATE second_look_settings SET evidence_id=$1 WHERE id=$2', [other, pid]), /append-only/);
 });
 
 test('labelled cases are checked field by field; a bad file is refused whole', () => {
@@ -105,10 +105,10 @@ test('prepare scores the delivered list, keeps only aggregates, needs the attest
   const r = await settings.evidence.prepare(admin, base);
   assert.equal(r.pass, false, 'a tiny file cannot pass the sample gate');
   assert.ok(r.gates.find((g) => g.id === 'sample' && !g.pass));
-  const stored = JSON.stringify((await e.db.query<any>('SELECT * FROM screen_evidence WHERE id=$1', [r.id])).rows[0]);
+  const stored = JSON.stringify((await e.db.query<any>('SELECT * FROM second_look_evidence WHERE id=$1', [r.id])).rows[0]);
   assert.equal(stored.includes('"k0"'), false, 'no case key is stored');
   assert.equal((await settings.evidence.list(admin)).length, 1);
   await assert.rejects(() => settings.evidence.list({ ...admin, id: 'z', roles: ['qc_reviewer'] }), (x: any) => x.status === 403);
-  const audit = (await e.db.query<any>("SELECT detail FROM audit_log WHERE action='screen.evidence.prepare' AND outcome='success'")).rows;
+  const audit = (await e.db.query<any>("SELECT detail FROM audit_log WHERE action='second_look.evidence.prepare' AND outcome='success'")).rows;
   assert.equal(audit.length, 1);
 });

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs the risk screen: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
- * @module domain/screenService
+ * @file Runs the second-look list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
+ * @module domain/secondLookService
  * @remarks
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
- * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with screen:work (a supervisor sees all of it, a reviewer only the cases given to them) or screen:read (all of it, unblinded); decisions need screen:work, and a reviewer can decide only an assigned case; a supervisor assigns with screen:work and case:assign, to a reviewer who reports to them; a run is started by a person with screen:run; reports need screen:read.
+ * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -17,33 +17,33 @@ import type { Audit } from '../audit/chain.js';
 import { calc, type CalcResult, type Inputs } from './calc.js';
 import type { QcRules } from './qcRules.js';
 import { DomainError } from './errors.js';
-import { screenFeatures, FEATURE_NAMES, type CertFacts, type FeatureSet } from './screenFeatures.js';
-import { loadDeliveredList, indexRules, SCREEN_DIR, screenIndexed, type CaseScreen, type RuleIndex, type RuleList } from './screenRules.js';
+import { secondLookFeatures, FEATURE_NAMES, type CertFacts, type FeatureSet } from './secondLookFeatures.js';
+import { loadDeliveredList, indexRules, SECOND_LOOK_DIR, secondLookIndexed, type CaseSecondLook, type RuleIndex, type RuleList } from './secondLookRules.js';
 import { Policy, type Principal } from '../policy/permissions.js';
-import { ScreenSettingsService } from './screenSettings.js';
+import { SecondLookSettingsService } from './secondLookSettings.js';
 import { caseSchema } from '../iee/canonical.js';
 import { toCertFacts } from '../iee/toEngine.js';
 
 /** What was run: the list file, its trusted digest, the review budget and which rule roles were active. */
-export interface ScreenModel {
+export interface SecondLookModel {
   id: string; version: string; listFile: string; budget: '05' | '10'; roles: ('core' | 'buffer')[]; list: RuleList;
 }
 export const MODEL_ID = 'snap_qc_rule_list';
 const SOURCE_VERSION = 'giannella-v2.7.0';
-export { SCREEN_DIR };
+export { SECOND_LOOK_DIR };
 
 /** Builds the model identity for a delivered list, from the manifest. The file name carries the budget (budget05 or budget10). */
-export function loadScreenModel(listFile: string, dir: string = SCREEN_DIR, roles: ('core' | 'buffer')[] = ['core']): ScreenModel {
+export function loadSecondLookModel(listFile: string, dir: string = SECOND_LOOK_DIR, roles: ('core' | 'buffer')[] = ['core']): SecondLookModel {
   const m = /budget(05|10)\.csv$/.exec(listFile);
   if (!m) throw new DomainError('bad_model', 'List file name must end in budget05.csv or budget10.csv', 400);
   return { id: MODEL_ID, version: SOURCE_VERSION, listFile, budget: m[1] as '05' | '10', roles, list: loadDeliveredList(dir, listFile) };
 }
 
-export type UnavailableReason = Extract<CaseScreen, { status: 'unavailable' }>['reason'] | 'case_type_not_modelled' | 'calculation_failed' | 'case_data_unreadable';
-export type ScreenResult = 'flagged' | 'not_flagged' | 'unavailable';
+export type UnavailableReason = Extract<CaseSecondLook, { status: 'unavailable' }>['reason'] | 'case_type_not_modelled' | 'calculation_failed' | 'case_data_unreadable';
+export type SecondLookResult = 'flagged' | 'not_flagged' | 'unavailable';
 export interface PredictionRow {
   id: string; caseId: string | null; runKind: 'sampled_case' | 'file_run'; sampleMonth: string; modelId: string; modelVersion: string; listFile: string; listSha256: string; budget: string;
-  result: ScreenResult; unavailableReason: UnavailableReason | null; firedRanks: number[]; needs: string[]; features: Record<string, number | null>; provenance: 'unvalidated_prior' | 'validated'; runBy: string; createdAt: string;
+  result: SecondLookResult; unavailableReason: UnavailableReason | null; firedRanks: number[]; needs: string[]; features: Record<string, number | null>; provenance: 'unvalidated_prior' | 'validated'; runBy: string; createdAt: string;
 }
 
 
@@ -72,11 +72,11 @@ const DataSchema = z.object({ ew: z.object({ hh: z.number() }).passthrough(), fa
 const featureValues = (f: FeatureSet): Record<string, number | null> => Object.fromEntries(FEATURE_NAMES.map((n) => [n, f[n].ok ? (f[n] as { value: number }).value : null]));
 
 /**
- * The risk screen as it touches cases. It records what it saw and, for a flagged sampled case, opens one human decision (HG-2).
- * It reads cases and writes only screen_predictions, hitl_tasks and the audit log. It has no access to the sample tables or to
- * sample selection, by construction (test/screenService.test.ts reads this file and the migration to prove it).
+ * The second-look list as it touches cases. It records what it saw and, for a flagged sampled case, opens one human decision (HG-2).
+ * It reads cases and writes only second_look_predictions, hitl_tasks and the audit log. It has no access to the sample tables or to
+ * sample selection, by construction (test/secondLookService.test.ts reads this file and the migration to prove it).
  */
-export class ScreenService {
+export class SecondLookService {
   private policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }
 
@@ -94,7 +94,7 @@ export class ScreenService {
    * Writes one prediction row. A flagged case also gets one open HG-2 suggestion for the assigned reviewer; an unavailable result is recorded and shown
    * but never blocks the case. `runBy` is a user id or a job name; the caller authorises the run.
    */
-  async scoreSampledCase(caseId: string, model: ScreenModel, runBy: string): Promise<PredictionRow> {
+  async scoreSampledCase(caseId: string, model: SecondLookModel, runBy: string): Promise<PredictionRow> {
     const c = await one<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const row = this.evaluate(c, model, indexRules(model.list, model.roles), 'sampled_case', runBy);
@@ -102,25 +102,25 @@ export class ScreenService {
     const gate = this.cfg.humanGates.find((g) => g.id === 'HG-2');
     const done = await this.db.transaction(async (tx) => {
       await tx.query(
-        'INSERT INTO screen_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)',
+        'INSERT INTO second_look_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)',
         [row.id, this.cfg.tenantId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy]);
       if (row.result === 'flagged' && gate) {
-        const prior = await q<any>(tx, "SELECT payload FROM hitl_tasks WHERE case_id=$1 AND tenant_id=$2 AND gate_id='HG-2' AND kind='risk-screen'", [row.caseId, this.cfg.tenantId]);
+        const prior = await q<any>(tx, "SELECT payload FROM hitl_tasks WHERE case_id=$1 AND tenant_id=$2 AND gate_id='HG-2' AND kind='second-look'", [row.caseId, this.cfg.tenantId]);
         const already = prior.some((t) => { try { return JSON.parse(t.payload).listSha256 === row.listSha256; } catch { return false; } });
         if (!already) await tx.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, assignee_id, payload) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-          [randomUUID(), this.cfg.tenantId, 'HG-2', 'risk-screen', row.caseId, gate.requiredRole, c.reviewer_id ?? null,
+          [randomUUID(), this.cfg.tenantId, 'HG-2', 'second-look', row.caseId, gate.requiredRole, c.reviewer_id ?? null,
             JSON.stringify({ predictionId: row.id, listSha256: row.listSha256, firedRanks: row.firedRanks, rules: ruleText, provenance: row.provenance, note: 'This case matches a pattern seen in past payment errors. It is a reason to look closely, not a finding.' })]);
       }
-      return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'screen.run', resourceType: 'case', resourceId: row.caseId ?? '', outcome: 'success', detail: { result: row.result, reason: row.unavailableReason, model: row.modelId, version: row.modelVersion, list: row.listFile, sha256: row.listSha256 } });
+      return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'second_look.run', resourceType: 'case', resourceId: row.caseId ?? '', outcome: 'success', detail: { result: row.result, reason: row.unavailableReason, model: row.modelId, version: row.modelVersion, list: row.listFile, sha256: row.listSha256 } });
     });
     done();
     return row;
   }
 
   /** Scores one case row against an indexed list and returns the prediction (not yet stored). Never throws for bad case data: that is recorded as unavailable. */
-  private evaluate(c: any, model: ScreenModel, idx: RuleIndex, kind: PredictionRow['runKind'], runBy: string): PredictionRow {
+  private evaluate(c: any, model: SecondLookModel, idx: RuleIndex, kind: PredictionRow['runKind'], runBy: string): PredictionRow {
     const base = { caseId: c.id as string, sampleMonth: String(c.sample_month) };
-    let screen: CaseScreen | { status: 'unavailable'; reason: UnavailableReason; needs: string[] }; let features: Record<string, number | null> = {};
+    let screen: CaseSecondLook | { status: 'unavailable'; reason: UnavailableReason; needs: string[] }; let features: Record<string, number | null> = {};
     try {
       if (c.case_type === 'Negative') screen = { status: 'unavailable', reason: 'case_type_not_modelled', needs: [] };
       else {
@@ -131,7 +131,7 @@ export class ScreenService {
           let result: CalcResult | undefined;
           try { result = calc(ew, this.qc.context(base.sampleMonth)); } catch { /* a figure the computation refuses is recorded as unavailable below */ }
           if (!result) screen = { status: 'unavailable', reason: 'calculation_failed', needs: [] };
-          else { const f = screenFeatures({ ew, result, cert: this.certFacts(parsed.data) }); features = featureValues(f); screen = screenIndexed(idx, f); }
+          else { const f = secondLookFeatures({ ew, result, cert: this.certFacts(parsed.data) }); features = featureValues(f); screen = secondLookIndexed(idx, f); }
         }
       }
     } catch { screen = { status: 'unavailable', reason: 'case_data_unreadable', needs: [] }; }
@@ -153,7 +153,7 @@ export class ScreenService {
    * until the supervisor records a decision. The draw uses only the screen's own results and a recorded seed; it never reads or changes
    * which cases are sampled for QC. `runBy` is a user id or a job name; the caller authorises the run.
    */
-  async scoreFile(sampleMonth: string, model: ScreenModel, runBy: string, settingsVersion: number | null = null): Promise<RunSummary> {
+  async scoreFile(sampleMonth: string, model: SecondLookModel, runBy: string, settingsVersion: number | null = null): Promise<RunSummary> {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth)) throw new DomainError('bad_month', 'Month must look like 2026-09', 400);
     const cases = await q<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE tenant_id=$1 AND sample_month=$2 ORDER BY id', [this.cfg.tenantId, sampleMonth]);
     if (!cases.length) throw new DomainError('no_cases', 'There are no cases for that month', 404);
@@ -169,12 +169,12 @@ export class ScreenService {
       for (let i = 0; i < rows.length; i += 100) {
         const chunk = rows.slice(i, i + 100); const args: unknown[] = [];
         const values = chunk.map((row, k) => { const o = k * 18; args.push(row.id, this.cfg.tenantId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy); return `(${Array.from({ length: 18 }, (_, j) => `$${o + j + 1}`).join(',')})`; });
-        await tx.query(`INSERT INTO screen_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ${values.join(',')}`, args);
+        await tx.query(`INSERT INTO second_look_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ${values.join(',')}`, args);
       }
-      await tx.query('INSERT INTO screen_runs (id, tenant_id, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, comparison_seed, n_cases, n_flagged, n_not_flagged, n_unavailable, n_comparison, run_by, settings_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
+      await tx.query('INSERT INTO second_look_runs (id, tenant_id, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, comparison_seed, n_cases, n_flagged, n_not_flagged, n_unavailable, n_comparison, run_by, settings_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
         [run.id, this.cfg.tenantId, sampleMonth, run.modelId, run.modelVersion, run.listFile, run.listSha256, run.budget, model.roles.join(','), seed, run.nCases, run.nFlagged, run.nNotFlagged, run.nUnavailable, run.nComparison, runBy, settingsVersion]);
-      for (let i = 0; i < list.length; i++) await tx.query('INSERT INTO screen_worklist (run_id, prediction_id, tenant_id, case_id, position, arm) VALUES ($1,$2,$3,$4,$5,$6)', [run.id, list[i].r.id, this.cfg.tenantId, list[i].r.caseId, i + 1, list[i].arm]);
-      return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'screen.file_run', resourceType: 'screen_run', resourceId: run.id, outcome: 'success',
+      for (let i = 0; i < list.length; i++) await tx.query('INSERT INTO second_look_worklist (run_id, prediction_id, tenant_id, case_id, position, arm) VALUES ($1,$2,$3,$4,$5,$6)', [run.id, list[i].r.id, this.cfg.tenantId, list[i].r.caseId, i + 1, list[i].arm]);
+      return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'second_look.file_run', resourceType: 'second_look_run', resourceId: run.id, outcome: 'success',
         detail: { month: sampleMonth, model: run.modelId, version: run.modelVersion, list: run.listFile, sha256: run.listSha256, settings: settingsVersion, cases: run.nCases, flagged: run.nFlagged, unavailable: run.nUnavailable, comparison: run.nComparison } });
     });
     done();
@@ -182,7 +182,7 @@ export class ScreenService {
   }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'screen_run', outcome: 'deny', detail: { reason: why } });
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'second_look_run', outcome: 'deny', detail: { reason: why } });
     throw new DomainError('forbidden', why, 403);
   }
 
@@ -192,16 +192,16 @@ export class ScreenService {
    * someone with state-level analytics access, so the comparison is not tipped off.
    */
   async workList(p: Principal, runId: string): Promise<WorkItem[]> {
-    const canWork = this.policy.has(p, 'screen:work'), canReport = this.policy.has(p, 'screen:read');
-    if (p.kind !== 'human' || !(canWork || canReport)) return this.deny(p, 'screen.worklist', 'no permission to read the screen work list');
+    const canWork = this.policy.has(p, 'second_look:work'), canReport = this.policy.has(p, 'second_look:read');
+    if (p.kind !== 'human' || !(canWork || canReport)) return this.deny(p, 'second_look.worklist', 'no permission to read the screen work list');
     const unblinded = canReport; // report readers see the whole list and why each case is on it; they cannot decide
     const seesAll = canReport || this.policy.has(p, 'case:assign'); // a supervisor sees the whole list; anyone else sees only what was given to them
     const rows = await q<any>(this.db, `
       SELECT w.position, w.prediction_id, w.case_id, w.arm, c.case_number, pr.fired_ranks,
-        (SELECT d.disposition FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition,
-        (SELECT d.decided_at FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS decided_at,
-        (SELECT a.assigned_to FROM screen_assignments a WHERE a.run_id=w.run_id AND a.prediction_id=w.prediction_id ORDER BY a.assigned_at DESC, a.id DESC LIMIT 1) AS assigned_to
-      FROM screen_worklist w JOIN cases c ON c.id=w.case_id JOIN screen_predictions pr ON pr.id=w.prediction_id
+        (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition,
+        (SELECT d.decided_at FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS decided_at,
+        (SELECT a.assigned_to FROM second_look_assignments a WHERE a.run_id=w.run_id AND a.prediction_id=w.prediction_id ORDER BY a.assigned_at DESC, a.id DESC LIMIT 1) AS assigned_to
+      FROM second_look_worklist w JOIN cases c ON c.id=w.case_id JOIN second_look_predictions pr ON pr.id=w.prediction_id
       WHERE w.run_id=$1 AND w.tenant_id=$2 ORDER BY w.position`, [runId, this.cfg.tenantId]);
     return rows.filter((r) => seesAll || r.assigned_to === p.id).map((r) => {
       const item: WorkItem = { position: r.position, predictionId: r.prediction_id, caseId: r.case_id, caseNumber: r.case_number, disposition: r.disposition ?? null, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null, assignedTo: r.assigned_to ?? null };
@@ -215,19 +215,19 @@ export class ScreenService {
    * A case that was not reviewed needs a reason of at least 10 characters. No household-facing action follows from a decision here.
    */
   async recordDisposition(p: Principal, runId: string, predictionId: string, disposition: Disposition, reason?: string): Promise<WorkItem> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:work')) return this.deny(p, 'screen.disposition', 'no permission to record a decision on the screen work list');
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:work')) return this.deny(p, 'second_look.disposition', 'no permission to record a decision on the screen work list');
     if (!DISPOSITIONS.includes(disposition)) throw new DomainError('bad_disposition', 'Choose reviewed with no issue, reviewed and corrected, or not reviewed', 400);
     const text = (reason ?? '').trim();
     if (disposition === 'not_reviewed' && text.length < 10) throw new DomainError('reason_required', 'Say why the case was not reviewed (at least 10 characters)', 400);
-    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM screen_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
+    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
     if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
     if (!this.policy.has(p, 'case:assign')) { // a reviewer decides only the cases a supervisor gave them
-      const mine = await one<any>(this.db, 'SELECT assigned_to FROM screen_assignments WHERE run_id=$1 AND prediction_id=$2 ORDER BY assigned_at DESC, id DESC LIMIT 1', [runId, predictionId]);
-      if (mine?.assigned_to !== p.id) return this.deny(p, 'screen.disposition', 'that case on the screen work list is not assigned to you');
+      const mine = await one<any>(this.db, 'SELECT assigned_to FROM second_look_assignments WHERE run_id=$1 AND prediction_id=$2 ORDER BY assigned_at DESC, id DESC LIMIT 1', [runId, predictionId]);
+      if (mine?.assigned_to !== p.id) return this.deny(p, 'second_look.disposition', 'that case on the screen work list is not assigned to you');
     }
     const done = await this.db.transaction(async (tx) => {
-      await tx.query('INSERT INTO screen_dispositions (id, tenant_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [randomUUID(), this.cfg.tenantId, runId, predictionId, disposition, text || null, p.id]);
-      return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.disposition', resourceType: 'screen_run', resourceId: runId, outcome: 'success', detail: { predictionId, disposition } });
+      await tx.query('INSERT INTO second_look_dispositions (id, tenant_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [randomUUID(), this.cfg.tenantId, runId, predictionId, disposition, text || null, p.id]);
+      return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.disposition', resourceType: 'second_look_run', resourceId: runId, outcome: 'success', detail: { predictionId, disposition } });
     });
     done();
     const list = await this.workList({ ...p, roles: p.roles }, runId);
@@ -239,26 +239,26 @@ export class ScreenService {
    * earlier one in the list; every assignment is kept. The reviewer then sees and decides only the cases given to them.
    */
   async assign(p: Principal, runId: string, predictionId: string, assigneeId: string): Promise<WorkItem> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'screen.assign', 'no permission to assign cases on the screen work list');
-    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM screen_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'second_look.assign', 'no permission to assign cases on the screen work list');
+    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
     if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
     const who = await one<any>(this.db, `SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='qc_reviewer'
       WHERE u.id=$1 AND u.tenant_id=$2 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$3`, [assigneeId, this.cfg.tenantId, p.id]);
     if (!who) throw new DomainError('bad_assignee', 'Choose an active QC reviewer who reports to you', 400);
     const done = await this.db.transaction(async (tx) => {
-      await tx.query('INSERT INTO screen_assignments (id, tenant_id, run_id, prediction_id, assigned_to, assigned_by) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.tenantId, runId, predictionId, assigneeId, p.id]);
-      return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.assign', resourceType: 'screen_run', resourceId: runId, outcome: 'success', detail: { predictionId, assignedTo: assigneeId } });
+      await tx.query('INSERT INTO second_look_assignments (id, tenant_id, run_id, prediction_id, assigned_to, assigned_by) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.tenantId, runId, predictionId, assigneeId, p.id]);
+      return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.assign', resourceType: 'second_look_run', resourceId: runId, outcome: 'success', detail: { predictionId, assignedTo: assigneeId } });
     });
     done();
     return (await this.workList(p, runId)).find((x) => x.predictionId === predictionId)!;
   }
 
   /**
-   * Runs the screen over a month under the approved settings (see ScreenSettingsService): refused when nothing is approved or the screen is off,
-   * and the settings version is recorded on the run. Only screen:run may start one by hand.
+   * Runs the screen over a month under the approved settings (see SecondLookSettingsService): refused when nothing is approved or the screen is off,
+   * and the settings version is recorded on the run. Only second_look:run may start one by hand.
    */
   async runAs(p: Principal, sampleMonth: string): Promise<RunSummary> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:run')) return this.deny(p, 'screen.file_run', 'no permission to start a screen run');
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:run')) return this.deny(p, 'second_look.file_run', 'no permission to start a screen run');
     return this.runUnderSettings(sampleMonth, p.id);
   }
 
@@ -269,9 +269,9 @@ export class ScreenService {
   }
 
   private async runUnderSettings(sampleMonth: string, runBy: string): Promise<RunSummary> {
-    const cur = await new ScreenSettingsService(this.db, this.cfg, this.audit).current();
-    if (!cur || !cur.enabled) throw new DomainError('screen_off', 'The risk screen is switched off. Settings must be approved and enabled before it can run', 409);
-    return this.scoreFile(sampleMonth, loadScreenModel(cur.listFile, SCREEN_DIR, cur.roles), runBy, cur.version);
+    const cur = await new SecondLookSettingsService(this.db, this.cfg, this.audit).current();
+    if (!cur || !cur.enabled) throw new DomainError('second_look_off', 'The second-look list is switched off. Settings must be approved and enabled before it can run', 409);
+    return this.scoreFile(sampleMonth, loadSecondLookModel(cur.listFile, SECOND_LOOK_DIR, cur.roles), runBy, cur.version);
   }
 
   /**
@@ -279,12 +279,12 @@ export class ScreenService {
    * That comparison is what shows whether flagging picks out more problems than chance. It carries no names or figures.
    */
   async runReport(p: Principal, runId: string): Promise<RunReport> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:read')) return this.deny(p, 'screen.report', 'no permission to read screen reports');
-    const run = await one<any>(this.db, 'SELECT * FROM screen_runs WHERE id=$1 AND tenant_id=$2', [runId, this.cfg.tenantId]);
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:read')) return this.deny(p, 'second_look.report', 'no permission to read screen reports');
+    const run = await one<any>(this.db, 'SELECT * FROM second_look_runs WHERE id=$1 AND tenant_id=$2', [runId, this.cfg.tenantId]);
     if (!run) throw new DomainError('not_found', 'Run not found', 404);
     const rows = await q<any>(this.db, `
-      SELECT w.arm, (SELECT d.disposition FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
-      FROM screen_worklist w WHERE w.run_id=$1`, [runId]);
+      SELECT w.arm, (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
+      FROM second_look_worklist w WHERE w.run_id=$1`, [runId]);
     const arm = (a: 'flagged' | 'comparison') => { const g = rows.filter((r) => r.arm === a); const reviewed = g.filter((r) => r.disposition === 'reviewed_no_issue' || r.disposition === 'reviewed_corrected');
       return { onList: g.length, decided: g.filter((r) => r.disposition).length, notReviewed: g.filter((r) => r.disposition === 'not_reviewed').length, reviewed: reviewed.length, corrected: reviewed.filter((r) => r.disposition === 'reviewed_corrected').length }; };
     return { runId, sampleMonth: run.sample_month, nCases: run.n_cases, nFlagged: run.n_flagged, nNotFlagged: run.n_not_flagged, nUnavailable: run.n_unavailable, nComparison: run.n_comparison, provenance: 'unvalidated_prior', flagged: arm('flagged'), comparison: arm('comparison') };
@@ -292,15 +292,15 @@ export class ScreenService {
 
   /** Runs, newest first, so a person can open the work list or report of one. Counts only; the seed that fixed the comparison draw is not returned, so nobody can rebuild which cases were the comparison. */
   async runs(p: Principal): Promise<Omit<RunSummary, 'comparisonSeed'>[]> {
-    if (p.kind !== 'human' || !(this.policy.has(p, 'screen:work') || this.policy.has(p, 'screen:read') || this.policy.has(p, 'screen:run'))) return this.deny(p, 'screen.runs', 'no permission to list screen runs');
-    const rows = await q<any>(this.db, 'SELECT * FROM screen_runs WHERE tenant_id=$1 ORDER BY created_at DESC, id LIMIT 100', [this.cfg.tenantId]);
+    if (p.kind !== 'human' || !(this.policy.has(p, 'second_look:work') || this.policy.has(p, 'second_look:read') || this.policy.has(p, 'second_look:run'))) return this.deny(p, 'second_look.runs', 'no permission to list screen runs');
+    const rows = await q<any>(this.db, 'SELECT * FROM second_look_runs WHERE tenant_id=$1 ORDER BY created_at DESC, id LIMIT 100', [this.cfg.tenantId]);
     return rows.map((r) => ({ id: r.id, sampleMonth: r.sample_month, modelId: r.model_id, modelVersion: r.model_version, listFile: r.list_file, listSha256: r.list_sha256, budget: r.budget,
       nCases: r.n_cases, nFlagged: r.n_flagged, nNotFlagged: r.n_not_flagged, nUnavailable: r.n_unavailable, nComparison: r.n_comparison, runBy: r.run_by, createdAt: new Date(r.created_at).toISOString() }));
   }
 
   /** The supervisor's own QC reviewers, for assigning cases on the work list. */
   async myReviewers(p: Principal): Promise<{ id: string; name: string }[]> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'screen.reviewers', 'no permission to assign cases on the screen work list');
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'second_look.reviewers', 'no permission to assign cases on the screen work list');
     const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='qc_reviewer'
       WHERE u.tenant_id=$1 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$2 ORDER BY u.display_name, u.id`, [this.cfg.tenantId, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name }));
@@ -308,13 +308,13 @@ export class ScreenService {
 
   /** The history of a case for someone who may read screen reports. The caller has already checked that the person may read the case. */
   async historyAs(p: Principal, caseId: string): Promise<PredictionRow[]> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:read')) return this.deny(p, 'screen.case_history', 'no permission to read screen results for a case');
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:read')) return this.deny(p, 'second_look.case_history', 'no permission to read screen results for a case');
     return this.history(caseId);
   }
 
   /** Every recorded look at a case, newest first. The caller checks that the person may read the case. */
   async history(caseId: string): Promise<PredictionRow[]> {
-    const rows = await q<any>(this.db, 'SELECT * FROM screen_predictions WHERE case_id=$1 AND tenant_id=$2 ORDER BY created_at DESC, id', [caseId, this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT * FROM second_look_predictions WHERE case_id=$1 AND tenant_id=$2 ORDER BY created_at DESC, id', [caseId, this.cfg.tenantId]);
     return rows.map((r) => ({ id: r.id, caseId: r.case_id, runKind: r.run_kind, sampleMonth: r.sample_month, modelId: r.model_id, modelVersion: r.model_version, listFile: r.list_file, listSha256: r.list_sha256, budget: r.budget, result: r.result, unavailableReason: r.unavailable_reason, firedRanks: JSON.parse(r.fired_ranks), needs: JSON.parse(r.needs), features: JSON.parse(r.features), provenance: r.provenance, runBy: r.run_by, createdAt: new Date(r.created_at).toISOString() }));
   }
 }

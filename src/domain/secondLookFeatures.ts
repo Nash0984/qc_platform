@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns one certified case (the agency's own figures and its computed FNS-380 lines) into the 19 numeric features the risk-screen rule lists read, in dollars, and returns each as a number or as unavailable with the inputs it needed. Nothing is defaulted: a missing fact never becomes zero or "low".
- * @module domain/screenFeatures
- * @see docs/RISK_SCREEN_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md; 7 CFR 275.11
+ * @file Turns one certified case (the agency's own figures and its computed FNS-380 lines) into the 19 numeric features the second-look rule lists read, in dollars, and returns each as a number or as unavailable with the inputs it needed. Nothing is defaulted: a missing fact never becomes zero or "low".
+ * @module domain/secondLookFeatures
+ * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md; 7 CFR 275.11
  * @remarks
  * Data handled: household size, income, shelter and deduction amounts and yes/no facts about a case; no names, addresses or identifiers; nothing is stored here.
  * Access: none - pure computation; the caller decides who may screen a case.
@@ -12,7 +12,7 @@
 import type { CalcResult, Inputs } from './calc.js';
 
 /**
- * Evidence contract for the risk screen (design: docs/RISK_SCREEN_DESIGN.md).
+ * Evidence contract for the second-look list (design: docs/SECOND_LOOK_DESIGN.md).
  * A feature is either a number or `unavailable` with the inputs it needed. Nothing is ever defaulted to zero or "low":
  * a missing input never looks like a real value. Only the agency's certified figures feed these features, never the
  * reviewer's, and never a field that interviews often correct.
@@ -48,7 +48,7 @@ export interface CertFacts {
   reportedAmountsCents?: number[] | null;
 }
 
-export interface ScreenInput {
+export interface SecondLookInput {
   /** The agency's certified figures (EW side). Never the reviewer's. */
   ew: Inputs;
   /** calc(ew) for the same sample month. */
@@ -72,7 +72,7 @@ function utilitiesSua(util: number, anchor: number | null | undefined): Feature 
   return ok(dollars(anchor - util) > ELIGIBLE_BAND_DOLLARS ? 1 : 2);
 }
 
-export function screenFeatures(inp: ScreenInput): FeatureSet {
+export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
   const { ew, result: r, cert } = inp;
   const hhOk = Number.isInteger(ew.hh) && ew.hh >= 1;
   const money = (...v: number[]) => v.every((x) => isNum(x) && x >= 0);

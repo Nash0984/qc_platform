@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the risk-screen features: dollars not cents, the $10 utility band, the $100 multiple count, benefit ratios, and that each missing input makes only its own feature unavailable.
- * @module screenFeatures.test
- * @see docs/RISK_SCREEN_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md
+ * @file Tests for the second-look features: dollars not cents, the $10 utility band, the $100 multiple count, benefit ratios, and that each missing input makes only its own feature unavailable.
+ * @module secondLookFeatures.test
+ * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md
  * @remarks
  * Data handled: synthetic test households only.
  * Access: none - pure computation.
@@ -12,12 +12,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calc, testParams, type Inputs } from './support.js';
-import { screenFeatures, FEATURE_NAMES, type CertFacts, type FeatureName } from '../src/domain/screenFeatures.js';
+import { secondLookFeatures, FEATURE_NAMES, type CertFacts, type FeatureName } from '../src/domain/secondLookFeatures.js';
 
 const P = testParams();
 const base: Inputs = { hh: 2, ed: false, cat: false, earned: 120000, unearned: 30000, medical: 0, depcare: 0, child: 0, rent: 90000, util: 30000, homeless: false };
 const cert: CertFacts = { monthsSinceCert: 5, expedited: false, memberAbawd: [true, false], married: false, children: true, bbce: true, suaAnchorCents: 40000, reportedAmountsCents: [120000, 30000, 90000, 30000, 4550] };
-const feats = (o: Partial<Inputs> = {}, c: Partial<CertFacts> = {}) => { const ew = { ...base, ...o }; return screenFeatures({ ew, result: calc(ew, P), cert: { ...cert, ...c } }); };
+const feats = (o: Partial<Inputs> = {}, c: Partial<CertFacts> = {}) => { const ew = { ...base, ...o }; return secondLookFeatures({ ew, result: calc(ew, P), cert: { ...cert, ...c } }); };
 const val = (f: ReturnType<typeof feats>, n: FeatureName) => { const x = f[n]; assert.ok(x.ok, `${n} should be available`); return x.value; };
 
 test('the feature list matches the variables the vendored rule lists use (no rule variable is silently missing)', () => {
@@ -93,7 +93,7 @@ test('a household with no utility cost needs no anchor: utilities tier is 0 even
 test('bad certified figures make the dependent features unavailable, never zero', () => {
   for (const o of [{ hh: 0 }, { hh: 1.5 }, { hh: NaN }] as Partial<Inputs>[]) {
     const ew = { ...base, ...o };
-    const f = screenFeatures({ ew, result: calc({ ...base }, P), cert });
+    const f = secondLookFeatures({ ew, result: calc({ ...base }, P), cert });
     for (const n of ['HH_size_n', 'earned_by_hh_size', 'unearned_by_hh_size', 'gross_by_hh_size', 'total_deductions_by_hh_size', 'shelter_expenses_by_hh_size', 'rawben_rel_max', 'unc_rawben_rel_max', 'percent_abawd'] as FeatureName[])
       assert.equal(f[n].ok, false, `${n} with hh=${o.hh}`);
   }
@@ -108,7 +108,7 @@ test('the unavailable result names what it needed, so a reviewer can see why', (
 });
 
 test('shelter expenses: a null or non-numeric rent or utility is unavailable and names the field at fault, never read as zero', () => {
-  const direct = (o: Partial<Inputs>) => screenFeatures({ ew: { ...base, ...o }, result: calc(base, P), cert }).shelter_expenses_by_hh_size;
+  const direct = (o: Partial<Inputs>) => secondLookFeatures({ ew: { ...base, ...o }, result: calc(base, P), cert }).shelter_expenses_by_hh_size;
   const a = direct({ rent: null as unknown as number });
   assert.ok(!a.ok && a.needs.join() === 'ew.rent');
   const b = direct({ util: true as unknown as number });
@@ -121,6 +121,6 @@ test('benefit ratios stay between 0 and 1 for the capped one, and are never infi
   const f = feats();
   assert.ok(val(f, 'rawben_rel_max') >= 0 && val(f, 'rawben_rel_max') <= 1);
   const r = calc(base, P);
-  const bad = screenFeatures({ ew: base, result: { ...r, L: { ...r.L, 32: 1e-300 } }, cert });
+  const bad = secondLookFeatures({ ew: base, result: { ...r, L: { ...r.L, 32: 1e-300 } }, cert });
   for (const n of ['rawben_rel_max', 'unc_rawben_rel_max'] as FeatureName[]) { const x = bad[n]; assert.ok(!x.ok || Number.isFinite(x.value), n); }
 });

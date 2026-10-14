@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Prepares and keeps the evidence a risk-screen rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, and re-checks the promotion gates at approval with the approver in place.
- * @module domain/screenEvidence
- * @see docs/RISK_SCREEN_DESIGN.md (Labels, validation and promotion; slice 7); HG-10; SOD-5
+ * @file Prepares and keeps the evidence a second-look rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, and re-checks the promotion gates at approval with the approver in place.
+ * @module domain/secondLookEvidence
+ * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion; slice 7); HG-10; SOD-5
  * @remarks
  * Data handled: labelled cases are read in memory to compute counts and rates and are not stored; only a digest of the file, counts, rates, group names and user ids are kept. Labels must come from random-sample cases only (a caller attests to this).
- * Access: `screen:configure` to prepare evidence (human only); `screen:configure` or `screen:read` to view it.
+ * Access: `second_look:configure` to prepare evidence (human only); `second_look:configure` or `second_look:read` to view it.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Db } from '../db/client.js';
@@ -16,11 +16,11 @@ import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
-import { backtest, holdOutLatestYear, type LabelledCase } from './screenBacktest.js';
-import { evaluatePromotion, fairnessReport, minFlaggedForLift, type Gate, type PromotionEvidence, type PromotionPolicy } from './screenFairness.js';
-import { FEATURE_NAMES, type FeatureSet } from './screenFeatures.js';
-import { indexRules, loadDeliveredList, SCREEN_DIR } from './screenRules.js';
-import { ScreenSettingsService, type RuleRoles } from './screenSettings.js';
+import { backtest, holdOutLatestYear, type LabelledCase } from './secondLookBacktest.js';
+import { evaluatePromotion, fairnessReport, minFlaggedForLift, type Gate, type PromotionEvidence, type PromotionPolicy } from './secondLookFairness.js';
+import { FEATURE_NAMES, type FeatureSet } from './secondLookFeatures.js';
+import { indexRules, loadDeliveredList, SECOND_LOOK_DIR } from './secondLookRules.js';
+import { SecondLookSettingsService, type RuleRoles } from './secondLookSettings.js';
 
 export const MAX_EVIDENCE_CASES = 200_000;
 /** Evidence older than this is not accepted for a new approval. */
@@ -77,24 +77,24 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
  */
 export async function productionHealth(db: Db, tenantId: string, listFile: string): Promise<{ labelled: number; rollingPrecision: number | null }> {
   const rows = await q<any>(db, `
-    SELECT (SELECT d.disposition FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
-    FROM screen_worklist w JOIN screen_runs r ON r.id=w.run_id WHERE w.tenant_id=$1 AND r.list_file=$2 AND w.arm='flagged'`, [tenantId, listFile]);
+    SELECT (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
+    FROM second_look_worklist w JOIN second_look_runs r ON r.id=w.run_id WHERE w.tenant_id=$1 AND r.list_file=$2 AND w.arm='flagged'`, [tenantId, listFile]);
   const reviewed = rows.filter((r) => r.disposition === 'reviewed_no_issue' || r.disposition === 'reviewed_corrected');
   const corrected = reviewed.filter((r) => r.disposition === 'reviewed_corrected').length;
   return { labelled: reviewed.length, rollingPrecision: reviewed.length ? corrected / reviewed.length : null };
 }
 
-export class ScreenEvidenceService {
+export class SecondLookEvidenceService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private dir: string = SCREEN_DIR) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private dir: string = SECOND_LOOK_DIR) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'screen_evidence', outcome: 'deny', detail: { reason: why } });
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'second_look_evidence', outcome: 'deny', detail: { reason: why } });
     throw new DomainError('forbidden', why, 403);
   }
 
   async prepare(p: Principal, input: { listFile: string; roles?: string; cases: unknown; groupName?: string; health?: { labelled: number; rollingPrecision: number | null }; requireHealth?: boolean; attestRandomSample: boolean }): Promise<{ id: string; gates: Gate[]; pass: boolean }> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:configure')) return this.deny(p, 'screen.evidence.prepare', 'no permission to prepare risk-screen evidence');
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure')) return this.deny(p, 'second_look.evidence.prepare', 'no permission to prepare second-look evidence');
     if (input.attestRandomSample !== true) throw new DomainError('attestation_required', 'Confirm that every labelled case is from the random QC sample, not a case the screen sent for extra review', 400);
     const roles = (input.roles ?? 'core') as RuleRoles;
     if (roles !== 'core' && roles !== 'core,buffer') throw new DomainError('bad_settings', 'Rule roles must be core, or core and buffer', 400);
@@ -102,7 +102,7 @@ export class ScreenEvidenceService {
     const cases = parseLabelledCases(input.cases);
     const groupName = String(input.groupName ?? 'household').slice(0, 60);
     let health: PromotionEvidence['health'] = null;
-    const live = await new ScreenSettingsService(this.db, this.cfg, this.audit, this.dir).current();
+    const live = await new SecondLookSettingsService(this.db, this.cfg, this.audit, this.dir).current();
     if (live?.enabled) {
       // A list is in force: its record on real reviewed cases is computed here, never taken from the caller.
       health = await productionHealth(this.db, this.cfg.tenantId, live.listFile);
@@ -117,22 +117,22 @@ export class ScreenEvidenceService {
     const pol = defaultPolicy(input.requireHealth === true);
     const sha = createHash('sha256').update(JSON.stringify(cases.map((c) => [c.key, c.month, c.error, c.errorDollars]).sort())).digest('hex');
     const id = randomUUID();
-    await this.db.query('INSERT INTO screen_evidence (id, tenant_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+    await this.db.query('INSERT INTO second_look_evidence (id, tenant_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
       [id, this.cfg.tenantId, input.listFile, roles, sha, cases.length, groupName, JSON.stringify(pol), JSON.stringify(ev.backtest), JSON.stringify(ev.holdout), JSON.stringify(ev.fairness), JSON.stringify(health), p.id]);
     const r = evaluatePromotion({ ...ev, approverId: 'pending-approver' }, pol);
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.evidence.prepare', resourceType: 'screen_evidence', resourceId: id, outcome: 'success', detail: { list: input.listFile, roles, nCases: cases.length, casesSha256: sha, gatesFailed: r.gates.filter((g) => !g.pass).map((g) => g.id) } });
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'second_look.evidence.prepare', resourceType: 'second_look_evidence', resourceId: id, outcome: 'success', detail: { list: input.listFile, roles, nCases: cases.length, casesSha256: sha, gatesFailed: r.gates.filter((g) => !g.pass).map((g) => g.id) } });
     return { id, gates: r.gates, pass: r.pass };
   }
 
   async get(id: string): Promise<EvidenceRecord> {
-    const r = await one<any>(this.db, 'SELECT e.*, u.display_name AS prepared_by_name FROM screen_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.tenant_id=$2', [id, this.cfg.tenantId]);
+    const r = await one<any>(this.db, 'SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.tenant_id=$2', [id, this.cfg.tenantId]);
     if (!r) throw new DomainError('not_found', 'Evidence not found', 404);
     return toRecord(r);
   }
 
   async list(p: Principal): Promise<EvidenceRecord[]> {
-    if (p.kind !== 'human' || !(this.policy.has(p, 'screen:configure') || this.policy.has(p, 'screen:read'))) return this.deny(p, 'screen.evidence.read', 'no permission to read risk-screen evidence');
-    return (await q<any>(this.db, 'SELECT e.*, u.display_name AS prepared_by_name FROM screen_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.tenant_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200', [this.cfg.tenantId])).map(toRecord);
+    if (p.kind !== 'human' || !(this.policy.has(p, 'second_look:configure') || this.policy.has(p, 'second_look:read'))) return this.deny(p, 'second_look.evidence.read', 'no permission to read second-look evidence');
+    return (await q<any>(this.db, 'SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.tenant_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200', [this.cfg.tenantId])).map(toRecord);
   }
 
   /** Whether this evidence can back a change to the given list and roles at all: right list, right roles, not too old. Gate results come from `check`. */

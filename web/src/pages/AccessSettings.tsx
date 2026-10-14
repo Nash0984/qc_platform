@@ -123,7 +123,7 @@ export default function AccessSettings() {
   return (
     <>
       <PageHead title="Access settings" sub="What each role may do in this State, and who signed off every change." />
-      <Banner tone="info">Some limits cannot be changed here: federal reviewers cannot be blocked, the administrator holds no case access, committee-type roles see nothing before results go to FNS, and a reviewer cannot clear their own case.</Banner>
+      <Banner tone="info">Some limits cannot be changed here: federal reviewers cannot be blocked, the administrator holds no case access, committee-type roles see nothing before results go to FNA, and a reviewer cannot clear their own case.</Banner>
       {has("access:propose") ? <>{roles}{proposeForm}{list}</> : <>{list}{roles}</>}
     </>
   );

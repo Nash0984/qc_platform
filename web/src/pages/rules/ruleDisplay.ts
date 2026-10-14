@@ -21,7 +21,7 @@ export type Health = {
 };
 
 export const TIER: Record<number, { short: string; long: string; tone: "ok" | "info" | "warn" | "bad" }> = {
-  0: { short: "Tier 0", long: "Checked against the primary source (regulation, Handbook or FNS notice)", tone: "ok" },
+  0: { short: "Tier 0", long: "Checked against the primary source (regulation, Handbook or FNA notice)", tone: "ok" },
   1: { short: "Tier 1", long: "From a secondary source that quotes the primary one", tone: "info" },
   2: { short: "Tier 2", long: "Seeded or recalled, not checked", tone: "warn" },
   3: { short: "Tier 3", long: "Citation only, text not seen", tone: "bad" },

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Governed settings for the risk screen: whether it is on, which delivered rule list it uses and which rule roles are active. A change that turns the screen on must rest on passing evidence. A change is proposed by the administrator, approved by the State QC Director (gate HG-10, fresh second factor, never on their own proposal), versioned, and refused if the active settings moved since it was proposed. One QC Director can switch the screen off at once with a reason (emergency off); switching it back on takes the full path. With no approved settings the screen is off.
- * @module domain/screenSettings
- * @see docs/RISK_SCREEN_DESIGN.md; HG-10; SOD-5; 7 CFR 275.11 to 275.12
+ * @file Governed settings for the second-look list: whether it is on, which delivered rule list it uses and which rule roles are active. A change that turns the screen on must rest on passing evidence. A change is proposed by the administrator, approved by the State QC Director (gate HG-10, fresh second factor, never on their own proposal), versioned, and refused if the active settings moved since it was proposed. One QC Director can switch the screen off at once with a reason (emergency off); switching it back on takes the full path. With no approved settings the screen is off.
+ * @module domain/secondLookSettings
+ * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5; 7 CFR 275.11 to 275.12
  * @remarks
  * Turning the screen on, or changing a list that is already on, needs stored evidence (back-test, hold-out, fairness) that passes every promotion gate, checked when proposed and again at approval, with the approver a different person from both the proposer and the person who prepared the evidence. Turning the screen off needs no evidence.
  * Data handled: a list file name, rule roles, reasons and user ids; no case or personal data. Every step is audited.
- * Access: `screen:configure` to propose or withdraw (the proposer only); `screen:configure` or `screen:read` to view; gate HG-10 to approve or reject.
+ * Access: `second_look:configure` to propose or withdraw (the proposer only); `second_look:configure` or `second_look:read` to view; gate HG-10 to approve or reject.
  */
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db/client.js';
@@ -17,11 +17,11 @@ import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
-import { loadDeliveredList, SCREEN_DIR } from './screenRules.js';
-import { ScreenEvidenceService } from './screenEvidence.js';
+import { loadDeliveredList, SECOND_LOOK_DIR } from './secondLookRules.js';
+import { SecondLookEvidenceService } from './secondLookEvidence.js';
 
 export type RuleRoles = 'core' | 'core,buffer';
-export interface ScreenSettings { version: number; enabled: boolean; listFile: string; roles: ('core' | 'buffer')[]; rolesText: RuleRoles }
+export interface SecondLookSettings { version: number; enabled: boolean; listFile: string; roles: ('core' | 'buffer')[]; rolesText: RuleRoles }
 export interface SettingsChange {
   id: string; version: number | null; baseVersion: number; enabled: boolean; listFile: string; roles: RuleRoles; reason: string;
   evidenceId: string | null; emergency: boolean; status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn'; proposedBy: string; proposedByName: string | null; proposedAt: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
@@ -30,20 +30,20 @@ const toChange = (r: any): SettingsChange => ({ id: r.id, version: r.version, ba
   proposedBy: r.proposed_by, proposedByName: r.proposed_by_name ?? null, proposedAt: new Date(r.proposed_at).toISOString(), decidedBy: r.decided_by, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null, decisionNote: r.decision_note });
 const text = (s: unknown, min: number, msg: string) => { const t = String(s ?? '').trim().slice(0, 2000); if (t.length < min) throw new DomainError('reason_required', msg, 400); return t; };
 
-export class ScreenSettingsService {
+export class SecondLookSettingsService {
   readonly policy: Policy;
-  readonly evidence: ScreenEvidenceService;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private dir: string = SCREEN_DIR) { this.policy = new Policy(cfg); this.evidence = new ScreenEvidenceService(db, cfg, audit, dir); }
+  readonly evidence: SecondLookEvidenceService;
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private dir: string = SECOND_LOOK_DIR) { this.policy = new Policy(cfg); this.evidence = new SecondLookEvidenceService(db, cfg, audit, dir); }
 
   private async deny(p: Principal, action: string, id: string | undefined, why: string, step = false): Promise<never> {
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'screen_settings', resourceId: id, outcome: 'deny', detail: { reason: why } });
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'second_look_settings', resourceId: id, outcome: 'deny', detail: { reason: why } });
     throw new DomainError(step ? 'step_up_required' : 'forbidden', why, step ? 401 : 403);
   }
-  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM screen_settings WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Change not found', 404); return r; }
+  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM second_look_settings WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Change not found', 404); return r; }
 
   /** The settings in force now, or null when nothing has been approved: the screen is then off. */
-  async current(): Promise<ScreenSettings | null> {
-    const r = await one<any>(this.db, "SELECT * FROM screen_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId]);
+  async current(): Promise<SecondLookSettings | null> {
+    const r = await one<any>(this.db, "SELECT * FROM second_look_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId]);
     return r ? { version: r.version, enabled: r.enabled, listFile: r.list_file, roles: r.roles.split(',') as ('core' | 'buffer')[], rolesText: r.roles } : null;
   }
 
@@ -53,7 +53,7 @@ export class ScreenSettingsService {
   }
 
   async propose(p: Principal, input: { enabled: boolean; listFile: string; roles?: string; reason: string; evidenceId?: string }): Promise<{ id: string }> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'screen:configure')) return this.deny(p, 'screen.settings.propose', undefined, 'no permission to propose risk-screen settings');
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure')) return this.deny(p, 'second_look.settings.propose', undefined, 'no permission to propose second-look settings');
     if (typeof input.enabled !== 'boolean') throw new DomainError('bad_settings', 'Say whether the screen is on or off', 400);
     const roles = (input.roles ?? 'core') as RuleRoles;
     if (roles !== 'core' && roles !== 'core,buffer') throw new DomainError('bad_settings', 'Rule roles must be core, or core and buffer', 400);
@@ -71,23 +71,23 @@ export class ScreenSettingsService {
       evidenceId = ev.id;
     }
     const id = randomUUID();
-    await this.db.query('INSERT INTO screen_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, evidence_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, base, input.enabled, listFile, roles, why, p.id, evidenceId]);
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.settings.propose', resourceType: 'screen_settings', resourceId: id, outcome: 'success', detail: { enabled: input.enabled, list: listFile, roles, baseVersion: base, evidenceId } });
+    await this.db.query('INSERT INTO second_look_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, evidence_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, base, input.enabled, listFile, roles, why, p.id, evidenceId]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.propose', resourceType: 'second_look_settings', resourceId: id, outcome: 'success', detail: { enabled: input.enabled, list: listFile, roles, baseVersion: base, evidenceId } });
     return { id };
   }
 
-  async list(p: Principal): Promise<{ current: ScreenSettings | null; changes: SettingsChange[] }> {
-    if (p.kind !== 'human' || !(this.policy.has(p, 'screen:configure') || this.policy.has(p, 'screen:read'))) return this.deny(p, 'screen.settings.read', undefined, 'no permission to read risk-screen settings');
-    const rows = await q<any>(this.db, 'SELECT s.*, u.display_name AS proposed_by_name FROM screen_settings s JOIN users u ON u.id=s.proposed_by WHERE s.tenant_id=$1 ORDER BY s.proposed_at DESC, s.id', [this.cfg.tenantId]);
+  async list(p: Principal): Promise<{ current: SecondLookSettings | null; changes: SettingsChange[] }> {
+    if (p.kind !== 'human' || !(this.policy.has(p, 'second_look:configure') || this.policy.has(p, 'second_look:read'))) return this.deny(p, 'second_look.settings.read', undefined, 'no permission to read second-look settings');
+    const rows = await q<any>(this.db, 'SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by WHERE s.tenant_id=$1 ORDER BY s.proposed_at DESC, s.id', [this.cfg.tenantId]);
     return { current: await this.current(), changes: rows.map(toChange) };
   }
 
   async withdraw(p: Principal, id: string): Promise<void> {
     const r = await this.row(id);
-    if (r.proposed_by !== p.id) return this.deny(p, 'screen.settings.withdraw', id, 'only the person who proposed a change can withdraw it');
-    const u = await this.db.query("UPDATE screen_settings SET status='withdrawn', decided_by=$2, decided_at=now() WHERE id=$1 AND status='proposed'", [id, p.id]);
+    if (r.proposed_by !== p.id) return this.deny(p, 'second_look.settings.withdraw', id, 'only the person who proposed a change can withdraw it');
+    const u = await this.db.query("UPDATE second_look_settings SET status='withdrawn', decided_by=$2, decided_at=now() WHERE id=$1 AND status='proposed'", [id, p.id]);
     if (!u.affectedRows) throw new DomainError('wrong_state', 'This change has already been decided', 409);
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.settings.withdraw', resourceType: 'screen_settings', resourceId: id, outcome: 'success' });
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.withdraw', resourceType: 'second_look_settings', resourceId: id, outcome: 'success' });
   }
 
   /**
@@ -96,17 +96,17 @@ export class ScreenSettingsService {
    */
   async emergencyOff(p: Principal, reason: string): Promise<{ version: number }> {
     const dec = this.policy.canDecide(p, 'HG-10');
-    if (!dec.allow) return this.deny(p, 'screen.settings.emergency_off', undefined, dec.reason, !!dec.needsStepUp);
+    if (!dec.allow) return this.deny(p, 'second_look.settings.emergency_off', undefined, dec.reason, !!dec.needsStepUp);
     const why = text(reason, 10, 'Say why the screen is being switched off now (at least 10 characters)');
     const done = await this.db.transaction(async (tx) => {
-      const cur = (await tx.query<any>("SELECT * FROM screen_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId])).rows[0];
+      const cur = (await tx.query<any>("SELECT * FROM second_look_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId])).rows[0];
       if (!cur || !cur.enabled) throw new DomainError('already_off', 'The screen is already off', 409);
       const id = randomUUID();
-      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM screen_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
-      await tx.query("INSERT INTO screen_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)", [id, this.cfg.tenantId, cur.version, cur.list_file, cur.roles, why, p.id]);
-      await tx.query("UPDATE screen_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
-      await tx.query("UPDATE screen_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, why]);
-      const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.settings.emergency_off', resourceType: 'screen_settings', resourceId: id, outcome: 'success', detail: { version: next, list: cur.list_file, replaced: cur.version } });
+      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
+      await tx.query("INSERT INTO second_look_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)", [id, this.cfg.tenantId, cur.version, cur.list_file, cur.roles, why, p.id]);
+      await tx.query("UPDATE second_look_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
+      await tx.query("UPDATE second_look_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, why]);
+      const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.emergency_off', resourceType: 'second_look_settings', resourceId: id, outcome: 'success', detail: { version: next, list: cur.list_file, replaced: cur.version } });
       return { fin, next };
     });
     done.fin();
@@ -116,13 +116,13 @@ export class ScreenSettingsService {
   async decide(p: Principal, id: string, b: { approve: boolean; note?: string }): Promise<{ status: 'active' | 'rejected'; version?: number }> {
     const r = await this.row(id);
     const dec = this.policy.canDecide(p, 'HG-10', { proposedBy: r.proposed_by });
-    if (!dec.allow) return this.deny(p, b.approve ? 'screen.settings.approve' : 'screen.settings.reject', id, dec.reason, !!dec.needsStepUp);
+    if (!dec.allow) return this.deny(p, b.approve ? 'second_look.settings.approve' : 'second_look.settings.reject', id, dec.reason, !!dec.needsStepUp);
     if (r.status !== 'proposed') throw new DomainError('wrong_state', 'This change has already been decided', 409);
     const note = text(b.note, 10, 'Say why you are approving or rejecting this change (at least 10 characters)');
     if (!b.approve) {
-      const u = await this.db.query("UPDATE screen_settings SET status='rejected', decided_by=$2, decided_at=now(), decision_note=$3 WHERE id=$1 AND status='proposed'", [id, p.id, note]);
+      const u = await this.db.query("UPDATE second_look_settings SET status='rejected', decided_by=$2, decided_at=now(), decision_note=$3 WHERE id=$1 AND status='proposed'", [id, p.id, note]);
       if (!u.affectedRows) throw new DomainError('wrong_state', 'This change has already been decided', 409);
-      await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.settings.reject', resourceType: 'screen_settings', resourceId: id, outcome: 'success' });
+      await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.reject', resourceType: 'second_look_settings', resourceId: id, outcome: 'success' });
       return { status: 'rejected' };
     }
     if (((await this.current())?.version ?? 0) !== r.base_version) throw new DomainError('stale', 'The screen settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
@@ -132,19 +132,19 @@ export class ScreenSettingsService {
       const failed = this.evidence.check(ev, p.id, (await this.current())?.enabled === true).gates.filter((g) => !g.pass);
       if (failed.length) {
         const why = `The evidence does not pass: ${failed.map((g) => `${g.id} (${g.detail})`).join('; ')}`;
-        await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.settings.approve', resourceType: 'screen_settings', resourceId: id, outcome: 'deny', detail: { reason: why } });
+        await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.approve', resourceType: 'second_look_settings', resourceId: id, outcome: 'deny', detail: { reason: why } });
         throw new DomainError('evidence_failing', why, 409);
       }
     }
     this.checkList(r.list_file); // checked again at approval: the file may have changed since it was proposed
     const done = await this.db.transaction(async (tx) => {
-      const live = (await tx.query<any>("SELECT COALESCE(MAX(version),0) AS v FROM screen_settings WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId])).rows[0].v as number;
+      const live = (await tx.query<any>("SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId])).rows[0].v as number;
       if (live !== r.base_version) throw new DomainError('stale', 'The screen settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
-      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM screen_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
-      await tx.query("UPDATE screen_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
-      const u = await tx.query("UPDATE screen_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, note]);
+      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
+      await tx.query("UPDATE second_look_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
+      const u = await tx.query("UPDATE second_look_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, note]);
       if (!u.affectedRows) throw new DomainError('wrong_state', 'This change has already been decided', 409);
-      const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.settings.approve', resourceType: 'screen_settings', resourceId: id, outcome: 'success',
+      const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.approve', resourceType: 'second_look_settings', resourceId: id, outcome: 'success',
         detail: { version: next, enabled: r.enabled, list: r.list_file, roles: r.roles, proposedBy: r.proposed_by, evidenceId: r.evidence_id ?? null } });
       return { fin, next };
     });

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the governed risk-screen settings: off until approved, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
- * @module screenSettings.test
- * @see docs/RISK_SCREEN_DESIGN.md; HG-10; SOD-5
+ * @file Tests the governed second-look settings: off until approved, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
+ * @module secondLookSettings.test
+ * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5
  * @remarks
  * Data handled: synthetic test cases and test users only; no real household data.
  * Access: none - runs in an in-memory test database with test principals standing in for the administrator, director and others.
@@ -13,10 +13,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { apiEnv } from './support.js';
-import { ScreenService } from '../src/domain/screenService.js';
-import { ScreenSettingsService } from '../src/domain/screenSettings.js';
+import { SecondLookService } from '../src/domain/secondLookService.js';
+import { SecondLookSettingsService } from '../src/domain/secondLookSettings.js';
 import type { Principal } from '../src/policy/permissions.js';
-import { insertEvidence } from './screenEvidenceFixture.js';
+import { insertEvidence } from './secondLookEvidenceFixture.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const FILE10 = 'blended_delivery_Delaware_2022_2024_budget10.csv';
@@ -32,7 +32,7 @@ async function world() {
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const admin = await mk('adm-1', 'system_admin'), director = await mk('dir-1', 'qc_director'), director2 = await mk('dir-2', 'qc_director');
-  const settings = new ScreenSettingsService(e.db, e.cfg, e.audit), svc = new ScreenService(e.db, e.cfg, e.audit, e.qc);
+  const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit), svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const t = (await e.db.query<any>('SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1')).rows[0];
   for (let i = 0; i < 6; i++) await e.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
     [randomUUID(), t.tenant_id, `ST-${i}`, `ST${1000 + i}`, 'Active', MONTH, t.office, t.reviewer_id, t.due_date, t.data]);
@@ -48,8 +48,8 @@ async function world() {
 test('with nothing approved the screen is off, and neither a person nor the job can run it', async () => {
   const { svc, settings, director } = await world();
   assert.equal(await settings.current(), null);
-  await assert.rejects(() => svc.runAs(director, MONTH), (x: any) => x.status === 409 && x.code === 'screen_off');
-  await assert.rejects(() => svc.runJob(MONTH, 'job:screen'), (x: any) => x.status === 409);
+  await assert.rejects(() => svc.runAs(director, MONTH), (x: any) => x.status === 409 && x.code === 'second_look_off');
+  await assert.rejects(() => svc.runJob(MONTH, 'job:second_look'), (x: any) => x.status === 409);
 });
 
 test('the administrator proposes, a different director approves with a reason, the change is versioned, and the run records the version', async () => {
@@ -63,8 +63,8 @@ test('the administrator proposes, a different director approves with a reason, t
   const cur = (await settings.current())!; assert.equal(cur.version, 1); assert.equal(cur.enabled, true); assert.equal(cur.listFile, FILE); assert.deepEqual(cur.roles, ['core']);
   const run = await svc.runAs(director, MONTH);
   assert.equal(run.listFile, FILE); assert.equal(run.nCases, 6);
-  assert.equal((await e.db.query<any>('SELECT settings_version FROM screen_runs WHERE id=$1', [run.id])).rows[0].settings_version, 1);
-  const job = await svc.runJob(MONTH, 'job:screen'); assert.equal(job.runBy, 'job:screen');
+  assert.equal((await e.db.query<any>('SELECT settings_version FROM second_look_runs WHERE id=$1', [run.id])).rows[0].settings_version, 1);
+  const job = await svc.runJob(MONTH, 'job:second_look'); assert.equal(job.runBy, 'job:second_look');
 });
 
 test('a second change supersedes the first; turning the screen off stops runs; the old row stays', async () => {
@@ -73,8 +73,8 @@ test('a second change supersedes the first; turning the screen off stops runs; t
   const cur = (await settings.current())!; assert.equal(cur.listFile, FILE10); assert.deepEqual(cur.roles, ['core', 'buffer']);
   assert.equal((await svc.runAs(director, MONTH)).budget, '10');
   await activate(false, FILE10);
-  await assert.rejects(() => svc.runAs(director, MONTH), (x: any) => x.code === 'screen_off');
-  const rows = (await e.db.query<any>('SELECT version, status FROM screen_settings ORDER BY version')).rows;
+  await assert.rejects(() => svc.runAs(director, MONTH), (x: any) => x.code === 'second_look_off');
+  const rows = (await e.db.query<any>('SELECT version, status FROM second_look_settings ORDER BY version')).rows;
   assert.deepEqual(rows.map((r) => `${r.version}:${r.status}`), ['1:superseded', '2:superseded', '3:active']);
   const l = await settings.list(admin); assert.equal(l.changes.length, 3); assert.equal(l.current!.version, 3);
 });
@@ -101,7 +101,7 @@ test('approval needs a director who is human, at AAL2, with a fresh second facto
   assert.deepEqual(await settings.decide(director, id, { approve: false, note: 'Not until the back-test is done' }), { status: 'rejected' });
   assert.equal(await settings.current(), null);
   await assert.rejects(() => settings.decide(director, id, { approve: true, note: 'Approved for the pilot' }), status(409), 'a decided change cannot be decided again');
-  assert.equal((await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action LIKE 'screen.settings.%' AND outcome='deny'")).rows[0].n, 3, 'refusals are on the audit trail');
+  assert.equal((await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action LIKE 'second_look.settings.%' AND outcome='deny'")).rows[0].n, 3, 'refusals are on the audit trail');
 });
 
 test('a change proposed against old settings is refused when the settings have moved; only the proposer may withdraw', async () => {
@@ -121,16 +121,16 @@ test('a change proposed against old settings is refused when the settings have m
 test('settings rows cannot be edited, deleted or truncated, and a decided change cannot be reopened', async () => {
   const { e, activate, settings, admin } = await world();
   await activate(true); const { id } = await settings.propose(admin, { enabled: false, listFile: FILE, reason: 'Pause the screen for a month' });
-  for (const sql of ['UPDATE screen_settings SET enabled = NOT enabled', "UPDATE screen_settings SET list_file='x_budget05.csv'", "UPDATE screen_settings SET reason='a rewritten reason here'", 'DELETE FROM screen_settings', 'TRUNCATE screen_settings'])
+  for (const sql of ['UPDATE second_look_settings SET enabled = NOT enabled', "UPDATE second_look_settings SET list_file='x_budget05.csv'", "UPDATE second_look_settings SET reason='a rewritten reason here'", 'DELETE FROM second_look_settings', 'TRUNCATE second_look_settings'])
     await assert.rejects(() => e.db.query(sql), /append-only|cannot truncate/);
-  await assert.rejects(() => e.db.query("UPDATE screen_settings SET status='proposed' WHERE version=1"), /append-only/);
-  await assert.rejects(() => e.db.query("UPDATE screen_settings SET status='active', version=9 WHERE id=$1 AND 1=1", [id]).then(() => e.db.query("UPDATE screen_settings SET status='proposed' WHERE id=$1", [id])), /append-only/);
+  await assert.rejects(() => e.db.query("UPDATE second_look_settings SET status='proposed' WHERE version=1"), /append-only/);
+  await assert.rejects(() => e.db.query("UPDATE second_look_settings SET status='active', version=9 WHERE id=$1 AND 1=1", [id]).then(() => e.db.query("UPDATE second_look_settings SET status='proposed' WHERE id=$1", [id])), /append-only/);
 });
 
 test('the audit entries record the settings and the people, not any case data', async () => {
   const { e, activate } = await world(); await activate(true);
-  const rows = (await e.db.query<any>("SELECT action, actor_id, detail FROM audit_log WHERE action LIKE 'screen.settings.%' ORDER BY seq")).rows;
-  assert.deepEqual(rows.map((r) => r.action), ['screen.settings.propose', 'screen.settings.approve']);
+  const rows = (await e.db.query<any>("SELECT action, actor_id, detail FROM audit_log WHERE action LIKE 'second_look.settings.%' ORDER BY seq")).rows;
+  assert.deepEqual(rows.map((r) => r.action), ['second_look.settings.propose', 'second_look.settings.approve']);
   assert.deepEqual(rows.map((r) => r.actor_id), ['adm-1', 'dir-1']);
   const d = typeof rows[1].detail === 'string' ? JSON.parse(rows[1].detail) : rows[1].detail;
   assert.equal(d.version, 1); assert.equal(d.proposedBy, 'adm-1'); assert.equal(d.list, FILE);

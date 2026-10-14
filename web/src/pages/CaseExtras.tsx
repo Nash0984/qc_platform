@@ -58,7 +58,7 @@ export function RegionalPanel({ id, released }: { id: string; released: boolean 
   if (!can && !data?.length) return null;
   const label: Record<string, string> = { approved: "Approved", returned: "Returned for rework", disagreement: "Disagreement" };
   return (
-    <Panel title="Regional Office outcome" hint="Record what the FNS Regional Office decided after the case was released.">
+    <Panel title="Regional Office outcome" hint="Record what the FNA Regional Office decided after the case was released.">
       {(data ?? []).map((o) => (
         <div key={o.id} className="mb-2 border-b pb-2 text-sm">
           <Chip tone={o.outcome === "approved" ? "ok" : o.outcome === "returned" ? "warn" : "bad"}>{label[o.outcome] ?? o.outcome}</Chip> letter dated {fmtD(o.letterDate)}

@@ -95,7 +95,7 @@ export class PolicyChatService {
           { id: `case:${b.caseId}:allotA`, label: 'Allotment, computation A', value: usd(V.a.allot) },
           { id: `case:${b.caseId}:allotB`, label: 'Allotment, computation B', value: usd(V.b.allot) },
           { id: `case:${b.caseId}:amount`, label: 'Error amount', value: usd(V.amt) },
-          { id: `case:${b.caseId}:tolerance`, label: 'Error tolerance threshold', value: tol === null ? 'not yet published by FNS' : usd(tol) },
+          { id: `case:${b.caseId}:tolerance`, label: 'Error tolerance threshold', value: tol === null ? 'not yet published by FNA' : usd(tol) },
           { id: `case:${b.caseId}:counts`, label: 'Counts toward the error rate', value: V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no' },
           { id: `case:${b.caseId}:item8`, label: 'FNS-380-1 Item 8 code', value: String(V.item8) },
         ];
