@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Governed settings for the risk screen: whether it is on, which delivered rule list it uses and which rule roles are active. A change that turns the screen on must rest on passing evidence. A change is proposed by the administrator, approved by the State QC Director (gate HG-10, fresh second factor, never on their own proposal), versioned, and refused if the active settings moved since it was proposed. With no approved settings the screen is off.
+ * @file Governed settings for the risk screen: whether it is on, which delivered rule list it uses and which rule roles are active. A change that turns the screen on must rest on passing evidence. A change is proposed by the administrator, approved by the State QC Director (gate HG-10, fresh second factor, never on their own proposal), versioned, and refused if the active settings moved since it was proposed. One QC Director can switch the screen off at once with a reason (emergency off); switching it back on takes the full path. With no approved settings the screen is off.
  * @module domain/screenSettings
  * @see docs/RISK_SCREEN_DESIGN.md; HG-10; SOD-5; 7 CFR 275.11 to 275.12
  * @remarks
@@ -24,9 +24,9 @@ export type RuleRoles = 'core' | 'core,buffer';
 export interface ScreenSettings { version: number; enabled: boolean; listFile: string; roles: ('core' | 'buffer')[]; rolesText: RuleRoles }
 export interface SettingsChange {
   id: string; version: number | null; baseVersion: number; enabled: boolean; listFile: string; roles: RuleRoles; reason: string;
-  evidenceId: string | null; status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn'; proposedBy: string; proposedByName: string | null; proposedAt: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
+  evidenceId: string | null; emergency: boolean; status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn'; proposedBy: string; proposedByName: string | null; proposedAt: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
 }
-const toChange = (r: any): SettingsChange => ({ id: r.id, version: r.version, baseVersion: r.base_version, enabled: r.enabled, listFile: r.list_file, roles: r.roles, reason: r.reason, evidenceId: r.evidence_id ?? null, status: r.status,
+const toChange = (r: any): SettingsChange => ({ id: r.id, version: r.version, baseVersion: r.base_version, enabled: r.enabled, listFile: r.list_file, roles: r.roles, reason: r.reason, evidenceId: r.evidence_id ?? null, emergency: r.emergency === true, status: r.status,
   proposedBy: r.proposed_by, proposedByName: r.proposed_by_name ?? null, proposedAt: new Date(r.proposed_at).toISOString(), decidedBy: r.decided_by, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null, decisionNote: r.decision_note });
 const text = (s: unknown, min: number, msg: string) => { const t = String(s ?? '').trim().slice(0, 2000); if (t.length < min) throw new DomainError('reason_required', msg, 400); return t; };
 
@@ -88,6 +88,29 @@ export class ScreenSettingsService {
     const u = await this.db.query("UPDATE screen_settings SET status='withdrawn', decided_by=$2, decided_at=now() WHERE id=$1 AND status='proposed'", [id, p.id]);
     if (!u.affectedRows) throw new DomainError('wrong_state', 'This change has already been decided', 409);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.settings.withdraw', resourceType: 'screen_settings', resourceId: id, outcome: 'success' });
+  }
+
+  /**
+   * Switches the screen off at once. One QC Director with a fresh second factor and a written reason; no second person and no evidence, because stopping a screen cannot raise anyone's risk.
+   * Recorded as a new active version flagged `emergency`; turning the screen back on still needs evidence and a second person.
+   */
+  async emergencyOff(p: Principal, reason: string): Promise<{ version: number }> {
+    const dec = this.policy.canDecide(p, 'HG-10');
+    if (!dec.allow) return this.deny(p, 'screen.settings.emergency_off', undefined, dec.reason, !!dec.needsStepUp);
+    const why = text(reason, 10, 'Say why the screen is being switched off now (at least 10 characters)');
+    const done = await this.db.transaction(async (tx) => {
+      const cur = (await tx.query<any>("SELECT * FROM screen_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId])).rows[0];
+      if (!cur || !cur.enabled) throw new DomainError('already_off', 'The screen is already off', 409);
+      const id = randomUUID();
+      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM screen_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
+      await tx.query("INSERT INTO screen_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)", [id, this.cfg.tenantId, cur.version, cur.list_file, cur.roles, why, p.id]);
+      await tx.query("UPDATE screen_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
+      await tx.query("UPDATE screen_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, why]);
+      const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'screen.settings.emergency_off', resourceType: 'screen_settings', resourceId: id, outcome: 'success', detail: { version: next, list: cur.list_file, replaced: cur.version } });
+      return { fin, next };
+    });
+    done.fin();
+    return { version: done.next };
   }
 
   async decide(p: Principal, id: string, b: { approve: boolean; note?: string }): Promise<{ status: 'active' | 'rejected'; version?: number }> {
