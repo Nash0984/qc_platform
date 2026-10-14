@@ -6,4 +6,4 @@ Copied unchanged: `LICENSE`, `DATA_DICTIONARY.md`, `UPSTREAM_LISTS_README.md` (t
 
 Status: vendored 2026-10-13 for the risk screen. Not yet reviewed by a human at Applied Policy Systems. These lists come from public QC data, which shows a state only 43% to 91% of its own error cases (upstream README). They are an unvalidated prior for Delaware until tested on Delaware's own cases.
 
-This replaces `../georgetown-trees.json`, which was transcribed by hand from images and has no licence text.
+This replaced `georgetown-trees.json` (and the tools/trees scripts that built it), which was transcribed by hand from images, had transcription errors and has no licence text. Both were removed 2026-10-14; they remain in git history.
