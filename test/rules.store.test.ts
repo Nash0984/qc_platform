@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { q } from '../src/db/client.js';
 import { openTestDb } from './support.js';
-import { loadRuleSet, readRuleFiles, seedRules } from '../src/rules/store.js';
+import { loadRuleSet, readRuleFiles, ruleKey, seedRules, seedRulesReport } from '../src/rules/store.js';
 import { seedRuleSet } from '../src/rules/load.js';
 
 test('rules are seeded into the database once and read back from it', async () => {
@@ -34,4 +34,26 @@ test('an edit in the database survives a re-seed', async () => {
   await seedRules(db);
   const rs = await loadRuleSet(db);
   assert.throws(() => rs.resolve('qc.disposition_days', { asOf: '2026-10-01' }), /No rule/);
+});
+
+test('a corrected start date in a rule file reaches a database seeded earlier, and an edited rule is left alone', async () => {
+  const db = await openTestDb();
+  await seedRules(db);
+  const id = 'snap.state.pa.liheap_route_without_elderly_disabled';
+  const file = readRuleFiles().find((f) => f.rule.id === id)!.rule;
+  const [old] = await q<{ rule_key: string }>(db, 'SELECT rule_key FROM rule_records WHERE id=$1', [id]);
+  // Put the row back to a later start date, as a database seeded before the correction would hold it.
+  const stale = { ...file, effective: { ...file.effective, from: '2026-10-12' } };
+  await db.query(`UPDATE rule_records SET rule_key=$1, effective_from='2026-10-12', record=$2::jsonb WHERE rule_key=$3`, [ruleKey(stale), JSON.stringify(stale), old!.rule_key]);
+  const r = await seedRulesReport(db);
+  assert.deepEqual(r, { added: 0, corrected: 1 });
+  const rows = await q<{ effective_from: string }>(db, `SELECT to_char(effective_from,'YYYY-MM-DD') AS effective_from FROM rule_records WHERE id=$1`, [id]);
+  assert.deepEqual(rows.map((x) => x.effective_from), [file.effective.from], 'one row, at the file date');
+  const log = await q<{ start_before: string }>(db, 'SELECT start_before::text FROM rule_start_corrections WHERE rule_id=$1', [id]);
+  assert.equal(log.length, 1);
+  await assert.rejects(db.query('DELETE FROM rule_start_corrections'), /cannot be changed/);
+  // A rule a person edited is not touched.
+  const edited = { ...stale, changedBy: 'someone' };
+  await db.query(`UPDATE rule_records SET rule_key=$1, effective_from='2026-10-12', record=$2::jsonb WHERE id=$3`, [ruleKey(stale), JSON.stringify(edited), id]);
+  assert.deepEqual(await seedRulesReport(db), { added: 1, corrected: 0 });
 });

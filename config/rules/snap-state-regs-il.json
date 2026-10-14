@@ -574,14 +574,15 @@
       "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
-      "status": "draft",
+      "status": "active",
       "id": "snap.state.il.liheap_route_without_elderly_disabled",
       "kind": "parameter",
       "title": "Illinois (stale against P.L. 119-21)",
       "unit": "bool",
       "value": true,
       "effective": {
-        "from": "2020-02-05"
+        "from": "2020-02-05",
+        "to": "2025-07-03"
       },
       "source": {
         "citation": "89 Ill. Adm. Code 121.63(g)(6) (Utility costs)",
@@ -605,7 +606,7 @@
         "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
         "verifiedAt": "2026-10-13"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The Part does not date each subsection; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision. Start date 2020-02-05 is EARLIEST PROVEN, not the adoption date: it is the latest amendment date of the section (89 Ill. Adm. Code 121.63 as printed (latest amendment 2020-02-05)); the paragraph's own date is not visible in the stored text and may be earlier. "
+      "notes": "ACTIVE FOR THE PAST ONLY: the State text was the rule until 2025-07-03; from 2025-07-04 (P.L. 119-21 s. 10103) federal law governs and this rule ends, so it can never override the current federal rule. Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The Part does not date each subsection; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision. Start date 2020-02-05 is EARLIEST PROVEN, not the adoption date: it is the latest amendment date of the section (89 Ill. Adm. Code 121.63 as printed (latest amendment 2020-02-05)); the paragraph's own date is not visible in the stored text and may be earlier. "
     }
   ]
 }

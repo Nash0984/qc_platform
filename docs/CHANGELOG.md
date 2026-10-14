@@ -1,3 +1,8 @@
+## 2026-10-14 Kansas sampling plan rules, start-date corrections reach existing databases, LIHEAP rules bounded
+- config/rules/snap-state-sampling-ks.json: 13 Kansas rules from the FFY2025 sampling plan (reduced active option and 1,020 minimum, 680 negative minimum, precision waivers, strata, systematic random selection, random-start source, KEES frame, repeat selections, 115-day completion, 36-month retention, 10-day FR300/FR301 report). Quotes checked against the PDF text on 2026-10-13; tier 2; start 2024-07-01 (the plan header date, earliest proven). Delaware and Pennsylvania have no plan on file, so no rules were made for them.
+- The seed now corrects the start date of a rule already in the database when it was seeded from a file, was never edited in the app, and differs from the file only in start date and notes. Each correction is recorded in rule_start_corrections (migration 036, append-only). Any other existing row is still never changed.
+- The six LIHEAP State rules (DE, IL, MD, NJ, NY, PA) are active but end 2025-07-03, the day before P.L. 119-21 s. 10103 took effect, so they describe the past and can never override the current federal rule. A database seeded earlier keeps them as drafts until the change is approved through the rule-change queue (HG-7).
+
 ## 2026-10-14 DE and ME approximate start dates
 - DE (8 rules) now start 2004-07-01 and ME (5 rules) 2020-01-01. Both are approximate, set on instruction because the stored text gives no date; each rule's notes say START DATE APPROXIMATE and not proven. DE and ME runs for months from those dates on are no longer refused for missing State rules.
 

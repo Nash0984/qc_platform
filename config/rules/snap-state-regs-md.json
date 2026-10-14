@@ -78,14 +78,15 @@
       "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
-      "status": "draft",
+      "status": "active",
       "id": "snap.state.md.liheap_route_without_elderly_disabled",
       "kind": "parameter",
       "title": "Maryland (stale against P.L. 119-21)",
       "unit": "bool",
       "value": true,
       "effective": {
-        "from": "2000-12-25"
+        "from": "2000-12-25",
+        "to": "2025-07-03"
       },
       "source": {
         "citation": "COMAR 07.03.17.38B(3)(c)",
@@ -109,7 +110,7 @@
         "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
         "verifiedAt": "2026-10-13"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. Section .38 was adopted effective 2000-12-25 and its history lists no later amendment of paragraph B(3)(c). Reviewer: confirm whether the State has since amended this provision."
+      "notes": "ACTIVE FOR THE PAST ONLY: the State text was the rule until 2025-07-03; from 2025-07-04 (P.L. 119-21 s. 10103) federal law governs and this rule ends, so it can never override the current federal rule. Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. Section .38 was adopted effective 2000-12-25 and its history lists no later amendment of paragraph B(3)(c). Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }
