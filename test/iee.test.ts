@@ -215,13 +215,13 @@ test('the risk screen reads the case record: facts the IEE supplied are used, fa
 
 // ---- static proofs ----
 import { readdirSync } from 'node:fs';
-test('PROOF: nothing under src/iee names the sample tables or sampling code, and only the extract store touches the database', () => {
+test('PROOF: nothing under src/iee names the sample tables or sampling code, and only the extract store and the mapping registry touch the database', () => {
   const files = (readdirSync('src/iee') as string[]).map((f) => `src/iee/${f}`);
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '');
     assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i, f);
-    if (!f.endsWith('extractStore.ts')) assert.doesNotMatch(src, /\.query\(|from '\.\.\/db\//, `${f} must not touch the database`);
+    if (!/(extractStore|mappingRegistry)\.ts$/.test(f)) assert.doesNotMatch(src, /\.query\(|from '\.\.\/db\//, `${f} must not touch the database`);
     assert.doesNotMatch(src, /\b(writeFile|appendFile|unlink|rmSync|fetch)\b/, `${f} must not write files or call out`);
   }
   assert.doesNotMatch(readFileSync('src/db/033_iee_extracts.sql', 'utf8').replace(/^--.*$/gm, ''), /sample_frames|sample_plans|sample_list/);

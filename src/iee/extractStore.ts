@@ -18,6 +18,7 @@ import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from '../domain/errors.js';
 import { caseSchema, type CanonicalCase } from './canonical.js';
 import type { Mapping, MapResult } from './mapping.js';
+import { MappingRegistry, mappingSha } from './mappingRegistry.js';
 import type { ReadResult } from './readers.js';
 
 export interface LoadInput { sourceLabel: string; mapping: Mapping; fileTexts: string[]; mapped: MapResult; readRejects: { source: string; rejects: ReadResult['rejects'] }[] }
@@ -36,6 +37,10 @@ export class IeeExtractStore {
   async record(p: Principal, input: LoadInput): Promise<ExtractRow & { alreadyLoaded: boolean }> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:load')) return this.deny(p, 'iee.load', 'no permission to load an IEE extract');
     if (input.mapping.testOnly && this.cfg.environment === 'production') throw new DomainError('invalid', 'A test-only mapping cannot be loaded in production', 400);
+    if (!input.mapping.testOnly) {
+      const active = await new MappingRegistry(this.db, this.cfg, this.audit).active(input.mapping.state.toUpperCase());
+      if (!active || active.sha256 !== mappingSha(input.mapping)) return this.deny(p, 'iee.load', `this mapping is not the one approved for ${input.mapping.state}`);
+    }
     const h = createHash('sha256'); for (const t of input.fileTexts) h.update(createHash('sha256').update(t).digest('hex'));
     const sha = h.digest('hex');
     const label = input.sourceLabel.trim(); if (!label) throw new DomainError('invalid', 'Name the source of this extract', 400);
