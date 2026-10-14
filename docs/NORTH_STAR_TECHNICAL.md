@@ -35,7 +35,7 @@ State QC reviewer, QC supervisor (restored; clearance authority), second-party r
 8. **CAP module**: state machine (trigger, draft, approve, submit, monitor, close), trigger from tenant PER vs the 6% threshold only after the 275.16 definition is verified. Not built.
 9. **Comparison II / FNS-245 and FNS-74A/B**: not built; layouts unverified.
 10. **Document management**: case file assembly, checklist per element, evidence packets built in-house. Parsing adapter optional, off by default.
-11. **Analytics service**: risk screen, drift, fairness, cost-share what-if. See section 7.
+11. **Analytics service**: risk screen (rebuild in progress, slices 1 to 5 built as services only; slices 6 to 9 not built), drift, fairness, cost-share what-if. See section 7.
 12. **Reporting/export**: SNAP-QCS variable-length export, internal dashboards, PER by stratum with confidence interval.
 13. **Audit service**: SHA-256 hash-chained log, DB trigger blocks update/delete, verifiable by a chain-verify job.
 14. **Auth**: scrypt passwords, TOTP, recovery codes, WebAuthn, OIDC; SAML (untested); sessions, CSRF header, API keys.
@@ -62,7 +62,7 @@ Every federal and state parameter lives in a dated, sourced table. Engine reads 
 - Retraining: tenant-scoped, hold-out evaluated, fairness measured within strata, approved by a different human than the trainer, promoted through the gate. Reporting samples used requires proof weights changed.
 - Thresholds from synthetic cases are not calibration and are labelled as such.
 - Estimates carry uncertainty (sampling variance of PER from the regression estimator, per Handbook method; formula to be verified before implementation).
-- Current state: risk screen is hand-weighted and untrained; labelled `unvalidated_prior`.
+- Current state: the earlier hand-weighted screen was deleted (commit 803ed08). Its rebuild on the Giannella snap_qc v2.7.0 rule lists is partly done (slices 1 to 5, services only; no routes or screens; no back-test against QC outcomes). Predictions are labelled `unvalidated_prior`.
 
 ## 8. Human-in-the-loop
 Gates HG-1..6 are human-only: determination, clearance, dispute response, CAP approval, rule/parameter publication, model promotion. The API refuses these actions for API keys and for machine-generated drafts. Machine drafts (translation, document extraction, text suggestions) enter a review queue and carry provenance until a named person signs.
@@ -79,7 +79,7 @@ Tenant isolation on every query and every job. No customer-visible state names o
 | Calc lines 1-34 | Golden cases from Handbook/FNS examples reproduce; boundaries pass | calc tests (87) + primary-source checks | Built, tested; earned-income 20% rounding unsourced |
 | Variance/findings | Code tables enforced; Item 8 per Handbook | variance (22) + findings (41, 1 todo: element 110) | Built |
 | Policy/gates | Every gate and SoD rule has allow and deny tests | policy tests (51) | Built |
-| Risk screen | Output labelled; unavailable path tested | risk tests (29) | Built; untrained |
+| Risk screen | Output labelled; unavailable path tested | screen tests (see docs/RISK_SCREEN_DESIGN.md) | Partly built: slices 1 to 5 as services; no routes or screens; untrained and not back-tested |
 | Auth, audit, tenant | Login, MFA, chain verify, tenant isolation tested | api/auth/workflow tests (15) | Built; SAML untested |
 | Case lifecycle | All transitions guarded and audited | workflow tests | Built |
 | Sampling 275.11 | Reproducible draw; stored seed and frame hash | tests with fixed seed; state plan needed | NOT built |

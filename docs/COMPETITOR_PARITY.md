@@ -11,7 +11,7 @@ Legend: Built = works in this repo (tested or browser-checked). Partial = exists
 | Handbook finding/element/nature/cause/discovery codes | Built | Extracted from the earlier workbench; unverified against current Handbook appendix |
 | 115-day disposition tracking | Built | Clock and overdue chips |
 | Second-party review and supervisor clearance | Built | Items 23/24, SoD, step-up |
-| Risk-based case prioritisation / error-prone profiles | Partial | Transparent hand-weighted screen, untrained, human accepts/rejects with reason. Competitors claim ML; no labelled data exists here to train |
+| Risk-based case prioritisation / error-prone profiles | Partial | Services for a transparent rule-list screen exist (slices 1 to 5) but no routes or screens yet; untrained, not back-tested; a human accepts or rejects with a reason. Competitors claim ML; no labelled data exists here to train |
 | Federal upload to SNAP-QCS | Partial | Variable-length file built from public schema; layout, dates, code lists unverified; no federal connection |
 | Role-based access, SSO | Built | Roles are config; OIDC tested, SAML untested |
 | MFA, passkeys | Built | TOTP, WebAuthn, recovery codes |

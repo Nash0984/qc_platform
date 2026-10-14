@@ -5,7 +5,8 @@ Run one file at a time (each takes under 2 seconds):
     node --import tsx --test test/calc.edge.test.ts
     node --import tsx --test test/variance.test.ts
     node --import tsx --test test/findings.test.ts
-    node --import tsx --test test/risk.test.ts
+    node --import tsx --test test/screenRules.test.ts
+    node --import tsx --test test/screenService.test.ts
     node --import tsx --test test/policy.test.ts
     node --import tsx --test test/rules.hardening.test.ts
 
