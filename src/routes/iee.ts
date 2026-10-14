@@ -1,0 +1,46 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file HTTP routes for the eligibility-system (IEE) layer: view mappings and extracts, propose, approve, reject and withdraw a State's mapping, load an extract under the approved mapping, and read why rows were rejected.
+ * @module routes/iee
+ * @see docs/IEE_ADAPTERS_DESIGN.md; gate HG-11
+ * @remarks
+ * Data handled: layout descriptions, reasons, user ids, extract counts and reject reasons; an uploaded extract passes through memory and only canonical facts keyed by a keyed digest are stored; no names or case numbers are kept.
+ * Access: enforced in `MappingRegistry` and `IeeExtractStore` (iee:read, iee:load, iee:configure, gate HG-11).
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { Principal } from '../policy/permissions.js';
+import type { MappingRegistry } from '../iee/mappingRegistry.js';
+import type { IeeExtractStore } from '../iee/extractStore.js';
+import { prepareLoad } from '../iee/loadRun.js';
+import { ExtractRefused } from '../iee/readers.js';
+import { DomainError } from '../domain/errors.js';
+
+const upload = z.object({ stateCode: z.string().regex(/^[A-Za-z]{2}$/), sourceLabel: z.string().min(1).max(120), cases: z.string().min(1), members: z.string().min(1) });
+
+export function registerIeeRoutes(app: FastifyInstance, d: { registry: MappingRegistry; store: IeeExtractStore; caseKey: () => string; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
+  const id = (req: FastifyRequest) => (req.params as { id: string }).id;
+  const note = (req: FastifyRequest) => z.object({ approve: z.boolean().optional(), note: z.string().optional() }).parse(req.body ?? {});
+  app.get('/api/iee', async (req) => {
+    const p = await d.principalOf(req);
+    const changes = await d.registry.list(p);
+    const states = [...new Set(changes.map((c) => c.stateCode))].sort();
+    const active = Object.fromEntries(await Promise.all(states.map(async (s) => { const a = await d.registry.active(s); return [s, a ? { version: a.version, mappingId: a.mapping.id, mappingVersion: a.mapping.version, sha256: a.sha256 } : null]; })));
+    const extracts = await d.store.list(p).catch(() => []);
+    return { changes, active, extracts };
+  });
+  app.post('/api/iee/mappings', async (req) => { const b = z.object({ stateCode: z.string(), mapping: z.unknown(), reason: z.string() }).parse(req.body); return d.registry.propose(await d.principalOf(req), b); });
+  app.post('/api/iee/mappings/:id/approve', async (req) => d.registry.decide(await d.principalOf(req), id(req), { approve: true, note: note(req).note }));
+  app.post('/api/iee/mappings/:id/reject', async (req) => d.registry.decide(await d.principalOf(req), id(req), { approve: false, note: note(req).note }));
+  app.post('/api/iee/mappings/:id/withdraw', async (req) => { await d.registry.withdraw(await d.principalOf(req), id(req)); return { ok: true }; });
+  app.post('/api/iee/extracts', { bodyLimit: 64 * 1024 * 1024 }, async (req) => {
+    const p = await d.principalOf(req); await d.store.assertCanLoad(p); const b = upload.parse(req.body);
+    const active = await d.registry.active(b.stateCode.toUpperCase());
+    if (!active) throw new DomainError('no_mapping', `No mapping is approved for ${b.stateCode.toUpperCase()}. A director must approve one before an extract can be loaded`, 409);
+    let input; try { input = prepareLoad(active.mapping, { cases: b.cases, members: b.members }, b.sourceLabel, d.caseKey()); } catch (e) { if (e instanceof ExtractRefused) throw new DomainError('extract_refused', `The extract was refused and nothing was loaded: ${e.reason.replace(/_/g, ' ')}`, 422); throw e; }
+    return d.store.record(p, input);
+  });
+  app.get('/api/iee/extracts/:id/rejects', async (req) => d.store.rejects(await d.principalOf(req), id(req)));
+}

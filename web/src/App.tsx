@@ -35,6 +35,7 @@ import Letters from "@/pages/Letters";
 import Staff from "@/pages/Staff";
 import BreakGlass from "@/pages/BreakGlass";
 import AccessSettings from "@/pages/AccessSettings";
+import EligibilitySystem from "@/pages/EligibilitySystem";
 import CallCenter from "@/pages/CallCenter";
 import Configuration from "@/pages/Configuration";
 import Reports from "@/pages/Reports";
@@ -68,7 +69,7 @@ export default function App() {
     "": [Home, true], cases: [Cases, canCases()], review: [Review, has("case:clear")], timeliness: [Timeliness, canCases()],
     "unit-workload": [Unit, has("coaching:read:unit")], transmittal: [Transmit, has("transmit:create")], results: [Insights, hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit")],
     disputes: [Disputes, hasAny("dispute:respond", "dispute:decide")],
-    "corrective-actions": [Actions, has("ca:read")], notifications: [Notifications, true], qc: [QcDashboard, canCases()], training: [TrainingHub, true], rules: [Rules, true], configuration: [Configuration, true], reports: [Reports, hasAny("coaching:read:unit", "coaching:read:state")], "payment-error-rate": [PaymentRate, has("analytics:read:state")], chat: [PolicyChat, true], board: [Board, canCases()], ops: [Ops, hasAny("ops:read", "ops:manage")], alerts: [Alerts, hasAny("alert:own", "alert:admin")], letters: [Letters, hasAny("letter:send", "letter:edit", "letter:approve")], staff: [Staff, hasAny("case:assign", "user:admin", "audit:read")], access: [AccessSettings, has("access:read")], emergency: [BreakGlass, hasAny("breakglass:request", "breakglass:approve", "audit:read")], calls: [CallCenter, has("call:handle") && !!S.pub?.callCenterEnabled], accounts: [Users, has("user:admin")], audit: [Audit, has("audit:read")], "how-it-works": [How, true], account: [Account, true],
+    "corrective-actions": [Actions, has("ca:read")], notifications: [Notifications, true], qc: [QcDashboard, canCases()], training: [TrainingHub, true], rules: [Rules, true], configuration: [Configuration, true], reports: [Reports, hasAny("coaching:read:unit", "coaching:read:state")], "payment-error-rate": [PaymentRate, has("analytics:read:state")], chat: [PolicyChat, true], board: [Board, canCases()], ops: [Ops, hasAny("ops:read", "ops:manage")], alerts: [Alerts, hasAny("alert:own", "alert:admin")], letters: [Letters, hasAny("letter:send", "letter:edit", "letter:approve")], staff: [Staff, hasAny("case:assign", "user:admin", "audit:read")], access: [AccessSettings, has("access:read")], "eligibility-system": [EligibilitySystem, hasAny("iee:read", "iee:configure")], emergency: [BreakGlass, hasAny("breakglass:request", "breakglass:approve", "audit:read")], calls: [CallCenter, has("call:handle") && !!S.pub?.callCenterEnabled], accounts: [Users, has("user:admin")], audit: [Audit, has("audit:read")], "how-it-works": [How, true], account: [Account, true],
   };
   let view;
   if (seg[0] === "case" && seg[1] && /^[\w-]+$/.test(seg[1])) view = <CasePage key={seg[1]} id={seg[1]} go={go} />;
