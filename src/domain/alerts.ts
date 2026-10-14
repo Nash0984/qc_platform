@@ -25,6 +25,7 @@ const Trigger = z.enum(['days_to_deadline', 'days_in_stage', 'item_missing', 'fe
 const Recipient = z.enum(['reviewer', 'owner', 'supervisor', 'manager']);
 /** Triggers that need a number from the State: days for a deadline or a due date, tenths of a percent for an error rate (60 means 6.0%). */
 const NEEDS_THRESHOLD: readonly string[] = ['days_to_deadline', 'days_in_stage', 'plan_due_soon', 'office_case_error_rate', 'office_dollar_error_rate'];
+const isOfficeTrigger = (t: string) => t === 'office_case_error_rate' || t === 'office_dollar_error_rate';
 type Subject = { id: string; ref: string; kind: 'case' | 'plan' | 'office' };
 /** The office rates the system reads for the rate alerts. */
 export type OfficeRate = { office: string; cases: number; errors: number; caseRate: number | null; dollarRate: number | null };
@@ -32,7 +33,7 @@ const Channel = z.enum(['in_app', 'email']);
 export const RuleSchema = z.object({
   name: z.string().trim().min(3).max(100), trigger: Trigger, threshold: z.number().int().min(0).max(400).nullable(),
   recipients: z.array(Recipient).min(1), channels: z.array(Channel).min(1),
-  cooldownHours: z.number().int().min(1).max(720).default(24), escalateAfterHours: z.number().int().min(1).max(720).nullable().default(null),
+  cooldownHours: z.number().int().min(1).max(720).default(24), draftsPlan: z.boolean().default(false), escalateAfterHours: z.number().int().min(1).max(720).nullable().default(null),
 }).strict().refine((r) => !NEEDS_THRESHOLD.includes(r.trigger) || r.threshold !== null, 'This trigger needs a threshold');
 
 /** Defaults for the 115-day disposition deadline. Thresholds are the state's to set (DE-3.2), so they ship switched off and empty. */
@@ -69,8 +70,8 @@ export class AlertService {
     const b = RuleSchema.parse(input);
     const id = randomUUID();
     try {
-      await this.db.query('INSERT INTO alert_rules (id,tenant_id,name,trigger,threshold,recipients,channels,cooldown_hours,escalate_after_hours,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-        [id, this.cfg.tenantId, b.name, b.trigger, b.threshold, b.recipients, b.channels, b.cooldownHours, b.escalateAfterHours, p.id]);
+      await this.db.query('INSERT INTO alert_rules (id,tenant_id,name,trigger,threshold,recipients,channels,cooldown_hours,escalate_after_hours,drafts_plan,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+        [id, this.cfg.tenantId, b.name, b.trigger, b.threshold, b.recipients, b.channels, b.cooldownHours, b.escalateAfterHours, b.draftsPlan && isOfficeTrigger(b.trigger), p.id]);
     } catch { throw new DomainError('duplicate', 'A rule with this name already exists', 409); }
     await this.log(p, 'alert.rule.create', id, { name: b.name, trigger: b.trigger, threshold: b.threshold });
     return { id };
@@ -88,20 +89,20 @@ export class AlertService {
     return { installed: n };
   }
 
-  async setRule(p: Principal, id: string, b: { enabled?: boolean; threshold?: number | null; escalateAfterHours?: number | null }): Promise<void> {
+  async setRule(p: Principal, id: string, b: { enabled?: boolean; threshold?: number | null; escalateAfterHours?: number | null; draftsPlan?: boolean }): Promise<void> {
     if (!this.admin(p)) return this.deny(p, 'alert.rule.update', 'no permission to define alert rules');
     const r = await one<any>(this.db, 'SELECT * FROM alert_rules WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
     if (!r) throw new DomainError('not_found', 'Rule not found', 404);
     const threshold = b.threshold === undefined ? r.threshold : b.threshold;
     const enabled = b.enabled ?? r.enabled;
     if (enabled && threshold === null && NEEDS_THRESHOLD.includes(r.trigger)) throw new DomainError('threshold_required', 'Set a threshold with the state before switching this rule on', 409);
-    await this.db.query('UPDATE alert_rules SET enabled=$2, threshold=$3, escalate_after_hours=$4 WHERE id=$1', [id, enabled, threshold, b.escalateAfterHours === undefined ? r.escalate_after_hours : b.escalateAfterHours]);
-    await this.log(p, 'alert.rule.update', id, { enabled, threshold });
+    await this.db.query('UPDATE alert_rules SET enabled=$2, threshold=$3, escalate_after_hours=$4, drafts_plan=$5 WHERE id=$1', [id, enabled, threshold, b.escalateAfterHours === undefined ? r.escalate_after_hours : b.escalateAfterHours, (b.draftsPlan ?? r.drafts_plan) && isOfficeTrigger(r.trigger)]);
+    await this.log(p, 'alert.rule.update', id, { enabled, threshold, draftsPlan: b.draftsPlan });
   }
 
   listRules(p: Principal) {
     if (!this.admin(p) && !this.policy.has(p, 'alert:own')) return this.deny(p, 'alert.rule.list', 'no permission to view alert rules');
-    return q(this.db, 'SELECT id,name,trigger,threshold,recipients,channels,cooldown_hours AS "cooldownHours",escalate_after_hours AS "escalateAfterHours",enabled,is_default AS "isDefault" FROM alert_rules WHERE tenant_id=$1 ORDER BY trigger, threshold NULLS LAST, name', [this.cfg.tenantId]);
+    return q(this.db, 'SELECT id,name,trigger,threshold,recipients,channels,cooldown_hours AS "cooldownHours",escalate_after_hours AS "escalateAfterHours",drafts_plan AS "draftsPlan",enabled,is_default AS "isDefault" FROM alert_rules WHERE tenant_id=$1 ORDER BY trigger, threshold NULLS LAST, name', [this.cfg.tenantId]);
   }
 
   /** Who receives this alert. A role with no person behind it is skipped, never guessed. */
@@ -199,6 +200,21 @@ export class AlertService {
     return n;
   }
 
+  /** Draws up a draft corrective action plan for an office that is over a line, unless it already has a live plan for that rule.
+   *  The draft has no owner and no due date: the State's people set those, and the plan is theirs to submit. */
+  private async draftPlan(rule: any, office: string, kind: string, rate: number, cases: number): Promise<void> {
+    const title = `${office}: ${kind} error rate over ${(rule.threshold / 10).toFixed(1)}%`;
+    const have = await one<any>(this.db, `SELECT id FROM corrective_actions WHERE tenant_id=$1 AND office=$2 AND title=$3 AND status NOT IN ('closed','withdrawn')`, [this.cfg.tenantId, office, title]);
+    if (have) return;
+    const id = randomUUID();
+    await this.db.transaction(async (tx) => {
+      await tx.query(`INSERT INTO corrective_actions (id,tenant_id,office,title,description,created_by) VALUES ($1,$2,$3,$4,$5,NULL)`,
+        [id, this.cfg.tenantId, office, title, `Started by the system: the ${kind} error rate is ${(rate * 100).toFixed(1)}% over ${cases} sampled case(s). Set an owner and a due date, then submit.`]);
+      await tx.query('INSERT INTO corrective_action_events (tenant_id,action_id,from_status,to_status,note,by_user) VALUES ($1,$2,NULL,$3,$4,$5)', [this.cfg.tenantId, id, 'draft', `rule: ${rule.name}`, 'system']);
+    });
+    await this.audit.append({ actorId: 'system', actorRoles: ['service'], action: 'ca.auto_draft', resourceType: 'corrective_action', resourceId: id, outcome: 'success', detail: { office, rule: rule.name } });
+  }
+
   /** X-18.3: an office whose error rate over transmitted sampled cases passes a rule's line is flagged to the people the rule names.
    *  The rate is the same one the analytics report gives. The line is in tenths of a percent (60 means 6.0%). A rate over no cases is never flagged. */
   private async evaluateOffices(): Promise<number> {
@@ -213,6 +229,7 @@ export class AlertService {
         const rate = kind === 'case' ? o.caseRate : o.dollarRate;
         if (rate === null || rate * 1000 <= rule.threshold) continue;
         over.add(o.office);
+        if (rule.drafts_plan) await this.draftPlan(rule, o.office, kind, rate, o.cases);
         n += await this.openFor(rule, { id: `office:${o.office}`, ref: o.office, kind: 'office' }, { reviewer_id: null, office: o.office },
           `Office ${o.office}: ${kind === 'case' ? 'case' : 'dollar'} error rate is ${(rate * 100).toFixed(1)}% over ${o.cases} sampled case(s), above the ${(rule.threshold / 10).toFixed(1)}% line.`);
       }

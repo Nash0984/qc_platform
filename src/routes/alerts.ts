@@ -22,7 +22,7 @@ export function registerAlertRoutes(app: FastifyInstance, d: { svc: AlertService
   app.post('/api/alert-rules', async (req) => d.svc.createRule(await d.principalOf(req), req.body));
   app.post('/api/alert-rules/defaults', async (req) => d.svc.installDefaults(await d.principalOf(req)));
   app.patch('/api/alert-rules/:id', async (req) => {
-    const b = z.object({ enabled: z.boolean().optional(), threshold: z.number().int().min(0).max(400).nullable().optional(), escalateAfterHours: z.number().int().min(1).max(720).nullable().optional() }).strict().parse(req.body);
+    const b = z.object({ enabled: z.boolean().optional(), threshold: z.number().int().min(0).max(400).nullable().optional(), escalateAfterHours: z.number().int().min(1).max(720).nullable().optional(), draftsPlan: z.boolean().optional() }).strict().parse(req.body);
     await d.svc.setRule(await d.principalOf(req), id(req), b); return { ok: true };
   });
   app.get('/api/alerts', async (req) => d.svc.inbox(await d.principalOf(req)));
