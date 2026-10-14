@@ -107,7 +107,7 @@
 
 ## 2026-10-14 IEE recompute of every loaded case
 - A run is refused (409 no_rules_in_force, audited, nothing computed, no run recorded) when there are no federal benefit rules, or no State-layer rules of any kind, in force for the State and sample month; the page shows it as a persistent alert.
-- New append-only tables (migration 035) and `IeeRecompute`: each run recomputes every case in an extract with the platform's engine and the State's own rules, compares with the agency's allotment (match, variance, unavailable or error), can be resumed, and a rerun adds a new run. iee:load runs it, iee:read reads it. Routes: POST /api/iee/extracts/:id/recompute, POST /api/iee/runs/:id/resume, GET /api/iee/extracts/:id/runs, GET /api/iee/runs/:id/results.
+- New append-only tables (in the baseline schema) and `IeeRecompute`: each run recomputes every case in an extract with the platform's engine and the State's own rules, compares with the agency's allotment (match, variance, unavailable or error), can be resumed, and a rerun adds a new run. iee:load runs it, iee:read reads it. Routes: POST /api/iee/extracts/:id/recompute, POST /api/iee/runs/:id/resume, GET /api/iee/extracts/:id/runs, GET /api/iee/runs/:id/results.
 - Eligibility system page: "Recompute every case" with a required State and sample month (no default: 7 CFR 275.12(a) puts the review date inside the sample month, and the month sets the tables and allowances), run history with match, variance, unavailable and error counts, and the cases that need a look. Checked at 375, 768, 900 and 1280.
 
 ## 2026-10-14 eligibility-system routes and screen
@@ -148,7 +148,7 @@
 - Open: 58 rules have a quoted source but no hash; backfill for tier 0/1 pending.
 
 ## 2026-10-10 rule proposals and approval (HG-7)
-- Rule changes are proposed, reviewed and applied instead of edited in place. Table `rule_changes` (migration 003), one open proposal per rule, service `src/domain/ruleChanges.ts`, routes `src/routes/ruleChanges.ts`.
+- Rule changes are proposed, reviewed and applied instead of edited in place. Table `rule_changes` (in the baseline schema), one open proposal per rule, service `src/domain/ruleChanges.ts`, routes `src/routes/ruleChanges.ts`.
 - Proposing needs `param:propose` (QC director, policy staff). Server computes the quote hash, requires source, checker and date for tier 0/1, requires a new check date when a checked rule's value changes, and rejects anything that fails lint or overlaps another version (422 with problem list). State/office-layer proposals need `brand.stateCode` (unset in the demo, so only Federal is proposable there).
 - Deciding is gate HG-7 (QC director, step-up). SOD-4: the decider cannot be the proposer. Rejection needs a note. Approval re-lints, refuses if the rule changed since the proposal (stale), applies in one statement, audits, and reloads the live rules.
 - UI: Rules page has a Changes tab, a Propose change form, and a review panel with a before/after table. Verified in Chromium: policy proposes, director approves, rule live. 8 new tests.
@@ -182,14 +182,14 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 - Screen settings are governed: System admin proposes, State QC Director approves (new gate HG-10, step-up, SOD-5). Off until approved. No routes or screens yet (slice 8).
 
 ## 2026-10-13 eligibility-system (IEE) adapter layer, first increment
-- Added `src/iee/`: canonical case model v1 (every fact a value or unavailable with a reason; whole cents; per-field provenance S/J/R), delimited / fixed-width / JSON-lines readers (bad header, wrong trailer, empty or binary file refuse the whole file; bad rows are rejected by line number alone), a declarative per-State mapper (money needs a declared unit; unmapped code is unavailable; duplicates and orphans rejected; case number kept only as a keyed digest), `toEngine` (calc inputs, screen facts, agency figures, independent recompute and variance), and an append-only extract store (migration 033) that recognises a repeat load of the same bytes and audits every load and refusal.
+- Added `src/iee/`: canonical case model v1 (every fact a value or unavailable with a reason; whole cents; per-field provenance S/J/R), delimited / fixed-width / JSON-lines readers (bad header, wrong trailer, empty or binary file refuse the whole file; bad rows are rejected by line number alone), a declarative per-State mapper (money needs a declared unit; unmapped code is unavailable; duplicates and orphans rejected; case number kept only as a keyed digest), `toEngine` (calc inputs, screen facts, agency figures, independent recompute and variance), and an append-only extract store (in the baseline schema) that recognises a repeat load of the same bytes and audits every load and refusal.
 - Permissions: `iee:read` (director, policy staff, FNS reviewer), `iee:load` (director), `iee:configure` (system admin; not yet used).
 - The second-look list's `certFacts()` now reads the case's canonical IEE record when it has one; a case without one still reads unavailable for the facts only that record carries.
 - Example IEE: `config/iee/composite-test.json` (test-only mapping, refused in production) with a deterministic generator in `test/iee/composite.ts`.
 - Not yet: connector kinds beyond an uploaded file, the parameter resolver, `iee:configure` publication gate, routes and screens, a hand-worked golden set, failure-injection conformance suite.
 
 ## 2026-10-13 IEE mapping registry, State parameters, connectors
-- Mapping registry (migration 034): each State's mapping is proposed by a system administrator and approved by the State QC director (new gate HG-11, step-up, SOD-6). A State with none approved has none; a real extract can only be loaded under the mapping approved for its State.
+- Mapping registry (in the baseline schema): each State's mapping is proposed by a system administrator and approved by the State QC director (new gate HG-11, step-up, SOD-6). A State with none approved has none; a real extract can only be loaded under the mapping approved for its State.
 - `src/iee/parameters.ts`: the State utility standard is read from the platform's own State rules for the State and sample month (no new parameter store), never from the extract; unavailable with the reason when no rule is in force.
 - `src/iee/connector.ts`: read-only connectors (upload, folder path, https GET, SFTP through a read-only client interface) with timeout, size limit, fail-closed settings, credential redaction and a circuit breaker. Failure-injection tests cover refused, 5xx, no body, slow start, stalled or oversize body, path escape, symlink, truncated and wrongly encoded files. A real SFTP client is not bundled; the interface is tested with doubles.
 - Still to build: routes and screens for mappings, loads and extracts (with screenshots at four widths).

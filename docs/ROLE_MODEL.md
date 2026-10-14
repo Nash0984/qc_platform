@@ -59,7 +59,7 @@ Corrective action is not a role. It is work (`ca:read`, `ca:write`) that a state
 
 ### As built
 
-- Table `access_changes` (migration 028): one row per change, versioned when it takes effect, effective-dated, with reason, legal or operational basis and the three sign-offs.
+- Table `access_changes` (in the baseline schema): one row per change, versioned when it takes effect, effective-dated, with reason, legal or operational basis and the three sign-offs.
 - Legal floor in `src/policy/legalFloor.ts`. It refuses any change that restricts federal reviewers, gives the administrator, auditor or security manager case powers, gives a committee-type role case access before transmission, lets a reviewer clear, amend, assign or release, or edits the permissions that control access changes, audit and break-glass. It also reruns the configuration's own checks.
 - Steps: the administrator proposes (`access:propose`); the director approves (gate HG-8, step-up); the security manager concurs (gate HG-9, step-up). Nobody signs off a change they proposed or approved. Rollback is a new proposal with the same sign-offs. The floor is checked again at each step.
 - Each change and its audit entry are saved in one database transaction, so if the audit entry cannot be saved the change is refused. Refusals are audited too.
