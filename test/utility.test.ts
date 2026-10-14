@@ -50,7 +50,9 @@ test('a draft figure is never used: Maine FFY2027 is a draft, so there is no rul
 test('no figure is borrowed from another State or year', () => {
   assert.equal(utilityStandard(F(), at('DE', '2026-03-01')).status, 'no_rule');
   assert.equal(utilityStandard(F(), at('MD', '2026-10-01')).status, 'no_rule', 'Maryland FFY2026 ended 2026-09-30');
-  assert.equal(utilityStandard(F(), at('PA', '2026-03-01')).status, 'no_rule', 'the Pennsylvania chapter figures are drafts');
+  const pa = utilityStandard(F(), at('PA', '2026-03-01'));
+  assert.deepEqual([pa.status, pa.amount, pa.ruleId], ['resolved', 33300, 'snap.state.hcsua'], "Pennsylvania's own printed 2001 figure, used on instruction until its current Bulletin notice is stored");
+  assert.equal(utilityStandard(F(), at('PA', '2001-09-30')).status, 'no_rule', 'nothing before the printed start date');
 });
 test('no qualifying utility cost means no standard', () => {
   const r = utilityStandard(F({ heatCool: false }), at('CA', '2026-10-01'));
@@ -68,11 +70,11 @@ test('before the amendment took effect the resolver says needs_rule rather than 
   const r = utilityStandard(F({ heatCool: false, energyAssistance: true, ed: true }), at('CA', '2025-06-30'));
   assert.equal(r.status, 'needs_rule');
 });
-test('stale State energy-assistance wording is a draft conflict record and never used', () => {
+test('stale State energy-assistance wording ends 2025-07-03 and is never used after that', () => {
   for (const st of ['MD', 'PA', 'NJ', 'DE', 'IL', 'NY']) {
     const id = `snap.state.${st.toLowerCase()}.liheap_route_without_elderly_disabled`;
     const v = rules.versions(id);
-    assert.equal(v.length, 1, id); assert.equal(v[0]!.status, 'draft', id);
+    assert.equal(v.length, 1, id); assert.equal(v[0]!.effective.to, '2025-07-03', id);
     assert.throws(() => rules.resolve(id, { asOf: '2026-10-01', state: st }), /no_rule|No rule/i, id);
   }
 });

@@ -80,7 +80,7 @@ Past the end, daysRemaining is clamped to 0.
 **Parameters:** `FNS_REVIEW_WINDOW_DAYS=115`, hardcoded. The window anchor is the calendar month start. The computation uses server-local time, not UTC.
 **Suspected defect:**
 1. The anchor is the wrong date. The 115-day period in 7 CFR 275.21 runs from the end of the sample month to the date the case disposition is reported, on a per-case basis. A moving "first of this month" anchor means every day of the current month reports a deadline relative to the same date.
-2. The window is not tied to each review's own `sampleMonth`. Two comments cite different authorities for the same 115 days: 7 CFR 275.11 (`:11`, `:38`) and Handbook 310 section 190 (`:99`).
+2. The window is not tied to each review's own `sampleMonth`. Two comments cite different authorities for the same 115 days: 7 CFR 275.11 (`:11`, `:38`; wrong, the 115-day window is in 7 CFR 275.21) and Handbook 310 section 190 (`:99`).
 3. `Math.ceil` plus local time makes the result time-zone dependent (`toLocaleDateString` is also locale and TZ bound).
 4. The window ignores `fiscalYear`, so `?fiscalYear=2024` still shows today's window.
 

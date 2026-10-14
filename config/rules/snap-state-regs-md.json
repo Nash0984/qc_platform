@@ -35,7 +35,27 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from regs.maryland.gov 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). The regulation was last amended 2010-11-15 and has not followed later federal changes to the age band in 7 U.S.C. 2015(o)(3) (stored source usc-7-2015), which controls. Kept so the difference is visible and so a Maryland amendment can be recognised when it arrives."
+      "notes": "Inert record of what COMAR 07.03.17.23 prints (last amended 2010-11-15). Federal law since P.L. 119-21 covers ages 18 to 64 (effective 2025-07-04, FNS implementation memo 2025-10-03); Maryland DHS applies it from 2025-11-01 (AT 26-09). The current value is in the 2025-11-01 rule of the same id. "
+    },
+    {
+      "layer": "state",
+      "jurisdiction": "MD",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.md.abawd_exempt_age_min",
+      "kind": "parameter",
+      "title": "Maryland ABAWD time limit: individuals aged 65 or older are exempt (ages 18 to 64 are covered)",
+      "unit": "count",
+      "value": 65,
+      "effective": {
+        "from": "2025-11-01"
+      },
+      "source": {
+        "citation": "Maryland DHS Action Transmittal 26-09 (H.R. 1 modifications to SNAP work requirements for ABAWDs); FNS ABAWD implementation memo, 2025-10-03",
+        "tier": 2,
+        "url": "https://dhs.maryland.gov/documents/FIA/Action%20Transmittals-AT%20-%20Information%20Memo-IM/AT-IM2026/26-09%20AT%20H.R.%201%202025%20Modifications%20to%20SNAP%20Work%20Requirements%20for%20ABAWD%20combined%20new.pdf"
+      },
+      "notes": "Maryland's COMAR text still reads 47; the federal age band changed on 2025-07-04 and Maryland applies it from 2025-11-01. Neither the memo nor the transmittal is stored here, so this is tier 2. Wording to confirm with Maryland: AT 26-09 answers once say the limit 'extends to age 65'. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
       "layer": "state",

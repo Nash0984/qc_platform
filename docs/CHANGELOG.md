@@ -1,3 +1,10 @@
+## 2026-10-14 rule changes approved by Graham: the 21 State drafts, Kansas page cites
+- Approved by graham.oneill@gmail.com in session. Active now: VA medical standard deduction FFY2026 ($200), CA SMD ($150, 2025-10-01 to 2029-09-30, from the CDSS ACL 26-04 PDF, now stored), ME household-of-4 standard deduction FFY2026 ($223), MD ABAWD exemption age 65 from 2025-11-01 (tier 2), NY resource limits FFY2026 ($3,000 / $4,500, tier 2, OTDA GIS 25DC059), and Pennsylvania's heating/cooling, non-heating and telephone standards under the shared ids the resolver reads (the 2001 figures printed in 55 Pa. Code 501.7, the only PA primary source held; flagged in the title and notes as probably out of date).
+- Retired: NY vehicle threshold (correct, not a conflict), PA homeless allowance (federal deduction applies), the three PA-specific allowance ids (same figures now under shared ids).
+- Dates fixed: Delaware homeless deduction 2010-05-10; Delaware resource limits 2008-10-01 as a divergence date only (no adoption date proven); New Jersey 2012-02-06. Still draft: Maine FFY2027 allowances (Rule #248P is only proposed), CA SUAS, PA claim lookback.
+- Kansas file page cites now match the plan's printed footers. research/jawn-rule-cards/qc-lifecycle.md now says the 275.11 cite for the 115-day window is wrong (275.21).
+- test/utility.test.ts updated: Pennsylvania now resolves; the stale-LIHEAP test checks the 2025-07-03 end date.
+
 ## 2026-10-14 rule sources research (21 draft State rules) and 275.11 recheck
 - Research report: State SNAP rule sources 2026 (five researchers, one writer). Verdict table for all 21 drafts; nothing in the rule files changed except below. Needs Graham's go-ahead per rule (HG-7).
 - snap-qc-sampling.json: four 275.11(b) formula snippets now write the caseload as N, as the regulation does (they had a lowercase n). All other 275.11 to 275.13 citations match the staged eCFR text (unchanged since 86 FR 44586, 2021-08-13).
