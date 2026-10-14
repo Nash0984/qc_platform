@@ -46,7 +46,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
   const chkOtp = useCheck([["code", /^\d{6}$/.test(code.trim()), "Enter the 6-digit code from your app"]]);
   const chkRec = useCheck([["rc", code.trim().length > 0, "Enter one of your recovery codes"]]);
   const Err = () => (err ? <div role="alert" className="usa-alert usa-alert--error usa-alert--slim"><div className="usa-alert__body"><p className="usa-alert__text">{err}</p></div></div> : null);
-  const Otp = () => <TextField label="6-digit code" id={chkOtp.id("code")} error={chkOtp.err("code")} hint="Open your authenticator app." value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus />;
+  const Otp = () => <TextField label="6-digit code" id={chkOtp.id("code")} error={chkOtp.err("code")} hint="The code changes about every 30 seconds." value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus />;
 
   if (stage === "signin") return (
     <Frame>
