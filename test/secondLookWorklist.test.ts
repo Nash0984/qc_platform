@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, writeFileSync, copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apiEnv } from './support.js';
+import { apiEnv, foreignKeysFrom } from './support.js';
 import { SecondLookService, MODEL_ID, SECOND_LOOK_DIR, seededShuffle, type SecondLookModel } from '../src/domain/secondLookService.js';
 import { loadRuleList, loadDeliveredList, indexRules, secondLookIndexed, secondLookCase } from '../src/domain/secondLookRules.js';
 import { secondLookFeatures } from '../src/domain/secondLookFeatures.js';
@@ -223,11 +223,12 @@ test('a list already loaded is reused only while its file and manifest are uncha
   assert.throws(() => loadDeliveredList(dir, file), /manifest digest/, 'a changed file is refused, never served from the cache');
 });
 
-test('PROOF 1 (by reading the code): the file run and its tables never name the sample tables or the sampling code', () => {
-  for (const f of ['src/domain/secondLookService.ts', 'src/domain/secondLookRules.ts', 'src/db/030_second_look_runs.sql']) {
+test('PROOF 1 (by reading the code and the schema): the file run never names the sample tables or the sampling code, and its tables never point at them', async () => {
+  for (const f of ['src/domain/secondLookService.ts', 'src/domain/secondLookRules.ts']) {
     const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '');
     assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i, f);
   }
+  assert.deepEqual((await foreignKeysFrom(['second_look_'])).filter((x) => /-> sample_/.test(x)), [], 'second-look tables must not point at the sample tables');
 });
 
 test('PROOF 2 (by running it): scoring a whole month and working its list leaves the sample frames, plans, drawn list and the cases exactly as they were', async () => {

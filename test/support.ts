@@ -119,3 +119,10 @@ export async function apiEnv(mut?: (c: ReturnType<typeof loadTenantConfig>) => v
   };
   return { ...built, db, cfg, call, signin };
 }
+
+/** The tables the given tables point to through foreign keys, as "table -> target" lines, read from the migrated database. Used to prove one feature's tables never depend on another's. */
+export async function foreignKeysFrom(prefixes: string[]): Promise<string[]> {
+  const db = await openTestDb();
+  const { rows } = await db.query<{ t: string; r: string }>(`SELECT conrelid::regclass::text AS t, confrelid::regclass::text AS r FROM pg_constraint WHERE contype = 'f'`);
+  return rows.filter((x) => prefixes.some((p) => x.t.startsWith(p))).map((x) => `${x.t} -> ${x.r}`).sort();
+}

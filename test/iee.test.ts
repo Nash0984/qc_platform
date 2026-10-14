@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calc, testParams, type Inputs } from './support.js';
+import { calc, testParams, foreignKeysFrom, type Inputs } from './support.js';
 import { readDelimited, readJsonLines, readFixedWidth, ExtractRefused } from '../src/iee/readers.js';
 import { mappingSchema, mapExtract, dollarsToCents } from '../src/iee/mapping.js';
 import { toInputs, toCertFacts, compareAllotment } from '../src/iee/toEngine.js';
@@ -215,7 +215,7 @@ test('the second-look list reads the case record: facts the IEE supplied are use
 
 // ---- static proofs ----
 import { readdirSync } from 'node:fs';
-test('PROOF: nothing under src/iee names the sample tables or sampling code, and only the extract store and the mapping registry touch the database', () => {
+test('PROOF: nothing under src/iee names the sample tables or sampling code, and only the extract store and the mapping registry touch the database', async () => {
   const files = (readdirSync('src/iee') as string[]).map((f) => `src/iee/${f}`);
   assert.ok(files.length >= 5);
   for (const f of files) {
@@ -224,7 +224,9 @@ test('PROOF: nothing under src/iee names the sample tables or sampling code, and
     if (!/(extractStore|mappingRegistry|recompute)\.ts$/.test(f)) assert.doesNotMatch(src, /\.query\(|from '\.\.\/db\//, `${f} must not touch the database`);
     assert.doesNotMatch(src, /\b(writeFile|appendFile|unlink|rmSync|fetch)\b/, `${f} must not write files or call out`);
   }
-  assert.doesNotMatch(readFileSync('src/db/033_iee_extracts.sql', 'utf8').replace(/^--.*$/gm, ''), /sample_frames|sample_plans|sample_list/);
+  const fks = await foreignKeysFrom(['iee_']);
+  assert.ok(fks.length > 0, 'the check must find the extract tables');
+  assert.deepEqual(fks.filter((x) => /-> sample_/.test(x)), [], 'extract tables must not point at the sample tables');
 });
 
 // ---- State parameters come from the platform's rules ----

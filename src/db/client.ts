@@ -26,8 +26,20 @@ export interface Db extends Queryable {
   close(): Promise<void>;
 }
 
-const MIGRATIONS = ['001_init.sql', '002_rules.sql', '003_rule_changes.sql', '004_governing_sources.sql', '005_policy_documents.sql', '006_audit_hardening.sql', '007_case_results.sql', '008_released_findings.sql', '009_reviewer_supervisor.sql', '010_governing_required.sql', '011_notifications.sql', '012_alerts.sql', '013_letters.sql', '014_callcenter.sql', '015_grades.sql', '016_stage_marks.sql', '017_training.sql', '018_operations.sql', '019_case_events.sql', '020_regional_outcomes.sql', '021_break_glass.sql', '022_read_online_governing.sql', '023_policy_chat.sql', '024_case_documents.sql', '025_sample_frames.sql', '026_identity.sql', '027_foreign_key_indexes.sql', '028_access_changes.sql', '029_second_look_predictions.sql', '030_second_look_runs.sql', '031_second_look_assignments.sql', '032_second_look_settings.sql', '033_iee_extracts.sql', '034_iee_mappings.sql', '035_iee_recompute.sql', '036_rule_start_corrections.sql', '037_second_look_evidence.sql', '038_second_look_emergency_off.sql'];
-const migrationSql = () => MIGRATIONS.map((f) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'));
+/** The schema files, in order. The first is the whole schema as it stood before the first release; later changes go in new numbered files. */
+const MIGRATIONS = ['001_baseline.sql'];
+const migrationSql = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
+const TRACKING = 'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())';
+/** Runs each schema file that has not run yet and records it, so a file runs once. Files are also safe to run again, so a database made before this record existed starts cleanly. */
+async function migrate(c: { exec(sql: string): Promise<unknown>; query(sql: string, params?: any[]): Promise<{ rows: any[] }> }): Promise<void> {
+  await c.exec(TRACKING);
+  const done = new Set((await c.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name as string));
+  for (const f of MIGRATIONS) {
+    if (done.has(f)) continue;
+    await c.exec(migrationSql(f));
+    await c.query('INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [f]);
+  }
+}
 /** Held for the whole migration run so two servers starting together cannot both change the schema. */
 const MIGRATION_LOCK = 7_261_026;
 
@@ -35,7 +47,7 @@ const MIGRATION_LOCK = 7_261_026;
 export async function openLocalDb(dataDir?: string): Promise<PGlite> {
   const db = new PGlite(dataDir);
   await db.waitReady;
-  for (const sql of migrationSql()) await db.exec(sql);
+  await migrate(db);
   return db;
 }
 
@@ -108,7 +120,7 @@ export async function openPgDb(o: PgOptions): Promise<Db> {
   const c = await migrator.connect();
   try {
     await c.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
-    try { for (const sql of migrationSql()) await c.query(sql); }
+    try { await migrate({ exec: (sql) => c.query(sql), query: (sql, params) => c.query(sql, params) }); }
     finally { await c.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]); }
   } finally { c.release(); await migrator.end(); }
   return new PgDb(newPool(o.url, o.max ?? 10));

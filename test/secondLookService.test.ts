@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apiEnv } from './support.js';
+import { apiEnv, foreignKeysFrom } from './support.js';
 import { SecondLookService, loadSecondLookModel, MODEL_ID, type SecondLookModel } from '../src/domain/secondLookService.js';
 import { loadRuleList } from '../src/domain/secondLookRules.js';
 import type { CertFacts } from '../src/domain/secondLookFeatures.js';
@@ -155,14 +155,17 @@ test('every run is audited, with the model, list digest and result but no case f
 });
 
 // ---- the screen cannot touch QC sample selection ----
-test('PROOF 1 (by reading the code): the screen modules and migration never name the sample tables or the sampling code', () => {
+test('PROOF 1 (by reading the code and the schema): the screen modules never name the sample tables or the sampling code, and its tables never point at them', async () => {
   // Every screen file is found by name, so a file added later (settings, routes) is scanned without anyone remembering to list it.
-  const found = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /(^|[\\/])secondLook[A-Za-z]*\.ts$/.test(f) || /(^|[\\/])\d+_second_look_[a-z_]+\.sql$/.test(f)).map((f) => join('src', f)).sort();
-  for (const must of ['src/domain/secondLookService.ts', 'src/domain/secondLookRules.ts', 'src/domain/secondLookFeatures.ts', 'src/domain/secondLookSettings.ts', 'src/db/029_second_look_predictions.sql', 'src/db/030_second_look_runs.sql', 'src/db/031_second_look_assignments.sql', 'src/db/032_second_look_settings.sql']) assert.ok(found.includes(must), `the scan must cover ${must}`);
+  const found = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /(^|[\\/])secondLook[A-Za-z]*\.ts$/.test(f)).map((f) => join('src', f)).sort();
+  for (const must of ['src/domain/secondLookService.ts', 'src/domain/secondLookRules.ts', 'src/domain/secondLookFeatures.ts', 'src/domain/secondLookSettings.ts']) assert.ok(found.includes(must), `the scan must cover ${must}`);
   for (const f of found) {
     const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '');
     assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i, f);
   }
+  const fks = await foreignKeysFrom(['second_look_']);
+  assert.ok(fks.length > 0, 'the check must find the second-look tables');
+  assert.deepEqual(fks.filter((x) => /-> sample_/.test(x)), [], 'second-look tables must not point at the sample tables');
 });
 
 test('PROOF 2 (by running it): scoring every case, flagged or not, leaves the sample frames, plans, drawn list and the cases themselves exactly as they were', async () => {
