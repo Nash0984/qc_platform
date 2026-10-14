@@ -1,0 +1,134 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Prepares and keeps the evidence a risk-screen rule list needs before it goes live: reads a file of labelled past cases, scores the delivered list against it (back-test, latest-year hold-out, fairness by a named group), records the aggregate results with the policy they are judged by, and re-checks the promotion gates at approval with the approver in place.
+ * @module domain/screenEvidence
+ * @see docs/RISK_SCREEN_DESIGN.md (Labels, validation and promotion; slice 7); HG-10; SOD-5
+ * @remarks
+ * Data handled: labelled cases are read in memory to compute counts and rates and are not stored; only a digest of the file, counts, rates, group names and user ids are kept. Labels must come from random-sample cases only (a caller attests to this).
+ * Access: `screen:configure` to prepare evidence (human only); `screen:configure` or `screen:read` to view it.
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import type { Db } from '../db/client.js';
+import { one, q } from '../db/client.js';
+import type { TenantConfig } from '../config.js';
+import type { Audit } from '../audit/chain.js';
+import { Policy, type Principal } from '../policy/permissions.js';
+import { DomainError } from './errors.js';
+import { backtest, holdOutLatestYear, type LabelledCase } from './screenBacktest.js';
+import { evaluatePromotion, fairnessReport, minFlaggedForLift, type Gate, type PromotionEvidence, type PromotionPolicy } from './screenFairness.js';
+import { FEATURE_NAMES, type FeatureSet } from './screenFeatures.js';
+import { indexRules, loadDeliveredList, SCREEN_DIR } from './screenRules.js';
+import type { RuleRoles } from './screenSettings.js';
+
+export const MAX_EVIDENCE_CASES = 200_000;
+/** Evidence older than this is not accepted for a new approval. */
+export const MAX_EVIDENCE_AGE_DAYS = 180;
+/** Stated basis of the minimum flagged sample: detect a precision of 1.5 times a 10 percent error rate at 5 percent one-sided and 80 percent power. */
+export const POLICY_BASIS = { baseRate: 0.1, lift: 1.5, alpha: 0.05, power: 0.8 } as const;
+export function defaultPolicy(requireHealth: boolean): PromotionPolicy {
+  return { minScored: 500, minFlagged: minFlaggedForLift(POLICY_BASIS.baseRate, POLICY_BASIS.lift), minLiftLow: 1, maxUnavailableShare: 0.1, requireFairness: true, requireHealth, healthTolerance: 0.1 };
+}
+
+export interface EvidenceRecord {
+  id: string; listFile: string; roles: RuleRoles; casesSha256: string; nCases: number; groupName: string; policy: PromotionPolicy;
+  backtest: PromotionEvidence['backtest']; holdout: PromotionEvidence['holdout']; fairness: PromotionEvidence['fairness']; health: PromotionEvidence['health'];
+  preparedBy: string; preparedAt: string;
+}
+const toRecord = (r: any): EvidenceRecord => ({ id: r.id, listFile: r.list_file, roles: r.roles, casesSha256: r.cases_sha256, nCases: r.n_cases, groupName: r.group_name, policy: r.policy,
+  backtest: r.backtest, holdout: r.holdout, fairness: r.fairness, health: r.health, preparedBy: r.prepared_by, preparedAt: new Date(r.prepared_at).toISOString() });
+
+const bad = (m: string): never => { throw new DomainError('bad_cases', m, 400); };
+/** Checks an uploaded list of labelled cases field by field; anything odd refuses the whole file. */
+export function parseLabelledCases(input: unknown): LabelledCase[] {
+  if (!Array.isArray(input) || !input.length) bad('Send a non-empty list of labelled cases');
+  const arr = input as unknown[];
+  if (arr.length > MAX_EVIDENCE_CASES) bad(`At most ${MAX_EVIDENCE_CASES} cases at a time`);
+  const keys = new Set<string>();
+  return arr.map((raw, i) => {
+    const c = raw as any; const at = `case ${i + 1}`;
+    if (!c || typeof c !== 'object') bad(`${at}: not an object`);
+    if (typeof c.key !== 'string' || !c.key || c.key.length > 100 || keys.has(c.key)) bad(`${at}: key must be a unique short text`);
+    keys.add(c.key);
+    if (typeof c.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(c.month)) bad(`${at}: month must be YYYY-MM`);
+    if (typeof c.error !== 'boolean') bad(`${at}: error must be true or false`);
+    if (typeof c.errorDollars !== 'number' || !Number.isFinite(c.errorDollars) || c.errorDollars < 0 || c.errorDollars > 1_000_000) bad(`${at}: errorDollars must be 0 or more`);
+    if (!c.error && c.errorDollars !== 0) bad(`${at}: a case without an error cannot have error dollars`);
+    if (!c.features || typeof c.features !== 'object') bad(`${at}: features missing`);
+    for (const n of FEATURE_NAMES) {
+      const f = c.features[n];
+      const ok = f && ((f.ok === true && typeof f.value === 'number' && Number.isFinite(f.value)) || (f.ok === false && Array.isArray(f.needs) && f.needs.every((x: unknown) => typeof x === 'string')));
+      if (!ok) bad(`${at}: feature ${n} is missing or malformed`);
+    }
+    let groups: Record<string, string> | undefined;
+    if (c.groups !== undefined) {
+      if (!c.groups || typeof c.groups !== 'object' || Array.isArray(c.groups)) bad(`${at}: groups must be an object`);
+      groups = {};
+      for (const [k, v] of Object.entries(c.groups)) { if (typeof v !== 'string' || v.length > 60 || k.length > 60) bad(`${at}: group values must be short text`); groups[k] = v as string; }
+    }
+    return { key: c.key, month: c.month, features: c.features as FeatureSet, error: c.error, errorDollars: c.errorDollars, groups };
+  });
+}
+
+export class ScreenEvidenceService {
+  readonly policy: Policy;
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private dir: string = SCREEN_DIR) { this.policy = new Policy(cfg); }
+
+  private async deny(p: Principal, action: string, why: string): Promise<never> {
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'screen_evidence', outcome: 'deny', detail: { reason: why } });
+    throw new DomainError('forbidden', why, 403);
+  }
+
+  async prepare(p: Principal, input: { listFile: string; roles?: string; cases: unknown; groupName?: string; health?: { labelled: number; rollingPrecision: number | null }; requireHealth?: boolean; attestRandomSample: boolean }): Promise<{ id: string; gates: Gate[]; pass: boolean }> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'screen:configure')) return this.deny(p, 'screen.evidence.prepare', 'no permission to prepare risk-screen evidence');
+    if (input.attestRandomSample !== true) throw new DomainError('attestation_required', 'Confirm that every labelled case is from the random QC sample, not a case the screen sent for extra review', 400);
+    const roles = (input.roles ?? 'core') as RuleRoles;
+    if (roles !== 'core' && roles !== 'core,buffer') throw new DomainError('bad_settings', 'Rule roles must be core, or core and buffer', 400);
+    let list; try { list = loadDeliveredList(this.dir, String(input.listFile ?? '')); } catch { throw new DomainError('bad_list', 'That rule list is not one of the delivered lists, or it does not match its recorded digest', 400); }
+    const cases = parseLabelledCases(input.cases);
+    const groupName = String(input.groupName ?? 'household').slice(0, 60);
+    let health: PromotionEvidence['health'] = null;
+    if (input.health) {
+      const h = input.health;
+      if (!Number.isInteger(h.labelled) || h.labelled < 0 || (h.rollingPrecision !== null && !(h.rollingPrecision >= 0 && h.rollingPrecision <= 1))) throw new DomainError('bad_health', 'Health needs a whole number of labelled cases and a precision between 0 and 1', 400);
+      health = { labelled: h.labelled, rollingPrecision: h.rollingPrecision };
+    }
+    const idx = indexRules(list, roles.split(',') as ('core' | 'buffer')[]);
+    const split = holdOutLatestYear(cases);
+    const ev: PromotionEvidence = { backtest: backtest(cases, idx), holdout: split ? backtest(split.holdout, idx) : null, fairness: fairnessReport(cases, idx, groupName), health, preparedBy: p.id, approverId: '' };
+    const pol = defaultPolicy(input.requireHealth === true);
+    const sha = createHash('sha256').update(JSON.stringify(cases.map((c) => [c.key, c.month, c.error, c.errorDollars]).sort())).digest('hex');
+    const id = randomUUID();
+    await this.db.query('INSERT INTO screen_evidence (id, tenant_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+      [id, this.cfg.tenantId, input.listFile, roles, sha, cases.length, groupName, JSON.stringify(pol), JSON.stringify(ev.backtest), JSON.stringify(ev.holdout), JSON.stringify(ev.fairness), JSON.stringify(health), p.id]);
+    const r = evaluatePromotion({ ...ev, approverId: 'pending-approver' }, pol);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'screen.evidence.prepare', resourceType: 'screen_evidence', resourceId: id, outcome: 'success', detail: { list: input.listFile, roles, nCases: cases.length, casesSha256: sha, gatesFailed: r.gates.filter((g) => !g.pass).map((g) => g.id) } });
+    return { id, gates: r.gates, pass: r.pass };
+  }
+
+  async get(id: string): Promise<EvidenceRecord> {
+    const r = await one<any>(this.db, 'SELECT * FROM screen_evidence WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    if (!r) throw new DomainError('not_found', 'Evidence not found', 404);
+    return toRecord(r);
+  }
+
+  async list(p: Principal): Promise<EvidenceRecord[]> {
+    if (p.kind !== 'human' || !(this.policy.has(p, 'screen:configure') || this.policy.has(p, 'screen:read'))) return this.deny(p, 'screen.evidence.read', 'no permission to read risk-screen evidence');
+    return (await q<any>(this.db, 'SELECT * FROM screen_evidence WHERE tenant_id=$1 ORDER BY prepared_at DESC, id LIMIT 200', [this.cfg.tenantId])).map(toRecord);
+  }
+
+  /** Whether this evidence can back a change to the given list and roles at all: right list, right roles, not too old. Gate results come from `check`. */
+  async assertFits(id: string, listFile: string, roles: RuleRoles, now = new Date()): Promise<EvidenceRecord> {
+    const e = await this.get(id);
+    if (e.listFile !== listFile || e.roles !== roles) throw new DomainError('evidence_mismatch', 'That evidence was prepared for a different rule list or rule roles', 400);
+    if (now.getTime() - new Date(e.preparedAt).getTime() > MAX_EVIDENCE_AGE_DAYS * 86_400_000) throw new DomainError('evidence_stale', `That evidence is more than ${MAX_EVIDENCE_AGE_DAYS} days old; prepare it again`, 409);
+    return e;
+  }
+
+  /** Runs every promotion gate on stored evidence with the given approver. When a live list is being replaced the health gate applies whatever the stored policy said. */
+  check(e: EvidenceRecord, approverId: string, replacingLiveList: boolean): { pass: boolean; gates: Gate[] } {
+    const pol: PromotionPolicy = { ...e.policy, requireHealth: e.policy.requireHealth || replacingLiveList };
+    return evaluatePromotion({ backtest: e.backtest, holdout: e.holdout, fairness: e.fairness, health: e.health, preparedBy: e.preparedBy, approverId }, pol);
+  }
+}
