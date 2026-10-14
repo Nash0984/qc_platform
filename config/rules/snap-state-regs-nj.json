@@ -11,7 +11,7 @@
       "unit": "cents",
       "value": 200000,
       "effective": {
-        "from": "2022-11-16"
+        "from": "2012-02-06"
       },
       "source": {
         "citation": "N.J.A.C. 10:87-4.11",
@@ -35,7 +35,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored) and New Jersey households that are categorically eligible face no asset test (FNA BBCE chart). Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). "
+      "notes": "CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored) and New Jersey households that are categorically eligible face no asset test (FNA BBCE chart). Effective date is the 2012-02-06 adoption of Subchapter 4 (operative 2012-03-07), not the 2022-11-16 chapter readoption. The federal indexed limit ($3,000 / $4,500 FFY2026; $3,000 / $4,750 FFY2027) is what applies to households not categorically eligible; no New Jersey statement of a different limit was found. "
     },
     {
       "layer": "state",
@@ -48,7 +48,7 @@
       "unit": "cents",
       "value": 300000,
       "effective": {
-        "from": "2022-11-16"
+        "from": "2012-02-06"
       },
       "source": {
         "citation": "N.J.A.C. 10:87-4.11",
@@ -72,7 +72,7 @@
         "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read from the official nj.gov posting 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "CONFLICT, not used by the engine (status draft); see the general-household rule. Effective date is the chapter's 2022-11-16 readoption date from the chapter notes; the section may have been last amended earlier or later (see the section's history in the stored text). "
+      "notes": "CONFLICT, not used by the engine (status draft); see the general-household rule. Effective date is the 2012-02-06 adoption of Subchapter 4 (operative 2012-03-07), not the 2022-11-16 chapter readoption. The federal indexed limit ($3,000 / $4,500 FFY2026; $3,000 / $4,750 FFY2027) is what applies to households not categorically eligible; no New Jersey statement of a different limit was found. "
     },
     {
       "layer": "state",

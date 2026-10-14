@@ -570,38 +570,39 @@
       "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
-      "status": "draft",
+      "status": "active",
       "id": "snap.state.ca.medical_standard_deduction",
       "kind": "parameter",
-      "title": "California standard medical deduction (SMD demonstration project), after September 30, 2025",
+      "title": "California standard medical deduction (SMD demonstration project), October 2025 to September 2029",
       "unit": "cents",
       "value": 15000,
       "effective": {
-        "from": "2025-10-01"
+        "from": "2025-10-01",
+        "to": "2029-09-30"
       },
       "source": {
-        "citation": "CDSS ACL 24-59, Standard Medical Deduction",
-        "snippet": "The SMD amount will increase to $150;",
-        "snippetHash": "a0049c657f5319594cdce17c3e00ad3f3c64e33b06eead76e7f7772e565d85da",
+        "citation": "CDSS ACL 26-04 (2026-01-15), Standard Medical Deduction Demonstration Project Extension Approval",
+        "snippet": "households who verify medical expenses within the range of $35.01 to $185.00 per month will receive a standard medical deduction of $150",
+        "snippetHash": "efe8c25ff0dc13d1d46e6ebae6d88bf8010773e56e912ce32405cc1ba15b069f",
         "tier": 0,
-        "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
+        "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
         "governing": [
           {
-            "identity": "cdss-acl-24-59",
-            "citation": "CDSS ACL 24-59",
+            "identity": "cdss-acl-26-04",
+            "citation": "CDSS All County Letter 26-04 (2026-01-15)",
             "documentType": "notice",
-            "url": "https://cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2024/24-59.pdf",
-            "sha256": "sha256:f6eb2a356eec1a89a7457a08e86ff10e5dc57100067eaf9bdeaafabba9c4bef3",
-            "retrievedAt": "2026-10-12",
+            "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
+            "sha256": "sha256:13e91511b6aa7ee5b6147beb37a1e4eb7f926eb1a7fdd15798dbe08121e6da7b",
+            "retrievedAt": "2026-10-14",
             "reviewedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
             "role": "adds_or_changes_requirement",
-            "roleExplanation": "The letter raises the standard medical deduction under the CalFresh SMD Demonstration Project effective October 1, 2024"
+            "roleExplanation": "The letter extends the project from 2025-10-01 through 2029-09-30 and sets the SMD at $150 for verified expenses of $35.01 to $185.00"
           }
         ],
         "verifiedBy": "Claude, primary-text read 2026-10-12; sign-off by graham.oneill@gmail.com pending",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "DRAFT: the project period in the documents held ends September 30, 2025 (ACL 21-117 extension, as described in ACL 24-59). Neither ACIN I-46-25 (FFY2026) nor ACL 25-68 mentions the SMD, and no extension letter was found, so whether the $150 amount continues after that date is not confirmed. Needs the FNS approval or a CDSS letter for FFY2026."
+      "notes": "CDSS ACL 26-04 (read from the CDSS PDF 2026-10-14): FNS authorized the project from October 1, 2025 through September 30, 2029; households verifying $35.01 to $185.00 of monthly medical expenses receive $150; above $185.00 they may verify and claim actual expenses over $35. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
       "layer": "state",

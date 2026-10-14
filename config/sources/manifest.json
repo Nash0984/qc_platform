@@ -645,6 +645,19 @@
       "note": "Official Maine Secretary of State Word copy of the whole chapter (Tables and Standards, Sections 1, 111 to 888, Appendix 999-1 to 999-3). Current through the October 10, 2026 amendment of Section 111-2. The charts end at FFY 2026, so Rule #248P (FFY 2027) is not yet adopted in it. Text converted with pandoc (tables as plain-text grids).",
       "raw": "raw/me-snap-ch301-2026-217.docx",
       "rawSha256": "sha256:d9c17296a688d9cc6041791f499e52f2fb2dcad92049a982831fd2868858f229"
+    },
+    {
+      "id": "cdss-acl-26-04",
+      "title": "CDSS All County Letter 26-04 (2026-01-15), CalFresh Standard Medical Deduction Demonstration Project Extension Approval",
+      "documentType": "notice",
+      "citation": "CDSS ACL 26-04",
+      "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
+      "retrievedAt": "2026-10-14",
+      "file": "cdss-acl-26-04.txt",
+      "sha256": "sha256:13e91511b6aa7ee5b6147beb37a1e4eb7f926eb1a7fdd15798dbe08121e6da7b",
+      "note": "Official CDSS posting. Extends the SMD project from 2025-10-01 through 2029-09-30; SMD $150 for verified expenses of $35.01 to $185.00. Text extracted with pdftotext -layout.",
+      "raw": "raw/cdss-acl-26-04.pdf",
+      "rawSha256": "sha256:981b7bd8ee6a8a1fa501081d4e33b56953bd75d60b964124ee7f6d81664d759d"
     }
   ]
 }

@@ -303,10 +303,10 @@
       "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
-      "status": "draft",
+      "status": "active",
       "id": "snap.state.va.medical_standard_deduction",
       "kind": "parameter",
-      "title": "Virginia medical standard deduction (FFY2026), conflicting text",
+      "title": "Virginia medical standard deduction (FFY2026)",
       "unit": "cents",
       "value": 20000,
       "effective": {
@@ -315,8 +315,8 @@
       },
       "source": {
         "citation": "Virginia SNAP Manual Part X, Medical Expenses (eff. 10/1/2025)",
-        "snippet": "A medical standard deduction of $235 has been established",
-        "snippetHash": "84bbb0cc71149779a7214dad69445b976122edc52cf6d3481f7d5a5277f3c34a",
+        "snippet": "A medical standard deduction of $235 has been established. Households must verify that eligible members incur more than $35 in allowable medical expenses per month to get a medical deduction of $200.",
+        "snippetHash": "e4c11cef25f2688b8820c98e1eabf78da64bfe9d704a0e2e02e08fadb6d118be",
         "tier": 0,
         "url": "https://www.dss.virginia.gov/media/vdss/benefit-programs/documents/snap/snap-manual/Entire-Manual-eff-10012025.pdf",
         "governing": [
@@ -329,13 +329,13 @@
             "retrievedAt": "2026-10-12",
             "reviewedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
             "role": "defines_procedure",
-            "roleExplanation": "The manual sets the medical standard deduction, but its wording changed between the 10/24 text and the 10/1/2025 manual"
+            "roleExplanation": "The manual sets the medical standard deduction ($200 once more than $35 is verified) and the $235 opt-out threshold"
           }
         ],
         "verifiedBy": "Claude, primary-text read 2026-10-12; signed off by graham.oneill@gmail.com 2026-10-12",
         "verifiedAt": "2026-10-12"
       },
-      "notes": "DRAFT, conflict inside Virginia's own manual: the sentence says a standard deduction of $235 has been established and, in the next sentence, that a household with more than $35 of expenses gets 'a medical deduction of $200'. The 10/24 text said $200 has been established and $235 is the opt-out threshold. $200 is the value carried here pending a Virginia answer; the engine does not use this rule."
+      "notes": "The deduction is $200. The manual (eff. 10/1/2025) says a standard of $235 has been established, that a household must verify more than $35 of monthly medical expenses to get a medical deduction of $200, and that a household with more than $235 may opt out and claim actual expenses; $235 is the opt-out threshold, not a second deduction, as in the 10/24 text. Written confirmation from Virginia DSS has not been received. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
       "layer": "state",
