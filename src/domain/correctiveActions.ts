@@ -54,21 +54,23 @@ export class CorrectiveActionService {
   }
 
   /** Whether a plan is late, using the plan's own due date and today's date. Closed and withdrawn plans are never flagged. */
-  static dueState(status: string, due: string | null, today: string): { daysLeft: number | null; flag: 'overdue' | 'due_soon' | null } {
+  static dueState(status: string, due: string | null, today: string, soonDays = DUE_SOON_DAYS): { daysLeft: number | null; flag: 'overdue' | 'due_soon' | null } {
     if (!due || status === 'closed' || status === 'withdrawn') return { daysLeft: null, flag: null };
     const daysLeft = diffDays(due, today);
-    return { daysLeft, flag: daysLeft < 0 ? 'overdue' : daysLeft <= DUE_SOON_DAYS ? 'due_soon' : null };
+    return { daysLeft, flag: daysLeft < 0 ? 'overdue' : daysLeft <= soonDays ? 'due_soon' : null };
   }
 
   async list(p: Principal, today = new Date().toISOString().slice(0, 10)) {
     if (p.kind !== 'human' || !this.policy.has(p, 'ca:read')) return this.deny(p, 'ca.list', undefined, 'no permission to read corrective actions');
     const all = this.policy.has(p, 'ca:write');
+    // The "due soon" window is the State's number: the widest switched-on plan-due-soon rule, else 7 days.
+    const soon = (await one<any>(this.db, `SELECT max(threshold) AS d FROM alert_rules WHERE tenant_id=$1 AND enabled AND trigger='plan_due_soon' AND threshold IS NOT NULL`, [this.cfg.tenantId]))?.d ?? DUE_SOON_DAYS;
     const rows = await q<any>(this.db, `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id
       WHERE c.tenant_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`, all ? [this.cfg.tenantId] : [this.cfg.tenantId, p.office]);
     return rows.map((r) => ({
       id: r.id, title: r.title, description: r.description, office: r.office, element: r.element, owner: r.owner_name ?? r.owner, ownerUserId: r.owner_user_id,
       due: r.due_text, status: r.status, trainingModuleId: r.training_module_id, closedAt: r.closed_at, createdAt: r.created_at,
-      ...CorrectiveActionService.dueState(r.status, r.due_text, today),
+      ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
       moves: this.policy.has(p, 'ca:write') ? PLAN_MOVES[r.status as PlanStatus] : [],
     }));
   }

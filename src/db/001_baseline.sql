@@ -475,6 +475,7 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   channels text[] NOT NULL,
   cooldown_hours integer NOT NULL DEFAULT 24,
   escalate_after_hours integer,
+  drafts_plan boolean NOT NULL DEFAULT false,
   enabled boolean NOT NULL DEFAULT true,
   is_default boolean NOT NULL DEFAULT false,
   created_by text,

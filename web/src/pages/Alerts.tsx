@@ -93,12 +93,12 @@ function Prefs() {
 
 function Rules() {
   const { data, error, loading, reload } = useApi<any[]>("/api/alert-rules");
-  const [f, setF] = useState({ name: "", trigger: "days_to_deadline", threshold: "", recipients: ["reviewer"] as string[], channels: ["in_app"] as string[] });
+  const [f, setF] = useState({ name: "", trigger: "days_to_deadline", threshold: "", recipients: ["reviewer"] as string[], channels: ["in_app"] as string[], draftsPlan: false });
   const chk = useCheck([["name", f.name.trim().length >= 3, "Enter a name of at least 3 characters"], ["who", f.recipients.length > 0, "Choose who gets it"], ["how", f.channels.length > 0, "Choose how it is sent"], ["n", !needsNumber(f.trigger) || (f.threshold !== "" && Number(f.threshold) >= 0 && (!isPct(f.trigger) || Number(f.threshold) <= 40)), isPct(f.trigger) ? "Enter a percent from 0 to 40" : "Enter the number of days"]]);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const needsN = needsNumber(f.trigger);
   const tog = (k: "recipients" | "channels", v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
-  const add = async () => { try { await api("POST", "/api/alert-rules", { name: f.name.trim(), trigger: f.trigger, threshold: needsN ? toSent(f.trigger, f.threshold) : null, recipients: f.recipients, channels: f.channels }); toast.success("Rule added"); setF({ ...f, name: "", threshold: "" }); reload(); } catch (e) { err(e); } };
+  const add = async () => { try { await api("POST", "/api/alert-rules", { name: f.name.trim(), trigger: f.trigger, threshold: needsN ? toSent(f.trigger, f.threshold) : null, recipients: f.recipients, channels: f.channels, draftsPlan: isPct(f.trigger) && f.draftsPlan }); toast.success("Rule added"); setF({ ...f, name: "", threshold: "" }); reload(); } catch (e) { err(e); } };
   const patch = async (id: string, b: object) => { try { await api("PATCH", `/api/alert-rules/${id}`, b); reload(); } catch (e) { err(e); } };
   return (
     <>
@@ -106,12 +106,13 @@ function Rules() {
         {!data?.length ? <Empty>No alert rules are set up. Use "Add the standard set of rules" below, or add your own.</Empty> : (
           <Table>
             <TableCaption className="sr-only">Alert rules</TableCaption>
-            <TableHeader><TableRow><TableHead>Rule</TableHead><TableHead>When</TableHead><TableHead>Number</TableHead><TableHead>On</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Rule</TableHead><TableHead>When</TableHead><TableHead>Number</TableHead><TableHead>Also draft a plan</TableHead><TableHead>On</TableHead></TableRow></TableHeader>
             <TableBody>{data.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="font-medium">{r.name}</TableCell>
                 <TableCell>{TRIGGER[r.trigger] ?? r.trigger}</TableCell>
                 <TableCell>{needsNumber(r.trigger) ? <span className="flex items-center gap-2"><Input aria-label={`Number of ${unitWord(r.trigger)} for ${r.name}`} type="number" min={0} max={isPct(r.trigger) ? 40 : 400} step={isPct(r.trigger) ? 0.1 : 1} className="h-10 w-24" defaultValue={toShown(r.trigger, r.threshold)} onBlur={(e) => e.target.value !== "" && toSent(r.trigger, e.target.value) !== r.threshold && patch(r.id, { threshold: toSent(r.trigger, e.target.value) })} />{isPct(r.trigger) ? "%" : "days"}</span> : ""}</TableCell>
+                <TableCell>{isPct(r.trigger) ? <CheckRow label={`Also draft a plan for ${r.name}`} checked={!!r.draftsPlan} onChange={(v) => patch(r.id, { draftsPlan: v })} /> : ""}</TableCell>
                 <TableCell><CheckRow label={`Turn on ${r.name}`} checked={!!r.enabled} onChange={(v) => patch(r.id, { enabled: v })} /></TableCell>
               </TableRow>))}</TableBody>
           </Table>)}
@@ -123,6 +124,7 @@ function Rules() {
           <PickField className="max-w-md" label="Send an alert when" value={f.trigger} onChange={(v) => setF({ ...f, trigger: v || "days_to_deadline" })} options={Object.entries(TRIGGER).map(([value, label]) => ({ value, label }))} />
           {needsN && <TextField className="max-w-[10rem]" label={isPct(f.trigger) ? "Percent (0 to 40)" : "Number of days"} step={isPct(f.trigger) ? 0.1 : 1} id={chk.id("n")} error={chk.err("n")} type="number" min={0} max={400} value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} />}
           <Group legend="Who gets it" id={chk.id("who")} error={chk.err("who")}>{Object.entries(WHO).map(([k, l]) => <CheckRow key={k} label={l} checked={f.recipients.includes(k)} onChange={() => tog("recipients", k)} />)}</Group>
+          {isPct(f.trigger) && <CheckRow label="Also draft a corrective action plan for the office" checked={f.draftsPlan} onChange={(v) => setF({ ...f, draftsPlan: v })} />}
           <Group legend="How" id={chk.id("how")} error={chk.err("how")}>{[["in_app", "In the app"], ["email", "Email"]].map(([k, l]) => <CheckRow key={k} label={l} checked={f.channels.includes(k)} onChange={() => tog("channels", k)} />)}</Group>
           <Actions><Button type="submit">Add rule</Button></Actions>
         </Form>
