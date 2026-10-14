@@ -31,7 +31,7 @@ export default function PaymentRate() {
       <Panel className="mb-4"><TextField label="Federal fiscal year" hint="October to September" value={fy} onChange={(e) => setFy(e.target.value)} className="w-40" inputMode="numeric" /></Panel>
       {rate.loading ? <Loading /> : rate.error ? <ErrorBox e={rate.error} /> : rate.data && (() => { const r = rate.data; const c = r.computed; return (<>
         <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-          <Stat label="Weighted rate (over + under)" value={c.rate === null ? "No rate yet" : pct((c.rate ?? 0) + (c.underRate ?? 0))} tone={c.rate === null ? "warn" : undefined} note={c.rate === null ? "A month with reviews has no universe count" : `${c.completed} completed review(s)`} />
+          <Stat label="Weighted payment error rate (overissued plus underissued)" value={c.rate === null ? "No rate yet" : pct((c.rate ?? 0) + (c.underRate ?? 0))} tone={c.rate === null ? "warn" : undefined} note={c.rate === null ? "A month with reviews has no universe count" : `${c.completed} completed review(s)`} />
           <Stat label="Overissuance" value={pct(c.rate)} /><Stat label="Underissuance" value={pct(c.underRate)} />
           <Stat label="Published State rate" value={r.published.state ? `${r.published.state.pct}%` : "Not published"} note={r.published.national ? `National ${r.published.national.pct}%` : "National not published"} />
         </div>
@@ -42,7 +42,7 @@ export default function PaymentRate() {
         <div className="mb-4"><Banner tone="info">Method: {r.method.replaceAll("_", " ")}. The federal re-review regression (275.23(b)(2)) needs FNA's own findings, which this platform does not hold, so this is the State's rate before that adjustment.</Banner></div>
       </>); })()}
       <Panel title="Sample plan (Active cases)" className="overflow-x-auto">
-        {plan.loading ? <Loading /> : plan.error ? <Empty>{plan.error.message}</Empty> : !plan.data ? <Empty>No plan.</Empty> : (
+        {plan.loading ? <Loading /> : plan.error ? <Empty>{plan.error.message}</Empty> : !plan.data ? <Empty>No sample plan has been set for this year yet.</Empty> : (
           <Table><TableBody>{Object.entries<any>(plan.data).filter(([, v]) => typeof v !== "object").map(([k, v]) => <TableRow key={k}><TableHead className="w-64">{k.replace(/([A-Z])/g, " $1").toLowerCase()}</TableHead><TableCell>{String(v)}</TableCell></TableRow>)}</TableBody></Table>)}
       </Panel>
     </>

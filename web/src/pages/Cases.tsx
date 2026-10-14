@@ -32,7 +32,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
   const [f, setF] = useState({ stage: "all", office: "all" });
   const [people, setPeople] = useState<Record<string, string>>({});
   const [re, setRe] = useState<{ c: any; v: string } | null>(null);
-  const assignTo = async (c: any, v: string, reason?: string) => { try { await api("POST", `/api/cases/${c.id}/assign`, { reviewerId: v, ...(reason ? { reason } : {}) }); toast.success("Assigned"); setRe(null); reload(); } catch (e) { toast.error((e as Error).message); } };
+  const assignTo = async (c: any, v: string, reason?: string) => { try { await api("POST", `/api/cases/${c.id}/assign`, { reviewerId: v, ...(reason ? { reason } : {}) }); toast.success("Case assigned"); setRe(null); reload(); } catch (e) { toast.error((e as Error).message); } };
   const mineOnly = has("case:read:assigned") && !has("case:read:unit") && !has("case:read:all");
   useEffect(() => { if (has("case:assign")) api("GET", "/api/coaching").then((u: any[]) => setPeople(Object.fromEntries(u.map((x) => [x.id, x.name])))).catch(() => {}); }, []);
   const list = useMemo(() => (data ?? []).filter((c) => (f.stage === "all" || String(c.stage) === f.stage) && (f.office === "all" || c.office === f.office)), [data, f]);
@@ -43,9 +43,9 @@ export default function Cases({ go }: { go: (t: string) => void }) {
   const setView2 = (v: string) => { if (!v) return; setView(v); try { localStorage.setItem("view", v); } catch { /* ignore */ } };
   return (
     <>
-      <PageHead title={mineOnly ? "My cases" : "All cases"} sub={mineOnly ? `Cases assigned to you. Each has a ${S.ref.dispositionDays}-day disposition clock from the end of the sample month.` : "Every case in the QC unit, by stage and due date."}
+      <PageHead title={mineOnly ? "My cases" : "All cases"} sub={mineOnly ? `Cases assigned to you. Each needs a final decision (disposition) within ${S.ref.dispositionDays} days of the end of the sample month.` : "All cases in your QC unit, by stage and due date."}
         actions={<ToggleGroup type="single" value={view} onValueChange={setView2} variant="outline"><ToggleGroupItem value="board">Board</ToggleGroupItem><ToggleGroupItem value="list">List</ToggleGroupItem></ToggleGroup>} />
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Open" value={open.length} /><Stat label="Due in 14 days" value={soon} tone={soon ? "warn" : undefined} /></div>
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Open cases" value={open.length} /><Stat label="Due in 14 days" value={soon} tone={soon ? "warn" : undefined} /></div>
       <div className="mb-4 flex flex-wrap gap-2">
         <FilterSelect value={f.stage} onChange={(v) => setF({ ...f, stage: v })} label="All stages" opts={stages.map((s, i) => [String(i), s])} />
         <FilterSelect value={f.office} onChange={(v) => setF({ ...f, office: v })} label="All offices" opts={offices.map((o) => [o, o])} />
@@ -65,7 +65,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
                       <div className="mt-1.5"><DueChip due={c.due} stage={c.stage} /></div>
                     </button>
                   ))}
-                  {!col.length && <div className="p-2 text-xs text-muted-foreground">None</div>}
+                  {!col.length && <div className="p-2 text-xs text-muted-foreground">No cases</div>}
                 </div>
               </div>
             );
@@ -73,7 +73,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
         </div>
       ) : (
         <Panel className="overflow-x-auto p-0">
-          {list.length === 0 ? <Empty>No cases match.</Empty> : (
+          {list.length === 0 ? <Empty>No cases match these filters. Choose “All stages” and “All offices” to see every case.</Empty> : (
             <Table>
               <TableHeader><TableRow><TableHead>Review</TableHead><TableHead>Household</TableHead><TableHead>Office</TableHead><TableHead>Stage</TableHead><TableHead>Due</TableHead>{has("case:assign") && <TableHead>Reviewer</TableHead>}</TableRow></TableHeader>
               <TableBody>

@@ -38,6 +38,7 @@ Each rule below comes from one of these. Rules we added ourselves are marked "ho
 - Sentence case for headings, labels and buttons. (2)
 - Link text says where the link goes. Never "click here". (1, 2, WCAG 2.4.4)
 - Page titles 65 characters or fewer, no final period. Each page has a unique title (WCAG 2.4.2).
+- Capitalize "State" and "Federal" when they mean the government (State QC director, Federal office, Regional Office). Write acronyms in all capitals (SNAP, QC, MFA, PDF, CSV) and never as "Snap" or "Qc". Write "fiscal year 2026" in sentences and "FY2026" in tables and chips. (2, house rule, user decision 2026-10-14)
 - Use "sign in", "sign out" (verb) and "sign-in" (noun or adjective) throughout. Use "email", "homepage", "percent" in running text and "%" in tables and stats. (2)
 
 ### Buttons and actions

@@ -33,7 +33,7 @@ export default function Rules() {
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />; if (!data) return null;
   return (
     <>
-      <PageHead title="Rules and sources" sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Federal, state and office versions are kept side by side with their effective dates." />
+      <PageHead title="Rules and sources" sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Federal, State and office versions are kept side by side with their effective dates." />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="rules">Rules ({data.health.inForce})</TabsTrigger><TabsTrigger value="try">Try it</TabsTrigger>{canSee && <TabsTrigger value="changes">Changes{pending.data?.length ? ` (${pending.data.length})` : ""}</TabsTrigger>}<TabsTrigger value="el">Elements</TabsTrigger><TabsTrigger value="na">Nature</TabsTrigger><TabsTrigger value="ca">Cause</TabsTrigger></TabsList>
         <TabsContent value="rules"><RulesList rows={data.rows} health={data.health} onOpen={setOpen} /></TabsContent>

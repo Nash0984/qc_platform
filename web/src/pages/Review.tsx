@@ -22,17 +22,17 @@ export default function Review({ go }: { go: (t: string) => void }) {
   const rv = (data ?? []).filter((t) => t.gate === "HG-3");
   return (
     <>
-      <PageHead title="Second-party review" sub="Every completed case comes here, error or not (QC Policy Memo 16-02). Clearing records you as supervisor and the date cleared on the FNS-380." />
+      <PageHead title="Second-party review" sub="A supervisor looks at every completed case, whether or not it has an error (QC Policy Memo 16-02). When you clear a case, the FNS-380 records you as the supervisor, with the date." />
       <Panel className="overflow-x-auto p-0">
-        {rv.length === 0 ? <Empty>Nothing waiting for review.</Empty> : (
+        {rv.length === 0 ? <Empty>Nothing is waiting for your review. Completed cases appear here.</Empty> : (
           <Table>
             <TableCaption className="sr-only">Completed cases waiting for second-party review</TableCaption>
-            <TableHeader><TableRow><TableHead>Review</TableHead><TableHead>Case</TableHead><TableHead>Office</TableHead><TableHead>Result</TableHead><TableHead /></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Review number</TableHead><TableHead>Case number</TableHead><TableHead>Office</TableHead><TableHead>Result</TableHead><TableHead><span className="sr-only">Action</span></TableHead></TableRow></TableHeader>
             <TableBody>{rv.map((t) => (
               <TableRow key={t.id}>
                 <TableCell className="mono">{t.reviewNo}</TableCell><TableCell className="mono">{t.caseNumber}</TableCell><TableCell>{t.office}</TableCell>
                 <TableCell>{t.payload?.item8 > 1 ? `${FIND[t.payload.item8]} ${money(t.payload.amount)}` : "No error"}</TableCell>
-                <TableCell className="text-right"><Button size="sm" onClick={() => go(`/case/${t.caseId}`)}>Review</Button></TableCell>
+                <TableCell className="text-right"><Button size="sm" onClick={() => go(`/case/${t.caseId}`)}>Review case</Button></TableCell>
               </TableRow>))}</TableBody>
           </Table>
         )}

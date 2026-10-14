@@ -39,7 +39,7 @@ export default function Ops() {
   const manage = has("ops:manage"); const rel = has("ops:release");
   return (
     <>
-      <PageHead title="System health" sub="Records and checks against the targets this state has agreed. A target that is not set shows as “target not set”." />
+      <PageHead title="System health" sub="Records and checks against the targets your State has agreed. A target that is not set shows as “target not set”." />
       <Tabs defaultValue="status">
         <TabsList className="mb-4 flex h-auto flex-wrap justify-start"><TabsTrigger value="status">Status</TabsTrigger><TabsTrigger value="targets">Targets</TabsTrigger>{manage && <TabsTrigger value="evidence">Record a check</TabsTrigger>}<TabsTrigger value="releases">Releases</TabsTrigger>{manage && <TabsTrigger value="scan">Real-data scan</TabsTrigger>}</TabsList>
         <TabsContent value="status"><Status /></TabsContent>
@@ -120,7 +120,7 @@ function Evidence() {
         <PickField className="max-w-xs" label="Result" value={f.result} onChange={(v) => setF({ ...f, result: v || "pass" })} options={[{ value: "pass", label: "Passed" }, { value: "findings", label: "Found problems" }, { value: "fail", label: "Failed" }]} />
         {f.result !== "pass" && <TextField className="max-w-[10rem]" label="Problems still open" type="number" min={0} value={f.findingsOpen} onChange={set("findingsOpen")} />}
         {f.kind === "restore_test" && <TextField className="max-w-[10rem]" label="Minutes the restore took" id={chk.id("rest")} error={chk.err("rest")} type="number" min={0} value={f.restoreMinutes} onChange={set("restoreMinutes")} />}
-        {f.kind === "incident_drill" && <TextField className="max-w-[10rem]" label="Minutes it took to tell the state" id={chk.id("notify")} error={chk.err("notify")} type="number" min={0} value={f.notifyMinutes} onChange={set("notifyMinutes")} />}
+        {f.kind === "incident_drill" && <TextField className="max-w-[10rem]" label="Minutes it took to tell the State" id={chk.id("notify")} error={chk.err("notify")} type="number" min={0} value={f.notifyMinutes} onChange={set("notifyMinutes")} />}
         <TextField className="max-w-md" label="Where the report is kept" id={chk.id("ref")} error={chk.err("ref")} value={f.reportRef} onChange={set("reportRef")} />
         <AreaField label="Summary" id={chk.id("sum")} error={chk.err("sum")} hint="Write at least 10 characters." rows={3} value={f.summary} onChange={set("summary")} />
         <Actions><Button type="submit">Record check</Button></Actions>

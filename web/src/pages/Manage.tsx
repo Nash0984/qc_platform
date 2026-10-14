@@ -51,7 +51,7 @@ export function Transmit() {
       <Banner tone="warn">The file layout follows the public SNAP-QCS 380 variable-length schema page but has not been validated against a SNAP-QCS test upload.</Banner>
       <Panel className="mb-4"><div className="flex flex-wrap items-end gap-3">
         <TextField label="Fiscal year" type="number" placeholder="e.g. 2026" value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" />
-        <Button disabled={!fy} onClick={async () => { try { await api("POST", "/api/transmittals", { fiscalYear: +fy }); toast.success("Drafted"); reload(); } catch (e: any) { toast.error(e.message + (e.detail ? ": " + JSON.stringify(e.detail) : "")); } }}>Draft transmittal from cleared cases</Button>
+        <Button disabled={!fy} onClick={async () => { try { await api("POST", "/api/transmittals", { fiscalYear: +fy }); toast.success("Upload drafted"); reload(); } catch (e: any) { toast.error(e.message + (e.detail ? ": " + JSON.stringify(e.detail) : "")); } }}>Draft an upload from cleared cases</Button>
       </div></Panel>
       <div className="space-y-3">
         {(data ?? []).map((t) => (
@@ -59,10 +59,10 @@ export function Transmit() {
             <div className="flex flex-wrap items-center justify-between gap-2"><b>{t.review_count} review(s) · FY{t.fiscal_year} · {t.case_type}</b><Chip tone={t.status === "released" ? "ok" : "warn"}>{t.status}</Chip></div>
             <div className="mt-3 flex gap-2">
               <Button size="sm" variant="outline" onClick={async () => { try { setFile(await api("GET", `/api/transmittals/${t.id}`)); } catch (e) { toast.error((e as Error).message); } }}>View file</Button>
-              {t.status === "drafted" && <Button size="sm" onClick={async () => { try { await stepUp(() => api("POST", `/api/transmittals/${t.id}/approve`, {})); toast.success("Released"); reload(); } catch (e) { toast.error((e as Error).message); } }}>Approve and release</Button>}
+              {t.status === "drafted" && <Button size="sm" onClick={async () => { try { await stepUp(() => api("POST", `/api/transmittals/${t.id}/approve`, {})); toast.success("Upload approved and released"); reload(); } catch (e) { toast.error((e as Error).message); } }}>Approve and release</Button>}
             </div>
           </Panel>))}
-        {!data?.length && <Empty>No transmittals have been drafted. Choose a fiscal year above and select "Draft transmittal from cleared cases".</Empty>}
+        {!data?.length && <Empty>No uploads have been drafted. Choose a fiscal year above, then select “Draft an upload from cleared cases”.</Empty>}
       </div>
       <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle className="serif">Upload file</DialogTitle><DialogDescription>Review the parsed rows before they are saved.</DialogDescription></DialogHeader>
         <div className="mono text-xs text-muted-foreground">SHA-256 {file?.hash}</div><pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs">{file?.file}</pre></DialogContent></Dialog>
@@ -106,7 +106,7 @@ export function Insights() {
     <>
       <PageHead title="Results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNA. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
       {a.unratedReviewsByMonth && Object.keys(a.unratedReviewsByMonth).length > 0 && <Banner tone="warn">The error tolerance has not been published for {Object.entries<number>(a.unratedReviewsByMonth).map(([m, n]) => `${m} (${n} review${n === 1 ? "" : "s"})`).join(", ")}. Those reviews are counted but not classed as error or no error.</Banner>}
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Over / under issued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Overissued and underissued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <Panel title="Dollar error rate by sample month">{months.length === 0 ? <Empty>No results to show yet. They appear after reviews are cleared.</Empty> : <div className="space-y-3">{months.map(([m, v]) => (
           <div key={m}><div className="mb-1 flex justify-between text-sm"><span>{m}</span><span className="text-xs text-muted-foreground">{v.issued ? ((100 * v.dollars) / v.issued).toFixed(2) : "0.00"}% · {v.err} of {v.n} reviews</span></div><Bar pct={(100 * (v.issued ? v.dollars / v.issued : 0)) / maxM} tone="warn" /></div>))}</div>}</Panel>
@@ -115,7 +115,7 @@ export function Insights() {
       </div>
       <CostShare per={a.dollarErrorRate == null ? "" : String((100 * a.dollarErrorRate).toFixed(2))} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="By office">{offices.length === 0 ? <Empty>No transmitted results yet.</Empty> : <div className="space-y-3">{offices.map(([o, v]) => (
+        <Panel title="By office">{offices.length === 0 ? <Empty>No results have been sent to the Federal office yet.</Empty> : <div className="space-y-3">{offices.map(([o, v]) => (
           <div key={o}><div className="mb-1 flex justify-between text-sm"><span>{o}</span><span className="text-xs text-muted-foreground">{v.err} of {v.n} · {money(v.dollars)}</span></div><Bar pct={v.n ? (100 * v.err) / v.n : 0} /></div>))}</div>}</Panel>
         <Panel title="By element">{elems.length === 0 ? <Empty>No errors by element have been found.</Empty> : <div className="space-y-3">{elems.map(([e, v]) => (
           <div key={e}><div className="mb-1 flex justify-between text-sm"><span>{e} {S.ref.ELNAME[e] || ""}</span><span className="text-xs text-muted-foreground">{v.n} · {money(v.dollars)}</span></div><Bar pct={(100 * v.dollars) / maxD} tone="warn" /></div>))}</div>}</Panel>

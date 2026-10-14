@@ -49,7 +49,7 @@ export default function CallCenter({ go }: { go: (t: string) => void }) {
           </li>))}</ul>}
       </Panel>
       <Panel title="Call backs waiting">
-        {!cb.data?.length ? <Empty>No call backs waiting.</Empty> : <ul className="divide-y text-sm">{cb.data.map((r) => (
+        {!cb.data?.length ? <Empty>No callbacks waiting.</Empty> : <ul className="divide-y text-sm">{cb.data.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span>{r.reviewNo} · {r.language} · due {fmtD(r.dueAt)} {r.overdue && <Chip tone="bad">Late</Chip>} {r.status === "claimed" && <Chip tone="info">Taken</Chip>}</span>
             {r.status === "pending" ? <Button variant="outline" size="sm" onClick={() => claim(r.id)}>I will call</Button> : <Button variant="outline" size="sm" onClick={() => setFin(r.id)}>Record result</Button>}

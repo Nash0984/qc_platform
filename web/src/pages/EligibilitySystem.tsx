@@ -48,7 +48,7 @@ export default function EligibilitySystem() {
   const monthErr = rc && tried && !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month) ? "Choose the sample month" : undefined;
   const runRecompute = async () => {
     setTried(true); if (!rc || !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month) || !rc.state) return; setBusy(true); setRefused(null);
-    try { await stepUp(() => api("POST", `/api/iee/extracts/${rc.id}/recompute`, { stateCode: rc.state, sampleMonth: rc.month })); toast.success("Recompute finished"); await loadRuns(rc.id); setRc(null); } catch (e) { setRefused((e as ApiError).message); } finally { setBusy(false); }
+    try { await stepUp(() => api("POST", `/api/iee/extracts/${rc.id}/recompute`, { stateCode: rc.state, sampleMonth: rc.month })); toast.success("Recalculation finished"); await loadRuns(rc.id); setRc(null); } catch (e) { setRefused((e as ApiError).message); } finally { setBusy(false); }
   };
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [ls, setLs] = useState(""); const [label, setLabel] = useState(""); const [cases, setCases] = useState<File | null>(null); const [members, setMembers] = useState<File | null>(null);

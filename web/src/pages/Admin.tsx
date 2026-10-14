@@ -80,8 +80,8 @@ export function Audit() {
   if (v.loading || a.loading) return <Loading />; if (v.error || a.error) return <ErrorBox e={(v.error || a.error)!} />;
   return (
     <>
-      <PageHead title="Audit log" sub="Append-only. Each entry commits to the one before it with SHA-256; the database refuses edits and deletes." />
-      {v.data ? <Banner tone={v.data.ok ? "ok" : "bad"}>{v.data.ok ? `Chain verified: ${v.data.checked} entries, no break.` : `Chain broken at entry ${v.data.brokenAtSeq}: ${v.data.reason}`}</Banner> : <Banner tone="info">Your role can read the log but cannot check the chain. The security auditor does that.</Banner>}
+      <PageHead title="Audit log" sub="Entries can only be added, never changed or deleted. Each entry is linked to the one before it with a SHA-256 hash, so any change shows up." />
+      {v.data ? <Banner tone={v.data.ok ? "ok" : "bad"}>{v.data.ok ? `Log check passed: ${v.data.checked} entries, no break.` : `Log check failed at entry ${v.data.brokenAtSeq}: ${v.data.reason}`}</Banner> : <Banner tone="info">Your role can read the log but cannot run the log check. The security auditor does that.</Banner>}
       <Panel className="overflow-x-auto p-0">
         <Table aria-label="Audit log"><TableHeader><TableRow>{["#", "Time", "Action", "Outcome", "Resource", "Detail"].map((x) => <TableHead key={x}>{x || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{a.data.rows.map((r: any) => (

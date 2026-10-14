@@ -35,7 +35,7 @@ export default function PolicyChat() {
           {a.answer ? <p className="max-w-prose text-base">{a.answer}</p> : <p className="text-muted-foreground">No model is connected, so here are the sources and computed values the rules engine found.</p>}
           {a.modelRejected && <p className="mt-2 text-sm text-bad">The model's draft was rejected: {a.modelRejected}</p>}
         </Panel>
-        {a.computed.length > 0 && <Panel title="Computed by the rules engine" className="mb-4"><dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{a.computed.map((c) => <div key={c.id} className="flex justify-between gap-3 border-b py-1"><dt>{c.label}</dt><dd className="font-bold">{c.value}</dd></div>)}</dl></Panel>}
+        {a.computed.length > 0 && <Panel title="Calculated from the rules" className="mb-4"><dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{a.computed.map((c) => <div key={c.id} className="flex justify-between gap-3 border-b py-1"><dt>{c.label}</dt><dd className="font-bold">{c.value}</dd></div>)}</dl></Panel>}
         <Panel title="Sources" className="mb-4">{!a.passages.length ? <Empty>No stored source matched.</Empty> : <ul className="divide-y">{a.passages.map((p) => <li key={p.id} className="py-3"><div className="font-bold">{p.label}</div><blockquote className="mt-1 max-w-prose border-l-4 pl-3 text-sm">{p.text}</blockquote>{p.citation && <div className="mono mt-1 text-xs text-muted-foreground">{p.citation}</div>}</li>)}</ul>}</Panel>
         <p className="mono mb-6 text-xs text-muted-foreground">Recorded in the audit chain at {a.auditHead.slice(0, 16)}…</p>
       </>}
