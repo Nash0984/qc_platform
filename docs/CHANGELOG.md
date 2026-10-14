@@ -1,3 +1,7 @@
+## 2026-10-14 State rule start dates
+- PA 501.7 (2001-10-01), IL 121.63 (2020-02-05), NY 387.12 (2025-01-15) and NJ 10:87-5.10 (2024-05-20): the LIHEAP rule now starts on the section's latest amendment date. This is the earliest date proven from the stored text, not the adoption date, and each rule's notes say so. Snippets and hashes are unchanged.
+- DE (8 rules) and ME (5 rules) have no amendment date in the stored text, so their start dates stay as the date the source was read and the notes now say START DATE UNCONFIRMED. A DE or ME run for an earlier month is still refused until a real date is found. DE 9068 (2004-07-01 from the 9068.1 history) was not used: it is a different section.
+
 ## 2026-10-14 sampling-plan rules from the stored federal text
 - 10 federal rules added to config/rules/snap-qc-sampling.json from 7 CFR 275.11 and 272.2(e)(4): monthly draws, no substitution, reselected cases reviewed each time, under- and oversampling corrections, the reduced-sample statement, FNS approval of alternative designs, and the 60-day (initial or major change) and 30-day (minor change) plan submission deadlines. Each quote was checked against the stored text. Tier 2, effective date set to the earliest and to be confirmed, as for the existing sample-size rules.
 - State sampling plans are not public for most States (trial: Kansas FY2025 found; Delaware and Pennsylvania not published). FNS Handbook 311 (March 1990) full text not located.
