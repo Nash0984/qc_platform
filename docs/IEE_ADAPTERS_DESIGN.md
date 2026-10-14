@@ -235,6 +235,10 @@ Disposition for every idea read in the Replit/JAWN files. **Build** = in this in
 | de.rulesEngine, DE.ts, de.rules.ts | Delaware figures | **Reject as sources**; contested parameters recorded as contested; the engine's BBCE net-test, 5% MAGI and current-year issues become test cases against our own engine |
 | mailroom, noticeVault, plainLanguageCompliance, appointment, callCenter.schema, communityResourceSearchTerms | Notices, mail, appointments, call center | **Reject for QC** (appointment cancel-without-ownership is an anti-pattern test) |
 
+## Build status (2026-10-13)
+
+Built and tested: items 1 to 3 below, the extract store (migration 033), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Not built: `parameters.ts`, connector kinds beyond an uploaded file, the `iee:configure` publication gate, the hand-worked golden set, the failure-injection suite, routes and screens.
+
 ## Build order (this increment)
 
 1. `docs/IEE_ADAPTERS_DESIGN.md` (this file). *Task 201.*
@@ -258,7 +262,7 @@ Later, in order: connector kinds 2 to 4 with test doubles; permissions and publi
 
 ## Open questions for Graham
 
-1. Confirm the proposed `iee:*` permissions and who decides a mapping change.
+1. ANSWERED 2026-10-13: `iee:read`, `iee:load` (held by qc_director) and `iee:configure` (system_admin) as proposed. Still open: who approves a mapping change (the publication gate is not built).
 2. Is monthly income in a real State extract ever in dollars? (The reference schema is silent, so the mapping requires the unit; the question is only whether to ship a default unit in the composite example.)
 3. Which State's real layout will we get first? That choice decides which R fields get a real mapping.
 4. Retention for the raw allowed-field copy: State-set (my default) or a platform minimum?

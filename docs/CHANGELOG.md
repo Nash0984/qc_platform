@@ -64,3 +64,10 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 ## 2026-10-13 risk screen slices 4 and 5 (service layer)
 - Whole-file scoring, blind supervisor work list with an equal-count random comparison group, append-only dispositions, supervisor delegation to own reviewers. New permissions screen:run, screen:work, screen:read, screen:configure.
 - Screen settings are governed: System admin proposes, State QC Director approves (new gate HG-10, step-up, SOD-5). Off until approved. No routes or screens yet (slice 8).
+
+## 2026-10-13 eligibility-system (IEE) adapter layer, first increment
+- Added `src/iee/`: canonical case model v1 (every fact a value or unavailable with a reason; whole cents; per-field provenance S/J/R), delimited / fixed-width / JSON-lines readers (bad header, wrong trailer, empty or binary file refuse the whole file; bad rows are rejected by line number alone), a declarative per-State mapper (money needs a declared unit; unmapped code is unavailable; duplicates and orphans rejected; case number kept only as a keyed digest), `toEngine` (calc inputs, screen facts, agency figures, independent recompute and variance), and an append-only extract store (migration 033) that recognises a repeat load of the same bytes and audits every load and refusal.
+- Permissions: `iee:read` (director, policy staff, FNS reviewer), `iee:load` (director), `iee:configure` (system admin; not yet used).
+- The risk screen's `certFacts()` now reads the case's canonical IEE record when it has one; a case without one still reads unavailable for the facts only that record carries.
+- Example IEE: `config/iee/composite-test.json` (test-only mapping, refused in production) with a deterministic generator in `test/iee/composite.ts`.
+- Not yet: connector kinds beyond an uploaded file, the parameter resolver, `iee:configure` publication gate, routes and screens, a hand-worked golden set, failure-injection conformance suite.
