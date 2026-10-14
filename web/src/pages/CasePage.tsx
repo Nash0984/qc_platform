@@ -130,8 +130,8 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         actions={<><DueChip due={s.due} stage={s.stage} /><Chip tone="info">Due {fmtD(s.due)} ({S.ref.dispositionDays}-day limit)</Chip></>}
       />
       <p className="mb-1 text-sm md:hidden">Step {s.stage + 1} of {stages.length}: <b>{stages[s.stage]}</b></p>
-      <ol tabIndex={0} className="mb-4 flex overflow-x-auto rounded-md border text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" aria-label="Review stages">
-        {stages.map((n, i) => <li key={n} aria-current={i === s.stage ? "step" : undefined} className={cn("flex-1 whitespace-nowrap border-r px-3 py-2 last:border-r-0", i < s.stage && "bg-ok-soft text-ok", i === s.stage && "bg-primary font-semibold text-primary-foreground")}>{i + 1}. {n}</li>)}
+      <ol className="mb-4 flex flex-wrap rounded-md border text-xs" aria-label="Review stages">
+        {stages.map((n, i) => <li key={n} aria-current={i === s.stage ? "step" : undefined} className={cn("flex-1 whitespace-nowrap border-b border-r px-3 py-2", i < s.stage && "bg-ok-soft text-ok", i === s.stage && "bg-primary font-semibold text-primary-foreground")}>{i + 1}. {n}</li>)}
       </ol>
       {!editable && s.stage < marks().clearance && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "You can view this case but not change it."}</Banner>}
       {s.stage >= marks().clearance && has("case:work:assigned") && <Banner>Submitted for second-party review. The case is locked until it is cleared or returned.</Banner>}
