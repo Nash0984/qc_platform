@@ -1,3 +1,7 @@
+## 2026-10-14 spec work: returned-mail alert and open-source email and text provider
+- DE-4.6: marking a letter returned now raises an alert to the people who own the case. New alert type `returned_mail`, which a rule can switch on or off.
+- DE-5.6: a provider named `open-source` sends email through any SMTP server (Nodemailer) and text through a self-hosted HTTP gateway, so the State's own servers carry the messages. Set `SMTP_URL`, `SMTP_FROM`, `SMS_GATEWAY_URL` and (optional) `SMS_GATEWAY_TOKEN`; it registers only when one is present. Choose it in the State's notification settings.
+
 ## 2026-10-14 new roles: trainer, eligibility supervisor, eligibility worker
 - Added the three roles, 24 exclusion pairs, the `finding:read:own` and `finding:read:team` permissions, and `GET /api/findings/mine` with the page "Findings for my work". Findings show only after transmission and never rank or score a person (Memo 16-02).
 - Eligibility roles come only from the eligibility system sign-in or SCIM. SCIM now creates users (enterprise extension: staff id, office, manager) and accepts `application/scim+json`, which identity providers send and the server had been rejecting with 415.

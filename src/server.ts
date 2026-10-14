@@ -11,6 +11,7 @@
 import { mkdirSync } from 'node:fs';
 import { buildApp } from './app.js';
 import { registerProvider, ConsoleProvider } from './domain/notify/providers.js';
+import { openProviderFromEnv } from './domain/notify/openProviders.js';
 import { loadStateConfig } from './config.js';
 import { openDbFromEnv } from './db/client.js';
 import { seedRules } from './rules/store.js';
@@ -41,6 +42,8 @@ const userCount = ((await db.query('SELECT COUNT(*)::int AS n FROM users')).rows
 if (userCount === 0) console.log('This database has no users, so nobody can sign in. Create the first administrator with: npm run admin:create -- --email <address> --name "<name>"');
 // The console provider only records messages. It is registered only when explicitly allowed, so a production state cannot run on it by accident.
 if (process.env.NOTIFY_ALLOW_CONSOLE === '1') registerProvider(new ConsoleProvider());
+const openProvider = openProviderFromEnv();
+if (openProvider) registerProvider(openProvider);
 const { app } = await buildApp({ db, cfg, key, baseUrl, trustedProxies: (process.env.TRUSTED_PROXIES ?? '').split(',').map((x) => x.trim()).filter(Boolean) });
 await app.listen({ port, host: process.env.HOST ?? '127.0.0.1' });
 console.log(`QC Platform listening on ${baseUrl}`);
