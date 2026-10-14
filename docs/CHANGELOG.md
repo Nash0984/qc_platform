@@ -71,3 +71,9 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 - The risk screen's `certFacts()` now reads the case's canonical IEE record when it has one; a case without one still reads unavailable for the facts only that record carries.
 - Example IEE: `config/iee/composite-test.json` (test-only mapping, refused in production) with a deterministic generator in `test/iee/composite.ts`.
 - Not yet: connector kinds beyond an uploaded file, the parameter resolver, `iee:configure` publication gate, routes and screens, a hand-worked golden set, failure-injection conformance suite.
+
+## 2026-10-13 IEE mapping registry, State parameters, connectors
+- Mapping registry (migration 034): each State's mapping is proposed by a system administrator and approved by the State QC director (new gate HG-11, step-up, SOD-6). A State with none approved has none; a real extract can only be loaded under the mapping approved for its State.
+- `src/iee/parameters.ts`: the State utility standard is read from the platform's own State rules for the State and sample month (no new parameter store), never from the extract; unavailable with the reason when no rule is in force.
+- `src/iee/connector.ts`: read-only connectors (upload, folder path, https GET, SFTP through a read-only client interface) with timeout, size limit, fail-closed settings, credential redaction and a circuit breaker. Failure-injection tests cover refused, 5xx, no body, slow start, stalled or oversize body, path escape, symlink, truncated and wrongly encoded files. A real SFTP client is not bundled; the interface is tested with doubles.
+- Still to build: routes and screens for mappings, loads and extracts (with screenshots at four widths).
