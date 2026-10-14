@@ -6,6 +6,7 @@
     "agency": "Demonstration State Department of Human Services",
     "stateFips": "99",
     "stateName": "Demonstration State",
+    "federalOnly": true,
     "accent": "#2f5d8a"
   },
   "environment": "test"
