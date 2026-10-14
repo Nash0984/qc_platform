@@ -306,14 +306,15 @@
       "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
-      "status": "draft",
+      "status": "active",
       "id": "snap.state.de.liheap_route_without_elderly_disabled",
       "kind": "parameter",
       "title": "Delaware (stale against P.L. 119-21)",
       "unit": "bool",
       "value": true,
       "effective": {
-        "from": "2004-07-01"
+        "from": "2004-07-01",
+        "to": "2025-07-03"
       },
       "source": {
         "citation": "DSSM 9060 G.1 (Determining the mandatory utility and phone allowance)",
@@ -337,7 +338,7 @@
         "verifiedBy": "Claude, primary-text read 2026-10-13; sign-off pending",
         "verifiedAt": "2026-10-13"
       },
-      "notes": "START DATE APPROXIMATE (2004-07-01), not proven: set by instruction as a plausible past date from the only dated entry in the stored DSSM 9000 history (the 9068.1 note, effective 2004-07-01). Replace it when the real adoption date is found. CONFLICT, not used by the engine (status draft). Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The manual does not date each paragraph; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
+      "notes": "ACTIVE FOR THE PAST ONLY: the State text was the rule until 2025-07-03; from 2025-07-04 (P.L. 119-21 s. 10103) federal law governs and this rule ends, so it can never override the current federal rule. START DATE APPROXIMATE (2004-07-01), not proven: set by instruction as a plausible past date from the only dated entry in the stored DSSM 9000 history (the 9068.1 note, effective 2004-07-01). Replace it when the real adoption date is found. Since P.L. 119-21 s. 10103 (7 U.S.C. 2014(e)(6)(C)(iv)(I), stored source usc-7-2014), an energy-assistance payment qualifies a household for the heating/cooling allowance only if a member is elderly or disabled; FNS memo of 2025-08-29 says the change was effective on enactment, 2025-07-04, and CDSS ACL 25-68 (stored) quotes that date. The stored State text predates the change and still reads as if every household with the payment qualifies. Federal law governs: the resolver follows snap.sua.liheap_requires_elderly_disabled, not this rule. The State has not elected a separate allowance for these households in the stored text. The manual does not date each paragraph; 2026-10-12 is the date the text was stored. Reviewer: confirm whether the State has since amended this provision."
     }
   ]
 }
