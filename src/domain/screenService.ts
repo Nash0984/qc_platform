@@ -298,6 +298,20 @@ export class ScreenService {
       nCases: r.n_cases, nFlagged: r.n_flagged, nNotFlagged: r.n_not_flagged, nUnavailable: r.n_unavailable, nComparison: r.n_comparison, runBy: r.run_by, createdAt: new Date(r.created_at).toISOString() }));
   }
 
+  /** The supervisor's own QC reviewers, for assigning cases on the work list. */
+  async myReviewers(p: Principal): Promise<{ id: string; name: string }[]> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'screen:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'screen.reviewers', 'no permission to assign cases on the screen work list');
+    const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='qc_reviewer'
+      WHERE u.tenant_id=$1 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$2 ORDER BY u.display_name, u.id`, [this.cfg.tenantId, p.id]);
+    return rows.map((r) => ({ id: r.id, name: r.display_name }));
+  }
+
+  /** The history of a case for someone who may read screen reports. The caller has already checked that the person may read the case. */
+  async historyAs(p: Principal, caseId: string): Promise<PredictionRow[]> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'screen:read')) return this.deny(p, 'screen.case_history', 'no permission to read screen results for a case');
+    return this.history(caseId);
+  }
+
   /** Every recorded look at a case, newest first. The caller checks that the person may read the case. */
   async history(caseId: string): Promise<PredictionRow[]> {
     const rows = await q<any>(this.db, 'SELECT * FROM screen_predictions WHERE case_id=$1 AND tenant_id=$2 ORDER BY created_at DESC, id', [caseId, this.cfg.tenantId]);

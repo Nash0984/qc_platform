@@ -20,7 +20,7 @@ import { backtest, holdOutLatestYear, type LabelledCase } from './screenBacktest
 import { evaluatePromotion, fairnessReport, minFlaggedForLift, type Gate, type PromotionEvidence, type PromotionPolicy } from './screenFairness.js';
 import { FEATURE_NAMES, type FeatureSet } from './screenFeatures.js';
 import { indexRules, loadDeliveredList, SCREEN_DIR } from './screenRules.js';
-import type { RuleRoles } from './screenSettings.js';
+import { ScreenSettingsService, type RuleRoles } from './screenSettings.js';
 
 export const MAX_EVIDENCE_CASES = 200_000;
 /** Evidence older than this is not accepted for a new approval. */
@@ -34,10 +34,10 @@ export function defaultPolicy(requireHealth: boolean): PromotionPolicy {
 export interface EvidenceRecord {
   id: string; listFile: string; roles: RuleRoles; casesSha256: string; nCases: number; groupName: string; policy: PromotionPolicy;
   backtest: PromotionEvidence['backtest']; holdout: PromotionEvidence['holdout']; fairness: PromotionEvidence['fairness']; health: PromotionEvidence['health'];
-  preparedBy: string; preparedAt: string;
+  preparedBy: string; preparedByName: string | null; preparedAt: string;
 }
 const toRecord = (r: any): EvidenceRecord => ({ id: r.id, listFile: r.list_file, roles: r.roles, casesSha256: r.cases_sha256, nCases: r.n_cases, groupName: r.group_name, policy: r.policy,
-  backtest: r.backtest, holdout: r.holdout, fairness: r.fairness, health: r.health, preparedBy: r.prepared_by, preparedAt: new Date(r.prepared_at).toISOString() });
+  backtest: r.backtest, holdout: r.holdout, fairness: r.fairness, health: r.health, preparedBy: r.prepared_by, preparedByName: r.prepared_by_name ?? null, preparedAt: new Date(r.prepared_at).toISOString() });
 
 const bad = (m: string): never => { throw new DomainError('bad_cases', m, 400); };
 /** Checks an uploaded list of labelled cases field by field; anything odd refuses the whole file. */
@@ -71,6 +71,19 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
   });
 }
 
+/**
+ * How the list now in force is doing on real cases: among flagged cases a person reviewed, the share that needed a correction.
+ * Counts the newest decision per case across every run made under the list's file. Null precision when nothing has been reviewed.
+ */
+export async function productionHealth(db: Db, tenantId: string, listFile: string): Promise<{ labelled: number; rollingPrecision: number | null }> {
+  const rows = await q<any>(db, `
+    SELECT (SELECT d.disposition FROM screen_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
+    FROM screen_worklist w JOIN screen_runs r ON r.id=w.run_id WHERE w.tenant_id=$1 AND r.list_file=$2 AND w.arm='flagged'`, [tenantId, listFile]);
+  const reviewed = rows.filter((r) => r.disposition === 'reviewed_no_issue' || r.disposition === 'reviewed_corrected');
+  const corrected = reviewed.filter((r) => r.disposition === 'reviewed_corrected').length;
+  return { labelled: reviewed.length, rollingPrecision: reviewed.length ? corrected / reviewed.length : null };
+}
+
 export class ScreenEvidenceService {
   readonly policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private dir: string = SCREEN_DIR) { this.policy = new Policy(cfg); }
@@ -89,7 +102,11 @@ export class ScreenEvidenceService {
     const cases = parseLabelledCases(input.cases);
     const groupName = String(input.groupName ?? 'household').slice(0, 60);
     let health: PromotionEvidence['health'] = null;
-    if (input.health) {
+    const live = await new ScreenSettingsService(this.db, this.cfg, this.audit, this.dir).current();
+    if (live?.enabled) {
+      // A list is in force: its record on real reviewed cases is computed here, never taken from the caller.
+      health = await productionHealth(this.db, this.cfg.tenantId, live.listFile);
+    } else if (input.health) {
       const h = input.health;
       if (!Number.isInteger(h.labelled) || h.labelled < 0 || (h.rollingPrecision !== null && !(h.rollingPrecision >= 0 && h.rollingPrecision <= 1))) throw new DomainError('bad_health', 'Health needs a whole number of labelled cases and a precision between 0 and 1', 400);
       health = { labelled: h.labelled, rollingPrecision: h.rollingPrecision };
@@ -108,14 +125,14 @@ export class ScreenEvidenceService {
   }
 
   async get(id: string): Promise<EvidenceRecord> {
-    const r = await one<any>(this.db, 'SELECT * FROM screen_evidence WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const r = await one<any>(this.db, 'SELECT e.*, u.display_name AS prepared_by_name FROM screen_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.tenant_id=$2', [id, this.cfg.tenantId]);
     if (!r) throw new DomainError('not_found', 'Evidence not found', 404);
     return toRecord(r);
   }
 
   async list(p: Principal): Promise<EvidenceRecord[]> {
     if (p.kind !== 'human' || !(this.policy.has(p, 'screen:configure') || this.policy.has(p, 'screen:read'))) return this.deny(p, 'screen.evidence.read', 'no permission to read risk-screen evidence');
-    return (await q<any>(this.db, 'SELECT * FROM screen_evidence WHERE tenant_id=$1 ORDER BY prepared_at DESC, id LIMIT 200', [this.cfg.tenantId])).map(toRecord);
+    return (await q<any>(this.db, 'SELECT e.*, u.display_name AS prepared_by_name FROM screen_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.tenant_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200', [this.cfg.tenantId])).map(toRecord);
   }
 
   /** Whether this evidence can back a change to the given list and roles at all: right list, right roles, not too old. Gate results come from `check`. */

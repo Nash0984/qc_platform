@@ -330,7 +330,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   app.post('/api/break-glass/requests/:id/close', async (req) => { await bg.close(await principalOf(req), (req.params as any).id); return { ok: true }; });
   registerAccessRoutes(app, { svc: access, principalOf });
   registerIeeRoutes(app, { registry: new MappingRegistry(d.db, d.cfg, audit), store: new IeeExtractStore(d.db, d.cfg, audit), recompute: new IeeRecompute(d.db, d.cfg, audit), caseKey: () => caseKeyFrom(loadDataKey()), principalOf });
-  registerScreenRoutes(app, { svc: new ScreenService(d.db, d.cfg, audit, qc), settings: new ScreenSettingsService(d.db, d.cfg, audit), principalOf });
+  registerScreenRoutes(app, { readCase: (pr, id) => svc.get(pr, id), svc: new ScreenService(d.db, d.cfg, audit, qc), settings: new ScreenSettingsService(d.db, d.cfg, audit), principalOf });
   registerOpsRoutes(app, { svc: new OpsService(d.db, d.cfg, audit), db: d.db, cfg: d.cfg, principalOf });
   registerTrainingRoutes(app, { svc: new TrainingService(d.db, d.cfg, audit), principalOf });
   registerCallCenterRoutes(app, { svc: new CallCenterService(d.db, d.cfg, audit), principalOf });
