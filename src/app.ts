@@ -313,6 +313,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
     const safe = (label: string, f: () => Promise<unknown>) => () => { f().catch((e) => app.log.error({ err: String(e) }, `${label} failed`)); };
     const timers = [
       setInterval(safe('notifications', () => notifySvc.dispatchDue()), 60_000),
+      setInterval(safe('reminders', () => notifySvc.scheduleReminders()), 60 * 60_000),
       setInterval(safe('break-glass expiry', () => bg.sweep()), 60_000),
       setInterval(safe('access changes', () => access.sweep()), 60_000),
       setInterval(safe('alerts', () => alertSvc.evaluate()), 15 * 60_000),

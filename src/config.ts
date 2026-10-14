@@ -63,6 +63,11 @@ export const TenantConfigSchema = z.object({
     quietHours: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }),
     maxAttempts: z.number().int().min(1), retryMinutes: z.array(z.number().int().min(1)).min(1),
     breakerFailures: z.number().int().min(1), breakerPauseMinutes: z.number().int().min(1),
+    /** DE-5.1, X-13.4: reminders counted back from a letter's response due date. One message per point, per letter, per channel. Empty means none. */
+    reminders: z.array(z.object({
+      letterKinds: z.array(z.string().min(1)).min(1), daysBefore: z.array(z.number().int().min(0).max(60)).min(1),
+      action: z.string().trim().min(3).max(100), template: z.string().min(1).max(60).default('reminder'),
+    })).default([]),
   }).optional(),
   letters: z.object({
     responseDays: z.object({ interview_request: z.number().int().min(1), verification_request: z.number().int().min(1), reminder: z.number().int().min(1) }),

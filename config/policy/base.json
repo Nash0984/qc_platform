@@ -689,6 +689,7 @@
       5,
       30
     ],
+    "reminders": [],
     "breakerFailures": 5,
     "breakerPauseMinutes": 15
   },
