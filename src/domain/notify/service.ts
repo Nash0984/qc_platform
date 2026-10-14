@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, sends due messages through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
+ * @file Client notification service: records and revokes per-channel consent, queues messages only where consent is granted and outside quiet hours, queues the State's configured reminders counted back from each open letter's response due date, sends due messages through the configured provider with retry and a circuit breaker, and honours inbound STOP replies. Every decision is audited.
  * @module domain/notify/service
- * @see DE-5; DE-5.3; DE-5.6
+ * @see DE-5; DE-5.1; DE-5.3; DE-5.6
  * @remarks
  * Data handled: client phone number or email address is stored in plain text in contact_preferences, with a keyed hash used for matching; messages carry only the case reference, action and contact number; inbound webhooks are signature-checked by the provider.
- * Access: `notify:manage` to record consent and schedule; `notify:manage` or `notify:read` to list; sending and inbound STOP handling run as the system.
+ * Access: `notify:manage` to record consent and schedule; reminders are queued by the system on a timer; `notify:manage` or `notify:read` to list; sending and inbound STOP handling run as the system.
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -90,6 +90,37 @@ export class NotificationService {
     } catch { throw new DomainError('duplicate', 'This notice was already scheduled for this milestone.', 409); }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'notify.schedule', resourceType: 'notification', resourceId: id, outcome: 'success', detail: { caseRef: b.caseRef, channel: b.channel, milestone: b.milestone } });
     return { id, sendAfter: at.toISOString() };
+  }
+
+  /**
+   * DE-5.1 / X-13.4: queues the reminders the State configured, counted back from each open letter's response due date.
+   * Runs as the system. A client without consent on a channel gets nothing on it. Each point is queued once (the milestone is unique).
+   */
+  async scheduleReminders(now = new Date()): Promise<{ queued: number }> {
+    const n = this.cfg.notifications;
+    if (!n || n.reminders.length === 0) return { queued: 0 };
+    const today = now.toISOString().slice(0, 10);
+    let queued = 0;
+    for (const r of n.reminders) {
+      const letters = await q<any>(this.db, `SELECT l.id, l.response_due::text AS due, c.case_number FROM letters l JOIN cases c ON c.id=l.case_id
+        WHERE l.tenant_id=$1 AND l.kind = ANY($2) AND l.status='batched' AND l.response_due >= $3::date`, [this.cfg.tenantId, r.letterKinds, today]);
+      for (const l of letters) {
+        const prefs = await q<any>(this.db, `SELECT * FROM contact_preferences WHERE tenant_id=$1 AND case_ref=$2 AND consent='granted'`, [this.cfg.tenantId, l.case_number]);
+        for (const pref of prefs) for (const d of r.daysBefore) {
+          const at = new Date(`${l.due}T14:00:00Z`); at.setUTCDate(at.getUTCDate() - d);
+          if (at.toISOString().slice(0, 10) < today) continue; // a point already passed is skipped, never sent late
+          const body = buildMessage({ caseRef: l.case_number, action: r.action, contactNumber: n.contactNumber, channel: pref.channel });
+          const sendAt = pref.channel === 'mail' ? at : nextAllowed(at, pref.timezone, pref.quiet_start ?? n.quietHours.start, pref.quiet_end ?? n.quietHours.end);
+          try {
+            await this.db.query(`INSERT INTO notification_messages (id,tenant_id,case_ref,channel,template,milestone,body,language,status,send_after,next_attempt_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'scheduled',$9,$9)`,
+              [randomUUID(), this.cfg.tenantId, l.case_number, pref.channel, r.template, `letter:${l.id}:d${d}`, body, pref.language, sendAt.toISOString()]);
+            queued++;
+          } catch { /* already queued for this point */ }
+        }
+      }
+    }
+    if (queued) await this.audit.append({ actorId: 'system', actorRoles: ['service'], action: 'notify.reminders', resourceType: 'notification', resourceId: undefined, outcome: 'success', detail: { queued } });
+    return { queued };
   }
 
   /** Send everything due. Consent and quiet hours are re-checked at send time; failures retry on the configured backoff, then stop. */

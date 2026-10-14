@@ -1,5 +1,6 @@
 ## 2026-10-14 spec work: returned-mail alert and open-source email and text provider
 - DE-4.6: marking a letter returned now raises an alert to the people who own the case. New alert type `returned_mail`, which a rule can switch on or off.
+- DE-5.1, X-13.4: `notifications.reminders` in the State's policy lists letter kinds, the days before the response due date (for example 14, 7, 3), and the wording. An hourly job queues one message per point, per letter, per channel, only where the client gave consent, and never sends a point that has already passed. Ships empty; the State sets it.
 - DE-5.6: a provider named `open-source` sends email through any SMTP server (Nodemailer) and text through a self-hosted HTTP gateway, so the State's own servers carry the messages. Set `SMTP_URL`, `SMTP_FROM`, `SMS_GATEWAY_URL` and (optional) `SMS_GATEWAY_TOKEN`; it registers only when one is present. Choose it in the State's notification settings.
 
 ## 2026-10-14 new roles: trainer, eligibility supervisor, eligibility worker
