@@ -20,7 +20,7 @@ import { DomainError } from './errors.js';
 import { diffDays, toYmd } from './deadlines.js';
 import { resolveProvider } from './notify/providers.js';
 
-const Trigger = z.enum(['days_to_deadline', 'days_in_stage', 'item_missing', 'federal_return']);
+const Trigger = z.enum(['days_to_deadline', 'days_in_stage', 'item_missing', 'federal_return', 'returned_mail']);
 const Recipient = z.enum(['reviewer', 'supervisor', 'manager']);
 const Channel = z.enum(['in_app', 'email']);
 export const RuleSchema = z.object({
@@ -151,8 +151,8 @@ export class AlertService {
     return { created, resolved: done.rows.length, woken: woke.rows.length };
   }
 
-  /** Event triggers (a required item missing, a federal return) are raised by the code that sees the event. */
-  async raise(trigger: 'item_missing' | 'federal_return', caseId: string, detail: string): Promise<number> {
+  /** Event triggers (a required item missing, a federal return, returned mail) are raised by the code that sees the event. */
+  async raise(trigger: 'item_missing' | 'federal_return' | 'returned_mail', caseId: string, detail: string): Promise<number> {
     const c = await one<any>(this.db, 'SELECT id,review_no,reviewer_id FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const rules = await q<any>(this.db, 'SELECT * FROM alert_rules WHERE tenant_id=$1 AND enabled AND trigger=$2', [this.cfg.tenantId, trigger]);

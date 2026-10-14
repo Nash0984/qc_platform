@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   id uuid PRIMARY KEY,
   tenant_id text NOT NULL,
   name text NOT NULL,
-  trigger text NOT NULL CHECK (trigger IN ('days_to_deadline','days_in_stage','item_missing','federal_return')),
+  trigger text NOT NULL CHECK (trigger IN ('days_to_deadline','days_in_stage','item_missing','federal_return','returned_mail')),
   threshold integer,
   recipients text[] NOT NULL,
   channels text[] NOT NULL,

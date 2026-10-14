@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Manages letter templates (versioned, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a contact record entry for each letter, and returned-mail tracking.
+ * @file Manages letter templates (versioned, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a contact record entry for each letter, and returned-mail tracking (a returned letter raises an alert to the case owners).
  * @module domain/letters
  * @see DE-4; DE-4.1; DE-4.2; DE-4.3; DE-4.4; DE-4.5; DE-4.6
  * @remarks
@@ -41,7 +41,7 @@ export function merge(body: string, v: Record<string, string>): string {
 
 export class LetterService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private alerts?: { raise(t: 'returned_mail', caseId: string, detail: string): Promise<number> }) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'letter', resourceId: undefined, outcome: 'deny', detail: { reason: why } });
@@ -189,5 +189,7 @@ export class LetterService {
     await this.db.query(`UPDATE letters SET status='returned', returned_on=$2, return_reason=$3 WHERE id=$1`, [letterId, b.returnedOn, b.reason]);
     await this.db.query('INSERT INTO contacts (id,tenant_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.tenantId, l.case_id, 'Letter returned', `${l.kind.replace('_', ' ')} returned ${b.returnedOn}: ${b.reason}`, p.id]);
     await this.log(p, 'letter.returned', letterId, { reason: b.reason });
+    // DE-4.6: tell the people who own the case, so the letter is re-sent or the client is reached another way.
+    await this.alerts?.raise('returned_mail', l.case_id, `a ${l.kind.replace('_', ' ')} letter came back undelivered (${b.reason}). Check the address and contact the client another way.`);
   }
 }
