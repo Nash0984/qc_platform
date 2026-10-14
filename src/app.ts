@@ -69,6 +69,8 @@ import { loadDataKey } from './auth/crypto.js';
 import { AccessSettingsService } from './domain/accessSettings.js';
 import { BreakGlassService } from './auth/breakGlass.js';
 import { RegionalService } from './domain/regional.js';
+import { CorrectiveActionService } from './domain/correctiveActions.js';
+import { registerCorrectiveActionRoutes } from './routes/correctiveActions.js';
 import { LetterService } from './domain/letters.js';
 import { registerTrainingRoutes } from './routes/training.js';
 import { TrainingService } from './domain/training.js';
@@ -372,19 +374,7 @@ export async function buildApp(d: Deps): Promise<{ app: FastifyInstance; audit: 
   });
 
   // ---------- corrective actions (post-transmission roles) ----------
-  app.get('/api/corrective-actions', async (req) => {
-    const p = await principalOf(req); if (!auth.policy.has(p, 'ca:read')) throw new AuthError('forbidden', 'Not permitted', 403);
-    const scoped = auth.policy.has(p, 'ca:write') ? '' : ' AND office=$2';
-    return q(d.db, `SELECT * FROM corrective_actions WHERE tenant_id=$1${scoped} ORDER BY created_at DESC`, scoped ? [d.cfg.tenantId, p.office] : [d.cfg.tenantId]);
-  });
-  app.post('/api/corrective-actions', async (req) => {
-    const p = await principalOf(req); if (!auth.policy.has(p, 'ca:write')) { await audit.append({ actorId: p.id, action: 'ca.create', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
-    const b = z.object({ title: z.string().min(3), office: z.string().optional(), element: z.string().optional(), owner: z.string().optional(), due: z.string().optional() }).parse(req.body);
-    const id = crypto.randomUUID();
-    await d.db.query('INSERT INTO corrective_actions (id, tenant_id, office, element, title, owner, due, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [id, d.cfg.tenantId, b.office ?? null, b.element ?? null, b.title, b.owner ?? null, b.due ?? null, p.id]);
-    await audit.append({ actorId: p.id, actorRoles: p.roles, action: 'ca.create', resourceType: 'corrective_action', resourceId: id, outcome: 'success' });
-    return { id };
-  });
+  registerCorrectiveActionRoutes(app, { svc: new CorrectiveActionService(d.db, d.cfg, audit), principalOf });
 
   // ---------- administration: accounts, roles, audit (no case access) ----------
   app.get('/api/admin/users', async (req) => {

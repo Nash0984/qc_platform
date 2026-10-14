@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Management screens: unit workload, transmittal of cleared reviews to FNA, statewide results with a cost-share calculator, and corrective actions.
+ * @file Management screens: unit workload, transmittal of cleared reviews to FNA, statewide results with a cost-share calculator, and the payment error rate view.
  * @module pages/Manage
  * @see QC Policy Memo 16-02
  * @see Handbook 623 and 1240
  * @see H.R.1 section 10105
  * @see docs/SUPERVISOR_DUTIES.md
  * @remarks
- * Data handled: Reviewer names and workload counts, aggregate error figures, the transmittal file with its SHA-256 hash, and corrective-action owners. Reviewer error counts are deliberately not shown.
+ * Data handled: Reviewer names and workload counts, aggregate error figures, the transmittal file with its SHA-256 hash. Reviewer error counts are deliberately not shown.
  * Access: Unit: coaching:read:unit. Transmit: transmit:create, with step-up to approve. Results: analytics:read:state, :office or :unit. Corrective actions: ca:read, and ca:write to add.
  */
-import { TextField, Form, Actions as FormActions, useCheck } from "@/components/app/form";
+import { TextField } from "@/components/app/form";
 import { useState } from "react";
-import { S, api, has, money, fmtD } from "@/lib/api";
+import { S, api, money } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, Empty, Bar, Chip, Banner } from "@/components/app/bits";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -120,36 +120,6 @@ export function Insights() {
         <Panel title="By element">{elems.length === 0 ? <Empty>No errors by element have been found.</Empty> : <div className="space-y-3">{elems.map(([e, v]) => (
           <div key={e}><div className="mb-1 flex justify-between text-sm"><span>{e} {S.ref.ELNAME[e] || ""}</span><span className="text-xs text-muted-foreground">{v.n} · {money(v.dollars)}</span></div><Bar pct={(100 * v.dollars) / maxD} tone="warn" /></div>))}</div>}</Panel>
       </div>
-    </>
-  );
-}
-
-export function Actions() {
-  const { data, error, loading, reload } = useApi<any[]>("/api/corrective-actions");
-  const [f, setF] = useState({ title: "", office: "", element: "", owner: "", due: "" });
-  const chk = useCheck([["title", f.title.trim().length >= 3, "Enter a title of at least 3 characters"]]);
-  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  return (
-    <>
-      <PageHead title="Corrective actions" sub="Plans and training that come from finalized results. They cannot change a finding." />
-      {has("ca:write") && <Panel title="New action" className="mb-4">
-        <Form check={chk} onSubmit={chk.submit(async () => { try { const b: any = { title: f.title }; (["office", "element", "owner", "due"] as const).forEach((k) => f[k] && (b[k] = f[k])); await api("POST", "/api/corrective-actions", b); setF({ title: "", office: "", element: "", owner: "", due: "" }); reload(); } catch (e) { toast.error((e as Error).message); } })}>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <TextField id={chk.id("title")} label="Title" value={f.title} onChange={set("title")} error={chk.err("title")} />
-            <TextField label="Office" optional value={f.office} onChange={set("office")} />
-            <TextField label="Element" optional hint="For example 311" value={f.element} onChange={set("element")} />
-            <TextField label="Owner" optional value={f.owner} onChange={set("owner")} />
-            <TextField label="Due" optional type="date" value={f.due} onChange={set("due")} />
-          </div>
-          <FormActions><Button type="submit">Add</Button></FormActions>
-        </Form>
-      </Panel>}
-      <Panel className="overflow-x-auto p-0">
-        <Table><TableHeader><TableRow>{["Action", "Office", "Element", "Owner", "Due", "Status"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
-          <TableBody>{(data ?? []).map((a) => <TableRow key={a.id}><TableCell>{a.title}</TableCell><TableCell>{a.office}</TableCell><TableCell>{a.element}</TableCell><TableCell>{a.owner}</TableCell><TableCell>{a.due ? fmtD(a.due) : ""}</TableCell><TableCell><Chip>{a.status}</Chip></TableCell></TableRow>)}
-            {!data?.length && <TableRow><TableCell colSpan={6}><Empty>No corrective actions yet. People with permission can add one above.</Empty></TableCell></TableRow>}</TableBody></Table>
-      </Panel>
     </>
   );
 }

@@ -1,3 +1,9 @@
+## 2026-10-14 X-18 corrective action plans
+- A plan now moves draft, submitted, approved, in progress, closed, or withdrawn, and every move is recorded with who, when and why (`corrective_action_events`). Return to draft and withdraw need a reason. Submitting needs a due date, which can be set in the submit step. Nobody approves a plan they wrote.
+- Plans past the due date are marked overdue, and plans due within 7 days are marked. A plan can name a training module; it cannot close until its owner (a user) has passed that module (X-18.4). Setting the module and owner user is through the API only for now.
+- Not done from X-18: alerts to supervisors as the due date nears (alerts are tied to a case today), and the automatic flag when an office's error rate passes a threshold (X-18.3).
+- The corrective action routes moved out of `app.ts` into `src/routes/correctiveActions.ts`; the page is `web/src/pages/CorrectiveActions.tsx`.
+
 ## 2026-10-14 spec work: returned-mail alert and open-source email and text provider
 - DE-4.6: marking a letter returned now raises an alert to the people who own the case. New alert type `returned_mail`, which a rule can switch on or off.
 - DE-5.1, X-13.4: `notifications.reminders` in the State's policy lists letter kinds, the days before the response due date (for example 14, 7, 3), and the wording. An hourly job queues one message per point, per letter, per channel, only where the client gave consent, and never sends a point that has already passed. Ships empty; the State sets it.

@@ -184,10 +184,25 @@ CREATE TABLE IF NOT EXISTS corrective_actions (
   title TEXT NOT NULL,
   owner TEXT,
   due DATE,
-  status TEXT NOT NULL DEFAULT 'open',
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','submitted','approved','in_progress','closed','withdrawn')),
+  description TEXT,
+  owner_user_id TEXT REFERENCES users(id),
+  training_module_id TEXT,
   created_by TEXT REFERENCES users(id),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  closed_at TIMESTAMPTZ
 );
+CREATE TABLE IF NOT EXISTS corrective_action_events (
+  id BIGSERIAL PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  action_id TEXT NOT NULL REFERENCES corrective_actions(id),
+  from_status TEXT,
+  to_status TEXT NOT NULL,
+  note TEXT,
+  by_user TEXT NOT NULL,
+  at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS corrective_action_events_action ON corrective_action_events (action_id, id);
 
 CREATE TABLE IF NOT EXISTS api_keys (
   id TEXT PRIMARY KEY,
