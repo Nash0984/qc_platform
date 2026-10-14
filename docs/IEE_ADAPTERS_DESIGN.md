@@ -262,8 +262,8 @@ Later, in order: connector kinds 2 to 4 with test doubles; permissions and publi
 
 ## Open questions for Graham
 
-1. ANSWERED 2026-10-13: `iee:read`, `iee:load` (held by qc_director) and `iee:configure` (system_admin) as proposed. Still open: who approves a mapping change (the publication gate is not built).
+1. ANSWERED 2026-10-13: `iee:read`, `iee:load` (held by qc_director) and `iee:configure` (system_admin) as proposed. ANSWERED 2026-10-13: the QC director alone approves a mapping change, with step-up, and never the person who proposed it (the publication gate is not built yet).
 2. Is monthly income in a real State extract ever in dollars? (The reference schema is silent, so the mapping requires the unit; the question is only whether to ship a default unit in the composite example.)
-3. Which State's real layout will we get first? That choice decides which R fields get a real mapping.
+3. ANSWERED 2026-10-13: no single State first; the platform supports every State. Mappings, parameters and the composite example are therefore keyed by State code, and a State with no mapping reads "unavailable", never another State's layout.
 4. Retention for the raw allowed-field copy: State-set (my default) or a platform minimum?
 5. Should the platform recompute for every case in a file, or only for cases the screen flags and the sampled ones? (Cost and noise versus coverage.)
