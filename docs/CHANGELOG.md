@@ -1,3 +1,11 @@
+## 2026-10-14 database: 38 migration files become one baseline
+- Nothing has shipped, so the 38 numbered files are now one `src/db/001_baseline.sql`. The schema is identical, checked by comparing both databases' catalogs (every column, constraint, index, trigger and function). The one difference is deliberate: `rule_records_governing_check` is now a validated constraint instead of "not valid" (the table is empty on a new database, and new rows were already checked).
+- Folded in: the 14 later column and constraint changes now sit in their `CREATE TABLE`; three functions that were redefined (`rule_governing_valid`, `cases_protect_findings`, `second_look_settings_guard`) appear once, in their final form; `second_look_evidence` moved ahead of the table that points at it.
+- New `schema_migrations` table records which files have run, so a file runs once. The baseline is still safe to run again, so an existing database starts cleanly. Changes after the first release go in new numbered files.
+- Three tests that read old migration file names now read the database's foreign keys instead (the iee and second-look "never touches the sample tables" proofs). No test was added or removed.
+- An existing database (the shared Neon one, or a local data folder) keeps its old shape: the only difference is the unvalidated constraint above. It was not touched.
+- Seeds (rules loaded at start, demo users and cases) are a separate piece of work and are unchanged.
+
 ## 2026-10-14 X-1.1, X-1.2 confirmed; production needs QCP_STATE
 - X-1.1 is built: a State is `deployment.json` plus `policy.json` under `config/states/<state>`. X-1.2 is built: production refuses to start without `brand.stateCode` unless `brand.federalOnly` is set. Gap closed: production also refuses to start when `QCP_STATE` is not set, so it can no longer fall back to the demonstration State. Every State folder we ship now passes the rule: `de` has `stateCode` DE; `demo` has no real State, so it is marked `federalOnly` on purpose (its behaviour is unchanged, since it never had a code).
 
