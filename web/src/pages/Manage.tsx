@@ -56,7 +56,7 @@ export function Transmit() {
       <div className="space-y-3">
         {(data ?? []).map((t) => (
           <Panel key={t.id}>
-            <div className="flex flex-wrap items-center justify-between gap-2"><b>{t.review_count} review(s) · FY{t.fiscal_year} · {t.case_type}</b><Chip tone={t.status === "released" ? "ok" : "warn"}>{t.status}</Chip></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><b>{t.review_count} {t.review_count === 1 ? "review" : "reviews"} · FY{t.fiscal_year} · {t.case_type}</b><Chip tone={t.status === "released" ? "ok" : "warn"}>{t.status}</Chip></div>
             <div className="mt-3 flex gap-2">
               <Button size="sm" variant="outline" onClick={async () => { try { setFile(await api("GET", `/api/transmittals/${t.id}`)); } catch (e) { toast.error((e as Error).message); } }}>View file</Button>
               {t.status === "drafted" && <Button size="sm" onClick={async () => { try { await stepUp(() => api("POST", `/api/transmittals/${t.id}/approve`, {})); toast.success("Upload approved and released"); reload(); } catch (e) { toast.error((e as Error).message); } }}>Approve and release</Button>}

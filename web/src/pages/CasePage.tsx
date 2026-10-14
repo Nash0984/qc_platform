@@ -16,7 +16,7 @@
 import { TextField, AreaField, Form, useCheck } from "@/components/app/form";
 import { useEffect, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { S, api, has, money, fmtD, marks } from "@/lib/api";
+import { S, api, has, money, fmtD, fmtM, marks } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Banner, Chip, DueChip, ErrorBox, Loading, Panel, PageHead } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -126,7 +126,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       <Button variant="link" className="mb-2 h-auto p-0" onClick={() => go("/cases")}>Back to all cases</Button>
       <PageHead
         title={s.head}
-        sub={<><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {s.sampleMonth}</>}
+        sub={<><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {fmtM(s.sampleMonth)}</>}
         actions={<><DueChip due={s.due} stage={s.stage} /><Chip tone="info">Due {fmtD(s.due)} ({S.ref.dispositionDays}-day limit)</Chip></>}
       />
       <p className="mb-1 text-sm md:hidden">Step {s.stage + 1} of {stages.length}: <b>{stages[s.stage]}</b></p>

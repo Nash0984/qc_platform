@@ -62,7 +62,7 @@ function ErrorTypes({ q }: { q: string }) {
     <>
       <Banner tone="warn">{data.notice}</Banner>
       <div className="mt-4 space-y-3">{data.reviewers.map((r: any) => (
-        <Panel key={r.reviewerId} title={r.name} hint={`${r.reviews} review(s) submitted in the period`}>
+        <Panel key={r.reviewerId} title={r.name} hint={`${r.reviews} ${r.reviews === 1 ? "review" : "reviews"} submitted in the period`}>
           {!Object.keys(r.byElement).length ? <Empty>No errors found in these reviews.</Empty> : (
             <Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead className="text-right">Findings</TableHead><TableHead className="text-right">Dollars</TableHead></TableRow></TableHeader>
               <TableBody>{Object.entries<any>(r.byElement).map(([k, v]) => <TableRow key={k}><TableCell>{k}</TableCell><TableCell className="text-right">{v.n}</TableCell><TableCell className="text-right">${(v.dollars / 100).toFixed(0)}</TableCell></TableRow>)}</TableBody></Table>)}

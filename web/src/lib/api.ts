@@ -47,6 +47,8 @@ export const hasAny = (...p: string[]) => p.some(has);
 /** Money is whole cents everywhere in the API. This is where it becomes dollars for display. */
 export const money = (cents: number) => (cents < 0 ? "-" : "") + "$" + Math.round(Math.abs(cents || 0) / 100).toLocaleString("en-US");
 export const fmtD = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+/** "2026-05" becomes "May 2026". */
+export const fmtM = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? new Date(m + "-01T00:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) : m);
 export const daysLeft = (iso: string) => Math.round((+new Date(iso + "T00:00:00Z") - +new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z")) / 864e5);
 
 /** Days-left window that counts as "due soon" across dashboards. */
