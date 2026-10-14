@@ -20,6 +20,11 @@ import { loadDataKey } from '../../src/auth/crypto.js';
 import type { Inputs } from '../../src/domain/calc.js';
 
 export const DEMO_PASSWORD = 'Demo-Passphrase-2026!';
+/** Eligibility-system staff. Their roles come from the eligibility system's own sign-in and cannot be granted by hand, so the seed creates them the way that sign-in does (`viaIdp`), with a staff id and a manager id. */
+export const DEMO_IEE_STAFF = [
+  { email: 'ieesupervisor@demo.example', name: 'Grace Lindqvist', role: 'iee_supervisor', staffRef: 'DEMO-S1', managerRef: undefined as string | undefined },
+  { email: 'ieeworker@demo.example', name: 'Victor Almeida', role: 'iee_worker', staffRef: 'DEMO-W1', managerRef: 'DEMO-S1' },
+];
 export const DEMO_USERS = [
   { email: 'supervisor@demo.example', name: 'Dana Whitfield', roles: ['qc_supervisor'], office: 'State QC Unit' },
   { email: 'reviewer1@demo.example', name: 'Rosa Alvarez', roles: ['qc_reviewer'], office: 'Riverside County' },
@@ -31,6 +36,7 @@ export const DEMO_USERS = [
   { email: 'admin@demo.example', name: 'Sam Okafor', roles: ['system_admin'], office: 'IT' },
   { email: 'securitymgr@demo.example', name: 'Dana Whitfield', roles: ['security_manager'], office: 'Security' },
   { email: 'auditor@demo.example', name: 'Ines Duarte', roles: ['security_auditor'], office: 'Security' },
+  { email: 'trainer@demo.example', name: 'Noor Haddad', roles: ['trainer'], office: 'State QC Unit' },
 ];
 
 function rng(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -58,6 +64,10 @@ export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc
   const ids: Record<string, string> = {};
   for (const u of DEMO_USERS) ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: u.roles, office: u.office,
     supervisorId: u.roles.includes('qc_reviewer') ? ids['supervisor@demo.example'] : undefined }); // DEMO_USERS lists the supervisor before the reviewers
+  for (const u of DEMO_IEE_STAFF) {
+    ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: [u.role], staffRef: u.staffRef, viaIdp: true });
+    if (u.managerRef) await db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [ids[u.email], u.managerRef]);
+  }
   const adapterId = await auth.createUser({ email: 'ies-extract@demo.example', name: 'IES extract adapter', roles: ['service_adapter'], kind: 'service' });
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];
@@ -82,6 +92,6 @@ if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
   const auth = new AuthService(db, cfg, audit, loadDataKey());
   const svc = new CaseService(db, cfg, audit, await QcRules.fromDb(db, cfg.brand.stateCode));
   const r = await seedDemo(db, cfg, auth, svc);
-  console.log(`Seeded ${DEMO_USERS.length} users and ${r.caseIds.length} synthetic cases into ${dir}. Demo password for every demo user: ${DEMO_PASSWORD}`);
+  console.log(`Seeded ${DEMO_USERS.length + DEMO_IEE_STAFF.length} users and ${r.caseIds.length} synthetic cases into ${dir}. Demo password for every demo user: ${DEMO_PASSWORD}`);
   await db.close();
 }
