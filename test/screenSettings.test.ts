@@ -16,6 +16,7 @@ import { apiEnv } from './support.js';
 import { ScreenService } from '../src/domain/screenService.js';
 import { ScreenSettingsService } from '../src/domain/screenSettings.js';
 import type { Principal } from '../src/policy/permissions.js';
+import { insertEvidence } from './screenEvidenceFixture.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const FILE10 = 'blended_delivery_Delaware_2022_2024_budget10.csv';
@@ -35,11 +36,13 @@ async function world() {
   const t = (await e.db.query<any>('SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1')).rows[0];
   for (let i = 0; i < 6; i++) await e.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
     [randomUUID(), t.tenant_id, `ST-${i}`, `ST${1000 + i}`, 'Active', MONTH, t.office, t.reviewer_id, t.due_date, t.data]);
+  const evidence = (listFile = FILE, roles: 'core' | 'core,buffer' = 'core', o = {}) => insertEvidence(e.db, tenant, listFile, roles, admin.id, o);
   const activate = async (enabled: boolean, listFile = FILE, roles = 'core') => {
-    const { id } = await settings.propose(admin, { enabled, listFile, roles, reason: 'Turn the screen on for the pilot' });
+    const evidenceId = enabled ? await evidence(listFile, roles as 'core' | 'core,buffer') : undefined;
+    const { id } = await settings.propose(admin, { enabled, listFile, roles, reason: 'Turn the screen on for the pilot', evidenceId });
     return settings.decide(director, id, { approve: true, note: 'Approved for the pilot' });
   };
-  return { e, tenant, admin, director, director2, settings, svc, activate, mk };
+  return { e, tenant, admin, director, director2, settings, svc, activate, mk, evidence };
 }
 
 test('with nothing approved the screen is off, and neither a person nor the job can run it', async () => {
@@ -50,8 +53,8 @@ test('with nothing approved the screen is off, and neither a person nor the job 
 });
 
 test('the administrator proposes, a different director approves with a reason, the change is versioned, and the run records the version', async () => {
-  const { e, svc, settings, admin, director, director2 } = await world();
-  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot' });
+  const { e, svc, settings, admin, director, director2, evidence } = await world();
+  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: await evidence() });
   assert.equal(await settings.current(), null, 'a proposal changes nothing');
   await assert.rejects(() => settings.decide(admin, id, { approve: true, note: 'Approving my own proposal' }), (x: any) => x.status === 403, 'not the administrator');
   await assert.rejects(() => settings.decide(director, id, { approve: true, note: 'short' }), status(400));
@@ -77,8 +80,8 @@ test('a second change supersedes the first; turning the screen off stops runs; t
 });
 
 test('a proposal is refused if the list is not a delivered list, the roles are odd, or the reason is thin; and only the administrator may propose', async () => {
-  const { settings, admin, director, svc } = await world();
-  const ok = { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot' };
+  const { settings, admin, director, svc, evidence } = await world();
+  const ok = { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: await evidence() };
   await assert.rejects(() => settings.propose(admin, { ...ok, listFile: 'nope_budget05.csv' }), status(400));
   await assert.rejects(() => settings.propose(admin, { ...ok, listFile: '../MANIFEST.json' }), status(400));
   await assert.rejects(() => settings.propose(admin, { ...ok, listFile: 'x/../budget05.csv' }), status(400));
@@ -90,8 +93,8 @@ test('a proposal is refused if the list is not a delivered list, the roles are o
 });
 
 test('approval needs a director who is human, at AAL2, with a fresh second factor; a rejection is kept and changes nothing', async () => {
-  const { e, settings, admin, director } = await world();
-  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, reason: 'Turn the screen on for the pilot' });
+  const { e, settings, admin, director, evidence } = await world();
+  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, reason: 'Turn the screen on for the pilot', evidenceId: await evidence() });
   await assert.rejects(() => settings.decide({ ...director, aal: 1 }, id, { approve: true, note: 'Approved for the pilot' }), status(403));
   await assert.rejects(() => settings.decide({ ...director, mfaAt: new Date(Date.now() - 3_600_000) }, id, { approve: true, note: 'Approved for the pilot' }), status(401));
   await assert.rejects(() => settings.decide({ ...director, roles: ['qc_supervisor'] }, id, { approve: true, note: 'Approved for the pilot' }), status(403));
@@ -102,9 +105,9 @@ test('approval needs a director who is human, at AAL2, with a fresh second facto
 });
 
 test('a change proposed against old settings is refused when the settings have moved; only the proposer may withdraw', async () => {
-  const { settings, activate, admin, director, mk } = await world();
-  const a = await settings.propose(admin, { enabled: true, listFile: FILE, reason: 'Turn the screen on for the pilot' });
-  const b = await settings.propose(admin, { enabled: true, listFile: FILE10, reason: 'Use the larger budget instead' });
+  const { settings, activate, admin, director, mk, evidence } = await world();
+  const a = await settings.propose(admin, { enabled: true, listFile: FILE, reason: 'Turn the screen on for the pilot', evidenceId: await evidence() });
+  const b = await settings.propose(admin, { enabled: true, listFile: FILE10, reason: 'Use the larger budget instead', evidenceId: await evidence(FILE10) });
   await settings.decide(director, a.id, { approve: true, note: 'Approved for the pilot' });
   await assert.rejects(() => settings.decide(director, b.id, { approve: true, note: 'Approved for the pilot' }), (x: any) => x.code === 'stale');
   const other = await mk('adm-2', 'system_admin');

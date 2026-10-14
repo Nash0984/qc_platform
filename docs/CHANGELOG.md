@@ -1,3 +1,10 @@
+## 2026-10-14 risk screen slices 6 and 7: back-test, fairness, promotion gates wired into settings (HG-10)
+- screenBacktest.ts and screenFairness.ts (pure): Wilson intervals, lift and its lower bound, dollar recall, latest-year hold-out, two-list comparison; group fairness with minimum group size 30, Bonferroni-corrected two-proportion tests and an insufficient_data state; seven promotion gates (sample, accuracy, availability, hold-out, fairness, health, separation).
+- Migration 037 adds screen_evidence (append-only: counts, rates, group names, a digest of the labelled file, the policy used; never a case key) and screen_settings.evidence_id (fixed once proposed).
+- Turning the screen on now needs evidence that passes every gate, checked at proposal and again at approval with the approver in place. The approver must differ from the proposer (existing rule) and from whoever prepared the evidence. Replacing a live list also needs a health record from labelled production results. Evidence older than 180 days, or for another list or roles, is refused. Turning the screen off needs none.
+- The policy minimum flagged sample (253) is computed from a stated basis: detect precision 1.5 times a 10 percent error rate, 5 percent one-sided, 80 percent power. Health figures are supplied by the caller for now; nothing yet computes them from production results.
+- Labels must come from random-sample cases (caller attests). Check unc_rawben_rel_max for ineligible households before the first real back-test.
+
 ## 2026-10-14 risk screen: docs corrected, Georgetown file retired
 - ARCHITECTURE.md, NORTH_STAR_TECHNICAL.md, COMPETITOR_PARITY.md and test/README.rule-engine.md no longer say the risk screen is Built. They now say slices 1 to 5 exist as services only (no routes or screens), untrained and not back-tested; slices 6 to 9 are not built. The README lists the screen tests instead of the deleted test/risk.test.ts.
 - config/screening/georgetown-trees.json and tools/trees (the scripts that built it) are removed; the hand-transcribed trees had errors and no licence text. The Giannella snap_qc v2.7.0 lists replace them. Both stay in git history.
