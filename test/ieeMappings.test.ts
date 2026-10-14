@@ -109,3 +109,9 @@ test('mapping rows are append-only and a test-only mapping cannot be proposed in
   await assert.rejects(prod.propose(admin, { stateCode: 'COMPOSITE', mapping: base, reason: 'Test mapping in production' }), /test-only/);
   void reg;
 });
+
+test('a mapping whose money column does not declare dollars or cents is refused', async () => {
+  const m = JSON.parse(JSON.stringify(mappingSchema.parse(JSON.parse(readFileSync('config/iee/composite-test.json', 'utf8')))));
+  const k = Object.keys(m.case).find((x) => m.case[x].as === 'cents')!; delete m.case[k].unit;
+  assert.equal(mappingSchema.safeParse(m).success, false);
+});
