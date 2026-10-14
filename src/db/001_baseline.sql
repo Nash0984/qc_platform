@@ -539,7 +539,9 @@ CREATE TABLE IF NOT EXISTS letter_templates (
   language text NOT NULL,
   version integer NOT NULL,
   title text NOT NULL,
+  summary text NOT NULL DEFAULT '',
   body text NOT NULL,
+  reading_grade numeric,
   status text NOT NULL CHECK (status IN ('draft','approved','retired')) DEFAULT 'draft',
   authored_by text NOT NULL,
   approved_by text,
@@ -550,13 +552,34 @@ CREATE TABLE IF NOT EXISTS letter_templates (
 -- Once approved, wording can never change: a new version is the only way to edit.
 CREATE OR REPLACE FUNCTION letter_template_frozen() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF OLD.status <> 'draft' AND (NEW.body IS DISTINCT FROM OLD.body OR NEW.title IS DISTINCT FROM OLD.title OR NEW.version IS DISTINCT FROM OLD.version) THEN
+  IF OLD.status <> 'draft' AND (NEW.body IS DISTINCT FROM OLD.body OR NEW.summary IS DISTINCT FROM OLD.summary OR NEW.title IS DISTINCT FROM OLD.title OR NEW.version IS DISTINCT FROM OLD.version) THEN
     RAISE EXCEPTION 'an approved template cannot be edited; create a new version';
   END IF;
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS letter_template_frozen_trg ON letter_templates;
 CREATE TRIGGER letter_template_frozen_trg BEFORE UPDATE ON letter_templates FOR EACH ROW EXECUTE FUNCTION letter_template_frozen();
+
+-- The State's languages for letters, each with the language-assistance tagline and fair hearing text the State supplies. Nothing is shipped: required wording comes from the State's approved notices.
+CREATE TABLE IF NOT EXISTS letter_languages (
+  tenant_id text NOT NULL,
+  language text NOT NULL,
+  label text NOT NULL,
+  tagline text NOT NULL DEFAULT '',
+  fair_hearing text NOT NULL DEFAULT '',
+  source_note text,
+  enabled boolean NOT NULL DEFAULT true,
+  updated_by text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, language)
+);
+-- One row per State: the reading grade letters should not go above. A letter above it is flagged, not blocked.
+CREATE TABLE IF NOT EXISTS letter_settings (
+  tenant_id text PRIMARY KEY,
+  max_grade integer NOT NULL DEFAULT 8 CHECK (max_grade BETWEEN 3 AND 16),
+  updated_by text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS letter_batches (
   id uuid PRIMARY KEY,

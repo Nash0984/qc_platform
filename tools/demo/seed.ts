@@ -68,6 +68,8 @@ export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc
     ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: [u.role], staffRef: u.staffRef, viaIdp: true });
     if (u.managerRef) await db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [ids[u.email], u.managerRef]);
   }
+  // Letter languages: English and Spanish are named, and their legal wording is left blank for the State to enter.
+  for (const [code, label] of [['en', 'English'], ['es', 'Spanish']]) await db.query('INSERT INTO letter_languages (tenant_id,language,label) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cfg.tenantId, code, label]);
   const adapterId = await auth.createUser({ email: 'ies-extract@demo.example', name: 'IES extract adapter', roles: ['service_adapter'], kind: 'service' });
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];

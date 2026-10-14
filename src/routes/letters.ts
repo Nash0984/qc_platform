@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for letter templates (draft, edit, approve), merged letters for a case, letter batches and files, and returned mail.
+ * @file HTTP routes for letter templates (draft, edit, approve), letter languages with State-entered legal text and the reading-grade limit, merged letters for a case, letter batches and files, and returned mail.
  * @module routes/letters
- * @see DE-4.1 to DE-4.6 (docs/TEST_MAP.md)
+ * @see DE-4.1 to DE-4.6 (docs/TEST_MAP.md), X-11.1, X-13.1, X-13.2
  * @remarks
  * Data handled: Letters are merged with case contact details inside `LetterService`; this file only passes ids, kinds and dates, and does no sealing or redaction.
  * Access: enforced in `LetterService` (letter:edit, letter:approve, letter:send), not here.
@@ -23,6 +23,10 @@ export function registerLetterRoutes(app: FastifyInstance, d: { svc: LetterServi
   app.post('/api/letter-templates', async (req) => d.svc.createTemplate(await d.principalOf(req), req.body));
   app.put('/api/letter-templates/:id', async (req) => { await d.svc.editDraft(await d.principalOf(req), id(req), req.body); return { ok: true }; });
   app.post('/api/letter-templates/:id/approve', async (req) => { await d.svc.approveTemplate(await d.principalOf(req), id(req)); return { ok: true }; });
+  app.get('/api/letter-languages', async (req) => d.svc.listLanguages(await d.principalOf(req)));
+  app.get('/api/letter-languages/library', async () => d.svc.languageLibrary());
+  app.put('/api/letter-languages/:id', async (req) => { await d.svc.setLanguage(await d.principalOf(req), id(req), req.body); return { ok: true }; });
+  app.put('/api/letter-settings', async (req) => { await d.svc.setMaxGrade(await d.principalOf(req), (req.body as { maxGrade?: unknown }).maxGrade); return { ok: true }; });
   app.post('/api/letters/preview', async (req) => {
     const b = z.object({ caseId: z.string(), kind: z.enum(KINDS), language: z.string().max(10).optional(), sentOn: z.string().optional() }).parse(req.body);
     return d.svc.preview(await d.principalOf(req), b.caseId, b.kind, b.language, b.sentOn);
