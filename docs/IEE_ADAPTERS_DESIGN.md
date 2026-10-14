@@ -145,7 +145,7 @@ One resolver, modelled on the Replit `terminologyAuthority` pattern: `resolve(st
 
 ## Extract store and reproducibility (X-4.2)
 
-Append-only tables (migration 033): `iee_sources` (State, connector id and version, mapping id and version), `iee_extracts` (extract id, source, received time, file digest, size, row counts: read, accepted, rejected, dropped-by-policy; status; load duration), `iee_rows_raw` (allowed fields only, per row digest; **never** the disallowed fields), `iee_rejects` (extract, row number, field, reason code, message), `iee_cases` (canonical case, mapping version, extract id, effective period; a new row per reload, never an update). A case view can show "this is the extract and mapping this came from" and re-render the same canonical case from the stored allowed-field copy. A reload with the same file digest is idempotent. A reload with a different digest creates a new extract; earlier ones stay.
+Append-only tables (in the baseline schema): `iee_sources` (State, connector id and version, mapping id and version), `iee_extracts` (extract id, source, received time, file digest, size, row counts: read, accepted, rejected, dropped-by-policy; status; load duration), `iee_rows_raw` (allowed fields only, per row digest; **never** the disallowed fields), `iee_rejects` (extract, row number, field, reason code, message), `iee_cases` (canonical case, mapping version, extract id, effective period; a new row per reload, never an update). A case view can show "this is the extract and mapping this came from" and re-render the same canonical case from the stored allowed-field copy. A reload with the same file digest is idempotent. A reload with a different digest creates a new extract; earlier ones stay.
 
 Retention: the raw copy follows the State's retention rule from governed configuration (no hard-coded 90 days; the Replit 90-day default is not a source). Deletion is a governed, audited job, not a delete route.
 
@@ -241,14 +241,14 @@ Disposition for every idea read in the Replit/JAWN files. **Build** = in this in
 
 ## Build status (2026-10-13)
 
-Built and tested: items 1 to 3 below, the extract store (migration 033), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set, routes and screens.
+Built and tested: items 1 to 3 below, the extract store (in the baseline schema), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set, routes and screens.
 
 ## Build order (this increment)
 
 1. `docs/IEE_ADAPTERS_DESIGN.md` (this file). *Task 201.*
 2. `src/iee/canonical.ts` (zod, versioned, integer cents, provenance map) and `src/iee/toEngine.ts`, with tests: canonical case to `Inputs`, `EligibilityBlock` and `CertFacts`; unavailable propagation; recompute independent of the agency figure. *Task 202.*
 3. `src/iee/mapping.ts`, `src/iee/readers.ts` (delimited, fixed-width, JSON lines), `src/iee/rejects.ts`, extract digest, policy field exclusion, with tests. *Task 203.*
-4. `src/iee/parameters.ts` (resolver and scope registry) and migration 033 (extract store, append-only). *Task 203 continued.*
+4. `src/iee/parameters.ts` (resolver and scope registry) and the baseline schema (extract store, append-only). *Task 203 continued.*
 5. Composite example IEE config, fixtures, deterministic generator under `test/` and `tools/`; conformance suite with failure injection. *Task 204.*
 6. Verify (tsc, fast suite, headers), update `SECOND_LOOK_DESIGN.md`, `CHANGELOG.md`, `TEST_MAP.md`; extend the sampling firewall scan; commit. *Task 205.*
 

@@ -4,7 +4,7 @@
 /**
  * @file Records each loaded extract (file digests, mapping version, canonical cases, rejects by reason) in append-only tables, recognises a repeat load of the same bytes, refuses test-only mappings in production, and audits every load and refusal.
  * @module iee/extractStore
- * @see docs/IEE_ADAPTERS_DESIGN.md; migration 033
+ * @see docs/IEE_ADAPTERS_DESIGN.md; src/db/001_baseline.sql
  * @remarks
  * Data handled: Canonical case facts keyed by a keyed digest of the case number; no names, case numbers, addresses, dates of birth or identifiers; rejects hold reasons only.
  * Access: iee:load to record an extract (qc_director), iee:read to list or read one; a service account cannot do either, and every refusal is audited.
