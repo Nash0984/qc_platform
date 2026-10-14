@@ -1,6 +1,6 @@
 ## 2026-10-14 IEE recompute of every loaded case
 - New append-only tables (migration 035) and `IeeRecompute`: each run recomputes every case in an extract with the platform's engine and the State's own rules, compares with the agency's allotment (match, variance, unavailable or error), can be resumed, and a rerun adds a new run. iee:load runs it, iee:read reads it. Routes: POST /api/iee/extracts/:id/recompute, POST /api/iee/runs/:id/resume, GET /api/iee/extracts/:id/runs, GET /api/iee/runs/:id/results.
-- Screen for starting a run and reading results is not built yet.
+- Eligibility system page: "Recompute every case" with a required State and sample month (no default: 7 CFR 275.12(a) puts the review date inside the sample month, and the month sets the tables and allowances), run history with match, variance, unavailable and error counts, and the cases that need a look. Checked at 375, 768, 900 and 1280.
 
 ## 2026-10-14 eligibility-system routes and screen
 - IEE: routes under /api/iee (mappings in force, propose, approve/reject with QC-director step-up, withdraw; load extract; list extracts and rejects), a loader that reads both files under the State's approved mapping and loads nothing if either is damaged, and the Eligibility system page (Administration for propose, QC director for approve and load). Screens checked at 375, 768, 900 and 1280.

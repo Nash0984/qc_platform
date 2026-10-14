@@ -7,7 +7,7 @@
  * @see docs/IEE_ADAPTERS_DESIGN.md; gate HG-11
  * @remarks
  * Data handled: Layout descriptions, reasons, user ids, extract counts and reject reasons. An uploaded extract is sent to the server and only canonical facts keyed by a keyed digest are kept; the page never shows case numbers or names.
- * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the State QC director with step-up; loading an extract needs iee:load. The server checks the same permissions.
+ * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the State QC director with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
  */
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,6 +20,9 @@ import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/compo
 type Change = { id: string; stateCode: string; version: number | null; status: string; reason: string; proposedBy: string; proposedAt: string; decidedAt: string | null; decisionNote: string | null; testOnly: boolean };
 type Extract = { id: string; sourceLabel: string; mappingId: string; mappingVersion: number; nCases: number; nRejects: number; loadedAt: string };
 type View = { changes: Change[]; active: Record<string, { version: number; mappingId: string; mappingVersion: number } | null>; extracts: Extract[] };
+type Run = { id: string; sampleMonth: string; stateCode: string; nCases: number; done: number; complete: boolean; runAt: string; counts: Record<string, number> };
+type Result = { caseKey: string; status: string; recomputedCents: number | null; agencyCents: number | null; differenceCents: number | null; detail: string | null };
+const usd = (c: number | null) => (c === null ? "none" : `$${(c / 100).toFixed(2)}`);
 type Reject = { source: string; line: number | null; reason: string };
 
 const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = { proposed: "warn", active: "ok", rejected: "bad", withdrawn: "neutral", superseded: "neutral" };
@@ -37,6 +40,16 @@ export default function EligibilitySystem() {
   const { data, error, loading, reload } = useApi<View>("/api/iee");
   const stepUp = useStepUp();
   const [state, setState] = useState(""); const [layout, setLayout] = useState(""); const [reason, setReason] = useState("");
+  const [rc, setRc] = useState<{ id: string; state: string; month: string } | null>(null);
+  const [runs, setRuns] = useState<Record<string, Run[]>>({}); const [results, setResults] = useState<{ id: string; rows: Result[] } | null>(null);
+  const [busy, setBusy] = useState(false); const [tried, setTried] = useState(false);
+  const loadRuns = async (id: string) => { try { const r = await api<Run[]>("GET", `/api/iee/extracts/${id}/runs`); setRuns((o) => ({ ...o, [id]: r })); } catch (e) { err(e); } };
+  const showResults = async (id: string) => { try { setResults({ id, rows: await api<Result[]>("GET", `/api/iee/runs/${id}/results`) }); } catch (e) { err(e); } };
+  const monthErr = rc && tried && !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month) ? "Choose the sample month" : undefined;
+  const runRecompute = async () => {
+    setTried(true); if (!rc || !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month) || !rc.state) return; setBusy(true);
+    try { await stepUp(() => api("POST", `/api/iee/extracts/${rc.id}/recompute`, { stateCode: rc.state, sampleMonth: rc.month })); toast.success("Recompute finished"); await loadRuns(rc.id); setRc(null); } catch (e) { err(e); } finally { setBusy(false); }
+  };
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [ls, setLs] = useState(""); const [label, setLabel] = useState(""); const [cases, setCases] = useState<File | null>(null); const [members, setMembers] = useState<File | null>(null);
   const [rejects, setRejects] = useState<{ id: string; rows: Reject[] } | null>(null);
@@ -121,6 +134,19 @@ export default function EligibilitySystem() {
               <div className="flex flex-wrap items-center gap-2"><b className="break-words">{x.sourceLabel}</b><Chip tone={x.nRejects ? "warn" : "ok"}>{x.nCases} cases{x.nRejects ? `, ${x.nRejects} rejected` : ""}</Chip></div>
               <div className="text-xs text-muted-foreground">Loaded {fmtD(x.loadedAt)} · mapping {x.mappingId}, layout version {x.mappingVersion}</div>
               {x.nRejects > 0 && <div className="mt-2"><Button size="sm" variant="outline" onClick={() => showRejects(x.id)}>Why were rows rejected?</Button></div>}
+              {has("iee:load") && <div className="mt-2"><Button size="sm" variant="outline" onClick={() => { setTried(false); setRc({ id: x.id, state: "", month: "" }); loadRuns(x.id); }}>Recompute every case</Button></div>}
+              {rc?.id === x.id && (
+                <Form onSubmit={runRecompute} className="mt-3 max-w-md">
+                  <PickField id={`rc-state-${x.id}`} label="State" hint="The State whose rules apply." value={rc.state} error={tried && !rc.state ? "Choose a State" : undefined} onChange={(v) => setRc({ ...rc, state: v })} options={Object.keys(data.active).sort().map((k) => ({ value: k, label: k }))} />
+                  <TextField id={`rc-month-${x.id}`} label="Sample month" hint="The review date falls in this month (7 CFR 275.12(a)); it sets the benefit tables and allowances used." type="month" value={rc.month} onChange={(e) => setRc({ ...rc, month: e.target.value })} error={monthErr} />
+                  <Actions><Button type="submit" disabled={busy}>{busy ? "Recomputing" : "Run recompute"}</Button><Button type="button" variant="outline" onClick={() => setRc(null)}>Cancel</Button></Actions>
+                </Form>)}
+              {(runs[x.id] ?? []).length > 0 && <ul className="mt-3 space-y-2 text-xs">{runs[x.id].map((r) => (
+                <li key={r.id} className="border-t pt-2"><b>{r.stateCode} · {r.sampleMonth}</b> · run {fmtD(r.runAt)} · {r.done} of {r.nCases} cases{r.complete ? "" : " (not finished)"}
+                  <div className="mt-1 flex flex-wrap gap-2">{(["match", "variance", "unavailable", "error"] as const).map((k) => <Chip key={k} tone={k === "match" ? "ok" : k === "variance" ? "warn" : k === "error" ? "bad" : "neutral"}>{r.counts[k] ?? 0} {k}</Chip>)}</div>
+                  <div className="mt-1"><Button size="sm" variant="outline" onClick={() => showResults(r.id)}>Show cases that need a look</Button></div>
+                  {results?.id === r.id && (results.rows.length ? <ul className="mt-2 list-disc pl-5">{results.rows.map((z) => <li key={z.caseKey} className="break-words">{z.status}: {z.status === "variance" ? `recomputed ${usd(z.recomputedCents)}, agency ${usd(z.agencyCents)}` : (z.detail ?? "").replace(/_/g, " ")}</li>)}</ul> : <p className="mt-2">Every case matched the agency's figure.</p>)}
+                </li>))}</ul>}
               {rejects?.id === x.id && <ul className="mt-2 list-disc pl-5 text-xs">{rejects.rows.map((r, i) => <li key={i}>{r.source}{r.line != null ? `, line ${r.line}` : ""}: {r.reason.replace(/_/g, " ")}</li>)}</ul>}
             </li>))}</ul>)}
       </Panel>}
