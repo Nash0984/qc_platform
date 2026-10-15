@@ -52,6 +52,9 @@ export const DEMO_USERS = [
   { email: 'securitymgr@demo.example', name: 'Dana Whitfield', roles: ['security_manager'], office: 'Security' },
   { email: 'auditor@demo.example', name: 'Ines Duarte', roles: ['security_auditor'], office: 'Security' },
   { email: 'trainer@demo.example', name: 'Noor Haddad', roles: ['trainer'], office: 'State QC Unit' },
+  { email: 'callcenter@demo.example', name: 'Elena Cruz', roles: ['call_center_staff'], office: 'Riverside County' },
+  { email: 'qacontractor@demo.example', name: 'Owen Patel', roles: ['qa_contractor'], office: 'QA Contractor' },
+  { email: 'qavendor@demo.example', name: 'Mei Tanaka', roles: ['qa_vendor'], office: 'QA Vendor' },
 ];
 
 function rng(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
