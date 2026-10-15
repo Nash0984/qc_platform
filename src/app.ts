@@ -47,6 +47,7 @@ import { SampleService } from "./domain/sampleService.js";
 import { OfficialRates } from "./domain/officialRates.js";
 import { PolicyDocumentService } from "./domain/policyDocuments.js";
 import { ModelSourceService } from "./domain/modelSources.js";
+import { DataDictionaryService } from "./domain/dataDictionary.js";
 import { NotificationService } from "./domain/notify/service.js";
 import { AlertService } from "./domain/alerts.js";
 import { ModelMonitoringService } from "./domain/modelMonitoring.js";
@@ -82,6 +83,7 @@ import { registerRuleRoutes } from "./routes/rules.js";
 import { registerRuleChangeRoutes } from "./routes/ruleChanges.js";
 import { registerPolicyDocumentRoutes } from "./routes/policyDocuments.js";
 import { registerModelSourceRoutes } from "./routes/modelSources.js";
+import { registerDataDictionaryRoutes } from "./routes/dataDictionary.js";
 import { registerPolicyChatRoutes } from "./routes/policyChat.js";
 import { registerDocumentRoutes } from "./routes/documents.js";
 import { DocumentScreeningService } from "./domain/documents/screening.js";
@@ -218,6 +220,8 @@ export async function buildApp(d: Deps): Promise<{
     svc: new PolicyDocumentService(d.db, d.cfg, audit, alertSvc),
     principalOf,
   });
+  const dictSvc = new DataDictionaryService(d.db, d.cfg, audit);
+  registerDataDictionaryRoutes(app, { svc: dictSvc, principalOf });
   registerModelSourceRoutes(app, { svc: new ModelSourceService(d.db, d.cfg, audit), principalOf });
   registerNotificationRoutes(app, { svc: notifySvc, principalOf });
   registerAlertRoutes(app, { svc: alertSvc, principalOf });
@@ -328,7 +332,7 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerSampleRoutes(app, {
-    svc: new SampleService(d.db, d.cfg, audit, svc, qc, new OfficialRates()),
+    svc: new SampleService(d.db, d.cfg, audit, svc, qc, new OfficialRates(), dictSvc),
     principalOf,
   });
   registerIdentityRoutes(app, {
