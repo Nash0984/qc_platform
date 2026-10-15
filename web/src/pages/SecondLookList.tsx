@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Second-look list (called the second-look list in code and design docs): the monthly work list of cases to look at again (decide each one), the run report, and the governed settings with the back-test and fairness evidence a rule list needs before it can be turned on.
+ * @file Extra check list (called the second-look list in code and early design docs): the monthly work list of cases to look at again (decide each one), the run report, and the governed settings with the back-test and fairness evidence a rule list needs before it can be turned on.
  * @module pages/SecondLookList
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8); HG-10
  * @remarks
@@ -15,7 +15,7 @@ import { ApiError, api, has, fmtD, S } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
+import { Actions, AreaField, CheckRow, FileField, Form, PickField, TextField, useCheck } from "@/components/app/form";
 import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel, Stat } from "@/components/app/bits";
 
 type Interval = { estimate: number | null; low: number | null; high: number | null; n: number };
@@ -156,7 +156,7 @@ function SettingsTab() {
   const [listFile, setListFile] = useState(""); const [roles, setRoles] = useState("core"); const [enabled, setEnabled] = useState("on"); const [evidenceId, setEvidenceId] = useState(""); const [reason, setReason] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [offReason, setOffReason] = useState("");
-  const [groupName, setGroupName] = useState("household"); const [attest, setAttest] = useState(false); const [file, setFile] = useState<File | null>(null); const [gates, setGates] = useState<Gate[] | null>(null); const [busy, setBusy] = useState(false);
+  const [groupName, setGroupName] = useState("household"); const [attest, setAttest] = useState(false); const [file, setFile] = useState<File | null>(null); const [gates, setGates] = useState<Gate[] | null>(null); const [warns, setWarns] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   const chk = useCheck([["list", !!listFile, "Choose a rule list"], ["reason", reason.trim().length >= 10, "Write at least 10 characters on why"], ["evidence", enabled === "off" || !!evidenceId, "Choose the evidence this rests on"]]);
   const mine = S.me?.user?.id as string | undefined;
   const fits = useMemo(() => (ev.data ?? []).filter((e) => e.listFile === listFile && e.roles === roles), [ev.data, listFile, roles]);
@@ -173,18 +173,18 @@ function SettingsTab() {
   const isDirector = !!(S.me?.user?.roles as string[] | undefined)?.includes("qc_director");
   const emergencyOff = async () => {
     const why = offReason.trim(); if (why.length < 10) { toast.error("Write at least 10 characters on why the list is being switched off"); return; }
-    try { await stepUp(() => api("POST", "/api/second-look/settings/emergency-off", { reason: why })); toast.success("The second-look list is off"); setOffReason(""); view.reload(); } catch (e) { err(e); }
+    try { await stepUp(() => api("POST", "/api/second-look/settings/emergency-off", { reason: why })); toast.success("The extra check list is off"); setOffReason(""); view.reload(); } catch (e) { err(e); }
   };
   const withdraw = async (c: Change) => { try { await api("POST", `/api/second-look/settings/changes/${c.id}/withdraw`); toast.success("Withdrawn"); view.reload(); } catch (e) { err(e); } };
   const upload = async () => {
     if (!file) return; setBusy(true); setGates(null);
-    try { const cases = JSON.parse(await file.text()); const r = await api<{ id: string; pass: boolean; gates: Gate[] }>("POST", "/api/second-look/evidence", { listFile, roles, cases, groupName, attestRandomSample: attest }); setGates(r.gates); toast.success(r.pass ? "Evidence prepared. It passes every check." : "Evidence prepared, but it does not pass every check."); ev.reload(); }
+    try { const cases = JSON.parse(await file.text()); const r = await api<{ id: string; pass: boolean; gates: Gate[]; warnings: string[] }>("POST", "/api/second-look/evidence", { listFile, roles, cases, groupName, attestRandomSample: attest }); setGates(r.gates); setWarns(r.warnings ?? []); toast.success(r.pass ? "Evidence prepared. It passes every check." : "Evidence prepared, but it does not pass every check."); ev.reload(); }
     catch (e) { toast.error(e instanceof SyntaxError ? "That file is not valid JSON" : (e as Error).message); } finally { setBusy(false); }
   };
 
   return (
     <>
-      <Banner tone={cur?.enabled ? "ok" : "warn"}>{cur?.enabled ? <>The second-look list is <b>on</b> (version {cur.version}) using <span className="[overflow-wrap:anywhere]">{cur.listFile}</span>.</> : <>The second-look list is <b>off</b>. {cur ? `Version ${cur.version} switched it off.` : "Nothing has been approved yet."}</>}</Banner>
+      <Banner tone={cur?.enabled ? "ok" : "warn"}>{cur?.enabled ? <>The extra check list is <b>on</b> (version {cur.version}) using <span className="[overflow-wrap:anywhere]">{cur.listFile}</span>.</> : <>The extra check list is <b>off</b>. {cur ? `Version ${cur.version} switched it off.` : "Nothing has been approved yet."}</>}</Banner>
       {cur?.enabled && isDirector && (
         <Panel title="Switch off now" hint="For a fault or a harm you cannot wait to fix. One director, a reason and a recent second sign-in step; no evidence or second approver. Turning the list back on takes the full path." className="mb-4">
           <Form onSubmit={emergencyOff}>
@@ -199,15 +199,16 @@ function SettingsTab() {
               <PickField label="Rule list" value={listFile} onChange={setListFile} options={(lists.data?.lists ?? []).map((l) => ({ value: l, label: l }))} />
               <PickField label="Rules used" value={roles} onChange={setRoles} className="max-w-sm" options={[{ value: "core", label: "Core rules" }, { value: "core,buffer", label: "Core and buffer rules" }]} />
               <TextField label="Group to compare" hint="The field in each case's groups, for example household." className="max-w-sm" value={groupName} onChange={(e) => setGroupName(e.target.value)} />
-              <TextField label="Labelled cases (JSON file)" hint="One entry per case: key, month, features, error, errorDollars and groups." type="file" accept="application/json,.json" className="max-w-md" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <label className="mb-3 flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-5" checked={attest} onChange={(e) => setAttest(e.target.checked)} /><span>Every case is from the random QC sample. None was sent for extra review because the second-look list flagged it.</span></label>
+              <FileField label="Labelled cases (JSON file)" hint="One entry per case: key, month, features, error, errorDollars and groups." accept="application/json,.json" onFile={setFile} />
+              <CheckRow label="Every case is from the random QC sample. None was sent for extra review because the extra check list flagged it." checked={attest} onChange={setAttest} />
               <Actions><Button type="submit" disabled={!listFile || !file || !attest || busy}>{busy ? "Scoring…" : "Score and keep the results"}</Button></Actions>
             </Form>
+            {warns.length > 0 && <div role="alert" className="mt-3 rounded border border-amber-600 p-3 text-sm"><b>Check before you trust these numbers</b><ul className="mt-1 list-disc pl-5">{warns.map((w) => <li key={w}>{w}</li>)}</ul></div>}
             {gates && <ul className="mt-3 space-y-1 text-sm" aria-label="Checks">{gates.map((g) => <li key={g.id}><Chip tone={g.pass ? "ok" : "bad"}>{g.pass ? "Pass" : "Fails"}</Chip> <b className="capitalize">{g.id}</b>: {g.detail}</li>)}</ul>}
           </Panel>
           <Panel title="Propose a change" hint="Nothing changes until the State QC director approves. Turning the list on needs evidence that passes every check." className="mb-4">
             <Form onSubmit={propose} check={chk}>
-              <PickField label="Second-look list" value={enabled} onChange={setEnabled} className="max-w-xs" options={[{ value: "on", label: "Turn on" }, { value: "off", label: "Turn off" }]} />
+              <PickField label="Extra check list" value={enabled} onChange={setEnabled} className="max-w-xs" options={[{ value: "on", label: "Turn on" }, { value: "off", label: "Turn off" }]} />
               <PickField id={chk.id("list")} error={chk.err("list")} label="Rule list" value={listFile} onChange={setListFile} options={(lists.data?.lists ?? []).map((l) => ({ value: l, label: l }))} />
               <PickField label="Rules used" value={roles} onChange={setRoles} className="max-w-sm" options={[{ value: "core", label: "Core rules" }, { value: "core,buffer", label: "Core and buffer rules" }]} />
               {enabled === "on" && <PickField id={chk.id("evidence")} error={chk.err("evidence")} label="Evidence" hint={listFile && !fits.length ? "None prepared for this list and these rules yet." : undefined} value={evidenceId} onChange={setEvidenceId} options={fits.map((e) => ({ value: e.id, label: `${fmtD(e.preparedAt)} · ${e.nCases} cases` }))} />}
@@ -238,12 +239,12 @@ function SettingsTab() {
   );
 }
 
-/** The second-look list (second-look list): the work list for people who look at cases, and the settings and evidence for those who govern it. */
+/** The extra check list: the work list for people who look at cases, and the settings and evidence for those who govern it. */
 export default function SecondLookList() {
   const [tab, setTab] = useState(has("second_look:work") || has("second_look:read") || has("second_look:run") ? "work" : "settings");
   return (
     <>
-      <PageHead title="Second-look list" sub="A starting list of sampled cases to look at again, and the controls and evidence behind it." />
+      <PageHead title="Extra check list" sub="A starting list of sampled cases to look at again, and the controls and evidence behind it." />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start"><TabsTrigger value="work">Work list</TabsTrigger><TabsTrigger value="settings">Settings and evidence</TabsTrigger></TabsList>
         <TabsContent value="work"><WorkTab /></TabsContent>

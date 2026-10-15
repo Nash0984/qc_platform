@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case-page panel that lists every look the second-look list took at one case: the sample month, the result, the rules that fired and the rule list used. Shown only to people who may read screen results.
+ * @file Case-page panel that lists every look the extra check list took at one case: the sample month, the result, the rules that fired and the rule list used. Shown only to people who may read screen results.
  * @module pages/SecondLookCasePanel
  * @see docs/SECOND_LOOK_DESIGN.md (blinding); HG-10
  * @remarks
@@ -22,8 +22,8 @@ export function SecondLookCasePanel({ id }: { id: string }) {
   const { data, error, loading } = useApi<Look[]>(allowed ? `/api/second-look/cases/${id}` : null, [id]);
   if (!allowed) return null;
   return (
-    <Panel title="Second-look list" hint="Why this case was or was not listed for a second look. A starting point only, not a finding. It never changes sampling or what the household receives.">
-      {loading ? <Loading /> : error ? <ErrorBox e={error} /> : !data?.length ? <Empty>The second-look list has not looked at this case.</Empty> : (
+    <Panel title="Extra check list" hint="Why this case was or was not listed for an extra check. A starting point only, not a finding. It never changes sampling or what the household receives.">
+      {loading ? <Loading /> : error ? <ErrorBox e={error} /> : !data?.length ? <Empty>The extra check list has not looked at this case.</Empty> : (
         <ul className="divide-y text-sm">{data.map((l) => {
           const r = RESULT[l.result] ?? { word: l.result, tone: "neutral" as const };
           return (

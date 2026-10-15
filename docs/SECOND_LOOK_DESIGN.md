@@ -1,6 +1,6 @@
-# Second-look list: design (DRAFT for Graham's review)
+# Extra check list: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: slices 6 (back-test), 7 (fairness and promotion gates, wired into settings approval) and 8 (routes and Second-look list page, without the case panel or assign screen) were built on 2026-10-14; slice 9 is not. Earlier: slices 1 (feature extraction), 2 (rule-list loader and case screening) 3 (prediction record, service, HG-2 suggestion) 4 (whole-file scoring, work list; service only) and 5 (governed settings; service only) are built and tested; slices 6 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the risk screen (now the second-look list) deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
+Status, 2026-10-13: slices 6 (back-test), 7 (fairness and promotion gates, wired into settings approval) and 8 (routes and Extra check list page, without the case panel or assign screen) were built on 2026-10-14; slice 9 is not. Earlier: slices 1 (feature extraction), 2 (rule-list loader and case screening) 3 (prediction record, service, HG-2 suggestion) 4 (whole-file scoring, work list; service only) and 5 (governed settings; service only) are built and tested; slices 6 to 9 are not. The first line of this file was written when nothing was built. It rebuilds the risk screen (now the extra check list) deleted in commit 803ed08 (last present at 21b4b9d). Rows in the requirements specification: X-3.1 to X-3.5, X-16.1 to X-16.10, X-10, S-15.
 
 ## What it is for
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that turning the second-look list on needs passing, stored evidence: none, failing, wrong-list, old, or self-prepared evidence is refused; turning it off needs none; the evidence table is append-only; uploaded labelled cases are checked field by field and only aggregates are stored.
+ * @file Tests that turning the extra check list on needs passing, stored evidence: none, failing, wrong-list, old, or self-prepared evidence is refused; turning it off needs none; the evidence table is append-only; uploaded labelled cases are checked field by field and only aggregates are stored.
  * @module secondLookEvidence.test
  * @see docs/SECOND_LOOK_DESIGN.md (Labels, validation and promotion); HG-10; SOD-5
  * @remarks
