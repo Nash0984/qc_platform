@@ -12,6 +12,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';
 import type { DocumentService } from '../domain/documents/service.js';
+import { DOC_TYPES } from '../domain/documents/seeds.js';
 
 const p = (req: FastifyRequest) => req.params as { id: string };
 const reason = z.object({ reason: z.string().max(300) }).strict();
@@ -20,6 +21,7 @@ const reason = z.object({ reason: z.string().max(300) }).strict();
 export function registerDocumentRoutes(app: FastifyInstance, d: { svc: DocumentService; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
   const who = d.principalOf;
   app.post('/api/cases/:id/documents', { bodyLimit: 14_000_000 }, async (req) => d.svc.upload(await who(req), p(req).id, req.body));
+  app.get('/api/document-types', async () => DOC_TYPES);
   app.get('/api/cases/:id/documents', async (req) => d.svc.list(await who(req), p(req).id));
   app.get('/api/documents/:id/content', async (req) => d.svc.download(await who(req), p(req).id, z.object({ version: z.coerce.number().int().min(1).optional() }).parse(req.query).version));
   app.get('/api/cases/:id/document-checklist', async (req) => {
