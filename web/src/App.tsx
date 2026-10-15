@@ -9,6 +9,7 @@
  * Data handled: Keeps the signed-in user's profile and permission list in memory only; nothing is written to browser storage.
  * Access: Each route is gated by has()/hasAny() permission checks (e.g. case:clear, user:admin, audit:read); a route the user may not open falls back to Home. The server enforces the same permissions.
  */
+import { flushSync } from "react-dom";
 import MyTasks from "@/pages/MyTasks";
 import QaReviews from "@/pages/QaReviews";
 import QaFollowUp from "@/pages/QaFollowUp";
@@ -99,7 +100,13 @@ export default function App() {
   }, []);
   useEffect(() => {
     boot();
-    const h = () => setRoute(hashPath());
+    const h = () => {
+      const next = hashPath();
+      const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
+      // A short cross-fade of the page body; skipped when the browser lacks it or the user asked for less motion.
+      if (!vt || matchMedia("(prefers-reduced-motion: reduce)").matches) setRoute(next);
+      else vt.call(document, () => flushSync(() => setRoute(next)));
+    };
     const out = () => setAuthed(false);
     window.addEventListener("hashchange", h);
     window.addEventListener("qc:signed-out", out);

@@ -96,6 +96,17 @@
   .mono { font-family: "Roboto Mono Web", "Bitstream Vera Sans Mono", Consolas, Courier, monospace; }
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
   :focus-visible { outline: 0.25rem solid var(--color-focus); outline-offset: 0; }
+  /* The page body takes focus after a skip link or a page change; it is not a control, so it shows no ring. */
+  #main:focus-visible { outline: none; }
+  /* Page changes cross-fade only the page body for 150 ms; the side menu stays put. */
+  nav[aria-label="Main"] { view-transition-name: side-menu; }
+  #main { view-transition-name: page; }
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(page) { animation: 150ms ease-out both vt-out; }
+  ::view-transition-new(page) { animation: 150ms ease-in both vt-in; }
+  @keyframes vt-out { to { opacity: 0; } }
+  @keyframes vt-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 }
 
 /* The toast library sets its own system font stack on its container; keep it on Public Sans. */

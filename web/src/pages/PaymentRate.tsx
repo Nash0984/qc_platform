@@ -70,6 +70,8 @@ function WhatIf({ fy }: { fy: string }) {
 }
 
 /** The weighted payment error rate beside the published State and national rates, the sample plan, and where the cost-share tier stands. */
+/** One line for a cost-share result: no rate yet, not in force, or the State's share and tier. */
+const tierText = (t: { inForce: boolean; sharePct?: number; tier?: string } | null) => (t === null ? "No rate yet, so no tier applies." : !t.inForce ? "Cost sharing is not in force this year." : `The State pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`);
 export default function PaymentRate() {
   const [fy, setFy] = useState(String(fy0()));
   const ok = /^\d{4}$/.test(fy);
@@ -87,7 +89,7 @@ export default function PaymentRate() {
         </div>
         {c.rate === null && <div className="mb-4"><Banner tone="warn">No rate is shown because at least one month with completed reviews has no universe count loaded. A rate built on a guessed denominator would look like an answer and be wrong.</Banner></div>}
         <Panel title="Cost-share tier" hint="State cost sharing of benefits under the 2025 reconciliation law (P.L. 119-21) starts with fiscal year 2028; before that the answer says so instead of naming a tier." className="mb-4">
-          {r.costShare.computed?.inForce === false ? <Chip tone="info">Not in force for fiscal year {r.fiscalYear}</Chip> : <pre className="mono text-xs">{JSON.stringify(r.costShare, null, 1)}</pre>}
+          {r.costShare.computed?.inForce === false ? <Chip tone="info">Not in force for fiscal year {r.fiscalYear}</Chip> : <dl className="grid grid-cols-[12rem_1fr] gap-y-1 text-sm"><dt className="text-muted-foreground">Your computed rate</dt><dd>{tierText(r.costShare.computed)}</dd><dt className="text-muted-foreground">Published rate</dt><dd>{tierText(r.costShare.published)}</dd></dl>}
         </Panel>
         <div className="mb-4"><Banner tone="info">Method: {r.method.replaceAll("_", " ")}. The federal re-review regression (275.23(b)(2)) needs FNA's own findings, which this platform does not hold, so this is the State's rate before that adjustment.</Banner></div>
       </>); })()}
