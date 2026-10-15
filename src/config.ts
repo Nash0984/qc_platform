@@ -68,6 +68,14 @@ export const TenantConfigSchema = z.object({
     emailSender: z.string().trim().max(200).email().optional(),
     /** The State's own legal footer text, shown on every screen in production. */
     legalFooter: z.string().trim().max(600).optional(),
+    /** Where staff get help: a phone number and an email, shown in the footer. */
+    helpPhone: z.string().trim().max(40).optional(),
+    helpEmail: z.string().trim().max(200).email().optional(),
+    /** The State's accessibility statement and privacy notice, linked from the footer. */
+    accessibilityUrl: z.string().trim().max(300).regex(/^https:\/\/[^\s@]+$/, "Use a plain https address").optional(),
+    privacyUrl: z.string().trim().max(300).regex(/^https:\/\/[^\s@]+$/, "Use a plain https address").optional(),
+    /** One line on how to get help in another language, shown in the footer. */
+    languageAccessNotice: z.string().trim().max(300).optional(),
     /** The vendor appears on screens, letters and exports only when the State keeps it: set both. */
     vendorName: z.string().trim().min(2).max(120).optional(),
     showVendor: z.boolean().optional(),
@@ -129,6 +137,8 @@ export const TenantConfigSchema = z.object({
       .enum(["assignment", "field_work", "determination", "file_assembly"])
       .optional(),
     stateHolidays: z.array(z.string()).default([]),
+    /** How many days before a case's due date screens start calling it due soon. */
+    dueSoonDays: z.number().int().min(1).max(60).default(14),
     clearance: z.object({
       enabled: z.boolean(),
       scope: z.string(),

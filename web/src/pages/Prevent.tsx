@@ -9,14 +9,14 @@
  * Access: A case read permission (case:read:assigned, case:read:unit or case:read:all).
  */
 import { useApi } from "@/lib/hooks";
-import { S, daysLeft, fmtD, isOpen, isLate, isDueSoon, DUE_SOON_DAYS, type Case } from "@/lib/api";
+import { S, daysLeft, fmtD, isOpen, isLate, isDueSoon, dueSoonDays, type Case } from "@/lib/api";
 import { PageHead, Panel, Loading, ErrorBox, Empty, Bar, Chip, CaseRow } from "@/components/app/bits";
 
 export function Timeliness({ go }: { go: (t: string) => void }) {
   const { data, error, loading } = useApi<Case[]>("/api/cases");
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const open = (data ?? []).filter(isOpen).sort((a, b) => a.due.localeCompare(b.due));
-  const b = { late: open.filter(isLate), soon: open.filter(isDueSoon), ok: open.filter((c) => daysLeft(c.due) > DUE_SOON_DAYS) };
+  const b = { late: open.filter(isLate), soon: open.filter(isDueSoon), ok: open.filter((c) => daysLeft(c.due) > dueSoonDays()) };
   const Group = ({ t, rows, tone }: { t: string; rows: Case[]; tone: "bad" | "warn" | "ok" }) => (
     <Panel title={`${t} (${rows.length})`} className="mb-4">
       {rows.length === 0 ? <Empty>No cases need attention right now.</Empty> : <ul className="divide-y">{rows.map((c) => (

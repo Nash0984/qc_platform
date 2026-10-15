@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, has, marks, DUE_SOON_DAYS } from "@/lib/api";
+import { api, has, marks, dueSoonDays } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -35,7 +35,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
   const stages = data?.stages ?? [];
   const all = data?.cases ?? [];
   const pastDue = all.filter((c) => typeof c.daysLeft === "number" && c.daysLeft < 0 && c.stage < marks().cleared).length;
-  const soon = all.filter((c) => typeof c.daysLeft === "number" && c.daysLeft >= 0 && c.daysLeft <= DUE_SOON_DAYS && c.stage < marks().cleared).length;
+  const soon = all.filter((c) => typeof c.daysLeft === "number" && c.daysLeft >= 0 && c.daysLeft <= dueSoonDays() && c.stage < marks().cleared).length;
   const shown = stages.map((name, i) => ({ name, i })).filter((s) => show === "" || show === String(s.i));
   return (
     <>
@@ -43,7 +43,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Open cases" value={all.filter((c) => c.stage < marks().cleared).length} />
         <Stat label="Past due" value={pastDue} tone={pastDue ? "bad" : "ok"} note={pastDue ? "Past the 115-day limit" : "None past the limit"} />
-        <Stat label={`Due in ${DUE_SOON_DAYS} days or less`} value={soon} tone={soon ? "warn" : "ok"} />
+        <Stat label={`Due in ${dueSoonDays()} days or less`} value={soon} tone={soon ? "warn" : "ok"} />
       </div>
       <div className="mb-4 md:hidden">
         <PickField label="Show stage" placeholder="All stages" value={show} onChange={setShow} options={stages.map((s, i) => ({ value: String(i), label: `${s} (${all.filter((c) => c.stage === i).length})` }))} />
@@ -58,13 +58,13 @@ export default function Board({ go }: { go: (to: string) => void }) {
               <ul className="grid gap-2">
                 {list.map((c) => {
                   const done = c.stage >= marks().cleared;
-                  const edge = done ? "border-l-ok" : typeof c.daysLeft !== "number" ? "border-l-primary" : c.daysLeft < 0 ? "border-l-bad" : c.daysLeft <= DUE_SOON_DAYS ? "border-l-warn" : "border-l-primary";
+                  const edge = done ? "border-l-ok" : typeof c.daysLeft !== "number" ? "border-l-primary" : c.daysLeft < 0 ? "border-l-bad" : c.daysLeft <= dueSoonDays() ? "border-l-warn" : "border-l-primary";
                   const num = c.reviewNo ?? c.caseNumber ?? c.id.slice(0, 8);
                   return (
                     <li key={c.id} className={`border-2 border-l-8 border-border bg-card p-3 ${edge}`}>
                       <a href={`#/case/${c.id}`} className="usa-link mono inline-block py-0.5 font-bold" onClick={(e) => { e.preventDefault(); go(`/case/${c.id}`); }}>{num}</a>
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {done ? <Chip tone="ok">Done</Chip> : typeof c.daysLeft === "number" && <Chip tone={c.daysLeft < 0 ? "bad" : c.daysLeft <= DUE_SOON_DAYS ? "warn" : "neutral"}>{c.daysLeft < 0 ? `${-c.daysLeft} days over` : `${c.daysLeft} days left`}</Chip>}
+                        {done ? <Chip tone="ok">Done</Chip> : typeof c.daysLeft === "number" && <Chip tone={c.daysLeft < 0 ? "bad" : c.daysLeft <= dueSoonDays() ? "warn" : "neutral"}>{c.daysLeft < 0 ? `${-c.daysLeft} days over` : `${c.daysLeft} days left`}</Chip>}
                         {typeof c.hoursInStage === "number" && <Chip>{c.hoursInStage < 1 ? "Here less than an hour" : c.hoursInStage < 48 ? `Here ${Math.round(c.hoursInStage)} hours` : `Here ${Math.round(c.hoursInStage / 24)} days`}</Chip>}
                       </div>
                       {has("case:move_stage") && <Button variant="outline" size="sm" className="mt-2" onClick={() => setMoving(c)}>Move…<span className="sr-only"> {num} to another stage</span></Button>}

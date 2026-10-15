@@ -13,7 +13,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { api, cite } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, Banner, Chip, Empty } from "@/components/app/bits";
@@ -81,7 +81,7 @@ export default function PaymentRate() {
   const plan = useApi<any>(ok ? `/api/sample/plan?fy=${fy}&caseType=Active` : null, [fy]);
   return (
     <>
-      <PageHead title="Payment error rate" sub="Each month's reviews are weighted up to that month's universe of cases (7 CFR 275.23), then compared with what FNA has published." />
+      <PageHead title="Payment error rate" sub={`Each month's reviews are weighted up to that month's universe of cases (${cite("payment_error_rate")}), then compared with what FNA has published.`} />
       <Panel className="mb-4"><TextField label="Federal fiscal year" hint="October to September" value={fy} onChange={(e) => setFy(e.target.value)} className="w-40" inputMode="numeric" /></Panel>
       {rate.loading ? <Loading /> : rate.error ? <ErrorBox e={rate.error} /> : rate.data && (() => { const r = rate.data; const c = r.computed; return (<>
         <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">

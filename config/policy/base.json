@@ -6,6 +6,7 @@
     "qc_director": "State QC Director",
     "iee_worker": "Eligibility Worker",
     "iee_supervisor": "Eligibility Supervisor",
+    "county_staff": "Local Office Lead",
     "$note": "States use different titles. Delaware RFI HSS-25-050: Program Compliance Specialist I/II. NYC HRA: QC Case Review Supervisor. Minnesota: QC Lead Worker. Retitle here without code changes."
   },
   "roleFunctions": {
@@ -107,7 +108,7 @@
     "qc_director": {
       "kind": "human",
       "casework": true,
-      "permissions": [
+      "permissions": ["help:propose", 
         "case:read:state",
         "case:read:unit",
         "analytics:read:state",
@@ -283,7 +284,7 @@
     "system_admin": {
       "kind": "human",
       "casework": false,
-      "permissions": [
+      "permissions": ["help:propose", 
         "user:admin",
         "config:read",
         "config:admin",
@@ -465,6 +466,12 @@
       "action": "iee:configure",
       "rule": "actor-is-not-proposer",
       "text": "The person who proposes an eligibility-system mapping cannot approve it"
+    },
+    {
+      "id": "SOD-7",
+      "action": "help:propose",
+      "rule": "actor-is-not-proposer",
+      "text": "The person who proposes a change to help contacts cannot approve it"
     }
   ],
   "humanGates": [
@@ -565,6 +572,15 @@
       "decides": "approve or reject a State's mapping from its eligibility-system extract to the platform's case model",
       "requiredRole": "qc_director",
       "stepUp": true,
+      "reasonRequired": true,
+      "systemMayDecide": false
+    },
+    {
+      "id": "HG-12",
+      "name": "Help contacts",
+      "decides": "approve or reject a change to the help contacts and help topics each role sees",
+      "requiredRole": "qc_director",
+      "stepUp": false,
       "reasonRequired": true,
       "systemMayDecide": false
     }

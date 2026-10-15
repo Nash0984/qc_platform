@@ -51,6 +51,8 @@ export async function saveFile(url: string, fallbackName: string): Promise<void>
 }
 
 export const has = (p: string) => !!S.me?.permissions?.includes(p);
+/** A citation from the server's one citation list, by id. */
+export const cite = (id: string): string => S.ref.cites[id];
 /** One entry of the server's page registry. */
 export type PageView = { key: string; label: string; group?: string };
 /** True when the server's page registry lists this page for the signed-in user. */
@@ -64,13 +66,14 @@ export const fmtM = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? new Date(m + "-01T
 export const daysLeft = (iso: string) => Math.round((+new Date(iso + "T00:00:00Z") - +new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z")) / 864e5);
 
 /** Days-left window that counts as "due soon" across dashboards. */
-export const DUE_SOON_DAYS = 14;
+/** Days before the due date that screens call a case due soon, set by the State's configuration. */
+export const dueSoonDays = (): number => S.ref.dueSoonDays;
 export type Case = { id: string; reviewNo: string; head: string; office: string; stage: number; stageName: string; due: string; reviewerId?: string; sampleMonth?: string };
 /** Stage positions come from the server's named milestones, never from fixed numbers. */
 export const marks = (): { clearance: number; cleared: number; released: number } => (S.pub as any)?.stageMarks ?? { clearance: 4, cleared: 5, released: 6 };
 export const isOpen = (c: { stage: number }) => c.stage < marks().cleared;
 export const isLate = (c: { due: string }) => daysLeft(c.due) < 0;
-export const isDueSoon = (c: { due: string }) => { const d = daysLeft(c.due); return d >= 0 && d <= DUE_SOON_DAYS; };
+export const isDueSoon = (c: { due: string }) => { const d = daysLeft(c.due); return d >= 0 && d <= dueSoonDays(); };
 
 const b2b = (s: string) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); const bin = atob(s + "=".repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer; };
 const buf2b = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

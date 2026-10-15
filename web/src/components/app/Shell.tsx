@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { JumpTo } from "@/components/app/JumpTo";
+import { HelpButton, HelpDrawer, openHelp } from "@/components/app/HelpDrawer";
 import {
   Sheet,
   SheetContent,
@@ -213,6 +214,7 @@ export function Shell({
     <div className="border-t p-3 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
       <div>{S.me?.user?.roles?.map(roleName).join(", ")}</div>
+      <HelpButton className="usa-button usa-button--unstyled margin-top-1 text-left" />
       <div className="mt-2 flex gap-2">
         <button
           type="button"
@@ -272,7 +274,7 @@ export function Shell({
               ) : (
                 <>
                   <b>{S.pub?.environment === "training" ? "Training environment." : "Test environment."}</b> Synthetic cases only.
-                  <span className="hidden md:inline"> Nothing here is a real case or is sent to FNA. Benefit tables use the FY2027 USDA figures; the error tolerance is still unverified.</span>
+                  <span className="hidden md:inline"> Nothing here is a real case or is sent to FNA. {S.ref?.figures?.unchecked ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} rule figures are not yet checked against their source.` : "All rule figures in force are checked against their source."}</span>
                 </>
               )}
             </p>
@@ -321,35 +323,30 @@ export function Shell({
         </main>
         <footer
           aria-label="Site identifier"
-          className="border-t bg-rail px-4 py-4 text-sm text-rail-fg md:px-8"
+          className="border-t bg-muted px-4 py-3 text-sm text-muted-foreground md:px-8"
         >
-          <div className="mx-auto max-w-6xl">
-            <p className="font-bold">{S.pub?.brand?.agency}</p>
-            {S.pub?.environment === "production" ? (
-              <>
-                {S.pub?.brand?.legalFooter && <p>{S.pub.brand.legalFooter}</p>}
-                {S.pub?.brand?.webAddress && (
-                  <p>
-                    <a className="underline" href={S.pub.brand.webAddress}>
-                      {S.pub.brand.webAddress.replace(/^https:\/\//, "")}
-                    </a>
-                  </p>
-                )}
-              </>
-            ) : (
-              <p>
-                {S.pub?.brand?.product} ·{" "}
-                {S.pub?.environment === "training"
-                  ? "training"
-                  : "demonstration"}{" "}
-                environment with synthetic cases
-              </p>
-            )}
-            {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && (
-              <p>Provided by {S.pub.brand.vendorName}</p>
-            )}
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1">
+            <p>
+              <span className="font-bold text-foreground">{S.pub?.brand?.agency}</span>
+              {S.pub?.environment === "production" ? (
+                S.pub?.brand?.legalFooter && <> · {S.pub.brand.legalFooter}</>
+              ) : (
+                <> · {S.pub?.environment === "training" ? "Training" : "Demonstration"} environment</>
+              )}
+              {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && <> · Provided by {S.pub.brand.vendorName}</>}
+            </p>
+            <p className="flex flex-wrap items-center gap-x-4">
+              {S.pub?.brand?.helpPhone && <span>Need help? {S.pub.brand.helpPhone}</span>}
+              {S.pub?.brand?.accessibilityUrl && <a className="underline" href={S.pub.brand.accessibilityUrl}>Accessibility</a>}
+              {S.pub?.brand?.privacyUrl && <a className="underline" href={S.pub.brand.privacyUrl}>Privacy</a>}
+              {S.pub?.environment === "production" && S.pub?.brand?.webAddress && (
+                <a className="underline" href={S.pub.brand.webAddress}>{S.pub.brand.webAddress.replace(/^https:\/\//, "")}</a>
+              )}
+              <button type="button" className="underline" onClick={openHelp}>Help and contacts</button>
+            </p>
           </div>
         </footer>
+        <HelpDrawer />
       </div>
     </div>
   );

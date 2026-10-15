@@ -42,6 +42,13 @@ export class QcRules {
     catch (e) { if (e instanceof RuleError && e.code === 'no_rule') throw new DomainError('no_parameters', e.message, 409); throw e; }
   }
 
+  /** Days a State has to determine eligibility and give the household an opportunity to participate (7 CFR 273.2(g)). */
+  processingDays(asOf: string): number { return this.valueAt<number>('snap.app.processing_days', asOf); }
+  /** How many numeric parameters are in force on a date, and how many of those are not yet checked against their source. */
+  figureCounts(asOf: string): { inForce: number; unchecked: number } {
+    const all = Object.values(this.parametersInForce(asOf));
+    return { inForce: all.length, unchecked: all.filter((x) => !x.verified).length };
+  }
   dispositionDays(sampleMonth: string): number { return this.value<number>('qc.disposition_days', sampleMonth); }
   toleranceCents(sampleMonth: string): number {
     try { return this.value<number>('snap.param.tolerance', sampleMonth); }

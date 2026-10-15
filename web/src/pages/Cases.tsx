@@ -11,7 +11,7 @@
 import type React from "react";
 import { ReassignDialog } from "@/pages/CaseExtras";
 import { useEffect, useMemo, useState } from "react";
-import { S, api, has, isOpen, isDueSoon, isLate } from "@/lib/api";
+import { dueSoonDays, S, api, has, isOpen, isDueSoon, isLate } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty, CaseRow } from "@/components/app/bits";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -45,7 +45,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
     <>
       <PageHead title={mineOnly ? "My cases" : "All cases"} sub={mineOnly ? `Cases assigned to you. Each needs a final decision (disposition) within ${S.ref.dispositionDays} days of the end of the sample month.` : "All cases in your QC unit, by stage and due date."}
         actions={<ToggleGroup type="single" value={view} onValueChange={setView2} variant="outline"><ToggleGroupItem value="board">Board</ToggleGroupItem><ToggleGroupItem value="list">List</ToggleGroupItem></ToggleGroup>} />
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Open cases" value={open.length} /><Stat label="Due in 14 days" value={soon} tone={soon ? "warn" : undefined} /><Stat label={`Past the ${S.ref.dispositionDays}-day limit`} value={late} tone={late ? "bad" : undefined} /></div>
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Open cases" value={open.length} /><Stat label={`Due in ${dueSoonDays()} days`} value={soon} tone={soon ? "warn" : undefined} /><Stat label={`Past the ${S.ref.dispositionDays}-day limit`} value={late} tone={late ? "bad" : undefined} /></div>
       <div className="mb-4 flex flex-wrap gap-2">
         <FilterSelect value={f.stage} onChange={(v) => setF({ ...f, stage: v })} label="All stages" opts={stages.map((s, i) => [String(i), s])} />
         <FilterSelect value={f.office} onChange={(v) => setF({ ...f, office: v })} label="All offices" opts={offices.map((o) => [o, o])} />

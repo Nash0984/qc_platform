@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { ApiError, api, has, fmtD, S } from "@/lib/api";
+import { ApiError, api, has, fmtD, S, cite } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Actions, AreaField, FileField, Form, PickField, TextField, useCheck } from "@/components/app/form";
@@ -137,7 +137,7 @@ export default function EligibilitySystem() {
                 <Form onSubmit={runRecompute} className="mt-3 max-w-md">
                   {refused && <Banner tone="bad"><b>Not run.</b> {refused}</Banner>}
                   <PickField id={`rc-state-${x.id}`} label="State" hint="The State whose rules apply." value={rc.state} error={tried && !rc.state ? "Choose a State" : undefined} onChange={(v) => setRc({ ...rc, state: v })} options={Object.keys(data.active).sort().map((k) => ({ value: k, label: k }))} />
-                  <TextField id={`rc-month-${x.id}`} label="Sample month" hint="The review date falls in this month (7 CFR 275.12(a)); it sets the benefit tables and allowances used." type="month" value={rc.month} onChange={(e) => setRc({ ...rc, month: e.target.value })} error={monthErr} />
+                  <TextField id={`rc-month-${x.id}`} label="Sample month" hint={`The review date falls in this month (${cite("review_date_month")}); it sets the benefit tables and allowances used.`} type="month" value={rc.month} onChange={(e) => setRc({ ...rc, month: e.target.value })} error={monthErr} />
                   <Actions><Button type="submit" disabled={busy}>{busy ? "Recomputing" : "Run recompute"}</Button><Button type="button" variant="outline" onClick={() => setRc(null)}>Cancel</Button></Actions>
                 </Form>)}
               {(runs[x.id] ?? []).length > 0 && <ul className="mt-3 space-y-2 text-xs">{runs[x.id].map((r) => (

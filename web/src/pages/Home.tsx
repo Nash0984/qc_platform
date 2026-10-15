@@ -8,7 +8,7 @@
  * Data handled: The user's first name and household head names in the due-next list.
  * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear.
  */
-import { S, has, hasAny, fmtD, daysLeft, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib/api";
+import { dueSoonDays, S, has, hasAny, fmtD, daysLeft, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty, CaseRow } from "@/components/app/bits";
@@ -36,7 +36,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
     if (late) return { text: `${late} ${late === 1 ? "case is" : "cases are"} past the ${S.ref.dispositionDays}-day limit`, why: "Late cases are counted against timeliness.", label: "See late cases", to: "/timeliness" };
     if (hasAny("sample:manage")) return { text: "Check the QA reviews", why: "QA reviews show which cases need a second look.", label: "Open QA reviews", to: "/qa-reviews" };
     if (canRules && changes.data?.length) return { text: `${changes.data.length} rule ${changes.data.length === 1 ? "change is" : "changes are"} waiting for a decision`, why: "Each change needs a reason and a source before it takes effect.", label: "Open rule changes", to: "/rules" };
-    if (canCases() && soon) return { text: `${soon} ${soon === 1 ? "case is" : "cases are"} due in 14 days`, why: "Start with the earliest due date.", label: "See open cases", to: "/cases" };
+    if (canCases() && soon) return { text: `${soon} ${soon === 1 ? "case is" : "cases are"} due in ${dueSoonDays()} days`, why: "Start with the earliest due date.", label: "See open cases", to: "/cases" };
     return null;
   }
   function shortcuts(): [string, string][] {
@@ -60,7 +60,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
-          <Stat label="Due in 14 days" value={soon} tone={soon ? "warn" : undefined} />
+          <Stat label={`Due in ${dueSoonDays()} days`} value={soon} tone={soon ? "warn" : undefined} />
           <Stat label={`Past the ${S.ref.dispositionDays}-day limit`} value={late} tone={late ? "bad" : undefined} />
           {has("case:clear") && <Stat label="Awaiting your review" value={waiting} />}
         </div>
