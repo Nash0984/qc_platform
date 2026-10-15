@@ -368,6 +368,7 @@ CREATE TABLE IF NOT EXISTS case_results (
   below_tier   boolean NOT NULL,
   input_hash   text NOT NULL CHECK (input_hash ~ '^[0-9a-f]{64}$'),
   rule_trace   text NOT NULL,
+  rule_set_hash text NOT NULL CHECK (rule_set_hash ~ '^[0-9a-f]{64}$'), -- SHA-256 of the dated rules used, so the same rules can be proven later (X-10.4)
   frozen_by    text NOT NULL,
   frozen_at    timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (case_id, round)

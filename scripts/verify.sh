@@ -18,6 +18,7 @@ step() { # name, seconds, command...
 }
 step "headers" 60 npx tsx scripts/check-headers.ts
 if command -v reuse >/dev/null 2>&1; then step "reuse-lint" 60 reuse lint; fi
+step "scan-secrets" 60 npm run --silent scan:secrets
 step "typecheck-server" 120 npx tsc --noEmit
 step "typecheck-web" 180 npx --prefix web tsc -p web/tsconfig.app.json --noEmit
 # The web build goes to a temporary folder so public/ (tracked) is not rewritten by a check.
