@@ -48,6 +48,15 @@ export class Bm25 {
 export const visibleTo = (c: Chunk, state?: string): boolean => !c.jurisdiction || c.jurisdiction === state;
 const inForce = (r: RuleRecord, asOf: string) => r.status === 'active' && r.effective.from <= asOf && (!r.effective.to || r.effective.to >= asOf);
 
+/** One BM25 index per (rule set, date, state). The rule array is the cache key by identity, so a reloaded rule set builds a fresh index and the old one is freed. */
+const ruleIndexes = new WeakMap<RuleRecord[], Map<string, Bm25>>();
+export function ruleIndex(rules: RuleRecord[], asOf: string, state?: string): Bm25 {
+  let byKey = ruleIndexes.get(rules); if (!byKey) ruleIndexes.set(rules, (byKey = new Map()));
+  const key = `${asOf}|${state ?? ''}`; let idx = byKey.get(key);
+  if (!idx) { if (byKey.size >= 24) byKey.clear(); byKey.set(key, (idx = new Bm25(ruleChunks(rules, asOf, state)))); }
+  return idx;
+}
+
 export function ruleChunks(rules: RuleRecord[], asOf: string, state?: string): Chunk[] {
   return rules.filter((r) => inForce(r, asOf) && (r.layer === 'federal' || r.jurisdiction === state))
     .map((r) => ({
@@ -85,11 +94,11 @@ export function setVectorIndex(v: VectorIndex): void { vectorIndex = v; }
 /** Best passages for a question: rules in force first (they are what the engine runs), then source text. */
 export function retrieve(question: string, rules: RuleRecord[], asOf: string, state: string | undefined, max: number, extraTerms = ''): Passage[] & { _meta?: never } {
   const q = `${question} ${extraTerms}`;
-  const r = new Bm25(ruleChunks(rules, asOf, state)).search(q, Math.ceil(max / 2));
+  const r = ruleIndex(rules, asOf, state).search(q, Math.ceil(max / 2));
   const s = sources().search(q, max * 8).filter((x) => visibleTo(x.chunk, state)).slice(0, max);
   let picked = [...r, ...s.filter((x) => x.score > 0)].sort((a, b) => b.score - a.score);
   if (vectorIndex.configured()) {
-    const known = new Map([...ruleChunks(rules, asOf, state), ...sources().chunks.filter((c) => visibleTo(c, state))].map((c) => [c.id, c]));
+    const known = new Map([...ruleIndex(rules, asOf, state).chunks, ...sources().chunks.filter((c) => visibleTo(c, state))].map((c) => [c.id, c]));
     const seen = new Set(picked.map((p) => p.chunk.id));
     for (const v of vectorIndex.search(q, max)) { const c = known.get(v.id); if (c && !seen.has(v.id)) { picked.push({ chunk: c, score: v.score }); seen.add(v.id); } }
   }
