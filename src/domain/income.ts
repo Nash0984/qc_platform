@@ -43,7 +43,8 @@ export class IncomeService {
   }
 
   async settings(p: Principal) {
-    await this.need(p, 'doc:verify', 'income.settings.read');
+    // Whoever may change the settings may also read them.
+    if (!(p.kind === 'human' && this.docs.policy.has(p, 'doc:requirements:approve'))) await this.need(p, 'doc:verify', 'income.settings.read');
     const s = await one<any>(this.db, 'SELECT * FROM income_settings WHERE tenant_id=$1', [this.t]);
     return { selfAttestationAllowed: s?.self_attestation_allowed ?? true, defaultWindowDays: s?.default_window_days ?? null, conflictToleranceCents: s?.conflict_tolerance_cents ?? 0,
       consentVerificationOffered: s?.consent_verification_offered ?? false, consentLetterWording: s?.consent_letter_wording ?? '', wageThresholdCents: s?.wage_threshold_cents ?? null,
