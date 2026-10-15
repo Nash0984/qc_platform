@@ -529,3 +529,37 @@ test("S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instr
   for (const mk of Object.values(hostedProviders()))
     assert.equal(mk().configured(), false, "no key in the test environment");
 });
+
+test("X-9.2: a warm ask reuses the rule and manual indexes, is under 100 ms, and sees a rule change on the next ask", async () => {
+  const w = await world();
+  const p = await w.P("reviewer1@demo.example");
+  const ask = () =>
+    w.chat.ask(p, {
+      question: "What is the standard deduction for a household?",
+    });
+  const cold = await ask();
+  const times: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const t = performance.now();
+    await ask();
+    times.push(performance.now() - t);
+  }
+  times.sort((a, b) => a - b);
+  const median = times[4];
+  console.log(
+    `warm ask median ${median.toFixed(1)} ms, slowest ${times[8].toFixed(1)} ms`,
+  );
+  assert.ok(median < 100, `median warm ask ${median.toFixed(1)} ms`);
+  // A change to a rule row (updated_at moves) is picked up without a restart.
+  const cited = cold.passages.find((x) => x.id.startsWith("rule:"));
+  assert.ok(cited, "the cold ask cited a rule");
+  await w.db.query(
+    "UPDATE rule_records SET updated_at=now() + interval '1 second', status='withdrawn', record=jsonb_set(record,'{status}','\"withdrawn\"') WHERE id=$1",
+    [cited.id.slice(5)],
+  );
+  const after = await ask();
+  assert.ok(
+    !after.passages.some((x) => x.id === cited.id),
+    "a withdrawn rule is no longer cited",
+  );
+});

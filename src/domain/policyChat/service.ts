@@ -16,11 +16,11 @@ import { one, q } from '../../db/client.js';
 import type { TenantConfig } from '../../config.js';
 import type { Audit } from '../../audit/chain.js';
 import { Policy, type Principal } from '../../policy/permissions.js';
-import { loadRuleRecords } from '../../rules/index.js';
+import { loadRuleRecords, type RuleRecord } from '../../rules/index.js';
 import { DomainError } from '../errors.js';
 import { hostedProviders } from './anthropic.js';
 import { checkModelOutput, providerFor, type ComputedFact, type ModelProvider, type Passage } from './provider.js';
-import { citationFor, retrieve, ruleChunks, sources, type Chunk } from './retrieval.js';
+import { citationFor, retrieve, ruleChunks, ruleIndex, sources, type Chunk } from './retrieval.js';
 import type { ManualService } from '../manual.js';
 
 const usd = (c: number) => '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
@@ -57,6 +57,15 @@ type CaseReader = { get(p: Principal, id: string): Promise<any> };
  */
 export class PolicyChatService {
   readonly policy: Policy; private provider: ModelProvider;
+  private ruleCache?: { fp: string; rules: RuleRecord[] };
+  /** Rule records, reloaded only when the table changes. The fingerprint (row count, latest update time) costs one small query; every write to a rule row sets updated_at, so a change on any server instance is seen on the next ask. */
+  private async rules(): Promise<RuleRecord[]> {
+    const f = await one<any>(this.db, 'SELECT count(*)::int AS n, max(updated_at)::text AS m FROM rule_records', []);
+    const fp = `${f?.n}|${f?.m}`;
+    if (this.ruleCache?.fp !== fp) this.ruleCache = { fp, rules: await loadRuleRecords(this.db) };
+    return this.ruleCache.rules;
+  }
+
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: CaseReader, private today: () => string, providers: Record<string, () => ModelProvider> = {}, private manual?: Pick<ManualService, 'chunksFor'>) {
     this.policy = new Policy(cfg); this.provider = providerFor(cfg.policyChat?.provider ?? 'placeholder', { ...hostedProviders(cfg.policyChat), ...providers });
   }
@@ -117,7 +126,7 @@ export class PolicyChatService {
             }
     }
 
-    const rules = await loadRuleRecords(this.db);
+    const rules = await this.rules();
     const forced: Passage[] = ruleChunks(rules.filter((r) => traceRuleIds.includes(r.id)), asOf, this.cfg.brand.stateCode).map((c) => ({ id: c.id, label: `${c.label} - ${c.citation}`, text: c.text.slice(0, 900) }));
     const found = retrieve(question, rules, asOf, this.cfg.brand.stateCode, this.cfg.policyChat?.maxPassages ?? 6, earlier.slice(-1).join(' '));
     const max = this.cfg.policyChat?.maxPassages ?? 6;
@@ -178,8 +187,8 @@ export class PolicyChatService {
     const rows = await q<any>(this.db, `SELECT e.id, e.question, e.as_of AS "asOf", e.answer, e.mode, e.provider, e.passages, e.computed, e.audit_head AS "auditHead", e.created_at AS "at",
       (SELECT f.decision FROM policy_chat_feedback f WHERE f.exchange_id=e.id AND f.user_id=$2 ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS decision
       FROM policy_chat_exchanges e WHERE e.thread_id=$1 ORDER BY e.created_at, e.id`, [threadId, p.id]);
-    const rules = await loadRuleRecords(this.db);
-    const textFor = (id: string, asOf: string): string | undefined => (id.startsWith('src:') ? sources().chunks : ruleChunks(rules, asOf, this.cfg.brand.stateCode)).find((c) => c.id === id)?.text;
+    const rules = await this.rules();
+    const textFor = (id: string, asOf: string): string | undefined => (id.startsWith('src:') ? sources().chunks : ruleIndex(rules, asOf, this.cfg.brand.stateCode).chunks).find((c) => c.id === id)?.text;
     return { id: t.id, title: t.title, caseId: t.case_id, exchanges: rows.map((r) => ({ ...r, passages: JSON.parse(r.passages).map((x: any) => ({ ...x, ...citationFor(x.id, rules), text: textFor(x.id, r.asOf) })), computed: JSON.parse(r.computed) })) };
   }
 

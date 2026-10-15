@@ -169,11 +169,18 @@ export class ManualService {
   async search(p: Principal, question: string, k = 6): Promise<Chunk[]> { await this.need(p, 'manual.search'); return this.chunksFor(question, k); }
 
   /** The same search without its own permission check, for policy chat, which has already checked who is asking. */
+  private chunkIndex?: { fp: string; idx: Bm25 };
   async chunksFor(question: string, k = 6): Promise<Chunk[]> {
-    const rows = await q<any>(this.db, `SELECT s.id, s.body, g.id AS page_id, g.section, g.title, b.title AS book, b.edition FROM manual_passages s JOIN manual_pages g ON g.id=s.page_id JOIN manual_books b ON b.id=g.book_id
-      WHERE b.tenant_id=$1 AND b.status='current'`, [this.cfg.tenantId]);
-    const chunks: Chunk[] = rows.map((r) => ({ id: `manual:${r.id}`, kind: 'source', label: `${r.book}, ${r.edition}, ${r.section} ${r.title}`, text: r.body, citation: `${r.book} (${r.edition}) section ${r.section}` }));
-    return new Bm25(chunks).search(question, Math.min(Math.max(k, 1), 12)).map((h) => h.chunk);
+    // The index is rebuilt only when the set of current books or the passage count changes (a new edition, a load or an edit).
+    const f = await one<any>(this.db, `SELECT (SELECT string_agg(id || ':' || edition, ',' ORDER BY id) FROM manual_books WHERE tenant_id=$1 AND status='current') AS books, (SELECT count(*)::int FROM manual_passages WHERE tenant_id=$1) AS n, (SELECT coalesce(sum(length(body)),0)::text FROM manual_passages WHERE tenant_id=$1) AS size`, [this.cfg.tenantId]);
+    const fp = `${f?.books}|${f?.n}|${f?.size}`;
+    if (this.chunkIndex?.fp !== fp) {
+      const rows = await q<any>(this.db, `SELECT s.id, s.body, g.id AS page_id, g.section, g.title, b.title AS book, b.edition FROM manual_passages s JOIN manual_pages g ON g.id=s.page_id JOIN manual_books b ON b.id=g.book_id
+        WHERE b.tenant_id=$1 AND b.status='current'`, [this.cfg.tenantId]);
+      const chunks: Chunk[] = rows.map((r) => ({ id: `manual:${r.id}`, kind: 'source', label: `${r.book}, ${r.edition}, ${r.section} ${r.title}`, text: r.body, citation: `${r.book} (${r.edition}) section ${r.section}` }));
+      this.chunkIndex = { fp, idx: new Bm25(chunks) };
+    }
+    return this.chunkIndex.idx.search(question, Math.min(Math.max(k, 1), 12)).map((h) => h.chunk);
   }
 
   // ---------- flags (X-19.4) and edition changes (X-19.2) ----------
