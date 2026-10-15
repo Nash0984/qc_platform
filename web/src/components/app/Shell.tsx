@@ -526,33 +526,21 @@ export function Shell({
         {navFoot}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        <aside
-          aria-label="Environment notice"
-          className="flex flex-wrap items-center justify-between gap-2 border-b bg-warn-soft px-4 py-1.5 text-sm text-warn"
-        >
-          <span>
-            {S.pub?.environment === "production" ? (
-              <>
-                <b>Production.</b> Live cases.
-              </>
-            ) : (
-              <>
-                <b>
-                  {S.pub?.environment === "training"
-                    ? "Training environment."
-                    : "Test environment."}
-                </b>{" "}
-                Synthetic cases only.
-                <span className="hidden md:inline">
-                  {" "}
-                  Nothing here is a real case or is sent to FNA. Benefit tables
-                  use the FY2027 USDA figures; the error tolerance is still
-                  unverified.
-                </span>
-              </>
-            )}
-          </span>
-          <span className="hidden md:inline">{S.pub?.brand?.agency}</span>
+        <aside aria-label="Environment notice" className="usa-alert usa-alert--warning usa-alert--slim" style={{ margin: 0 }}>
+          <div className="usa-alert__body">
+            <p className="usa-alert__text">
+              {S.pub?.environment === "production" ? (
+                <>
+                  <b>Production.</b> Live cases.
+                </>
+              ) : (
+                <>
+                  <b>{S.pub?.environment === "training" ? "Training environment." : "Test environment."}</b> Synthetic cases only.
+                  <span className="hidden md:inline"> Nothing here is a real case or is sent to FNA. Benefit tables use the FY2027 USDA figures; the error tolerance is still unverified.</span>
+                </>
+              )}
+            </p>
+          </div>
         </aside>
         <header className="flex items-center gap-2 border-b bg-background px-2 py-1 text-foreground md:hidden">
           <button
