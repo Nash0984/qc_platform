@@ -32,7 +32,7 @@ function Measure() {
       toast.success(`Measured ${r.sampleSize} files: the checks matched your labels on ${r.agreement}%`); setFiles([]); past.reload();
     } catch (e) { err(e); }
   };
-  if (past.loading) return <Loading />; if (past.error) return <ErrorBox e={past.error} />;
+  if (past.loading) return <Loading />; if (past.error) return <ErrorBox e={past.error} what="section" />;
   return (<div>
     <p className="mb-2 text-sm text-muted-foreground">Choose at least 5 sample files (PDF, PNG, JPEG or text). For each one, tick every problem it really has. The system runs its checks on the same files and compares.</p>
     <FileField label="Sample files" multiple accept="application/pdf,image/png,image/jpeg,text/plain" onFiles={(fs) => setFiles(fs.map((file) => ({ file, expected: [] })))} />
@@ -46,7 +46,7 @@ function Measure() {
 
 function IncomeSettings() {
   const s = useApi<any>("/api/income-settings"); const [f, setF] = useState<any>(null);
-  if (s.loading) return <Loading />; if (s.error) return <ErrorBox e={s.error} />;
+  if (s.loading) return <Loading />; if (s.error) return <ErrorBox e={s.error} what="section" />;
   const v = f ?? { self: s.data.selfAttestationAllowed, days: s.data.defaultWindowDays == null ? "" : String(s.data.defaultWindowDays), tol: String(s.data.conflictToleranceCents / 100), consent: s.data.consentVerificationOffered, wording: s.data.consentLetterWording, wage: s.data.wageThresholdCents == null ? "" : String(s.data.wageThresholdCents / 100) };
   const save = async () => { try { await api("PUT", "/api/income-settings", { selfAttestationAllowed: v.self, defaultWindowDays: v.days === "" ? null : Number(v.days), conflictToleranceCents: Math.round(Number(v.tol) * 100), consentVerificationOffered: v.consent, consentLetterWording: v.wording, wageThresholdCents: v.wage === "" ? null : Math.round(Number(v.wage) * 100) }); toast.success("Saved"); s.reload(); } catch (e) { err(e); } };
   return (<Form onSubmit={save}>
@@ -62,7 +62,7 @@ function IncomeSettings() {
 
 function Restricted() {
   const s = useApi<any>("/api/income-settings"); const [reason, setReason] = useState("");
-  if (s.loading) return <Loading />; if (s.error) return <ErrorBox e={s.error} />;
+  if (s.loading) return <Loading />; if (s.error) return <ErrorBox e={s.error} what="section" />;
   const on = s.data.restrictedIncomeAllowed;
   const set = async (allowed: boolean) => { try { await api("PUT", "/api/income-settings/restricted", { allowed, reason }); toast.success(allowed ? "IRS and SSA income turned on" : "IRS and SSA income turned off"); setReason(""); s.reload(); } catch (e) { err(e); } };
   return (<div>
@@ -84,7 +84,7 @@ function parseCsv(text: string) {
 
 function WageLoad() {
   const past = useApi<any[]>("/api/wage-data/batches"); const [res, setRes] = useState<any>(null);
-  if (past.loading) return <Loading />; if (past.error) return <ErrorBox e={past.error} />;
+  if (past.loading) return <Loading />; if (past.error) return <ErrorBox e={past.error} what="section" />;
   const run = async (file: File | null) => {
     if (!file) return;
     try { const { rows, bad } = parseCsv(await file.text()); if (!rows.length) { toast.error("No usable rows in that file"); return; }

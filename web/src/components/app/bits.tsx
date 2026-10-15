@@ -246,16 +246,19 @@ export const Loading = () => (
 );
 export const ErrorBox = ({
   e,
+  what = "page",
 }: {
   e: { status?: number; message: string };
+  /** The part that failed: "page" for a whole screen, "section" for one panel. */
+  what?: "page" | "section";
 }) => (
   <div role="alert" className="usa-alert usa-alert--error">
     <div className="usa-alert__body">
-      <h1 className="usa-alert__heading">
+      <h2 className="usa-alert__heading">
         {e.status === 403
-          ? "You do not have access to this page"
-          : "This page did not load"}
-      </h1>
+          ? `You do not have access to this ${what}`
+          : `This ${what} did not load`}
+      </h2>
       <p className="usa-alert__text">
         {e.message}
         {e.status === 403
