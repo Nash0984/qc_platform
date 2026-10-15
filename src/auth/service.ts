@@ -342,10 +342,48 @@ export class AuthService {
       outcome: "success",
       detail: { next: stage },
     });
-    return { ...s, stage };
+    return { ...s, stage, keyOnly: await this.keyOnly(u.id) };
   }
 
+  /** True when this person's second factor must be a passkey or security key: the break-glass administrator always, and anyone holding a role in auth.mfa.phishingResistantRoles. */
+  async keyOnly(userId: string): Promise<boolean> {
+    const u = await one<any>(this.db, "SELECT email FROM users WHERE id=$1", [
+      userId,
+    ]);
+    const bg = this.cfg.breakGlass?.email.toLowerCase();
+    if (bg && u?.email?.toLowerCase() === bg) return true;
+    const want = this.cfg.auth.mfa.phishingResistantRoles;
+    if (!want.length) return false;
+    const roles = (
+      await q<any>(this.db, "SELECT role_id FROM user_roles WHERE user_id=$1", [
+        userId,
+      ])
+    ).map((r) => r.role_id as string);
+    return roles.some((r) => want.includes(r));
+  }
+  private async refuseIfKeyOnly(userId: string, what: string) {
+    if (!(await this.keyOnly(userId))) return;
+    await this.audit.append({
+      actorId: userId,
+      action: "auth.mfa",
+      outcome: "deny",
+      detail: { why: `${what} not allowed; passkey or security key required` },
+    });
+    throw new AuthError(
+      "phishing_resistant_required",
+      "This account must use a passkey or security key.",
+      403,
+    );
+  }
+
+  /** Whether the person already has a second factor they are allowed to use. For key-only accounts only a passkey or security key counts. */
   async hasMfa(userId: string) {
+    if (await this.keyOnly(userId))
+      return !!(await one<any>(
+        this.db,
+        "SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1",
+        [userId],
+      ));
     const t = await one<any>(
       this.db,
       "SELECT 1 AS x FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL",
@@ -457,6 +495,7 @@ export class AuthService {
 
   // ---------- TOTP ----------
   async startTotpEnroll(s: SessionInfo, email: string) {
+    await this.refuseIfKeyOnly(s.userId, "authenticator app");
     if (s.stage === "pending")
       throw new AuthError(
         "mfa_required",
@@ -483,6 +522,7 @@ export class AuthService {
   }
 
   async confirmTotpEnroll(s: SessionInfo, code: string, ctx: Ctx) {
+    await this.refuseIfKeyOnly(s.userId, "authenticator app");
     const row = await one<any>(
       this.db,
       "SELECT * FROM totp_secrets WHERE user_id=$1",
@@ -523,6 +563,7 @@ export class AuthService {
   }
 
   async verifyTotp(s: SessionInfo, code: string, purpose: "login" | "stepup") {
+    await this.refuseIfKeyOnly(s.userId, "authenticator app code");
     const row = await one<any>(
       this.db,
       "SELECT * FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL",
@@ -566,6 +607,7 @@ export class AuthService {
   }
 
   async verifyRecovery(s: SessionInfo, code: string) {
+    await this.refuseIfKeyOnly(s.userId, "recovery code");
     const h = sha256(code.trim().toLowerCase());
     const row = await one<any>(
       this.db,

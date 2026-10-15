@@ -54,12 +54,14 @@ export function Auth({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState("");
   const [enroll, setEnroll] = useState<any>(null);
   const [codes, setCodes] = useState<string[]>([]);
-  const go = (st: string) =>
-    st === "full"
-      ? onDone()
-      : st === "enroll"
-        ? startEnroll()
-        : setStage("verify");
+  // Key-only accounts (the break-glass administrator, and roles the State lists) use a passkey or security key, never an app code or recovery code.
+  const [keyOnly, setKeyOnly] = useState(false);
+  const go = (st: string, ko = false) => {
+    setKeyOnly(ko);
+    if (st === "full") onDone();
+    else if (st === "enroll") ko ? setStage("enroll") : startEnroll();
+    else setStage("verify");
+  };
   const wrap = async (f: () => Promise<void>) => {
     setErr("");
     try {
@@ -82,7 +84,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
     (async () => {
       const me = await api("GET", "/api/auth/me");
       if (me.csrf) S.csrf = me.csrf;
-      if (me.authenticated) go(me.stage);
+      if (me.authenticated) go(me.stage, !!me.keyOnly);
     })().catch(() => {}); /* eslint-disable-next-line */
   }, []);
 
@@ -152,7 +154,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
               password: pw,
             });
             S.csrf = r.csrf;
-            go(r.stage);
+            go(r.stage, !!r.keyOnly);
           }),
         )}
       >
@@ -240,6 +242,37 @@ export function Auth({ onDone }: { onDone: () => void }) {
       </Frame>
     );
   }
+  const passkeyEnroll = (
+    <Button
+      variant={keyOnly ? "default" : "outline"}
+      className="mt-2 w-full"
+      onClick={() =>
+        wrap(async () => {
+          await passkeyRegister("Passkey");
+          onDone();
+        })
+      }
+    >
+      <KeyRound className="mr-2 h-4 w-4" />
+      {keyOnly
+        ? "Register a passkey or security key"
+        : "Use a security key or passkey"}
+    </Button>
+  );
+  if (stage === "enroll" && keyOnly)
+    return (
+      <Frame>
+        <h1 className="text-2xl font-semibold">
+          Register a passkey or security key
+        </h1>
+        <p className="mt-1 mb-4 text-muted-foreground">
+          This account can only use a passkey or a security key as its second
+          step. Authenticator app codes and recovery codes are not accepted.
+        </p>
+        {Err()}
+        {passkeyEnroll}
+      </Frame>
+    );
   if (stage === "enroll")
     return (
       <Frame>
@@ -288,19 +321,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
             </Button>
           </Actions>
         </Form>
-        <Button
-          variant="outline"
-          className="mt-2 w-full"
-          onClick={() =>
-            wrap(async () => {
-              await passkeyRegister("Passkey");
-              onDone();
-            })
-          }
-        >
-          <KeyRound className="mr-2 h-4 w-4" />
-          Use a security key or passkey
-        </Button>
+        {passkeyEnroll}
       </Frame>
     );
   if (stage === "codes")
@@ -357,6 +378,42 @@ export function Auth({ onDone }: { onDone: () => void }) {
             </Button>
           </Actions>
         </Form>
+      </Frame>
+    );
+  if (keyOnly)
+    return (
+      <Frame>
+        <h1 className="text-2xl font-semibold">
+          Use your passkey or security key
+        </h1>
+        <p className="mt-1 mb-4 text-muted-foreground">
+          This account can only use a passkey or a security key as its second
+          step.
+        </p>
+        {Err()}
+        <Button
+          className="mt-2 w-full"
+          onClick={() =>
+            wrap(async () => {
+              await passkeyAuth("login");
+              onDone();
+            })
+          }
+        >
+          <KeyRound className="mr-2 h-4 w-4" />
+          Use a passkey or security key
+        </Button>
+        <Button
+          variant="link"
+          className="mt-2"
+          onClick={() =>
+            api("POST", "/api/auth/logout", {}).finally(() =>
+              setStage("signin"),
+            )
+          }
+        >
+          Cancel
+        </Button>
       </Frame>
     );
   return (
