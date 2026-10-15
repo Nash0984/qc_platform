@@ -1,0 +1,13 @@
+{
+  "$comment": "Training deployment (DE-10.7). Synthetic data only. A State copies this file, changes the brand, and keeps environment as training.",
+  "tenantId": "training-state",
+  "brand": {
+    "product": "QC Platform",
+    "agency": "Training State Department of Human Services",
+    "stateFips": "98",
+    "stateName": "Training State",
+    "federalOnly": true,
+    "accent": "#7a4b1f"
+  },
+  "environment": "training"
+}

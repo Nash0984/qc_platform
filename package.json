@@ -17,7 +17,9 @@
     "test:fast": "bash scripts/test-tier.sh fast",
     "test:slow": "bash scripts/test-tier.sh slow",
     "admin:create": "tsx scripts/create-admin.ts",
-    "demo:seed": "QCP_ALLOW_DEV_KEY=1 tsx tools/demo/seed.ts"
+    "demo:seed": "QCP_ALLOW_DEV_KEY=1 tsx tools/demo/seed.ts",
+    "training:seed": "QCP_STATE=training QCP_ALLOW_DEV_KEY=1 tsx tools/demo/seed.ts data/training-pgdata",
+    "training:start": "QCP_STATE=training QCP_DB_DIR=data/training-pgdata QCP_ALLOW_DEV_KEY=1 tsx src/server.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
