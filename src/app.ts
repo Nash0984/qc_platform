@@ -46,6 +46,7 @@ import { ReviewerReportService } from "./domain/reviewerReports.js";
 import { SampleService } from "./domain/sampleService.js";
 import { OfficialRates } from "./domain/officialRates.js";
 import { PolicyDocumentService } from "./domain/policyDocuments.js";
+import { ModelSourceService } from "./domain/modelSources.js";
 import { NotificationService } from "./domain/notify/service.js";
 import { AlertService } from "./domain/alerts.js";
 import { ModelMonitoringService } from "./domain/modelMonitoring.js";
@@ -80,6 +81,7 @@ import { registerWebRoutes } from "./routes/web.js";
 import { registerRuleRoutes } from "./routes/rules.js";
 import { registerRuleChangeRoutes } from "./routes/ruleChanges.js";
 import { registerPolicyDocumentRoutes } from "./routes/policyDocuments.js";
+import { registerModelSourceRoutes } from "./routes/modelSources.js";
 import { registerPolicyChatRoutes } from "./routes/policyChat.js";
 import { registerDocumentRoutes } from "./routes/documents.js";
 import { DocumentScreeningService } from "./domain/documents/screening.js";
@@ -216,6 +218,7 @@ export async function buildApp(d: Deps): Promise<{
     svc: new PolicyDocumentService(d.db, d.cfg, audit, alertSvc),
     principalOf,
   });
+  registerModelSourceRoutes(app, { svc: new ModelSourceService(d.db, d.cfg, audit), principalOf });
   registerNotificationRoutes(app, { svc: notifySvc, principalOf });
   registerAlertRoutes(app, { svc: alertSvc, principalOf });
   const langSvc = new LanguageAccessService(d.db, d.cfg, audit);
