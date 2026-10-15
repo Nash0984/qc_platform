@@ -531,12 +531,7 @@ export default function CasePage({
             </li>
           ))}
         </ol>
-        <div className="usa-step-indicator__header">
-          <h2 className="usa-step-indicator__heading">
-            <span className="usa-step-indicator__heading-counter"><span className="usa-sr-only">Step</span><span className="usa-step-indicator__current-step">{s.stage + 1}</span> <span className="usa-step-indicator__total-steps">of {stages.length}</span></span>
-            <span className="usa-step-indicator__heading-text">{stages[s.stage]}</span>
-          </h2>
-        </div>
+        <p className="usa-sr-only">Step {s.stage + 1} of {stages.length}: {stages[s.stage]}</p>
       </div>
       {!editable && s.stage < marks().clearance && (
         <Banner>
