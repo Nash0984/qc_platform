@@ -18,6 +18,7 @@ import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
 import type { QcRules } from './qcRules.js';
 import type { OfficialRates, Published } from './officialRates.js';
+import type { DataDictionaryService } from './dataDictionary.js';
 import { costShare } from './costshare.js';
 import { fiscalYearOf, monthsOfFiscalYear, requiredSample, weightedRate } from './sampling.js';
 
@@ -29,7 +30,7 @@ const pct = (x: number | null) => (x === null ? null : Math.round(x * 100_0000) 
 /** Sampling and the payment error rate: the monthly frame, the annual sample size from 7 CFR 275.11(b), the sample list, and the State-computed weighted rate set beside what FNS published. */
 export class SampleService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: FactSource, private qc: QcRules, private official: OfficialRates) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: FactSource, private qc: QcRules, private official: OfficialRates, private dict?: Pick<DataDictionaryService, 'problems'>) { this.policy = new Policy(cfg); }
   private get t() { return this.cfg.tenantId; }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
@@ -53,6 +54,8 @@ export class SampleService {
   async loadList(p: Principal, input: unknown) {
     await this.manage(p, 'sample.list.load');
     const b = z.object({ sampleMonth: MONTH, caseType: TYPE, records: z.array(z.object({ reviewNo: z.string().regex(/^\d{6}$/), caseNumber: z.string().trim().min(1).max(40), householdId: z.string().min(1).max(40).optional(), clientId: z.string().min(1).max(40).optional() }).strict()).min(1).max(20_000) }).strict().parse(input);
+    const bad = await this.dict?.problems(b.records);
+    if (bad?.length) throw new DomainError('bad_identifiers', `The file does not match the State's data dictionary. Nothing was loaded. ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? `; and ${bad.length - 5} more` : ''}`, 422);
     const seen = new Set<string>();
     for (const r of b.records) { if (seen.has(r.reviewNo)) throw new DomainError('duplicate_in_file', `Review number ${r.reviewNo} appears twice in the file`, 422); seen.add(r.reviewNo); }
     const out = await this.db.transaction(async (tx) => {

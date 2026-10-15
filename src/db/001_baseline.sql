@@ -2326,3 +2326,19 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS model_sources_guard_trg ON model_sources;
 CREATE TRIGGER model_sources_guard_trg BEFORE UPDATE OR DELETE ON model_sources FOR EACH ROW EXECUTE FUNCTION model_sources_guard();
+
+-- ===== Creates data_dictionary, each State's list of case identifiers with their format and the State system field each comes from (X-20.7); a change is a new value, and the audit chain keeps the old one
+CREATE TABLE IF NOT EXISTS data_dictionary (
+  tenant_id   TEXT NOT NULL,
+  identifier  TEXT NOT NULL CHECK (identifier IN ('case_number','household_id','client_id')),
+  charset     TEXT NOT NULL CHECK (charset IN ('digits','letters_digits','letters_digits_dash')),
+  min_length  INT NOT NULL CHECK (min_length BETWEEN 1 AND 40),
+  max_length  INT NOT NULL CHECK (max_length BETWEEN 1 AND 40),
+  prefix      TEXT,
+  state_field TEXT NOT NULL,                  -- the field or column in the State's own system this comes from
+  description TEXT,
+  set_by      TEXT NOT NULL,
+  set_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, identifier),
+  CHECK (min_length <= max_length)
+);
