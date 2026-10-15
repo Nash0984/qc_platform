@@ -214,6 +214,10 @@ export const TenantConfigSchema = z.object({
   sampling: z
     .object({ requireSampleList: z.boolean().default(false) })
     .optional(),
+  /** Flags shown to the worker on a case. `dormantEbtDays` is how many days without EBT use make an account dormant; with no value the dormant flag is off. */
+  caseFlags: z
+    .object({ dormantEbtDays: z.number().int().min(1).max(3650).optional() })
+    .optional(),
   /** Extra checks before approval. Off unless the State names the extract that lists cases still waiting for approval. The flags are advice and never hold up approval or touch the 30-day clock. */
   preApproval: z
     .object({
