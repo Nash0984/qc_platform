@@ -14,5 +14,6 @@
     "privacyUrl": "https://training.example.gov/privacy",
     "languageAccessNotice": "Need help in another language? Call 555-0100 and ask for an interpreter. It is free."
   },
-  "environment": "training"
+  "environment": "training",
+  "auth": { "localSignIn": "demo" }
 }

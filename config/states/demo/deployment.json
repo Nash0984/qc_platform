@@ -9,5 +9,6 @@
     "federalOnly": true,
     "accent": "#2f5d8a"
   },
-  "environment": "test"
+  "environment": "test",
+  "auth": { "localSignIn": "demo" }
 }
