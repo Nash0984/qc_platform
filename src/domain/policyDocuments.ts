@@ -6,7 +6,7 @@
  * @module domain/policyDocuments
  * @see HG-7
  * @remarks
- * Data handled: document metadata (identifier, title, issuer, https link, sha256) and review notes; no personal data; every step is audited.
+ * Data handled: document metadata (identifier, title, issuer, https link, sha256) and review notes; no personal data; every step is audited. Registering a document alerts the directors that it waits for review.
  * Access: `param:propose` to register; `config:read` or `param:propose` to list; the HG-7 gate (director, step-up, not the registrant) to review.
  */
 import { randomUUID } from 'node:crypto';
@@ -17,6 +17,7 @@ import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
+import type { AlertService } from './alerts.js';
 
 const text = (max: number) => z.string().trim().max(max);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d, 'Not a real date');
@@ -30,7 +31,7 @@ export const RegisterSchema = z.object({
 
 export class PolicyDocumentService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private alerts?: Pick<AlertService, 'raiseManual'>) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, id: string | undefined, why: string, step = false): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'policy_document', resourceId: id, outcome: 'deny', detail: { reason: why } });
@@ -47,6 +48,7 @@ export class PolicyDocumentService {
     await this.db.query('INSERT INTO policy_documents (id,tenant_id,doc_type,identifier,title,issuer,program,url,sha256,effective_on,registered_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
       [id, this.cfg.tenantId, b.docType, b.identifier, b.title, b.issuer, b.program, b.url, b.sha256.toLowerCase(), b.effectiveOn ?? null, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_doc.register', resourceType: 'policy_document', resourceId: id, outcome: 'success', detail: { identifier: b.identifier, docType: b.docType } });
+    await this.alerts?.raiseManual(id, b.identifier, `New ${b.docType.replace(/_/g, ' ')} registered and waiting for review: ${b.title}.`);
     return { id };
   }
 

@@ -1,0 +1,113 @@
+[
+  {
+    "kind": "test",
+    "ref": "test/calc.edge.test.ts",
+    "label": "calc.edge.test",
+    "sections": [
+      "1120",
+      "1140",
+      "1150",
+      "1170",
+      "273.9",
+      "273.10"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/calc.homeless.test.ts",
+    "label": "calc.homeless.test",
+    "sections": [
+      "273.9"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/calc.stress.test.ts",
+    "label": "calc.stress.test",
+    "sections": [
+      "273.9",
+      "273.10"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/calc.test.ts",
+    "label": "calc.test",
+    "sections": [
+      "1151",
+      "1157",
+      "273.9",
+      "273.10"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/comparison2.test.ts",
+    "label": "comparison2.test",
+    "sections": [
+      "620"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/deadlines.test.ts",
+    "label": "deadlines.test",
+    "sections": [
+      "1422",
+      "1423",
+      "1433"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/disputes.test.ts",
+    "label": "disputes.test",
+    "sections": [
+      "1421",
+      "1422",
+      "1423"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/eligibility.test.ts",
+    "label": "eligibility.test",
+    "sections": [
+      "273.1"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/findings.test.ts",
+    "label": "findings.test",
+    "sections": [
+      "1231"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/sampling.test.ts",
+    "label": "sampling.test",
+    "sections": [
+      "275.11"
+    ]
+  },
+  {
+    "kind": "test",
+    "ref": "test/variance.test.ts",
+    "label": "variance.test",
+    "sections": [
+      "1220",
+      "1231",
+      "1232"
+    ]
+  },
+  {
+    "kind": "screen",
+    "ref": "#/payment-error-rate",
+    "label": "pages/PaymentRate",
+    "sections": [
+      "275.23"
+    ]
+  }
+]
