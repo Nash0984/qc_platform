@@ -12,7 +12,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';
 import type { DocumentService } from '../domain/documents/service.js';
-import { DOC_TYPES } from '../domain/documents/seeds.js';
+import { DOC_TYPES } from '../domain/documents/reference.js';
 
 const p = (req: FastifyRequest) => req.params as { id: string };
 const reason = z.object({ reason: z.string().max(300) }).strict();

@@ -18,7 +18,7 @@ import type { Audit } from '../../audit/chain.js';
 import { Policy, type Principal } from '../../policy/permissions.js';
 import { loadSourceManifest, documentText } from '../../rules/sources.js';
 import { DomainError } from '../errors.js';
-import { CATEGORY, DOC_TYPES, REQUIREMENT_SEEDS, SOURCE_SEEDS } from './seeds.js';
+import { CATEGORY, DOC_TYPES, REQUIREMENT_SEEDS, SOURCE_SEEDS } from './reference.js';
 import { checklist, type DocRow, type ReqRow, type VerRow } from './checklist.js';
 
 const ymd = (v: unknown): string | null => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));

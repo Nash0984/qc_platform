@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Seed data recovered from the earlier system: a document-type to category map, an exemption-to-document requirement map, and the electronic verification sources. Every row is a candidate for review, never approved law, and no source starts live.
- * @module domain/documents/seeds
+ * @file Reference data recovered from the earlier system: a document-type to category map, an exemption-to-document requirement map, and the electronic verification sources. Every row is a candidate for review, never approved law, and no source starts live.
+ * @module domain/documents/reference
  * @see 7 CFR 273; 7 CFR 273.2(f)(4); 42 CFR 435.945; 42 CFR 435.948; 45 CFR 303.3; 42 USC 653; 42 USC 8623; IRS Rev. Proc. 2005-40; IRS Pub. 1075 section 4.2; config/sources
  * @remarks
  * Data handled: none - reference data only; no personal data.
