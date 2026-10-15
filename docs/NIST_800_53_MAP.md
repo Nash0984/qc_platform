@@ -18,7 +18,7 @@ Controls the product itself addresses or inherits. This is not the full baseline
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| AC-2 | Account management | implemented | Accounts are created by an administrator, carry roles, can be disabled, and every change is audited. | code: `src/auth/service.ts`<br>test: `test/auth.test.ts`<br>test: `test/access.matrix.test.ts` |
+| AC-2 | Account management | implemented | Accounts are created by an administrator, carry roles, can be disabled, and every change is audited. | code: `src/auth/service.ts`<br>test: `test/auth.test.ts`<br>test: `test/access.matrix.test.ts`<br>test: `test/localSignIn.test.ts`<br>test: `test/oidcBackchannelLogout.test.ts` |
 | AC-3 | Access enforcement | implemented | Every service call checks a named permission; every route is covered by a guard test. | code: `src/policy/permissions.ts`<br>test: `test/routes.guard.test.ts`<br>test: `test/access.matrix.test.ts` |
 | AC-5 | Separation of duties | implemented | A reviewer cannot clear their own case; a release approver must differ from the recorder; a model approver must differ from its trainer. | code: `src/domain/ops.ts`<br>test: `test/workflow.test.ts` |
 | AC-6 | Least privilege | implemented | Roles are tenant configuration with minimum permissions; service accounts get only adapter permissions. | doc: `docs/ROLE_MODEL.md`<br>test: `test/roleFunctions.test.ts` |
@@ -79,7 +79,7 @@ Controls the product itself addresses or inherits. This is not the full baseline
 | --- | --- | --- | --- | --- |
 | IA-2 | Identification and authentication | implemented | Password plus a second step for everyone; security keys and passkeys supported. | code: `src/auth/service.ts`<br>code: `src/auth/totp.ts`<br>code: `src/auth/webauthn.ts`<br>test: `test/auth.test.ts` |
 | IA-4 | Identifier management | implemented | Each person has one unique account id; ids are never reused. | code: `src/auth/service.ts` |
-| IA-5 | Authenticator management | implemented | Passwords are hashed with scrypt, checked against common lists and length rules; recovery codes are one time. | code: `src/auth/crypto.ts`<br>test: `test/auth.test.ts` |
+| IA-5 | Authenticator management | implemented | Passwords are hashed with PBKDF2-HMAC-SHA-512, checked against common lists and length rules; recovery codes are one time. | code: `src/auth/crypto.ts`<br>test: `test/auth.test.ts`<br>test: `test/passwordHash.test.ts` |
 | IA-8 | Non-organizational users | partial | Federation through OIDC or SAML for State staff is built; no outside users have accounts. | code: `src/auth/federation.ts`<br>test: `test/identity.test.ts` |
 
 ## IR
@@ -134,7 +134,7 @@ Controls the product itself addresses or inherits. This is not the full baseline
 | SC-7 | Boundary protection | inherited | Network boundary is the host's; the app trusts only named proxies. | code: `src/server.ts` |
 | SC-8 | Transmission confidentiality and integrity | partial | Production refuses a non-HTTPS base URL; the TLS scan result is recorded as evidence. | code: `src/server.ts`<br>ops: `tls_scan` |
 | SC-12 | Cryptographic key establishment and management | partial | A data key is read from the environment; no rotation tool or key management service yet. | code: `src/auth/crypto.ts` |
-| SC-13 | Cryptographic protection | partial | Standard libraries for AES-GCM, SHA-256 and scrypt; no FIPS 140 validated module is claimed. | code: `src/auth/crypto.ts` |
+| SC-13 | Cryptographic protection | partial | Node crypto (OpenSSL) for AES-256-GCM, SHA-256 and PBKDF2-HMAC-SHA-512, all in the OpenSSL FIPS provider. No FIPS 140 validated module is claimed: the host must run Node against a validated OpenSSL in FIPS mode. | code: `src/auth/crypto.ts` |
 | SC-28 | Protection of information at rest | partial | Sensitive case fields are encrypted by the application; storage encryption is the host's and is recorded as evidence. | code: `src/auth/crypto.ts`<br>ops: `encryption_check` |
 
 ## SI

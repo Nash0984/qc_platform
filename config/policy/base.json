@@ -108,7 +108,8 @@
     "qc_director": {
       "kind": "human",
       "casework": true,
-      "permissions": ["help:propose", 
+      "permissions": [
+        "help:propose",
         "case:read:state",
         "case:read:unit",
         "analytics:read:state",
@@ -284,7 +285,8 @@
     "system_admin": {
       "kind": "human",
       "casework": false,
-      "permissions": ["help:propose", 
+      "permissions": [
+        "help:propose",
         "user:admin",
         "config:read",
         "config:admin",
@@ -586,10 +588,11 @@
     }
   ],
   "auth": {
+    "localSignIn": "break_glass_only",
     "password": {
       "minLength": 14,
       "denyCommon": true,
-      "scryptN": 32768
+      "pbkdf2Iterations": 210000
     },
     "lockout": {
       "maxFailures": 5,
@@ -617,7 +620,7 @@
       "map": {}
     },
     "idpStaffRefClaim": "staff_id",
-    "$note": "OIDC and SAML providers are added here per state (IAL2/AAL2 federation). Built-in accounts remain for the sidecar mode."
+    "$note": "Staff sign in through the State's identity provider (OIDC or SAML, IAL2/AAL2 federation), added here per state. localSignIn decides who may use a platform-held password: break_glass_only (default), off, or demo (test and training deployments only)."
   },
   "workflow": {
     "stages": [

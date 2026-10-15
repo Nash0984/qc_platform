@@ -37,16 +37,29 @@ const Gate = z.object({
   systemMayDecide: z.boolean(),
   scope: z.string().optional(),
 });
-const RoleId = z.string().regex(/^[a-z0-9_]+$/, 'a role id uses lowercase letters, digits and underscores');
+const RoleId = z
+  .string()
+  .regex(
+    /^[a-z0-9_]+$/,
+    "a role id uses lowercase letters, digits and underscores",
+  );
 
 /** The roles a tenant has named for a job, as a list of ids. */
-export function rolesFor(cfg: Pick<TenantConfig, 'roleFunctions'>, fn: keyof TenantConfig['roleFunctions']): string[] {
+export function rolesFor(
+  cfg: Pick<TenantConfig, "roleFunctions">,
+  fn: keyof TenantConfig["roleFunctions"],
+): string[] {
   return cfg.roleFunctions[fn];
 }
 
 /** The same list as quoted SQL values. Ids are checked against a strict pattern when the configuration loads. */
-export function roleSql(cfg: Pick<TenantConfig, 'roleFunctions'>, fn: keyof TenantConfig['roleFunctions']): string {
-  return rolesFor(cfg, fn).map((r) => `'${r}'`).join(',');
+export function roleSql(
+  cfg: Pick<TenantConfig, "roleFunctions">,
+  fn: keyof TenantConfig["roleFunctions"],
+): string {
+  return rolesFor(cfg, fn)
+    .map((r) => `'${r}'`)
+    .join(",");
 }
 
 export const TenantConfigSchema = z.object({
@@ -61,9 +74,19 @@ export const TenantConfigSchema = z.object({
       z.boolean().optional(),
     accent: z.string(),
     /** Where the State's logo is served from: a path on this site that starts with one slash, because the page security policy blocks images from other hosts. Screens show the agency name as text when it is empty. */
-    logoUrl: z.string().trim().max(300).regex(/^\/[^\s/][^\s]*$/, "Use a path on this site that starts with /").optional(),
+    logoUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^\/[^\s/][^\s]*$/, "Use a path on this site that starts with /")
+      .optional(),
     /** The State's public web address, shown in the footer. */
-    webAddress: z.string().trim().max(300).regex(/^https:\/\/[^\s@]+$/, "Use a plain https address").optional(),
+    webAddress: z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^https:\/\/[^\s@]+$/, "Use a plain https address")
+      .optional(),
     /** The address system email comes from. */
     emailSender: z.string().trim().max(200).email().optional(),
     /** The State's own legal footer text, shown on every screen in production. */
@@ -72,8 +95,18 @@ export const TenantConfigSchema = z.object({
     helpPhone: z.string().trim().max(40).optional(),
     helpEmail: z.string().trim().max(200).email().optional(),
     /** The State's accessibility statement and privacy notice, linked from the footer. */
-    accessibilityUrl: z.string().trim().max(300).regex(/^https:\/\/[^\s@]+$/, "Use a plain https address").optional(),
-    privacyUrl: z.string().trim().max(300).regex(/^https:\/\/[^\s@]+$/, "Use a plain https address").optional(),
+    accessibilityUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^https:\/\/[^\s@]+$/, "Use a plain https address")
+      .optional(),
+    privacyUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .regex(/^https:\/\/[^\s@]+$/, "Use a plain https address")
+      .optional(),
     /** One line on how to get help in another language, shown in the footer. */
     languageAccessNotice: z.string().trim().max(300).optional(),
     /** The vendor appears on screens, letters and exports only when the State keeps it: set both. */
@@ -84,7 +117,10 @@ export const TenantConfigSchema = z.object({
   roles: z.record(z.string(), Role),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
   /** Which of this tenant's roles do each job the product needs done (for example, who counts as a reviewer). A tenant renames or adds roles here, not in code. */
-  roleFunctions: z.object({ reviewer: z.array(RoleId).min(1), supervisor: z.array(RoleId).min(1) }),
+  roleFunctions: z.object({
+    reviewer: z.array(RoleId).min(1),
+    supervisor: z.array(RoleId).min(1),
+  }),
   separationOfDuties: z.array(
     z.object({
       id: z.string(),
@@ -95,10 +131,15 @@ export const TenantConfigSchema = z.object({
   ),
   humanGates: z.array(Gate),
   auth: z.object({
+    /** Who may sign in with an email and password held by the platform. off: nobody; everyone uses the State's identity provider. break_glass_only: only the break-glass administrator (NIST 800-53 AC-2(2), DE-7.7). demo: any local account; test and training deployments only. */
+    localSignIn: z
+      .enum(["off", "break_glass_only", "demo"])
+      .default("break_glass_only"),
     password: z.object({
       minLength: z.number(),
       denyCommon: z.boolean(),
-      scryptN: z.number(),
+      /** PBKDF2-HMAC-SHA-512 iterations for platform-held passwords. 210,000 is the OWASP figure; tests lower it for speed. */
+      pbkdf2Iterations: z.number().int().min(1000).default(210_000),
     }),
     lockout: z.object({ maxFailures: z.number(), lockMinutes: z.number() }),
     session: z.object({
@@ -262,6 +303,20 @@ export type TenantConfig = z.infer<typeof TenantConfigSchema>;
 /** Invariants that make "a human decides" a property of the configuration, not a convention. */
 export function validateInvariants(c: TenantConfig): string[] {
   const errs: string[] = stageProblems(c);
+  if (c.auth.localSignIn === "demo" && c.environment === "production")
+    errs.push(
+      'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
+    );
+  if (c.environment === "production")
+    for (const p of c.auth.oidc.providers as {
+      id?: string;
+      issuer?: string;
+      allowInsecureHttp?: boolean;
+    }[])
+      if (p.allowInsecureHttp || !String(p.issuer ?? "").startsWith("https://"))
+        errs.push(
+          `auth.oidc provider ${p.id}: a production deployment must reach its identity provider over https`,
+        );
   for (const g of c.humanGates) {
     if (g.systemMayDecide) errs.push(`${g.id}: systemMayDecide must be false`);
     const r = c.roles[g.requiredRole];

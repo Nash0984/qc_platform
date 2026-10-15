@@ -1,6 +1,7 @@
 # Authentication design
 
-- **Passwords**: min 14 chars (config), scrypt, lockout after 5 failures in 15 min.
+- **Who uses a password**: `auth.localSignIn` per deployment. `break_glass_only` (default): only the break-glass administrator; staff sign in through the State identity provider (OIDC or SAML). `off`: nobody. `demo`: any local account, refused in a production deployment.
+- **Passwords**: min 14 chars (config), PBKDF2-HMAC-SHA-512 (FIPS-approved, NIST SP 800-132) with a 16-byte salt and 210,000 iterations (config), lockout after 5 failures in 15 min. Earlier scrypt hashes still verify and are replaced at the next sign-in.
 - **MFA is required for every human user** before any case data is reachable. Sessions are staged `pending -> enroll -> full`; the server refuses all non-auth routes until `full`. Methods: TOTP (RFC 6238, replay-protected), WebAuthn passkeys/security keys (AAL2), 10 single-use recovery codes.
 - **Step-up**: decision gates marked `stepUp` need MFA within 5 min (config); the UI prompts and retries.
 - **Sessions**: opaque random token, stored hashed, HttpOnly + SameSite=Strict (+Secure in production), idle 15 min, absolute 8 h, revoked on role change or disable. CSRF header required on every state-changing call.

@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests the per-deployment local sign-in setting: demo lets any local account use a password, break_glass_only lets only the break-glass administrator, off lets nobody, refusals are logged, and a production deployment cannot choose demo.
+ * @module localSignIn.test
+ * @see DE-7.7; DQ-11; NIST 800-53 AC-2(2)
+ * @remarks
+ * Data handled: invented test accounts only; no real data.
+ * Access: none - runs in an in-memory test database with test principals.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apiEnv } from "./support.js";
+import { loadStateConfig, validateInvariants } from "../src/config.js";
+import { DEMO_PASSWORD } from "../tools/demo/seed.js";
+
+const BG = "breakglass@demo.example";
+const BG_PW = "Correct-Horse-Battery-Staple-42!";
+const mode = (m: "off" | "break_glass_only" | "demo") => (c: any) => {
+  c.breakGlass = { email: BG, maxHours: 4 };
+  c.auth.localSignIn = m;
+};
+const login = (
+  e: Awaited<ReturnType<typeof apiEnv>>,
+  email: string,
+  password: string,
+) => e.call({}, "POST", "/api/auth/login", { email, password });
+async function activeBreakGlass(e: Awaited<ReturnType<typeof apiEnv>>) {
+  await e.auth.createUser({
+    email: BG,
+    name: "Break-glass administrator",
+    password: BG_PW,
+    roles: ["system_admin"],
+    actorId: "test",
+  });
+}
+
+test("the shipped deployments: demo and training use demo; Delaware keeps the default, break-glass only", () => {
+  assert.equal(loadStateConfig("demo").auth.localSignIn, "demo");
+  assert.equal(loadStateConfig("training").auth.localSignIn, "demo");
+  assert.equal(loadStateConfig("de").auth.localSignIn, "break_glass_only");
+});
+
+test("a production deployment cannot let every local account sign in with a password", () => {
+  const c = loadStateConfig("demo");
+  c.environment = "production";
+  assert.ok(validateInvariants(c).some((m) => m.includes("localSignIn")));
+  c.auth.localSignIn = "break_glass_only";
+  assert.ok(!validateInvariants(c).some((m) => m.includes("localSignIn")));
+});
+
+test("demo: any local account signs in with its password, and the sign-in screen is told the mode", async () => {
+  const e = await apiEnv(mode("demo"));
+  assert.equal(
+    (await login(e, "reviewer1@demo.example", DEMO_PASSWORD)).status,
+    200,
+  );
+  assert.equal(
+    (await e.call({}, "GET", "/api/config/public")).json.localSignIn,
+    "demo",
+  );
+});
+
+test("break_glass_only: staff are sent to the State sign-in, the break-glass administrator may use a password, and refusals are logged", async () => {
+  const e = await apiEnv(mode("break_glass_only"));
+  const r = await login(e, "reviewer1@demo.example", DEMO_PASSWORD);
+  assert.equal(r.status, 403);
+  assert.equal(r.json.code ?? r.json.error, "local_signin_off");
+  assert.match(r.json.message, /State account/);
+  await activeBreakGlass(e);
+  assert.equal(
+    (await login(e, BG, "wrong-password-for-test")).status,
+    401,
+    "the break-glass account still needs its own password",
+  );
+  assert.equal(
+    (await login(e, BG.toUpperCase(), BG_PW)).status,
+    200,
+    "email case does not matter",
+  );
+  const denies = (
+    await e.db.query<any>(
+      `SELECT detail FROM audit_log WHERE action='auth.login' AND outcome='deny'`,
+    )
+  ).rows;
+  assert.ok(
+    denies.some((d) =>
+      JSON.stringify(d.detail).includes("localSignIn break_glass_only"),
+    ),
+  );
+  assert.equal(
+    (await e.call({}, "GET", "/api/config/public")).json.localSignIn,
+    "break_glass_only",
+  );
+});
+
+test("break_glass_only with no break-glass account configured: nobody signs in with a password", async () => {
+  const e = await apiEnv((c: any) => {
+    c.auth.localSignIn = "break_glass_only";
+    delete c.breakGlass;
+  });
+  assert.equal(
+    (await login(e, "reviewer1@demo.example", DEMO_PASSWORD)).status,
+    403,
+  );
+});
+
+test("off: nobody signs in with a password, not even the break-glass administrator", async () => {
+  const e = await apiEnv(mode("off"));
+  await activeBreakGlass(e);
+  const r = await login(e, BG, BG_PW);
+  assert.equal(r.status, 403);
+  assert.match(r.json.message, /turned off/);
+});

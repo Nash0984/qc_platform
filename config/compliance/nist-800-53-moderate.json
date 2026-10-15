@@ -27,6 +27,14 @@
         {
           "type": "test",
           "ref": "test/access.matrix.test.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/localSignIn.test.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/oidcBackchannelLogout.test.ts"
         }
       ]
     },
@@ -513,7 +521,7 @@
       "family": "IA",
       "title": "Authenticator management",
       "status": "implemented",
-      "how": "Passwords are hashed with scrypt, checked against common lists and length rules; recovery codes are one time.",
+      "how": "Passwords are hashed with PBKDF2-HMAC-SHA-512, checked against common lists and length rules; recovery codes are one time.",
       "evidence": [
         {
           "type": "code",
@@ -522,6 +530,10 @@
         {
           "type": "test",
           "ref": "test/auth.test.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/passwordHash.test.ts"
         }
       ]
     },
@@ -734,7 +746,7 @@
       "family": "SC",
       "title": "Cryptographic protection",
       "status": "partial",
-      "how": "Standard libraries for AES-GCM, SHA-256 and scrypt; no FIPS 140 validated module is claimed.",
+      "how": "Node crypto (OpenSSL) for AES-256-GCM, SHA-256 and PBKDF2-HMAC-SHA-512, all in the OpenSSL FIPS provider. No FIPS 140 validated module is claimed: the host must run Node against a validated OpenSSL in FIPS mode.",
       "evidence": [
         {
           "type": "code",

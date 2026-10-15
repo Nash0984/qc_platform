@@ -38,7 +38,7 @@ State QC reviewer, QC supervisor (restored; clearance authority), second-party r
 11. **Analytics service**: extra check list (rebuild in progress, slices 1 to 5 built as services only; slices 6 to 9 not built), drift, fairness, cost-share what-if. See section 7.
 12. **Reporting/export**: SNAP-QCS variable-length export, internal dashboards, PER by stratum with confidence interval.
 13. **Audit service**: SHA-256 hash-chained log, DB trigger blocks update/delete, verifiable by a chain-verify job.
-14. **Auth**: scrypt passwords, TOTP, recovery codes, WebAuthn, OIDC; SAML (untested); sessions, CSRF header, API keys.
+14. **Auth**: PBKDF2-HMAC-SHA-512 passwords (break-glass and demo only, per auth.localSignIn), TOTP, recovery codes, WebAuthn, OIDC; SAML (untested); sessions, CSRF header, API keys.
 15. **Notice templates and delivery**: templates with translation_status (machine_draft or human_reviewed with reviewer and date); plain-language lint at runtime.
 16. **Front end**: React/Vite/Tailwind/shadcn built into public/. HOLD: no redesign until Graham sends updated screens. WCAG 2.1 AA audit pending approval.
 

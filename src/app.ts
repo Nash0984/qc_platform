@@ -139,6 +139,13 @@ export async function buildApp(d: Deps): Promise<{
     logger: false,
     trustProxy: d.trustedProxies?.length ? d.trustedProxies : false,
   });
+  // Identity providers post HTML forms: the SAML response (SAML 2.0 HTTP-POST binding) and the OIDC back-channel logout token.
+  app.addContentTypeParser(
+    "application/x-www-form-urlencoded",
+    { parseAs: "string", bodyLimit: 256 * 1024 },
+    (_req, body, done) =>
+      done(null, Object.fromEntries(new URLSearchParams(body as string))),
+  );
   const audit = new Audit(d.db, d.cfg.tenantId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
   await seedRules(d.db);
@@ -225,9 +232,15 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   const dictSvc = new DataDictionaryService(d.db, d.cfg, audit);
-  registerAssuranceRoutes(app, { svc: new AssuranceService(d.db, d.cfg, audit, todayYmd), principalOf });
+  registerAssuranceRoutes(app, {
+    svc: new AssuranceService(d.db, d.cfg, audit, todayYmd),
+    principalOf,
+  });
   registerDataDictionaryRoutes(app, { svc: dictSvc, principalOf });
-  registerModelSourceRoutes(app, { svc: new ModelSourceService(d.db, d.cfg, audit), principalOf });
+  registerModelSourceRoutes(app, {
+    svc: new ModelSourceService(d.db, d.cfg, audit),
+    principalOf,
+  });
   registerNotificationRoutes(app, { svc: notifySvc, principalOf });
   registerAlertRoutes(app, { svc: alertSvc, principalOf });
   const langSvc = new LanguageAccessService(d.db, d.cfg, audit);
@@ -243,7 +256,10 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerAccessRoutes(app, { svc: access, principalOf });
-  registerHelpRoutes(app, { svc: new HelpContentService(d.db, d.cfg, audit), principalOf });
+  registerHelpRoutes(app, {
+    svc: new HelpContentService(d.db, d.cfg, audit),
+    principalOf,
+  });
   const ieeRegistry = new MappingRegistry(d.db, d.cfg, audit),
     ieeStore = new IeeExtractStore(d.db, d.cfg, audit);
   const ieeSchedules = new IeeScheduleService(
@@ -255,7 +271,8 @@ export async function buildApp(d: Deps): Promise<{
     () => caseKeyFrom(loadDataKey()),
     () => scheduleEnvFromProcess(),
     // The outbound call is injected here so no file under src/iee names it.
-    ((u: string, i: unknown) => fetch(u, i as RequestInit)) as unknown as FetchLike,
+    ((u: string, i: unknown) =>
+      fetch(u, i as RequestInit)) as unknown as FetchLike,
   );
   // X-4.4: scheduled extract loads. Like the other timers, they run only when QCP_SCHEDULER=1, never in tests.
   if (process.env.QCP_SCHEDULER === "1") {
@@ -338,7 +355,15 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerSampleRoutes(app, {
-    svc: new SampleService(d.db, d.cfg, audit, svc, qc, new OfficialRates(), dictSvc),
+    svc: new SampleService(
+      d.db,
+      d.cfg,
+      audit,
+      svc,
+      qc,
+      new OfficialRates(),
+      dictSvc,
+    ),
     principalOf,
   });
   registerIdentityRoutes(app, {
