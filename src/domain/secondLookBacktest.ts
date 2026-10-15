@@ -9,8 +9,8 @@
  * Data handled: certified-record features and the final QC outcome per case, keyed by an opaque case key; results are aggregate counts and rates with no case keys.
  * Access: none - pure computation; the caller decides who may run or read it.
  */
-import type { FeatureSet } from './secondLookFeatures.js';
-import { secondLookIndexed, type RuleIndex } from './secondLookRules.js';
+import type { FeatureSet } from "./secondLookFeatures.js";
+import { secondLookIndexed, type RuleIndex } from "./secondLookRules.js";
 
 /** A sampled case as it stood at certification, with its final QC result. Only random-sample cases may be used as labels (cases sent for extra review by the screen never are). */
 export interface LabelledCase {
@@ -24,18 +24,33 @@ export interface LabelledCase {
   errorDollars: number;
   /** Group name to group value (for the fairness report), e.g. { household: '4+' }. Aggregate use only. */
   groups?: Record<string, string>;
+  /** FNS 380-1 element codes of the error found. Present only on error cases, and only when the source reports them. */
+  elements?: string[];
 }
 
-export interface Interval { estimate: number | null; low: number | null; high: number | null; n: number }
+export interface Interval {
+  estimate: number | null;
+  low: number | null;
+  high: number | null;
+  n: number;
+}
 
 /** Wilson score interval for k of n (z = 1.96, 95 percent). With n = 0 every figure is null: no data is never a zero. */
 export function wilson(k: number, n: number, z = 1.96): Interval {
-  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 0 || k < 0 || k > n) throw new RangeError('wilson needs 0 <= k <= n, both whole numbers');
+  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 0 || k < 0 || k > n)
+    throw new RangeError("wilson needs 0 <= k <= n, both whole numbers");
   if (n === 0) return { estimate: null, low: null, high: null, n: 0 };
-  const p = k / n; const z2 = z * z;
+  const p = k / n;
+  const z2 = z * z;
   const centre = (p + z2 / (2 * n)) / (1 + z2 / n);
-  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
-  return { estimate: p, low: Math.max(0, centre - half), high: Math.min(1, centre + half), n };
+  const half =
+    (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
+  return {
+    estimate: p,
+    low: Math.max(0, centre - half),
+    high: Math.min(1, centre + half),
+    n,
+  };
 }
 
 export interface BacktestResult {
@@ -63,39 +78,101 @@ export interface BacktestResult {
   dollarsPerFlag: number | null;
 }
 
-export function backtest(cases: readonly LabelledCase[], idx: RuleIndex): BacktestResult {
-  let scored = 0; let unavailable = 0; let unavailableErrors = 0; let flagged = 0; let errors = 0; let flaggedErrors = 0;
-  let dollarsAll = 0; let dollarsFlagged = 0;
+export function backtest(
+  cases: readonly LabelledCase[],
+  idx: RuleIndex,
+): BacktestResult {
+  let scored = 0;
+  let unavailable = 0;
+  let unavailableErrors = 0;
+  let flagged = 0;
+  let errors = 0;
+  let flaggedErrors = 0;
+  let dollarsAll = 0;
+  let dollarsFlagged = 0;
   for (const c of cases) {
-    if (!Number.isFinite(c.errorDollars) || c.errorDollars < 0) throw new RangeError('errorDollars must be a number of at least 0');
+    if (!Number.isFinite(c.errorDollars) || c.errorDollars < 0)
+      throw new RangeError("errorDollars must be a number of at least 0");
     const s = secondLookIndexed(idx, c.features);
-    if (s.status === 'unavailable') { unavailable += 1; if (c.error) unavailableErrors += 1; continue; }
+    if (s.status === "unavailable") {
+      unavailable += 1;
+      if (c.error) unavailableErrors += 1;
+      continue;
+    }
     scored += 1;
-    if (c.error) { errors += 1; dollarsAll += c.errorDollars; }
-    if (s.status === 'flagged') { flagged += 1; if (c.error) { flaggedErrors += 1; dollarsFlagged += c.errorDollars; } }
+    if (c.error) {
+      errors += 1;
+      dollarsAll += c.errorDollars;
+    }
+    if (s.status === "flagged") {
+      flagged += 1;
+      if (c.error) {
+        flaggedErrors += 1;
+        dollarsFlagged += c.errorDollars;
+      }
+    }
   }
-  const base = wilson(errors, scored); const prec = wilson(flaggedErrors, flagged);
-  const lift = prec.estimate !== null && base.estimate ? prec.estimate / base.estimate : null;
-  const liftLow = prec.low !== null && base.estimate ? prec.low / base.estimate : null;
+  const base = wilson(errors, scored);
+  const prec = wilson(flaggedErrors, flagged);
+  const lift =
+    prec.estimate !== null && base.estimate
+      ? prec.estimate / base.estimate
+      : null;
+  const liftLow =
+    prec.low !== null && base.estimate ? prec.low / base.estimate : null;
   return {
-    nCases: cases.length, nScored: scored, nUnavailable: unavailable, nUnavailableErrors: unavailableErrors, nFlagged: flagged,
-    flagRate: wilson(flagged, scored), baseRate: base, precision: prec, recall: wilson(flaggedErrors, errors), lift, liftLow,
-    dollarRecall: dollarsAll > 0 ? dollarsFlagged / dollarsAll : null, dollarsPerFlag: flagged ? dollarsFlagged / flagged : null,
+    nCases: cases.length,
+    nScored: scored,
+    nUnavailable: unavailable,
+    nUnavailableErrors: unavailableErrors,
+    nFlagged: flagged,
+    flagRate: wilson(flagged, scored),
+    baseRate: base,
+    precision: prec,
+    recall: wilson(flaggedErrors, errors),
+    lift,
+    liftLow,
+    dollarRecall: dollarsAll > 0 ? dollarsFlagged / dollarsAll : null,
+    dollarsPerFlag: flagged ? dollarsFlagged / flagged : null,
   };
 }
 
 /** Splits off the latest calendar year of sample months as the hold-out. Null when the cases cover one year or fewer, because nothing can then be held out. */
-export function holdOutLatestYear(cases: readonly LabelledCase[]): { train: LabelledCase[]; holdout: LabelledCase[]; year: string } | null {
+export function holdOutLatestYear(
+  cases: readonly LabelledCase[],
+): { train: LabelledCase[]; holdout: LabelledCase[]; year: string } | null {
   const years = [...new Set(cases.map((c) => c.month.slice(0, 4)))].sort();
   if (years.length < 2) return null;
   const year = years[years.length - 1]!;
-  return { train: cases.filter((c) => c.month.slice(0, 4) !== year), holdout: cases.filter((c) => c.month.slice(0, 4) === year), year };
+  return {
+    train: cases.filter((c) => c.month.slice(0, 4) !== year),
+    holdout: cases.filter((c) => c.month.slice(0, 4) === year),
+    year,
+  };
 }
 
-export interface ListComparison { a: BacktestResult; b: BacktestResult; sameCases: number; precisionDifference: number | null; dollarRecallDifference: number | null }
+export interface ListComparison {
+  a: BacktestResult;
+  b: BacktestResult;
+  sameCases: number;
+  precisionDifference: number | null;
+  dollarRecallDifference: number | null;
+}
 /** Both lists on the same cases, as upstream recommends: national-only against blended. */
-export function compareLists(cases: readonly LabelledCase[], a: RuleIndex, b: RuleIndex): ListComparison {
-  const ra = backtest(cases, a); const rb = backtest(cases, b);
-  const diff = (x: number | null, y: number | null) => (x === null || y === null ? null : x - y);
-  return { a: ra, b: rb, sameCases: cases.length, precisionDifference: diff(ra.precision.estimate, rb.precision.estimate), dollarRecallDifference: diff(ra.dollarRecall, rb.dollarRecall) };
+export function compareLists(
+  cases: readonly LabelledCase[],
+  a: RuleIndex,
+  b: RuleIndex,
+): ListComparison {
+  const ra = backtest(cases, a);
+  const rb = backtest(cases, b);
+  const diff = (x: number | null, y: number | null) =>
+    x === null || y === null ? null : x - y;
+  return {
+    a: ra,
+    b: rb,
+    sameCases: cases.length,
+    precisionDifference: diff(ra.precision.estimate, rb.precision.estimate),
+    dollarRecallDifference: diff(ra.dollarRecall, rb.dollarRecall),
+  };
 }

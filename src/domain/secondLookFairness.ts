@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fairness report and promotion gates for the second-look list, as pure evaluators: flag rate, error rate, precision, recall and review burden per group the State names (aggregate only, with a minimum group size and an insufficient_data state), a two-proportion test of each group against the rest, and the gate check a rule list must pass before it goes live (sample size, accuracy floor, availability, hold-out, fairness evidence, health on labelled results, and an approver who is not the preparer).
+ * @file Fairness report and promotion gates for the extra check list, as pure evaluators: flag rate, error rate, precision, recall and review burden per group the State names (aggregate only, with a minimum group size and an insufficient_data state), a two-proportion test of each group against the rest, and the gate check a rule list must pass before it goes live (sample size, accuracy floor, availability, hold-out, fairness evidence, health on labelled results, and an approver who is not the preparer).
  * @module domain/secondLookFairness
  * @see docs/SECOND_LOOK_DESIGN.md (Fairness and regulatory guardrails; Labels, validation and promotion; slice 7); X-16.3; X-16.4
  * @remarks

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the second-look list's emergency switch-off: one QC Director with a fresh second factor and a written reason turns the screen off at once; the administrator, a stale second factor, a thin reason or an already-off screen are refused; runs stop; the row is flagged and audited; turning the screen back on still needs evidence and a second person.
+ * @file Tests the extra check list's emergency switch-off: one QC Director with a fresh second factor and a written reason turns the screen off at once; the administrator, a stale second factor, a thin reason or an already-off screen are refused; runs stop; the row is flagged and audited; turning the screen back on still needs evidence and a second person.
  * @module secondLookEmergencyOff.test
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks

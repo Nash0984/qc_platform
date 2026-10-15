@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Runs the second-look list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
+ * @file Runs the extra check list: on one sampled case (one prediction row, and an HG-2 suggestion when flagged) or over a whole month's file (prediction rows, then a supervisor's work list of flagged cases plus a blind random comparison group, and the supervisor's recorded decisions). It never reads or writes the QC sample tables.
  * @module domain/secondLookService
  * @remarks
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
@@ -26,7 +26,7 @@ import { toCertFacts } from '../iee/toEngine.js';
 
 /** What was run: the list file, its trusted digest, the review budget and which rule roles were active. */
 export interface SecondLookModel {
-  id: string; version: string; listFile: string; budget: '05' | '10'; roles: ('core' | 'buffer')[]; list: RuleList;
+  id: string; version: string; listFile: string; budget: '05' | '10' | 'learned'; roles: ('core' | 'buffer')[]; list: RuleList;
 }
 export const MODEL_ID = 'snap_qc_rule_list';
 const SOURCE_VERSION = 'giannella-v2.7.0';
@@ -34,12 +34,15 @@ export { SECOND_LOOK_DIR };
 
 /** Builds the model identity for a delivered list, from the manifest. The file name carries the budget (budget05 or budget10). */
 export function loadSecondLookModel(listFile: string, dir: string = SECOND_LOOK_DIR, roles: ('core' | 'buffer')[] = ['core']): SecondLookModel {
+  const list = loadDeliveredList(dir, listFile);
+  // A learned list has no review budget; it is identified by its own digest.
+  if (/^learned_[a-z0-9_]+\.csv$/.test(listFile)) return { id: 'learned-rules', version: list.fileSha256.slice(0, 12), listFile, budget: 'learned', roles, list };
   const m = /budget(05|10)\.csv$/.exec(listFile);
-  if (!m) throw new DomainError('bad_model', 'List file name must end in budget05.csv or budget10.csv', 400);
-  return { id: MODEL_ID, version: SOURCE_VERSION, listFile, budget: m[1] as '05' | '10', roles, list: loadDeliveredList(dir, listFile) };
+  if (!m) throw new DomainError('bad_model', 'List file name must end in budget05.csv or budget10.csv, or be a learned list', 400);
+  return { id: MODEL_ID, version: SOURCE_VERSION, listFile, budget: m[1] as '05' | '10', roles, list };
 }
 
-export type UnavailableReason = Extract<CaseSecondLook, { status: 'unavailable' }>['reason'] | 'case_type_not_modelled' | 'calculation_failed' | 'case_data_unreadable';
+export type UnavailableReason = Extract<CaseSecondLook, { status: 'unavailable' }>['reason'] | 'case_type_not_modelled' | 'program_not_modelled' | 'calculation_failed' | 'case_data_unreadable';
 export type SecondLookResult = 'flagged' | 'not_flagged' | 'unavailable';
 export interface PredictionRow {
   id: string; caseId: string | null; runKind: 'sampled_case' | 'file_run'; sampleMonth: string; modelId: string; modelVersion: string; listFile: string; listSha256: string; budget: string;
@@ -72,7 +75,7 @@ const DataSchema = z.object({ ew: z.object({ hh: z.number() }).passthrough(), fa
 const featureValues = (f: FeatureSet): Record<string, number | null> => Object.fromEntries(FEATURE_NAMES.map((n) => [n, f[n].ok ? (f[n] as { value: number }).value : null]));
 
 /**
- * The second-look list as it touches cases. It records what it saw and, for a flagged sampled case, opens one human decision (HG-2).
+ * The extra check list as it touches cases. It records what it saw and, for a flagged sampled case, opens one human decision (HG-2).
  * It reads cases and writes only second_look_predictions, hitl_tasks and the audit log. It has no access to the sample tables or to
  * sample selection, by construction (test/secondLookService.test.ts reads this file and the migration to prove it).
  */
@@ -126,6 +129,8 @@ export class SecondLookService {
       else {
         const parsed = DataSchema.safeParse(JSON.parse(c.data));
         if (!parsed.success) screen = { status: 'unavailable', reason: 'case_data_unreadable', needs: [] };
+        // X-16.6: the list was built from SNAP cases only, so any other program is refused, never scored.
+        else if (parsed.data.face.program.trim().toUpperCase() !== 'SNAP') screen = { status: 'unavailable', reason: 'program_not_modelled', needs: [] };
         else {
           const ew = parsed.data.ew as unknown as Inputs;
           let result: CalcResult | undefined;
@@ -270,7 +275,7 @@ export class SecondLookService {
 
   private async runUnderSettings(sampleMonth: string, runBy: string): Promise<RunSummary> {
     const cur = await new SecondLookSettingsService(this.db, this.cfg, this.audit).current();
-    if (!cur || !cur.enabled) throw new DomainError('second_look_off', 'The second-look list is switched off. Settings must be approved and enabled before it can run', 409);
+    if (!cur || !cur.enabled) throw new DomainError('second_look_off', 'The extra check list is switched off. Settings must be approved and enabled before it can run', 409);
     return this.scoreFile(sampleMonth, loadSecondLookModel(cur.listFile, SECOND_LOOK_DIR, cur.roles), runBy, cur.version);
   }
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the whole-file second-look list: scoring a month, the supervisor's work list with its blind random comparison group, recorded decisions, the run report, and proof that none of it touches QC sample selection.
+ * @file Tests the whole-file extra check list: scoring a month, the supervisor's work list with its blind random comparison group, recorded decisions, the run report, and proof that none of it touches QC sample selection.
  * @module secondLookWorklist.test
  * @see docs/SECOND_LOOK_DESIGN.md
  * @remarks

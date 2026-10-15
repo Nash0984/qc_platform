@@ -12,7 +12,7 @@
 import type { CalcResult, Inputs } from './calc.js';
 
 /**
- * Evidence contract for the second-look list (design: docs/SECOND_LOOK_DESIGN.md).
+ * Evidence contract for the extra check list (design: docs/SECOND_LOOK_DESIGN.md).
  * A feature is either a number or `unavailable` with the inputs it needed. Nothing is ever defaulted to zero or "low":
  * a missing input never looks like a real value. Only the agency's certified figures feed these features, never the
  * reviewer's, and never a field that interviews often correct.

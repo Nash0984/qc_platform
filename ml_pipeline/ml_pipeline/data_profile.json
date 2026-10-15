@@ -1,0 +1,252 @@
+{
+  "schema_version": "1",
+  "created": "2026-10-14",
+  "shape": {
+    "n_rows": 70667,
+    "n_cols": 23,
+    "memory_mb": 30.1,
+    "sampled": false,
+    "sample_rows": null
+  },
+  "target": {
+    "name": "error",
+    "task": "binary",
+    "n_classes": 2,
+    "class_balance": {
+      "0": 0.8474,
+      "1": 0.1526
+    },
+    "minority_frac": 0.1526
+  },
+  "columns": {
+    "county": {
+      "kind": "categorical",
+      "missing_frac": 0.0,
+      "n_unique": 10,
+      "unique_frac": 0.0001,
+      "n_levels": 10,
+      "top": {
+        "County 09": 0.1107,
+        "County 06": 0.104,
+        "County 01": 0.1026,
+        "County 02": 0.1021,
+        "County 10": 0.1013
+      }
+    },
+    "error": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 2,
+      "unique_frac": 0.0,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 1.0,
+      "skew": 1.932,
+      "outlier_frac": 0.0
+    },
+    "error_dollars": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 1111,
+      "unique_frac": 0.0157,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 2460.0,
+      "skew": 5.2272,
+      "outlier_frac": 0.0
+    },
+    "HH_size_n": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 11,
+      "unique_frac": 0.0002,
+      "min": 1.0,
+      "median": 1.0,
+      "max": 11.0,
+      "skew": 2.244,
+      "outlier_frac": 0.0791
+    },
+    "earned_by_hh_size": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 7715,
+      "unique_frac": 0.1092,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 65961.0,
+      "skew": 16.3779,
+      "outlier_frac": 0.0
+    },
+    "unearned_by_hh_size": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 7276,
+      "unique_frac": 0.103,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 344917.0,
+      "skew": 104.5083,
+      "outlier_frac": 0.0401
+    },
+    "gross_by_hh_size": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 10464,
+      "unique_frac": 0.1481,
+      "min": 0.0,
+      "median": 421.0,
+      "max": 344917.0,
+      "skew": 57.955,
+      "outlier_frac": 0.0307
+    },
+    "total_deductions_by_hh_size": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "shelter_expenses_by_hh_size": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "medical_deductions": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "rawben_rel_max": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "unc_rawben_rel_max": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "utilities_sua": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "bbce_state_i": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "elderly_disabled_i": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 2,
+      "unique_frac": 0.0,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 1.0,
+      "skew": 0.985,
+      "outlier_frac": 0.0
+    },
+    "children_i": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 2,
+      "unique_frac": 0.0,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 1.0,
+      "skew": 0.8871,
+      "outlier_frac": 0.0
+    },
+    "married": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 2,
+      "unique_frac": 0.0,
+      "min": 0.0,
+      "median": 1.0,
+      "max": 1.0,
+      "skew": -1.2134,
+      "outlier_frac": 0.0
+    },
+    "homeless": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "expedited_i": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "months_since_cert_n": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "percent_abawd": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "count_divisible_by_100": {
+      "kind": "categorical",
+      "missing_frac": 1.0,
+      "n_unique": 0,
+      "unique_frac": 0.0
+    },
+    "month_date": {
+      "kind": "datetime",
+      "missing_frac": 0.0,
+      "n_unique": 36,
+      "unique_frac": 0.0005,
+      "start": "2022-10-01",
+      "end": "2025-09-01"
+    }
+  },
+  "duplicates": {
+    "exact_row_frac": 0.3057
+  },
+  "constant_columns": [
+    "total_deductions_by_hh_size",
+    "shelter_expenses_by_hh_size",
+    "medical_deductions",
+    "rawben_rel_max",
+    "unc_rawben_rel_max",
+    "utilities_sua",
+    "bbce_state_i",
+    "homeless",
+    "expedited_i",
+    "months_since_cert_n",
+    "percent_abawd",
+    "count_divisible_by_100"
+  ],
+  "high_cardinality_categoricals": [],
+  "datetime_columns": [
+    "month_date"
+  ],
+  "time_col": "month_date",
+  "group_col": null,
+  "entity_candidates": [],
+  "leakage_suspects": [],
+  "traits": {
+    "n_rows": 70667,
+    "n_features": 22,
+    "task": "binary",
+    "minority_frac": 0.1526,
+    "has_datetime": true,
+    "has_groups": false,
+    "small_data": false,
+    "imbalanced": false,
+    "high_card_categoricals": []
+  }
+}

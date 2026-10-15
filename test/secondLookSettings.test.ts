@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the governed second-look settings: off until approved, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
+ * @file Tests the governed extra check settings: off until approved, proposed by the administrator, approved by a director with a fresh second factor who did not propose it, versioned, refused when stale, append-only, and the gate every screen run passes through.
  * @module secondLookSettings.test
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10; SOD-5
  * @remarks

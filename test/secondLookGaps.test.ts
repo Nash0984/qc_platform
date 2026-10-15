@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests for the second-look list's production health figure (computed from reviewed flagged cases and never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
+ * @file Tests for the extra check list's production health figure (computed from reviewed flagged cases and never taken from the caller while a list is live), the supervisor's reviewer list, the case history that only screen readers may see, and names on proposals and evidence.
  * @module secondLookGaps.test
  * @see docs/SECOND_LOOK_DESIGN.md (slices 7 and 8)
  * @remarks
