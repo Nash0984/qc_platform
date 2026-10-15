@@ -18,8 +18,9 @@ import type { Audit } from '../../audit/chain.js';
 import { Policy, type Principal } from '../../policy/permissions.js';
 import { loadRuleRecords } from '../../rules/index.js';
 import { DomainError } from '../errors.js';
+import { hostedProviders } from './anthropic.js';
 import { checkModelOutput, providerFor, type ComputedFact, type ModelProvider, type Passage } from './provider.js';
-import { citationFor, retrieve, ruleChunks, type Chunk } from './retrieval.js';
+import { citationFor, retrieve, ruleChunks, sources, type Chunk } from './retrieval.js';
 import type { ManualService } from '../manual.js';
 
 const usd = (c: number) => '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
@@ -28,12 +29,15 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const AskSchema = z.object({
   question: z.string().trim().min(3).max(1000),
   caseId: z.string().max(80).optional(),
+  threadId: z.string().max(80).optional(),
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 }).strict();
 export const SWITCH_KEY = 'policy_chat';
 
 export interface ChatAnswer {
   id: string;
+  /** The conversation this exchange belongs to; send it back with the next question so a follow-up is read in context. */
+  threadId: string;
   /** 'model' when a configured model worded the answer from the material below; 'retrieval_only' when no model did. The service writes no sentences of its own. */
   mode: 'retrieval_only' | 'model';
   /** Present only when a model composed it and it passed the checks. */
@@ -43,6 +47,8 @@ export interface ChatAnswer {
   computed: ComputedFact[];
   auditHead: string; provider: string; modelRejected?: string;
 }
+/** Sent to a streaming client as the work proceeds: the sources first (before any model call), then the finished answer. */
+export type ChatEvent = { type: 'sources'; passages: ChatAnswer['passages']; computed: ComputedFact[] } | { type: 'answer'; answer: ChatAnswer };
 type CaseReader = { get(p: Principal, id: string): Promise<any> };
 
 /**
@@ -52,13 +58,13 @@ type CaseReader = { get(p: Principal, id: string): Promise<any> };
 export class PolicyChatService {
   readonly policy: Policy; private provider: ModelProvider;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: CaseReader, private today: () => string, providers: Record<string, () => ModelProvider> = {}, private manual?: Pick<ManualService, 'chunksFor'>) {
-    this.policy = new Policy(cfg); this.provider = providerFor(cfg.policyChat?.provider ?? 'placeholder', providers);
+    this.policy = new Policy(cfg); this.provider = providerFor(cfg.policyChat?.provider ?? 'placeholder', { ...hostedProviders(cfg.policyChat), ...providers });
   }
 
   async status() {
     const row = await one<any>(this.db, 'SELECT enabled, reason, changed_at FROM feature_switches WHERE tenant_id=$1 AND key=$2', [this.cfg.tenantId, SWITCH_KEY]);
     const configOn = this.cfg.policyChat?.enabled !== false;
-    return { enabled: configOn && row?.enabled !== false, configEnabled: configOn, switchedOffReason: row && !row.enabled ? row.reason : null, provider: this.provider.id, modelConfigured: this.provider.configured() };
+    return { enabled: configOn && row?.enabled !== false, configEnabled: configOn, switchedOffReason: row && !row.enabled ? row.reason : null, provider: this.provider.id, modelConfigured: this.provider.configured(), available: Object.entries(hostedProviders(this.cfg.policyChat)).map(([name, make]) => ({ name, keyPresent: make().configured() })) };
   }
 
   /** X-10.5: the tenant administrator can turn the chat off and on. A reason is required either way, and the change is audited. */
@@ -74,7 +80,7 @@ export class PolicyChatService {
     return this.status();
   }
 
-  async ask(p: Principal, input: unknown): Promise<ChatAnswer> {
+  async ask(p: Principal, input: unknown, emit?: (e: ChatEvent) => void): Promise<ChatAnswer> {
     const b = AskSchema.parse(input);
     if (p.kind !== 'human') throw new DomainError('forbidden', 'Only people can use the policy chat', 403);
     const st = await this.status();
@@ -83,22 +89,29 @@ export class PolicyChatService {
       throw new DomainError('disabled', 'The policy chat is turned off', 503);
     }
     const question = b.question.replace(SSN, '[number removed]');
+    let caseId = b.caseId; let earlier: string[] = [];
+    if (b.threadId) {
+      const t = await one<any>(this.db, 'SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND tenant_id=$2', [b.threadId, this.cfg.tenantId]);
+      if (!t || t.user_id !== p.id) throw new DomainError('not_found', 'Conversation not found', 404);
+      caseId = t.case_id ?? caseId;
+      earlier = (await q<any>(this.db, 'SELECT question FROM policy_chat_exchanges WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 4', [b.threadId])).map((r) => r.question).reverse();
+    }
     let asOf = b.asOf ?? this.today();
     let computed: ComputedFact[] = []; let traceRuleIds: string[] = [];
 
-    if (b.caseId) {
-      const c = await this.cases.get(p, b.caseId); // enforces who may read this case, and audits the read
+    if (caseId) {
+      const c = await this.cases.get(p, caseId); // enforces who may read this case, and audits the read
       asOf = `${c.summary.sampleMonth}-01`;
       const V = c.variance;
       if (V) {
         const tol: number | null = c.toleranceCents;
         computed = [
-          { id: `case:${b.caseId}:allotA`, label: 'Allotment, computation A', value: usd(V.a.allot) },
-          { id: `case:${b.caseId}:allotB`, label: 'Allotment, computation B', value: usd(V.b.allot) },
-          { id: `case:${b.caseId}:amount`, label: 'Error amount', value: usd(V.amt) },
-          { id: `case:${b.caseId}:tolerance`, label: 'Error tolerance threshold', value: tol === null ? 'not yet published by FNA' : usd(tol) },
-          { id: `case:${b.caseId}:counts`, label: 'Counts toward the error rate', value: V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no' },
-          { id: `case:${b.caseId}:item8`, label: 'FNS-380-1 Item 8 code', value: String(V.item8) },
+          { id: `case:${caseId}:allotA`, label: 'Allotment, computation A', value: usd(V.a.allot) },
+          { id: `case:${caseId}:allotB`, label: 'Allotment, computation B', value: usd(V.b.allot) },
+          { id: `case:${caseId}:amount`, label: 'Error amount', value: usd(V.amt) },
+          { id: `case:${caseId}:tolerance`, label: 'Error tolerance threshold', value: tol === null ? 'not yet published by FNA' : usd(tol) },
+          { id: `case:${caseId}:counts`, label: 'Counts toward the error rate', value: V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no' },
+          { id: `case:${caseId}:item8`, label: 'FNS-380-1 Item 8 code', value: String(V.item8) },
         ];
         traceRuleIds = [...new Set<string>((V.trace ?? []).map((t: any) => t.id))].slice(0, 8);
             }
@@ -106,17 +119,19 @@ export class PolicyChatService {
 
     const rules = await loadRuleRecords(this.db);
     const forced: Passage[] = ruleChunks(rules.filter((r) => traceRuleIds.includes(r.id)), asOf, this.cfg.brand.stateCode).map((c) => ({ id: c.id, label: `${c.label} - ${c.citation}`, text: c.text.slice(0, 900) }));
-    const found = retrieve(question, rules, asOf, this.cfg.brand.stateCode, this.cfg.policyChat?.maxPassages ?? 6);
+    const found = retrieve(question, rules, asOf, this.cfg.brand.stateCode, this.cfg.policyChat?.maxPassages ?? 6, earlier.slice(-1).join(' '));
     const max = this.cfg.policyChat?.maxPassages ?? 6;
     const manualHits: Chunk[] = this.manual ? await this.manual.chunksFor(question, Math.ceil(max / 2)) : [];
     const fromManual: Passage[] = manualHits.map((c) => ({ id: c.id, label: `${c.label} - ${c.citation}`, text: c.text.slice(0, 900) }));
     const passages = [...forced, ...[...found, ...fromManual].filter((f, i, all) => !forced.some((x) => x.id === f.id) && all.findIndex((y) => y.id === f.id) === i)].slice(0, max + forced.length + fromManual.length);
 
+    const shown = passages.map((x) => ({ ...x, ...(x.id.startsWith('manual:') ? { id: x.id, citation: manualHits.find((c) => c.id === x.id)?.citation ?? x.id } : citationFor(x.id, rules)) }));
+    emit?.({ type: 'sources', passages: shown, computed });
     let answer: string | null = null; let mode: ChatAnswer['mode'] = 'retrieval_only';
     let cites = passages.map((x) => x.id); let modelRejected: string | undefined;
 
     if (this.provider.configured() && passages.length + computed.length > 0) {
-      const input = { question, asOf, passages, computed };
+      const input = { question, asOf, passages, computed, earlier };
       try {
         const out = await this.provider.compose(input);
         const problem = checkModelOutput(out, input);
@@ -125,15 +140,47 @@ export class PolicyChatService {
     }
 
     const id = randomUUID();
+    const threadId = b.threadId ?? randomUUID();
+    if (!b.threadId) await this.db.query('INSERT INTO policy_chat_threads (id,tenant_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)', [threadId, this.cfg.tenantId, p.id, caseId ?? null, question.slice(0, 80)]);
     const head = (await one<{ hash: string }>(this.db, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.cfg.tenantId]))?.hash ?? '0'.repeat(64);
-    const shown = passages.map((x) => ({ ...x, ...(x.id.startsWith('manual:') ? { id: x.id, citation: manualHits.find((c) => c.id === x.id)?.citation ?? x.id } : citationFor(x.id, rules)) }));
     const computedJson = JSON.stringify(computed);
-    await this.db.query(`INSERT INTO policy_chat_exchanges (id,tenant_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-      [id, this.cfg.tenantId, p.id, b.caseId ?? null, asOf, question, answer, mode, this.provider.id, modelRejected ?? null, JSON.stringify(passages.map((x) => ({ id: x.id, label: x.label }))), computedJson, sha(computedJson), head]);
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_chat.ask', resourceType: b.caseId ? 'case' : 'policy_chat', resourceId: b.caseId ?? id, outcome: 'success',
-      detail: { exchangeId: id, mode, provider: this.provider.id, passageIds: passages.map((x) => x.id), computedHash: sha(computedJson), modelRejected: modelRejected ?? null } });
-    return { id, mode, answer, passages: shown, computed, auditHead: head, provider: this.provider.id, modelRejected };
+    await this.db.query(`INSERT INTO policy_chat_exchanges (id,tenant_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      [id, this.cfg.tenantId, p.id, caseId ?? null, asOf, question, answer, mode, this.provider.id, modelRejected ?? null, JSON.stringify(passages.map((x) => ({ id: x.id, label: x.label }))), computedJson, sha(computedJson), head, threadId]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_chat.ask', resourceType: caseId ? 'case' : 'policy_chat', resourceId: caseId ?? id, outcome: 'success',
+      detail: { exchangeId: id, threadId, mode, provider: this.provider.id, passageIds: passages.map((x) => x.id), computedHash: sha(computedJson), modelRejected: modelRejected ?? null } });
+    const result: ChatAnswer = { id, threadId, mode, answer, passages: shown, computed, auditHead: head, provider: this.provider.id, modelRejected };
+    emit?.({ type: 'answer', answer: result });
+    return result;
+  }
+
+  /** X-10.1: the person's decision on an answer. Added, never changed; the newest decision is the current one. Only the person who asked can decide. */
+  async decide(p: Principal, exchangeId: string, decision: unknown, note?: string) {
+    const d = z.enum(['used', 'not_useful', 'wrong']).parse(decision);
+    const ex = await one<any>(this.db, 'SELECT id, asked_by FROM policy_chat_exchanges WHERE id=$1 AND tenant_id=$2', [exchangeId, this.cfg.tenantId]);
+    if (!ex || ex.asked_by !== p.id) throw new DomainError('not_found', 'Answer not found', 404);
+    const id = randomUUID();
+    await this.db.query('INSERT INTO policy_chat_feedback (id,tenant_id,exchange_id,user_id,decision,note) VALUES ($1,$2,$3,$4,$5,$6)', [id, this.cfg.tenantId, exchangeId, p.id, d, note?.slice(0, 500) ?? null]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_chat.decision', resourceType: 'policy_chat', resourceId: exchangeId, outcome: 'success', detail: { exchangeId, decision: d } });
+    return { id, exchangeId, decision: d };
+  }
+
+  /** Your conversations, newest first. */
+  async threads(p: Principal) {
+    return q(this.db, `SELECT t.id, t.title, t.case_id AS "caseId", t.created_at AS "startedAt", (SELECT max(e.created_at) FROM policy_chat_exchanges e WHERE e.thread_id=t.id) AS "lastAt"
+      FROM policy_chat_threads t WHERE t.tenant_id=$1 AND t.user_id=$2 ORDER BY 5 DESC NULLS LAST LIMIT 100`, [this.cfg.tenantId, p.id]);
+  }
+
+  /** One conversation with each answer's sources (as stored: id and label) and your current decision on it. */
+  async thread(p: Principal, threadId: string) {
+    const t = await one<any>(this.db, 'SELECT id, title, case_id FROM policy_chat_threads WHERE id=$1 AND tenant_id=$2 AND user_id=$3', [threadId, this.cfg.tenantId, p.id]);
+    if (!t) throw new DomainError('not_found', 'Conversation not found', 404);
+    const rows = await q<any>(this.db, `SELECT e.id, e.question, e.as_of AS "asOf", e.answer, e.mode, e.provider, e.passages, e.computed, e.audit_head AS "auditHead", e.created_at AS "at",
+      (SELECT f.decision FROM policy_chat_feedback f WHERE f.exchange_id=e.id AND f.user_id=$2 ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS decision
+      FROM policy_chat_exchanges e WHERE e.thread_id=$1 ORDER BY e.created_at, e.id`, [threadId, p.id]);
+    const rules = await loadRuleRecords(this.db);
+    const textFor = (id: string, asOf: string): string | undefined => (id.startsWith('src:') ? sources().chunks : ruleChunks(rules, asOf, this.cfg.brand.stateCode)).find((c) => c.id === id)?.text;
+    return { id: t.id, title: t.title, caseId: t.case_id, exchanges: rows.map((r) => ({ ...r, passages: JSON.parse(r.passages).map((x: any) => ({ ...x, ...citationFor(x.id, rules), text: textFor(x.id, r.asOf) })), computed: JSON.parse(r.computed) })) };
   }
 
   /** A person sees their own exchanges; an auditor sees all of them. */

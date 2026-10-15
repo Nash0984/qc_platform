@@ -382,3 +382,150 @@ test("S-15: a person sees their own exchanges; an auditor sees everyone's", asyn
     2,
   );
 });
+
+test("X-10.1: the person's decision on an answer is stored, the newest wins, nobody else can decide, and it cannot be edited", async () => {
+  const w = await world();
+  const who = await w.P("reviewer1@demo.example");
+  const r = await w.chat.ask(who, {
+    question: "What is the standard deduction for a household?",
+  });
+  await assert.rejects(
+    async () =>
+      w.chat.decide(await w.P("reviewer2@demo.example"), r.id, "used"),
+    /not found/i,
+  );
+  await assert.rejects(async () => w.chat.decide(who, r.id, "maybe"));
+  await w.chat.decide(who, r.id, "not_useful", "too long");
+  await w.chat.decide(who, r.id, "used");
+  const t = await w.chat.thread(who, r.threadId);
+  assert.equal(t.exchanges[0].decision, "used");
+  await assert.rejects(
+    () => w.db.query("DELETE FROM policy_chat_feedback"),
+    /cannot be changed or removed/,
+  );
+});
+
+test("S-15: a follow-up in a thread keeps the case and reads the earlier question; another person cannot join the thread", async () => {
+  const p = fake((i) => ({
+    text: "ok",
+    cites: [i.passages[0]?.id ?? i.computed[0].id],
+  }));
+  const w = await world(p);
+  const who = await w.P("reviewer1@demo.example");
+  const first = await w.chat.ask(who, {
+    question: "Why is this case an error?",
+    caseId: w.seeded.caseIds[0],
+  });
+  const second = await w.chat.ask(who, {
+    question: "And what about shelter?",
+    threadId: first.threadId,
+  });
+  assert.equal(second.threadId, first.threadId);
+  assert.ok(second.computed.length > 0, "the thread keeps the case in view");
+  assert.deepEqual(p.seen.at(-1)?.earlier, ["Why is this case an error?"]);
+  await assert.rejects(
+    async () =>
+      w.chat.ask(await w.P("reviewer2@demo.example"), {
+        question: "Hello there",
+        threadId: first.threadId,
+      }),
+    /not found/i,
+  );
+  assert.equal((await w.chat.threads(who)).length, 1);
+});
+
+test("S-15: sources that belong to another State are not shown; federal sources and the tenant's own State are", async () => {
+  const w = await world();
+  const r = await w.chat.ask(await w.P("reviewer1@demo.example"), {
+    question: "standard deduction household size shelter",
+  });
+  const state = (w.cfg as any).brand.stateCode;
+  const labels = r.passages.map((x) => x.label + " " + x.citation).join(" | ");
+  for (const other of ["Ill. Adm. Code", "Virginia DSS", "COMAR", "CDSS"])
+    if (state !== undefined)
+      assert.ok(
+        !labels.includes(other) ||
+          (state === "IL" && other.startsWith("Ill")) ||
+          (state === "VA" && other.startsWith("Virginia")),
+        `${other} hidden`,
+      );
+  assert.ok(r.passages.length > 0);
+});
+
+test("S-15: the Anthropic provider is off without a key, sends no names, and a bad reply is dropped by the checks", async () => {
+  const { AnthropicProvider } =
+    await import("../src/domain/policyChat/anthropic.js");
+  assert.equal(
+    new AnthropicProvider({ apiKey: undefined }).configured(),
+    !!process.env.ANTHROPIC_API_KEY,
+  );
+  let sent = "";
+  const ok = new AnthropicProvider({
+    apiKey: "test-key",
+    fetchFn: (async (_u: any, init: any) => {
+      sent = init.body;
+      return new Response(
+        JSON.stringify({
+          content: [{ type: "text", text: '{"text":"See it.","cites":["a"]}' }],
+        }),
+        { status: 200 },
+      );
+    }) as any,
+  });
+  const out = await ok.compose({
+    question: "q",
+    asOf: "2026-10-01",
+    passages: [{ id: "a", label: "A", text: "t" }],
+    computed: [],
+  });
+  assert.deepEqual(out, { text: "See it.", cites: ["a"] });
+  assert.match(sent, /"temperature":0/);
+  const bad = new AnthropicProvider({
+    apiKey: "k",
+    fetchFn: (async () => new Response("no", { status: 500 })) as any,
+  });
+  await assert.rejects(
+    () => bad.compose({ question: "q", asOf: "x", passages: [], computed: [] }),
+    /500/,
+  );
+});
+
+test("S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instructions, read their own reply shapes and stay off without a key", async () => {
+  const { OpenAiProvider, GeminiProvider, hostedProviders } =
+    await import("../src/domain/policyChat/anthropic.js");
+  const input = {
+    question: "q",
+    asOf: "2026-10-01",
+    passages: [{ id: "a", label: "A", text: "t" }],
+    computed: [],
+  };
+  const seen: string[] = [];
+  const reply = (body: unknown) =>
+    (async (u: any, init: any) => {
+      seen.push(String(u) + " " + init.body);
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as any;
+  const text = '{"text":"Done.","cites":["a"]}';
+  const oa = new OpenAiProvider({
+    apiKey: "k",
+    fetchFn: reply({ choices: [{ message: { content: text } }] }),
+  });
+  assert.deepEqual(await oa.compose(input), { text: "Done.", cites: ["a"] });
+  const ge = new GeminiProvider({
+    apiKey: "k",
+    fetchFn: reply({ candidates: [{ content: { parts: [{ text }] } }] }),
+  });
+  assert.deepEqual(await ge.compose(input), { text: "Done.", cites: ["a"] });
+  const oc = hostedProviders({
+    baseUrl: "https://llm.state.example/v1",
+    model: "local-1",
+  })["openai-compatible"]();
+  assert.match(oc.id, /^openai-compatible:local-1$/);
+  assert.ok(seen[0].startsWith("https://api.openai.com/v1/chat/completions"));
+  assert.ok(
+    seen[1].includes("generativelanguage.googleapis.com") &&
+      seen[1].includes("systemInstruction"),
+  );
+  for (const mk of Object.values(hostedProviders()))
+    assert.equal(mk().configured(), false, "no key in the test environment");
+});

@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import type { RuleRecord } from './types.js';
 
 export interface SourceDocument {
-  id: string; title: string; documentType: string; citation: string; url: string; retrievedAt: string; note?: string; edition?: string;
+  id: string; title: string; documentType: string; /** Two-letter State code when the document is one State's; absent for federal material, which every State sees. */ jurisdiction?: string; citation: string; url: string; retrievedAt: string; note?: string; edition?: string;
   /** Stored original (XML or text). Absent when only the extracted text is kept. */
   file?: string;
   /** Digest of the document as read: the stored original when there is one, otherwise the original that was supplied. */

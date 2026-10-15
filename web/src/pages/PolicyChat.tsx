@@ -2,60 +2,585 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Ask-about-policy screen: shows rules-engine values and quoted sources with citations, and the user's earlier questions.
+ * @file Policy chat screen: a threaded conversation with follow-up questions, the sources appearing first and the answer after, numbered citations that open the quoted source beside the chat, an optional case in view, and a recorded decision on each answer.
  * @module pages/PolicyChat
  * @remarks
- * Data handled: Free-text questions. The page warns not to enter a Social Security number and says it is removed before the question is stored.
- * Access: Any signed-in user; the administrator can turn the feature off.
+ * Data handled: Free-text questions and the answers to them; the page warns not to enter a Social Security number and says it is removed before the question is stored. When a case is chosen, only dollar amounts and codes for that case are shown.
+ * Access: Any signed-in user; case questions need access to the case; the administrator can turn the feature off.
  */
-import { useState } from "react";
-import { api } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { api, S, fmtD, type Case } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { PageHead, Panel, Banner, Chip, Loading, Empty } from "@/components/app/bits";
-import { AreaField } from "@/components/app/form";
+import { PageHead, Banner, Chip, Loading } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "sonner";
 
-type Ans = { id: string; mode: string; answer: string | null; passages: { id: string; label: string; text: string; citation?: string; url?: string }[]; computed: { id: string; label: string; value: string }[]; auditHead: string; modelRejected?: string };
+type Passage = {
+  id: string;
+  label: string;
+  text?: string;
+  citation?: string;
+  url?: string;
+};
+type Computed = { id: string; label: string; value: string };
+type Turn = {
+  key: string;
+  id?: string;
+  question: string;
+  answer?: string | null;
+  mode?: string;
+  provider?: string;
+  modelRejected?: string;
+  passages?: Passage[];
+  computed?: Computed[];
+  auditHead?: string;
+  decision?: string | null;
+  state: "waiting" | "sources" | "done" | "failed";
+  problem?: string;
+};
+const SUGGESTIONS = [
+  "What is the standard deduction for a household?",
+  "How does the excess shelter deduction work?",
+  "When does an error count toward the error rate?",
+  "What proof can a household give for income?",
+];
+const DECISIONS: { key: "used" | "not_useful" | "wrong"; label: string }[] = [
+  { key: "used", label: "Used it" },
+  { key: "not_useful", label: "Not useful" },
+  { key: "wrong", label: "Wrong" },
+];
 
+/** Reads the server's event stream: sources first, the finished answer last, or a problem. */
+async function askStream(
+  body: object,
+  on: (event: string, data: any) => void,
+): Promise<void> {
+  const res = await fetch("/api/policy-chat/ask-stream", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "content-type": "application/json",
+      ...(S.csrf ? { "x-csrf-token": S.csrf } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok || !res.body) {
+    let j: any = null;
+    try {
+      j = await res.json();
+    } catch {
+      /* empty */
+    }
+    throw new Error(j?.message || res.statusText);
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const block = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const event = /^event: (.+)$/m.exec(block)?.[1];
+      const data = /^data: (.+)$/m.exec(block)?.[1];
+      if (event && data) on(event, JSON.parse(data));
+    }
+  }
+}
 
-/** One cited source: the title and citation first, a two-line preview of the quoted text, and the full quote one click away. */
-function SourceItem({ p }: { p: { label: string; text: string; citation?: string; url?: string } }) {
-  const [title] = p.label.split(" - ");
+/** One cited source as a numbered chip; it opens the whole quote in the side panel. */
+function SourceChip({
+  n,
+  p,
+  open,
+}: {
+  n: number;
+  p: Passage;
+  open: (p: Passage) => void;
+}) {
   return (
-    <li className="py-3">
-      <div className="font-bold">{title}</div>
-      {p.citation && <div className="mt-0.5 text-sm text-muted-foreground">{p.url ? <a className="underline" href={p.url} target="_blank" rel="noreferrer">{p.citation}</a> : p.citation}</div>}
-      <details className="group mt-2 max-w-prose">
-        <summary className="line-clamp-2 cursor-pointer text-sm group-open:line-clamp-none">{p.text}</summary>
-        <p className="mt-1 text-xs text-muted-foreground">Quoted from the stored source. Open the citation to read the whole document.</p>
-      </details>
-    </li>
+    <button
+      type="button"
+      onClick={() => open(p)}
+      title={p.label}
+      aria-label={`Source ${n}: ${p.label.split(" - ")[0]}`}
+      className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card px-3 py-1 text-left text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+        {n}
+      </span>
+      <span className="truncate">{p.label.split(" - ")[0]}</span>
+    </button>
   );
 }
 
-/** Ask about policy. The page shows values the rules engine computed and passages quoted from stored sources, each with its citation; the model never calculates. */
+function Message({
+  t,
+  open,
+  decide,
+  onCopy,
+}: {
+  t: Turn;
+  open: (p: Passage) => void;
+  decide: (t: Turn, d: "used" | "not_useful" | "wrong") => void;
+  onCopy: (t: Turn) => void;
+}) {
+  const hasSources = !!t.passages?.length;
+  return (
+    <div className="mb-8">
+      <div className="mb-3 flex justify-end">
+        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-primary-foreground">
+          {t.question}
+        </p>
+      </div>
+      <div className="max-w-prose" aria-live="polite">
+        {t.state === "waiting" && (
+          <div
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+            role="status"
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+            Looking through the rules and sources…
+          </div>
+        )}
+        {t.state === "failed" && (
+          <Banner tone="bad">
+            {t.problem || "The question could not be answered. Try again."}
+          </Banner>
+        )}
+        {(t.state === "sources" || t.state === "done") && (
+          <>
+            {t.computed && t.computed.length > 0 && (
+              <dl className="mb-3 grid gap-2 sm:grid-cols-2">
+                {t.computed.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-lg border bg-card px-3 py-2"
+                  >
+                    <dt className="text-xs text-muted-foreground">{c.label}</dt>
+                    <dd className="font-bold">{c.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {t.state === "sources" && (
+              <p className="mb-2 text-sm text-muted-foreground" role="status">
+                Found {t.passages?.length ?? 0}{" "}
+                {t.passages?.length === 1 ? "source" : "sources"}. Writing the
+                answer…
+              </p>
+            )}
+            {t.state === "done" && t.answer && (
+              <p className="mb-3 whitespace-pre-wrap text-base leading-relaxed">
+                {t.answer}
+              </p>
+            )}
+            {t.state === "done" &&
+              !t.answer &&
+              !hasSources &&
+              !t.computed?.length && (
+                <p className="mb-3 text-base">
+                  No stored rule or source covers this question, so nothing was
+                  answered. Try other words, or ask your supervisor.
+                </p>
+              )}
+            {t.state === "done" &&
+              !t.answer &&
+              (hasSources || !!t.computed?.length) && (
+                <p className="mb-3 text-base">
+                  {t.modelRejected
+                    ? "The drafted answer did not pass the checks, so only the sources are shown."
+                    : "Here is what the rules and sources say. No model wrote a summary."}
+                </p>
+              )}
+            {hasSources && (
+              <div className="mb-3 flex flex-wrap gap-2" aria-label="Sources">
+                {t.passages!.map((p, i) => (
+                  <SourceChip key={p.id} n={i + 1} p={p} open={open} />
+                ))}
+              </div>
+            )}
+            {t.state === "done" && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Chip tone={t.mode === "model" ? "info" : "neutral"}>
+                  {t.mode === "model"
+                    ? `Written by ${t.provider}`
+                    : "Sources only"}
+                </Chip>
+                <span className="text-muted-foreground">Was this right?</span>
+                {DECISIONS.map((d) => (
+                  <Button
+                    key={d.key}
+                    size="sm"
+                    variant={t.decision === d.key ? "default" : "outline"}
+                    aria-pressed={t.decision === d.key}
+                    onClick={() => decide(t, d.key)}
+                  >
+                    {d.label}
+                  </Button>
+                ))}
+                <Button size="sm" variant="ghost" onClick={() => onCopy(t)}>
+                  Copy
+                </Button>
+              </div>
+            )}
+            {t.state === "done" && t.auditHead && (
+              <p className="mono mt-2 text-xs text-muted-foreground">
+                Recorded at {t.auditHead.slice(0, 12)}. Advice only: a person
+                decides.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Ask about policy. A conversation, not a form: follow-ups are read in context, every answer shows its sources, and the rules engine does the calculating. */
 export default function PolicyChat() {
-  const [q, setQ] = useState(""); const [busy, setBusy] = useState(false); const [a, setA] = useState<Ans | null>(null);
-  const status = useApi<{ enabled: boolean; provider?: string }>("/api/policy-chat/status");
-  const past = useApi<any[]>("/api/policy-chat/exchanges", [a?.id]);
-  const ask = async () => { setBusy(true); try { setA(await api("POST", "/api/policy-chat/ask", { question: q })); } catch (e) { toast.error((e as Error).message); } setBusy(false); };
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [threadId, setThreadId] = useState<string | undefined>();
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [caseId, setCaseId] = useState("");
+  const [src, setSrc] = useState<Passage | null>(null);
+  const [showList, setShowList] = useState(false);
+  const status = useApi<{
+    enabled: boolean;
+    provider?: string;
+    modelConfigured?: boolean;
+  }>("/api/policy-chat/status");
+  const threads = useApi<any[]>("/api/policy-chat/threads", [
+    threadId,
+    turns.length,
+  ]);
+  const cases = useApi<Case[]>("/api/cases");
+  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns]);
+  useEffect(() => {
+    const el = box.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 200) + "px";
+    }
+  }, [q]);
+  const off = status.data?.enabled === false;
+  const patch = (key: string, p: Partial<Turn>) =>
+    setTurns((all) => all.map((t) => (t.key === key ? { ...t, ...p } : t)));
+
+  const send = async (text = q) => {
+    const question = text.trim();
+    if (question.length < 3 || busy || off) return;
+    const key = crypto.randomUUID();
+    setQ("");
+    setBusy(true);
+    setTurns((all) => [...all, { key, question, state: "waiting" }]);
+    try {
+      await askStream(
+        { question, ...(threadId ? { threadId } : caseId ? { caseId } : {}) },
+        (event, d) => {
+          if (event === "sources")
+            patch(key, {
+              state: "sources",
+              passages: d.passages,
+              computed: d.computed,
+            });
+          else if (event === "answer") {
+            setThreadId(d.threadId);
+            patch(key, {
+              state: "done",
+              id: d.id,
+              answer: d.answer,
+              mode: d.mode,
+              provider: d.provider,
+              modelRejected: d.modelRejected,
+              passages: d.passages,
+              computed: d.computed,
+              auditHead: d.auditHead,
+            });
+          } else if (event === "problem")
+            patch(key, { state: "failed", problem: d.message });
+        },
+      );
+    } catch (e) {
+      patch(key, { state: "failed", problem: (e as Error).message });
+    }
+    setBusy(false);
+    box.current?.focus();
+  };
+  const decide = async (t: Turn, d: "used" | "not_useful" | "wrong") => {
+    if (!t.id) return;
+    try {
+      await api("POST", `/api/policy-chat/exchanges/${t.id}/decision`, {
+        decision: d,
+      });
+      patch(t.key, { decision: d });
+      toast.success("Your decision is recorded");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  const copy = async (t: Turn) => {
+    const text = [
+      t.answer,
+      ...(t.computed ?? []).map((c) => `${c.label}: ${c.value}`),
+      ...(t.passages ?? []).map(
+        (p, i) => `[${i + 1}] ${p.citation ?? p.label}`,
+      ),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Copied");
+    } catch {
+      toast.error("Your browser blocked copying. Select the text and copy it.");
+    }
+  };
+  const fresh = () => {
+    setTurns([]);
+    setThreadId(undefined);
+    setQ("");
+    setShowList(false);
+    box.current?.focus();
+  };
+  const openThread = async (id: string) => {
+    try {
+      const t = await api<any>("GET", `/api/policy-chat/threads/${id}`);
+      setThreadId(t.id);
+      setCaseId(t.caseId ?? "");
+      setShowList(false);
+      setTurns(
+        t.exchanges.map((x: any) => ({
+          key: x.id,
+          id: x.id,
+          question: x.question,
+          answer: x.answer,
+          mode: x.mode,
+          provider: x.provider,
+          passages: x.passages,
+          computed: x.computed,
+          auditHead: x.auditHead,
+          decision: x.decision,
+          state: "done" as const,
+        })),
+      );
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  const caseList = cases.data ?? [];
+
   return (
     <>
-      <PageHead title="Policy chat" sub="Ask what the rules say. You get computed values and quoted sources with citations, never a figure the model worked out." />
-      {status.data && !status.data.enabled && <div className="mb-4"><Banner tone="warn">The policy chat is turned off by an administrator.</Banner></div>}
-      <Panel className="mb-4"><AreaField label="Your question" hint="Do not enter a Social Security number; it is removed before the question is stored." value={q} onChange={(e) => setQ(e.target.value)} rows={3} />
-        <div className="mt-3"><Button disabled={busy || q.trim().length < 3 || status.data?.enabled === false} onClick={ask}>{busy ? "Looking…" : "Ask"}</Button></div></Panel>
-      {a && <>
-        <Panel title="Answer" actions={<Chip tone={a.mode === "model" ? "info" : "neutral"}>{a.mode === "model" ? "Written by the model from these sources" : "Sources only"}</Chip>} className="mb-4">
-          {a.answer ? <p className="max-w-prose text-base">{a.answer}</p> : !a.passages.length && !a.computed.length ? <p className="text-muted-foreground">No stored rule or source covers this question, so nothing was answered. Try other words, or ask your supervisor.</p> : <p className="text-muted-foreground">No model is connected, so here are the sources and computed values the rules engine found.</p>}
-          {a.modelRejected && <p className="mt-2 text-sm text-bad">The model's draft was rejected: {a.modelRejected}</p>}
-        </Panel>
-        {a.computed.length > 0 && <Panel title="Calculated from the rules" className="mb-4"><dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{a.computed.map((c) => <div key={c.id} className="flex justify-between gap-3 border-b py-1"><dt>{c.label}</dt><dd className="font-bold">{c.value}</dd></div>)}</dl></Panel>}
-        <Panel title="Sources" className="mb-4">{!a.passages.length ? <Empty>No stored source matched.</Empty> : <ul className="divide-y">{a.passages.map((p) => <SourceItem key={p.id} p={p} />)}</ul>}</Panel>
-        <p className="mono mb-6 text-xs text-muted-foreground">Recorded in the audit chain at {a.auditHead.slice(0, 16)}…</p>
-      </>}
-      <Panel title="Your earlier questions">{past.loading ? <Loading /> : !past.data?.length ? <Empty>No questions yet.</Empty> : <ul className="divide-y">{past.data.slice(0, 8).map((x) => <li key={x.id} className="py-2 text-sm"><b>{x.question}</b><div className="text-xs text-muted-foreground">{new Date(x.createdAt ?? x.created_at ?? Date.now()).toLocaleString()} · {x.mode}</div></li>)}</ul>}</Panel>
+      <PageHead
+        title="Policy chat"
+        sub="Ask what the rules say. Every answer shows the sources it came from, and the rules engine does all the calculating."
+      />
+      {off && (
+        <div className="mb-4">
+          <Banner tone="warn">
+            The policy chat is turned off by an administrator.
+          </Banner>
+        </div>
+      )}
+      <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+        <aside
+          aria-label="Your conversations"
+          className={`${showList ? "block" : "hidden"} lg:block`}
+        >
+          <Button className="mb-3 w-full" variant="outline" onClick={fresh}>
+            New chat
+          </Button>
+          {threads.loading ? (
+            <Loading />
+          ) : !threads.data?.length ? (
+            <p className="text-sm text-muted-foreground">
+              Your conversations will show here.
+            </p>
+          ) : (
+            <ul className="max-h-[60vh] divide-y overflow-auto rounded-lg border">
+              {threads.data.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    onClick={() => openThread(t.id)}
+                    aria-current={t.id === threadId ? "true" : undefined}
+                    className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${t.id === threadId ? "bg-muted font-bold" : ""}`}
+                  >
+                    <span className="line-clamp-2">{t.title}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {fmtD(t.lastAt ?? t.startedAt)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+        <section aria-label="Conversation" className="min-w-0">
+          <Button
+            className="mb-3 lg:hidden"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowList((v) => !v)}
+          >
+            {showList ? "Hide conversations" : "Your conversations"}
+          </Button>
+          {!turns.length ? (
+            <div className="mb-6 rounded-xl border bg-card p-6">
+              <h2 className="mb-1 text-xl font-bold">
+                What do you want to know?
+              </h2>
+              <p className="mb-4 text-muted-foreground">
+                Ask in your own words. You can pick a case below to ask with its
+                figures in view.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <Button
+                    key={s}
+                    variant="outline"
+                    size="sm"
+                    disabled={off || busy}
+                    onClick={() => send(s)}
+                  >
+                    {s}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            turns.map((t) => (
+              <Message
+                key={t.key}
+                t={t}
+                open={setSrc}
+                decide={decide}
+                onCopy={copy}
+              />
+            ))
+          )}
+          <div ref={end} />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+            className="sticky bottom-0 -mx-1 border-t bg-background px-1 pb-3 pt-3"
+          >
+            <div className="rounded-2xl border bg-card p-2 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
+              <label htmlFor="chat-q" className="sr-only">
+                Your question
+              </label>
+              <textarea
+                id="chat-q"
+                ref={box}
+                rows={1}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                disabled={off}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+                placeholder={
+                  turns.length
+                    ? "Ask a follow-up"
+                    : "Ask about a rule, a deduction, or a case"
+                }
+                className="block max-h-52 w-full resize-none bg-transparent px-2 py-1 outline-none"
+              />
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <label htmlFor="chat-case" className="text-muted-foreground">
+                    About case
+                  </label>
+                  <select
+                    id="chat-case"
+                    value={caseId}
+                    onChange={(e) => setCaseId(e.target.value)}
+                    disabled={!!threadId || off}
+                    className="max-w-48 rounded-md border bg-background px-2 py-1"
+                  >
+                    <option value="">None</option>
+                    {caseList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.reviewNo}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={busy || q.trim().length < 3 || off}
+                >
+                  {busy ? "Working…" : "Ask"}
+                </Button>
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Press Enter to send, Shift and Enter for a new line. Do not enter
+              a Social Security number; it is removed before the question is
+              stored. Answers are advice only and never change a case.
+              {status.data && !status.data.modelConfigured
+                ? " No model is connected, so answers show sources only."
+                : ""}
+            </p>
+          </form>
+        </section>
+      </div>
+      <Sheet open={!!src} onOpenChange={(o) => !o && setSrc(null)}>
+        <SheetContent className="w-full overflow-auto sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>{src?.label.split(" - ")[0]}</SheetTitle>
+            <SheetDescription>{src?.citation}</SheetDescription>
+          </SheetHeader>
+          <div className="px-4 pb-6">
+            {src?.text ? (
+              <blockquote className="border-l-4 pl-3 leading-relaxed">
+                {src.text}
+              </blockquote>
+            ) : (
+              <p className="text-muted-foreground">
+                Ask again to read this passage's text.
+              </p>
+            )}
+            {src?.url && (
+              <p className="mt-4">
+                <a
+                  className="underline"
+                  href={src.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open the full document
+                </a>
+              </p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

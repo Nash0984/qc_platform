@@ -191,6 +191,10 @@ export const TenantConfigSchema = z.object({
     .object({
       enabled: z.boolean().default(true),
       provider: z.string().min(1).default("placeholder"),
+      /** Model name for providers that take one (for example "anthropic"). */
+      model: z.string().min(1).optional(),
+      /** Service address for "openai-compatible" (Azure OpenAI, OpenRouter, a State's own server). */
+      baseUrl: z.string().url().optional(),
       maxPassages: z.number().int().min(1).max(12).default(6),
     })
     .optional(),

@@ -11,7 +11,8 @@
  */
 export interface Passage { id: string; label: string; text: string }
 export interface ComputedFact { id: string; label: string; value: string }
-export interface ComposeInput { question: string; asOf: string; passages: Passage[]; computed: ComputedFact[] }
+/** `earlier` holds the person's previous questions in the same conversation, oldest first; it carries no answers, so a model never builds on its own earlier wording. */
+export interface ComposeInput { question: string; asOf: string; passages: Passage[]; computed: ComputedFact[]; earlier?: string[] }
 export interface ComposeOutput { text: string; cites: string[] }
 
 export interface ModelProvider {

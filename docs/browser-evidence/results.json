@@ -27,15 +27,45 @@
  {
   "step": "06-chat-answer",
   "ok": true,
-  "note": "sources panel shown"
+  "note": "answer with source chips"
  },
  {
-  "step": "07-chat-no-answer",
+  "step": "07-chat-source-panel",
   "ok": true,
-  "note": "says why nothing was answered"
+  "note": "source opens beside the chat"
  },
  {
-  "step": "08-cases",
+  "step": "08-chat-decision",
+  "ok": true,
+  "note": "decision recorded"
+ },
+ {
+  "step": "09-chat-follow-up",
+  "ok": true,
+  "note": "follow-up stays in the same conversation"
+ },
+ {
+  "step": "09b-chat-no-answer",
+  "ok": true,
+  "note": "a question nothing covers says why nothing was answered"
+ },
+ {
+  "step": "10-chat-with-case",
+  "ok": true,
+  "note": "case figures shown"
+ },
+ {
+  "step": "11-chat-reopen-thread",
+  "ok": true,
+  "note": "an earlier conversation reopens"
+ },
+ {
+  "step": "12-chat-phone-width",
+  "ok": true,
+  "note": "narrow screen"
+ },
+ {
+  "step": "13-cases",
   "ok": true,
   "note": ""
  }
