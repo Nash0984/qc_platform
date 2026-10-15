@@ -344,6 +344,18 @@
         }
       ]
     },
+    "qa_contractor": {
+      "kind": "human",
+      "casework": false,
+      "readOnly": true,
+      "permissions": ["assurance:read"],
+      "duties": [
+        {
+          "text": "Independent QA contractor: read the configuration, rule editions, test results and change history; write nothing; every read is logged",
+          "source": "Design choice (Graham, 2026-10-15), spec X-21.4; same read-only pattern as the federal reviewer (QC Policy Memo 17-01)"
+        }
+      ]
+    },
     "qa_vendor": {
       "kind": "human",
       "casework": false,
@@ -404,6 +416,12 @@
     ["trainer", "security_auditor"],
     ["trainer", "security_manager"],
     ["trainer", "system_admin"],
+    ["qa_contractor", "qc_reviewer"],
+    ["qa_contractor", "qc_supervisor"],
+    ["qa_contractor", "qc_director"],
+    ["qa_contractor", "system_admin"],
+    ["qa_contractor", "policy_staff"],
+    ["qa_contractor", "qa_vendor"],
     ["qa_vendor", "qc_reviewer"],
     ["qa_vendor", "qc_supervisor"],
     ["qa_vendor", "qc_director"],

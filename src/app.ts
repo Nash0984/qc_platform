@@ -48,6 +48,7 @@ import { OfficialRates } from "./domain/officialRates.js";
 import { PolicyDocumentService } from "./domain/policyDocuments.js";
 import { ModelSourceService } from "./domain/modelSources.js";
 import { DataDictionaryService } from "./domain/dataDictionary.js";
+import { AssuranceService } from "./domain/assurance.js";
 import { NotificationService } from "./domain/notify/service.js";
 import { AlertService } from "./domain/alerts.js";
 import { ModelMonitoringService } from "./domain/modelMonitoring.js";
@@ -84,6 +85,7 @@ import { registerRuleChangeRoutes } from "./routes/ruleChanges.js";
 import { registerPolicyDocumentRoutes } from "./routes/policyDocuments.js";
 import { registerModelSourceRoutes } from "./routes/modelSources.js";
 import { registerDataDictionaryRoutes } from "./routes/dataDictionary.js";
+import { registerAssuranceRoutes } from "./routes/assurance.js";
 import { registerPolicyChatRoutes } from "./routes/policyChat.js";
 import { registerDocumentRoutes } from "./routes/documents.js";
 import { DocumentScreeningService } from "./domain/documents/screening.js";
@@ -221,6 +223,7 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   const dictSvc = new DataDictionaryService(d.db, d.cfg, audit);
+  registerAssuranceRoutes(app, { svc: new AssuranceService(d.db, d.cfg, audit, todayYmd), principalOf });
   registerDataDictionaryRoutes(app, { svc: dictSvc, principalOf });
   registerModelSourceRoutes(app, { svc: new ModelSourceService(d.db, d.cfg, audit), principalOf });
   registerNotificationRoutes(app, { svc: notifySvc, principalOf });

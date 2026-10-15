@@ -618,8 +618,8 @@ describe("rolesAreCompatible", () => {
     }
     assert.equal(
       cfg.roleExclusions.length,
-      53,
-      "11 QC and security pairs, 24 for the eligibility staff roles and the trainer, 6 for the QA vendor and 12 for call center staff",
+      59,
+      "11 QC and security pairs, 24 for the eligibility staff roles and the trainer, 6 for the QA vendor, 6 for the QA contractor and 12 for call center staff",
     );
     // Call center staff see the extra checks on cases waiting for approval, so they are never also QC staff, policy staff, oversight, administrators or eligibility staff.
     for (const r of [
