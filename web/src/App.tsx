@@ -115,7 +115,7 @@ export default function App() {
   }, [route]);
   useEffect(() => {
     const k = route.split("/").filter(Boolean)[0];
-    document.title = `${k ? (k[0].toUpperCase() + k.slice(1)).replace(/-/g, " ") : "Home"} · QC Platform`;
+    document.title = `${k ? (k[0].toUpperCase() + k.slice(1)).replace(/-/g, " ") : "Home"} · ${S.pub?.brand?.product || "QC Platform"}`;
     document.getElementById("main")?.focus();
   }, [route]);
   if (!ready) return <Loading />;
