@@ -2295,3 +2295,34 @@ DROP TRIGGER IF EXISTS preapproval_responses_no_change ON preapproval_responses;
 CREATE TRIGGER preapproval_responses_no_change BEFORE UPDATE OR DELETE ON preapproval_responses FOR EACH ROW EXECUTE FUNCTION preapproval_immutable();
 DROP TRIGGER IF EXISTS preapproval_responses_no_truncate ON preapproval_responses;
 CREATE TRIGGER preapproval_responses_no_truncate BEFORE TRUNCATE ON preapproval_responses FOR EACH STATEMENT EXECUTE FUNCTION preapproval_immutable();
+
+-- ===== Creates model_sources, the register of where each model or rule list comes from and the license or written permission to use it (X-3.5); a row is never edited, only ended
+CREATE TABLE IF NOT EXISTS model_sources (
+  id            TEXT PRIMARY KEY,
+  tenant_id     TEXT NOT NULL,
+  name          TEXT NOT NULL,
+  basis         TEXT NOT NULL CHECK (basis IN ('open_license','written_permission','own_work')),
+  license_id    TEXT,                          -- an SPDX identifier when basis is open_license
+  terms_url     TEXT CHECK (terms_url IS NULL OR terms_url ~ '^https://[^/@[:space:]]+'),
+  evidence_sha256 TEXT CHECK (evidence_sha256 IS NULL OR evidence_sha256 ~* '^sha256:[0-9a-f]{64}$'), -- hash of the permission letter or license text kept on file
+  note          TEXT,
+  recorded_by   TEXT NOT NULL,
+  recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_by      TEXT,
+  ended_at      TIMESTAMPTZ,
+  UNIQUE (tenant_id, name),
+  CHECK (basis <> 'open_license' OR (license_id IS NOT NULL AND terms_url IS NOT NULL)),
+  CHECK (basis <> 'written_permission' OR evidence_sha256 IS NOT NULL)
+);
+CREATE OR REPLACE FUNCTION model_sources_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'a model source record cannot be deleted'; END IF;
+  IF NEW.name IS DISTINCT FROM OLD.name OR NEW.basis IS DISTINCT FROM OLD.basis OR NEW.license_id IS DISTINCT FROM OLD.license_id OR NEW.terms_url IS DISTINCT FROM OLD.terms_url
+     OR NEW.evidence_sha256 IS DISTINCT FROM OLD.evidence_sha256 OR NEW.recorded_by IS DISTINCT FROM OLD.recorded_by OR NEW.recorded_at IS DISTINCT FROM OLD.recorded_at THEN
+    RAISE EXCEPTION 'a model source record cannot be edited; end it and record a new one';
+  END IF;
+  IF OLD.ended_at IS NOT NULL THEN RAISE EXCEPTION 'this model source record has already ended'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS model_sources_guard_trg ON model_sources;
+CREATE TRIGGER model_sources_guard_trg BEFORE UPDATE OR DELETE ON model_sources FOR EACH ROW EXECUTE FUNCTION model_sources_guard();
