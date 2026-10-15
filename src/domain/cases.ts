@@ -13,7 +13,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import { type TenantConfig, rolesFor, roleSql } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import type { Principal, CaseRef } from '../policy/permissions.js';
 import { Policy } from '../policy/permissions.js';
@@ -265,7 +265,7 @@ export class CaseService {
     const mayManage = this.policy.canReadCase(p, this.ref(r));
     if (!mayManage.allow) return this.deny(p, 'case.assign', id, 'case belongs to another supervisor unit');
     const roles = await q<any>(this.db, 'SELECT ur.role_id FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE ur.user_id=$1 AND u.tenant_id=$2', [reviewerId, this.cfg.tenantId]);
-    if (!roles.some((x) => x.role_id === 'qc_reviewer')) throw new DomainError('bad_assignee', 'Assignee is not a QC reviewer', 400);
+    if (!roles.some((x) => rolesFor(this.cfg, 'reviewer').includes(x.role_id))) throw new DomainError('bad_assignee', 'Assignee is not a QC reviewer', 400);
     const nm = await q<any>(this.db, 'SELECT display_name, supervisor_id FROM users WHERE id=$1', [reviewerId]);
     // A supervisor assigns cases to the reviewers who report to them.
     if (nm[0]?.supervisor_id !== p.id) return this.deny(p, 'case.assign', id, 'reviewer does not report to this supervisor');
@@ -317,7 +317,7 @@ export class CaseService {
       set.item8 = V.item8; set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
       if (this.cfg.workflow.clearance.enabled) {
         await this.db.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-          [randomUUID(), this.cfg.tenantId, 'HG-3', 'second-party-review', id, 'qc_supervisor', JSON.stringify({ item8: V.item8, amount: V.amt })]);
+          [randomUUID(), this.cfg.tenantId, 'HG-3', 'second-party-review', id, rolesFor(this.cfg, 'supervisor')[0], JSON.stringify({ item8: V.item8, amount: V.amt })]);
       } else set.stage = this.marks.cleared;
     }
     this.hist(s.data, p, `Stage set to ${this.cfg.workflow.stages[set.stage]}`);
@@ -475,7 +475,7 @@ export class CaseService {
     const rows = await q<any>(this.db, "SELECT t.*, c.review_no, c.case_number, c.office, c.reviewer_id FROM hitl_tasks t JOIN cases c ON c.id=t.case_id WHERE t.tenant_id=$1 AND t.status='open' ORDER BY t.created_at", [this.cfg.tenantId]);
     const out = rows.filter((t) => {
       if (!p.roles.includes(t.required_role)) return false;
-      if (t.required_role === 'qc_reviewer') return t.assignee_id === p.id || t.reviewer_id === p.id;
+      if (rolesFor(this.cfg, 'reviewer').includes(t.required_role)) return t.assignee_id === p.id || t.reviewer_id === p.id;
       return true;
     }).map((t) => ({ id: t.id, gate: t.gate_id, kind: t.kind, caseId: t.case_id, reviewNo: t.review_no, caseNumber: t.case_number, office: t.office, payload: JSON.parse(t.payload), createdAt: t.created_at }));
     return out;

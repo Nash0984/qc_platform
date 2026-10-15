@@ -10,6 +10,7 @@
  */
 import { todayYmd, type Hub } from './hub.js';
 import { z } from 'zod';
+import { roleSql } from '../config.js';
 import { q } from '../db/client.js';
 import { AuthError } from '../auth/service.js';
 import { stageMarks } from '../domain/stages.js';
@@ -73,7 +74,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
     const statewide = auth.policy.has(p, 'coaching:read:state'); // the director oversees all supervisors; a supervisor sees only their own reviewers
     const rows = await q<any>(d.db, `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=$2 THEN 1 ELSE 0 END) AS submitted,
       (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.tenant_id=u.tenant_id AND cl.decision='returned') AS returned
-      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_reviewer' LEFT JOIN cases c ON c.reviewer_id=u.id AND c.tenant_id=u.tenant_id AND c.kind='qc' WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$3'} GROUP BY u.id, u.display_name`, statewide ? [d.cfg.tenantId, stageMarks(d.cfg).clearance] : [d.cfg.tenantId, stageMarks(d.cfg).clearance, p.id]);
+      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(d.cfg, 'reviewer')}) LEFT JOIN cases c ON c.reviewer_id=u.id AND c.tenant_id=u.tenant_id AND c.kind='qc' WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$3'} GROUP BY u.id, u.display_name`, statewide ? [d.cfg.tenantId, stageMarks(d.cfg).clearance] : [d.cfg.tenantId, stageMarks(d.cfg).clearance, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name, cases: Number(r.cases), submitted: Number(r.submitted), returned: Number(r.returned) }));
   });
 

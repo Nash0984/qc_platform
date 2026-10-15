@@ -12,7 +12,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import { type TenantConfig, rolesFor, roleSql } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { calc, type CalcResult, type Inputs } from './calc.js';
 import type { QcRules } from './qcRules.js';
@@ -247,7 +247,7 @@ export class SecondLookService {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'second_look.assign', 'no permission to assign cases on the screen work list');
     const item = await one<any>(this.db, 'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
     if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
-    const who = await one<any>(this.db, `SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='qc_reviewer'
+    const who = await one<any>(this.db, `SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id IN (${roleSql(this.cfg, 'reviewer')})
       WHERE u.id=$1 AND u.tenant_id=$2 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$3`, [assigneeId, this.cfg.tenantId, p.id]);
     if (!who) throw new DomainError('bad_assignee', 'Choose an active QC reviewer who reports to you', 400);
     const done = await this.db.transaction(async (tx) => {
@@ -306,7 +306,7 @@ export class SecondLookService {
   /** The supervisor's own QC reviewers, for assigning cases on the work list. */
   async myReviewers(p: Principal): Promise<{ id: string; name: string }[]> {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'second_look.reviewers', 'no permission to assign cases on the screen work list');
-    const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='qc_reviewer'
+    const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id IN (${roleSql(this.cfg, 'reviewer')})
       WHERE u.tenant_id=$1 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$2 ORDER BY u.display_name, u.id`, [this.cfg.tenantId, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name }));
   }

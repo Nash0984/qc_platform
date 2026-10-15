@@ -9,7 +9,7 @@
  * Data handled: none - role and permission names only.
  * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
  */
-import { type TenantConfig, validateInvariants } from '../config.js';
+import { type TenantConfig, rolesFor, validateInvariants } from '../config.js';
 
 /** One requested change to one role. */
 export interface RoleChange { role: string; add: string[]; remove: string[] }
@@ -76,8 +76,10 @@ export function standingProblems(cfg: TenantConfig, after: TenantConfig['roles']
     const bad = has(role, CASE_POWER);
     if (bad.length) problems.push(`${role} may never work, decide or release cases (${bad.join(', ')})`);
   }
-  const rev = has('qc_reviewer', REVIEWER_NEVER);
-  if (rev.length) problems.push(`qc_reviewer may never hold ${rev.join(', ')}: a reviewer cannot clear, amend or release their own case (separation of duties)`);
+  for (const reviewerRole of rolesFor(cfg, 'reviewer')) {
+  const rev = has(reviewerRole, REVIEWER_NEVER);
+  if (rev.length) problems.push(`${reviewerRole} may never hold ${rev.join(', ')}: a reviewer cannot clear, amend or release their own case (separation of duties)`);
+  }
   const aud = has('security_auditor', (p) => !AUDITOR_ONLY_READS.has(p));
   if (aud.length) problems.push(`security_auditor is read-only and independent; it cannot hold ${aud.join(', ')}`);
   for (const [role, r] of Object.entries(after)) {

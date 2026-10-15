@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import { type TenantConfig, rolesFor, roleSql } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { checkPasswordPolicy, hashPassword, open, seal, sha256, token, verifyPassword } from './crypto.js';
@@ -33,8 +33,8 @@ export class AuthService {
   async createUser(a: { email: string; name: string; password?: string; roles: string[]; kind?: 'human' | 'service'; office?: string; staffRef?: string; mustChange?: boolean; actorId?: string; supervisorId?: string; viaIdp?: boolean }) {
     const kind = a.kind ?? 'human';
     if (a.supervisorId) {
-      if (!a.roles.includes('qc_reviewer')) throw new AuthError('bad_supervisor', 'Only a QC reviewer reports to a supervisor', 400);
-      const sup = await one(this.db, "SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_supervisor' WHERE u.id=$1 AND u.tenant_id=$2 AND u.status='active'", [a.supervisorId, this.cfg.tenantId]);
+      if (!a.roles.some((r) => rolesFor(this.cfg, 'reviewer').includes(r))) throw new AuthError('bad_supervisor', 'Only a QC reviewer reports to a supervisor', 400);
+      const sup = await one(this.db, `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'supervisor')}) WHERE u.id=$1 AND u.tenant_id=$2 AND u.status='active'`, [a.supervisorId, this.cfg.tenantId]);
       if (!sup) throw new AuthError('bad_supervisor', 'Supervisor must be an active QC supervisor in this tenant', 400);
     }
     const email = a.email.trim().toLowerCase();
