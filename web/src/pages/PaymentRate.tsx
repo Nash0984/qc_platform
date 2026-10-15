@@ -2,22 +2,72 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shows the weighted payment error rate beside the published State and national rates, the cost-share tier, and the sample plan.
+ * @file Shows the weighted payment error rate beside the published State and national rates, the cost-share tier, what-if budget scenarios with a spreadsheet download, the State review results by month and county office, how often State findings match Regional Office results, and the sample plan.
  * @module pages/PaymentRate
  * @see 7 CFR 275.23
+ * @see X-15.1; X-15.2
  * @see P.L. 119-21
  * @remarks
- * Data handled: none - aggregate rates only.
+ * Data handled: none - aggregate rates only; scenario figures are typed by the user and sent to the server for calculation, not stored.
  * Access: analytics:read:state.
  */
 import { useState } from "react";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, Banner, Chip, Empty } from "@/components/app/bits";
-import { TextField } from "@/components/app/form";
+import { Actions, Form, TextField } from "@/components/app/form";
+import { ReviewResults } from "@/components/app/ReviewResults";
+import { ErrorRateForecast } from "@/components/app/ErrorRateForecast";
+import { FederalAgreement } from "@/components/app/FederalAgreement";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 
 const fy0 = () => { const d = new Date(); return d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear(); };
 const pct = (v: number | null | undefined) => v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(2)}%`;
+
+const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+type Row = { name: string; fiscalYear: string; per: string; benefits: string; admin: string };
+const blank = (name: string, fy: string): Row => ({ name, fiscalYear: fy, per: "", benefits: "", admin: "" });
+
+/** Lets budget staff try a different error rate or caseload and see the State's benefit and administrative share, then download the result as a spreadsheet file. */
+function WhatIf({ fy }: { fy: string }) {
+  const [rows, setRows] = useState<Row[]>([blank("Current", String(Number(fy) + 1)), blank("What if", String(Number(fy) + 1))]);
+  const [out, setOut] = useState<any>(null);
+  const set = (i: number, k: keyof Row, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const ready = rows.every((r) => r.name.trim() && /^\d{4}$/.test(r.fiscalYear) && r.per !== "" && r.benefits !== "" && r.admin !== "");
+  const run = async () => {
+    try {
+      const scenarios = rows.map((r) => ({ name: r.name.trim(), fiscalYear: Number(r.fiscalYear), perPercent: Number(r.per), benefitCosts: Math.round(Number(r.benefits) * 100), adminCosts: Math.round(Number(r.admin) * 100) }));
+      setOut(await api("POST", "/api/cost-share/scenarios", { scenarios }));
+    } catch (e) { toast.error((e as Error).message); }
+  };
+  const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([out.csv], { type: "text/csv" })); a.download = "cost-share-scenarios.csv"; a.click(); URL.revokeObjectURL(a.href); };
+  return (
+    <Panel title="What-if scenarios" hint="Try a different error rate or caseload. Benefit sharing starts with fiscal year 2028; the State pays 75% of administrative costs from fiscal year 2027. Type benefit and administrative costs in dollars for the whole year." className="mb-4">
+      <Form onSubmit={run}>
+        {rows.map((r, i) => (
+          <div key={i} className="flex flex-wrap items-end gap-3 border-b pb-3">
+            <TextField className="w-40" label="Name" value={r.name} onChange={(e) => set(i, "name", e.target.value)} />
+            <TextField className="w-28" label="Fiscal year" inputMode="numeric" value={r.fiscalYear} onChange={(e) => set(i, "fiscalYear", e.target.value)} />
+            <TextField className="w-32" label="Error rate (%)" type="number" min={0} step="0.01" value={r.per} onChange={(e) => set(i, "per", e.target.value)} />
+            <TextField className="w-44" label="Benefit costs ($)" type="number" min={0} value={r.benefits} onChange={(e) => set(i, "benefits", e.target.value)} />
+            <TextField className="w-44" label="Administrative costs ($)" type="number" min={0} value={r.admin} onChange={(e) => set(i, "admin", e.target.value)} />
+            {rows.length > 1 && <Button type="button" variant="outline" size="sm" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>}
+          </div>))}
+        <Actions>
+          {rows.length < 8 && <Button type="button" variant="outline" onClick={() => setRows([...rows, blank(`What if ${rows.length}`, rows[0].fiscalYear)])}>Add a scenario</Button>}
+          <Button type="submit" disabled={!ready}>Work it out</Button>
+        </Actions>
+      </Form>
+      {out && <div className="mt-4 overflow-x-auto"><Table aria-label="What-if results"><TableBody>
+        <TableRow>{["Scenario", "Benefit share", "State benefit cost", "State administrative cost", "State total", "Change from first"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow>
+        {out.rows.map((r: any) => <TableRow key={r.name}><TableCell>{r.name} ({r.fiscalYear})</TableCell><TableCell>{r.benefitSharePct}% ({r.tier})</TableCell><TableCell>{usd(r.stateBenefitCost)}</TableCell><TableCell>{usd(r.stateAdminCost)} ({r.stateAdminSharePct}%)</TableCell><TableCell><b>{usd(r.stateTotal)}</b></TableCell><TableCell>{r.changeFromFirst === 0 ? "None" : `${r.changeFromFirst > 0 ? "+" : "-"}${usd(Math.abs(r.changeFromFirst))}`}</TableCell></TableRow>)}
+      </TableBody></Table><Actions><Button type="button" variant="outline" onClick={download}>Download spreadsheet file</Button></Actions></div>}
+    </Panel>
+  );
+}
 
 /** The weighted payment error rate beside the published State and national rates, the sample plan, and where the cost-share tier stands. */
 export default function PaymentRate() {
@@ -41,9 +91,12 @@ export default function PaymentRate() {
         </Panel>
         <div className="mb-4"><Banner tone="info">Method: {r.method.replaceAll("_", " ")}. The federal re-review regression (275.23(b)(2)) needs FNA's own findings, which this platform does not hold, so this is the State's rate before that adjustment.</Banner></div>
       </>); })()}
+      {ok && <WhatIf key={fy} fy={fy} />}
+      <Tabs defaultValue="results" className="mb-4"><TabsList><TabsTrigger value="results">State review results</TabsTrigger><TabsTrigger value="agreement">State and Regional Office agreement</TabsTrigger></TabsList>
+        <TabsContent value="results"><ReviewResults /><div className="mt-6"><ErrorRateForecast /></div></TabsContent><TabsContent value="agreement"><FederalAgreement /></TabsContent></Tabs>
       <Panel title="Sample plan (Active cases)" className="overflow-x-auto">
         {plan.loading ? <Loading /> : plan.error ? <Empty>{plan.error.message}</Empty> : !plan.data ? <Empty>No sample plan has been set for this year yet.</Empty> : (
-          <Table><TableBody>{Object.entries<any>(plan.data).filter(([, v]) => typeof v !== "object").map(([k, v]) => <TableRow key={k}><TableHead className="w-64">{k.replace(/([A-Z])/g, " $1").toLowerCase()}</TableHead><TableCell>{String(v)}</TableCell></TableRow>)}</TableBody></Table>)}
+          <Table aria-label="Sample plan for Active cases"><TableBody>{Object.entries<any>(plan.data).filter(([, v]) => typeof v !== "object").map(([k, v]) => <TableRow key={k}><TableHead className="w-64">{k.replace(/([A-Z])/g, " $1").toLowerCase()}</TableHead><TableCell>{String(v)}</TableCell></TableRow>)}</TableBody></Table>)}
       </Panel>
     </>
   );
