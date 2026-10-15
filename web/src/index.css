@@ -89,7 +89,9 @@
 @layer base {
   * { @apply border-border; }
   /* Public Sans (bundled with USWDS) for body, UI and headings; Roboto Mono for codes. Body text is 16px. */
-  body { @apply bg-background text-foreground; font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; font-size: 1rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  body { @apply bg-background text-foreground; font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; font-size: 1rem; line-height: 1.5; }
+  /* Equal-width digits only where numbers line up (tables, tags, stat tiles); inside sentences they read as normal text. */
+  table, .usa-tag, .usa-summary-box, .mono { font-variant-numeric: tabular-nums; }
   h1, h2, h3, h4, .serif { font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; line-height: 1.25; }
   [class^="usa-"], [class*=" usa-"], [class*="font-sans"] { font-family: "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif; }
   .field-mono :is(input, textarea) { font-family: "Roboto Mono Web", "Bitstream Vera Sans Mono", Consolas, Courier, monospace; font-size: 0.875rem; }
@@ -97,7 +99,7 @@
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
   :focus-visible { outline: 0.25rem solid var(--color-focus); outline-offset: 0; }
   /* The page body takes focus after a skip link or a page change; it is not a control, so it shows no ring. */
-  #main:focus-visible { outline: none; }
+  #main:focus, #main:focus-visible { outline: none !important; }
   /* Page changes cross-fade only the page body for 150 ms; the side menu stays put. */
   nav[aria-label="Main"] { view-transition-name: side-menu; }
   #main { view-transition-name: page; }

@@ -523,28 +523,21 @@ export default function CasePage({
           </>
         }
       />
-      <p className="mb-1 text-sm md:hidden">
-        Step {s.stage + 1} of {stages.length}: <b>{stages[s.stage]}</b>
-      </p>
-      <ol
-        className="mb-4 flex flex-wrap rounded-md border text-xs"
-        aria-label="Review stages"
-      >
-        {stages.map((n, i) => (
-          <li
-            key={n}
-            aria-current={i === s.stage ? "step" : undefined}
-            className={cn(
-              "flex-1 whitespace-nowrap border-b border-r px-3 py-2",
-              i < s.stage && "bg-ok-soft text-ok",
-              i === s.stage &&
-                "bg-primary font-semibold text-primary-foreground",
-            )}
-          >
-            {i + 1}. {n}
-          </li>
-        ))}
-      </ol>
+      <div className="usa-step-indicator usa-step-indicator--counters-sm mb-4" aria-label="Review stages">
+        <ol className="usa-step-indicator__segments">
+          {stages.map((n, i) => (
+            <li key={n} className={cn("usa-step-indicator__segment", i < s.stage && "usa-step-indicator__segment--complete", i === s.stage && "usa-step-indicator__segment--current")} aria-current={i === s.stage ? "step" : undefined}>
+              <span className="usa-step-indicator__segment-label">{n} <span className="usa-sr-only">{i < s.stage ? "completed" : i === s.stage ? "current step" : "not completed"}</span></span>
+            </li>
+          ))}
+        </ol>
+        <div className="usa-step-indicator__header">
+          <h2 className="usa-step-indicator__heading">
+            <span className="usa-step-indicator__heading-counter"><span className="usa-sr-only">Step</span><span className="usa-step-indicator__current-step">{s.stage + 1}</span> <span className="usa-step-indicator__total-steps">of {stages.length}</span></span>
+            <span className="usa-step-indicator__heading-text">{stages[s.stage]}</span>
+          </h2>
+        </div>
+      </div>
       {!editable && s.stage < marks().clearance && (
         <Banner>
           {has("case:work:assigned")
