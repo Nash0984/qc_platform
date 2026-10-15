@@ -8,6 +8,11 @@
     "iee_supervisor": "Eligibility Supervisor",
     "$note": "States use different titles. Delaware RFI HSS-25-050: Program Compliance Specialist I/II. NYC HRA: QC Case Review Supervisor. Minnesota: QC Lead Worker. Retitle here without code changes."
   },
+  "roleFunctions": {
+    "$note": "Which roles do each job. Retitle or add roles here, not in code.",
+    "reviewer": ["qc_reviewer"],
+    "supervisor": ["qc_supervisor"]
+  },
   "roles": {
     "qc_reviewer": {
       "kind": "human",

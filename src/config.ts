@@ -37,6 +37,18 @@ const Gate = z.object({
   systemMayDecide: z.boolean(),
   scope: z.string().optional(),
 });
+const RoleId = z.string().regex(/^[a-z0-9_]+$/, 'a role id uses lowercase letters, digits and underscores');
+
+/** The roles a tenant has named for a job, as a list of ids. */
+export function rolesFor(cfg: Pick<TenantConfig, 'roleFunctions'>, fn: keyof TenantConfig['roleFunctions']): string[] {
+  return cfg.roleFunctions[fn];
+}
+
+/** The same list as quoted SQL values. Ids are checked against a strict pattern when the configuration loads. */
+export function roleSql(cfg: Pick<TenantConfig, 'roleFunctions'>, fn: keyof TenantConfig['roleFunctions']): string {
+  return rolesFor(cfg, fn).map((r) => `'${r}'`).join(',');
+}
+
 export const TenantConfigSchema = z.object({
   tenantId: z.string(),
   brand: z.object({
@@ -52,6 +64,8 @@ export const TenantConfigSchema = z.object({
   vocabulary: z.record(z.string(), z.string()),
   roles: z.record(z.string(), Role),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
+  /** Which of this tenant's roles do each job the product needs done (for example, who counts as a reviewer). A tenant renames or adds roles here, not in code. */
+  roleFunctions: z.object({ reviewer: z.array(RoleId).min(1), supervisor: z.array(RoleId).min(1) }),
   separationOfDuties: z.array(
     z.object({
       id: z.string(),

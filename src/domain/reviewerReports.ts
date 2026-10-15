@@ -11,7 +11,7 @@
  */
 import type { Db } from '../db/client.js';
 import { q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import { type TenantConfig, rolesFor, roleSql } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -44,7 +44,7 @@ export class ReviewerReportService {
     if (p.kind !== 'human') return this.deny(p, action, 'only a person may read reviewer reports');
     const statewide = !ownOnly && this.policy.has(p, 'coaching:read:state');
     if (!statewide && !this.policy.has(p, 'coaching:read:unit')) return this.deny(p, action, 'no permission to read reviewer reports');
-    const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id='qc_reviewer' WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$2'} ORDER BY u.display_name`, statewide ? [this.cfg.tenantId] : [this.cfg.tenantId, p.id]);
+    const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'reviewer')}) WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$2'} ORDER BY u.display_name`, statewide ? [this.cfg.tenantId] : [this.cfg.tenantId, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name }));
   }
   private async load(reviewers: { id: string }[]) {
