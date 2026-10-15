@@ -70,6 +70,8 @@ function WhatIf({ fy }: { fy: string }) {
 }
 
 /** The weighted payment error rate beside the published State and national rates, the sample plan, and where the cost-share tier stands. */
+/** Turns a sample plan field name such as "sampleSize" into "Sample size". */
+const planLabel = (k: string) => { const t = k.replace(/([A-Z])/g, " $1").replace(/_/g, " ").trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
 /** One line for a cost-share result: no rate yet, not in force, or the State's share and tier. */
 const tierText = (t: { inForce: boolean; sharePct?: number; tier?: string } | null) => (t === null ? "No rate yet, so no tier applies." : !t.inForce ? "Cost sharing is not in force this year." : `The State pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`);
 export default function PaymentRate() {
@@ -83,8 +85,8 @@ export default function PaymentRate() {
       <Panel className="mb-4"><TextField label="Federal fiscal year" hint="October to September" value={fy} onChange={(e) => setFy(e.target.value)} className="w-40" inputMode="numeric" /></Panel>
       {rate.loading ? <Loading /> : rate.error ? <ErrorBox e={rate.error} /> : rate.data && (() => { const r = rate.data; const c = r.computed; return (<>
         <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-          <Stat label="Weighted payment error rate (overissued plus underissued)" value={c.rate === null ? "No rate yet" : pct((c.rate ?? 0) + (c.underRate ?? 0))} tone={c.rate === null ? "warn" : undefined} note={c.rate === null ? "A month with reviews has no universe count" : `${c.completed} completed review(s)`} />
-          <Stat label="Overissuance" value={pct(c.rate)} /><Stat label="Underissuance" value={pct(c.underRate)} />
+          <Stat label="Weighted payment error rate (overissued plus underissued)" value={c.rate === null ? "No rate yet" : pct((c.rate ?? 0) + (c.underRate ?? 0))} tone={c.rate === null ? "warn" : undefined} note={c.rate === null ? "A month with completed reviews has no universe count loaded" : `${c.completed} completed review(s)`} />
+          {c.rate !== null && <><Stat label="Overissuance" value={pct(c.rate)} /><Stat label="Underissuance" value={pct(c.underRate)} /></>}
           <Stat label="Published State rate" value={r.published.state ? `${r.published.state.pct}%` : "Not published"} note={r.published.national ? `National ${r.published.national.pct}%` : "National not published"} />
         </div>
         {c.rate === null && <div className="mb-4"><Banner tone="warn">No rate is shown because at least one month with completed reviews has no universe count loaded. A rate built on a guessed denominator would look like an answer and be wrong.</Banner></div>}
@@ -98,7 +100,7 @@ export default function PaymentRate() {
         <TabsContent value="results"><ReviewResults /><div className="mt-6"><ErrorRateForecast /></div></TabsContent><TabsContent value="agreement"><FederalAgreement /></TabsContent></Tabs>
       <Panel title="Sample plan (Active cases)" className="overflow-x-auto">
         {plan.loading ? <Loading /> : plan.error ? <Empty>{plan.error.message}</Empty> : !plan.data ? <Empty>No sample plan has been set for this year yet.</Empty> : (
-          <Table aria-label="Sample plan for Active cases"><TableBody>{Object.entries<any>(plan.data).filter(([, v]) => typeof v !== "object").map(([k, v]) => <TableRow key={k}><TableHead className="w-64">{k.replace(/([A-Z])/g, " $1").toLowerCase()}</TableHead><TableCell>{String(v)}</TableCell></TableRow>)}</TableBody></Table>)}
+          <dl aria-label="Sample plan for Active cases" className="grid grid-cols-[14rem_1fr] gap-y-1 text-sm">{Object.entries<any>(plan.data).filter(([, v]) => typeof v !== "object").map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{planLabel(k)}</dt><dd>{String(v)}</dd></div>)}</dl>)}
       </Panel>
     </>
   );

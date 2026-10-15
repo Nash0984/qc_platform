@@ -50,7 +50,7 @@ export function Transmit() {
       <PageHead title="Send to Federal office" sub="Cleared reviews are batched into a SNAP-QCS upload file. You approve the batch; you cannot approve a batch containing cases you cleared. This demo produces the file only and does not contact SNAP-QCS." />
       <Banner tone="warn">The file layout follows the public SNAP-QCS 380 variable-length schema page but has not been validated against a SNAP-QCS test upload.</Banner>
       <Panel className="mb-4"><div className="flex flex-wrap items-end gap-3">
-        <TextField label="Fiscal year" type="number" placeholder="e.g. 2026" value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" />
+        <TextField label="Fiscal year" type="number" hint="For example 2026." value={fy} onChange={(e) => setFy(e.target.value)} className="w-28" />
         <Button disabled={!fy} onClick={async () => { try { await api("POST", "/api/transmittals", { fiscalYear: +fy }); toast.success("Upload drafted"); reload(); } catch (e: any) { toast.error(e.message + (e.detail ? ": " + JSON.stringify(e.detail) : "")); } }}>Draft an upload from cleared cases</Button>
       </div></Panel>
       <div className="space-y-3">

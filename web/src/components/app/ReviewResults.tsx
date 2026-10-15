@@ -34,8 +34,8 @@ export function ReviewResults() {
     <Banner tone="info">These are the State's own sample results. They are not the official payment error rate. FNA (formerly FNS) sets that rate after its own re-review (7 CFR 275.23).</Banner>
     <p role="status" className="sr-only">{!bad && !loading && !error && data?.rows ? `${data.rows.length} rows shown` : ""}</p>
     <div className="my-3 flex flex-wrap items-end gap-3">
-      <TextField label="From month" hint="For example 2026-01" error={from && !ym.test(from) ? "Write the month as year, dash, month, like 2026-01." : undefined} value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />
-      <TextField label="To month" hint="For example 2026-06" error={to && !ym.test(to) ? "Write the month as year, dash, month, like 2026-06." : undefined} value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
+      <TextField label="From month" type="month" hint="Pick a month, or type year-month, like 2026-01." error={from && !ym.test(from) ? "Write the month as year, dash, month, like 2026-01." : undefined} value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />
+      <TextField label="To month" type="month" hint="Pick a month, or type year-month, like 2026-06." error={to && !ym.test(to) ? "Write the month as year, dash, month, like 2026-06." : undefined} value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
     </div>
     {bad ? <Empty>Fix the month above to see the report.</Empty> : loading ? <Loading /> : error ? <ErrorBox e={error} /> : (<>
       
