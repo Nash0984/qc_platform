@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the eligibility-system (IEE) layer: view mappings and extracts, propose, approve, reject and withdraw a State's mapping, load an extract under the approved mapping, and read why rows were rejected.
+ * @file HTTP routes for the eligibility-system (IEE) layer: view mappings and extracts, propose, approve, reject and withdraw a State's mapping, load an extract under the approved mapping, set up and run scheduled loads, and read why rows were rejected.
  * @module routes/iee
- * @see docs/IEE_ADAPTERS_DESIGN.md; gate HG-11
+ * @see docs/IEE_ADAPTERS_DESIGN.md; X-4.4; gate HG-11
  * @remarks
  * Data handled: layout descriptions, reasons, user ids, extract counts and reject reasons; an uploaded extract passes through memory and only canonical facts keyed by a keyed digest are stored; no names or case numbers are kept.
  * Access: enforced in `MappingRegistry` and `IeeExtractStore` (iee:read, iee:load, iee:configure, gate HG-11).
@@ -15,13 +15,14 @@ import type { Principal } from '../policy/permissions.js';
 import type { MappingRegistry } from '../iee/mappingRegistry.js';
 import type { IeeExtractStore } from '../iee/extractStore.js';
 import type { IeeRecompute } from '../iee/recompute.js';
+import type { IeeScheduleService } from '../iee/schedule.js';
 import { prepareLoad } from '../iee/loadRun.js';
 import { ExtractRefused } from '../iee/readers.js';
 import { DomainError } from '../domain/errors.js';
 
 const upload = z.object({ stateCode: z.string().regex(/^[A-Za-z]{2}$/), sourceLabel: z.string().min(1).max(120), cases: z.string().min(1), members: z.string().min(1) });
 
-export function registerIeeRoutes(app: FastifyInstance, d: { registry: MappingRegistry; store: IeeExtractStore; recompute: IeeRecompute; caseKey: () => string; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
+export function registerIeeRoutes(app: FastifyInstance, d: { registry: MappingRegistry; store: IeeExtractStore; recompute: IeeRecompute; schedules: IeeScheduleService; caseKey: () => string; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
   const id = (req: FastifyRequest) => (req.params as { id: string }).id;
   const note = (req: FastifyRequest) => z.object({ approve: z.boolean().optional(), note: z.string().optional() }).parse(req.body ?? {});
   app.get('/api/iee', async (req) => {
@@ -43,6 +44,10 @@ export function registerIeeRoutes(app: FastifyInstance, d: { registry: MappingRe
     let input; try { input = prepareLoad(active.mapping, { cases: b.cases, members: b.members }, b.sourceLabel, d.caseKey()); } catch (e) { if (e instanceof ExtractRefused) throw new DomainError('extract_refused', `The extract was refused and nothing was loaded: ${e.reason.replace(/_/g, ' ')}`, 422); throw e; }
     return d.store.record(p, input);
   });
+  app.get('/api/iee/schedules', async (req) => d.schedules.list(await d.principalOf(req)));
+  app.post('/api/iee/schedules', async (req) => d.schedules.create(await d.principalOf(req), req.body));
+  app.post('/api/iee/schedules/:id/enable', async (req) => { await d.schedules.setEnabled(await d.principalOf(req), id(req), z.object({ enabled: z.boolean() }).parse(req.body).enabled); return { ok: true }; });
+  app.post('/api/iee/schedules/:id/run', async (req) => d.schedules.runNow(await d.principalOf(req), id(req)));
   app.get('/api/iee/extracts/:id/rejects', async (req) => d.store.rejects(await d.principalOf(req), id(req)));
   app.post('/api/iee/extracts/:id/recompute', async (req) => { const b = z.object({ stateCode: z.string(), sampleMonth: z.string() }).parse(req.body); return d.recompute.start(await d.principalOf(req), id(req), b.stateCode, b.sampleMonth); });
   app.post('/api/iee/runs/:id/resume', async (req) => d.recompute.resume(await d.principalOf(req), id(req)));

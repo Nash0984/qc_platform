@@ -28,7 +28,7 @@ export class IeeExtractStore {
   private policy: Policy;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
-  private async deny(p: Principal, action: string, why: string): Promise<never> {
+  private async deny(p: { id: string; roles: string[] }, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'iee_extract', outcome: 'deny', detail: { reason: why } });
     throw new DomainError('forbidden', why, 403);
   }
@@ -41,6 +41,14 @@ export class IeeExtractStore {
   /** Records one extract. Loading the same bytes again returns the extract already recorded (same id) and writes nothing. A test-only mapping is refused in production. */
   async record(p: Principal, input: LoadInput): Promise<ExtractRow & { alreadyLoaded: boolean }> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:load')) return this.deny(p, 'iee.load', 'no permission to load an IEE extract');
+    return this.insert({ id: p.id, roles: p.roles }, input);
+  }
+  /** X-4.4: a load the schedule runs as the system. It skips the person check but keeps every other one: the mapping must be the approved one, and the same bytes are never loaded twice. */
+  async recordScheduled(input: LoadInput, scheduleLabel: string, enabledBy: string): Promise<ExtractRow & { alreadyLoaded: boolean }> {
+    // The extract is recorded against the person who turned the schedule on; the audit entry names the schedule.
+    return this.insert({ id: `schedule:${scheduleLabel}`, roles: ['service'] }, input, enabledBy);
+  }
+  private async insert(p: { id: string; roles: string[] }, input: LoadInput, loadedBy: string = p.id): Promise<ExtractRow & { alreadyLoaded: boolean }> {
     if (input.mapping.testOnly && this.cfg.environment === 'production') throw new DomainError('invalid', 'A test-only mapping cannot be loaded in production', 400);
     if (!input.mapping.testOnly) {
       const active = await new MappingRegistry(this.db, this.cfg, this.audit).active(input.mapping.state.toUpperCase());
@@ -53,7 +61,7 @@ export class IeeExtractStore {
     if (existing) return { ...this.shape(existing), alreadyLoaded: true };
     const id = randomUUID();
     const rejects = [...input.readRejects.flatMap((r) => r.rejects.map((x) => ({ source: r.source, line: x.line as number | null, reason: x.reason }))), ...input.mapped.rejects.map((x) => ({ source: x.source, line: null, reason: x.reason }))];
-    await this.db.query('INSERT INTO iee_extracts (id, tenant_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, label, input.mapping.id, input.mapping.version, sha, input.mapped.cases.length, rejects.length, p.id]);
+    await this.db.query('INSERT INTO iee_extracts (id, tenant_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, label, input.mapping.id, input.mapping.version, sha, input.mapped.cases.length, rejects.length, loadedBy]);
     for (const c of input.mapped.cases) await this.db.query('INSERT INTO iee_cases (id, extract_id, tenant_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)', [randomUUID(), id, this.cfg.tenantId, c.caseKey, JSON.stringify(c)]);
     for (const r of rejects) await this.db.query('INSERT INTO iee_rejects (id, extract_id, source, line_no, reason) VALUES ($1,$2,$3,$4,$5)', [randomUUID(), id, r.source, r.line, r.reason]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'iee.load', resourceType: 'iee_extract', resourceId: id, outcome: 'success', detail: { source: label, mapping: `${input.mapping.id}@${input.mapping.version}`, sha256: sha, cases: input.mapped.cases.length, rejects: rejects.length } });

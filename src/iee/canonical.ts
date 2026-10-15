@@ -34,6 +34,8 @@ export const caseSchema = z.object({
   /** Keyed digest of the IEE case number: the platform never holds the number itself. */
   caseKey: z.string().min(8),
   program: z.string().min(1),
+  /** The eligibility worker's id in the State's system, when the extract carries one. Pre-sample QA counts reviews per worker by it. */
+  workerRef: z.string().trim().min(1).max(80).optional(),
   householdSize: factOf(z.number().int().positive()),
   members: z.array(memberSchema).max(30),
   earnedCents: factOf(cents), unearnedCents: factOf(cents),
