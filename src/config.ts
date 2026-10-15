@@ -152,6 +152,8 @@ export const TenantConfigSchema = z.object({
       methods: z.array(z.string()),
       recoveryCodes: z.number(),
       stepUpMinutes: z.number(),
+      /** Roles whose second factor must be phishing resistant: a passkey or security key (WebAuthn), never an app code or a recovery code. The break-glass administrator always is. NIST SP 800-63B-4 sec. 3.2.5; OMB M-22-09. */
+      phishingResistantRoles: z.array(z.string()).default([]),
     }),
     oidc: z.object({ providers: z.array(z.any()) }),
     saml: z.object({ providers: z.array(z.any()) }),

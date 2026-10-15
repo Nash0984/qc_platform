@@ -60,7 +60,11 @@ export function registerAuthRoutes(h: Hub): void {
       const s = await auth.login(b.email, b.password, ctxOf(req));
       await bg.recordUse(b.email, req.ip);
       setCookie(reply, s.token);
-      return { stage: s.stage, csrf: s.csrf };
+      return {
+        stage: s.stage,
+        csrf: s.csrf,
+        keyOnly: s.keyOnly,
+      };
     },
   );
   app.get("/api/auth/me", async (req) => {
@@ -81,6 +85,7 @@ export function registerAuthRoutes(h: Hub): void {
         kind: p.kind,
       },
       aal: p.aal,
+      keyOnly: await auth.keyOnly(s.userId),
       permissions: perms,
       pages: pagesFor(perms, {
         callCenter: !!d.cfg.callCenter?.enabled && !!process.env.CALL_HASH_KEY,
