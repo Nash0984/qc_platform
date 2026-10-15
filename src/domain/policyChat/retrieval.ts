@@ -16,7 +16,7 @@ import type { Passage } from './provider.js';
 const STOP = new Set('a an and are as at be by can do does for from has have how i if in is it its may of on or our shall should that the their there this to was what when where which who will with you your must not'.split(' '));
 export const tokens = (s: string): string[] => s.toLowerCase().normalize('NFKC').split(/[^a-z0-9]+/).filter((t) => t.length > 1 && !STOP.has(t)).map((t) => (t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t));
 
-export interface Chunk { id: string; label: string; text: string; kind: 'rule' | 'source'; citation: string; url?: string }
+export interface Chunk { id: string; label: string; text: string; kind: 'rule' | 'source'; citation: string; url?: string; jurisdiction?: string }
 
 export class Bm25 {
   private tf: Map<string, number>[] = []; private len: number[] = []; private df = new Map<string, number>(); private avg = 0;
@@ -44,6 +44,8 @@ export class Bm25 {
   }
 }
 
+/** A State's own documents are shown only to that State; federal material (no jurisdiction) is shown to all. */
+export const visibleTo = (c: Chunk, state?: string): boolean => !c.jurisdiction || c.jurisdiction === state;
 const inForce = (r: RuleRecord, asOf: string) => r.status === 'active' && r.effective.from <= asOf && (!r.effective.to || r.effective.to >= asOf);
 
 export function ruleChunks(rules: RuleRecord[], asOf: string, state?: string): Chunk[] {
@@ -62,7 +64,7 @@ export function sourceChunks(docs: SourceDocument[] = loadSourceManifest()): Chu
   for (const d of docs) {
     let text: string; try { text = documentText(d); } catch { continue; }
     let buf = ''; let n = 0;
-    const flush = () => { if (buf.trim().length > 60) out.push({ id: `src:${d.id}#${n++}`, kind: 'source', label: `${d.title}`, text: buf.trim(), citation: d.citation, url: d.url }); buf = ''; };
+    const flush = () => { if (buf.trim().length > 60) out.push({ id: `src:${d.id}#${n++}`, kind: 'source', label: `${d.title}`, text: buf.trim(), citation: d.citation, url: d.url, jurisdiction: d.jurisdiction }); buf = ''; };
     for (const para of text.split(/(?<=[.;:])\s{1,}(?=[A-Z(§0-9])/)) { if (buf.length + para.length > 900) flush(); buf += (buf ? ' ' : '') + para; }
     flush();
   }
@@ -84,10 +86,10 @@ export function setVectorIndex(v: VectorIndex): void { vectorIndex = v; }
 export function retrieve(question: string, rules: RuleRecord[], asOf: string, state: string | undefined, max: number, extraTerms = ''): Passage[] & { _meta?: never } {
   const q = `${question} ${extraTerms}`;
   const r = new Bm25(ruleChunks(rules, asOf, state)).search(q, Math.ceil(max / 2));
-  const s = sources().search(q, max);
+  const s = sources().search(q, max * 8).filter((x) => visibleTo(x.chunk, state)).slice(0, max);
   let picked = [...r, ...s.filter((x) => x.score > 0)].sort((a, b) => b.score - a.score);
   if (vectorIndex.configured()) {
-    const known = new Map([...ruleChunks(rules, asOf, state), ...sources().chunks].map((c) => [c.id, c]));
+    const known = new Map([...ruleChunks(rules, asOf, state), ...sources().chunks.filter((c) => visibleTo(c, state))].map((c) => [c.id, c]));
     const seen = new Set(picked.map((p) => p.chunk.id));
     for (const v of vectorIndex.search(q, max)) { const c = known.get(v.id); if (c && !seen.has(v.id)) { picked.push({ chunk: c, score: v.score }); seen.add(v.id); } }
   }

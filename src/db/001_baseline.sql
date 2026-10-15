@@ -1078,10 +1078,20 @@ CREATE TABLE IF NOT EXISTS feature_switches (
   changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, key)
 );
+CREATE TABLE IF NOT EXISTS policy_chat_threads (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  case_id TEXT REFERENCES cases(id),
+  title TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS policy_chat_thread_user ON policy_chat_threads (tenant_id, user_id, created_at);
 CREATE TABLE IF NOT EXISTS policy_chat_exchanges (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
   asked_by TEXT NOT NULL,
+  thread_id TEXT REFERENCES policy_chat_threads(id),
   case_id TEXT REFERENCES cases(id),
   as_of TEXT NOT NULL,
   question TEXT NOT NULL,
@@ -1101,6 +1111,19 @@ CREATE OR REPLACE FUNCTION policy_chat_immutable() RETURNS trigger LANGUAGE plpg
 BEGIN RAISE EXCEPTION 'policy chat exchanges cannot be changed or removed' USING ERRCODE = 'check_violation'; END $$;
 DROP TRIGGER IF EXISTS policy_chat_no_change ON policy_chat_exchanges;
 CREATE TRIGGER policy_chat_no_change BEFORE UPDATE OR DELETE ON policy_chat_exchanges FOR EACH ROW EXECUTE FUNCTION policy_chat_immutable();
+-- The person's decision on each answer (X-10.1). Rows are added, never changed; the latest row for a person and exchange is the current decision.
+CREATE TABLE IF NOT EXISTS policy_chat_feedback (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  exchange_id TEXT NOT NULL REFERENCES policy_chat_exchanges(id),
+  user_id TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK (decision IN ('used','not_useful','wrong')),
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS policy_chat_feedback_ex ON policy_chat_feedback (exchange_id, created_at);
+DROP TRIGGER IF EXISTS policy_chat_feedback_no_change ON policy_chat_feedback;
+CREATE TRIGGER policy_chat_feedback_no_change BEFORE UPDATE OR DELETE ON policy_chat_feedback FOR EACH ROW EXECUTE FUNCTION policy_chat_immutable();
 
 -- ===== Creates case document storage: content-hashed versions, a data-driven requirement catalog, a verification checklist, electronic verification
 CREATE TABLE IF NOT EXISTS document_requirements (
