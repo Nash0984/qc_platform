@@ -4,9 +4,10 @@
 /**
  * @file The gate in front of every request: security headers, the error handler, the session, CSRF and sign-in stage checks, and the helpers that say who is calling.
  * @module routes/gate
+ * @see DE-7.4
  * @remarks
  * Data handled: Session tokens are read from an HttpOnly cookie and looked up hashed; service keys are checked here before any route runs. Error replies never include internal detail.
- * Access: checks sign-in, CSRF and completed multi-factor sign-in for every /api route except the short public list; service keys skip cookies and CSRF but must be valid.
+ * Access: checks sign-in, CSRF and completed multi-factor sign-in for every /api route except the short public list; a session from a State identity provider whose hourly check is due may only sign out until the provider confirms the person again; service keys skip cookies and CSRF but must be valid.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -16,7 +17,8 @@ import { DomainError } from '../domain/cases.js';
 import type { Deps } from './hub.js';
 
 export function installGate(app: FastifyInstance, d: Deps, auth: AuthService, secure: boolean) {
-  const cookieName = d.cfg.auth.session.cookie;
+  // Over https the cookie takes the __Host- prefix: the browser then refuses any cookie of that name set by a sibling site or for a wider path.
+  const cookieName = (secure ? '__Host-' : '') + d.cfg.auth.session.cookie;
   app.addHook('onSend', async (_req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff').header('X-Frame-Options', 'DENY').header('Referrer-Policy', 'no-referrer');
     // Case data is never cached. The one exception is the built web app, whose static handler sets its own caching below.
@@ -42,7 +44,12 @@ export function installGate(app: FastifyInstance, d: Deps, auth: AuthService, se
   // session + CSRF + stage enforcement
   app.addHook('preHandler', async (req, reply) => {
     req.sess = await auth.getSession(req.cookies[cookieName]);
-    const url = req.url.split('?')[0];
+    // Decide on the route the router matched, never on the raw address: the router decodes %-escapes, so "/%61pi/cases" reaches "/api/cases".
+    // An address that matched no route is decoded the same way; one that cannot be decoded is refused.
+    let url = req.routeOptions?.url;
+    if (!url) {
+      try { url = decodeURIComponent(req.url.split('?')[0]); } catch { return reply.status(400).send({ error: 'bad_request', message: 'The address is not valid' }); }
+    }
     if (!url.startsWith('/api/')) return;
     const pub = ['/api/auth/login', '/api/auth/me', '/api/auth/providers', '/api/health', '/api/config/public', '/api/notifications/inbound'].includes(url) || url.startsWith('/scim/v2/') || url.startsWith('/api/auth/oidc/') || url.startsWith('/api/auth/saml/');
     // Service principals use API keys: no cookies, no CSRF, no MFA stage. The key must still be valid here, so a route that
@@ -55,20 +62,64 @@ export function installGate(app: FastifyInstance, d: Deps, auth: AuthService, se
       keyed.set(req, p);
       return;
     }
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.sess && !url.startsWith('/api/auth/login')) {
+    // The SAML return is a form POST from the provider. Its signed response, request id and round-trip cookie authenticate it, and a provider on the
+    // same site as the platform (login.state.gov and qc.state.gov) would carry the session cookie with it, so the CSRF header cannot be asked for there.
+    const samlReturn = req.method === 'POST' && /^\/api\/auth\/saml\/[^/]+\/acs$/.test(url);
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.sess && !url.startsWith('/api/auth/login') && !samlReturn) {
       if (req.headers['x-csrf-token'] !== req.sess.csrf) return reply.status(403).send({ error: 'csrf', message: 'Missing or invalid CSRF token' });
     }
     if (pub) return;
     if (!req.sess) return reply.status(401).send({ error: 'unauthenticated', message: 'Sign in required' });
+    // DE-7.4: a session from a State identity provider goes back to that provider at least once an hour. Until it does, only sign-out works.
+    if (req.sess.recheckDue && url !== '/api/auth/logout') return reply.status(401).send({ error: 'reauth_required', message: 'Your State sign-in needs a quick check before you can keep working.', provider: req.sess.idpProvider });
     if (req.sess.stage !== 'full' && !url.startsWith('/api/auth/') ) return reply.status(403).send({ error: 'mfa_required', message: 'Complete multi-factor authentication first', stage: req.sess.stage });
   });
 
-  const need = (req: FastifyRequest) => { if (!req.sess || req.sess.stage !== 'full') throw new AuthError('unauthenticated', 'Sign in required', 401); return req.sess; };
+  const need = (req: FastifyRequest) => { if (!req.sess || req.sess.stage !== 'full' || req.sess.recheckDue) throw new AuthError('unauthenticated', 'Sign in required', 401); return req.sess; };
   const principalOf = async (req: FastifyRequest) => {
     const resolved = keyed.get(req); if (resolved) return resolved;
     const h = String(req.headers.authorization ?? '');
     if (h.startsWith('Bearer qcp_')) { const p = await auth.principalFromApiKey(h.slice(7)); if (!p) throw new AuthError('bad_key', 'Invalid API key', 401); return p; }
     return need(req).principal;
   };
-  return { ctxOf, setCookie, need, principalOf };
+  /**
+   * An event stream that stays open only while its caller may still be signed in. Every 25 seconds the session (or service key) is checked again,
+   * and a session from a State sign-in is cut when its hourly check falls due, so an open stream cannot outlast a switch-off (DE-7.4).
+   */
+  const openStream = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    start: (send: (e: unknown) => void) => (() => void) | Promise<() => void>,
+  ) => {
+    const sess = req.sess;
+    const key = String(req.headers.authorization ?? '');
+    const live = sess
+      ? () => auth.sessionStillValid(sess.idHash)
+      : key.startsWith('Bearer qcp_')
+        ? async () => !!(await auth.principalFromApiKey(key.slice(7)))
+        : async () => false;
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+    res.write(': connected\n\n');
+    let closed = false;
+    let off: () => void = () => {};
+    const end = () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(beat);
+      if (cap) clearTimeout(cap);
+      off();
+      res.end();
+    };
+    const beat = setInterval(async () => {
+      if (!(await live().catch(() => false))) return end();
+      if (!closed) res.write(': ping\n\n');
+    }, 25_000);
+    const cap = sess?.recheckDueAt ? setTimeout(end, Math.max(0, sess.recheckDueAt.getTime() - Date.now())) : undefined;
+    req.raw.on('close', end);
+    const stop = await start((e) => { if (!closed) res.write(`data: ${JSON.stringify(e)}\n\n`); });
+    if (closed) stop(); else off = stop;
+  };
+  return { ctxOf, setCookie, need, principalOf, openStream };
 }

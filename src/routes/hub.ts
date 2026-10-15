@@ -33,6 +33,8 @@ export interface Hub {
   app: FastifyInstance; d: Deps; audit: Audit; auth: AuthService; svc: CaseService; qc: QcRules; disputes: DisputeService; bg: BreakGlassService; access: AccessSettingsService; fed: Federation; wa: WebAuthn;
   principalOf: (req: FastifyRequest) => Promise<Principal>;
   need: (req: FastifyRequest) => NonNullable<FastifyRequest['sess']>;
+  /** Event streams that end when the caller's session or key stops being valid (routes/gate). */
+  openStream: (req: FastifyRequest, reply: FastifyReply, start: (send: (e: unknown) => void) => (() => void) | Promise<() => void>) => Promise<void>;
   ctxOf: (req: FastifyRequest) => { ip: string; ua: string };
   setCookie: (reply: FastifyReply, tok: string) => unknown;
 }

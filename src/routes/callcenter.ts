@@ -12,22 +12,17 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';
 import type { CallCenterService } from '../domain/callcenter.js';
+import type { Hub } from './hub.js';
 
 const id = (req: FastifyRequest) => (req.params as { id: string }).id;
 
 /** Optional call-center module: phone-system intake, live screen pop, callback queue. */
-export function registerCallCenterRoutes(app: FastifyInstance, d: { svc: CallCenterService; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
+export function registerCallCenterRoutes(app: FastifyInstance, d: { svc: CallCenterService; principalOf: (req: FastifyRequest) => Promise<Principal>; openStream: Hub['openStream'] }): void {
   app.get('/api/calls/menu', async () => d.svc.menu());
   app.post('/api/calls/inbound', async (req) => d.svc.inbound(await d.principalOf(req), req.body));
   app.get('/api/calls/stream', async (req, reply) => {
     const p = await d.principalOf(req);
-    reply.hijack();
-    const res = reply.raw;
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-    res.write(': connected\n\n');
-    const off = await d.svc.subscribe(p, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
-    const beat = setInterval(() => res.write(': ping\n\n'), 25_000);
-    req.raw.on('close', () => { clearInterval(beat); off(); });
+    await d.openStream(req, reply, (send) => d.svc.subscribe(p, send));
   });
   app.post('/api/calls/:id/answer', async (req) => { await d.svc.answer(await d.principalOf(req), id(req), z.object({ recording: z.enum(['given', 'declined', 'not_asked']) }).parse(req.body).recording); return { ok: true }; });
   app.post('/api/calls/:id/complete', async (req) => { await d.svc.complete(await d.principalOf(req), id(req)); return { ok: true }; });

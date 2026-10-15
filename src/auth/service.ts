@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Accounts, passwords, sessions, second factors and API keys: create users, check roles, sign in with lockout, run TOTP and recovery-code checks, and issue and read sessions and service keys.
+ * @file Accounts, passwords, sessions, second factors and API keys: create users, check roles, sign in with lockout, run TOTP and recovery-code checks, and issue and read sessions and service keys, including the hourly provider check on sessions from a State sign-in (due time, refusal once due, keeping the session when the provider confirms the person).
  * @module auth/service
- * @see DE-6.4 and DE-8.1 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md
+ * @see DE-6.4, DE-7.4 and DE-8.1 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md
  * @remarks
  * Data handled: Email, display name, password, TOTP seed and recovery codes, session and API tokens. Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, recovery codes, session tokens and API keys stored as SHA-256 hashes.
  * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict.
@@ -44,6 +44,12 @@ export interface SessionInfo {
   aal: number;
   mfaAt: Date | null;
   csrf: string;
+  /** The State identity provider this session came from, when it came from one. */
+  idpProvider: string | null;
+  /** When the provider must next confirm the person. Null for sessions not from a provider. */
+  recheckDueAt: Date | null;
+  /** True once recheckDueAt has passed: every request except sign-out and the provider round trip is refused until the provider confirms the person again. */
+  recheckDue: boolean;
 }
 export interface Ctx {
   ip?: string;
@@ -445,6 +451,7 @@ export class AuthService {
     stage: "pending" | "enroll" | "full",
     ctx: Ctx,
     aal = 1,
+    idpProvider?: string,
   ) {
     const tok = token(32),
       csrf = token(16);
@@ -452,7 +459,7 @@ export class AuthService {
       Date.now() + this.cfg.auth.session.absoluteHours * 3600_000,
     );
     await this.db.query(
-      "INSERT INTO sessions (id_hash, user_id, absolute_expires, stage, aal, csrf, ip, ua, mfa_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      "INSERT INTO sessions (id_hash, user_id, absolute_expires, stage, aal, csrf, ip, ua, mfa_at, idp_provider, idp_checked_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
       [
         sha256(tok),
         userId,
@@ -463,9 +470,46 @@ export class AuthService {
         ctx.ip ?? null,
         (ctx.ua ?? "").slice(0, 200),
         stage === "full" ? new Date() : null,
+        idpProvider ?? null,
+        idpProvider ? new Date() : null,
       ],
     );
     return { token: tok, csrf };
+  }
+
+  /**
+   * The provider has just confirmed the person behind a session that was already fully signed in (DE-7.4).
+   * The session keeps its second factor, assurance level, 8-hour end time and CSRF token. Its session token is replaced,
+   * as OWASP's Session Management Cheat Sheet asks after any re-authentication, and the old token stops working. The CSRF token stays,
+   * so other open tabs, which share the new cookie, keep working without a reload.
+   * Returns null when the session is gone, ended, past its end time, from another provider, for another person or not fully signed in.
+   */
+  async confirmFromProvider(
+    oldHash: string,
+    userId: string,
+    providerId: string,
+  ): Promise<{ token: string; csrf: string } | null> {
+    const tok = token(32);
+    const r = await one<{ csrf: string }>(
+      this.db,
+      `UPDATE sessions SET id_hash=$1, idp_checked_at=now(), last_seen=now()
+        WHERE id_hash=$2 AND user_id=$3 AND idp_provider=$4 AND stage='full'
+          AND revoked_at IS NULL AND absolute_expires > now()
+          AND last_seen > now() - make_interval(mins => $5)
+        RETURNING csrf`,
+      [sha256(tok), oldHash, userId, providerId, this.cfg.auth.session.idleMinutes],
+    );
+    return r ? { token: tok, csrf: r.csrf } : null;
+  }
+
+  /** Ends one session by its stored hash (used when a provider round trip for it fails or returns another person). */
+  async endSession(idHash: string): Promise<string | undefined> {
+    const r = await one<{ user_id: string }>(
+      this.db,
+      "UPDATE sessions SET revoked_at=now() WHERE id_hash=$1 AND revoked_at IS NULL RETURNING user_id",
+      [idHash],
+    );
+    return r?.user_id;
   }
 
   async getSession(
@@ -480,6 +524,13 @@ export class AuthService {
     if (!s) return null;
     const now = Date.now();
     const idle = this.cfg.auth.session.idleMinutes * 60_000;
+    const recheckDueAt = s.idp_checked_at
+      ? new Date(
+          new Date(s.idp_checked_at).getTime() +
+            this.cfg.auth.session.idpRecheckMinutes * 60_000,
+        )
+      : null;
+    const recheckDue = !!recheckDueAt && recheckDueAt.getTime() <= now;
     if (
       new Date(s.absolute_expires).getTime() < now ||
       new Date(s.last_seen).getTime() + idle < now
@@ -490,10 +541,23 @@ export class AuthService {
       );
       return null;
     }
-    await this.db.query(
-      "UPDATE sessions SET last_seen=now() WHERE id_hash=$1",
-      [s.id_hash],
-    );
+    // A provider removed from the State's configuration can never confirm the person again, so its sessions end.
+    if (recheckDue && !this.providerConfigured(s.idp_provider)) {
+      await this.endSession(s.id_hash);
+      await this.audit.append({
+        actorId: s.user_id,
+        action: "auth.recheck",
+        outcome: "failure",
+        detail: { provider: s.idp_provider, reason: "provider_removed" },
+      });
+      return null;
+    }
+    // A session waiting for its provider is not in use, so a refused request does not reset the idle clock.
+    if (!recheckDue)
+      await this.db.query(
+        "UPDATE sessions SET last_seen=now() WHERE id_hash=$1",
+        [s.id_hash],
+      );
     const user = await one<any>(
       this.db,
       "SELECT id, email, display_name, office, status FROM users WHERE id=$1",
@@ -513,9 +577,35 @@ export class AuthService {
       aal: s.aal,
       mfaAt,
       csrf: s.csrf,
+      idpProvider: s.idp_provider ?? null,
+      recheckDueAt,
+      recheckDue,
       principal,
       user,
     };
+  }
+
+  /**
+   * Read-only check for a long-lived connection (an event stream): the session still exists, is not ended, idle or past its end time,
+   * its person is active, and its hourly provider check is not due. Does not touch the idle clock.
+   */
+  async sessionStillValid(idHash: string): Promise<boolean> {
+    const s = await one<any>(
+      this.db,
+      `SELECT s.idp_checked_at FROM sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.id_hash=$1 AND s.revoked_at IS NULL AND s.stage='full' AND s.absolute_expires > now()
+          AND s.last_seen > now() - make_interval(mins => $2) AND u.status='active'`,
+      [idHash, this.cfg.auth.session.idleMinutes],
+    );
+    if (!s) return false;
+    return !s.idp_checked_at || new Date(s.idp_checked_at).getTime() + this.cfg.auth.session.idpRecheckMinutes * 60_000 > Date.now();
+  }
+
+  private providerConfigured(id: string): boolean {
+    return (
+      this.cfg.auth.oidc.providers.some((p: any) => p.id === id) ||
+      this.cfg.auth.saml.providers.some((p: any) => p.id === id)
+    );
   }
 
   async revokeSessions(userId: string) {

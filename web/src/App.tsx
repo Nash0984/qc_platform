@@ -18,7 +18,7 @@ import DocumentChecks from "@/pages/DocumentChecks";
 import QaFlagged from "@/pages/QaFlagged";
 import PreApprovalChecks from "@/pages/PreApprovalChecks";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { S, api, loadMe, loadContext, canOpen } from "@/lib/api";
+import { S, api, loadMe, loadContext, canOpen, recheckSoon, recheckTrip } from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
 import { Auth } from "@/components/app/Auth";
 import { Shell } from "@/components/app/Shell";
@@ -82,6 +82,8 @@ export default function App() {
     setBootErr("");
     try {
       const me = await loadMe();
+      // DE-7.4: the hourly check with the State's sign-in is due; nothing is in progress yet, so go now.
+      if (me.recheck?.due && recheckTrip()) return;
       const full = !!(me.authenticated && me.stage === "full");
       if (full) await loadContext();
       else {
@@ -102,6 +104,8 @@ export default function App() {
     boot();
     const h = () => {
       const next = hashPath();
+      // Within 10 minutes of the hourly sign-in check, a page change is the moment to take it: nothing is half typed.
+      if (recheckSoon() && recheckTrip(next)) return;
       const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
       // A short cross-fade of the page body; skipped when the browser lacks it or the user asked for less motion.
       if (!vt || matchMedia("(prefers-reduced-motion: reduce)").matches) setRoute(next);

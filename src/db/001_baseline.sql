@@ -115,7 +115,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   csrf TEXT NOT NULL,
   ip TEXT,
   ua TEXT,
-  revoked_at TIMESTAMPTZ
+  revoked_at TIMESTAMPTZ,
+  -- Set for a session that came from a State identity provider: which provider, and when it last confirmed the person (DE-7.4).
+  idp_provider TEXT,
+  idp_checked_at TIMESTAMPTZ,
+  CONSTRAINT sessions_idp_pair CHECK ((idp_provider IS NULL) = (idp_checked_at IS NULL))
 );
 
 CREATE TABLE IF NOT EXISTS challenges (
@@ -125,6 +129,7 @@ CREATE TABLE IF NOT EXISTS challenges (
   value TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL
 );
+CREATE INDEX IF NOT EXISTS challenges_expires ON challenges (expires_at);
 
 CREATE TABLE IF NOT EXISTS audit_log (
   seq BIGSERIAL PRIMARY KEY,

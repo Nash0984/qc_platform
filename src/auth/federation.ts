@@ -2,24 +2,24 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0, plus OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning.
+ * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0 (signed responses that must answer this platform's own request), the hourly return to the provider that keeps a session alive (DE-7.4), and OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning.
  * @module auth/federation
- * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md
+ * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md; RFC 9700 sec. 4.7.1; SAML 2.0 Core sec. 3.2.2
  * @remarks
- * Data handled: Identity-provider issuer, subject, email and whether the provider verified it, display name, group claims and staff id; logout tokens. Protection: sign-in challenges expire in 10 minutes and are deleted on use; provider secrets come from the environment; logout tokens are checked against the provider's published keys and used once.
- * Access: none before sign-in; this establishes the session. The local second factor still applies unless the provider is trusted to assert MFA.
+ * Data handled: Identity-provider issuer, subject, email and whether the provider verified it, display name, group claims and staff id; logout tokens; the page to return to; a hash of the browser's round-trip cookie and of the session going back for its check. Protection: round-trip records expire in 10 minutes and are deleted as they are used; a return must come from the browser that started it; provider secrets come from the environment; logout tokens are checked against the provider's published keys and used once.
+ * Access: none before sign-in; this establishes the session. The local second factor still applies unless the provider is trusted to assert MFA. The hourly check keeps only the caller's own fully signed-in session from the same provider for the same person; any failure ends that session.
  */
 import * as client from "openid-client";
-import { SAML } from "@node-saml/node-saml";
+import { SAML, ValidateInResponseTo, type CacheProvider } from "@node-saml/node-saml";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
 import type { TenantConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import type { AuthService } from "./service.js";
 import { AuthError } from "./service.js";
-import { token } from "./crypto.js";
+import { sha256, token } from "./crypto.js";
 import {
   Provisioning,
   samlIssuerOf,
@@ -54,6 +54,75 @@ export interface SamlProvider {
   trustIdpMfa?: boolean;
   jitProvision?: boolean;
   accountResolution?: "subject" | "verified_email";
+}
+
+/** What a sign-in round trip carries from its start to its finish. */
+export interface RoundTrip {
+  /** The web app's page to return to (a path inside the app, such as "/cases/123"). Anything else is dropped. */
+  returnTo?: string;
+  /** Hash of the session that started the trip, when a signed-in person is going back for the hourly check (DE-7.4). */
+  sessionHash?: string;
+  /** The browser's round-trip cookie. The finish must come from the same browser (RFC 9700 sec. 4.7.1; RFC 6749 sec. 10.12), which stops a planted sign-in. */
+  browser?: string;
+}
+
+/** A display name from the usual SAML attributes (displayName, or given name plus surname), if the provider sends one. */
+function samlName(a: Record<string, unknown>): string | undefined {
+  const one = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+  const str = (v: unknown) => (typeof one(v) === "string" && String(one(v)).trim() ? String(one(v)).trim() : undefined);
+  const full = [str(a.givenName ?? a.firstName), str(a.sn ?? a.surname ?? a.lastName)].filter(Boolean).join(" ");
+  return str(a.displayName) ?? (full || undefined);
+}
+
+/** Same browser that started the trip, compared by hash in constant time. */
+function sameBrowser(stored: unknown, presented: string | undefined): boolean {
+  if (typeof stored !== "string" || !presented) return false;
+  const a = Buffer.from(stored), b = Buffer.from(sha256(presented));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const CHALLENGE_MS = 10 * 60_000;
+
+/** A page path inside the web app, or undefined. The finish always redirects to "/#" plus this path, so it can never leave the platform's own address. */
+export function safeReturnTo(v: unknown): string | undefined {
+  return typeof v === "string" &&
+    v.length <= 300 &&
+    /^\/(?!\/)[A-Za-z0-9\-._~\/%?=&]*$/.test(v)
+    ? v
+    : undefined;
+}
+
+/**
+ * Keeps node-saml's outstanding request ids in the database, so a response is accepted only when it answers a request this platform sent
+ * in the last 10 minutes, on any server (SAML 2.0 Core sec. 3.2.2, InResponseTo). node-saml reads an id twice during one check, so reading does not delete;
+ * single use comes from the round-trip row that the response's request id must consume afterward.
+ */
+class SamlRequestIds implements CacheProvider {
+  constructor(private db: Db) {}
+  async saveAsync(key: string, value: string) {
+    await this.db.query(
+      "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_req',$2,$3) ON CONFLICT (id) DO NOTHING",
+      ["samlreq:" + key, value, new Date(Date.now() + CHALLENGE_MS)],
+    );
+    return { value, createdAt: Date.now() };
+  }
+  async getAsync(key: string) {
+    const r = await one<any>(
+      this.db,
+      "SELECT value FROM challenges WHERE id=$1 AND kind='saml_req' AND expires_at > now()",
+      ["samlreq:" + key],
+    );
+    return r?.value ?? null;
+  }
+  async removeAsync(key: string | null) {
+    if (!key) return null;
+    const r = await one<any>(
+      this.db,
+      "DELETE FROM challenges WHERE id=$1 AND kind='saml_req' RETURNING value",
+      ["samlreq:" + key],
+    );
+    return r?.value ?? null;
+  }
 }
 
 /**
@@ -118,7 +187,16 @@ export class Federation {
     return `${this.baseUrl}/api/auth/${kind}/${id}/${kind === "oidc" ? "callback" : "acs"}`;
   }
 
-  async oidcStart(id: string) {
+  private lastPurge = 0;
+  /** Sign-in round-trip records live 10 minutes. Expired ones are deleted at most once a minute, when a new trip starts. */
+  private async purgeExpired() {
+    if (Date.now() - this.lastPurge < 60_000) return;
+    this.lastPurge = Date.now();
+    await this.db.query("DELETE FROM challenges WHERE expires_at < now()");
+  }
+
+  async oidcStart(id: string, trip: RoundTrip = {}) {
+    await this.purgeExpired();
     const p = this.oidcProvider(id);
     const cfg = await this.oidcConfig(p);
     const verifier = client.randomPKCECodeVerifier();
@@ -129,8 +207,15 @@ export class Federation {
       "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'oidc',$2,$3)",
       [
         state,
-        JSON.stringify({ verifier, nonce, id }),
-        new Date(Date.now() + 10 * 60_000),
+        JSON.stringify({
+          verifier,
+          nonce,
+          id,
+          returnTo: safeReturnTo(trip.returnTo),
+          sessionHash: trip.sessionHash,
+          browser: trip.browser ? sha256(trip.browser) : undefined,
+        }),
+        new Date(Date.now() + CHALLENGE_MS),
       ],
     );
     const url = client.buildAuthorizationUrl(cfg, {
@@ -148,29 +233,40 @@ export class Federation {
     id: string,
     currentUrl: URL,
     ctx: { ip?: string; ua?: string },
+    browser?: string,
   ) {
     const p = this.oidcProvider(id);
     const cfg = await this.oidcConfig(p);
     const state = currentUrl.searchParams.get("state") ?? "";
+    // Read and delete in one statement, so two callbacks with the same state cannot both pass.
     const ch = await one<any>(
       this.db,
-      "SELECT * FROM challenges WHERE id=$1 AND kind='oidc' AND expires_at > now()",
+      "DELETE FROM challenges WHERE id=$1 AND kind='oidc' RETURNING value, expires_at",
       [state],
     );
-    if (!ch)
+    if (!ch || new Date(ch.expires_at).getTime() <= Date.now())
       throw new AuthError(
         "bad_state",
         "Sign-in expired or was tampered with",
         400,
       );
-    await this.db.query("DELETE FROM challenges WHERE id=$1", [state]);
     const v = JSON.parse(ch.value);
     if (v.id !== id) throw new AuthError("bad_state", "Provider mismatch", 400);
-    const tokens = await client.authorizationCodeGrant(cfg, currentUrl, {
-      pkceCodeVerifier: v.verifier,
-      expectedState: state,
-      expectedNonce: v.nonce,
-    });
+    if (!sameBrowser(v.browser, browser))
+      throw new AuthError("bad_state", "Sign-in must finish in the browser that started it", 400);
+    let tokens;
+    try {
+      tokens = await client.authorizationCodeGrant(cfg, currentUrl, {
+        pkceCodeVerifier: v.verifier,
+        expectedState: state,
+        expectedNonce: v.nonce,
+      });
+    } catch (e) {
+      // The provider refused (for example, the person is switched off there) or its answer did not check out.
+      // A session that came back for its hourly check ends here (DE-7.4).
+      if (v.sessionHash) await this.recheckFailed(v.sessionHash, p.id, "provider_refused");
+      throw new AuthError("idp_refused", "Your State sign-in did not let you in. Sign in again, or ask your State's help desk.", 401);
+    }
     const claims: any = tokens.claims()!;
     return this.finish(
       { ...p, kind: "oidc" },
@@ -186,6 +282,7 @@ export class Federation {
         mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
       },
       ctx,
+      { returnTo: v.returnTo, sessionHash: v.sessionHash },
     );
   }
 
@@ -289,7 +386,7 @@ export class Federation {
     return { ended };
   }
 
-  private samlFor(id: string) {
+  private samlFor(id: string, requestId?: string) {
     const p = (this.cfg.auth.saml.providers as SamlProvider[]).find(
       (x) => x.id === id,
     );
@@ -308,26 +405,76 @@ export class Federation {
         ...(p.idpEntityId ? { idpIssuer: p.idpEntityId } : {}),
         signatureAlgorithm: "sha256",
         digestAlgorithm: "sha256",
+        // Only answers to this platform's own requests are accepted; unrequested (IdP-initiated) responses are refused.
+        validateInResponseTo: ValidateInResponseTo.always,
+        requestIdExpirationPeriodMs: CHALLENGE_MS,
+        cacheProvider: new SamlRequestIds(this.db),
+        ...(requestId ? { generateUniqueId: () => requestId } : {}),
       }),
     };
   }
-  async samlStart(id: string) {
-    const { saml } = this.samlFor(id);
+  async samlStart(id: string, trip: RoundTrip = {}) {
+    await this.purgeExpired();
+    // XML ids must not start with a digit, hence the underscore.
+    const requestId = "_" + randomUUID().replace(/-/g, "");
+    const { saml } = this.samlFor(id, requestId);
+    await this.db.query(
+      "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml',$2,$3)",
+      [
+        "samltrip:" + requestId,
+        JSON.stringify({
+          id,
+          returnTo: safeReturnTo(trip.returnTo),
+          sessionHash: trip.sessionHash,
+          browser: trip.browser ? sha256(trip.browser) : undefined,
+        }),
+        new Date(Date.now() + CHALLENGE_MS),
+      ],
+    );
     return saml.getAuthorizeUrlAsync(token(8), undefined, {});
   }
   async samlAcs(
     id: string,
     body: { SAMLResponse: string },
     ctx: { ip?: string; ua?: string },
+    browser?: string,
   ) {
     const { p, saml } = this.samlFor(id);
-    const { profile } = await saml.validatePostResponseAsync(body);
+    let profile;
+    try {
+      ({ profile } = await saml.validatePostResponseAsync(body));
+    } catch {
+      await this.samlFailedTrip(id, body, browser);
+      throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
+    }
     if (!profile)
       throw new AuthError(
         "saml_invalid",
         "Sign-in response was not valid",
         400,
       );
+    // Each signed assertion is used once, whatever response carries it (SAML 2.0 Profiles sec. 4.1.4.5). Its id is kept for 10 minutes,
+    // longer than the provider's assertion lifetime.
+    const assertionId = (profile.getAssertion?.() as any)?.Assertion?.$?.ID;
+    const fresh = assertionId
+      ? await one<any>(
+          this.db,
+          "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_assertion','used',$2) ON CONFLICT (id) DO NOTHING RETURNING id",
+          ["samlassert:" + String(assertionId).slice(0, 200), new Date(Date.now() + CHALLENGE_MS)],
+        )
+      : null;
+    if (!fresh) throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
+    // Each request is answered once: the round-trip row for this request id is deleted as it is read.
+    const tripRow = await one<any>(
+      this.db,
+      "DELETE FROM challenges WHERE id=$1 AND kind='saml' RETURNING value, expires_at",
+      ["samltrip:" + String(profile.inResponseTo ?? "")],
+    );
+    const trip = tripRow ? JSON.parse(tripRow.value) : null;
+    if (!trip || trip.id !== id || new Date(tripRow.expires_at).getTime() <= Date.now())
+      throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
+    if (!sameBrowser(trip.browser, browser))
+      throw new AuthError("bad_state", "Sign-in must finish in the browser that started it", 400);
     const attrs: any = profile.attributes ?? {};
     const groups = p.groupAttribute
       ? ([] as string[]).concat(attrs[p.groupAttribute] ?? [])
@@ -339,13 +486,35 @@ export class Federation {
         email: profile.email ?? attrs.email,
         // SAML has no standard "verified" flag, so a SAML email never links an existing account (NIST SP 800-63C-4 sec. 3.8.2).
         emailVerified: false,
-        name: attrs.displayName ?? profile.nameID,
+        // The NameID is an opaque identifier, so it is never shown as the person's name.
+        name: samlName(attrs) ?? profile.email ?? attrs.email,
         groups,
         staffRef: this.staffRefOf(attrs),
         mfa: false,
       },
       ctx,
+      { returnTo: trip.returnTo, sessionHash: trip.sessionHash },
     );
+  }
+
+  /**
+   * A SAML answer that failed its checks (for example, the provider refused the person). When it names a round trip this browser started for the
+   * hourly check, that trip is used up and its session ends, as an OIDC refusal does (DE-7.4). The request id is read from the unchecked answer,
+   * so it only selects a trip that the same browser's cookie must also match; nothing is granted from it.
+   */
+  private async samlFailedTrip(id: string, body: { SAMLResponse?: string }, browser?: string) {
+    let reqId: string | undefined;
+    try {
+      reqId = /\bInResponseTo="([A-Za-z0-9_-]{1,100})"/.exec(Buffer.from(String(body.SAMLResponse ?? ""), "base64").toString("utf8"))?.[1];
+    } catch {
+      return;
+    }
+    if (!reqId) return;
+    const row = await one<any>(this.db, "SELECT value FROM challenges WHERE id=$1 AND kind='saml'", ["samltrip:" + reqId]);
+    const trip = row ? JSON.parse(row.value) : null;
+    if (!trip || trip.id !== id || !trip.sessionHash || !sameBrowser(trip.browser, browser)) return;
+    await this.db.query("DELETE FROM challenges WHERE id=$1 AND kind='saml'", ["samltrip:" + reqId]);
+    await this.recheckFailed(trip.sessionHash, id, "provider_refused");
   }
 
   /** The person's id in the eligibility system, from the claim or attribute the State names. */
@@ -357,11 +526,23 @@ export class Federation {
       : undefined;
   }
 
+  /** Ends the session whose hourly check failed and records why (DE-7.4; NIST 800-53 AC-2(4)). */
+  private async recheckFailed(sessionHash: string, provider: string, reason: string) {
+    const ended = await this.auth.endSession(sessionHash);
+    await this.audit.append({
+      actorId: ended,
+      action: "auth.recheck",
+      outcome: "failure",
+      detail: { provider, reason },
+    });
+  }
+
   private async finish(
     p: (OidcProvider | SamlProvider) & { kind: "oidc" | "saml" },
     id: Asserted & { mfa: boolean },
     ctx: { ip?: string; ua?: string },
-  ) {
+    trip: RoundTrip = {},
+  ): Promise<{ token: string; csrf: string; stage: string; returnTo?: string }> {
     const ref: ProviderRef = {
       id: p.id,
       kind: p.kind,
@@ -369,17 +550,47 @@ export class Federation {
       jitProvision: !!p.jitProvision,
       accountResolution: p.accountResolution ?? "subject",
     };
-    const u = await this.prov.resolveAtSignIn(ref, id);
+    const returnTo = safeReturnTo(trip.returnTo);
+    let u;
+    try {
+      u = await this.prov.resolveAtSignIn(ref, id);
+    } catch (e) {
+      // The hourly check failed (switched off, no role left, identity removed): the session that asked for it ends now.
+      if (trip.sessionHash)
+        await this.recheckFailed(trip.sessionHash, p.id, (e as AuthError).code ?? "refused");
+      throw e;
+    }
+    if (trip.sessionHash) {
+      const kept = await this.auth.confirmFromProvider(trip.sessionHash, u.id, p.id);
+      if (kept) {
+        await this.audit.append({
+          actorId: u.id,
+          action: "auth.recheck",
+          outcome: "success",
+          detail: { provider: p.id },
+        });
+        return { ...kept, stage: "full", returnTo };
+      }
+      // Another person signed in at the provider, or the session ended meanwhile: the old session ends and this becomes a normal sign-in.
+      const ended = await this.auth.endSession(trip.sessionHash);
+      if (ended)
+        await this.audit.append({
+          actorId: ended,
+          action: "auth.recheck",
+          outcome: "failure",
+          detail: { provider: p.id, reason: ended === u.id ? "session_not_kept" : "other_person" },
+        });
+    }
     const skipLocal = !!(p.trustIdpMfa && id.mfa);
     const has = await this.auth.hasMfa(u.id);
     const stage = skipLocal ? "full" : has ? "pending" : "enroll";
-    const s = await this.auth.newSession(u.id, stage, ctx, skipLocal ? 2 : 1);
+    const s = await this.auth.newSession(u.id, stage, ctx, skipLocal ? 2 : 1, p.id);
     await this.audit.append({
       actorId: u.id,
       action: "auth.federated",
       outcome: "success",
       detail: { provider: p.id, next: stage },
     });
-    return { ...s, stage };
+    return { ...s, stage, returnTo };
   }
 }

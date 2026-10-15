@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Page frame: side navigation grouped by task, environment notice, header, footer, and the badge counts for open, late, review and unread items.
+ * @file Page frame: side navigation grouped by task, environment notice, the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.
  * @module components/app/Shell
  * @remarks
  * Data handled: Shows the signed-in user's name and roles. Counts come from the case list; no case details are shown here.
@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { JumpTo } from "@/components/app/JumpTo";
 import { AccountNotices } from "@/components/app/AccountNotices";
+import { RecheckSignIn } from "@/components/app/RecheckSignIn";
 import { HelpButton, HelpDrawer, openHelp } from "@/components/app/HelpDrawer";
 import {
   Sheet,
@@ -320,6 +321,7 @@ export function Shell({
           tabIndex={-1}
           className="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
         >
+          <RecheckSignIn />
           <AccountNotices />
           {children}
         </main>
