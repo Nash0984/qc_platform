@@ -27,6 +27,8 @@ export const mappingSchema = z.object({
   files: z.object({ cases: layout, members: layout }),
   id: z.string(), version: z.number().int().positive(), state: z.string(), testOnly: z.boolean().default(false),
   caseKeyCol: z.string(), memberCaseKeyCol: z.string(), memberSeqCol: z.string(),
+  /** Optional: the column that names the eligibility worker, used to draw pre-sample QA reviews per worker. */
+  workerCol: z.string().optional(),
   case: z.record(z.string(), colRule),
   member: z.record(z.string(), colRule),
 });
@@ -62,6 +64,8 @@ export function mapExtract(m: Mapping, files: { cases: Row[]; members: Row[] }, 
     const key = caseKeyOf(hmacKey, num);
     if (out.has(key)) { rejects.push({ source: 'cases', reason: 'duplicate_case' }); continue; }
     const c = emptyCase(key) as Record<string, any>;
+    const worker = m.workerCol ? r[m.workerCol]?.trim() : '';
+    if (worker) c.workerRef = worker.slice(0, 80);
     for (const [field, rule] of Object.entries(m.case)) { c[field] = convert(r[rule.col], rule); c.provenance[field] = rule.prov; }
     out.set(key, c as CanonicalCase);
   }

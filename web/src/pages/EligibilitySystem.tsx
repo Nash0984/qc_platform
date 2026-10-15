@@ -4,7 +4,7 @@
 /**
  * @file Eligibility system: each State's approved extract mapping, proposals waiting for the State QC director, loading an extract under the approved mapping, and what was loaded and rejected.
  * @module pages/EligibilitySystem
- * @see docs/IEE_ADAPTERS_DESIGN.md; gate HG-11
+ * @see docs/IEE_ADAPTERS_DESIGN.md; X-4.4; gate HG-11
  * @remarks
  * Data handled: Layout descriptions, reasons, user ids, extract counts and reject reasons. An uploaded extract is sent to the server and only canonical facts keyed by a keyed digest are kept; the page never shows case numbers or names.
  * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the State QC director with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
@@ -14,8 +14,9 @@ import { toast } from "sonner";
 import { ApiError, api, has, fmtD, S } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
-import { Actions, AreaField, Field, Form, PickField, TextField, useCheck } from "@/components/app/form";
+import { Actions, AreaField, FileField, Form, PickField, TextField, useCheck } from "@/components/app/form";
 import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
+import { IeeSchedules } from "@/components/app/IeeSchedules";
 
 type Change = { id: string; stateCode: string; version: number | null; status: string; reason: string; proposedBy: string; proposedAt: string; decidedAt: string | null; decisionNote: string | null; testOnly: boolean };
 type Extract = { id: string; sourceLabel: string; mappingId: string; mappingVersion: number; nCases: number; nRejects: number; loadedAt: string };
@@ -29,11 +30,6 @@ const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = { proposed: "war
 const WORDS: Record<string, string> = { proposed: "Waiting for director approval", active: "In force", rejected: "Rejected", withdrawn: "Withdrawn", superseded: "Replaced by a newer version" };
 const err = (e: unknown) => toast.error((e as ApiError).message);
 const readText = (f: File) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result ?? "")); r.onerror = () => bad(new Error("That file could not be read")); r.readAsText(f); });
-
-/** A file picker in the same label, hint and error markup as every other field, with the design system's file-input styling. */
-const FileField = ({ id, label, hint, error, optional, accept, onFile }: { id?: string; label: string; hint?: string; error?: string; optional?: boolean; accept?: string; onFile: (f: File | null) => void }) => (
-  <Field {...{ id, label, hint, error, optional, className: "max-w-md" }}>{(a) => <input {...a} type="file" accept={accept} className="usa-file-input" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />}</Field>
-);
 
 /** The layout of each State's extract, who approved it, and the extracts loaded under it. */
 export default function EligibilitySystem() {
@@ -126,6 +122,8 @@ export default function EligibilitySystem() {
               <Actions><Button type="submit">Load extract</Button></Actions>
             </Form>)}
         </Panel>)}
+
+      {has("iee:read") && <IeeSchedules states={states} />}
 
       {has("iee:read") && <Panel title="Extracts loaded" hint="Loading the same file again adds nothing." className="mb-4">
         {!data.extracts.length ? <Empty>No extract has been loaded.</Empty> : (
