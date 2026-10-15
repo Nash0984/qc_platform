@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
 import { JumpTo } from "@/components/app/JumpTo";
+import { AccountNotices } from "@/components/app/AccountNotices";
 import { HelpButton, HelpDrawer, openHelp } from "@/components/app/HelpDrawer";
 import {
   Sheet,
@@ -319,6 +320,7 @@ export function Shell({
           tabIndex={-1}
           className="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
         >
+          <AccountNotices />
           {children}
         </main>
         <footer

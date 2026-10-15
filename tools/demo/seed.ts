@@ -380,10 +380,10 @@ function runEvidence(args: string[]) {
 export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc: CaseService, count = 24) {
   if (cfg.environment === 'production') throw new Error('Demo seed is only for test and training deployments');
   const ids: Record<string, string> = {};
-  for (const u of DEMO_USERS) ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: u.roles, office: u.office,
+  for (const u of DEMO_USERS) ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, provisionedBy: "seed", roles: u.roles, office: u.office,
     supervisorId: u.roles.includes('qc_reviewer') ? ids['supervisor@demo.example'] : undefined }); // DEMO_USERS lists the supervisor before the reviewers
   for (const u of DEMO_IEE_STAFF) {
-    ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: [u.role], staffRef: u.staffRef, viaIdp: true });
+    ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, roles: [u.role], staffRef: u.staffRef, viaIdp: true, provisionedBy: "seed" });
     if (u.managerRef) await db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [ids[u.email], u.managerRef]);
   }
   // Letter languages: English and Spanish are named, and their legal wording is left blank for the State to enter.

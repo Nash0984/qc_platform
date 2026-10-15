@@ -121,6 +121,8 @@ import { registerCorrectiveActionRoutes } from "./routes/correctiveActions.js";
 import { registerTrainingRoutes } from "./routes/training.js";
 import { registerCallCenterRoutes } from "./routes/callcenter.js";
 import { registerScimRoutes } from "./routes/scim.js";
+import { ScimService } from "./auth/scim.js";
+import { Provisioning } from "./auth/provisioning.js";
 import { registerStaffRoutes } from "./routes/staff.js";
 
 export type { Deps };
@@ -158,7 +160,9 @@ export async function buildApp(d: Deps): Promise<{
   await access.sweep();
   await access.recompute();
   const disputes = new DisputeService(d.db, d.cfg, audit, qc);
-  const fed = new Federation(d.db, d.cfg, audit, auth, d.baseUrl);
+  // One account model for sign-in and SCIM (NIST SP 800-63C-4 sec. 4.6.3).
+  const prov = new Provisioning(d.db, d.cfg, audit, auth);
+  const fed = new Federation(d.db, d.cfg, audit, auth, d.baseUrl, prov);
   const origin = new URL(d.baseUrl);
   const wa = new WebAuthn(d.db, audit, auth, {
     id: d.rpId ?? origin.hostname,
@@ -316,7 +320,10 @@ export async function buildApp(d: Deps): Promise<{
     svc: new CallCenterService(d.db, d.cfg, audit),
     principalOf,
   });
-  registerScimRoutes(app, { db: d.db, cfg: d.cfg, audit, auth });
+  registerScimRoutes(app, {
+    cfg: d.cfg,
+    svc: new ScimService(d.db, d.cfg, audit, auth, prov, `${d.baseUrl}/scim/v2`),
+  });
   registerStaffRoutes(app, {
     svc: new StaffService(d.db, d.cfg, audit),
     principalOf,
