@@ -25,6 +25,7 @@ import { DisputeService } from "./domain/disputes.js";
 import { AccessSettingsService } from "./domain/accessSettings.js";
 import { syncWorkflowMarks } from "./domain/stages.js";
 import { assertDeployment, OpsService } from "./domain/ops.js";
+import { SecurityReviewService } from "./domain/securityReview.js";
 import { RuleChangeService } from "./domain/ruleChanges.js";
 import { PolicyChatService } from "./domain/policyChat/service.js";
 import { ManualService } from "./domain/manual.js";
@@ -272,8 +273,10 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerPreApprovalRoutes(app, { svc: preApproval, principalOf });
+  const opsSvc = new OpsService(d.db, d.cfg, audit);
   registerOpsRoutes(app, {
-    svc: new OpsService(d.db, d.cfg, audit),
+    svc: opsSvc,
+    review: new SecurityReviewService(d.db, d.cfg, audit, opsSvc),
     db: d.db,
     cfg: d.cfg,
     principalOf,
