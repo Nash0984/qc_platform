@@ -41,6 +41,8 @@ const UploadSchema = z.object({
   mediaType: z.enum(Object.keys(SIGNATURES) as [string, ...string[]]),
   contentBase64: z.string().min(1),
   periodStart: DATE.optional(), periodEnd: DATE.optional(),
+  /** The checklist item this file is meant to support; the upload checks are run against it. */
+  requirementCode: z.string().max(60).optional(),
 }).strict().refine((b) => b.documentId || (b.docType && b.title), 'a new document needs docType and title')
   .refine((b) => !b.periodStart || !b.periodEnd || b.periodStart <= b.periodEnd, 'period start is after period end');
 const RequirementSchema = z.object({
@@ -54,6 +56,8 @@ type CaseRow = { id: string; reviewer_id: string | null; office: string; stage: 
 
 export class DocumentService {
   readonly policy: Policy; private seeded = false;
+  /** Set by the app: runs after each upload (document screening, X-5.1) and returns what it found. */
+  afterUpload?: (p: Principal, documentId: string, requirementCode: string) => Promise<{ measured: boolean; flags: { code: string; reason: string }[] }>;
   constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private today: () => string) { this.policy = new Policy(cfg); }
   private get t() { return this.cfg.tenantId; }
   private maxBytes() { return this.cfg.documents?.maxUploadBytes ?? 10_000_000; }
@@ -80,14 +84,14 @@ export class DocumentService {
     this.seeded = true;
   }
 
-  private async caseFor(p: Principal, caseId: string, action: string): Promise<CaseRow> {
+  async caseFor(p: Principal, caseId: string, action: string): Promise<CaseRow> {
     const c = await one<CaseRow>(this.db, `SELECT c.id,c.reviewer_id,c.office,c.stage,c.cleared_by,u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.tenant_id=$2`, [caseId, this.t]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const d = this.policy.canReadCase(p, c);
     if (!d.allow) return this.deny(p, action, d.reason, caseId);
     return c;
   }
-  private async docFor(p: Principal, docId: string, action: string) {
+  async docFor(p: Principal, docId: string, action: string) {
     const d = await one<any>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND tenant_id=$2', [docId, this.t]);
     if (!d) throw new DomainError('not_found', 'Document not found', 404);
     await this.caseFor(p, d.case_id, action);
@@ -107,6 +111,7 @@ export class DocumentService {
     if (bytes.length === 0) throw new DomainError('bad_content', 'The file is empty', 400);
     if (bytes.length > this.maxBytes()) throw new DomainError('too_large', `File is larger than the ${this.maxBytes()} byte limit`, 413);
     if (!SIGNATURES[b.mediaType](bytes)) throw new DomainError('type_mismatch', 'The file contents do not match the declared type', 415);
+    if (b.requirementCode && !(await one(this.db, `SELECT 1 FROM document_requirements WHERE tenant_id=$1 AND code=$2 AND status='approved'`, [this.t, b.requirementCode]))) throw new DomainError('not_found', 'No approved requirement with that code', 404);
     const hash = sha(bytes);
     const retention = this.cfg.documents?.retentionDays;
     const out = await this.db.transaction(async (tx) => {
@@ -128,14 +133,15 @@ export class DocumentService {
       return { documentId: docId!, version };
     });
     await this.log(p, 'document.upload', out.documentId, { caseId, version: out.version, contentHash: hash, sizeBytes: bytes.length, mediaType: b.mediaType });
-    return { ...out, contentHash: hash };
+    const checks = this.afterUpload ? await this.afterUpload(p, out.documentId, b.requirementCode ?? '') : { measured: false, flags: [] };
+    return { ...out, contentHash: hash, checks };
   }
 
   async list(p: Principal, caseId: string) {
     await this.caseFor(p, caseId, 'document.list');
     const rows = await q<any>(this.db, `SELECT d.*, (SELECT json_agg(json_build_object('version',v.version,'fileName',v.file_name,'mediaType',v.media_type,'sizeBytes',v.size_bytes,'contentHash',v.content_hash,'uploadedBy',v.uploaded_by,'createdAt',v.created_at,'disposed',v.content IS NULL) ORDER BY v.version) FROM case_document_versions v WHERE v.document_id=d.id) AS versions
       FROM case_documents d WHERE d.tenant_id=$1 AND d.case_id=$2 ORDER BY d.created_at`, [this.t, caseId]);
-    return rows.map((d) => ({ id: d.id, docType: d.doc_type, category: d.category, title: d.title, state: d.state, periodStart: ymd(d.period_start), periodEnd: ymd(d.period_end), retentionUntil: ymd(d.retention_until), legalHold: d.legal_hold, scheduledForDisposal: d.scheduled_for_disposal, versions: d.versions ?? [] }));
+    return rows.map((d) => ({ id: d.id, docType: d.doc_type, category: d.category, title: d.title, state: d.state, periodStart: ymd(d.period_start), periodEnd: ymd(d.period_end), retentionUntil: ymd(d.retention_until), retentionCategory: d.retention_category ?? null, legalHold: d.legal_hold, legalHoldReason: d.legal_hold_reason ?? null, scheduledForDisposal: d.scheduled_for_disposal, versions: d.versions ?? [] }));
   }
 
   /** Returns the bytes after re-checking them against the stored hash; a mismatch fails closed. */
