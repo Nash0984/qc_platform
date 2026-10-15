@@ -33,8 +33,8 @@ export function FederalAgreement() {
     <Banner tone="info">A case agrees when the Regional Office approved it. It differs when the Regional Office returned it or disagreed. For an element, a case counts when the State found that element or the Regional Office named it. Cases with no Regional Office result are not counted as agreeing. They are listed below the table.</Banner>
     <p role="status" className="sr-only">{!bad && !loading && !error && data?.rows ? `${data.rows.length} rows shown` : ""}</p>
     <div className="my-3 flex flex-wrap items-end gap-3">
-      <TextField label="From month" type="month" hint="Pick a month, or type year-month, like 2026-01." error={from && !ym.test(from) ? "Write the month as year, dash, month, like 2026-01." : undefined} value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />
-      <TextField label="To month" type="month" hint="Pick a month, or type year-month, like 2026-06." error={to && !ym.test(to) ? "Write the month as year, dash, month, like 2026-06." : undefined} value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
+      <TextField label="From month" type="month" hint="For example 2026-01" error={from && !ym.test(from) ? "Write the month as year, dash, month, like 2026-01." : undefined} value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />
+      <TextField label="To month" type="month" hint="For example 2026-06" error={to && !ym.test(to) ? "Write the month as year, dash, month, like 2026-06." : undefined} value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
     </div>
     {bad ? <Empty>Fix the month above to see the report.</Empty> : loading ? <Loading /> : error ? <ErrorBox e={error} /> : (<>
       {!data.rows.length ? <Empty>No Regional Office results are on file for this period yet.</Empty> : (

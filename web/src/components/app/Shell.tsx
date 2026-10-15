@@ -12,13 +12,13 @@ import { toast } from "sonner";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   S,
-  has,
-  hasAny,
   api,
   isOpen,
   isLate,
   marks,
   roleName,
+  canOpen,
+  type PageView,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
@@ -69,324 +69,62 @@ type Item = {
   show: boolean;
   badge?: number;
 };
-export const canCases = () =>
-  hasAny(
-    "case:read:assigned",
-    "case:read:unit",
-    "case:read:all",
-    "case:read:transmitted",
-  );
+export const canCases = () => canOpen("cases");
 
+const ICONS: Record<string, ReactNode> = {
+  "": <Home size={16} />, cases: <LayoutGrid size={16} />, "my-tasks": <ListChecks size={16} />, "pre-approval": <ClipboardCheck size={16} />,
+  review: <ClipboardCheck size={16} />, board: <Columns3 size={16} />, alerts: <AlarmClock size={16} />, notifications: <Bell size={16} />,
+  letters: <Send size={16} />, manual: <BookOpen size={16} />, hearings: <Gavel size={16} />, "language-access": <Languages size={16} />,
+  calls: <Phone size={16} />, transmittal: <Upload size={16} />, disputes: <Gavel size={16} />,
+  "qa-reviews": <ClipboardCheck size={16} />, "qa-follow-up": <ListChecks size={16} />, "document-checks": <ClipboardCheck size={16} />,
+  "qa-audits": <ClipboardCheck size={16} />, "qa-flagged": <ShieldAlert size={16} />, qc: <Gauge size={16} />, timeliness: <Clock size={16} />,
+  "payment-error-rate": <Percent size={16} />, results: <BarChart3 size={16} />,
+  "corrective-actions": <ListChecks size={16} />, "my-findings": <ListChecks size={16} />, training: <GraduationCap size={16} />,
+  reports: <BarChart3 size={16} />, "unit-workload": <Users size={16} />,
+  chat: <BookOpen size={16} />, rules: <Library size={16} />, "how-it-works": <CircleHelp size={16} />,
+  configuration: <Settings size={16} />, accounts: <UserCog size={16} />, staff: <Users size={16} />, audit: <ScrollText size={16} />,
+  "eligibility-system": <Database size={16} />, "second-look": <Gauge size={16} />, access: <KeyRound size={16} />,
+  emergency: <ShieldAlert size={16} />, ops: <Activity size={16} />, account: <User size={16} />,
+};
+
+/** Menu badge counts by page key. */
+const badgeFor = (key: string, counts: Record<string, number>): number | undefined =>
+  ({ cases: counts.open, review: counts.review, notifications: counts.unread, timeliness: counts.late } as Record<string, number | undefined>)[key];
+
+/** The menu: the pages the server says this user may open, grouped as the server's page registry orders them. */
 export function navGroups(
   counts: Record<string, number>,
 ): { group: string; items: Item[] }[] {
-  const i = (c: ReactNode) => c;
-  return [
-    {
-      group: "My work",
-      items: [
-        { to: "/", label: "Home", icon: i(<Home size={16} />), show: true },
-        {
-          to: "/cases",
-          label: "Cases",
-          icon: i(<LayoutGrid size={16} />),
-          show: canCases(),
-          badge: counts.open,
-        },
-        {
-          to: "/my-tasks",
-          label: "My tasks",
-          icon: i(<ListChecks size={16} />),
-          show: has("case:work:assigned"),
-        },
-        {
-          to: "/pre-approval",
-          label: "Extra checks before approval",
-          icon: i(<ClipboardCheck size={16} />),
-          show: has("preapproval:read"),
-        },
-        {
-          to: "/review",
-          label: "Second-party review",
-          icon: i(<ClipboardCheck size={16} />),
-          show: has("case:clear"),
-          badge: counts.review,
-        },
-        {
-          to: "/board",
-          label: "Case board",
-          icon: i(<Columns3 size={16} />),
-          show: canCases(),
-        },
-        {
-          to: "/alerts",
-          label: "Alerts",
-          icon: i(<AlarmClock size={16} />),
-          show: hasAny("alert:own", "alert:admin"),
-        },
-        {
-          to: "/notifications",
-          label: "Notifications",
-          icon: i(<Bell size={16} />),
-          show: true,
-          badge: counts.unread,
-        },
-      ],
-    },
-    {
-      group: "Send and respond",
-      items: [
-        {
-          to: "/letters",
-          label: "Letters",
-          icon: i(<Send size={16} />),
-          show: hasAny("letter:send", "letter:edit", "letter:approve"),
-        },
-        {
-          to: "/manual",
-          label: "Policy manual",
-          icon: i(<BookOpen size={16} />),
-          show: hasAny("case:read:assigned", "config:read", "param:propose"),
-        },
-        {
-          to: "/hearings",
-          label: "Fair hearings",
-          icon: i(<Gavel size={16} />),
-          show: hasAny("hearing:manage", "hearing:decide"),
-        },
-        {
-          to: "/language-access",
-          label: "Language access",
-          icon: i(<Languages size={16} />),
-          show: hasAny(
-            "language:manage",
-            "letter:send",
-            "letter:edit",
-            "letter:approve",
-            "call:handle",
-          ),
-        },
-        {
-          to: "/calls",
-          label: "Calls",
-          icon: i(<Phone size={16} />),
-          show: has("call:handle") && !!(S.pub as any)?.callCenterEnabled,
-        },
-        {
-          to: "/transmittal",
-          label: "Send to Federal office",
-          icon: i(<Upload size={16} />),
-          show: has("transmit:create"),
-        },
-        {
-          to: "/disputes",
-          label: "Disputes and arbitration",
-          icon: i(<Gavel size={16} />),
-          show: hasAny("dispute:respond", "dispute:decide"),
-        },
-      ],
-    },
-    {
-      group: "Results",
-      items: [
-        {
-          to: "/qa-reviews",
-          label: "QA reviews",
-          icon: i(<ClipboardCheck size={16} />),
-          show: has("sample:manage"),
-        },
-        {
-          to: "/qa-follow-up",
-          label: "QA follow-up",
-          icon: i(<ListChecks size={16} />),
-          show: hasAny(
-            "sample:manage",
-            "finding:read:own",
-            "finding:read:team",
-          ),
-        },
-        {
-          to: "/document-checks",
-          label: "Document checks",
-          icon: i(<ClipboardCheck size={16} />),
-          show: has("doc:requirements:approve"),
-        },
-        {
-          to: "/qa-audits",
-          label: "Post-QA audits",
-          icon: i(<ClipboardCheck size={16} />),
-          show: hasAny("sample:manage", "audit:work:assigned"),
-        },
-        {
-          to: "/qa-flagged",
-          label: "Flagged cases",
-          icon: i(<ShieldAlert size={16} />),
-          show: has("sample:manage"),
-        },
-        {
-          to: "/qc",
-          label: "QC summary",
-          icon: i(<Gauge size={16} />),
-          show: canCases(),
-        },
-        {
-          to: "/timeliness",
-          label: "Timeliness",
-          icon: i(<Clock size={16} />),
-          show: canCases(),
-          badge: counts.late,
-        },
-        {
-          to: "/payment-error-rate",
-          label: "Payment error rate",
-          icon: i(<Percent size={16} />),
-          show: has("analytics:read:state"),
-        },
-        {
-          to: "/results",
-          label: "Results",
-          icon: i(<BarChart3 size={16} />),
-          show: hasAny(
-            "analytics:read:state",
-            "analytics:read:office",
-            "analytics:read:unit",
-          ),
-        },
-      ],
-    },
-    {
-      group: "Follow-up",
-      items: [
-        {
-          to: "/corrective-actions",
-          label: "Corrective actions",
-          icon: i(<ListChecks size={16} />),
-          show: has("ca:read"),
-        },
-        {
-          to: "/my-findings",
-          label: "Findings for my work",
-          icon: i(<ListChecks size={16} />),
-          show: hasAny("finding:read:own", "finding:read:team"),
-        },
-        {
-          to: "/training",
-          label: "Training",
-          icon: i(<GraduationCap size={16} />),
-          show: true,
-        },
-        {
-          to: "/reports",
-          label: "Reviewer reports",
-          icon: i(<BarChart3 size={16} />),
-          show: hasAny("coaching:read:unit", "coaching:read:state"),
-        },
-        {
-          to: "/unit-workload",
-          label: "Unit workload",
-          icon: i(<Users size={16} />),
-          show: has("coaching:read:unit"),
-        },
-      ],
-    },
-    {
-      group: "Reference",
-      items: [
-        {
-          to: "/chat",
-          label: "Policy chat",
-          icon: i(<BookOpen size={16} />),
-          show: true,
-        },
-        {
-          to: "/rules",
-          label: "Rules and sources",
-          icon: i(<Library size={16} />),
-          show: true,
-        },
-        {
-          to: "/how-it-works",
-          label: "How it works",
-          icon: i(<CircleHelp size={16} />),
-          show: true,
-        },
-      ],
-    },
-    {
-      group: "Administration",
-      items: [
-        {
-          to: "/configuration",
-          label: "State configuration",
-          icon: i(<Settings size={16} />),
-          show: true,
-        },
-        {
-          to: "/accounts",
-          label: "Accounts",
-          icon: i(<UserCog size={16} />),
-          show: has("user:admin"),
-        },
-        {
-          to: "/staff",
-          label: "Staff",
-          icon: i(<Users size={16} />),
-          show: hasAny("case:assign", "user:admin", "audit:read"),
-        },
-        {
-          to: "/audit",
-          label: "Audit log",
-          icon: i(<ScrollText size={16} />),
-          show: has("audit:read"),
-        },
-        {
-          to: "/eligibility-system",
-          label: "Eligibility system",
-          icon: i(<Database size={16} />),
-          show: hasAny("iee:read", "iee:configure"),
-        },
-        {
-          to: "/second-look",
-          label: "Extra check list",
-          icon: i(<Gauge size={16} />),
-          show: hasAny(
-            "second_look:work",
-            "second_look:read",
-            "second_look:run",
-            "second_look:configure",
-          ),
-        },
-        {
-          to: "/access",
-          label: "Access settings",
-          icon: i(<KeyRound size={16} />),
-          show: has("access:read"),
-        },
-        {
-          to: "/emergency",
-          label: "Emergency access",
-          icon: i(<ShieldAlert size={16} />),
-          show: hasAny(
-            "breakglass:request",
-            "breakglass:approve",
-            "audit:read",
-          ),
-        },
-        {
-          to: "/ops",
-          label: "System health",
-          icon: i(<Activity size={16} />),
-          show: hasAny("ops:read", "ops:manage"),
-        },
-        {
-          to: "/account",
-          label: "My account",
-          icon: i(<User size={16} />),
-          show: true,
-        },
-      ],
-    },
-  ];
+  const out: { group: string; items: Item[] }[] = [];
+  for (const p of (S.me?.pages ?? []) as PageView[]) {
+    if (!p.group) continue;
+    let g = out.find((x) => x.group === p.group);
+    if (!g) out.push((g = { group: p.group, items: [] }));
+    g.items.push({ to: "/" + p.key, label: p.label, icon: ICONS[p.key], show: true, badge: badgeFor(p.key, counts) });
+  }
+  return out;
+}
+
+/** Readable text color on the State's accent color: white or near-black, whichever has more contrast. */
+function onAccent(hex: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex); if (!m) return "#ffffff";
+  const [r, g, b] = [0, 2, 4].map((i) => { const v = parseInt(m[1].slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0505 ? "#ffffff" : "#1b1b1b";
+}
+
+/** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
+function BrandMark() {
+  const b = S.pub?.brand ?? {};
+  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : "#162e51";
+  const fg = onAccent(bg);
+  const initials = String(b.agency ?? b.product ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase();
+  return (
+    <div className="flex items-center gap-3 px-4 py-3" style={{ background: bg, color: fg }}>
+      {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded bg-white object-contain p-1" /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 text-sm font-bold" style={{ borderColor: fg }}>{initials}</span>}
+      <div className="min-w-0 leading-tight"><div className="truncate text-sm font-bold">{b.product}</div><div className="line-clamp-3 text-xs opacity-90">{b.agency}</div></div>
+    </div>
+  );
 }
 
 export function Shell({
@@ -510,9 +248,7 @@ export function Shell({
         aria-label="Main"
         className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-background text-foreground md:flex"
       >
-        <div className="flex items-center gap-2 border-b px-4 py-4">
-          <span className="text-sm font-bold">{S.pub?.brand?.product}</span>
-        </div>
+        <BrandMark />
         <button
           type="button"
           onClick={() => setJump(true)}

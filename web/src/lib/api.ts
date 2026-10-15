@@ -51,6 +51,10 @@ export async function saveFile(url: string, fallbackName: string): Promise<void>
 }
 
 export const has = (p: string) => !!S.me?.permissions?.includes(p);
+/** One entry of the server's page registry. */
+export type PageView = { key: string; label: string; group?: string };
+/** True when the server's page registry lists this page for the signed-in user. */
+export const canOpen = (key: string) => !!S.me?.pages?.some((p: PageView) => p.key === key);
 export const hasAny = (...p: string[]) => p.some(has);
 /** Money is whole cents everywhere in the API. This is where it becomes dollars for display. */
 export const money = (cents: number) => (cents < 0 ? "-" : "") + "$" + Math.round(Math.abs(cents || 0) / 100).toLocaleString("en-US");

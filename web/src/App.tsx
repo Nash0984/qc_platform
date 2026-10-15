@@ -18,10 +18,10 @@ import DocumentChecks from "@/pages/DocumentChecks";
 import QaFlagged from "@/pages/QaFlagged";
 import PreApprovalChecks from "@/pages/PreApprovalChecks";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { S, api, loadMe, loadContext, has, hasAny } from "@/lib/api";
+import { S, api, loadMe, loadContext, canOpen } from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
 import { Auth } from "@/components/app/Auth";
-import { Shell, canCases } from "@/components/app/Shell";
+import { Shell } from "@/components/app/Shell";
 import { ErrorBoundary } from "@/components/app/ErrorBoundary";
 import { Toaster } from "@/components/ui/sonner";
 import { Loading, ErrorBox } from "@/components/app/bits";
@@ -152,96 +152,55 @@ export default function App() {
     );
 
   const seg = route.split("/").filter(Boolean);
-  const P: Record<string, [ComponentType<any>, boolean]> = {
-    "": [Home, true],
-    "my-tasks": [MyTasks, has("case:work:assigned")],
-    "qa-reviews": [QaReviews, has("sample:manage")],
-    "qa-follow-up": [
-      QaFollowUp,
-      hasAny("sample:manage", "finding:read:own", "finding:read:team"),
-    ],
-    "qa-flagged": [QaFlagged, has("sample:manage")],
-    "pre-approval": [PreApprovalChecks, has("preapproval:read")],
-    "document-checks": [DocumentChecks, has("doc:requirements:approve")],
-    "qa-audits": [QaAudits, hasAny("sample:manage", "audit:work:assigned")],
-    cases: [Cases, canCases()],
-    review: [Review, has("case:clear")],
-    timeliness: [Timeliness, canCases()],
-    "unit-workload": [Unit, has("coaching:read:unit")],
-    transmittal: [Transmit, has("transmit:create")],
-    results: [
-      Insights,
-      hasAny(
-        "analytics:read:state",
-        "analytics:read:office",
-        "analytics:read:unit",
-      ),
-    ],
-    disputes: [Disputes, hasAny("dispute:respond", "dispute:decide")],
-    "corrective-actions": [CorrectiveActions, has("ca:read")],
-    notifications: [Notifications, true],
-    qc: [QcDashboard, canCases()],
-    training: [TrainingHub, true],
-    "my-findings": [
-      MyFindings,
-      hasAny("finding:read:own", "finding:read:team"),
-    ],
-    rules: [Rules, true],
-    configuration: [Configuration, true],
-    reports: [Reports, hasAny("coaching:read:unit", "coaching:read:state")],
-    "payment-error-rate": [PaymentRate, has("analytics:read:state")],
-    chat: [PolicyChat, true],
-    board: [Board, canCases()],
-    ops: [Ops, hasAny("ops:read", "ops:manage")],
-    alerts: [Alerts, hasAny("alert:own", "alert:admin")],
-    letters: [Letters, hasAny("letter:send", "letter:edit", "letter:approve")],
-    manual: [
-      Manual,
-      hasAny("case:read:assigned", "config:read", "param:propose"),
-    ],
-    hearings: [Hearings, hasAny("hearing:manage", "hearing:decide")],
-    "language-access": [
-      LanguageAccess,
-      hasAny(
-        "language:manage",
-        "letter:send",
-        "letter:edit",
-        "letter:approve",
-        "call:handle",
-      ),
-    ],
-    staff: [Staff, hasAny("case:assign", "user:admin", "audit:read")],
-    access: [AccessSettings, has("access:read")],
-    "second-look": [
-      SecondLookList,
-      hasAny(
-        "second_look:work",
-        "second_look:read",
-        "second_look:run",
-        "second_look:configure",
-      ),
-    ],
-    "eligibility-system": [
-      EligibilitySystem,
-      hasAny("iee:read", "iee:configure"),
-    ],
-    emergency: [
-      BreakGlass,
-      hasAny("breakglass:request", "breakglass:approve", "audit:read"),
-    ],
-    calls: [CallCenter, has("call:handle") && !!S.pub?.callCenterEnabled],
-    accounts: [Users, has("user:admin")],
-    audit: [Audit, has("audit:read")],
-    "how-it-works": [How, true],
-    account: [Account, true],
+  /** The screen for each page key. Who may open it comes from the server's page registry, not from here. */
+  const P: Record<string, ComponentType<any>> = {
+    "": Home,
+    "my-tasks": MyTasks,
+    "qa-reviews": QaReviews,
+    "qa-follow-up": QaFollowUp,
+    "qa-flagged": QaFlagged,
+    "pre-approval": PreApprovalChecks,
+    "document-checks": DocumentChecks,
+    "qa-audits": QaAudits,
+    cases: Cases,
+    review: Review,
+    timeliness: Timeliness,
+    "unit-workload": Unit,
+    transmittal: Transmit,
+    results: Insights,
+    disputes: Disputes,
+    "corrective-actions": CorrectiveActions,
+    notifications: Notifications,
+    qc: QcDashboard,
+    training: TrainingHub,
+    "my-findings": MyFindings,
+    rules: Rules,
+    configuration: Configuration,
+    reports: Reports,
+    "payment-error-rate": PaymentRate,
+    chat: PolicyChat,
+    board: Board,
+    ops: Ops,
+    alerts: Alerts,
+    letters: Letters,
+    manual: Manual,
+    hearings: Hearings,
+    "language-access": LanguageAccess,
+    staff: Staff,
+    access: AccessSettings,
+    "second-look": SecondLookList,
+    "eligibility-system": EligibilitySystem,
+    emergency: BreakGlass,
+    calls: CallCenter,
+    accounts: Users,
+    audit: Audit,
+    "how-it-works": How,
+    account: Account,
   };
   let view;
-  if (seg[0] === "case" && seg[1] && /^[\w-]+$/.test(seg[1]))
+  if (seg[0] === "case" && seg[1] && /^[\w-]+$/.test(seg[1]) && canOpen("case"))
     view = <CasePage key={seg[1]} id={seg[1]} go={go} />;
-  else if (
-    (seg[0] === "manual" && has("case:read:assigned")) ||
-    (seg[0] === "manual" && hasAny("config:read", "param:propose"))
-  )
+  else if (seg[0] === "manual" && canOpen("manual"))
     view = (
       <Manual
         go={go}
@@ -250,8 +209,8 @@ export default function App() {
     );
   else {
     const key = seg[0] ?? "";
-    const [C, ok] = Object.hasOwn(P, key) ? P[key] : [Home, true];
-    view = ok ? <C go={go} /> : <Home go={go} />;
+    const C = Object.hasOwn(P, key) ? P[key] : Home;
+    view = canOpen(key) ? <C go={go} /> : <Home go={go} />;
   }
   void S;
   return (

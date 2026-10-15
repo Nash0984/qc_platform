@@ -8,6 +8,7 @@
  * Data handled: Passwords and one-time codes arrive in request bodies and go straight to the sign-in service; nothing is stored here. Session cookies are set HttpOnly and SameSite strict.
  * Access: public for the settings and sign-in start routes; the rest need a signed-in session at the stage shown (sign-in, authenticator set-up, or full). The services check the rest.
  */
+import { pagesFor } from '../domain/pageRegistry.js';
 import type { Hub } from './hub.js';
 import { z } from 'zod';
 import { AuthError } from '../auth/service.js';
@@ -37,7 +38,7 @@ export function registerAuthRoutes(h: Hub): void {
     const s = req.sess; if (!s) return { authenticated: false };
     const p = s.principal;
     const perms = [...auth.policy.permissionsOf(p)];
-    return { authenticated: true, stage: s.stage, csrf: s.csrf, user: { id: s.user.id, email: s.user.email, name: s.user.display_name, office: s.user.office, roles: p.roles, kind: p.kind }, aal: p.aal, permissions: perms, stepUpValid: !!(p.mfaAt && Date.now() - p.mfaAt.getTime() <= d.cfg.auth.mfa.stepUpMinutes * 60_000) };
+    return { authenticated: true, stage: s.stage, csrf: s.csrf, user: { id: s.user.id, email: s.user.email, name: s.user.display_name, office: s.user.office, roles: p.roles, kind: p.kind }, aal: p.aal, permissions: perms, pages: pagesFor(perms, { callCenter: !!d.cfg.callCenter?.enabled && !!process.env.CALL_HASH_KEY }), stepUpValid: !!(p.mfaAt && Date.now() - p.mfaAt.getTime() <= d.cfg.auth.mfa.stepUpMinutes * 60_000) };
   });
   app.post('/api/auth/logout', async (req, reply) => { if (req.sess) await auth.logout(req.sess.idHash, req.sess.userId); reply.clearCookie(cookieName, { path: '/' }); return { ok: true }; });
   app.post('/api/auth/mfa/totp/enroll/start', async (req) => { const s = req.sess!; return auth.startTotpEnroll(s, s.user.email); });
