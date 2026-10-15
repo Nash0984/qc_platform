@@ -137,6 +137,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       </ol>
       {!editable && s.stage < marks().clearance && <Banner>{has("case:work:assigned") ? "This case is assigned to another reviewer. You can read it but not change it." : "You can view this case but not change it."}</Banner>}
       {s.stage >= marks().clearance && has("case:work:assigned") && <Banner>Submitted for second-party review. The case is locked until it is cleared or returned.</Banner>}
+      {(C.flags ?? []).map((f: any) => <Banner key={f.code} tone="warn"><b>{f.code === "dormant_ebt" ? "Dormant EBT account:" : "Frozen decision:"}</b> {f.text}</Banner>)}
       {C.data.returnComment && s.stage < marks().clearance && <Banner tone="warn"><b>Returned by supervisor:</b> {C.data.returnComment}</Banner>}
 
       <Panel className="mb-4" title={s.stage < marks().clearance ? "To finish this step" : s.stage === marks().clearance ? "Second-party review" : "Status"} actions={editable && lbl ? <Button onClick={advance} disabled={!C.gate.ok}>{lbl}</Button> : undefined}>

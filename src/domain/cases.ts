@@ -25,6 +25,7 @@ import { lineLabels } from './lines.js';
 import { disposalDeadline, diffDays } from './deadlines.js';
 import { findingProblems, type Finding } from './findings.js';
 import { AGENCY_C, CLIENT_C } from './codes.js';
+import { workerFlags } from './caseFlags.js';
 import { buildUpload, validateExport, type ExportCase } from '../export/snapqcs.js';
 
 import { DomainError } from './errors.js';
@@ -32,7 +33,7 @@ import { kindAt, stageMarks, type StageMarks } from './stages.js';
 export { DomainError };
 
 export interface CaseData {
-  face: { head: string; hh: number; program: string; participation: string; address?: string };
+  face: { head: string; hh: number; program: string; participation: string; address?: string; ebtLastUsed?: string; decisionFrozen?: boolean; frozenNote?: string };
   ew: Inputs; sq: Inputs;
   tasks: { k: string; label: string; st: 'Open' | 'Scheduled' | 'Done' | 'N/A'; due?: string; req: boolean }[];
   docs: { elem: number; label: string; st: 'Filed' | 'Missing' | 'Requested' }[];
@@ -229,7 +230,7 @@ export class CaseService {
     const clearances = await q<any>(this.db, 'SELECT id, clearer_id, decision, comment, amendments, at FROM clearances WHERE case_id=$1 ORDER BY at', [id]);
     const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.source, c.info_date::text AS "infoDate", c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.tenant_id=$2 ORDER BY c.at', [id, this.cfg.tenantId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.read', resourceType: 'case', resourceId: id, outcome: 'success' });
-    return { summary: this.summary(r), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCentsOrNull(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
+    return { summary: this.summary(r), flags: workerFlags(s.data.face, this.cfg.caseFlags?.dormantEbtDays, new Date().toISOString().slice(0, 10)), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCentsOrNull(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
   }
 
   // ---------- gate: what must be true before the case may advance ----------
