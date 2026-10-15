@@ -16,6 +16,7 @@ import { seedDemo } from '../tools/demo/seed.js';
 import { LetterService } from '../src/domain/letters.js';
 import { LanguageAccessService } from '../src/domain/languageAccess.js';
 import { NoticeClockService } from '../src/domain/noticeClocks.js';
+import { AlertService } from '../src/domain/alerts.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
@@ -23,11 +24,12 @@ async function world() {
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
   const P = (email: string): Promise<Principal> => auth.principalOf(seeded.ids[email], 2, new Date());
   const lang = new LanguageAccessService(db, cfg, audit);
-  const letters = new LetterService(db, cfg, audit, lang, new NoticeClockService(db, cfg, audit));
+  const alerts = new AlertService(db, cfg, audit);
+  const letters = new LetterService(db, cfg, audit, lang, new NoticeClockService(db, cfg, audit), alerts);
   // The State enters its own language wording; the tests use plain stand-in text.
   await lang.setLanguage(await P('supervisor@demo.example'), 'en', { label: 'English', tagline: 'Test tagline: free help in other languages.', enabled: true });
   await lang.setSection(await P('supervisor@demo.example'), 'en', 'fair_hearing', { title: 'Your right to a fair hearing', content: 'Test fair hearing text.', source: 'Test stand-in', sortOrder: 1, enabled: true });
-  return { letters, lang, svc, db, P, seeded };
+  return { letters, lang, svc, db, P, seeded, alerts };
 }
 const BODY = 'Dear {{household_head}},\n\nReview {{review_no}} (case {{case_number}}, sample month {{sample_month}}). Sent {{sent_on}}. Please reply by {{response_due}} or call {{contact_number}}.';
 const tmpl = (over: Record<string, unknown> = {}) => ({ kind: 'verification_request', language: 'en', title: 'Verification request', summary: 'We need papers from you for review {{review_no}}.', body: BODY, ...over });
@@ -112,4 +114,24 @@ test('letters: returned mail is recorded against the case; a case without an add
   assert.equal((c as any).rows.length, 1);
   assert.match((c as any).rows[0].outcome, /Moved, no forwarding address/);
   assert.ok(batch.batchId);
+});
+
+test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer when a returned-mail rule is on, and none when it is off', async () => {
+  const w = await world();
+  const policy = await w.P('policy@demo.example'), sup = await w.P('supervisor@demo.example'), r1 = await w.P('reviewer1@demo.example'), admin = await w.P('admin@demo.example');
+  const t = (await w.letters.createTemplate(policy, tmpl())).id; await w.letters.approveTemplate(sup, t);
+  const cs = await w.svc.list(r1);
+  const run = await w.letters.generate(r1, { items: cs.slice(0, 2).map((c: any) => ({ caseId: c.id, kind: 'verification_request' as const })), sentOn: '2026-10-14' });
+  await w.letters.createBatch(r1, run.letterIds);
+  const count = async () => Number(((await w.db.query(`SELECT count(*)::int AS n FROM alerts a JOIN alert_rules r ON r.id=a.rule_id WHERE r.trigger='returned_mail'`)) as any).rows[0].n);
+
+  await w.letters.markReturned(r1, run.letterIds[0], { returnedOn: '2026-11-02', reason: 'Moved, no forwarding address' });
+  assert.equal(await count(), 0, 'no rule is on, so no alert');
+
+  await w.alerts.createRule(admin, { name: 'Returned mail (reviewer)', trigger: 'returned_mail', threshold: null, recipients: ['reviewer'], channels: ['in_app'] });
+  await w.letters.markReturned(r1, run.letterIds[1], { returnedOn: '2026-11-03', reason: 'Not at this address' });
+  assert.equal(await count(), 1, 'the rule is on, so the reviewer gets one alert');
+  const a = (await w.db.query(`SELECT a.message, a.recipient_id FROM alerts a JOIN alert_rules r ON r.id=a.rule_id WHERE r.trigger='returned_mail'`) as any).rows[0];
+  assert.match(a.message, /Not at this address/);
+  assert.equal(a.recipient_id, r1.id);
 });
