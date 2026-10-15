@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Client for the JSON API: shared session state, CSRF header, permission checks (has, hasAny), case-stage helpers, money and date formatting, and WebAuthn passkey helpers.
+ * @file Client for the JSON API: shared session state, CSRF header, the hourly State sign-in check, permission checks (has, hasAny), case-stage helpers, money and date formatting, and WebAuthn passkey helpers.
  * @module lib/api
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -37,7 +37,9 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   let j: any = null; try { j = await res.json(); } catch { /* empty */ }
-  if (res.status === 401 && j?.error !== "step_up_required" && !url.startsWith("/api/auth/")) window.dispatchEvent(new Event("qc:signed-out"));
+  // DE-7.4: the hourly check with the State's sign-in is due. The page stays as it is so the person can copy unsaved work first.
+  if (res.status === 401 && j?.error === "reauth_required") window.dispatchEvent(new Event("qc:reauth"));
+  else if (res.status === 401 && j?.error !== "step_up_required" && !url.startsWith("/api/auth/")) window.dispatchEvent(new Event("qc:signed-out"));
   if (!res.ok) throw new ApiError(j?.message || res.statusText, res.status, j?.error, j?.detail);
   return j as T;
 }
@@ -48,6 +50,24 @@ export async function saveFile(url: string, fallbackName: string): Promise<void>
   if (!res.ok) { let j: any = null; try { j = await res.json(); } catch { /* empty */ } throw new ApiError(j?.message || res.statusText, res.status, j?.error); }
   const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
   const a = document.createElement("a"); a.href = URL.createObjectURL(await res.blob()); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/** The hourly check with the State's sign-in (DE-7.4), as /api/auth/me reports it. Null for sessions that did not come from a State sign-in. */
+export type Recheck = { provider: string; label: string; start: string; dueAt: string; earlyAt: string; due: boolean };
+export const recheck = (): Recheck | null => S.me?.recheck ?? null;
+/** True from 10 minutes before the check is due: the next page change takes the trip, so few people are stopped in the middle of a form. */
+export const recheckSoon = () => { const r = recheck(); return !!r && Date.now() >= Date.parse(r.earlyAt); };
+/** Goes to the State's sign-in and back to `path` (the current page by default). Returns false when this session has no State sign-in. */
+export function recheckTrip(path?: string): boolean {
+  const r = recheck(); if (!r) return false;
+  // One tab takes the trip. The others share its new cookie, so they wait a few seconds and reload instead of starting a second trip.
+  try {
+    const t = Number(localStorage.getItem("qc:recheck-trip") ?? 0);
+    if (Date.now() - t < 20_000) { setTimeout(() => location.reload(), 5_000); return true; }
+    localStorage.setItem("qc:recheck-trip", String(Date.now()));
+  } catch { /* no storage: take the trip */ }
+  location.assign(`${r.start}?return=${encodeURIComponent(path ?? (location.hash.replace(/^#/, "") || "/"))}`);
+  return true;
 }
 
 export const has = (p: string) => !!S.me?.permissions?.includes(p);

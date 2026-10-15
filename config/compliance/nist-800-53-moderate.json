@@ -14,7 +14,7 @@
       "family": "AC",
       "title": "Account management",
       "status": "implemented",
-      "how": "Accounts come from the State's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. Every create, change, enable, disable and role change is audited.",
+      "how": "Accounts come from the State's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. A provider that sends no signal is checked again at least hourly, so a person switched off there loses access within one hour (AC-2(13), FedRAMP Moderate one hour). Every create, change, enable, disable and role change is audited.",
       "evidence": [
         {
           "type": "code",
@@ -47,6 +47,14 @@
         {
           "type": "test",
           "ref": "test/scim.test.ts"
+        },
+        {
+          "type": "code",
+          "ref": "src/auth/federation.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/idpRecheck.test.ts"
         }
       ]
     },

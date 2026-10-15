@@ -174,7 +174,7 @@ export async function buildApp(d: Deps): Promise<{
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
 
-  const { ctxOf, setCookie, need, principalOf } = installGate(
+  const { ctxOf, setCookie, need, principalOf, openStream } = installGate(
     app,
     d,
     auth,
@@ -196,6 +196,7 @@ export async function buildApp(d: Deps): Promise<{
     need,
     ctxOf,
     setCookie,
+    openStream,
   };
 
   registerAuthRoutes(hub);
@@ -319,6 +320,7 @@ export async function buildApp(d: Deps): Promise<{
   registerCallCenterRoutes(app, {
     svc: new CallCenterService(d.db, d.cfg, audit),
     principalOf,
+    openStream,
   });
   registerScimRoutes(app, {
     cfg: d.cfg,

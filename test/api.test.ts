@@ -109,15 +109,16 @@ test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
   idp.service.on('beforeTokenSigning', (tok: any) => { tok.payload.email = 'newsup@state.example'; tok.payload.name = 'New Supervisor'; tok.payload.groups = ['qc-sups']; });
   const e = await env((c) => { (c.auth.oidc.providers as any[]).push({ id: 'mock', label: 'State SSO', issuer, clientId: 'qc', clientSecret: 'secret', allowInsecureHttp: true, jitProvision: true, trustIdpMfa: false }); c.auth.idpRoleMapping.map = { 'qc-sups': ['qc_supervisor'] }; });
   try {
-    const start = await e.call({}, 'GET', '/api/auth/oidc/mock/start'); assert.equal(start.status, 302);
+    // The same browser starts and finishes the round trip (RFC 9700 sec. 4.7.1): the start sets the round-trip cookie.
+    const jar: Jar = {};
+    const start = await e.call(jar, 'GET', '/api/auth/oidc/mock/start'); assert.equal(start.status, 302);
     const loc = String(start.headers.location); assert.match(loc, /code_challenge=/); assert.match(loc, /code_challenge_method=S256/); assert.match(loc, /nonce=/);
     const authz = await fetch(loc, { redirect: 'manual' }); const cb = new URL(String(authz.headers.get('location')));
-    const jar: Jar = {};
-    const done = await e.call(jar, 'GET', cb.pathname + cb.search); assert.equal(done.status, 302, done.body);
+    const done = await e.call(jar, 'GET', cb.pathname + cb.search); assert.equal(done.status, 302, done.body); assert.equal(done.headers.location, '/');
     const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
     assert.equal(me.stage, 'enroll', 'federated login still needs a local second factor unless the IdP is trusted for MFA');
     assert.deepEqual(me.user.roles, ['qc_supervisor']);
     // tampered state is rejected
-    const bad = await e.call({}, 'GET', cb.pathname + '?code=abc&state=nope'); assert.equal(bad.status, 400);
+    const bad = await e.call({}, 'GET', cb.pathname + '?code=abc&state=nope'); assert.equal(bad.status, 302); assert.equal(bad.headers.location, '/?signin=bad_state');
   } finally { await idp.stop(); }
 });

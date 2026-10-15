@@ -601,7 +601,8 @@
     "session": {
       "idleMinutes": 15,
       "absoluteHours": 8,
-      "cookie": "qcp_session"
+      "cookie": "qcp_session",
+      "idpRecheckMinutes": 60
     },
     "mfa": {
       "requiredForAll": true,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sign-in screens: email and password, authenticator or passkey enrollment, one-time code check, recovery code, and the one-time display of new recovery codes.
+ * @file Sign-in screens: the State sign-in buttons and the message when a return from the State's sign-in fails, email and password, authenticator or passkey enrollment, one-time code check, recovery code, and the one-time display of new recovery codes.
  * @module components/app/Auth
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -14,6 +14,25 @@ import { api, S, passkeyAuth, passkeyRegister } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Form, Actions, TextField, useCheck } from "@/components/app/form";
 import { KeyRound, ShieldCheck } from "lucide-react";
+
+/** Plain messages for a failed return from the State's sign-in. The server sends only a short code (?signin=...), never its own text. */
+const SIGNIN_FAILED: Record<string, string> = {
+  idp_refused: "Your State sign-in did not let you in. If you think that is wrong, ask your State's help desk.",
+  bad_state: "Your sign-in took too long, or it started in a different browser. Select the sign-in button to try again.",
+  saml_invalid: "Your State sign-in sent an answer this system could not check. Try again. If it happens again, tell your State's help desk.",
+  disabled: "Your account is switched off. Contact your administrator.",
+  no_role: "Your sign-in groups do not give you a role in this system. Contact your administrator.",
+  no_account: "Your account is not set up for this system. Contact your administrator.",
+  identity_in_use: "That sign-in is linked to a different account. Contact your administrator.",
+  failed: "Sign-in did not work. Try again. If it happens again, contact your administrator.",
+};
+/** Reads and removes ?signin=... so a reload does not show the message again. */
+function signinMessage(): string {
+  const code = new URLSearchParams(location.search).get("signin");
+  if (!code) return "";
+  history.replaceState(null, "", location.pathname + location.hash);
+  return SIGNIN_FAILED[code] ?? SIGNIN_FAILED.failed;
+}
 
 type Stage = "signin" | "enroll" | "verify" | "recovery" | "codes";
 const Frame = ({ children }: { children: ReactNode }) => (
@@ -49,6 +68,7 @@ const Frame = ({ children }: { children: ReactNode }) => (
 export function Auth({ onDone }: { onDone: () => void }) {
   const [stage, setStage] = useState<Stage>("signin");
   const [err, setErr] = useState("");
+  const [providerErr] = useState(signinMessage);
   const [em, setEm] = useState("");
   const [pw, setPw] = useState("");
   const [code, setCode] = useState("");
@@ -212,6 +232,13 @@ export function Auth({ onDone }: { onDone: () => void }) {
             ? "Sign in to continue."
             : "Sign in with your State account."}
         </p>
+        {providerErr && (
+          <div role="alert" className="usa-alert usa-alert--error usa-alert--slim mb-4">
+            <div className="usa-alert__body">
+              <p className="usa-alert__text">{providerErr}</p>
+            </div>
+          </div>
+        )}
         {mode === "demo" ? (
           <>
             {passwordForm}

@@ -62,13 +62,7 @@ export function registerCaseRoutes(h: Hub): void {
   app.get('/api/board', async (req) => svc.board(await principalOf(req)));
   app.get('/api/board/stream', async (req, reply) => {
     const p = await principalOf(req);
-    reply.hijack();
-    const res = reply.raw;
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-    res.write(': connected\n\n');
-    const off = svc.subscribe(p, (e) => res.write(`data: ${JSON.stringify(e)}\n\n`));
-    const beat = setInterval(() => res.write(': ping\n\n'), 25_000);
-    req.raw.on('close', () => { clearInterval(beat); off(); });
+    await h.openStream(req, reply, (send) => svc.subscribe(p, send));
   });
   app.get('/api/cases/:id/events', async (req) => svc.events(await principalOf(req), (req.params as any).id));
   app.post('/api/cases/:id/move-stage', async (req) => { const b = z.object({ toStage: z.number().int(), reason: z.string(), version: z.number().int().nonnegative() }).parse(req.body); await svc.moveStage(await principalOf(req), (req.params as any).id, b.toStage, b.reason, b.version); return { ok: true }; });

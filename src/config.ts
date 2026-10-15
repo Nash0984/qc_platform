@@ -146,6 +146,8 @@ export const TenantConfigSchema = z.object({
       idleMinutes: z.number(),
       absoluteHours: z.number(),
       cookie: z.string(),
+      /** Minutes a session that came from a State identity provider may run before it goes back to that provider to confirm the person is still allowed in. At most 60: FedRAMP Moderate sets one hour for NIST 800-53 AC-2(13), and providers that send no switch-off signal are covered only by this check. */
+      idpRecheckMinutes: z.number().int().min(1).max(60).default(60),
     }),
     mfa: z.object({
       requiredForAll: z.boolean(),
