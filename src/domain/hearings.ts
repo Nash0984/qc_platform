@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The fair hearing workflow: a request tied to the notice that started the clocks (window, duplicate and aid-paid-pending checks), scheduling, continuances with a cap and separation of duties, an interpreter request, the hearing record, a decision that a second person must approve, and the compliance deadline after a reversal or remand.
+ * @module domain/hearings
+ * @see 7 CFR 273.15
+ * @remarks
+ * Data handled: hearing dates, officer names, decision text (findings, conclusions, order) and the frozen benefit amount, stored by case id as plain text; protection is the audit log and the database, not encryption here.
+ * Access: `hearing:manage` to record notices, take requests, schedule, continue, mark held and withdraw; `hearing:decide` to write and approve decisions (not the same person); `hearing:configure` is checked in `NoticeClockService`.
+ */
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import type { Db } from '../db/client.js';
+import { one, q } from '../db/client.js';
+import type { TenantConfig } from '../config.js';
+import type { Audit } from '../audit/chain.js';
+import { Policy, type Principal } from '../policy/permissions.js';
+import { DomainError } from './errors.js';
+import { addDays, diffDays, toYmd } from './deadlines.js';
+import type { NoticeClockService } from './noticeClocks.js';
+import type { LanguageAccessService } from './languageAccess.js';
+
+const Ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-10-14');
+const ymd = (v: unknown): string => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+const DecisionInput = z.object({ outcome: z.enum(['upheld', 'reversed', 'remanded', 'dismissed']), findings: z.string().trim().min(10).max(8000), conclusions: z.string().trim().min(10).max(8000), order: z.string().trim().min(5).max(4000) }).strict();
+
+/** The fair hearing workflow: a request is tied to the notice that started the clocks, then scheduled, held, decided with a second person's review, and complied with. */
+export class HearingService {
+  readonly policy: Policy;
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private clocks: NoticeClockService, private lang: LanguageAccessService) { this.policy = new Policy(cfg); }
+
+  private async deny(p: Principal, action: string, why: string): Promise<never> {
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'hearing', resourceId: undefined, outcome: 'deny', detail: { reason: why } });
+    throw new DomainError('forbidden', why, 403);
+  }
+  private log(p: Principal, action: string, id: string | undefined, detail: Record<string, unknown>) {
+    return this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'hearing', resourceId: id, outcome: 'success', detail });
+  }
+  private can(p: Principal, perm: string) { return p.kind === 'human' && this.policy.has(p, perm); }
+  private async get(id: string) {
+    const h = await one<any>(this.db, 'SELECT h.*, a.notice_date, a.effective_date, a.prior_benefit FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id WHERE h.id=$1 AND h.tenant_id=$2', [id, this.cfg.tenantId]);
+    if (!h) throw new DomainError('not_found', 'Hearing not found', 404);
+    return h;
+  }
+
+  /** A notice from the State's system (or typed in by a worker) that starts the clocks. */
+  async recordNotice(p: Principal, input: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.notice', 'no permission to record notices');
+    const b = z.object({ source: z.enum(['state_system', 'worker_entered']).default('worker_entered') }).passthrough().parse(input);
+    if (!(await one<any>(this.db, 'SELECT 1 AS x FROM cases WHERE id=$1 AND tenant_id=$2', [(input as any)?.caseId, this.cfg.tenantId]))) throw new DomainError('not_found', 'Case not found', 404);
+    return this.clocks.anchor(p, { ...(input as object), source: b.source });
+  }
+
+  /**
+   * Intake. The window counts from the notice date. A request after the window is recorded as refused, not dropped. A second request for the same notice is refused.
+   * A request within the aid-paid-pending days freezes the benefit at the amount before the change.
+   */
+  async request(p: Principal, input: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.request', 'no permission to take hearing requests');
+    const b = z.object({ anchorId: z.string().uuid(), requestedOn: Ymd.default(toYmd(new Date())) }).strict().parse(input);
+    const a = await one<any>(this.db, 'SELECT * FROM notice_anchors WHERE id=$1 AND tenant_id=$2', [b.anchorId, this.cfg.tenantId]);
+    if (!a) throw new DomainError('not_found', 'Notice not found. Record the notice first.', 404);
+    const c = await this.clocks.clocks();
+    const noticeDate = ymd(a.notice_date);
+    if (diffDays(b.requestedOn, noticeDate) > c.appealWindowDays) throw new DomainError('TIME_BARRED', `The ${c.appealWindowDays}-day window to ask for a hearing ended on ${addDays(noticeDate, c.appealWindowDays)}. A supervisor can decide whether good cause applies.`, 409);
+    if (await one<any>(this.db, `SELECT 1 AS x FROM hearings WHERE tenant_id=$1 AND anchor_id=$2 AND status <> 'withdrawn'`, [this.cfg.tenantId, b.anchorId])) throw new DomainError('DUPLICATE_HEARING', 'A hearing was already requested for this notice.', 409);
+    const freeze = diffDays(b.requestedOn, noticeDate) <= c.aidPendingDays && a.prior_benefit !== null;
+    const id = randomUUID();
+    await this.db.query('INSERT INTO hearings (id,tenant_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [id, this.cfg.tenantId, a.case_id, a.id, b.requestedOn, addDays(b.requestedOn, c.finalActionDays), freeze ? 'active' : 'none', freeze ? a.prior_benefit : null, p.id]);
+    await this.log(p, 'hearing.request', id, { aidPending: freeze });
+    return { id, finalActionDue: addDays(b.requestedOn, c.finalActionDays), aidPending: freeze ? 'active' : 'none', frozenBenefit: freeze ? Number(a.prior_benefit) : null };
+  }
+
+  /** Aid paid pending can be given up only with the household's written agreement, which is recorded here. */
+  async optOutAidPending(p: Principal, id: string, note: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.optout', 'no permission to change aid paid pending');
+    const n = z.string().trim().min(5, 'Say where the household\'s written agreement is kept').max(300).parse(note);
+    const h = await this.get(id);
+    if (h.aid_pending !== 'active') throw new DomainError('wrong_state', 'Aid paid pending is not active for this hearing', 409);
+    await this.db.query(`UPDATE hearings SET aid_pending='opted_out', opt_out_note=$2 WHERE id=$1`, [id, n]);
+    await this.log(p, 'hearing.optout', id, {});
+  }
+
+  /** Used before any benefit cut: true while aid paid pending holds the benefit at the earlier amount. */
+  async reductionBlocked(caseId: string): Promise<{ blocked: boolean; frozenBenefit: number | null; hearingId: string | null }> {
+    const h = await one<any>(this.db, `SELECT id, frozen_benefit FROM hearings WHERE tenant_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1`, [this.cfg.tenantId, caseId]);
+    return h ? { blocked: true, frozenBenefit: Number(h.frozen_benefit), hearingId: h.id } : { blocked: false, frozenBenefit: null, hearingId: null };
+  }
+
+  async schedule(p: Principal, id: string, input: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.schedule', 'no permission to schedule hearings');
+    const b = z.object({ date: Ymd, officer: z.string().trim().min(2).max(100) }).strict().parse(input);
+    const h = await this.get(id);
+    if (h.status !== 'requested') throw new DomainError('wrong_state', 'Only a new request can be scheduled', 409);
+    await this.db.query(`UPDATE hearings SET status='scheduled', scheduled_for=$2, hearing_officer=$3, scheduled_by=$4 WHERE id=$1`, [id, b.date, b.officer, p.id]);
+    await this.log(p, 'hearing.schedule', id, { date: b.date });
+  }
+
+  async requestContinuance(p: Principal, id: string, reason: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.continuance.request', 'no permission to request a continuance');
+    const r = z.string().trim().min(5).max(500).parse(reason); const h = await this.get(id);
+    if (h.status !== 'scheduled') throw new DomainError('wrong_state', 'Only a scheduled hearing can be continued', 409);
+    const cid = randomUUID();
+    await this.db.query('INSERT INTO hearing_continuances (id,hearing_id,requested_by,reason) VALUES ($1,$2,$3,$4)', [cid, id, p.id, r]);
+    await this.log(p, 'hearing.continuance.request', id, {});
+    return { id: cid };
+  }
+  /** The person who grants a continuance cannot be the person who scheduled the hearing. A grant moves the hearing and the final-action date by the same number of days. */
+  async decideContinuance(p: Principal, contId: string, input: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.continuance.decide', 'no permission to decide continuances');
+    const b = z.object({ grant: z.boolean(), newDate: Ymd.optional() }).strict().parse(input);
+    const k = await one<any>(this.db, 'SELECT * FROM hearing_continuances WHERE id=$1', [contId]);
+    if (!k || k.status !== 'requested') throw new DomainError('not_found', 'Open continuance request not found', 404);
+    const h = await this.get(k.hearing_id);
+    if (h.scheduled_by === p.id) return this.deny(p, 'hearing.continuance.decide', 'the person who scheduled the hearing cannot decide its continuance');
+    if (b.grant) {
+      const c = await this.clocks.clocks();
+      const used = Number((await one<any>(this.db, `SELECT count(*) AS n FROM hearing_continuances WHERE hearing_id=$1 AND status='granted'`, [h.id]))?.n ?? 0);
+      if (used >= c.maxContinuances) throw new DomainError('CONTINUANCE_LIMIT', `This hearing has used all ${c.maxContinuances} continuances.`, 409);
+      if (!b.newDate || diffDays(b.newDate, ymd(h.scheduled_for)) <= 0) throw new DomainError('bad_date', 'Enter a new hearing date after the current one.', 400);
+      const shift = diffDays(b.newDate, ymd(h.scheduled_for));
+      await this.db.query(`UPDATE hearings SET scheduled_for=$2, final_action_due=$3 WHERE id=$1`, [h.id, b.newDate, addDays(ymd(h.final_action_due), shift)]);
+      await this.db.query(`UPDATE hearing_continuances SET status='granted', decided_by=$2, new_date=$3 WHERE id=$1`, [contId, p.id, b.newDate]);
+    } else await this.db.query(`UPDATE hearing_continuances SET status='denied', decided_by=$2 WHERE id=$1`, [contId, p.id]);
+    await this.log(p, 'hearing.continuance.decide', h.id, { grant: b.grant });
+  }
+
+  /** A free interpreter for the hearing. Recorded through language access, and the hearing points to the request. */
+  async requestInterpreter(p: Principal, id: string, input: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.interpreter', 'no permission to request an interpreter');
+    const b = z.object({ language: z.string().min(2).max(10), serviceType: z.enum(['phone', 'video', 'in_person']) }).strict().parse(input);
+    const h = await this.get(id);
+    const r = await this.lang.createRequest(p, { caseId: h.case_id, language: b.language, serviceType: b.serviceType, context: 'hearing', neededOn: h.scheduled_for ? ymd(h.scheduled_for) : undefined });
+    await this.db.query('UPDATE hearings SET interpreter_request_id=$2 WHERE id=$1', [id, r.id]);
+    await this.log(p, 'hearing.interpreter', id, { language: b.language });
+    return r;
+  }
+
+  async markHeld(p: Principal, id: string, recordRef: unknown) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.held', 'no permission to update hearings');
+    const r = z.string().trim().min(3).max(300, 'Keep this short').parse(recordRef); const h = await this.get(id);
+    if (h.status !== 'scheduled') throw new DomainError('wrong_state', 'Only a scheduled hearing can be marked held', 409);
+    await this.db.query(`UPDATE hearings SET status='held', record_ref=$2 WHERE id=$1`, [id, r]);
+    await this.log(p, 'hearing.held', id, {});
+  }
+
+  /** The hearing officer writes the decision. It is not final until a different person reviews it. */
+  async draftDecision(p: Principal, id: string, input: unknown) {
+    if (!this.can(p, 'hearing:decide')) return this.deny(p, 'hearing.decision.draft', 'no permission to write hearing decisions');
+    const b = DecisionInput.parse(input); const h = await this.get(id);
+    if (h.status !== 'held') throw new DomainError('wrong_state', 'Only a hearing that was held can be decided', 409);
+    await this.db.query(`UPDATE hearings SET status='decision_review', outcome=$2, findings=$3, conclusions=$4, order_text=$5, drafted_by=$6 WHERE id=$1`, [id, b.outcome, b.findings, b.conclusions, b.order, p.id]);
+    await this.log(p, 'hearing.decision.draft', id, { outcome: b.outcome });
+  }
+  /** A second person confirms the decision. It becomes final, aid paid pending ends, and a reversal or remand starts the compliance clock. */
+  async approveDecision(p: Principal, id: string, decidedOn: unknown = toYmd(new Date())) {
+    if (!this.can(p, 'hearing:decide')) return this.deny(p, 'hearing.decision.approve', 'no permission to approve hearing decisions');
+    const d = Ymd.parse(decidedOn); const h = await this.get(id);
+    if (h.status !== 'decision_review') throw new DomainError('wrong_state', 'No decision is waiting for review', 409);
+    if (h.drafted_by === p.id) return this.deny(p, 'hearing.decision.approve', 'the person who wrote the decision cannot approve it');
+    const c = await this.clocks.clocks();
+    const due = h.outcome === 'reversed' || h.outcome === 'remanded' ? addDays(d, c.complianceDays) : null;
+    await this.db.query(`UPDATE hearings SET status='decided', reviewed_by=$2, decided_on=$3, compliance_due=$4, aid_pending=CASE WHEN aid_pending='active' THEN 'resolved' ELSE aid_pending END WHERE id=$1`, [id, p.id, d, due]);
+    await this.log(p, 'hearing.decision.approve', id, { outcome: h.outcome, complianceDue: due });
+    return { complianceDue: due };
+  }
+
+  /** Record the day the State carried out the order after a reversal or remand. This stops the compliance alert. */
+  async recordCompliance(p: Principal, id: string, on: unknown = toYmd(new Date())) {
+    if (!this.can(p, 'hearing:decide')) return this.deny(p, 'hearing.compliance', 'no permission to record that a hearing order was carried out');
+    const d = Ymd.parse(on); const h = await this.get(id);
+    if (h.status !== 'decided' || !h.compliance_due) throw new DomainError('wrong_state', 'Only a decided hearing with an order to carry out can be marked done', 409);
+    if (h.complied_on) throw new DomainError('already_done', 'This order is already marked as carried out', 409);
+    await this.db.query('UPDATE hearings SET complied_on=$2 WHERE id=$1', [id, d]);
+    await this.log(p, 'hearing.compliance', id, { compliedOn: d });
+  }
+
+  async withdraw(p: Principal, id: string) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.withdraw', 'no permission to update hearings');
+    const h = await this.get(id);
+    if (['decided', 'withdrawn'].includes(h.status)) throw new DomainError('wrong_state', 'This hearing is already closed', 409);
+    await this.db.query(`UPDATE hearings SET status='withdrawn', aid_pending=CASE WHEN aid_pending='active' THEN 'resolved' ELSE aid_pending END WHERE id=$1`, [id]);
+    await this.log(p, 'hearing.withdraw', id, {});
+  }
+
+  async list(p: Principal) {
+    if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide'))) return this.deny(p, 'hearing.list', 'no permission to view hearings');
+    const today = toYmd(new Date());
+    const rows = await q<any>(this.db, `SELECT h.id, h.case_id AS "caseId", c.review_no AS "reviewNo", h.status, h.requested_on AS "requestedOn", h.scheduled_for AS "scheduledFor", h.hearing_officer AS "officer", h.final_action_due AS "finalActionDue", h.aid_pending AS "aidPending", h.frozen_benefit AS "frozenBenefit", h.outcome, h.compliance_due AS "complianceDue", h.complied_on AS "compliedOn", h.interpreter_request_id AS "interpreterRequestId", a.notice_date AS "noticeDate", a.kind AS "noticeKind",
+      (SELECT count(*)::int FROM hearing_continuances k WHERE k.hearing_id=h.id AND k.status='granted') AS continuances,
+      (SELECT json_agg(json_build_object('id',k.id,'reason',k.reason)) FROM hearing_continuances k WHERE k.hearing_id=h.id AND k.status='requested') AS "openContinuances"
+      FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id JOIN cases c ON c.id=h.case_id WHERE h.tenant_id=$1 ORDER BY h.final_action_due`, [this.cfg.tenantId]);
+    return rows.map((r) => ({ ...r, overdue: !['decided', 'withdrawn'].includes(r.status) && ymd(r.finalActionDue) < today, complianceOverdue: !!r.complianceDue && !r.compliedOn && ymd(r.complianceDue) < today }));
+  }
+  async notices(p: Principal) {
+    if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.notices', 'no permission to view notices');
+    return q<any>(this.db, `SELECT a.id, a.case_id AS "caseId", c.review_no AS "reviewNo", a.kind, a.notice_date AS "noticeDate", a.effective_date AS "effectiveDate", a.prior_benefit AS "priorBenefit", a.source,
+      EXISTS (SELECT 1 FROM hearings h WHERE h.anchor_id=a.id AND h.status <> 'withdrawn') AS "hasHearing" FROM notice_anchors a JOIN cases c ON c.id=a.case_id WHERE a.tenant_id=$1 ORDER BY a.notice_date DESC LIMIT 200`, [this.cfg.tenantId]);
+  }
+}

@@ -14,16 +14,20 @@ import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';
 import { seedDemo } from '../tools/demo/seed.js';
 import { LetterService } from '../src/domain/letters.js';
+import { LanguageAccessService } from '../src/domain/languageAccess.js';
+import { NoticeClockService } from '../src/domain/noticeClocks.js';
 import type { Principal } from '../src/policy/permissions.js';
 
 async function world() {
   const { cfg, db, audit, auth, svc } = await bootWorld((c) => { c.workflow.stateHolidays = ['2026-10-26']; });
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
   const P = (email: string): Promise<Principal> => auth.principalOf(seeded.ids[email], 2, new Date());
-  const letters = new LetterService(db, cfg, audit);
+  const lang = new LanguageAccessService(db, cfg, audit);
+  const letters = new LetterService(db, cfg, audit, lang, new NoticeClockService(db, cfg, audit));
   // The State enters its own language wording; the tests use plain stand-in text.
-  await letters.setLanguage(await P('supervisor@demo.example'), 'en', { label: 'English', tagline: 'Test tagline: free help in other languages.', fairHearing: 'Test fair hearing text.', enabled: true });
-  return { letters, svc, db, P, seeded };
+  await lang.setLanguage(await P('supervisor@demo.example'), 'en', { label: 'English', tagline: 'Test tagline: free help in other languages.', enabled: true });
+  await lang.setSection(await P('supervisor@demo.example'), 'en', 'fair_hearing', { title: 'Your right to a fair hearing', content: 'Test fair hearing text.', source: 'Test stand-in', sortOrder: 1, enabled: true });
+  return { letters, lang, svc, db, P, seeded };
 }
 const BODY = 'Dear {{household_head}},\n\nReview {{review_no}} (case {{case_number}}, sample month {{sample_month}}). Sent {{sent_on}}. Please reply by {{response_due}} or call {{contact_number}}.';
 const tmpl = (over: Record<string, unknown> = {}) => ({ kind: 'verification_request', language: 'en', title: 'Verification request', summary: 'We need papers from you for review {{review_no}}.', body: BODY, ...over });
