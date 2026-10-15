@@ -51,7 +51,7 @@ export default function CaseChatFacts({ caseId, canWork, members, onApplied }: {
       </Form>}
       {!list.data?.length ? <Empty>No facts proposed yet.</Empty> : <ul className="space-y-3 text-sm">{list.data.map((f) => (
         <li key={f.id} className="border-b pb-2">
-          <b>{f.factKey || "Note"}{f.memberId ? ` (${f.memberId})` : ""}:</b> {String(JSON.parse(f.value))} <Chip tone={f.status === "confirmed" ? "good" : f.status === "rejected" ? "neutral" : "warn"}>{f.status === "proposed" ? "Waiting for you" : f.status === "confirmed" ? "Confirmed" : "Rejected"}</Chip>
+          <b>{f.factKey || "Note"}{f.memberId ? ` (${f.memberId})` : ""}:</b> {String(JSON.parse(f.value))} <Chip tone={f.status === "confirmed" ? "ok" : f.status === "rejected" ? "neutral" : "warn"}>{f.status === "proposed" ? "Waiting for you" : f.status === "confirmed" ? "Confirmed" : "Rejected"}</Chip>
           <p className="text-muted-foreground">“{f.statement}” · proposed by {f.proposedBy}{f.decidedBy ? ` · decided by ${f.decidedBy}` : ""}</p>
           {f.status === "proposed" && canWork && <Actions><Button size="sm" onClick={() => decide(f.id, true)}>Confirm and add to the case</Button><Button size="sm" variant="outline" onClick={() => decide(f.id, false)}>Reject</Button></Actions>}
         </li>))}</ul>}

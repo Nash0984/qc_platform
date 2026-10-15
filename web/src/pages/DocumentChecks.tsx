@@ -85,7 +85,7 @@ function parseCsv(text: string) {
 function WageLoad() {
   const past = useApi<any[]>("/api/wage-data/batches"); const [res, setRes] = useState<any>(null);
   if (past.loading) return <Loading />; if (past.error) return <ErrorBox e={past.error} />;
-  const run = async (file: File | undefined) => {
+  const run = async (file: File | null) => {
     if (!file) return;
     try { const { rows, bad } = parseCsv(await file.text()); if (!rows.length) { toast.error("No usable rows in that file"); return; }
       const r = await api<any>("POST", "/api/wage-data/load", { rows }); setRes({ ...r, unreadable: bad }); toast.success(`${r.loaded} of ${r.received} rows loaded`); past.reload(); } catch (e) { err(e); }
