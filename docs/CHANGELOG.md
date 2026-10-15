@@ -365,3 +365,10 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 - Case Documents tab: focus moves into the verification form and back; repeated row buttons now name their row.
 - Regional Office panel: element remove buttons say which element, and focus returns to the picker.
 - Findings 3 and 9: empty income cells say "None"; forms check on submit with errors beside the field (no greyed-out buttons) in the Documents and income tab. Fixed a hooks-order bug in the employer panel (withdraw state sat after an early return).
+
+## 2026-10-15
+- Policy chat rebuilt as a conversation: threads, follow-ups read in context, sources first then the answer, citation side panel, case in view, a recorded decision on each answer (used, not useful, wrong). Sources now carry a State tag so a State sees federal material and its own only. Hosted model providers (Anthropic, OpenAI, Gemini, any OpenAI-compatible server) are registered and stay off until named in config with a key in the environment.
+- S-19: `/api/ops/security-review` builds the biennial security review evidence package (JSON, or `?format=md`), mapped to 7 CFR 277.18(m).
+- S-9: `config/compliance/nist-800-53-moderate.json` (53 controls with evidence pointers) and the generated `docs/NIST_800_53_MAP.md`, with a GovRAMP gap list.
+- S-16, S-18: `docs/OWNERSHIP_AND_LICENSING_277_18.md`, draft contract clauses for counsel.
+- DQ-6: `scripts/load-test.ts` and `docs/LOAD_TEST.md`; `scripts/browser-check.py` saves real-browser screenshots to `docs/browser-evidence`.
