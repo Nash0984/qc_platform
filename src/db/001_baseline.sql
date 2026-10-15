@@ -117,6 +117,8 @@ CREATE TABLE IF NOT EXISTS cases (
   tenant_id TEXT NOT NULL,
   review_no TEXT NOT NULL,
   case_number TEXT NOT NULL,
+  household_id TEXT,   -- as supplied by the State, never reformatted (X-20.1)
+  client_id TEXT,
   case_type TEXT NOT NULL CHECK (case_type IN ('Active','Negative')),
   sample_month TEXT NOT NULL,
   office TEXT NOT NULL,
@@ -366,6 +368,7 @@ CREATE TABLE IF NOT EXISTS case_results (
   allotment_cents  bigint NOT NULL,
   error_amount_cents bigint NOT NULL CHECK (error_amount_cents >= 0),
   below_tier   boolean NOT NULL,
+  item71       integer CHECK (item71 BETWEEN 1 AND 5), -- FNS-380-1 Item 71 allotment test code; empty when it cannot be decided from the inputs (X-22.6)
   input_hash   text NOT NULL CHECK (input_hash ~ '^[0-9a-f]{64}$'),
   rule_trace   text NOT NULL,
   rule_set_hash text NOT NULL CHECK (rule_set_hash ~ '^[0-9a-f]{64}$'), -- SHA-256 of the dated rules used, so the same rules can be proven later (X-10.4)
@@ -1303,6 +1306,8 @@ CREATE TABLE IF NOT EXISTS sample_list (
   case_type text NOT NULL CHECK (case_type IN ('Active','Negative')),
   review_no text NOT NULL,
   case_number text NOT NULL,
+  household_id text,   -- the State's household identifier, kept exactly as supplied (X-20.1)
+  client_id text,      -- the State's client identifier for the household head, kept exactly as supplied (X-20.1)
   loaded_by text NOT NULL,
   loaded_at timestamptz NOT NULL DEFAULT now(),
   case_id text REFERENCES cases(id),
@@ -1315,7 +1320,7 @@ CREATE INDEX IF NOT EXISTS sample_list_month_idx ON sample_list (tenant_id, samp
 CREATE OR REPLACE FUNCTION sample_list_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'the sample list cannot be deleted from'; END IF;
-  IF NEW.review_no IS DISTINCT FROM OLD.review_no OR NEW.case_number IS DISTINCT FROM OLD.case_number OR NEW.sample_month IS DISTINCT FROM OLD.sample_month OR NEW.case_type IS DISTINCT FROM OLD.case_type THEN
+  IF NEW.review_no IS DISTINCT FROM OLD.review_no OR NEW.case_number IS DISTINCT FROM OLD.case_number OR NEW.sample_month IS DISTINCT FROM OLD.sample_month OR NEW.case_type IS DISTINCT FROM OLD.case_type OR NEW.household_id IS DISTINCT FROM OLD.household_id OR NEW.client_id IS DISTINCT FROM OLD.client_id THEN
     RAISE EXCEPTION 'a sample list row cannot be edited';
   END IF;
   IF OLD.case_id IS NOT NULL AND NEW.case_id IS DISTINCT FROM OLD.case_id THEN RAISE EXCEPTION 'a sample list row is already linked to a case'; END IF;

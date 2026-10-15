@@ -52,7 +52,7 @@ export class SampleService {
   /** Loads the drawn records for a month. All or nothing; a record already loaded the same way is skipped, one that conflicts is refused. */
   async loadList(p: Principal, input: unknown) {
     await this.manage(p, 'sample.list.load');
-    const b = z.object({ sampleMonth: MONTH, caseType: TYPE, records: z.array(z.object({ reviewNo: z.string().regex(/^\d{6}$/), caseNumber: z.string().trim().min(1).max(40) }).strict()).min(1).max(20_000) }).strict().parse(input);
+    const b = z.object({ sampleMonth: MONTH, caseType: TYPE, records: z.array(z.object({ reviewNo: z.string().regex(/^\d{6}$/), caseNumber: z.string().trim().min(1).max(40), householdId: z.string().min(1).max(40).optional(), clientId: z.string().min(1).max(40).optional() }).strict()).min(1).max(20_000) }).strict().parse(input);
     const seen = new Set<string>();
     for (const r of b.records) { if (seen.has(r.reviewNo)) throw new DomainError('duplicate_in_file', `Review number ${r.reviewNo} appears twice in the file`, 422); seen.add(r.reviewNo); }
     const out = await this.db.transaction(async (tx) => {
@@ -63,7 +63,7 @@ export class SampleService {
           if (ex.sample_month === b.sampleMonth && ex.case_type === b.caseType && ex.case_number === r.caseNumber) { skipped++; continue; }
           throw new DomainError('conflict', `Review number ${r.reviewNo} is already on the list for another month, type or case number`, 409);
         }
-        await tx.query('INSERT INTO sample_list (tenant_id,sample_month,case_type,review_no,case_number,loaded_by) VALUES ($1,$2,$3,$4,$5,$6)', [this.t, b.sampleMonth, b.caseType, r.reviewNo, r.caseNumber, p.id]);
+        await tx.query('INSERT INTO sample_list (tenant_id,sample_month,case_type,review_no,case_number,household_id,client_id,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [this.t, b.sampleMonth, b.caseType, r.reviewNo, r.caseNumber, r.householdId ?? null, r.clientId ?? null, p.id]);
         added++;
       }
       return { added, skipped };

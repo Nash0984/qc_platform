@@ -184,9 +184,11 @@ export class CaseService {
     ];
     d.docs = [{ elem: 150, label: 'Household composition', st: 'Missing' }, ...(c.ew.earned > 0 ? [{ elem: 311, label: 'Wage verification', st: 'Missing' as const }] : []), ...(c.ew.rent + c.ew.util > 0 ? [{ elem: 363, label: 'Shelter verification', st: 'Missing' as const }] : [])];
     this.hist(d, p, received);
+    // X-20.1: the State's household and client identifiers come from the sample list row and are stored exactly as supplied.
+    const ids = kind === 'qc' ? await one<{ household_id: string | null; client_id: string | null }>(this.db, 'SELECT household_id, client_id FROM sample_list WHERE tenant_id=$1 AND review_no=$2 AND case_number=$3', [this.cfg.tenantId, c.reviewNo, c.caseNumber]) : null;
     try {
-      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data, ew_ref, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10,$11)',
-        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type, c.sampleMonth, c.office, due, JSON.stringify(d), c.ewRef ?? null, kind]);
+      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, household_id, client_id, case_type, sample_month, office, stage, due_date, data, ew_ref, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13)',
+        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, ids?.household_id ?? null, ids?.client_id ?? null, c.type, c.sampleMonth, c.office, due, JSON.stringify(d), c.ewRef ?? null, kind]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
     return id;
   }
@@ -493,8 +495,8 @@ export class CaseService {
     const last = await one<any>(this.db, 'SELECT round, frozen_at FROM case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1', [r.id]);
     const returned = last ? await one(this.db, `SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2`, [r.id, last.frozen_at]) : null;
     const round = last ? Number(last.round) + (returned ? 1 : 0) : 1;
-    await this.db.query('INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (case_id, round) DO NOTHING',
-      [r.id, round, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), inputHash, JSON.stringify(trace), ruleSetHash, p.id]);
+    await this.db.query('INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (case_id, round) DO NOTHING',
+      [r.id, round, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), V.item71, inputHash, JSON.stringify(trace), ruleSetHash, p.id]);
   }
   private async exportRows(rows: any[]): Promise<ExportCase[]> {
     const frozen = new Map<string, any>();
