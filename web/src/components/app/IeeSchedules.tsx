@@ -45,7 +45,7 @@ export function IeeSchedules({ states }: { states: string[] }) {
     {has("iee:configure") && (<div className="mt-4"><h3 className="font-semibold">Set up a schedule</h3>
       <Form check={chk} onSubmit={chk.submit(create)}>
         <PickField id={chk.id("state")} error={chk.err("state")} label="State" value={f.stateCode} onChange={(v) => setF({ ...f, stateCode: v })} options={states.map((s) => ({ value: s, label: s }))} className="max-w-xs" />
-        <TextField id={chk.id("label")} error={chk.err("label")} label="Name" hint="For example: Delaware nightly" className="max-w-md" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
+        <TextField id={chk.id("label")} error={chk.err("label")} label="Name" hint="For example: Nightly extract" className="max-w-md" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
         <PickField label="Where the files are" value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={KINDS} className="max-w-md" />
         <TextField id={chk.id("cases")} error={chk.err("cases")} label="Cases file" hint={f.kind === "path" ? "The file name, for example cases.txt" : "The full https address"} value={f.casesSource} onChange={(e) => setF({ ...f, casesSource: e.target.value })} />
         <TextField id={chk.id("members")} error={chk.err("members")} label="Members file" value={f.membersSource} onChange={(e) => setF({ ...f, membersSource: e.target.value })} />

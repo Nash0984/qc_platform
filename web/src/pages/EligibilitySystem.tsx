@@ -88,7 +88,7 @@ export default function EligibilitySystem() {
       {has("iee:configure") && (
         <Panel title="Propose a mapping" hint="Nothing changes until the State QC director approves." className="mb-4">
           <Form onSubmit={propose} check={pchk}>
-            <TextField id={pchk.id("state")} error={pchk.err("state")} label="State code" hint="Two letters, for example DE." className="max-w-xs" value={state} onChange={(e) => setState(e.target.value)} />
+            <TextField id={pchk.id("state")} error={pchk.err("state")} label="State code" hint="The two-letter code of the state this tenant serves." className="max-w-xs" value={state} onChange={(e) => setState(e.target.value)} />
             <FileField label="Mapping file" optional hint="Choose the mapping file, or paste it below." accept="application/json,.json" onFile={async (f) => { if (f) setLayout(await readText(f)); }} />
             <AreaField id={pchk.id("layout")} error={pchk.err("layout")} label="Mapping" hint="The layout of each file and how each column becomes a case fact." rows={6} value={layout} onChange={(e) => setLayout(e.target.value)} />
             <AreaField id={pchk.id("reason")} error={pchk.err("reason")} label="Why is this needed?" hint="At least 10 characters." rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -116,7 +116,7 @@ export default function EligibilitySystem() {
           {!states.length ? <Empty>Approve a mapping first. There is nothing to load an extract under.</Empty> : (
             <Form onSubmit={load} check={lchk}>
               <PickField id={lchk.id("ls")} error={lchk.err("ls")} label="State" value={ls} onChange={setLs} options={states.map((s) => ({ value: s, label: s }))} className="max-w-xs" />
-              <TextField id={lchk.id("label")} error={lchk.err("label")} label="Where is this extract from?" hint="For example: Delaware nightly, 13 Oct." className="max-w-md" value={label} onChange={(e) => setLabel(e.target.value)} />
+              <TextField id={lchk.id("label")} error={lchk.err("label")} label="Where is this extract from?" hint="For example: Nightly extract, 13 Oct." className="max-w-md" value={label} onChange={(e) => setLabel(e.target.value)} />
               <FileField id={lchk.id("cases")} error={lchk.err("cases")} label="Cases file" onFile={setCases} />
               <FileField id={lchk.id("members")} error={lchk.err("members")} label="Members file" onFile={setMembers} />
               <Actions><Button type="submit">Load extract</Button></Actions>
