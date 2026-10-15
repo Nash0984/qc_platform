@@ -513,8 +513,14 @@ export function Shell({
         <div className="flex items-center gap-2 border-b px-4 py-4">
           <span className="text-sm font-bold">{S.pub?.brand?.product}</span>
         </div>
-        <button type="button" onClick={() => setJump(true)} className="usa-button usa-button--outline margin-x-2 margin-y-1 text-left" aria-keyshortcuts="Control+K Meta+K">
-          Jump to page or case <kbd className="margin-left-1 text-xs">Ctrl K</kbd>
+        <button
+          type="button"
+          onClick={() => setJump(true)}
+          className="usa-button usa-button--outline margin-x-2 margin-y-1 flex w-auto items-center justify-between whitespace-nowrap"
+          aria-keyshortcuts="Control+K Meta+K"
+        >
+          <span>Search</span>
+          <kbd className="font-sans text-xs">Ctrl K</kbd>
         </button>
         {navBody}
         {navFoot}
@@ -598,14 +604,26 @@ export function Shell({
             {S.pub?.environment === "production" ? (
               <>
                 {S.pub?.brand?.legalFooter && <p>{S.pub.brand.legalFooter}</p>}
-                {S.pub?.brand?.webAddress && <p><a className="underline" href={S.pub.brand.webAddress}>{S.pub.brand.webAddress.replace(/^https:\/\//, "")}</a></p>}
+                {S.pub?.brand?.webAddress && (
+                  <p>
+                    <a className="underline" href={S.pub.brand.webAddress}>
+                      {S.pub.brand.webAddress.replace(/^https:\/\//, "")}
+                    </a>
+                  </p>
+                )}
               </>
             ) : (
               <p>
-                {S.pub?.brand?.product} · {S.pub?.environment === "training" ? "training" : "demonstration"} environment with synthetic cases
+                {S.pub?.brand?.product} ·{" "}
+                {S.pub?.environment === "training"
+                  ? "training"
+                  : "demonstration"}{" "}
+                environment with synthetic cases
               </p>
             )}
-            {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && <p>Provided by {S.pub.brand.vendorName}</p>}
+            {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && (
+              <p>Provided by {S.pub.brand.vendorName}</p>
+            )}
           </div>
         </footer>
       </div>
