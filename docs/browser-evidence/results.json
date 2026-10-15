@@ -1,0 +1,42 @@
+[
+ {
+  "step": "01-login",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "step": "02-enrol-second-step",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "step": "03-recovery-codes",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "step": "04-home",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "step": "05-chat-empty",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "step": "06-chat-answer",
+  "ok": true,
+  "note": "sources panel shown"
+ },
+ {
+  "step": "07-chat-no-answer",
+  "ok": true,
+  "note": "says why nothing was answered"
+ },
+ {
+  "step": "08-cases",
+  "ok": true,
+  "note": ""
+ }
+]
