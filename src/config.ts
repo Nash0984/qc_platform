@@ -60,6 +60,17 @@ export const TenantConfigSchema = z.object({
     /** Set true to run on Federal rules alone, on purpose. Without it, a production deployment must name its State. */ federalOnly:
       z.boolean().optional(),
     accent: z.string(),
+    /** Where the State's logo is served from: a path on this site that starts with one slash, because the page security policy blocks images from other hosts. Screens show the agency name as text when it is empty. */
+    logoUrl: z.string().trim().max(300).regex(/^\/[^\s/][^\s]*$/, "Use a path on this site that starts with /").optional(),
+    /** The State's public web address, shown in the footer. */
+    webAddress: z.string().trim().max(300).regex(/^https:\/\/[^\s@]+$/, "Use a plain https address").optional(),
+    /** The address system email comes from. */
+    emailSender: z.string().trim().max(200).email().optional(),
+    /** The State's own legal footer text, shown on every screen in production. */
+    legalFooter: z.string().trim().max(600).optional(),
+    /** The vendor appears on screens, letters and exports only when the State keeps it: set both. */
+    vendorName: z.string().trim().min(2).max(120).optional(),
+    showVendor: z.boolean().optional(),
   }),
   vocabulary: z.record(z.string(), z.string()),
   roles: z.record(z.string(), Role),
@@ -302,6 +313,8 @@ export function validateInvariants(c: TenantConfig): string[] {
   for (const [a, b] of c.roleExclusions)
     if (!c.roles[a] || !c.roles[b])
       errs.push(`roleExclusions references unknown role ${a}/${b}`);
+  if (c.brand.showVendor && !c.brand.vendorName)
+    errs.push("brand.showVendor is on but brand.vendorName is empty");
   if (c.brand.federalOnly && c.brand.stateCode)
     errs.push(
       "brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only",

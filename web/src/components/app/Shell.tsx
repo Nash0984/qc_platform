@@ -589,10 +589,17 @@ export function Shell({
         >
           <div className="mx-auto max-w-6xl">
             <p className="font-bold">{S.pub?.brand?.agency}</p>
-            <p>
-              {S.pub?.brand?.product} · demonstration environment with synthetic
-              cases
-            </p>
+            {S.pub?.environment === "production" ? (
+              <>
+                {S.pub?.brand?.legalFooter && <p>{S.pub.brand.legalFooter}</p>}
+                {S.pub?.brand?.webAddress && <p><a className="underline" href={S.pub.brand.webAddress}>{S.pub.brand.webAddress.replace(/^https:\/\//, "")}</a></p>}
+              </>
+            ) : (
+              <p>
+                {S.pub?.brand?.product} · {S.pub?.environment === "training" ? "training" : "demonstration"} environment with synthetic cases
+              </p>
+            )}
+            {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && <p>Provided by {S.pub.brand.vendorName}</p>}
           </div>
         </footer>
       </div>

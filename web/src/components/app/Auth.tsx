@@ -50,6 +50,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
 
   if (stage === "signin") return (
     <Frame>
+      {S.pub?.brand?.logoUrl && <img src={S.pub.brand.logoUrl} alt={`${S.pub.brand.agency} logo`} className="mb-4 max-h-16 max-w-full" />}
       <h1 className="text-3xl font-semibold">{S.pub?.brand?.product || "QC Platform"}</h1>
       <p className="mt-1 mb-6 text-muted-foreground">Sign in to continue.</p>
       <Form check={chkIn} onSubmit={chkIn.submit(() => wrap(async () => { const r = await api("POST", "/api/auth/login", { email: em.trim(), password: pw }); S.csrf = r.csrf; go(r.stage); }))}>
