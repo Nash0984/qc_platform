@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the training library: modules and lessons, taking a module, assignments, error-trend link and badges.
+ * @file HTTP routes for the training library: modules and lessons, taking a module, assignments, error-trend link, badges, and certificates with their refresher reminder.
+ * @see X-17.5
  * @module routes/training
  * @remarks
  * Data handled: Staff training progress and attempt answers; no client data. Protection: none.
@@ -33,6 +34,8 @@ export function registerTrainingRoutes(app: FastifyInstance, d: { svc: TrainingS
   app.get('/api/training/mine', async (req) => d.svc.mine(await P(req)));
   app.get('/api/training/progress', async (req) => d.svc.progress(await P(req)));
   app.get('/api/training/error-trends', async (req) => { const b = z.object({ endMonth: z.string(), months: z.coerce.number() }).parse(req.query); return d.svc.errorTrends(await P(req), b.endMonth, b.months); });
+  app.get('/api/training/certificates/mine', async (req) => d.svc.myCertificates(await P(req)));
+  app.post('/api/training/certificates/refresher-sweep', async (req) => d.svc.runRefresherSweep(await P(req)));
   app.post('/api/training/badges', async (req) => d.svc.createBadge(await P(req), req.body));
   app.get('/api/training/badges/mine', async (req) => d.svc.myBadges(await P(req)));
 }

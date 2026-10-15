@@ -100,7 +100,7 @@ export function How() {
     <>
       <PageHead title="How it works" sub="Roles, duties and rules here are settings, not code. Your State can rename roles, change duties, add decision points, or change who decides what, without a software update. Each duty shows the public source it comes from. USDA's Food and Nutrition Administration (FNA, formerly FNS) is the federal agency." />
       <Panel title="Decisions a person must make" className="mb-4 overflow-x-auto">
-        <Table><TableHeader><TableRow><TableHead>Decision point</TableHead><TableHead>Decision</TableHead><TableHead>Who</TableHead><TableHead>Extra check</TableHead></TableRow></TableHeader>
+        <Table aria-label="Decisions a person must make"><TableHeader><TableRow><TableHead>Decision point</TableHead><TableHead>Decision</TableHead><TableHead>Who</TableHead><TableHead>Extra check</TableHead></TableRow></TableHeader>
           <TableBody>{h.gates.map((g: any) => <TableRow key={g.id}><TableCell>{g.name}</TableCell><TableCell>{g.decides}</TableCell><TableCell>{h.roles[g.requiredRole]?.label ?? g.requiredRole}</TableCell><TableCell>{g.stepUp && <Chip tone="info">Needs a recent multi-factor sign-in</Chip>}</TableCell></TableRow>)}</TableBody></Table>
       </Panel>
       <Panel title="Jobs one person cannot combine" className="mb-4"><ul className="space-y-1 text-sm">{h.sod.map((s: any) => <li key={s.id}>{s.text}</li>)}{h.exclusions.map((e: string[]) => <li key={e.join()} className="text-xs text-muted-foreground">One person cannot hold both {e[0]} and {e[1]}</li>)}</ul></Panel>

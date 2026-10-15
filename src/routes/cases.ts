@@ -78,7 +78,8 @@ export function registerCaseRoutes(h: Hub): void {
     await svc.clearance(await principalOf(req), (req.params as any).id, b); return { ok: true };
   });
 
-  app.post('/api/cases/:id/contacts', async (req) => { const b = z.object({ kind: z.string(), outcome: z.string() }).parse(req.body); return { id: await svc.addContact(await principalOf(req), (req.params as any).id, b.kind, b.outcome) }; });
+  app.post('/api/cases/:id/contacts', async (req) => { const b = z.object({ kind: z.string(), outcome: z.string(), source: z.string().max(200).optional(), infoDate: z.string().max(10).optional() }).parse(req.body); return { id: await svc.addContact(await principalOf(req), (req.params as any).id, b.kind, b.outcome, { source: b.source, infoDate: b.infoDate }) }; });
+  app.get('/api/cases/:id/proof', async (req) => svc.proof(await principalOf(req), (req.params as any).id, (req.query as any).side === 'state' ? 'state' : 'reviewer'));
   app.get('/api/cases/:id/record', async (req) => svc.recordPreview(await principalOf(req), (req.params as any).id));
   app.get('/api/cases/:id/letters/:task', async (req) => svc.draftLetter(await principalOf(req), (req.params as any).id, (req.params as any).task));
 

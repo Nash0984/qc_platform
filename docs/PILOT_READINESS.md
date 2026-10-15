@@ -1,4 +1,4 @@
-# Pilot readiness: Second-look list
+# Pilot readiness: Extra check list
 
 Plain language, per `docs/COPY_STANDARD.md`. This file is a working draft for a State QC unit pilot. It does not replace the State's own approvals.
 
@@ -9,7 +9,7 @@ Test with the people who will use the list. Five to eight people give most of wh
 | Role | Task to try | What to watch for |
 | --- | --- | --- |
 | QC reviewer | Open the work list. Pick a case. Record "Reviewed, no issue", "Reviewed and corrected", or "Not reviewed" with a reason. | Do they understand the list is a starting point? Do they look for why a case is listed? (They should not see it.) |
-| QC supervisor | Assign a case to one of your reviewers. Open a case page and read the Second-look list panel. | Can they find the panel? Do they confuse "listed" with "error"? |
+| QC supervisor | Assign a case to one of your reviewers. Open a case page and read the Extra check list panel. | Can they find the panel? Do they confuse "listed" with "error"? |
 | QC director | Read the evidence. Propose settings. Approve as the second person. Switch the list off in an emergency. | Do they know who must approve? Does the reason box get a real reason? |
 | Administrator | Check that the administrator cannot see cases. | The list and case pages must refuse. |
 
@@ -22,7 +22,7 @@ Record for every task: finished or not, time taken, wrong turns, and the exact w
 - [ ] A QC director and a second approver exist. Proposer and approver are different people.
 - [ ] The evidence is less than 180 days old and passed every check.
 - [ ] The list is switched off until settings are approved.
-- [ ] Reviewers cannot open the Second-look list panel on a case page.
+- [ ] Reviewers cannot open the Extra check list panel on a case page.
 - [ ] The State has read and agreed the wording "This list is a starting point, not a finding."
 - [ ] The M-25-21 determination note is signed by the decision maker and dated.
 - [ ] Axe scan: no violations on the pages in section 4.
@@ -40,12 +40,12 @@ Use when the list may be causing harm or a fault, and you cannot wait for the no
 
 Before you start: you are signed in as a QC director and you signed in with a second step in the last few minutes.
 
-1. Open **Second-look list**, then **Settings and evidence**.
+1. Open **Extra check list**, then **Settings and evidence**.
 2. Choose **Switch the list off now**.
 3. Write why. Use at least 10 characters. The reason goes in the audit trail.
 4. Confirm.
 
-Expected: the banner reads "The second-look list is off". Runs stop. The case panel shows no new results.
+Expected: the banner reads "The extra check list is off". Runs stop. The case panel shows no new results.
 If it fails: if you are asked to sign in again, sign in and repeat. If you are not a QC director, ask one. If the page does not load, ask your administrator to check System health.
 
 To turn the list back on you need the full path: new evidence that passes every check, a proposal, and a second person to approve. The emergency step cannot turn it on.

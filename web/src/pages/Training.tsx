@@ -3,9 +3,10 @@
 
 /**
  * @file Error-pattern view: error elements ranked by dollars with the corrective actions that cover each, flagging gaps.
+ * @see X-17.5
  * @module pages/Training
  * @remarks
- * Data handled: Aggregate error figures and corrective-action titles; no personal data.
+ * Data handled: Aggregate error figures and corrective-action titles; the signed-in person's own training certificates (module, score, dates).
  * Access: Any signed-in user can open it as a tab of Training; error figures need analytics:read:state, :office or :unit.
  */
 import { S, hasAny, money } from "@/lib/api";
@@ -18,6 +19,7 @@ import { Table, TableCaption, TableBody, TableCell, TableHead, TableHeader, Tabl
 export default function Training({ go }: { go: (t: string) => void }) {
   const an = useApi<any>(hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit") ? "/api/analytics" : null);
   const ca = useApi<any[]>("/api/corrective-actions");
+  const certs = useApi<any[]>("/api/training/certificates/mine");
   if (an.loading || ca.loading) return <Loading />; if (ca.error) return <ErrorBox e={ca.error} />;
   const elems = an.data ? Object.entries<any>(an.data.byElem).sort((x, y) => y[1].dollars - x[1].dollars) : [];
   const total = elems.reduce((s, [, v]) => s + v.dollars, 0) || 1; const actions = ca.data ?? [];
@@ -34,6 +36,11 @@ export default function Training({ go }: { go: (t: string) => void }) {
       </Panel>
       <Panel title="Corrective actions and training" actions={<Button variant="outline" size="sm" onClick={() => go("/corrective-actions")}>Manage</Button>}>
         {actions.length === 0 ? <Empty>No corrective actions or training are planned yet. Select Manage to add one.</Empty> : <ul className="divide-y">{actions.map((a) => <li key={a.id} className="flex justify-between gap-3 py-2 text-sm"><span>{a.title}{a.element && <span className="text-muted-foreground"> · element {a.element}</span>}</span><Chip>{a.status}</Chip></li>)}</ul>}
+      </Panel>
+      <Panel title="My training certificates" hint="A pass with a time limit gives a certificate. You get a reminder before it runs out." className="mt-4 overflow-x-auto">
+        {certs.loading ? <Loading /> : certs.error ? <ErrorBox e={certs.error} /> : !certs.data?.length ? <Empty>You have no training certificates yet.</Empty> : (
+          <Table aria-label="My training certificates"><TableHeader><TableRow><TableHead>Module</TableHead><TableHead>Certificate number</TableHead><TableHead>Issued</TableHead><TableHead>Runs out</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+            <TableBody>{certs.data.map((c) => <TableRow key={c.serial}><TableHead scope="row">{c.moduleCode} {c.moduleTitle}</TableHead><TableCell>{c.serial}</TableCell><TableCell>{c.issuedOn}</TableCell><TableCell>{c.expiresOn}</TableCell><TableCell>{c.status === "superseded" ? <Chip tone="neutral">Replaced by a newer one</Chip> : c.expired ? <Chip tone="bad">Ran out. Take the module again.</Chip> : <Chip tone="ok">Good</Chip>}</TableCell></TableRow>)}</TableBody></Table>)}
       </Panel>
     </>
   );

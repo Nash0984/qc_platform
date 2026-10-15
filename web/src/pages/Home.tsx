@@ -10,7 +10,7 @@
  */
 import { S, has, fmtD, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty } from "@/components/app/bits";
+import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty, CaseRow } from "@/components/app/bits";
 import { canCases } from "@/components/app/Shell";
 
 export default function Home({ go }: { go: (t: string) => void }) {
@@ -39,10 +39,10 @@ export default function Home({ go }: { go: (t: string) => void }) {
             {next.length === 0 ? <Empty>No open cases right now. Cases appear here when they are open and due.</Empty> : (
               <ul className="divide-y">
                 {next.map((c) => (
-                  <li key={c.id}><button onClick={() => go(`/case/${c.id}`)} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-accent/50">
+                  <li key={c.id}><CaseRow onOpen={() => go(`/case/${c.id}`)}>
                     <div className="min-w-0 flex-1"><div className="truncate font-medium">{c.head}</div><div className="mono text-xs text-muted-foreground">{c.reviewNo} · {c.office} · {c.stageName} · due {fmtD(c.due)}</div></div>
                     <DueChip due={c.due} stage={c.stage} />
-                  </button></li>
+                  </CaseRow></li>
                 ))}
               </ul>
             )}

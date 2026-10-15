@@ -13,10 +13,11 @@
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
  * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before clearance; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
  */
+import CaseChatFacts from "@/components/app/CaseChatFacts";
 import { TextField, AreaField, Form, useCheck } from "@/components/app/form";
 import { useEffect, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { S, api, has, money, fmtD, fmtM, marks } from "@/lib/api";
+import { S, api, has, money, fmtD, fmtM, marks, saveFile } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Banner, Chip, DueChip, ErrorBox, Loading, Panel, PageHead } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { CaseHistory, RegionalPanel } from "@/pages/CaseExtras";
 import { PeoplePanel } from "@/pages/People";
 import { SecondLookCasePanel } from "@/pages/SecondLookCasePanel";
+import { CaseDocuments } from "@/components/app/CaseDocuments";
 import { toast } from "sonner";
 
 const UF: [string, string, string][] = [
@@ -104,7 +106,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
   const [tab, setTab] = useState(() => { try { return sessionStorage.getItem("tab:" + id) || "overview"; } catch { return "overview"; } });
   const [addF, setAddF] = useState(false); const [comment, setComment] = useState(""); const [am, setAm] = useState({ field: "", text: "", reason: "" });
   const [letter, setLetter] = useState<string | null>(null);
-  const [ct, setCt] = useState({ kind: "Phone call", outcome: "" });
+  const [ct, setCt] = useState({ kind: "Phone call", outcome: "", source: "", infoDate: "" });
   const ctChk = useCheck([["outcome", ct.outcome.trim().length >= 3, "Write who was contacted and what came of it"]]);
   const amChk = useCheck([["text", !am.field || am.text.trim().length >= 5, "Write the new text"], ["reason", !am.field || am.reason.trim().length >= 5, "Write the reason for the change"]]);
   if (loading && !C) return <Loading />; if (error && !C) return <ErrorBox e={error} />; if (!C) return <Loading />;
@@ -127,7 +129,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       <PageHead
         title={s.head}
         sub={<><span className="mono">Review {s.reviewNo}</span> · case <span className="mono">{s.caseNumber}</span> · {s.office} · sample month {fmtM(s.sampleMonth)}</>}
-        actions={<><DueChip due={s.due} stage={s.stage} /><Chip tone="info">Due {fmtD(s.due)} ({S.ref.dispositionDays}-day limit)</Chip></>}
+        actions={<><Button size="sm" variant="outline" onClick={() => saveFile(`/api/cases/${id}/file.pdf`, "case-file.pdf").catch((e) => toast.error(e.message))}>Print case file (PDF)</Button><DueChip due={s.due} stage={s.stage} /><Chip tone="info">Due {fmtD(s.due)} ({S.ref.dispositionDays}-day limit)</Chip></>}
       />
       <p className="mb-1 text-sm md:hidden">Step {s.stage + 1} of {stages.length}: <b>{stages[s.stage]}</b></p>
       <ol className="mb-4 flex flex-wrap rounded-md border text-xs" aria-label="Review stages">
@@ -158,7 +160,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
       )}
 
       <Tabs value={tab} onValueChange={(v) => { setTab(v); try { sessionStorage.setItem("tab:" + id, v); } catch { /* ignore */ } }}>
-        <TabsList className="mb-3 flex h-auto flex-wrap justify-start">{[["overview", "Overview"], ["field", "Field work"], ["comp", "Computation"], ["findings", "Findings"], ["narr", "Narrative"], ["record", "Case record"]].map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
+        <TabsList className="mb-3 flex h-auto flex-wrap justify-start">{[["overview", "Overview"], ["field", "Field work"], ["comp", "Computation"], ["findings", "Findings"], ["narr", "Narrative"], ["docs", "Documents and income"], ["record", "Case record"]].map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
 
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -173,18 +175,20 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         </TabsContent>
 
         <TabsContent value="field" className="space-y-4">
-          <Panel title="Review tasks" hint="Handbook steps 211-214" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Task</TableHead><TableHead>Status</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader><TableBody>
+          <Panel title="Review tasks" hint={<>Handbook steps 211-214 · <a className="underline" href={`#/manual/${id}`}>Open the policy manual for this case</a></>} className="overflow-x-auto"><Table aria-label="Review tasks on this case"><TableHeader><TableRow><TableHead>Task</TableHead><TableHead>Status</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader><TableBody>
             {C.data.tasks.map((t: any, i: number) => <TableRow key={i}><TableCell>{t.label}{!t.req && <span className="text-xs text-muted-foreground"> (optional)</span>}</TableCell><TableCell>{!editable ? t.st :
               <Select value={t.st} onValueChange={(v) => patch({ tasks: C.data.tasks.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={t.label}><SelectValue /></SelectTrigger><SelectContent>{["Open", "Scheduled", "Done", "N/A"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell><TableCell>{editable && /interview|contact|rent|utilit|verify/i.test(t.label) && <Button size="sm" variant="outline" onClick={async () => { try { const r: any = await api("GET", `/api/cases/${id}/letters/${t.k}`); setLetter(r.body); } catch (e: any) { toast.error(e.message); } }}>Draft letter</Button>}</TableCell></TableRow>)}</TableBody></Table></Panel>
           <Panel title="Contact log" hint="Calls, letters, interviews, collateral contacts, data matches">
-            {editable && <Form className="mb-3" check={ctChk} onSubmit={ctChk.submit(async () => { try { await api("POST", `/api/cases/${id}/contacts`, ct); setCt({ ...ct, outcome: "" }); await reload(); } catch (e: any) { toast.error(e.message); } })}><div className="flex flex-wrap items-end gap-2"><div className="space-y-1.5"><Label htmlFor="ct-kind">Type</Label><Select value={ct.kind} onValueChange={(v) => setCt({ ...ct, kind: v })}><SelectTrigger id="ct-kind" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["Phone call", "Letter drafted", "Email", "Interview", "Collateral contact", "Data match"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></div>
+            {editable && <Form className="mb-3" check={ctChk} onSubmit={ctChk.submit(async () => { try { await api("POST", `/api/cases/${id}/contacts`, ct); setCt({ ...ct, outcome: "", source: "", infoDate: "" }); await reload(); } catch (e: any) { toast.error(e.message); } })}><div className="flex flex-wrap items-end gap-2"><div className="space-y-1.5"><Label htmlFor="ct-kind">Type</Label><Select value={ct.kind} onValueChange={(v) => setCt({ ...ct, kind: v })}><SelectTrigger id="ct-kind" className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["Phone call", "Letter drafted", "Email", "Interview", "Collateral contact", "Data match", "Household document", "State system record"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></div>
               <TextField id={ctChk.id("outcome")} className="min-w-60 flex-1" label="Who was contacted and what came of it" hint="For example: Employer payroll confirmed 38 hours a week" error={ctChk.err("outcome")} value={ct.outcome} onChange={(e) => setCt({ ...ct, outcome: e.target.value })} />
+              <TextField className="min-w-48" label="Source" hint="For example: State eligibility system, pay stub, the client" optional value={ct.source} onChange={(e) => setCt({ ...ct, source: e.target.value })} /><TextField className="max-w-[12rem]" label="Information is from" type="date" optional value={ct.infoDate} onChange={(e) => setCt({ ...ct, infoDate: e.target.value })} />
               <Button type="submit">Record contact</Button></div></Form>}
-            {C.contacts?.length ? <Table><TableHeader><TableRow><TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>By</TableHead><TableHead>Outcome</TableHead></TableRow></TableHeader><TableBody>{C.contacts.map((c: any) => <TableRow key={c.id}><TableCell className="mono text-xs">{String(c.at).slice(0, 16).replace("T", " ")}</TableCell><TableCell>{c.kind}</TableCell><TableCell>{c.by}</TableCell><TableCell>{c.outcome}</TableCell></TableRow>)}</TableBody></Table> : <p className="text-sm text-muted-foreground">No contacts logged yet.</p>}
+            {C.contacts?.length ? <Table aria-label="Contacts recorded on this case"><TableHeader><TableRow><TableHead>When</TableHead><TableHead>Type</TableHead><TableHead>By</TableHead><TableHead>Outcome</TableHead><TableHead>Source</TableHead><TableHead>Information from</TableHead></TableRow></TableHeader><TableBody>{C.contacts.map((c: any) => <TableRow key={c.id}><TableCell className="mono text-xs">{String(c.at).slice(0, 16).replace("T", " ")}</TableCell><TableCell>{c.kind}</TableCell><TableCell>{c.by}</TableCell><TableCell>{c.outcome}</TableCell><TableCell>{c.source ?? ""}</TableCell><TableCell>{c.infoDate ? String(c.infoDate).slice(0, 10) : ""}</TableCell></TableRow>)}</TableBody></Table> : <p className="text-sm text-muted-foreground">No contacts logged yet.</p>}
             <p className="mt-2 text-xs text-muted-foreground">Letters are drafted here but not sent. No mail, email or text delivery exists.</p>
           </Panel>
+          <CaseChatFacts caseId={id} canWork={editable} members={(C.data.sq.elig?.members ?? []).map((m: any) => m.id)} onApplied={reload} />
           <Dialog open={letter !== null} onOpenChange={(o) => !o && setLetter(null)}><DialogContent><DialogHeader><DialogTitle>Draft letter</DialogTitle><DialogDescription>This is sample wording. Notice language, response deadlines and rights text must come from your State's approved QC letters. Nothing has been sent.</DialogDescription></DialogHeader><pre tabIndex={0} aria-label="Scrollable text" className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs">{letter}</pre><Button onClick={async () => { try { await api("POST", `/api/cases/${id}/contacts`, { kind: "Letter drafted", outcome: "Draft letter prepared; not sent" }); setLetter(null); await reload(); } catch (e: any) { toast.error(e.message); } }}>Record in contact log</Button></DialogContent></Dialog>
-          <Panel title="Verification documents by element number" hint="QC PM 09-02 file order" className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead>Document</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
+          <Panel title="Verification documents by element number" hint="QC PM 09-02 file order" className="overflow-x-auto"><Table aria-label="Verification documents by element number"><TableHeader><TableRow><TableHead>Element</TableHead><TableHead>Document</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
             {C.data.docs.map((d: any, i: number) => <TableRow key={i}><TableCell className="mono">{d.elem}</TableCell><TableCell>{d.label}</TableCell><TableCell>{!editable ? d.st :
               <Select value={d.st} onValueChange={(v) => patch({ docs: C.data.docs.map((x: any, j: number) => (j === i ? { ...x, st: v } : x)) })}><SelectTrigger className="w-36" aria-label={d.label}><SelectValue /></SelectTrigger><SelectContent>{["Filed", "Requested", "Missing"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select>}</TableCell></TableRow>)}</TableBody></Table></Panel>
         </TabsContent>
@@ -192,7 +196,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
         <TabsContent value="comp" className="space-y-4">
           {!V ? <Panel>This page cannot yet show negative-case determinations (FNS-245).</Panel> : <>
             <Panel title="QC findings for the sample month" className="overflow-x-auto">
-              <Table><TableHeader><TableRow><TableHead>Item</TableHead><TableHead className="text-right">Certified (EW)</TableHead><TableHead className="text-right">QC finding</TableHead></TableRow></TableHeader><TableBody>
+              <Table aria-label="QC findings for the sample month"><TableHeader><TableRow><TableHead>Item</TableHead><TableHead className="text-right">Certified (EW)</TableHead><TableHead className="text-right">QC finding</TableHead></TableRow></TableHeader><TableBody>
                 {INPUTS.map(([k, l, t]) => { const ev = C.data.ew[k], sv = C.data.sq[k]; return (
                   <TableRow key={k} className={ev !== sv ? "bg-warn-soft" : ""}><TableCell>{l}</TableCell>
                     <TableCell className="mono text-right">{t === "n" ? (k === "hh" ? ev : money(ev)) : ev ? "Yes" : "No"}</TableCell>
@@ -208,7 +212,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
               {!V.b.elig && <p className="text-sm text-bad">QC finds the household ineligible: {V.b.reason}.</p>}
               {V.over && V.code !== 4 && <p className="mt-2 text-xs text-muted-foreground"><b>Comparison II</b> is required when the difference exceeds the threshold. Not built yet.</p>}
             </Panel>
-            <details className="rounded-md border bg-card"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Computation sheet lines 1-34</summary><div className="overflow-x-auto px-4 pb-4"><Table><TableHeader><TableRow><TableHead>Line</TableHead><TableHead>Description</TableHead><TableHead className="text-right">EW</TableHead><TableHead className="text-right">QC</TableHead><TableHead className="text-right">Difference</TableHead></TableRow></TableHeader><TableBody>
+            <details className="rounded-md border bg-card"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Computation sheet lines 1-34</summary><div className="overflow-x-auto px-4 pb-4"><Table aria-label="Computation sheet lines 1 to 34"><TableHeader><TableRow><TableHead>Line</TableHead><TableHead>Description</TableHead><TableHead className="text-right">EW</TableHead><TableHead className="text-right">QC</TableHead><TableHead className="text-right">Difference</TableHead></TableRow></TableHeader><TableBody>
               {C.lines.map(([n, l]: [number, string]) => { const x = V.a.L[n], y = V.b.L[n], d = y - x; return <TableRow key={n}><TableCell className="mono">{n}</TableCell><TableCell>{l}</TableCell><TableCell className="mono text-right">{money(x)}</TableCell><TableCell className="mono text-right">{money(y)}</TableCell><TableCell className="mono text-right text-xs">{d ? (d > 0 ? "+" : "") + money(d) : ""}</TableCell></TableRow>; })}</TableBody></Table></div></details>
           </>}
         </TabsContent>
@@ -223,6 +227,7 @@ export default function CasePage({ id, go }: { id: string; go: (t: string) => vo
           {addF && <FindingDialog C={C} onClose={() => setAddF(false)} onSave={(f) => { setAddF(false); patch({ findings: [...C.data.findings, f] }); }} />}
         </TabsContent>
 
+        <TabsContent value="docs" className="space-y-4">{tab === "docs" && <CaseDocuments id={id} />}</TabsContent>
         <TabsContent value="record" className="space-y-4">{tab === "record" && <RecordPreview id={id} />}</TabsContent>
 
         <TabsContent value="narr" className="space-y-4">

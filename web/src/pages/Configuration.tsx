@@ -42,7 +42,7 @@ export default function Configuration() {
       <Panel title="Case stages" className="mb-4"><ol className="flex flex-wrap gap-2">{d.stages.map((s, i) => <li key={s}><Chip tone="info">{i + 1}. {s}</Chip></li>)}</ol></Panel>
       <Panel title="State rules beside Federal rules" hint={code ? `${code} rules in force on ${cmp.data?.asOf ?? "today"}, each next to the Federal rule it stands in for.` : "This deployment has no State code, so no State rules apply."} className="overflow-x-auto p-0">
         {cmp.loading ? <Loading /> : cmp.error ? <ErrorBox e={cmp.error} /> : !cmp.data?.rules.length ? <Empty>No State rule is paired with a Federal rule yet.</Empty> : (
-          <Table><TableHeader><TableRow><TableHead>Rule</TableHead><TableHead className="text-right">{code} value</TableHead><TableHead className="text-right">Federal value</TableHead><TableHead>Compared</TableHead><TableHead>Where it comes from</TableHead></TableRow></TableHeader>
+          <Table aria-label="State rules beside Federal rules"><TableHeader><TableRow><TableHead>Rule</TableHead><TableHead className="text-right">{code} value</TableHead><TableHead className="text-right">Federal value</TableHead><TableHead>Compared</TableHead><TableHead>Where it comes from</TableHead></TableRow></TableHeader>
             <TableBody>{cmp.data.rules.map((r) => (
               <TableRow key={r.id}><TableCell><div className="font-medium">{r.title}</div><div className="mono text-xs text-muted-foreground">{r.id} against {r.federalId}</div></TableCell>
                 <TableCell className="text-right font-bold">{show(r.stateValue, r.unit)}</TableCell><TableCell className="text-right">{show(r.federalValue, r.unit)}</TableCell>

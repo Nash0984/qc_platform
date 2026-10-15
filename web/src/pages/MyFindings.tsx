@@ -27,7 +27,7 @@ export default function MyFindings() {
       <Banner>You see a case here only after it has been sent to FNA. This page shows cases and findings. It does not rate or rank people.</Banner>
       <Panel title={`${cases.length} ${cases.length === 1 ? "case" : "cases"}, ${data?.withFindings ?? 0} with findings`}>
         {!cases.length ? <Empty>No cases have been sent to FNA for you yet.</Empty> : (
-          <Table>
+          <Table aria-label="Cases sent to FNA and their findings">
             <TableCaption className="sr-only">Cases and their findings</TableCaption>
             <TableHeader><TableRow><TableHead>Case</TableHead><TableHead>Sample month</TableHead><TableHead>Office</TableHead>{team && <TableHead>Worker</TableHead>}<TableHead>Findings</TableHead></TableRow></TableHeader>
             <TableBody>{cases.map((c) => (

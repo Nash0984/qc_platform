@@ -143,7 +143,7 @@ function Team() {
         </Form>
       </Panel>
       <Panel title="Progress">
-        <Table>
+        <Table aria-label="Training progress by person">
           <TableCaption className="sr-only">Training progress for your team</TableCaption>
           <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Passed</TableHead><TableHead>Still to do</TableHead></TableRow></TableHeader>
           <TableBody>{(prog.data ?? []).map((p) => <TableRow key={p.userId}><TableCell className="font-medium">{p.name}</TableCell><TableCell>{p.passed}</TableCell><TableCell>{p.outstanding ? <Chip tone="warn">{p.outstanding}</Chip> : "0"}</TableCell></TableRow>)}</TableBody>
@@ -164,7 +164,7 @@ function Trends() {
       </div>
       {loading ? <Loading /> : error ? <ErrorBox e={error} /> : !data.elements.length ? <Empty>No errors in this period.</Empty> : (<>
         {data.uncovered.length > 0 && <Banner tone="warn">No training covers element{data.uncovered.length > 1 ? "s" : ""} {data.uncovered.join(", ")}, and errors were found there.</Banner>}
-        <Table>
+        <Table aria-label="Errors by element, now and before">
           <TableCaption className="sr-only">Errors by element with matching training</TableCaption>
           <TableHeader><TableRow><TableHead>Element</TableHead><TableHead>Now</TableHead><TableHead>Before</TableHead><TableHead>Direction</TableHead><TableHead>Training</TableHead></TableRow></TableHeader>
           <TableBody>{data.elements.map((e: any) => <TableRow key={e.element}><TableCell className="font-medium">{e.element}</TableCell><TableCell>{e.current}</TableCell><TableCell>{e.previous}</TableCell><TableCell>{e.trend === "up" ? <Chip tone="bad">Going up</Chip> : e.trend === "down" ? <Chip tone="ok">Going down</Chip> : <Chip>Steady</Chip>}</TableCell><TableCell>{e.modules.length ? e.modules.map((m: any) => m.title).join(", ") : <Chip tone="warn">None</Chip>}</TableCell></TableRow>)}</TableBody>

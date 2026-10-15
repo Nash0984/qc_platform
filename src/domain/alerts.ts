@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and digest. All actions are logged.
+ * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate and fair-hearing deadline rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and digest. All actions are logged.
  * @module domain/alerts
- * @see DE-3; DE-3.2; DE-3.3; DE-3.4; X-18.2; X-18.3
+ * @see DE-3; DE-3.2; DE-3.3; DE-3.4; X-18.2; X-18.3; X-19.2
  * @remarks
  * Data handled: alert text carries the case reference and reason only (no client name, number or benefit amount); staff email addresses are used to send; preferences and actions are stored and audited.
- * Access: `alert:admin` to define rules; `alert:own` to view and act on one's own alerts; `alert:manager` marks escalation recipients; `ca:write` marks the people an office's error-rate alert goes to; evaluate/raise/sendDigests are called by the system.
+ * Access: `sample:manage` marks the QA leads who get the daily flagged-list alert; `alert:admin` to define rules; `alert:own` to view and act on one's own alerts; `alert:manager` marks escalation recipients; `ca:write` marks the people an office's error-rate alert goes to; the role the HG-7 gate requires (director) receives policy manual alerts; evaluate/raise/raiseManual/sendDigests are called by the system.
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -20,13 +20,13 @@ import { DomainError } from './errors.js';
 import { diffDays, toYmd } from './deadlines.js';
 import { resolveProvider } from './notify/providers.js';
 
-const Trigger = z.enum(['days_to_deadline', 'days_in_stage', 'item_missing', 'federal_return', 'returned_mail', 'plan_due_soon', 'plan_overdue', 'office_case_error_rate', 'office_dollar_error_rate']);
-/** Who an alert goes to. For a corrective action plan, `owner` is the plan's owner and `supervisor` is the owner's supervisor; for an office, `supervisor` means the office's plan writers. */
-const Recipient = z.enum(['reviewer', 'owner', 'supervisor', 'manager']);
+const Trigger = z.enum(['days_to_deadline', 'days_in_stage', 'item_missing', 'federal_return', 'returned_mail', 'plan_due_soon', 'plan_overdue', 'office_case_error_rate', 'office_dollar_error_rate', 'manual_changed', 'hearing_decision_due', 'hearing_compliance_due', 'qa_correction_due', 'qa_flag_list', 'training_refresher', 'model_accuracy']);
+/** Who an alert goes to. `decider` is anyone who can decide a rule change (the directors); it is used for policy manual changes. For a corrective action plan, `owner` is the plan's owner and `supervisor` is the owner's supervisor; for an office, `supervisor` means the office's plan writers. */
+const Recipient = z.enum(['reviewer', 'owner', 'supervisor', 'manager', 'decider', 'qa_lead']);
 /** Triggers that need a number from the State: days for a deadline or a due date, tenths of a percent for an error rate (60 means 6.0%). */
-const NEEDS_THRESHOLD: readonly string[] = ['days_to_deadline', 'days_in_stage', 'plan_due_soon', 'office_case_error_rate', 'office_dollar_error_rate'];
+const NEEDS_THRESHOLD: readonly string[] = ['days_to_deadline', 'days_in_stage', 'plan_due_soon', 'office_case_error_rate', 'office_dollar_error_rate', 'hearing_decision_due', 'hearing_compliance_due', 'qa_correction_due'];
 const isOfficeTrigger = (t: string) => t === 'office_case_error_rate' || t === 'office_dollar_error_rate';
-type Subject = { id: string; ref: string; kind: 'case' | 'plan' | 'office' };
+type Subject = { id: string; ref: string; kind: 'case' | 'plan' | 'office' | 'manual' | 'hearing' | 'qa_error' | 'qa_list' | 'training' | 'model' };
 /** The office rates the system reads for the rate alerts. */
 export type OfficeRate = { office: string; cases: number; errors: number; caseRate: number | null; dollarRate: number | null };
 const Channel = z.enum(['in_app', 'email']);
@@ -43,11 +43,21 @@ const DEFAULTS = [
   { name: 'Disposition deadline imminent (manager)', trigger: 'days_to_deadline', recipients: ['manager'] },
   { name: 'Corrective action plan due soon (owner and supervisor)', trigger: 'plan_due_soon', recipients: ['owner', 'supervisor'] },
   { name: 'Corrective action plan overdue (supervisor and manager)', trigger: 'plan_overdue', recipients: ['supervisor', 'manager'] },
+  { name: 'Hearing decision due soon or late (reviewer and supervisor)', trigger: 'hearing_decision_due', recipients: ['reviewer', 'supervisor'] },
+  { name: 'QA correction due soon or late (worker, supervisor and manager)', trigger: 'qa_correction_due', recipients: ['owner', 'supervisor', 'manager'] },
+  { name: 'Daily list of flagged cases is ready (QA leads)', trigger: 'qa_flag_list', recipients: ['qa_lead'] },
+  { name: 'Hearing order to carry out due soon or late (supervisor and manager)', trigger: 'hearing_compliance_due', recipients: ['supervisor', 'manager'] },
   // 6%, 8% and 10% are the cost-share bands (7 USC 2013(a)(2)(B), spec X-7.2); the State may add or change lines, since 6% is where penalties start but not the only line that matters.
   { name: 'Office error rate over 6% (dollars)', trigger: 'office_dollar_error_rate', recipients: ['supervisor', 'manager'], threshold: 60 },
   { name: 'Office error rate over 8% (dollars)', trigger: 'office_dollar_error_rate', recipients: ['supervisor', 'manager'], threshold: 80 },
   { name: 'Office error rate over 10% (dollars)', trigger: 'office_dollar_error_rate', recipients: ['supervisor', 'manager'], threshold: 100 },
   { name: 'Office case error rate over the State line', trigger: 'office_case_error_rate', recipients: ['supervisor', 'manager'], threshold: null },
+  // X-17.5: the number of days before a certificate runs out comes from the training module, so this rule needs no number. It ships on.
+  { name: 'Training certificate runs out soon (the person and their supervisor)', trigger: 'training_refresher', recipients: ['reviewer', 'supervisor'], enabled: true },
+  // X-16.2: the extra check list is doing worse on real cases than its evidence said. QA leads see it first; it ships on and needs no number.
+  { name: 'Extra check list accuracy dropped (QA leads)', trigger: 'model_accuracy', recipients: ['qa_lead'], enabled: true },
+  // A new manual edition or policy document needs a director's review before its rules are used, so this one ships switched on.
+  { name: 'Policy manual or memo changed (directors)', trigger: 'manual_changed', recipients: ['decider'], enabled: true },
 ] as const;
 
 const SNOOZE_MAX_HOURS = 72;
@@ -81,8 +91,8 @@ export class AlertService {
     if (!this.admin(p)) return this.deny(p, 'alert.rule.defaults', 'no permission to define alert rules');
     let n = 0;
     for (const d of DEFAULTS) {
-      const r = await this.db.query(`INSERT INTO alert_rules (id,tenant_id,name,trigger,threshold,recipients,channels,enabled,is_default,created_by) VALUES ($1,$2,$3,$4,$8,$5,$6,false,true,$7) ON CONFLICT (tenant_id,name) DO NOTHING RETURNING id`,
-        [randomUUID(), this.cfg.tenantId, d.name, d.trigger, [...d.recipients], ['in_app', 'email'], p.id, 'threshold' in d ? d.threshold : null]);
+      const r = await this.db.query(`INSERT INTO alert_rules (id,tenant_id,name,trigger,threshold,recipients,channels,enabled,is_default,created_by) VALUES ($1,$2,$3,$4,$8,$5,$6,$9,true,$7) ON CONFLICT (tenant_id,name) DO NOTHING RETURNING id`,
+        [randomUUID(), this.cfg.tenantId, d.name, d.trigger, [...d.recipients], ['in_app', 'email'], p.id, 'threshold' in d ? d.threshold : null, 'enabled' in d ? d.enabled : false]);
       n += r.rows.length;
     }
     await this.log(p, 'alert.rule.defaults', undefined, { installed: n });
@@ -114,12 +124,19 @@ export class AlertService {
       const u = await one<any>(this.db, 'SELECT supervisor_id FROM users WHERE id=$1 AND tenant_id=$2', [c.reviewer_id, this.cfg.tenantId]);
       return u?.supervisor_id ? [u.supervisor_id] : [];
     }
+    if (role === 'qa_lead') return this.idsWith('sample:manage');
+    if (role === 'decider') return this.idsInRole(this.policy.gate('HG-7').requiredRole);
     return this.idsWith('alert:manager');
   }
   private async idsWith(permission: string): Promise<string[]> {
     const roleIds = Object.entries(this.cfg.roles).filter(([, r]) => r.permissions.includes(permission)).map(([id]) => id);
     if (!roleIds.length) return [];
     const rows = await q<any>(this.db, `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.tenant_id=$1 AND u.status='active' AND ur.role_id = ANY($2)`, [this.cfg.tenantId, roleIds]);
+    return rows.map((r) => r.id);
+  }
+  /** Active staff who hold one role. */
+  private async idsInRole(role: string): Promise<string[]> {
+    const rows = await q<any>(this.db, "SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.tenant_id=$1 AND u.status='active' AND ur.role_id=$2", [this.cfg.tenantId, role]);
     return rows.map((r) => r.id);
   }
   /** Active staff in one office whose role carries the permission. With no office on record, nobody is picked. */
@@ -175,6 +192,8 @@ export class AlertService {
       }
     }
     created += await this.evaluatePlans(today);
+    created += await this.evaluateHearings(today);
+    created += await this.evaluateQaCorrections(today);
     created += await this.evaluateOffices();
     // Close alerts for cases that have been transmitted: the reason no longer applies.
     const done = await this.db.query(`UPDATE alerts a SET status='resolved', resolved_at=now() FROM cases c WHERE a.case_id=c.id AND a.tenant_id=$1 AND a.resolved_at IS NULL AND c.transmitted_at IS NOT NULL RETURNING a.id`, [this.cfg.tenantId]);
@@ -197,6 +216,54 @@ export class AlertService {
       if (rule.trigger === 'plan_due_soon' && rule.threshold !== null && left >= 0 && left <= rule.threshold) n += await this.openFor(rule, subject, who, `Corrective action plan "${pl.title}" is due in ${left} day(s).`);
     }
     await this.db.query(`UPDATE alerts a SET status='resolved', resolved_at=now() FROM corrective_actions c WHERE a.subject_kind='plan' AND a.case_id=c.id AND a.tenant_id=$1 AND a.resolved_at IS NULL AND c.status IN ('closed','withdrawn')`, [this.cfg.tenantId]);
+    return n;
+  }
+
+  /** X-2.4: a QA correction due within the rule's days, or past its date, alerts the worker, the supervisor and managers as the rule names. A corrected error stops its alert. */
+  private async evaluateQaCorrections(today: string): Promise<number> {
+    const rules = await q<any>(this.db, "SELECT * FROM alert_rules WHERE tenant_id=$1 AND enabled AND threshold IS NOT NULL AND trigger='qa_correction_due'", [this.cfg.tenantId]);
+    let n = 0;
+    if (rules.length) {
+      const errs = await q<any>(this.db, "SELECT e.id, e.due::text AS due, e.worker_user_id, e.supervisor_id, r.case_ref FROM qa_errors e JOIN qa_reviews r ON r.id=e.review_id WHERE e.tenant_id=$1 AND e.status='open'", [this.cfg.tenantId]);
+      for (const rule of rules) for (const e of errs) {
+        const left = diffDays(e.due, today);
+        if (left > rule.threshold) continue;
+        const text = left < 0 ? `A QA correction is ${-left} day(s) past its due date.` : `A QA correction is due in ${left} day(s).`;
+        n += await this.openFor(rule, { id: e.id, ref: 'QA correction', kind: 'qa_error' }, { reviewer_id: e.worker_user_id ?? e.supervisor_id ?? null }, text);
+      }
+    }
+    await this.db.query("UPDATE alerts a SET status='resolved', resolved_at=now() FROM qa_errors e WHERE a.subject_kind='qa_error' AND a.case_id=e.id AND a.tenant_id=$1 AND a.resolved_at IS NULL AND e.status='corrected'", [this.cfg.tenantId]);
+    return n;
+  }
+
+  /** X-2.6: tell the QA leads a day's flagged list is ready. Run by the system when the list is made. */
+  async announceFlagList(listId: string, listDate: string, count: number): Promise<number> {
+    const rules = await q<any>(this.db, "SELECT * FROM alert_rules WHERE tenant_id=$1 AND enabled AND trigger='qa_flag_list'", [this.cfg.tenantId]);
+    let n = 0;
+    for (const rule of rules) n += await this.openFor(rule, { id: listId, ref: listDate, kind: 'qa_list' }, { reviewer_id: null }, `The flagged-case list for ${listDate} is ready: ${count} case(s).`);
+    return n;
+  }
+
+  /** A fair hearing decision, or the carrying out of an order after a reversal or remand, that is due within the rule's days or already late alerts the case's reviewer, supervisor and managers as the rule names.
+   *  A decided or withdrawn hearing stops its decision alert; a recorded compliance date stops the compliance alert. The dates come from the hearing record, which takes them from the State's notice clocks. */
+  private async evaluateHearings(today: string): Promise<number> {
+    const rules = await q<any>(this.db, `SELECT * FROM alert_rules WHERE tenant_id=$1 AND enabled AND threshold IS NOT NULL AND trigger IN ('hearing_decision_due','hearing_compliance_due')`, [this.cfg.tenantId]);
+    let n = 0;
+    if (rules.length) {
+      const rows = await q<any>(this.db, `SELECT h.id, h.status, h.final_action_due::text AS final_due, h.compliance_due::text AS comp_due, h.complied_on, c.review_no, c.reviewer_id, c.office FROM hearings h JOIN cases c ON c.id=h.case_id WHERE h.tenant_id=$1 AND h.status<>'withdrawn'`, [this.cfg.tenantId]);
+      for (const rule of rules) for (const h of rows) {
+        const subject: Subject = { id: h.id, ref: `Hearing, case ${h.review_no}`, kind: 'hearing' };
+        const who = { reviewer_id: h.reviewer_id ?? null, office: h.office };
+        const due = rule.trigger === 'hearing_decision_due' ? (h.status === 'decided' ? null : h.final_due) : (h.comp_due && !h.complied_on ? h.comp_due : null);
+        if (!due) continue;
+        const left = diffDays(due, today);
+        if (left > rule.threshold) continue;
+        const what = rule.trigger === 'hearing_decision_due' ? 'The hearing decision' : 'The hearing order must be carried out';
+        n += await this.openFor(rule, subject, who, left < 0 ? `${what} for case ${h.review_no} is ${-left} day(s) late.` : `${what} for case ${h.review_no} is due in ${left} day(s).`);
+      }
+    }
+    await this.db.query(`UPDATE alerts a SET status='resolved', resolved_at=now() FROM alert_rules r, hearings h WHERE a.rule_id=r.id AND a.subject_kind='hearing' AND a.case_id=h.id::text AND a.tenant_id=$1 AND a.resolved_at IS NULL
+      AND ((r.trigger='hearing_decision_due' AND h.status IN ('decided','withdrawn')) OR (r.trigger='hearing_compliance_due' AND (h.complied_on IS NOT NULL OR h.status='withdrawn')))`, [this.cfg.tenantId]);
     return n;
   }
 
@@ -248,6 +315,34 @@ export class AlertService {
     let n = 0;
     for (const r of rules) n += await this.open(r, c, `Case ${c.review_no}: ${detail}`);
     return n;
+  }
+
+  /** A new manual edition or policy document needs review: one alert per director. The text carries names of documents and counts only, no personal data. */
+  async raiseManual(subjectId: string, ref: string, detail: string): Promise<number> {
+    const rules = await q<any>(this.db, "SELECT * FROM alert_rules WHERE tenant_id=$1 AND enabled AND trigger='manual_changed'", [this.cfg.tenantId]);
+    let n = 0;
+    for (const r of rules) n += await this.openFor(r, { id: subjectId, ref, kind: 'manual' }, { reviewer_id: null }, `${ref}: ${detail}`);
+    return n;
+  }
+
+  /** X-17.5: a training certificate is near its expiry date or past it. One alert per person the rule names. The text names the module and the date, nothing else. */
+  async raiseTraining(certId: string, ref: string, userId: string, detail: string): Promise<number> {
+    const rules = await q<any>(this.db, "SELECT * FROM alert_rules WHERE tenant_id=$1 AND enabled AND trigger='training_refresher'", [this.cfg.tenantId]);
+    let n = 0;
+    for (const r of rules) n += await this.openFor(r, { id: certId, ref, kind: 'training' }, { reviewer_id: userId }, `${ref}: ${detail}`);
+    return n;
+  }
+  /** X-16.2: the extra check list is doing worse on real cases than its evidence said. One alert per QA lead; the text carries the level, the month and the rates only. */
+  async raiseModel(subjectId: string, ref: string, detail: string): Promise<number> {
+    const rules = await q<any>(this.db, "SELECT * FROM alert_rules WHERE tenant_id=$1 AND enabled AND trigger='model_accuracy'", [this.cfg.tenantId]);
+    let n = 0;
+    for (const r of rules) n += await this.openFor(r, { id: subjectId, ref, kind: 'model' }, { reviewer_id: null }, `${ref}: ${detail}`);
+    return n;
+  }
+  /** A newer certificate replaces an older one, so the older one's reminder no longer applies. */
+  async resolveTraining(certIds: string[]): Promise<void> {
+    if (!certIds.length) return;
+    await this.db.query("UPDATE alerts SET status='resolved', resolved_at=now() WHERE tenant_id=$1 AND subject_kind='training' AND resolved_at IS NULL AND case_id = ANY($2::text[])", [this.cfg.tenantId, certIds]);
   }
 
   /** An alert nobody has acknowledged within the rule's time goes to the manager, once. */

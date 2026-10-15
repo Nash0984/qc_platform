@@ -35,6 +35,15 @@ export interface Variance { a: CalcResult; b: CalcResult; amt: number; code: 1 |
   /** The Comparison II computation, when inputs were given. */
   c?: CalcResult; }
 
+/** The result lines `calc()` reads from the rules. Exported so the proof script (X-10.3) asks for the same ones. */
+export const CALC_TARGETS = ['snap.l1', 'snap.l9', 'snap.l10', 'snap.l11', 'snap.l12', 'snap.l13', 'snap.l14', 'snap.l15', 'snap.l17', 'snap.l19', 'snap.l21', 'snap.l22', 'snap.l23', 'snap.l24', 'snap.l25', 'snap.l26', 'snap.l27', 'snap.l29', 'snap.l30', 'snap.l31', 'snap.l32', 'snap.l33', 'snap.l34', 'snap.gross_fail', 'snap.net_fail', 'snap.eligible', 'snap.allotment'] as const;
+
+/** The facts `calc()` hands to the rules for one set of inputs. */
+export function calcFacts(i: Inputs, ctx: RuleContext) {
+  const nf = i.elig ? evaluateEligibility(i.elig, i.ed, ctx) : undefined;
+  return { hh: Math.max(1, i.hh | 0), ed: i.ed, cat: nf ? nf.cat : i.cat, earned: i.earned, unearned: i.unearned, medical: i.medical, depcare: i.depcare, child: i.child, rent: i.rent, util: i.util, homeless: i.homeless, homeless_actual: !!i.homelessActual, initial: !!i.initial };
+}
+
 const LINES = [1, 9, 10, 11, 12, 13, 14, 15, 17, 19, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34] as const;
 const opts = (c: RuleContext) => ({ minTier: c.minTier, enforceTier: c.enforceTier });
 

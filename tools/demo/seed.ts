@@ -70,6 +70,8 @@ export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc
   }
   // Letter languages: English and Spanish are named, and their legal wording is left blank for the State to enter.
   for (const [code, label] of [['en', 'English'], ['es', 'Spanish']]) await db.query('INSERT INTO letter_languages (tenant_id,language,label) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cfg.tenantId, code, label]);
+  // Demonstration word list, stored in the database like any State's: the State edits it on the Language access page.
+  for (const [t, pl] of [['adverse action', 'change to your benefits'], ['recertification', 'renewal'], ['verification', 'proof'], ['ineligible', 'not eligible'], ['utilize', 'use'], ['terminate', 'end'], ['prior to', 'before']]) await db.query('INSERT INTO plain_language_terms (tenant_id,term,plain) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cfg.tenantId, t, pl]);
   const adapterId = await auth.createUser({ email: 'ies-extract@demo.example', name: 'IES extract adapter', roles: ['service_adapter'], kind: 'service' });
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];

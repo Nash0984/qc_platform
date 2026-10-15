@@ -35,3 +35,17 @@ Public Sans for all text; Roboto Mono for codes. Smallest text is 14px (`text-xs
 | action-soft-text on action-soft | 7.71 ✓ |
 
 Pass mark is 4.5:1 for text and 3:1 for borders, focus rings and other non-text parts.
+
+## Shared parts (components/app/bits.tsx)
+
+Each part is built on a U.S. Web Design System class where one exists, uses the tokens above, and works without a mouse.
+
+| Part | Use it for | Built on | Keyboard and screen reader |
+|---|---|---|---|
+| Banner | An event the reader should know about now (a warning, a result, an error) | `usa-alert` | Errors are announced at once. Other tones are read in place |
+| SummaryBox | A rule that stays true on the page (for example "advice only"). Not for events | `usa-summary-box` | A labelled region, so a screen reader can jump to it |
+| Disclosure | Detail most readers skip (for example "Why this check is suggested") | Native `details` | Enter and Space open it. Summary is 44px tall. Focus ring is 4px |
+| Chip | A short status next to a name | `usa-tag` | Text carries the meaning, never colour alone |
+| Panel | A titled group of content | `border-2` box | Title is an `h2` |
+
+Rules: one Banner per event, one SummaryBox per page at most, and a Disclosure never hides an action the reader must take.

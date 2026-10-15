@@ -16,6 +16,8 @@ Every test builds its world through `bootWorld` in `test/support.ts` (the app's 
 | DE-2.6 | 115-day deadline from end of sample month | deadlines: "disposal deadline is 115 days...", "days late...", "days remaining is negative when overdue" | Covered |
 | DE-3.1 to DE-3.5 | Alert rules, defaults, email, digest, acknowledge/snooze/escalate | delaware.alerts (4 tests) | Covered |
 | DE-4.1 to DE-4.6 | Letter templates, versions, batch, contact record, due date, returned mail | delaware.letters (3 tests); earlier: contacts-analytics "draft letter..." touches DE-4.1 only | Covered except DE-4.6: returned mail logs a contact but raises no alert (app gap) |
+| X-11.1, X-13.1, X-13.2 | Languages, legal wording, translation review, no silent English, check record, word list, interpreter requests | language.access (1 test) | Covered |
+| 7 CFR 273.13, 273.15 | Notice anchor, advance-notice floor, appeal window, aid paid pending, continuances, decision approval | hearings (1 test) | Covered; alerts for late dates not built |
 | DE-5.2 to DE-5.5 | Contact preference and consent, content limits, delivery status, quiet hours | delaware.notify (5 tests) | Covered |
 | DE-6.2 | Tamper-evident audit log | auth: "audit log is append-only and tampering is detected"; contacts-analytics: "audit log: a fork of the chain and TRUNCATE are refused by the database"; auth: "login requires MFA enrolment... audit chain verifies" | Covered (reads logged: not checked) |
 | DE-6.3 | Every request checked on the server; refusals logged | policy: gate tests; api: "session stages...", "step-up..."; workflow: "service adapter... can never decide" | Covered |

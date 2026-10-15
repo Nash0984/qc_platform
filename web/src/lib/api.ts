@@ -42,6 +42,14 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return j as T;
 }
 
+/** Fetches a file the server builds (a PDF, say) and saves it. A refusal is thrown as an ApiError with the server's message, not shown as a broken page. */
+export async function saveFile(url: string, fallbackName: string): Promise<void> {
+  const res = await fetch(url, { credentials: "same-origin" });
+  if (!res.ok) { let j: any = null; try { j = await res.json(); } catch { /* empty */ } throw new ApiError(j?.message || res.statusText, res.status, j?.error); }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await res.blob()); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
 export const has = (p: string) => !!S.me?.permissions?.includes(p);
 export const hasAny = (...p: string[]) => p.some(has);
 /** Money is whole cents everywhere in the API. This is where it becomes dollars for display. */

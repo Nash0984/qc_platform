@@ -13,7 +13,7 @@ import { ReassignDialog } from "@/pages/CaseExtras";
 import { useEffect, useMemo, useState } from "react";
 import { S, api, has, isOpen, isDueSoon } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty } from "@/components/app/bits";
+import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty, CaseRow } from "@/components/app/bits";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -59,11 +59,11 @@ export default function Cases({ go }: { go: (t: string) => void }) {
                 <h2 className="mb-2 flex justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span>{s}</span><span>{col.length}</span></h2>
                 <div className="space-y-2">
                   {col.map((c) => (
-                    <button key={c.id} onClick={() => go(`/case/${c.id}`)} className="block w-full rounded-md border bg-card p-2.5 text-left shadow-sm hover:border-primary">
+                    <CaseRow key={c.id} onOpen={() => go(`/case/${c.id}`)} variant="card">
                       <div className="flex items-start justify-between gap-2"><b className="text-sm">{c.head}</b></div>
                       <div className="mono mt-1 text-xs text-muted-foreground">{c.reviewNo} · {c.office}</div>
                       <div className="mt-1.5"><DueChip due={c.due} stage={c.stage} /></div>
-                    </button>
+                    </CaseRow>
                   ))}
                   {!col.length && <div className="p-2 text-xs text-muted-foreground">No cases</div>}
                 </div>
@@ -74,7 +74,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
       ) : (
         <Panel className="overflow-x-auto p-0">
           {list.length === 0 ? <Empty>No cases match these filters. Choose “All stages” and “All offices” to see every case.</Empty> : (
-            <Table>
+            <Table aria-label="Cases that match the filters">
               <TableHeader><TableRow><TableHead>Review</TableHead><TableHead>Household</TableHead><TableHead>Office</TableHead><TableHead>Stage</TableHead><TableHead>Due</TableHead>{has("case:assign") && <TableHead>Reviewer</TableHead>}</TableRow></TableHeader>
               <TableBody>
                 {list.map((c) => (
