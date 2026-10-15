@@ -67,6 +67,14 @@ export class QcRules {
       throw e;
     }
   }
+  /** The federal share of State administrative costs in force on a date. The State pays the rest. Recorded only from fiscal year 2027, so an earlier date is refused. */
+  federalAdminSharePct(asOf: string): number {
+    try { return this.valueAt<number>('snap.admin.federal_share_pct', asOf); }
+    catch (e) {
+      if (e instanceof DomainError && e.code === 'no_parameters') throw new DomainError('admin_share_not_recorded', 'The share of administrative costs is recorded only from fiscal year 2027 (7 USC 2025(a)). Choose fiscal year 2027 or later.', 422);
+      throw e;
+    }
+  }
   /** Sample-size bands for a case type and formula, as of a date, with the tier of the rule they come from. */
   sampleRule(caseType: 'Active' | 'Negative', formula: 'standard' | 'reduced', asOf: string): { bands: Band[]; ruleId: string; tier: number } {
     const ruleId = `qc.sample.${caseType === 'Active' ? 'active' : 'negative'}.${formula}`;

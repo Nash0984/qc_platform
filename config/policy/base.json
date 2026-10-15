@@ -22,7 +22,8 @@
         "letter:send",
         "call:handle",
         "doc:upload:assigned",
-        "second_look:work"
+        "second_look:work",
+        "audit:work:assigned"
       ],
       "duties": [
         {
@@ -52,6 +53,10 @@
         "notify:read",
         "letter:send",
         "letter:approve",
+        "language:manage",
+        "hearing:manage",
+        "hearing:decide",
+        "hearing:configure",
         "call:handle",
         "training:manage",
         "training:verify",
@@ -62,7 +67,8 @@
         "sample:manage",
         "person:review",
         "coaching:errors:unit",
-        "second_look:work"
+        "second_look:work",
+        "wage:load"
       ],
       "duties": [
         {
@@ -111,6 +117,10 @@
         "alert:manager",
         "notify:read",
         "letter:approve",
+        "language:manage",
+        "hearing:manage",
+        "hearing:configure",
+        "hearing:decide",
         "training:manage",
         "training:verify",
         "ops:read",
@@ -128,7 +138,8 @@
         "second_look:run",
         "second_look:read",
         "iee:load",
-        "iee:read"
+        "iee:read",
+        "wage:load"
       ],
       "duties": [
         {
@@ -168,10 +179,7 @@
     "trainer": {
       "kind": "human",
       "casework": false,
-      "permissions": [
-        "training:author",
-        "training:manage"
-      ],
+      "permissions": ["training:author", "training:manage"],
       "duties": [
         {
           "text": "Write and publish training lessons. Someone else checks each lesson against its cited sources before it can be published",
@@ -188,7 +196,9 @@
         "ca:read",
         "analytics:read:state",
         "finding:read:team",
-        "training:progress:team"
+        "training:progress:team",
+        "preapproval:read",
+        "preapproval:record"
       ],
       "duties": [
         {
@@ -205,7 +215,9 @@
       "permissions": [
         "ca:read",
         "analytics:read:state",
-        "finding:read:own"
+        "finding:read:own",
+        "preapproval:read",
+        "preapproval:record"
       ],
       "duties": [
         {
@@ -219,14 +231,28 @@
       "casework": false,
       "postTransmissionOnly": true,
       "officeScoped": true,
-      "permissions": [
-        "analytics:read:office",
-        "ca:read"
-      ],
+      "permissions": ["analytics:read:office", "ca:read", "preapproval:read"],
       "duties": [
         {
           "text": "Receive error results for the local office for timely corrective action, regardless of dollar amount",
           "source": "QC Policy Memo 16-02"
+        },
+        {
+          "text": "See the extra checks set on cases waiting for approval in your office. The note is advice for the worker. It does not hold up approval",
+          "source": "Design choice (Graham, 2026-10-14). 7 CFR 273.2 sets the 30-day processing standard"
+        }
+      ]
+    },
+    "call_center_staff": {
+      "kind": "human",
+      "casework": false,
+      "postTransmissionOnly": true,
+      "officeScoped": true,
+      "permissions": ["preapproval:read"],
+      "duties": [
+        {
+          "text": "See the extra checks set on cases waiting for approval in your office, so a caller can be told what the worker is checking. The note is advice for the worker. It does not hold up approval",
+          "source": "Design choice (Graham, 2026-10-14). 7 CFR 273.2 sets the 30-day processing standard"
         }
       ]
     },
@@ -275,12 +301,7 @@
     "security_auditor": {
       "kind": "human",
       "casework": false,
-      "permissions": [
-        "audit:read",
-        "access:read",
-        "audit:verify",
-        "ops:read"
-      ],
+      "permissions": ["audit:read", "access:read", "audit:verify", "ops:read"],
       "duties": [
         {
           "text": "Read and verify the audit chain, including every emergency access. Read only, and never part of approving what it audits",
@@ -291,10 +312,7 @@
     "service_adapter": {
       "kind": "service",
       "casework": false,
-      "permissions": [
-        "intake:write",
-        "intake:call"
-      ],
+      "permissions": ["intake:write", "intake:call", "intake:wage"],
       "duties": [
         {
           "text": "Deliver case extracts from the eligibility system. Can never make or change a finding",
@@ -318,149 +336,73 @@
           "source": "7 CFR 277.18(m)(2)(ii)(H): the security plan designates an Agency IS Security Manager; changes that touch access are significant system changes needing a risk analysis, 277.18(m)(2)(iii)"
         }
       ]
+    },
+    "qa_vendor": {
+      "kind": "human",
+      "casework": false,
+      "permissions": ["audit:work:assigned"],
+      "duties": [
+        {
+          "text": "Audit finished QC reviews assigned to the vendor and record a score and any escalation",
+          "source": "Design choice (Graham, 2026-10-14), spec X-14.2"
+        }
+      ]
     }
   },
   "roleExclusions": [
-    [
-      "system_admin",
-      "qc_reviewer"
-    ],
-    [
-      "system_admin",
-      "qc_supervisor"
-    ],
-    [
-      "system_admin",
-      "qc_director"
-    ],
-    [
-      "security_auditor",
-      "qc_reviewer"
-    ],
-    [
-      "security_auditor",
-      "qc_supervisor"
-    ],
-    [
-      "security_auditor",
-      "system_admin"
-    ],
-    [
-      "security_manager",
-      "system_admin"
-    ],
-    [
-      "security_manager",
-      "qc_director"
-    ],
-    [
-      "security_manager",
-      "qc_reviewer"
-    ],
-    [
-      "security_manager",
-      "qc_supervisor"
-    ],
-    [
-      "security_manager",
-      "security_auditor"
-    ],
-    [
-      "iee_worker",
-      "qc_reviewer"
-    ],
-    [
-      "iee_worker",
-      "qc_supervisor"
-    ],
-    [
-      "iee_worker",
-      "qc_director"
-    ],
-    [
-      "iee_worker",
-      "policy_staff"
-    ],
-    [
-      "iee_worker",
-      "county_staff"
-    ],
-    [
-      "iee_worker",
-      "fns_reviewer"
-    ],
-    [
-      "iee_worker",
-      "security_auditor"
-    ],
-    [
-      "iee_worker",
-      "security_manager"
-    ],
-    [
-      "iee_worker",
-      "system_admin"
-    ],
-    [
-      "iee_worker",
-      "trainer"
-    ],
-    [
-      "iee_supervisor",
-      "qc_reviewer"
-    ],
-    [
-      "iee_supervisor",
-      "qc_supervisor"
-    ],
-    [
-      "iee_supervisor",
-      "qc_director"
-    ],
-    [
-      "iee_supervisor",
-      "policy_staff"
-    ],
-    [
-      "iee_supervisor",
-      "county_staff"
-    ],
-    [
-      "iee_supervisor",
-      "fns_reviewer"
-    ],
-    [
-      "iee_supervisor",
-      "security_auditor"
-    ],
-    [
-      "iee_supervisor",
-      "security_manager"
-    ],
-    [
-      "iee_supervisor",
-      "system_admin"
-    ],
-    [
-      "iee_supervisor",
-      "trainer"
-    ],
-    [
-      "iee_worker",
-      "iee_supervisor"
-    ],
-    [
-      "trainer",
-      "security_auditor"
-    ],
-    [
-      "trainer",
-      "security_manager"
-    ],
-    [
-      "trainer",
-      "system_admin"
-    ]
+    ["system_admin", "qc_reviewer"],
+    ["system_admin", "qc_supervisor"],
+    ["system_admin", "qc_director"],
+    ["security_auditor", "qc_reviewer"],
+    ["security_auditor", "qc_supervisor"],
+    ["security_auditor", "system_admin"],
+    ["security_manager", "system_admin"],
+    ["security_manager", "qc_director"],
+    ["security_manager", "qc_reviewer"],
+    ["security_manager", "qc_supervisor"],
+    ["security_manager", "security_auditor"],
+    ["iee_worker", "qc_reviewer"],
+    ["iee_worker", "qc_supervisor"],
+    ["iee_worker", "qc_director"],
+    ["iee_worker", "policy_staff"],
+    ["iee_worker", "county_staff"],
+    ["iee_worker", "fns_reviewer"],
+    ["iee_worker", "security_auditor"],
+    ["iee_worker", "security_manager"],
+    ["iee_worker", "system_admin"],
+    ["iee_worker", "trainer"],
+    ["iee_supervisor", "qc_reviewer"],
+    ["iee_supervisor", "qc_supervisor"],
+    ["iee_supervisor", "qc_director"],
+    ["iee_supervisor", "policy_staff"],
+    ["iee_supervisor", "county_staff"],
+    ["iee_supervisor", "fns_reviewer"],
+    ["iee_supervisor", "security_auditor"],
+    ["iee_supervisor", "security_manager"],
+    ["iee_supervisor", "system_admin"],
+    ["iee_supervisor", "trainer"],
+    ["iee_worker", "iee_supervisor"],
+    ["call_center_staff", "qc_reviewer"],
+    ["call_center_staff", "qc_supervisor"],
+    ["call_center_staff", "qc_director"],
+    ["call_center_staff", "policy_staff"],
+    ["call_center_staff", "county_staff"],
+    ["call_center_staff", "fns_reviewer"],
+    ["call_center_staff", "security_auditor"],
+    ["call_center_staff", "security_manager"],
+    ["call_center_staff", "system_admin"],
+    ["call_center_staff", "trainer"],
+    ["call_center_staff", "iee_worker"],
+    ["call_center_staff", "iee_supervisor"],
+    ["trainer", "security_auditor"],
+    ["trainer", "security_manager"],
+    ["trainer", "system_admin"],
+    ["qa_vendor", "qc_reviewer"],
+    ["qa_vendor", "qc_supervisor"],
+    ["qa_vendor", "qc_director"],
+    ["qa_vendor", "system_admin"],
+    ["qa_vendor", "fns_reviewer"],
+    ["qa_vendor", "policy_staff"]
   ],
   "separationOfDuties": [
     {
@@ -491,7 +433,7 @@
       "id": "SOD-5",
       "action": "second_look:configure",
       "rule": "actor-is-not-proposer",
-      "text": "The person who proposes a change to the second-look settings cannot approve it"
+      "text": "The person who proposes a change to the extra check settings cannot approve it"
     },
     {
       "id": "SOD-6",
@@ -585,8 +527,8 @@
     },
     {
       "id": "HG-10",
-      "name": "Second-look list settings",
-      "decides": "switch the second-look list on or off, or change its rule list or rule roles",
+      "name": "Extra check list settings",
+      "decides": "switch the extra check list on or off, or change its rule list or rule roles",
       "requiredRole": "qc_director",
       "stepUp": true,
       "reasonRequired": true,
@@ -619,10 +561,7 @@
     },
     "mfa": {
       "requiredForAll": true,
-      "methods": [
-        "totp",
-        "webauthn"
-      ],
+      "methods": ["totp", "webauthn"],
       "recoveryCodes": 10,
       "stepUpMinutes": 5
     },
@@ -665,10 +604,7 @@
       "returnRequiresComment": true
     }
   },
-  "grades": [
-    "PCS I",
-    "PCS II"
-  ],
+  "grades": ["PCS I", "PCS II"],
   "letters": {
     "responseDays": {
       "interview_request": 10,
@@ -685,10 +621,7 @@
       "end": "08:00"
     },
     "maxAttempts": 3,
-    "retryMinutes": [
-      5,
-      30
-    ],
+    "retryMinutes": [5, 30],
     "reminders": [],
     "breakerFailures": 5,
     "breakerPauseMinutes": 15

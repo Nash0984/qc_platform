@@ -20,14 +20,14 @@ import { Actions, CheckRow, Form, Group, PickField, TextField, useCheck } from "
 import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const TRIGGER: Record<string, string> = { days_to_deadline: "Days left before the deadline", days_in_stage: "Days a case has sat in one stage", item_missing: "A required item is missing", federal_return: "FNA sent a case back", returned_mail: "A letter came back undelivered", plan_due_soon: "A corrective action plan is nearly due", plan_overdue: "A corrective action plan is past its due date", office_dollar_error_rate: "An office's dollar error rate goes over a line", office_case_error_rate: "An office's case error rate goes over a line" };
+const TRIGGER: Record<string, string> = { days_to_deadline: "Days left before the deadline", days_in_stage: "Days a case has sat in one stage", item_missing: "A required item is missing", federal_return: "FNA sent a case back", returned_mail: "A letter came back undelivered", plan_due_soon: "A corrective action plan is nearly due", plan_overdue: "A corrective action plan is past its due date", office_dollar_error_rate: "An office's dollar error rate goes over a line", office_case_error_rate: "An office's case error rate goes over a line", hearing_decision_due: "Days left before a hearing decision is due", hearing_compliance_due: "Days left before a hearing order must be carried out", qa_correction_due: "Days left before a QA correction is due", qa_flag_list: "The daily list of flagged cases is ready", manual_changed: "A policy manual edition or memo is new or changed" };
 /** Error-rate lines are typed as percents; the server keeps tenths of a percent. */
 const isPct = (t: string) => t === "office_dollar_error_rate" || t === "office_case_error_rate";
-const needsNumber = (t: string) => isPct(t) || ["days_to_deadline", "days_in_stage", "plan_due_soon"].includes(t);
+const needsNumber = (t: string) => isPct(t) || ["days_to_deadline", "days_in_stage", "plan_due_soon", "qa_correction_due"].includes(t);
 const toShown = (t: string, n: number | null) => (n === null ? "" : isPct(t) ? String(n / 10) : String(n));
 const toSent = (t: string, v: string) => (isPct(t) ? Math.round(Number(v) * 10) : Number(v));
 const unitWord = (t: string) => (isPct(t) ? "percent" : "days");
-const WHO: Record<string, string> = { reviewer: "The reviewer", supervisor: "The supervisor", manager: "The manager", owner: "The person who owns the plan" };
+const WHO: Record<string, string> = { reviewer: "The reviewer", supervisor: "The supervisor", manager: "The manager", owner: "The person who owns the plan", qa_lead: "The people who manage QA", decider: "The directors who decide rule changes" };
 const err = (e: unknown) => toast.error((e as Error).message);
 
 export default function Alerts() {
@@ -56,7 +56,7 @@ function Inbox() {
         <ul className="divide-y">{data.map((a) => (
           <li key={a.id} className="py-3">
             <div>{a.message} {a.status === "snoozed" && <Chip>Snoozed until {fmtD(a.snoozedUntil)}</Chip>}</div>
-            <div className="text-sm text-muted-foreground">{a.subjectKind === "plan" ? "Plan" : a.subjectKind === "office" ? "Office" : "Case"} {a.caseRef} · raised {fmtD(a.createdAt)}</div>
+            <div className="text-sm text-muted-foreground">{a.subjectKind === "plan" ? "Plan" : a.subjectKind === "office" ? "Office" : a.subjectKind === "manual" ? "Policy manual" : a.subjectKind === "hearing" ? "Hearing" : "Case"} {a.caseRef} · raised {fmtD(a.createdAt)}</div>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => act(a.id, "acknowledge")}>I have seen this</Button>
               <Button variant="outline" size="sm" onClick={() => act(a.id, "snooze", { hours: 24 })}>Remind me tomorrow</Button>
@@ -104,7 +104,7 @@ function Rules() {
     <>
       <Panel title="Current rules" hint="Your state sets each number: days, or the percent an office error rate must pass. Rules start switched off. The 6%, 8% and 10% lines are the cost-share bands; change or add lines to match your state." className="mb-4">
         {!data?.length ? <Empty>No alert rules are set up. Use "Add the standard set of rules" below, or add your own.</Empty> : (
-          <Table>
+          <Table aria-label="Current alert rules">
             <TableCaption className="sr-only">Alert rules</TableCaption>
             <TableHeader><TableRow><TableHead>Rule</TableHead><TableHead>When</TableHead><TableHead>Number</TableHead><TableHead>Also draft a plan</TableHead><TableHead>On</TableHead></TableRow></TableHeader>
             <TableBody>{data.map((r) => (

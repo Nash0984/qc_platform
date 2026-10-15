@@ -49,7 +49,7 @@ function Workload() {
     <Panel title="Open cases by reviewer">
       <PickField className="mb-4 max-w-xs" label="Show grade" placeholder="All grades" value={grade} onChange={setGrade} options={gl.map((g) => ({ value: g, label: g }))} />
       {!data?.length ? <Empty>No reviewers to show.</Empty> : (
-        <Table>
+        <Table aria-label="Open cases by reviewer">
           <TableCaption className="sr-only">Open cases by reviewer and stage</TableCaption>
           <TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead>Grade</TableHead>{stages.map((s) => <TableHead key={s}>{s}</TableHead>)}<TableHead>Total open</TableHead></TableRow></TableHeader>
           <TableBody>{data.map((r) => (
@@ -73,7 +73,7 @@ function Access() {
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   return (
     <Panel title="Everyone with an account" hint="Check this list on a regular schedule. Look for people who have left or no longer need their access.">
-      <Table>
+      <Table aria-label="Everyone with an account">
         <TableCaption className="sr-only">All accounts with roles and last sign-in</TableCaption>
         <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Roles</TableHead><TableHead>Status</TableHead><TableHead>Last signed in</TableHead></TableRow></TableHeader>
         <TableBody>{(data ?? []).map((u) => (

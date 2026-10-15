@@ -10,7 +10,7 @@ Each rule below comes from one of these. Rules we added ourselves are marked "ho
 2. 18F Content Guide (federal digital service team): interface writing, specific words and phrases.
 3. U.S. Web Design System (USWDS) content and component guidance.
 4. GOV.UK style guide and design system patterns for errors, validation and dates (used for patterns the U.S. sources do not cover). US spelling and US date style replace UK ones.
-5. UK Government Analysis Function: writing about statistics, and communicating quality, uncertainty and change. Used for the numbers on the second-look list.
+5. UK Government Analysis Function: writing about statistics, and communicating quality, uncertainty and change. Used for the numbers on the extra check list.
 6. New York State plain-language rules (ny.gov/plain-language): grade 8 target, acronym rule.
 7. WCAG 2.2 level AA. Names, labels, errors, link text and page titles count: 2.4.2, 2.4.4, 2.4.6, 3.3.1, 3.3.2, 3.3.3, 4.1.2, 1.3.5.
 8. ADA Title II web rule (28 CFR Part 35, subpart H). Public entities that serve 50,000 people or more must meet WCAG 2.1 AA by April 26, 2027. Smaller entities and special districts have until April 26, 2028. We target WCAG 2.2 AA, which is stricter.
@@ -89,11 +89,18 @@ Use these plain meanings beside the terms. The regulation or handbook section is
 | Disposition | The final decision on a reviewed case |
 | Payment error rate | The share of benefit dollars issued wrongly, found by sample review |
 | Arbitration | A neutral review of a disagreement between State and Federal reviewers |
+| Element | A part of a case that can be wrong, such as wages, shelter costs or household members (an FNS Handbook 310 element code) |
+| Extra check before approval | A note that a case looks like past cases where an element was wrong. A starting point for the worker. It never delays or blocks approval |
+| Checked, no change needed | The worker looked at the element and the case was right as it was |
+| Checked and fixed | The worker looked at the element and corrected the case |
+| Not needed | The worker judged the check did not apply. A reason is needed |
+| Call center staff | Staff who answer calls and may read the extra check note for a case. They cannot record an answer |
+| No check yet | The list has not found a pattern for this element, or has too few cases. The reason is shown beside it |
 
 Page-specific meanings that are not in the table must be added here before use.
 
 ## Names decided
-- The list screen is "Second-look list". Say "the list" for it, never "the screen".
+- The list screen is "Extra check list". Say "the list" for it, never "the screen".
 - USDA renamed the Food and Nutrition Service (FNS) the Food and Nutrition Administration (FNA) on June 1, 2026. On first use on a page write "Food and Nutrition Administration (FNA, formerly FNS)". Regulation and handbook titles keep the name printed in the source. Open question for Graham: how long to keep "formerly FNS".
 
 - Never call the code that decides who may do what an "engine". It is the "access rules" (page: Access settings). "Engine" is kept for the eligibility engine only, so the two are never confused. (user decision 2026-10-14)

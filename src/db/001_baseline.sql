@@ -134,7 +134,9 @@ CREATE TABLE IF NOT EXISTS cases (
   version INT NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, review_no),
-  stage_entered_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  stage_entered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- 'qa' marks a pre-sample QA review (X-2.1). It never counts in QC totals, exports or transmittals.
+  kind TEXT NOT NULL DEFAULT 'qc' CHECK (kind IN ('qc','qa'))
 );
 
 CREATE TABLE IF NOT EXISTS clearances (
@@ -223,8 +225,10 @@ CREATE TABLE IF NOT EXISTS contacts (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
-  kind TEXT NOT NULL CONSTRAINT contacts_kind_check CHECK (kind IN ('Phone call','Letter drafted','Letter sent','Letter returned','Email','Interview','Collateral contact','Data match')),
+  kind TEXT NOT NULL CONSTRAINT contacts_kind_check CHECK (kind IN ('Phone call','Letter drafted','Letter sent','Letter returned','Interpreter request','Email','Interview','Collateral contact','Data match','Household document','State system record')),
   outcome TEXT NOT NULL,
+  source TEXT,                             -- where the information came from: a State system, a household document, a person
+  info_date DATE,                          -- the day the information is from, which can differ from the day it was logged
   by_user TEXT NOT NULL REFERENCES users(id),
   at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -469,7 +473,7 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   id uuid PRIMARY KEY,
   tenant_id text NOT NULL,
   name text NOT NULL,
-  trigger text NOT NULL CHECK (trigger IN ('days_to_deadline','days_in_stage','item_missing','federal_return','returned_mail','plan_due_soon','plan_overdue','office_case_error_rate','office_dollar_error_rate')),
+  trigger text NOT NULL CHECK (trigger IN ('days_to_deadline','days_in_stage','item_missing','federal_return','returned_mail','plan_due_soon','plan_overdue','office_case_error_rate','office_dollar_error_rate','manual_changed','hearing_decision_due','hearing_compliance_due','qa_correction_due','qa_flag_list','training_refresher','model_accuracy')),
   threshold integer,
   recipients text[] NOT NULL,
   channels text[] NOT NULL,
@@ -489,7 +493,7 @@ CREATE TABLE IF NOT EXISTS alerts (
   rule_id uuid NOT NULL REFERENCES alert_rules(id),
   case_id text NOT NULL,
   case_ref text NOT NULL,
-  subject_kind text NOT NULL DEFAULT 'case' CHECK (subject_kind IN ('case','plan','office')),
+  subject_kind text NOT NULL DEFAULT 'case' CHECK (subject_kind IN ('case','plan','office','manual','hearing','qa_error','qa_list','training','model')),
   recipient_id text NOT NULL,
   message text NOT NULL,
   status text NOT NULL CHECK (status IN ('open','acknowledged','snoozed','escalated','resolved')),
@@ -535,7 +539,7 @@ CREATE TABLE IF NOT EXISTS alert_emails (
 CREATE TABLE IF NOT EXISTS letter_templates (
   id uuid PRIMARY KEY,
   tenant_id text NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('interview_request','verification_request','reminder')),
+  kind text NOT NULL CHECK (kind IN ('interview_request','verification_request','reminder','adverse_action')),
   language text NOT NULL,
   version integer NOT NULL,
   title text NOT NULL,
@@ -546,6 +550,8 @@ CREATE TABLE IF NOT EXISTS letter_templates (
   authored_by text NOT NULL,
   approved_by text,
   approved_at timestamptz,
+  translation_reviewed_by text,
+  translation_reviewed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, kind, language, version)
 );
@@ -560,18 +566,32 @@ END $$;
 DROP TRIGGER IF EXISTS letter_template_frozen_trg ON letter_templates;
 CREATE TRIGGER letter_template_frozen_trg BEFORE UPDATE ON letter_templates FOR EACH ROW EXECUTE FUNCTION letter_template_frozen();
 
--- The State's languages for letters, each with the language-assistance tagline and fair hearing text the State supplies. Nothing is shipped: required wording comes from the State's approved notices.
+-- The State's languages for letters, each with the language-assistance tagline the State supplies (fair hearing wording is in letter_legal_sections). Nothing is shipped: required wording comes from the State's approved notices.
 CREATE TABLE IF NOT EXISTS letter_languages (
   tenant_id text NOT NULL,
   language text NOT NULL,
   label text NOT NULL,
   tagline text NOT NULL DEFAULT '',
-  fair_hearing text NOT NULL DEFAULT '',
   source_note text,
   enabled boolean NOT NULL DEFAULT true,
+  rtl boolean NOT NULL DEFAULT false,
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, language)
+);
+-- Titled sections of required wording (such as fair hearing rights), each with the source the State copied it from. Nothing is shipped.
+CREATE TABLE IF NOT EXISTS letter_legal_sections (
+  tenant_id text NOT NULL,
+  language text NOT NULL,
+  section_key text NOT NULL,
+  title text NOT NULL,
+  content text NOT NULL,
+  source text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  enabled boolean NOT NULL DEFAULT true,
+  updated_by text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, language, section_key)
 );
 -- One row per State: the reading grade letters should not go above. A letter above it is flagged, not blocked.
 CREATE TABLE IF NOT EXISTS letter_settings (
@@ -597,6 +617,7 @@ CREATE TABLE IF NOT EXISTS letters (
   kind text NOT NULL,
   template_version integer NOT NULL,
   rendered text NOT NULL,
+  language text NOT NULL DEFAULT 'en',
   address text,
   sent_on date NOT NULL,
   response_due date NOT NULL,
@@ -604,10 +625,156 @@ CREATE TABLE IF NOT EXISTS letters (
   batch_id uuid REFERENCES letter_batches(id),
   returned_on date,
   return_reason text,
+  -- X-13.3: what the change-of-address check said. A moved or undeliverable address holds the letter until a person decides; an outage of the check does not.
+  address_check text NOT NULL DEFAULT 'not_checked' CHECK (address_check IN ('not_checked','ok','moved','undeliverable','unavailable')),
+  address_check_provider text,
+  suggested_address text,
+  address_reviewed_by text,
+  address_reviewed_at timestamptz,
+  address_review_note text,
   created_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS letters_case ON letters (tenant_id, case_id);
+
+
+-- ===== Language access: household language choices (with where each came from), interpreter requests, the plain-language word list, and a saved check record for each letter.
+CREATE TABLE IF NOT EXISTS language_preferences (
+  tenant_id text NOT NULL,
+  case_id text NOT NULL REFERENCES cases(id),
+  spoken_language text,
+  written_language text,
+  needs_interpreter boolean NOT NULL DEFAULT false,
+  source text NOT NULL CHECK (source IN ('self_reported','state_system','worker_entered')),
+  updated_by text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, case_id)
+);
+-- A request for an interpreter. When the State names a booking service, it is called when the request is made; the answer is kept here and the request stays open if the service fails.
+CREATE TABLE IF NOT EXISTS interpreter_requests (
+  id uuid PRIMARY KEY,
+  tenant_id text NOT NULL,
+  case_id text REFERENCES cases(id),
+  language text NOT NULL,
+  service_type text NOT NULL,
+  context text NOT NULL,
+  needed_on date,
+  status text NOT NULL DEFAULT 'requested',
+  note text,
+  requested_by text NOT NULL,
+  booking text NOT NULL DEFAULT 'not_booked' CHECK (booking IN ('not_booked','booked','declined','unavailable')),
+  booking_provider text,
+  booking_reference text,
+  booked_for date,
+  booking_note text,
+  booking_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS interpreter_requests_tenant ON interpreter_requests (tenant_id, status, needed_on);
+-- The State's lists for interpreter requests: kinds of help, where the interpreter is used, and the steps a request moves through. The code never changes; the label, order and whether it can be picked are the State's to edit. Built-in choices go in on first use.
+CREATE TABLE IF NOT EXISTS interpreter_options (
+  tenant_id text NOT NULL,
+  list_kind text NOT NULL CHECK (list_kind IN ('service_type','context','status')),
+  code text NOT NULL,
+  label text NOT NULL,
+  enabled boolean NOT NULL DEFAULT true,
+  sort_order int NOT NULL DEFAULT 0,
+  updated_by text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, list_kind, code)
+);
+-- Words and phrases to flag in letters, each with a plainer choice. The State enters and edits this list in the admin screen; nothing is built into the code.
+CREATE TABLE IF NOT EXISTS plain_language_terms (
+  tenant_id text NOT NULL,
+  term text NOT NULL,
+  plain text NOT NULL,
+  enabled boolean NOT NULL DEFAULT true,
+  updated_by text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, term)
+);
+-- What was checked when a letter was made: a fingerprint of the wording, its grade and the limit then, flagged words, and whether the translation was reviewed.
+CREATE TABLE IF NOT EXISTS letter_checks (
+  letter_id uuid PRIMARY KEY REFERENCES letters(id),
+  tenant_id text NOT NULL,
+  language text NOT NULL,
+  text_hash text NOT NULL,
+  grade numeric,
+  max_grade integer NOT NULL,
+  flagged_terms text[] NOT NULL DEFAULT '{}',
+  translation_status text NOT NULL,
+  checked_at timestamptz NOT NULL DEFAULT now()
+);
+
+
+-- ===== Notice clocks and fair hearings. One set of day counts per State (federal defaults, editable), one anchor row per adverse notice, and the hearing record that hangs off it.
+CREATE TABLE IF NOT EXISTS notice_settings (
+  tenant_id text PRIMARY KEY,
+  appeal_window_days integer NOT NULL DEFAULT 90 CHECK (appeal_window_days BETWEEN 1 AND 365),
+  aid_pending_days integer NOT NULL DEFAULT 10 CHECK (aid_pending_days BETWEEN 0 AND 90),
+  advance_notice_days integer NOT NULL DEFAULT 10 CHECK (advance_notice_days BETWEEN 0 AND 90),
+  final_action_days integer NOT NULL DEFAULT 60 CHECK (final_action_days BETWEEN 1 AND 365),
+  compliance_days integer NOT NULL DEFAULT 30 CHECK (compliance_days BETWEEN 1 AND 365),
+  max_continuances integer NOT NULL DEFAULT 3 CHECK (max_continuances BETWEEN 0 AND 20),
+  updated_by text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- The notice a household received that starts the clocks: notice date, when the change takes effect, and the benefit before the change.
+CREATE TABLE IF NOT EXISTS notice_anchors (
+  id uuid PRIMARY KEY,
+  tenant_id text NOT NULL,
+  case_id text NOT NULL REFERENCES cases(id),
+  kind text NOT NULL,
+  notice_date date NOT NULL,
+  effective_date date,
+  prior_benefit numeric,
+  source text NOT NULL CHECK (source IN ('state_system','letter','worker_entered')),
+  letter_id uuid REFERENCES letters(id),
+  recorded_by text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, case_id, kind, notice_date)
+);
+CREATE TABLE IF NOT EXISTS hearings (
+  id uuid PRIMARY KEY,
+  tenant_id text NOT NULL,
+  case_id text NOT NULL REFERENCES cases(id),
+  anchor_id uuid NOT NULL REFERENCES notice_anchors(id),
+  requested_on date NOT NULL,
+  status text NOT NULL CHECK (status IN ('requested','scheduled','held','decision_review','decided','withdrawn')) DEFAULT 'requested',
+  scheduled_for date,
+  scheduled_by text,
+  hearing_officer text,
+  final_action_due date NOT NULL,
+  aid_pending text NOT NULL CHECK (aid_pending IN ('none','active','resolved','opted_out')) DEFAULT 'none',
+  frozen_benefit numeric,
+  opt_out_note text,
+  interpreter_request_id uuid REFERENCES interpreter_requests(id),
+  record_ref text,
+  outcome text CHECK (outcome IN ('upheld','reversed','remanded','dismissed')),
+  findings text,
+  conclusions text,
+  order_text text,
+  drafted_by text,
+  reviewed_by text,
+  decided_on date,
+  compliance_due date,
+  complied_on date,
+  created_by text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Only one open hearing per notice.
+CREATE UNIQUE INDEX IF NOT EXISTS hearings_one_open ON hearings (tenant_id, anchor_id) WHERE status <> 'withdrawn';
+CREATE TABLE IF NOT EXISTS hearing_continuances (
+  id uuid PRIMARY KEY,
+  hearing_id uuid NOT NULL REFERENCES hearings(id),
+  requested_by text NOT NULL,
+  reason text NOT NULL,
+  status text NOT NULL CHECK (status IN ('requested','granted','denied')) DEFAULT 'requested',
+  decided_by text,
+  new_date date,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 
 
 -- ===== Adds the optional call-center tables: a call log keyed by a caller hash, and a callback queue, plus an address hash on contact preferences f
@@ -673,6 +840,9 @@ CREATE TABLE IF NOT EXISTS training_modules (
   required BOOLEAN NOT NULL DEFAULT false,
   pass_score INTEGER CHECK (pass_score IS NULL OR pass_score BETWEEN 1 AND 100),
   max_attempts INTEGER CHECK (max_attempts IS NULL OR max_attempts >= 1),
+  -- X-17.5: how long a pass is good for, and how many days before it runs out the refresher reminder goes. The State sets both; neither has a default.
+  valid_months INTEGER CHECK (valid_months IS NULL OR valid_months BETWEEN 1 AND 120),
+  refresher_days INTEGER CHECK (refresher_days IS NULL OR refresher_days BETWEEN 1 AND 365),
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','retired')),
   created_by TEXT NOT NULL,
   published_by TEXT,
@@ -710,6 +880,23 @@ CREATE TABLE IF NOT EXISTS training_completions (
   completed_at TIMESTAMPTZ,
   UNIQUE (module_id, user_id)
 );
+-- X-17.5: a pass issues a certificate with an expiry date. A newer pass supersedes the older one. The refresher reminder is sent once per certificate.
+CREATE TABLE IF NOT EXISTS training_certificates (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  module_id TEXT NOT NULL REFERENCES training_modules(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  serial TEXT NOT NULL,
+  module_code TEXT NOT NULL,
+  module_title TEXT NOT NULL,
+  score INTEGER,
+  issued_on DATE NOT NULL,
+  expires_on DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'current' CHECK (status IN ('current','superseded')),
+  refresher_sent_on DATE,
+  UNIQUE (tenant_id, serial)
+);
+CREATE INDEX IF NOT EXISTS training_certificates_user ON training_certificates (tenant_id, user_id, status);
 CREATE TABLE IF NOT EXISTS training_assignments (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -855,6 +1042,8 @@ CREATE TABLE IF NOT EXISTS regional_outcomes (
   reopened_to TEXT,
   prior_item8 INTEGER,
   prior_error_cents BIGINT,
+  -- Elements (item 12 codes, as a JSON list) the Regional Office found differently from the State. Needed for a return or disagreement (X-15.2).
+  elements TEXT NOT NULL DEFAULT '[]',
   recorded_by TEXT NOT NULL,
   at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -1238,7 +1427,7 @@ CREATE TABLE IF NOT EXISTS second_look_predictions (
   model_version TEXT NOT NULL,
   list_file TEXT NOT NULL,
   list_sha256 TEXT NOT NULL CHECK (list_sha256 ~ '^[0-9a-f]{64}$'),
-  budget TEXT NOT NULL CHECK (budget IN ('05','10')),
+  budget TEXT NOT NULL CHECK (budget IN ('05','10','learned')),
   roles TEXT NOT NULL,
   result TEXT NOT NULL CHECK (result IN ('flagged','not_flagged','unavailable')),
   unavailable_reason TEXT,
@@ -1272,7 +1461,7 @@ CREATE TABLE IF NOT EXISTS second_look_runs (
   model_version TEXT NOT NULL,
   list_file TEXT NOT NULL,
   list_sha256 TEXT NOT NULL CHECK (list_sha256 ~ '^[0-9a-f]{64}$'),
-  budget TEXT NOT NULL CHECK (budget IN ('05','10')),
+  budget TEXT NOT NULL CHECK (budget IN ('05','10','learned')),
   roles TEXT NOT NULL,
   -- The seed that fixed the comparison draw, so the draw can be reproduced and checked.
   comparison_seed TEXT NOT NULL,
@@ -1357,7 +1546,7 @@ CREATE TRIGGER second_look_assignments_no_truncate BEFORE TRUNCATE ON second_loo
 CREATE TABLE IF NOT EXISTS second_look_evidence (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
-  list_file TEXT NOT NULL CHECK (list_file ~ '^[A-Za-z0-9_.-]+budget(05|10)\.csv$'),
+  list_file TEXT NOT NULL CHECK (list_file ~ '^([A-Za-z0-9_.-]+budget(05|10)|learned_[a-z0-9_]+)\.csv$'),
   roles TEXT NOT NULL CHECK (roles IN ('core','core,buffer')),
   -- Digest of the labelled cases that were scored, so the same file can be recognised later without keeping it here.
   cases_sha256 TEXT NOT NULL CHECK (cases_sha256 ~ '^[0-9a-f]{64}$'),
@@ -1389,7 +1578,7 @@ CREATE TABLE IF NOT EXISTS second_look_settings (
   -- The version that was active when this was proposed (0 when nothing was). Approval is refused if that has moved.
   base_version INTEGER NOT NULL CHECK (base_version >= 0),
   enabled BOOLEAN NOT NULL,
-  list_file TEXT NOT NULL CHECK (list_file ~ '^[A-Za-z0-9_.-]+budget(05|10)\.csv$'),
+  list_file TEXT NOT NULL CHECK (list_file ~ '^([A-Za-z0-9_.-]+budget(05|10)|learned_[a-z0-9_]+)\.csv$'),
   roles TEXT NOT NULL CHECK (roles IN ('core','core,buffer')),
   reason TEXT NOT NULL CHECK (length(btrim(reason)) >= 10),
   status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','active','superseded','rejected','withdrawn')),
@@ -1445,6 +1634,29 @@ CREATE TABLE IF NOT EXISTS iee_extracts (
   UNIQUE (tenant_id, source_label, files_sha256)
 );
 CREATE INDEX IF NOT EXISTS iee_extracts_loaded_by ON iee_extracts (loaded_by);
+
+-- X-4.4: a scheduled pull of the two extract files from a configured folder or https source. Whoever turns it on is not the person who made it. Failures are retried a few times a day, then wait for the next day or a manual run.
+CREATE TABLE IF NOT EXISTS iee_schedules (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2}$'),
+  label TEXT NOT NULL CHECK (length(btrim(label)) > 0),
+  kind TEXT NOT NULL CHECK (kind IN ('path','http')),
+  cases_source TEXT NOT NULL,
+  members_source TEXT NOT NULL,
+  run_at TEXT NOT NULL CHECK (run_at ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  enabled BOOLEAN NOT NULL DEFAULT false,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  enabled_by TEXT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_attempt_on DATE,
+  attempts_today INTEGER NOT NULL DEFAULT 0,
+  last_status TEXT CHECK (last_status IN ('ok','unchanged','failed')),
+  last_message TEXT,
+  last_extract_id TEXT,
+  last_run_at TIMESTAMPTZ,
+  UNIQUE (tenant_id, label)
+);
 
 CREATE TABLE IF NOT EXISTS iee_rejects (
   id TEXT PRIMARY KEY,
@@ -1579,3 +1791,478 @@ CREATE INDEX IF NOT EXISTS second_look_settings_evidence ON second_look_settings
 
 
 -- ===== Marks a second-look settings row as an emergency switch-off: made active at once by one QC Director with a reason, instead of the usual prop
+
+-- ===== Creates the living policy manual: split profiles (how a kind of document is cut into pages), books, pages, retrieval passages and page flags
+CREATE TABLE IF NOT EXISTS manual_profiles (
+  id          TEXT PRIMARY KEY,
+  tenant_id   TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  profile     JSONB NOT NULL,
+  updated_by  TEXT NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, name)
+);
+CREATE TABLE IF NOT EXISTS manual_books (
+  id          TEXT PRIMARY KEY,
+  tenant_id   TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  family      TEXT NOT NULL,                  -- the manual this is an edition of, such as "SNAP QC Handbook"
+  edition     TEXT NOT NULL,
+  source_id   TEXT,                           -- stored source document it was cut from, when there is one
+  profile_id  TEXT NOT NULL REFERENCES manual_profiles(id),
+  text_sha256 TEXT NOT NULL CHECK (text_sha256 ~ '^sha256:[0-9a-f]{64}$'),
+  effective_on DATE,
+  status      TEXT NOT NULL DEFAULT 'current' CHECK (status IN ('current','superseded')),
+  loaded_by   TEXT NOT NULL,
+  loaded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, family, edition)
+);
+CREATE TABLE IF NOT EXISTS manual_pages (
+  id        TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  book_id   TEXT NOT NULL REFERENCES manual_books(id),
+  section   TEXT NOT NULL,
+  title     TEXT NOT NULL,
+  ordinal   INTEGER NOT NULL,
+  body      TEXT NOT NULL,
+  hash      TEXT NOT NULL,
+  UNIQUE (book_id, section)
+);
+CREATE INDEX IF NOT EXISTS manual_pages_book ON manual_pages (book_id, ordinal);
+CREATE TABLE IF NOT EXISTS manual_passages (
+  id        TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  page_id   TEXT NOT NULL REFERENCES manual_pages(id),
+  ordinal   INTEGER NOT NULL,
+  body      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS manual_passages_page ON manual_passages (page_id, ordinal);
+CREATE TABLE IF NOT EXISTS manual_flags (
+  id          TEXT PRIMARY KEY,
+  tenant_id   TEXT NOT NULL,
+  page_id     TEXT NOT NULL REFERENCES manual_pages(id),
+  kind        TEXT NOT NULL CHECK (kind IN ('unclear_or_wrong','edition_change')),
+  note        TEXT NOT NULL CHECK (length(btrim(note)) >= 5),
+  case_id     TEXT REFERENCES cases(id),
+  rule_id     TEXT,                           -- set for an edition change: the rule that needs review before use
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','accepted','dismissed')),
+  raised_by   TEXT NOT NULL,
+  raised_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_by  TEXT,
+  decided_at  TIMESTAMPTZ,
+  decision_note TEXT
+);
+CREATE INDEX IF NOT EXISTS manual_flags_open ON manual_flags (tenant_id, status, raised_at DESC);
+CREATE INDEX IF NOT EXISTS manual_flags_page ON manual_flags (page_id);
+
+-- ===== Facts proposed from the case chat and confirmed or rejected by the reviewer who works the case; a decided row cannot change
+CREATE TABLE IF NOT EXISTS case_chat_facts (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  exchange_id TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('note','contact','household','member')),
+  fact_key TEXT NOT NULL,                  -- the rule fact name for household and member facts; the contact type for a contact; empty for a note
+  member_id TEXT,                          -- the member id inside the case's eligibility block, for member facts
+  value TEXT NOT NULL,                     -- JSON for household and member facts; plain words for a note or a contact
+  statement TEXT NOT NULL,                 -- what the person said, in their words
+  status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','confirmed','rejected')),
+  proposed_by TEXT NOT NULL,
+  proposed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_by TEXT,
+  decided_at TIMESTAMPTZ,
+  decision_note TEXT
+);
+CREATE INDEX IF NOT EXISTS case_chat_facts_case ON case_chat_facts (case_id, proposed_at);
+CREATE OR REPLACE FUNCTION case_chat_facts_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'a chat fact cannot be removed' USING ERRCODE = 'check_violation'; END IF;
+  IF OLD.status <> 'proposed' THEN RAISE EXCEPTION 'a decided chat fact cannot be changed' USING ERRCODE = 'check_violation'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS case_chat_facts_guard_trg ON case_chat_facts;
+CREATE TRIGGER case_chat_facts_guard_trg BEFORE UPDATE OR DELETE ON case_chat_facts FOR EACH ROW EXECUTE FUNCTION case_chat_facts_guard();
+
+-- ===== Tests and screens built from a manual section. Keyed by manual family and section number so a link survives a new edition.
+CREATE TABLE IF NOT EXISTS manual_links (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  family TEXT NOT NULL,
+  section TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('test','screen')),
+  ref TEXT NOT NULL,                       -- a test file path, or a screen address such as #/payment-error-rate
+  label TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, family, section, kind, ref)
+);
+
+-- ===== Pre-sample QA (X-2.1, X-2.2). QA reviews live in their own tables, so QC counts and exports can never read them.
+CREATE TABLE IF NOT EXISTS qa_settings (
+  tenant_id TEXT PRIMARY KEY,
+  per_worker_count INT NOT NULL CHECK (per_worker_count BETWEEN 0 AND 50),   -- QA reviews drawn for each eligibility worker each month
+  updated_by TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS qa_pool_rows (       -- a list a QA lead uploads for one month
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  period TEXT NOT NULL CHECK (period ~ '^\d{4}-\d{2}$'),
+  case_number TEXT NOT NULL,
+  worker_ref TEXT,
+  office TEXT,
+  loaded_by TEXT NOT NULL,
+  loaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, period, case_number)
+);
+CREATE TABLE IF NOT EXISTS qa_draws (           -- one draw for one month and one source; the seed and the count used are kept so it can be repeated
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  period TEXT NOT NULL CHECK (period ~ '^\d{4}-\d{2}$'),
+  source TEXT NOT NULL CHECK (source IN ('extract','upload')),
+  extract_id TEXT,
+  seed TEXT NOT NULL,
+  per_worker_count INT NOT NULL,
+  pool_size INT NOT NULL,
+  excluded_qc INT NOT NULL,
+  drawn_by TEXT NOT NULL,
+  drawn_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, period, source)
+);
+CREATE TABLE IF NOT EXISTS qa_reviews (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  draw_id TEXT NOT NULL REFERENCES qa_draws(id),
+  period TEXT NOT NULL,
+  case_ref TEXT NOT NULL,                       -- the keyed case digest for an extract case, the case number for an uploaded one
+  worker_ref TEXT NOT NULL,                     -- 'unassigned' when the record names no worker
+  office TEXT,
+  status TEXT NOT NULL DEFAULT 'drawn' CHECK (status IN ('drawn','assigned','in_review','done')),
+  reviewer_id TEXT REFERENCES users(id),
+  case_id TEXT REFERENCES cases(id),            -- set when a supervisor starts the review
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, period, case_ref)
+);
+CREATE INDEX IF NOT EXISTS qa_reviews_period ON qa_reviews (tenant_id, period, worker_ref);
+
+-- A QA review is never sent to the Federal office and never joins the sample list.
+CREATE OR REPLACE FUNCTION cases_qa_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.kind = 'qa' AND NEW.transmitted_at IS NOT NULL THEN RAISE EXCEPTION 'A QA review cannot be sent to the Federal office'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS cases_qa_guard_trg ON cases;
+CREATE TRIGGER cases_qa_guard_trg BEFORE INSERT OR UPDATE ON cases FOR EACH ROW EXECUTE FUNCTION cases_qa_guard();
+
+-- ===== X-2.3 to X-2.7: what QA finds, who must fix it, and which cases to look at first.
+CREATE TABLE IF NOT EXISTS qa_causes (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(btrim(name)) > 0),
+  active BOOLEAN NOT NULL DEFAULT true,
+  sort INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (tenant_id, name)
+);
+CREATE TABLE IF NOT EXISTS qa_errors (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  review_id TEXT NOT NULL REFERENCES qa_reviews(id),
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  finding_index INTEGER NOT NULL CHECK (finding_index >= 0),
+  element INTEGER,
+  amount_cents INTEGER NOT NULL DEFAULT 0,
+  note TEXT,
+  cause_id TEXT NOT NULL REFERENCES qa_causes(id),
+  worker_ref TEXT NOT NULL,
+  worker_user_id TEXT REFERENCES users(id),
+  supervisor_id TEXT REFERENCES users(id),
+  office TEXT,
+  due DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','corrected')),
+  correction TEXT,
+  corrected_by TEXT REFERENCES users(id),
+  corrected_at TIMESTAMPTZ,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (review_id, finding_index),
+  CHECK (status = 'open' OR (correction IS NOT NULL AND corrected_at IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS qa_errors_open ON qa_errors (tenant_id, status, due);
+CREATE TABLE IF NOT EXISTS qa_flag_rules (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(btrim(name)) > 0),
+  field TEXT NOT NULL CHECK (field IN ('householdSize','earnedCents','unearnedCents','medicalCents','dependentCareCents','childSupportCents','rentCents','utilityCents','monthsSinceCert','recomputeDifferenceCents')),
+  op TEXT NOT NULL CHECK (op IN ('gt','lt','eq')),
+  value BIGINT NOT NULL,
+  enabled BOOLEAN NOT NULL DEFAULT true,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, name)
+);
+CREATE TABLE IF NOT EXISTS qa_flag_lists (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  list_date DATE NOT NULL,
+  extract_id TEXT NOT NULL REFERENCES iee_extracts(id),
+  generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  n_items INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (tenant_id, list_date)
+);
+CREATE TABLE IF NOT EXISTS qa_flag_items (
+  id TEXT PRIMARY KEY,
+  list_id TEXT NOT NULL REFERENCES qa_flag_lists(id) ON DELETE CASCADE,
+  case_key TEXT NOT NULL,
+  worker_ref TEXT NOT NULL,
+  reasons TEXT NOT NULL,
+  UNIQUE (list_id, case_key)
+);
+
+-- Post-QA audits (X-14.2) and reviewer feedback (X-14.3). A finished QC review is audited after the fact by a State QA lead, an independent vendor, a federal reviewer (entered by a QA lead) or a peer.
+CREATE TABLE IF NOT EXISTS qa_audit_settings (
+  tenant_id TEXT NOT NULL,
+  auditor_type TEXT NOT NULL CHECK (auditor_type IN ('state','vendor','federal','peer')),
+  percent INT NOT NULL CHECK (percent BETWEEN 0 AND 100),
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, auditor_type)
+);
+CREATE TABLE IF NOT EXISTS qa_audits (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  period TEXT NOT NULL,
+  auditor_type TEXT NOT NULL CHECK (auditor_type IN ('state','vendor','federal','peer')),
+  auditor_user_id TEXT REFERENCES users(id),
+  auditor_name TEXT,
+  seed TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'drawn' CHECK (status IN ('drawn','done')),
+  score INT CHECK (score BETWEEN 0 AND 100),
+  result TEXT,
+  escalate BOOLEAN NOT NULL DEFAULT false,
+  escalation_note TEXT,
+  drawn_by TEXT,
+  drawn_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  recorded_by TEXT,
+  done_at TIMESTAMPTZ,
+  UNIQUE (tenant_id, case_id, auditor_type),
+  CHECK (status = 'drawn' OR (score IS NOT NULL AND result IS NOT NULL AND done_at IS NOT NULL))
+);
+CREATE TABLE IF NOT EXISTS qa_feedback (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  reviewer_id TEXT NOT NULL REFERENCES users(id),
+  audit_id TEXT REFERENCES qa_audits(id),
+  score INT NOT NULL CHECK (score BETWEEN 0 AND 100),
+  escalate BOOLEAN NOT NULL DEFAULT false,
+  note TEXT,
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Document screening (X-5.1, X-5.2, X-5.4). Flags are advice. A person confirms or dismisses each one, and the choice is kept.
+CREATE TABLE IF NOT EXISTS document_screenings (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  document_id uuid NOT NULL REFERENCES case_documents(id),
+  version INT NOT NULL,
+  requirement_code TEXT NOT NULL DEFAULT '',
+  flag_code TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  measured BOOLEAN NOT NULL DEFAULT false,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','confirmed','dismissed')),
+  decided_by TEXT,
+  decided_at TIMESTAMPTZ,
+  decision_note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (document_id, version, requirement_code, flag_code),
+  CHECK (status = 'open' OR (decided_by IS NOT NULL AND decided_at IS NOT NULL))
+);
+CREATE TABLE IF NOT EXISTS screening_measurements (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  run_by TEXT NOT NULL,
+  run_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sample_size INT NOT NULL CHECK (sample_size > 0),
+  agreement NUMERIC NOT NULL,
+  results TEXT NOT NULL
+);
+
+-- Income lines on a case and how each was verified (X-6.1, X-6.2). A line is reviewer-entered or read from the eligibility extract.
+CREATE TABLE IF NOT EXISTS income_sources (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  label TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('earned','unearned')),
+  amount_cents INT NOT NULL CHECK (amount_cents >= 0),
+  origin TEXT NOT NULL CHECK (origin IN ('reviewer','extract')),
+  data_source TEXT NOT NULL DEFAULT 'case' CHECK (data_source IN ('case','irs','ssa')),
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (case_id, label)
+);
+CREATE TABLE IF NOT EXISTS income_verifications (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  income_id TEXT NOT NULL REFERENCES income_sources(id),
+  method TEXT NOT NULL CHECK (method IN ('document','employer_payroll','data_match','collateral_contact','client_statement')),
+  verified_on DATE NOT NULL,
+  requirement_code TEXT,
+  document_id uuid REFERENCES case_documents(id),
+  matched_amount_cents INT CHECK (matched_amount_cents >= 0),
+  note TEXT,
+  recorded_by TEXT NOT NULL,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (method <> 'data_match' OR matched_amount_cents IS NOT NULL),
+  CHECK (method <> 'document' OR document_id IS NOT NULL)
+);
+CREATE TABLE IF NOT EXISTS income_settings (
+  tenant_id TEXT PRIMARY KEY,
+  self_attestation_allowed BOOLEAN NOT NULL DEFAULT true,
+  default_window_days INT CHECK (default_window_days IS NULL OR default_window_days > 0),
+  conflict_tolerance_cents INT NOT NULL DEFAULT 0 CHECK (conflict_tolerance_cents >= 0),
+  -- X-6.3: only where the State offers consent-based employer or payroll checks; the letter wording is the State's own and starts empty.
+  consent_verification_offered BOOLEAN NOT NULL DEFAULT false,
+  consent_letter_wording TEXT NOT NULL DEFAULT '',
+  -- X-6.4: the State's dollar threshold; empty means no threshold has been set, so nothing is flagged.
+  wage_threshold_cents INT CHECK (wage_threshold_cents IS NULL OR wage_threshold_cents >= 0),
+  -- X-6.5: income from the IRS or SSA is blocked until the State confirms the section S-4 handling rules, with a reason.
+  restricted_income_allowed BOOLEAN NOT NULL DEFAULT false,
+  restricted_income_reason TEXT,
+  restricted_income_changed_by TEXT,
+  restricted_income_changed_at TIMESTAMPTZ,
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS income_consents (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  person_name TEXT NOT NULL,
+  method TEXT NOT NULL CHECK (method IN ('written','verbal','electronic')),
+  given_on DATE NOT NULL,
+  expires_on DATE,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
+  note TEXT,
+  recorded_by TEXT NOT NULL,
+  withdrawn_on DATE,
+  withdrawn_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS employer_requests (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  income_id TEXT NOT NULL REFERENCES income_sources(id),
+  consent_id TEXT NOT NULL REFERENCES income_consents(id),
+  employer_name TEXT NOT NULL,
+  channel TEXT NOT NULL CHECK (channel IN ('mail','email','portal','phone')),
+  letter_body TEXT,
+  sent_on DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent','answered','no_answer')),
+  answered_on DATE,
+  response_amount_cents INT CHECK (response_amount_cents IS NULL OR response_amount_cents >= 0),
+  response_note TEXT,
+  recorded_by TEXT NOT NULL,
+  answered_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Wage data the State supplies (X-6.4): one row per case, employer and month. A later load for the same month replaces the amount.
+CREATE TABLE IF NOT EXISTS wage_records (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  employer TEXT NOT NULL,
+  period_month TEXT NOT NULL CHECK (period_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  amount_cents INT NOT NULL CHECK (amount_cents >= 0),
+  data_source TEXT NOT NULL DEFAULT 'case' CHECK (data_source IN ('case','irs','ssa')),
+  load_route TEXT NOT NULL CHECK (load_route IN ('file','feed','reviewer')),
+  batch_id TEXT,
+  loaded_by TEXT NOT NULL,
+  loaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (case_id, employer, period_month)
+);
+CREATE TABLE IF NOT EXISTS wage_batches (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  load_route TEXT NOT NULL,
+  rows_received INT NOT NULL,
+  rows_loaded INT NOT NULL,
+  rejects TEXT NOT NULL,
+  loaded_by TEXT NOT NULL,
+  loaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ===== Creates the extra-checks-before-approval tables: preapproval_runs (one pass over the extract of cases waiting for approval), preapproval_flags (one row per case and FNS 380-1 element a list flagged), preapproval_responses (what staff did about a flag). All three are append-only. They hold keyed case digests, worker references, offices and element codes, never figures, and nothing here refers to the QC sample, case due dates or document requests.
+CREATE TABLE IF NOT EXISTS preapproval_runs (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  extract_id TEXT NOT NULL REFERENCES iee_extracts(id),
+  -- One digest over the digests of every element list used, so the same extract checked with the same lists is recognised and not repeated.
+  lists_sha256 TEXT NOT NULL CHECK (lists_sha256 ~ '^[0-9a-f]{64}$'),
+  n_lists INT NOT NULL CHECK (n_lists >= 0),
+  n_cases INT NOT NULL CHECK (n_cases >= 0),
+  -- Cases the lists could not be applied to (a fact missing, or the State's rules not in force). They are counted and shown, never read as clear.
+  n_unchecked INT NOT NULL CHECK (n_unchecked >= 0 AND n_unchecked <= n_cases),
+  n_flagged_cases INT NOT NULL CHECK (n_flagged_cases >= 0),
+  n_flags INT NOT NULL CHECK (n_flags >= 0),
+  provenance TEXT NOT NULL CHECK (provenance IN ('seeded','real')),
+  run_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (extract_id, lists_sha256)
+);
+CREATE INDEX IF NOT EXISTS preapproval_runs_tenant ON preapproval_runs (tenant_id, created_at);
+
+CREATE TABLE IF NOT EXISTS preapproval_flags (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  run_id TEXT NOT NULL REFERENCES preapproval_runs(id),
+  case_key TEXT NOT NULL,
+  worker_ref TEXT,
+  office TEXT,
+  element_code TEXT NOT NULL CHECK (element_code ~ '^[0-9]{3}$'),
+  element_name TEXT NOT NULL,
+  list_file TEXT NOT NULL,
+  list_sha256 TEXT NOT NULL CHECK (list_sha256 ~ '^[0-9a-f]{64}$'),
+  fired_ranks TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (run_id, case_key, element_code)
+);
+CREATE INDEX IF NOT EXISTS preapproval_flags_case ON preapproval_flags (tenant_id, case_key, element_code);
+CREATE INDEX IF NOT EXISTS preapproval_flags_worker ON preapproval_flags (tenant_id, run_id, worker_ref);
+CREATE INDEX IF NOT EXISTS preapproval_flags_office ON preapproval_flags (tenant_id, run_id, office);
+
+CREATE TABLE IF NOT EXISTS preapproval_responses (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  flag_id TEXT NOT NULL REFERENCES preapproval_flags(id),
+  -- Copied from the flag when the response is saved, so a later run's flag for the same case and element shows the same answer.
+  case_key TEXT NOT NULL,
+  element_code TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('checked_no_change','checked_fixed','not_needed')),
+  reason TEXT,
+  responded_by TEXT NOT NULL,
+  responded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Only dismissing a flag needs a reason.
+  CHECK (outcome <> 'not_needed' OR (reason IS NOT NULL AND length(btrim(reason)) >= 10))
+);
+CREATE INDEX IF NOT EXISTS preapproval_responses_case ON preapproval_responses (tenant_id, case_key, element_code, responded_at);
+
+CREATE OR REPLACE FUNCTION preapproval_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION '% is append-only: record a new response or run the check again instead', TG_TABLE_NAME;
+END $$;
+DROP TRIGGER IF EXISTS preapproval_runs_no_change ON preapproval_runs;
+CREATE TRIGGER preapproval_runs_no_change BEFORE UPDATE OR DELETE ON preapproval_runs FOR EACH ROW EXECUTE FUNCTION preapproval_immutable();
+DROP TRIGGER IF EXISTS preapproval_runs_no_truncate ON preapproval_runs;
+CREATE TRIGGER preapproval_runs_no_truncate BEFORE TRUNCATE ON preapproval_runs FOR EACH STATEMENT EXECUTE FUNCTION preapproval_immutable();
+DROP TRIGGER IF EXISTS preapproval_flags_no_change ON preapproval_flags;
+CREATE TRIGGER preapproval_flags_no_change BEFORE UPDATE OR DELETE ON preapproval_flags FOR EACH ROW EXECUTE FUNCTION preapproval_immutable();
+DROP TRIGGER IF EXISTS preapproval_flags_no_truncate ON preapproval_flags;
+CREATE TRIGGER preapproval_flags_no_truncate BEFORE TRUNCATE ON preapproval_flags FOR EACH STATEMENT EXECUTE FUNCTION preapproval_immutable();
+DROP TRIGGER IF EXISTS preapproval_responses_no_change ON preapproval_responses;
+CREATE TRIGGER preapproval_responses_no_change BEFORE UPDATE OR DELETE ON preapproval_responses FOR EACH ROW EXECUTE FUNCTION preapproval_immutable();
+DROP TRIGGER IF EXISTS preapproval_responses_no_truncate ON preapproval_responses;
+CREATE TRIGGER preapproval_responses_no_truncate BEFORE TRUNCATE ON preapproval_responses FOR EACH STATEMENT EXECUTE FUNCTION preapproval_immutable();

@@ -34,11 +34,11 @@ function Activity({ q }: { q: string }) {
                 <TableCell className="text-right">{r.returnedForRework}</TableCell><TableCell className="text-right">{r.submittedLate ? <Chip tone="warn">{r.submittedLate}</Chip> : 0}</TableCell><TableCell className="text-right">{r.overdueOpen ? <Chip tone="bad">{r.overdueOpen}</Chip> : 0}</TableCell><TableCell className="text-right">{num(r.avgCycleDays)}</TableCell></TableRow>))}</TableBody></Table>)}
       </Panel>
       {stages.length > 0 && <Panel title="Average hours in each stage" hint="Counted when a case left the stage during the period." className="mb-4 overflow-x-auto p-0">
-        <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead>{stages.map((s) => <TableHead key={s} className="text-right">{s}</TableHead>)}</TableRow></TableHeader>
+        <Table aria-label="Average hours in each stage, by reviewer"><TableHeader><TableRow><TableHead>Reviewer</TableHead>{stages.map((s) => <TableHead key={s} className="text-right">{s}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{data.reviewers.map((r: any) => <TableRow key={r.reviewerId}><TableCell>{r.name}</TableCell>{stages.map((s) => <TableCell key={s} className="text-right">{num(r.avgHoursInStage[s])}</TableCell>)}</TableRow>)}</TableBody></Table>
       </Panel>}
       <Panel title="Regional Office outcomes" className="overflow-x-auto p-0">
-        <Table><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Approved</TableHead><TableHead className="text-right">Returned</TableHead><TableHead className="text-right">Disagreement</TableHead></TableRow></TableHeader>
+        <Table aria-label="Regional Office outcomes by reviewer"><TableHeader><TableRow><TableHead>Reviewer</TableHead><TableHead className="text-right">Approved</TableHead><TableHead className="text-right">Returned</TableHead><TableHead className="text-right">Disagreement</TableHead></TableRow></TableHeader>
           <TableBody>{data.reviewers.map((r: any) => <TableRow key={r.reviewerId}><TableCell>{r.name}</TableCell>{["approved", "returned", "disagreement"].map((k) => <TableCell key={k} className="text-right">{r.regionalOutcomes[k] ?? 0}</TableCell>)}</TableRow>)}</TableBody></Table>
       </Panel>
     </>
@@ -50,7 +50,7 @@ function Monthly({ q }: { q: string }) {
   return (
     <Panel title="Review time and returns by month" actions={<a className="usa-button usa-button--outline" href={`/api/reports/monthly?${q}&format=csv`}>Download CSV</a>} className="overflow-x-auto">
       {!data.months.length ? <Empty>No reviews were submitted in this period.</Empty> : (
-        <Table><TableHeader><TableRow><TableHead>Month</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Returned</TableHead><TableHead className="text-right">Days to submit</TableHead><TableHead className="text-right">Returned rate</TableHead></TableRow></TableHeader>
+        <Table aria-label="Review time and returns by month"><TableHeader><TableRow><TableHead>Month</TableHead><TableHead className="text-right">Submitted</TableHead><TableHead className="text-right">Returned</TableHead><TableHead className="text-right">Days to submit</TableHead><TableHead className="text-right">Returned rate</TableHead></TableRow></TableHeader>
           <TableBody>{data.months.map((m: any) => <TableRow key={m.month}><TableCell>{m.month}</TableCell><TableCell className="text-right">{m.submitted}</TableCell><TableCell className="text-right">{m.returned}</TableCell><TableCell className="text-right">{num(m.avgReviewDays)}</TableCell><TableCell className="text-right">{m.returnedRate === null ? "n/a" : `${(m.returnedRate * 100).toFixed(1)}%`}</TableCell></TableRow>)}</TableBody></Table>)}
     </Panel>
   );
@@ -64,7 +64,7 @@ function ErrorTypes({ q }: { q: string }) {
       <div className="mt-4 space-y-3">{data.reviewers.map((r: any) => (
         <Panel key={r.reviewerId} title={r.name} hint={`${r.reviews} ${r.reviews === 1 ? "review" : "reviews"} submitted in the period`}>
           {!Object.keys(r.byElement).length ? <Empty>No errors found in these reviews.</Empty> : (
-            <Table><TableHeader><TableRow><TableHead>Element</TableHead><TableHead className="text-right">Findings</TableHead><TableHead className="text-right">Dollars</TableHead></TableRow></TableHeader>
+            <Table aria-label="Error findings by element for one reviewer"><TableHeader><TableRow><TableHead>Element</TableHead><TableHead className="text-right">Findings</TableHead><TableHead className="text-right">Dollars</TableHead></TableRow></TableHeader>
               <TableBody>{Object.entries<any>(r.byElement).map(([k, v]) => <TableRow key={k}><TableCell>{k}</TableCell><TableCell className="text-right">{v.n}</TableCell><TableCell className="text-right">${(v.dollars / 100).toFixed(0)}</TableCell></TableRow>)}</TableBody></Table>)}
           {Object.keys(r.byCause).length > 0 && <p className="mt-2 text-sm text-muted-foreground">Causes: {Object.entries(r.byCause).map(([k, n]) => `${k} (${n})`).join(", ")}</p>}
         </Panel>))}</div>

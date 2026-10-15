@@ -50,7 +50,7 @@ export class ReviewerReportService {
   private async load(reviewers: { id: string }[]) {
     if (!reviewers.length) return { cases: [] as CaseRow[], events: new Map<string, Ev[]>(), ro: [] as any[] };
     const ids = reviewers.map((r) => r.id);
-    const cases = await q<CaseRow>(this.db, `SELECT id, reviewer_id, to_char(assigned_date,'YYYY-MM-DD') AS assigned_date, to_char(due_date,'YYYY-MM-DD') AS due_date, stage, created_at, data FROM cases WHERE tenant_id=$1 AND reviewer_id = ANY($2)`, [this.cfg.tenantId, ids]);
+    const cases = await q<CaseRow>(this.db, `SELECT id, reviewer_id, to_char(assigned_date,'YYYY-MM-DD') AS assigned_date, to_char(due_date,'YYYY-MM-DD') AS due_date, stage, created_at, data FROM cases WHERE tenant_id=$1 AND kind='qc' AND reviewer_id = ANY($2)`, [this.cfg.tenantId, ids]);
     const events = new Map<string, Ev[]>();
     if (cases.length) for (const e of await q<Ev>(this.db, `SELECT case_id, from_value, to_value, how, at FROM case_events WHERE tenant_id=$1 AND kind='stage' AND case_id = ANY($2) ORDER BY at, id`, [this.cfg.tenantId, cases.map((c) => c.id)])) (events.get(e.case_id) ?? events.set(e.case_id, []).get(e.case_id)!).push({ ...e, at: new Date(e.at) });
     const ro = cases.length ? await q<any>(this.db, `SELECT case_id, outcome, at FROM regional_outcomes WHERE tenant_id=$1 AND case_id = ANY($2)`, [this.cfg.tenantId, cases.map((c) => c.id)]) : [];

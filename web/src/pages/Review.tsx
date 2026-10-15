@@ -25,7 +25,7 @@ export default function Review({ go }: { go: (t: string) => void }) {
       <PageHead title="Second-party review" sub="A supervisor looks at every completed case, whether or not it has an error (QC Policy Memo 16-02). When you clear a case, the FNS-380 records you as the supervisor, with the date." />
       <Panel className="overflow-x-auto p-0">
         {rv.length === 0 ? <Empty>Nothing is waiting for your review. Completed cases appear here.</Empty> : (
-          <Table>
+          <Table aria-label="Cases waiting for second-party review">
             <TableCaption className="sr-only">Completed cases waiting for second-party review</TableCaption>
             <TableHeader><TableRow><TableHead>Review number</TableHead><TableHead>Case number</TableHead><TableHead>Office</TableHead><TableHead>Result</TableHead><TableHead><span className="sr-only">Action</span></TableHead></TableRow></TableHeader>
             <TableBody>{rv.map((t) => (

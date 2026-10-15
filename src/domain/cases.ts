@@ -4,7 +4,7 @@
 /**
  * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work and findings, computes the variance, handles second-party clearance and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal. Also draws analytics from completed reviews.
  * @module domain/cases
- * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; src/export/snapqcs.ts
+ * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); src/export/snapqcs.ts
  * @remarks
  * Data handled: the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is tenant scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
@@ -17,7 +17,8 @@ import type { TenantConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import type { Principal, CaseRef } from '../policy/permissions.js';
 import { Policy } from '../policy/permissions.js';
-import { variance, type Inputs, type Variance } from './calc.js';
+import { variance, calcFacts, CALC_TARGETS, type Inputs, type Variance } from './calc.js';
+import { proveResult } from '../rules/smt.js';
 import { eligibilitySchema } from './eligibility.js';
 import { QcRules } from './qcRules.js';
 import { lineLabels } from './lines.js';
@@ -138,13 +139,38 @@ export class CaseService {
   // ---------- intake (sidecar adapters / extracts) ----------
   async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; ewRef?: string | null; face: CaseData['face']; ew: Inputs }) {
     if (!this.policy.has(p, 'intake:write')) return this.deny(p, 'case.intake', undefined, 'no intake permission');
-    const issues: string[] = [];
-    if (c.type !== 'Active' && c.type !== 'Negative') issues.push('Case type must be Active or Negative');
+    const issues = this.intakeIssues(c);
     if (!/^\d{6}$/.test(c.reviewNo)) issues.push('Review number must be six digits');
-    if (!/^\d{4}-\d{2}$/.test(c.sampleMonth)) issues.push('Sample month must be YYYY-MM');
-    if (!(c.ew.hh >= 1)) issues.push('Household size is missing');
     if (issues.length) { await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { issues, reviewNo: c.reviewNo } }); throw new DomainError('invalid_case', issues.join('; '), 422); }
     const listed = await this.checkSampleList(p, c);
+    const id = await this.create(p, c, 'qc', 'Case received from the eligibility system extract');
+    if (listed) await this.db.query('UPDATE sample_list SET case_id=$2 WHERE tenant_id=$1 AND review_no=$3', [this.cfg.tenantId, id, c.reviewNo]);
+    await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'Case received from the sample list');
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });
+    return id;
+  }
+
+  /** X-2.1: a QA review is a case of kind "qa". It runs through the same stages and rules as a QC case but is never in the sample list, QC totals, exports or transmittals. */
+  async intakeQa(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; face: CaseData['face']; ew: Inputs }) {
+    if (!this.policy.has(p, 'case:assign')) return this.deny(p, 'case.intake_qa', undefined, 'only supervisors start QA reviews');
+    const issues = this.intakeIssues(c);
+    if (issues.length) throw new DomainError('invalid_case', issues.join('; '), 422);
+    const id = await this.create(p, c, 'qa', 'QA review started from the pre-sample draw');
+    await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'QA review started');
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake_qa', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });
+    return id;
+  }
+
+  private intakeIssues(c: { type: string; sampleMonth: string; ew: Inputs }): string[] {
+    const issues: string[] = [];
+    if (c.type !== 'Active' && c.type !== 'Negative') issues.push('Case type must be Active or Negative');
+    if (!/^\d{4}-\d{2}$/.test(c.sampleMonth)) issues.push('Sample month must be YYYY-MM');
+    if (!(c.ew.hh >= 1)) issues.push('Household size is missing');
+    return issues;
+  }
+
+  /** Builds the case record and tasks for either kind and inserts it. */
+  private async create(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; ewRef?: string | null; face: CaseData['face']; ew: Inputs }, kind: 'qc' | 'qa', received: string): Promise<string> {
     const due = disposalDeadline(c.sampleMonth, this.qc.dispositionDays(c.sampleMonth));
     const id = randomUUID();
     const d: CaseData = {
@@ -157,14 +183,11 @@ export class CaseService {
       ...(c.ew.rent + c.ew.util > 0 ? [{ k: 'll', label: 'Verify rent and utilities', st: 'Open' as const, req: true }] : []),
     ];
     d.docs = [{ elem: 150, label: 'Household composition', st: 'Missing' }, ...(c.ew.earned > 0 ? [{ elem: 311, label: 'Wage verification', st: 'Missing' as const }] : []), ...(c.ew.rent + c.ew.util > 0 ? [{ elem: 363, label: 'Shelter verification', st: 'Missing' as const }] : [])];
-    this.hist(d, p, 'Case received from the eligibility system extract');
+    this.hist(d, p, received);
     try {
-      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data, ew_ref) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
-        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type, c.sampleMonth, c.office, due, JSON.stringify(d), c.ewRef ?? null]);
+      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, due_date, data, ew_ref, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10,$11)',
+        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, c.type, c.sampleMonth, c.office, due, JSON.stringify(d), c.ewRef ?? null, kind]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
-    if (listed) await this.db.query('UPDATE sample_list SET case_id=$2 WHERE tenant_id=$1 AND review_no=$3', [this.cfg.tenantId, id, c.reviewNo]);
-    await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'Case received from the sample list');
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });
     return id;
   }
 
@@ -202,7 +225,7 @@ export class CaseService {
     const V = s.data.face.program === 'Negative' ? null : variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
     const tasks = await q<any>(this.db, "SELECT id, gate_id, kind, status, payload, decision, reason, created_at, decided_at FROM hitl_tasks WHERE case_id=$1 ORDER BY created_at", [id]);
     const clearances = await q<any>(this.db, 'SELECT id, clearer_id, decision, comment, amendments, at FROM clearances WHERE case_id=$1 ORDER BY at', [id]);
-    const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.tenant_id=$2 ORDER BY c.at', [id, this.cfg.tenantId]);
+    const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.source, c.info_date::text AS "infoDate", c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.tenant_id=$2 ORDER BY c.at', [id, this.cfg.tenantId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.read', resourceType: 'case', resourceId: id, outcome: 'success' });
     return { summary: this.summary(r), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCentsOrNull(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
   }
@@ -288,6 +311,7 @@ export class CaseService {
     const open = await q<any>(this.db, "SELECT id FROM hitl_tasks WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')", [id]);
     if (open.length && s.stage >= this.marks.determination) throw new DomainError('suggestions_open', 'Decide each open model suggestion (accept or reject) before moving on', 409);
     const next = s.stage + 1;
+    if (r.kind === 'qa' && next > this.marks.cleared) return this.deny(p, 'case.advance', id, 'a QA review ends at second-party review and is never sent to the Federal office');
     const set: Record<string, any> = { stage: next };
     if (kindAt(this.marks, next) === 'clearance') {
       set.item8 = V.item8; set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
@@ -303,15 +327,17 @@ export class CaseService {
   }
 
   // ---------- contact log and draft letters (Handbook field investigation) ----------
-  static readonly CONTACT_KINDS = ['Phone call', 'Letter drafted', 'Email', 'Interview', 'Collateral contact', 'Data match'] as const;
-  async addContact(p: Principal, id: string, kind: string, outcome: string) {
+  static readonly CONTACT_KINDS = ['Phone call', 'Letter drafted', 'Email', 'Interview', 'Collateral contact', 'Data match', 'Household document', 'State system record'] as const;
+  async addContact(p: Principal, id: string, kind: string, outcome: string, info?: { source?: string; infoDate?: string }) {
     const r = await this.row(id);
     const dec = this.policy.canWorkCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'contact.add', id, dec.reason);
     if (!(CaseService.CONTACT_KINDS as readonly string[]).includes(kind)) throw new DomainError('bad_kind', 'Unknown contact type', 400);
     if ((outcome ?? '').trim().length < 3) throw new DomainError('outcome_required', 'Say who was contacted and what came of it', 400);
+    const source = (info?.source ?? '').trim().slice(0, 200) || null;
+    if (info?.infoDate && !/^\d{4}-\d{2}-\d{2}$/.test(info.infoDate)) throw new DomainError('bad_date', 'Give the date the information is from as year-month-day', 400);
     const cid = randomUUID();
-    await this.db.query('INSERT INTO contacts (id, tenant_id, case_id, kind, outcome, by_user) VALUES ($1,$2,$3,$4,$5,$6)', [cid, this.cfg.tenantId, id, kind, outcome.trim().slice(0, 1000), p.id]);
+    await this.db.query('INSERT INTO contacts (id, tenant_id, case_id, kind, outcome, source, info_date, by_user) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [cid, this.cfg.tenantId, id, kind, outcome.trim().slice(0, 1000), source, info?.infoDate ?? null, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'contact.add', resourceType: 'case', resourceId: id, outcome: 'success', detail: { kind } });
     return cid;
   }
@@ -332,6 +358,20 @@ export class CaseService {
       : `Re: SNAP quality control review, case ${s.review_no}\n\nDear household,\n\nTo complete your review we need the following by ${when}:\n  - ${label}\n  - Any pay stubs, benefit letters, lease, utility and medical bills for ${month}\n\nSend by mail, upload or drop off at [address]. Call [QC office number] with questions.\n\n[State letterhead / signature block]`;
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'letter.draft', resourceType: 'case', resourceId: id, outcome: 'success', detail: { task: taskKey } });
     return { body, placeholder: true, sent: false };
+  }
+
+  // ---------- proof script (X-10.3) ----------
+  /** A script an outside solver can check: the worksheet result of one side (the reviewer's figures or the State's) follows from the rules in force for the sample month and this case's figures. Carries household figures, so it is case data. */
+  async proof(p: Principal, id: string, side: 'reviewer' | 'state') {
+    const r = await this.row(id);
+    const dec = this.policy.canReadCase(p, this.ref(r));
+    if (!dec.allow) return this.deny(p, 'case.proof', id, dec.reason);
+    const s = this.shape(r);
+    if (s.data.face.program === 'Negative') throw new DomainError('not_applicable', 'A negative case review has no benefit worksheet to prove', 409);
+    const ctx = this.ctx(s.sample_month);
+    const out = proveResult(ctx.rules, calcFacts(side === 'state' ? s.data.ew : s.data.sq, ctx), ctx.scope, [...CALC_TARGETS]);
+    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.proof', resourceType: 'case', resourceId: id, outcome: 'success', detail: { side, ruleSetHash: out.ruleSetHash, rules: out.rulesUsed.length } });
+    return { side, sampleMonth: s.sample_month, ruleSetHash: out.ruleSetHash, expected: 'unsat', rulesUsed: out.rulesUsed, claimed: out.claimed, smt: out.smt };
   }
 
   // ---------- case record preview ----------
@@ -472,7 +512,7 @@ export class CaseService {
     const taken = new Set<string>(open.flatMap((t) => JSON.parse(t.case_ids) as string[]));
     // The federal fiscal year runs October to September: a sample month of 2026-10 belongs to FY2027.
     const fyOf = (sm: string) => { const [y, m] = sm.split('-').map(Number); return m >= 10 ? y + 1 : y; };
-    const all = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND stage=$2 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId, this.marks.cleared]);
+    const all = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND kind='qc' AND stage=$2 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId, this.marks.cleared]);
     const rows = all.filter((r) => !taken.has(r.id) && fyOf(r.sample_month) === fy);
     if (!rows.length) throw new DomainError('nothing_to_send', `No cleared cases for fiscal year ${fy} that are not already sent to the Federal office`, 409);
     const cases = await this.exportRows(rows);
@@ -526,7 +566,7 @@ export class CaseService {
   /** Error rates by office over transmitted Active reviews: the same counting as `analytics` (cases with an error over cases reviewed, error dollars over dollars issued).
    *  Run by the system, so no one's access limit applies; it feeds the office error-rate alerts (X-18.3) and returns counts only. */
   async officeRates(): Promise<{ office: string; cases: number; errors: number; caseRate: number | null; issuedCents: number; errorCents: number; dollarRate: number | null }[]> {
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage=$2`, [this.cfg.tenantId, this.marks.released]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage=$2`, [this.cfg.tenantId, this.marks.released]);
     const by = new Map<string, { cases: number; errors: number; issued: number; err$: number }>();
     for (const s of rows.map((r) => this.shape(r))) {
       const f = this.reviewFacts(s);
@@ -542,7 +582,7 @@ export class CaseService {
   async paymentErrorFacts(p: Principal) {
     if (this.policy.analyticsScope(p) !== 'state') return this.deny(p, 'analytics.read', undefined, 'statewide access is required');
     const post = this.policy.postTransmissionOnly(p);
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
     return rows.filter((r) => !post || r.stage === this.marks.released).map((r) => this.shape(r)).map((s) => ({ id: s.id as string, sampleMonth: s.sample_month as string, office: s.office as string, ...this.reviewFacts(s) }));
   }
 
@@ -570,25 +610,27 @@ export class CaseService {
   // ---------- statewide analytics (post-transmission only for statewide roles) ----------
   // Dollar error rate = error dollars / dollars issued, over completed Active reviews only (Negative reviews have a separate case and procedural error rate).
   // This is the sample rate, not the weighted payment error rate; the weighted rate is computed by PaymentErrorRateService from the sample frames.
-  async analytics(p: Principal) {
+  async analytics(p: Principal, opts?: { releasedOnly?: boolean }) {
     const scope = this.policy.analyticsScope(p);
     if (scope === 'none') return this.deny(p, 'analytics.read', undefined, 'no analytics access');
     const post = this.policy.postTransmissionOnly(p);
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
     const use = rows.filter((r) => {
-      if (post && r.stage !== this.marks.released) return false; // QC results are not shared before transmission to FNS
+      if ((post || opts?.releasedOnly) && r.stage !== this.marks.released) return false; // QC results are not shared before transmission to FNS
       if (scope === 'office') return r.office === p.office;
       if (scope === 'self') return r.reviewer_id === p.id;
       if (scope === 'unit') return r.reviewer_supervisor_id === p.id; // reviewers who report to this supervisor
       if (scope === 'state') return true;
       return false; // fail closed on any scope not handled above
     }).map((r) => this.shape(r));
-    const blank = () => ({ n: 0, err: 0, dollars: 0, issued: 0 });
+    const blank = () => ({ n: 0, err: 0, dollars: 0, issued: 0, over: 0, under: 0 });
     const byOffice: Record<string, ReturnType<typeof blank>> = {};
     /** Cumulative by federal fiscal year (October to September), the period the payment error rate is reported over. */
     const byFiscalYear: Record<string, ReturnType<typeof blank>> = {};
     const fyKey = (sm: string) => { const [y, m] = sm.split('-').map(Number); return String(m >= 10 ? y + 1 : y); };
     const byMonth: Record<string, ReturnType<typeof blank>> = {};
+    /** Sample month and office together, keyed `YYYY-MM|office`: the rows of the State review results report (X-15.1). */
+    const byMonthOffice: Record<string, ReturnType<typeof blank>> = {};
     const byElem: Record<string, { n: number; dollars: number; agency: number; client: number }> = {};
     const byCause: Record<string, { n: number; dollars: number; party: 'agency' | 'client' | 'other' }> = {};
     /** Sample months with no published tolerance: those reviews are counted but cannot be classed as error or not. */
@@ -599,11 +641,11 @@ export class CaseService {
       if (!f.rated) unrated[s.sample_month] = (unrated[s.sample_month] ?? 0) + 1;
       const err = f.over + f.under;
       issued += f.allot;
-      for (const b of [(byOffice[s.office] ??= blank()), (byMonth[s.sample_month] ??= blank()), (byFiscalYear[fyKey(s.sample_month)] ??= blank())]) { b.n++; b.issued += f.allot; }
+      for (const b of [(byOffice[s.office] ??= blank()), (byMonth[s.sample_month] ??= blank()), (byFiscalYear[fyKey(s.sample_month)] ??= blank()), (byMonthOffice[`${s.sample_month}|${s.office}`] ??= blank())]) { b.n++; b.issued += f.allot; }
       if (err > 0) {
         errors++; dollars += err;
         under += f.under; over += f.over;
-        for (const b of [byOffice[s.office], byMonth[s.sample_month], byFiscalYear[fyKey(s.sample_month)]]) { b.err++; b.dollars += err; }
+        for (const b of [byOffice[s.office], byMonth[s.sample_month], byFiscalYear[fyKey(s.sample_month)], byMonthOffice[`${s.sample_month}|${s.office}`]]) { b.err++; b.dollars += err; b.over += f.over; b.under += f.under; }
         for (const f of s.data.findings) {
           const e = (byElem[f.elem] ??= { n: 0, dollars: 0, agency: 0, client: 0 });
           e.n++; e.dollars += f.amount;
@@ -615,6 +657,6 @@ export class CaseService {
       }
     }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'analytics.read', outcome: 'success', detail: { scope, postTransmissionOnly: post, cases: use.length } });
-    return { scope, postTransmissionOnly: post, cases: use.length, errors, errorRate: use.length ? errors / use.length : null, issuedDollars: issued, errorDollars: dollars, dollarErrorRate: issued ? dollars / issued : null, overissuedDollars: over, underissuedDollars: under, unratedReviewsByMonth: unrated, byOffice, byMonth, byFiscalYear, byElem, byCause };
+    return { scope, postTransmissionOnly: post || !!opts?.releasedOnly, cases: use.length, errors, errorRate: use.length ? errors / use.length : null, issuedDollars: issued, errorDollars: dollars, dollarErrorRate: issued ? dollars / issued : null, overissuedDollars: over, underissuedDollars: under, unratedReviewsByMonth: unrated, byOffice, byMonth, byMonthOffice, byFiscalYear, byElem, byCause };
   }
 }

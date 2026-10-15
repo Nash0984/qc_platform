@@ -3,9 +3,10 @@
 
 /**
  * @file Training library and learner progress: modules and lessons are authored as drafts, verified by someone other than the author, then published; learners take quizzes, supervisors push assignments, and error-finding trends point to modules for each element. Also awards badges.
+ * @see X-17.5
  * @module domain/training
  * @remarks
- * Data handled: staff names (display names) in progress and assignment views and aggregate finding counts by element; no client personal data is returned; every change is audited.
+ * Data handled: staff names (display names) in progress and assignment views and aggregate finding counts by element; no client personal data is returned; a passed module with a validity period issues a certificate (serial, module, score, dates) and a refresher reminder before it runs out; every change is audited.
  * Access: `training:author`, `training:verify` and `training:manage` for authoring, verifying and managing (supervisors only for their own unit unless `user:admin`); `case:read:state` or `user:admin` widens training views to the whole State; `training:progress:team` shows an eligibility supervisor the progress of the people the eligibility system names them manager of; any signed-in person can take modules and see their own progress; trends also need `training:manage`.
  */
 import { randomUUID } from 'node:crypto';
@@ -18,6 +19,8 @@ import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
 import { stageMarks } from './stages.js';
 import { ELNAME } from './codes.js';
+import type { AlertService } from './alerts.js';
+import { toYmd } from './deadlines.js';
 
 const arr = <T extends z.ZodTypeAny>(t: T) => z.array(t).max(100).default([]);
 const Question = z.object({ prompt: z.string().trim().min(5).max(500), options: z.array(z.string().trim().min(1).max(300)).min(2).max(8), correct: z.number().int().min(0), explanation: z.string().max(1000).optional() }).strict()
@@ -42,15 +45,17 @@ export const ModuleSchema = z.object({
   required: z.boolean().default(false),
   /** The state sets the pass mark and attempt limit; neither has a default. */
   passScore: z.number().int().min(1).max(100).optional(), maxAttempts: z.number().int().min(1).max(50).optional(),
+  /** X-17.5: months a pass stays good, and days before it runs out that the refresher reminder goes. Both are the State's; a reminder needs a validity period. */
+  validMonths: z.number().int().min(1).max(120).optional(), refresherDays: z.number().int().min(1).max(365).optional(),
   lessons: z.array(LessonSchema).max(60).default([]),
-}).strict();
+}).strict().refine((m) => m.refresherDays === undefined || m.validMonths !== undefined, 'A refresher reminder needs a validity period');
 
 const j = (v: unknown) => JSON.stringify(v);
 const unj = (s: string) => JSON.parse(s);
 
 export class TrainingService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private alerts?: AlertService) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'training', resourceId: undefined, outcome: 'deny', detail: { reason: why } });
@@ -74,9 +79,9 @@ export class TrainingService {
     if (b.element !== undefined && !Object.hasOwn(ELNAME, String(b.element))) throw new DomainError('bad_element', `Unknown element ${b.element}`, 400);
     if (await one(this.db, 'SELECT 1 FROM training_modules WHERE tenant_id=$1 AND code=$2', [this.cfg.tenantId, b.code])) throw new DomainError('duplicate', 'A module with this code already exists', 409);
     const id = randomUUID();
-    await this.db.query(`INSERT INTO training_modules (id,tenant_id,code,kind,title,description,element,program,difficulty,minutes,prerequisites,objectives,refs,required,pass_score,max_attempts,created_by)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
-      [id, this.cfg.tenantId, b.code, b.kind, b.title, b.description ?? null, b.element ?? null, b.program ?? null, b.difficulty ?? null, b.minutes ?? null, j(b.prerequisites), j(b.objectives), j(b.refs), b.required, b.passScore ?? null, b.maxAttempts ?? null, p.id]);
+    await this.db.query(`INSERT INTO training_modules (id,tenant_id,code,kind,title,description,element,program,difficulty,minutes,prerequisites,objectives,refs,required,pass_score,max_attempts,valid_months,refresher_days,created_by)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+      [id, this.cfg.tenantId, b.code, b.kind, b.title, b.description ?? null, b.element ?? null, b.program ?? null, b.difficulty ?? null, b.minutes ?? null, j(b.prerequisites), j(b.objectives), j(b.refs), b.required, b.passScore ?? null, b.maxAttempts ?? null, b.validMonths ?? null, b.refresherDays ?? null, p.id]);
     for (const [i, l] of b.lessons.entries()) await this.insertLesson(p, id, i + 1, l);
     await this.log(p, 'training.module.create', id, { code: b.code, lessons: b.lessons.length });
     return { id };
@@ -163,8 +168,13 @@ export class TrainingService {
     const ls = await q<any>(this.db, 'SELECT id, questions FROM training_lessons WHERE module_id=$1 ORDER BY seq', [moduleId]);
     const qs = ls.flatMap((l) => (unj(l.questions) as any[]).map((x, i) => ({ lesson: l.id, i, x })));
     if (!qs.length) throw new DomainError('no_quiz', 'This module has no questions; mark it complete instead', 409);
-    const prev = await one<any>(this.db, 'SELECT * FROM training_completions WHERE module_id=$1 AND user_id=$2', [moduleId, p.id]);
-    if (prev?.status === 'passed') throw new DomainError('already_passed', 'Already passed', 409);
+    let prev = await one<any>(this.db, 'SELECT * FROM training_completions WHERE module_id=$1 AND user_id=$2', [moduleId, p.id]);
+    if (prev?.status === 'passed') {
+      // X-17.5: once the certificate has run out, the person takes the module again.
+      if (!(await this.certificateExpired(moduleId, p.id))) throw new DomainError('already_passed', 'Already passed', 409);
+      await this.db.query(`UPDATE training_completions SET status='in_progress', attempts=0, completed_at=NULL WHERE id=$1`, [prev.id]);
+      prev = { ...prev, status: 'in_progress', attempts: 0 };
+    }
     if (prev && prev.attempts >= m.max_attempts) throw new DomainError('no_attempts', 'No attempts left. Ask your supervisor to reset it.', 409);
     const right = qs.filter((s) => (answers[s.lesson] ?? [])[s.i] === s.x.correct).length;
     const score = Math.round((100 * right) / qs.length);
@@ -173,6 +183,7 @@ export class TrainingService {
     if (prev) await this.db.query(`UPDATE training_completions SET attempts=attempts+1, best_score=GREATEST(COALESCE(best_score,0),$2), status=$3, completed_at=CASE WHEN $3='passed' THEN now() ELSE NULL END WHERE id=$1`, [id, score, passed ? 'passed' : 'failed']);
     else await this.db.query(`INSERT INTO training_completions (id,tenant_id,module_id,user_id,status,best_score,attempts,completed_at) VALUES ($1,$2,$3,$4,$5,$6,1,$7)`, [id, this.cfg.tenantId, moduleId, p.id, passed ? 'passed' : 'failed', score, passed ? new Date().toISOString() : null]);
     await this.log(p, 'training.attempt', moduleId, { score, passed });
+    if (passed) await this.ensureCertificate(p.id, m, score);
     const badges = passed ? await this.awardBadges(p.id) : [];
     return { score, passed, passScore: m.pass_score, review: qs.map((s) => ({ lesson: s.lesson, i: s.i, correct: s.x.correct, explanation: s.x.explanation ?? null })), badges };
   }
@@ -183,7 +194,9 @@ export class TrainingService {
     if (m.status !== 'published') throw new DomainError('not_found', 'Module not found', 404);
     const quiz = await one<any>(this.db, `SELECT 1 FROM training_lessons WHERE module_id=$1 AND questions <> '[]'`, [moduleId]);
     if (quiz) throw new DomainError('has_quiz', 'This module is completed by passing its questions', 409);
-    await this.db.query(`INSERT INTO training_completions (id,tenant_id,module_id,user_id,status,attempts,completed_at) VALUES ($1,$2,$3,$4,'passed',1,now()) ON CONFLICT (module_id,user_id) DO NOTHING`, [randomUUID(), this.cfg.tenantId, moduleId, p.id]);
+    const expired = await this.certificateExpired(moduleId, p.id);
+    await this.db.query(`INSERT INTO training_completions (id,tenant_id,module_id,user_id,status,attempts,completed_at) VALUES ($1,$2,$3,$4,'passed',1,now()) ON CONFLICT (module_id,user_id) DO UPDATE SET completed_at=now() WHERE $5`, [randomUUID(), this.cfg.tenantId, moduleId, p.id, expired]);
+    await this.ensureCertificate(p.id, m, null);
     await this.log(p, 'training.read', moduleId);
     await this.awardBadges(p.id);
   }
@@ -258,7 +271,7 @@ export class TrainingService {
     const shift = (ym: string, n: number) => { const [y, m] = ym.split('-').map(Number); const t = y * 12 + (m - 1) + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
     const curFrom = shift(b.endMonth, -(b.months - 1)), prevFrom = shift(b.endMonth, -(2 * b.months - 1));
     const all = this.can(p, 'user:admin') || this.can(p, 'case:read:state');
-    const rows = await q<any>(this.db, `SELECT c.sample_month, c.data FROM cases c WHERE c.tenant_id=$1 AND c.stage>=$2 AND c.sample_month BETWEEN $3 AND $4 AND ($5 OR c.reviewer_id IN (SELECT id FROM users WHERE supervisor_id=$6))`,
+    const rows = await q<any>(this.db, `SELECT c.sample_month, c.data FROM cases c WHERE c.tenant_id=$1 AND c.kind='qc' AND c.stage>=$2 AND c.sample_month BETWEEN $3 AND $4 AND ($5 OR c.reviewer_id IN (SELECT id FROM users WHERE supervisor_id=$6))`,
       [this.cfg.tenantId, stageMarks(this.cfg).cleared, prevFrom, b.endMonth, all, p.id]);
     const cnt: Record<string, { cur: number; prev: number }> = {};
     for (const r of rows) for (const f of JSON.parse(r.data).findings ?? []) { const e = (cnt[f.elem] ??= { cur: 0, prev: 0 }); if (r.sample_month >= curFrom) e.cur++; else e.prev++; }
@@ -273,6 +286,58 @@ export class TrainingService {
   }
 
   // ---- badges ----
+  // ---- X-17.5: certificates and refresher reminders ----
+  /** True when the person's current certificate for the module is past its date. A module with no validity period never expires. */
+  private async certificateExpired(moduleId: string, userId: string): Promise<boolean> {
+    const c = await one<any>(this.db, `SELECT expires_on FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current' ORDER BY issued_on DESC, serial DESC LIMIT 1`, [moduleId, userId]);
+    return !!c && toYmd(new Date(c.expires_on)) < toYmd(new Date());
+  }
+  /** Issues a certificate when the module has a validity period and the person has no certificate that is still good. An older one is marked superseded and its reminder is closed. */
+  private async ensureCertificate(userId: string, m: any, score: number | null): Promise<void> {
+    if (m.valid_months == null) return;
+    const today = toYmd(new Date());
+    const live = await one<any>(this.db, `SELECT 1 FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current' AND expires_on >= $3`, [m.id, userId, today]);
+    if (live) return;
+    const old = await q<any>(this.db, `SELECT id FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current'`, [m.id, userId]);
+    const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + Number(m.valid_months));
+    const serial = `TC-${today.replace(/-/g, '').slice(0, 6)}-${randomUUID().slice(0, 8).toUpperCase()}`;
+    await this.db.query(`UPDATE training_certificates SET status='superseded' WHERE module_id=$1 AND user_id=$2 AND status='current'`, [m.id, userId]);
+    await this.db.query(`INSERT INTO training_certificates (id,tenant_id,module_id,user_id,serial,module_code,module_title,score,issued_on,expires_on) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [randomUUID(), this.cfg.tenantId, m.id, userId, serial, m.code, m.title, score, today, toYmd(d)]);
+    await this.alerts?.resolveTraining(old.map((o) => o.id));
+    await this.audit.append({ actorId: userId, actorRoles: [], action: 'training.certificate.issue', resourceType: 'training', resourceId: m.id, outcome: 'success', detail: { serial, expiresOn: toYmd(d) } });
+  }
+  /** The person's own certificates, current first. */
+  async myCertificates(p: Principal) {
+    if (p.kind !== 'human') return this.deny(p, 'training.certificates', 'sign in as a person');
+    const today = toYmd(new Date());
+    const rows = await q<any>(this.db, `SELECT serial, module_code AS "moduleCode", module_title AS "moduleTitle", score, issued_on AS "issuedOn", expires_on AS "expiresOn", status FROM training_certificates WHERE tenant_id=$1 AND user_id=$2 ORDER BY (status='current') DESC, issued_on DESC`, [this.cfg.tenantId, p.id]);
+    return rows.map((r) => ({ ...r, issuedOn: toYmd(new Date(r.issuedOn)), expiresOn: toYmd(new Date(r.expiresOn)), expired: r.status === 'current' && toYmd(new Date(r.expiresOn)) < today }));
+  }
+  /**
+   * Sends the refresher reminder, once per certificate, when today is within the module's reminder days of the expiry date (or past it).
+   * Runs on a timer, and on request for a person who can manage training.
+   */
+  async refresherSweep(today = toYmd(new Date())): Promise<{ reminded: number }> {
+    const due = await q<any>(this.db, `SELECT c.id, c.user_id, c.module_code, c.expires_on FROM training_certificates c JOIN training_modules m ON m.id=c.module_id
+      WHERE c.tenant_id=$1 AND c.status='current' AND c.refresher_sent_on IS NULL AND m.refresher_days IS NOT NULL AND m.status<>'retired'
+        AND c.expires_on - m.refresher_days <= $2::date`, [this.cfg.tenantId, today]);
+    let reminded = 0;
+    for (const c of due) {
+      const on = toYmd(new Date(c.expires_on));
+      const text = on < today ? `your training certificate ran out on ${on}. Take the module again.` : `your training certificate runs out on ${on}. Take the module again before then.`;
+      await this.alerts?.raiseTraining(c.id, `Training ${c.module_code}`, c.user_id, text);
+      await this.db.query('UPDATE training_certificates SET refresher_sent_on=$2 WHERE id=$1', [c.id, today]);
+      reminded++;
+    }
+    if (reminded) await this.audit.append({ actorId: 'system', actorRoles: ['service'], action: 'training.refresher', resourceType: 'training', resourceId: undefined, outcome: 'success', detail: { reminded } });
+    return { reminded };
+  }
+  async runRefresherSweep(p: Principal) {
+    if (!this.can(p, 'training:manage')) return this.deny(p, 'training.refresher', 'no permission to manage training');
+    return this.refresherSweep();
+  }
+
   async createBadge(p: Principal, input: unknown): Promise<{ id: string }> {
     if (!this.can(p, 'training:manage')) return this.deny(p, 'training.badge.create', 'no permission to manage training');
     const b = z.object({ code: z.string().trim().min(2).max(40), title: z.string().trim().min(2).max(100), moduleId: z.string().optional(), modulesNeeded: z.number().int().min(1).max(500).optional() }).strict()

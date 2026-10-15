@@ -9,84 +9,209 @@
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
  * Access: none - read at start-up. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
-import { stageProblems } from './domain/stages.js';
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { stageProblems } from "./domain/stages.js";
 
 const Duty = z.object({ text: z.string(), source: z.string() });
 const Role = z.object({
-  kind: z.enum(['human', 'service']),
+  kind: z.enum(["human", "service"]),
   casework: z.boolean(),
   readOnly: z.boolean().optional(),
   postTransmissionOnly: z.boolean().optional(),
   officeScoped: z.boolean().optional(),
   /** IEE staff see only results about their own cases ('self') or their team's ('team'), and only after transmission. */
-  staffScoped: z.enum(['self', 'team']).optional(),
+  staffScoped: z.enum(["self", "team"]).optional(),
   permissions: z.array(z.string()),
   duties: z.array(Duty),
 });
 const Gate = z.object({
-  id: z.string(), name: z.string(), decides: z.string(), requiredRole: z.string(),
-  stepUp: z.boolean(), reasonRequired: z.boolean(), systemMayDecide: z.boolean(), scope: z.string().optional(),
+  id: z.string(),
+  name: z.string(),
+  decides: z.string(),
+  requiredRole: z.string(),
+  stepUp: z.boolean(),
+  reasonRequired: z.boolean(),
+  systemMayDecide: z.boolean(),
+  scope: z.string().optional(),
 });
 export const TenantConfigSchema = z.object({
   tenantId: z.string(),
-  brand: z.object({ product: z.string(), agency: z.string(), stateFips: z.string(), stateName: z.string(), stateCode: z.string().length(2).optional(), /** Set true to run on Federal rules alone, on purpose. Without it, a production deployment must name its State. */ federalOnly: z.boolean().optional(), accent: z.string() }),
+  brand: z.object({
+    product: z.string(),
+    agency: z.string(),
+    stateFips: z.string(),
+    stateName: z.string(),
+    stateCode: z.string().length(2).optional(),
+    /** Set true to run on Federal rules alone, on purpose. Without it, a production deployment must name its State. */ federalOnly:
+      z.boolean().optional(),
+    accent: z.string(),
+  }),
   vocabulary: z.record(z.string(), z.string()),
   roles: z.record(z.string(), Role),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
-  separationOfDuties: z.array(z.object({ id: z.string(), action: z.string(), rule: z.string(), text: z.string() })),
+  separationOfDuties: z.array(
+    z.object({
+      id: z.string(),
+      action: z.string(),
+      rule: z.string(),
+      text: z.string(),
+    }),
+  ),
   humanGates: z.array(Gate),
   auth: z.object({
-    password: z.object({ minLength: z.number(), denyCommon: z.boolean(), scryptN: z.number() }),
+    password: z.object({
+      minLength: z.number(),
+      denyCommon: z.boolean(),
+      scryptN: z.number(),
+    }),
     lockout: z.object({ maxFailures: z.number(), lockMinutes: z.number() }),
-    session: z.object({ idleMinutes: z.number(), absoluteHours: z.number(), cookie: z.string() }),
-    mfa: z.object({ requiredForAll: z.boolean(), methods: z.array(z.string()), recoveryCodes: z.number(), stepUpMinutes: z.number() }),
+    session: z.object({
+      idleMinutes: z.number(),
+      absoluteHours: z.number(),
+      cookie: z.string(),
+    }),
+    mfa: z.object({
+      requiredForAll: z.boolean(),
+      methods: z.array(z.string()),
+      recoveryCodes: z.number(),
+      stepUpMinutes: z.number(),
+    }),
     oidc: z.object({ providers: z.array(z.any()) }),
     saml: z.object({ providers: z.array(z.any()) }),
-    idpRoleMapping: z.object({ claim: z.string(), map: z.record(z.string(), z.array(z.string())) }),
+    idpRoleMapping: z.object({
+      claim: z.string(),
+      map: z.record(z.string(), z.array(z.string())),
+    }),
     /** The sign-in claim or attribute that carries the person's id in the eligibility system. IEE staff roles need it. */
     idpStaffRefClaim: z.string().optional(),
   }),
   workflow: z.object({
-    stages: z.array(z.string()), stageKinds: z.object({ assignment: z.string(), field_work: z.string(), determination: z.string(), file_assembly: z.string(), clearance: z.string(), cleared: z.string(), released: z.string() }),
+    stages: z.array(z.string()),
+    stageKinds: z.object({
+      assignment: z.string(),
+      field_work: z.string(),
+      determination: z.string(),
+      file_assembly: z.string(),
+      clearance: z.string(),
+      cleared: z.string(),
+      released: z.string(),
+    }),
     /** Where a case reopens when the Regional Office returns it. The state chooses; there is no default. */
-    returnedReopensAt: z.enum(['assignment', 'field_work', 'determination', 'file_assembly']).optional(),
+    returnedReopensAt: z
+      .enum(["assignment", "field_work", "determination", "file_assembly"])
+      .optional(),
     stateHolidays: z.array(z.string()).default([]),
-    clearance: z.object({ enabled: z.boolean(), scope: z.string(), amendmentsRequireRecord: z.boolean(), returnRequiresComment: z.boolean() }),
+    clearance: z.object({
+      enabled: z.boolean(),
+      scope: z.string(),
+      amendmentsRequireRecord: z.boolean(),
+      returnRequiresComment: z.boolean(),
+    }),
   }),
 
-  notifications: z.object({
-    provider: z.string().min(1), contactNumber: z.string().min(7),
-    quietHours: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }),
-    maxAttempts: z.number().int().min(1), retryMinutes: z.array(z.number().int().min(1)).min(1),
-    breakerFailures: z.number().int().min(1), breakerPauseMinutes: z.number().int().min(1),
-    /** DE-5.1, X-13.4: reminders counted back from a letter's response due date. One message per point, per letter, per channel. Empty means none. */
-    reminders: z.array(z.object({
-      letterKinds: z.array(z.string().min(1)).min(1), daysBefore: z.array(z.number().int().min(0).max(60)).min(1),
-      action: z.string().trim().min(3).max(100), template: z.string().min(1).max(60).default('reminder'),
-    })).default([]),
-  }).optional(),
-  letters: z.object({
-    responseDays: z.object({ interview_request: z.number().int().min(1), verification_request: z.number().int().min(1), reminder: z.number().int().min(1) }),
-    returnAddress: z.string().min(5),
-  }).optional(),
-  callCenter: z.object({
-    enabled: z.boolean(), languages: z.array(z.object({ code: z.string().min(2), label: z.string().min(2) })).min(1),
-    ttyNotice: z.string().min(10), recordingRequiresAllPartyConsent: z.boolean(), callbackWithinHours: z.number().int().min(1),
-  }).optional(),
+  notifications: z
+    .object({
+      provider: z.string().min(1),
+      contactNumber: z.string().min(7),
+      quietHours: z.object({
+        start: z.string().regex(/^\d{2}:\d{2}$/),
+        end: z.string().regex(/^\d{2}:\d{2}$/),
+      }),
+      maxAttempts: z.number().int().min(1),
+      retryMinutes: z.array(z.number().int().min(1)).min(1),
+      breakerFailures: z.number().int().min(1),
+      breakerPauseMinutes: z.number().int().min(1),
+      /** DE-5.1, X-13.4: reminders counted back from a letter's response due date. One message per point, per letter, per channel. Empty means none. */
+      reminders: z
+        .array(
+          z.object({
+            letterKinds: z.array(z.string().min(1)).min(1),
+            daysBefore: z.array(z.number().int().min(0).max(60)).min(1),
+            action: z.string().trim().min(3).max(100),
+            template: z.string().min(1).max(60).default("reminder"),
+          }),
+        )
+        .default([]),
+    })
+    .optional(),
+  letters: z
+    .object({
+      responseDays: z.object({
+        interview_request: z.number().int().min(1),
+        verification_request: z.number().int().min(1),
+        reminder: z.number().int().min(1),
+      }),
+      returnAddress: z.string().min(5),
+      /** X-13.3: the State's approved address-check service. With none named, letters are mailed unchecked. An outage of the service never blocks a mailing. */
+      addressCheck: z
+        .object({
+          provider: z.string().min(1),
+          timeoutSeconds: z.number().int().min(1).max(60).default(5),
+        })
+        .optional(),
+    })
+    .optional(),
+  /** X-13.5: the State's approved interpreter booking service. With none named, requests are only recorded and a person books the interpreter. An outage never loses a request. */
+  interpreters: z
+    .object({
+      provider: z.string().min(1),
+      timeoutSeconds: z.number().int().min(1).max(60).default(10),
+    })
+    .optional(),
+  callCenter: z
+    .object({
+      enabled: z.boolean(),
+      languages: z
+        .array(z.object({ code: z.string().min(2), label: z.string().min(2) }))
+        .min(1),
+      ttyNotice: z.string().min(10),
+      recordingRequiresAllPartyConsent: z.boolean(),
+      callbackWithinHours: z.number().int().min(1),
+    })
+    .optional(),
   /** The policy chat (X-10, X-19). `provider` names the model layer; "placeholder" means no model has been chosen and answers come from the rules engine and sources alone. */
-  policyChat: z.object({ enabled: z.boolean().default(true), provider: z.string().min(1).default('placeholder'), maxPassages: z.number().int().min(1).max(12).default(6) }).optional(),
+  policyChat: z
+    .object({
+      enabled: z.boolean().default(true),
+      provider: z.string().min(1).default("placeholder"),
+      maxPassages: z.number().int().min(1).max(12).default(6),
+    })
+    .optional(),
   /** Case documents. `retentionDays` is the state's own record-retention period; with none set, no document is ever scheduled for disposal. */
-  documents: z.object({ retentionDays: z.number().int().min(1).optional(), maxUploadBytes: z.number().int().min(1024).max(25_000_000).default(10_000_000) }).optional(),
+  documents: z
+    .object({
+      retentionDays: z.number().int().min(1).optional(),
+      maxUploadBytes: z
+        .number()
+        .int()
+        .min(1024)
+        .max(25_000_000)
+        .default(10_000_000),
+    })
+    .optional(),
   /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
-  sampling: z.object({ requireSampleList: z.boolean().default(false) }).optional(),
+  sampling: z
+    .object({ requireSampleList: z.boolean().default(false) })
+    .optional(),
+  /** Extra checks before approval. Off unless the State names the extract that lists cases still waiting for approval. The flags are advice and never hold up approval or touch the 30-day clock. */
+  preApproval: z
+    .object({
+      enabled: z.boolean().default(false),
+      sourceLabel: z.string().trim().min(1).max(120),
+    })
+    .optional(),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
-  environment: z.enum(['production', 'test', 'training']).default('production'),
+  environment: z.enum(["production", "test", "training"]).default("production"),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */
-  breakGlass: z.object({ email: z.string().email(), maxHours: z.number().positive().max(72) }).optional(),
+  breakGlass: z
+    .object({
+      email: z.string().email(),
+      maxHours: z.number().positive().max(72),
+    })
+    .optional(),
   grades: z.array(z.string().min(1)).default([]),
 });
 export type TenantConfig = z.infer<typeof TenantConfigSchema>;
@@ -97,60 +222,128 @@ export function validateInvariants(c: TenantConfig): string[] {
   for (const g of c.humanGates) {
     if (g.systemMayDecide) errs.push(`${g.id}: systemMayDecide must be false`);
     const r = c.roles[g.requiredRole];
-    if (!r) errs.push(`${g.id}: required role ${g.requiredRole} does not exist`);
-    else if (r.kind !== 'human') errs.push(`${g.id}: required role ${g.requiredRole} must be a human role`);
+    if (!r)
+      errs.push(`${g.id}: required role ${g.requiredRole} does not exist`);
+    else if (r.kind !== "human")
+      errs.push(
+        `${g.id}: required role ${g.requiredRole} must be a human role`,
+      );
   }
   for (const [id, r] of Object.entries(c.roles)) {
-    if (r.kind === 'service') {
-      const bad = r.permissions.filter((p) => !p.startsWith('intake:'));
-      if (bad.length) errs.push(`service role ${id} holds non-intake permissions: ${bad.join(', ')}`);
+    if (r.kind === "service") {
+      const bad = r.permissions.filter((p) => !p.startsWith("intake:"));
+      if (bad.length)
+        errs.push(
+          `service role ${id} holds non-intake permissions: ${bad.join(", ")}`,
+        );
     }
-    if (r.readOnly) { const w = r.permissions.filter((p) => !p.split(':').includes('read')); if (w.length) errs.push(`read-only role ${id} holds non-read permissions: ${w.join(', ')}`); if (r.casework) errs.push(`read-only role ${id} cannot be a casework role`); }
+    if (r.readOnly) {
+      const w = r.permissions.filter((p) => !p.split(":").includes("read"));
+      if (w.length)
+        errs.push(
+          `read-only role ${id} holds non-read permissions: ${w.join(", ")}`,
+        );
+      if (r.casework)
+        errs.push(`read-only role ${id} cannot be a casework role`);
+    }
     if (r.staffScoped) {
-      if (r.kind !== 'human') errs.push(`role ${id} is staff-scoped but not a human role`);
-      if (!r.postTransmissionOnly) errs.push(`role ${id} is staff-scoped, so it must be post-transmission-only (Memo 16-02)`);
-      const want = r.staffScoped === 'team' ? 'finding:read:team' : 'finding:read:own';
-      if (!r.permissions.includes(want)) errs.push(`role ${id} is staff-scoped (${r.staffScoped}) but lacks ${want}`);
+      if (r.kind !== "human")
+        errs.push(`role ${id} is staff-scoped but not a human role`);
+      if (!r.postTransmissionOnly)
+        errs.push(
+          `role ${id} is staff-scoped, so it must be post-transmission-only (Memo 16-02)`,
+        );
+      const want =
+        r.staffScoped === "team" ? "finding:read:team" : "finding:read:own";
+      if (!r.permissions.includes(want))
+        errs.push(
+          `role ${id} is staff-scoped (${r.staffScoped}) but lacks ${want}`,
+        );
     }
-    if (!r.staffScoped && r.permissions.some((p) => p.startsWith('finding:read:'))) errs.push(`role ${id} holds a finding:read permission but is not staff-scoped`);
-    if (r.postTransmissionOnly && r.permissions.some((p) => p.startsWith('case:') && p !== 'case:read:transmitted')) errs.push(`role ${id} is post-transmission-only but holds case permissions`);
+    if (
+      !r.staffScoped &&
+      r.permissions.some((p) => p.startsWith("finding:read:"))
+    )
+      errs.push(
+        `role ${id} holds a finding:read permission but is not staff-scoped`,
+      );
+    if (
+      r.postTransmissionOnly &&
+      r.permissions.some(
+        (p) => p.startsWith("case:") && p !== "case:read:transmitted",
+      )
+    )
+      errs.push(
+        `role ${id} is post-transmission-only but holds case permissions`,
+      );
   }
-  for (const [a, b] of c.roleExclusions) if (!c.roles[a] || !c.roles[b]) errs.push(`roleExclusions references unknown role ${a}/${b}`);
-  if (c.brand.federalOnly && c.brand.stateCode) errs.push('brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only');
-  if (c.workflow.clearance.enabled && !c.humanGates.some((g) => g.id === 'HG-3')) errs.push('clearance enabled but gate HG-3 is missing');
+  for (const [a, b] of c.roleExclusions)
+    if (!c.roles[a] || !c.roles[b])
+      errs.push(`roleExclusions references unknown role ${a}/${b}`);
+  if (c.brand.federalOnly && c.brand.stateCode)
+    errs.push(
+      "brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only",
+    );
+  if (
+    c.workflow.clearance.enabled &&
+    !c.humanGates.some((g) => g.id === "HG-3")
+  )
+    errs.push("clearance enabled but gate HG-3 is missing");
   return errs;
 }
 
 type Json = Record<string, unknown>;
-const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObj = (v: unknown): v is Json =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 /** Objects merge key by key, so a State can change one value; arrays and scalars replace, so a State's list is exactly its list. */
 export function mergeConfig(base: Json, over: Json): Json {
   const out: Json = { ...base };
-  for (const [k, v] of Object.entries(over)) out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k] as Json, v) : v;
+  for (const [k, v] of Object.entries(over))
+    out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k] as Json, v) : v;
   return out;
 }
-const withoutNotes = (o: Json): Json => Object.fromEntries(Object.entries(o).filter(([k]) => k !== '$comment'));
+const withoutNotes = (o: Json): Json =>
+  Object.fromEntries(Object.entries(o).filter(([k]) => k !== "$comment"));
 function readPolicy(path: string, seen: string[] = []): Json {
-  if (seen.includes(path)) throw new Error(`Policy files extend each other in a loop: ${[...seen, path].join(' -> ')}`);
-  const raw = JSON.parse(readFileSync(path, 'utf8')) as Json;
+  if (seen.includes(path))
+    throw new Error(
+      `Policy files extend each other in a loop: ${[...seen, path].join(" -> ")}`,
+    );
+  const raw = JSON.parse(readFileSync(path, "utf8")) as Json;
   const { extends: parent, ...rest } = raw;
   if (parent === undefined) return withoutNotes(rest);
-  if (typeof parent !== 'string') throw new Error(`${path}: "extends" must be a path`);
-  return mergeConfig(readPolicy(resolve(dirname(path), parent), [...seen, path]), withoutNotes(rest));
+  if (typeof parent !== "string")
+    throw new Error(`${path}: "extends" must be a path`);
+  return mergeConfig(
+    readPolicy(resolve(dirname(path), parent), [...seen, path]),
+    withoutNotes(rest),
+  );
 }
-const STATES_DIR = fileURLToPath(new URL('../config/states/', import.meta.url));
+const STATES_DIR = fileURLToPath(new URL("../config/states/", import.meta.url));
 
 /** X-1.1: a State is two small files. deployment.json says who and where (identity, environment, identity provider); policy.json says how work is done, and extends the shared starting policy.
  *  The deployment wins where both set a value. `state` is a folder name under config/states, or a path to such a folder. */
-export function loadStateConfig(state: string = process.env.QCP_STATE ?? 'demo'): TenantConfig {
-  if (!/^[a-z0-9_-]+$/i.test(state) && !state.includes('/')) throw new Error(`"${state}" is not a State folder name`);
-  const dir = state.includes('/') ? resolve(state) : resolve(STATES_DIR, state);
+export function loadStateConfig(
+  state: string = process.env.QCP_STATE ?? "demo",
+): TenantConfig {
+  if (!/^[a-z0-9_-]+$/i.test(state) && !state.includes("/"))
+    throw new Error(`"${state}" is not a State folder name`);
+  const dir = state.includes("/") ? resolve(state) : resolve(STATES_DIR, state);
   let dep: Json, pol: Json;
-  try { dep = withoutNotes(JSON.parse(readFileSync(resolve(dir, 'deployment.json'), 'utf8'))); pol = readPolicy(resolve(dir, 'policy.json')); }
-  catch (e: any) { throw new Error(`Cannot load the configuration for "${state}" from ${dir}: ${e.message}`); }
+  try {
+    dep = withoutNotes(
+      JSON.parse(readFileSync(resolve(dir, "deployment.json"), "utf8")),
+    );
+    pol = readPolicy(resolve(dir, "policy.json"));
+  } catch (e: any) {
+    throw new Error(
+      `Cannot load the configuration for "${state}" from ${dir}: ${e.message}`,
+    );
+  }
   const c = TenantConfigSchema.parse(mergeConfig(pol, dep));
   const errs = validateInvariants(c);
-  if (errs.length) throw new Error('Invalid tenant configuration:\n - ' + errs.join('\n - '));
+  if (errs.length)
+    throw new Error("Invalid tenant configuration:\n - " + errs.join("\n - "));
   return c;
 }
 /** Kept for callers that want the default State (QCP_STATE, else the demonstration State). */

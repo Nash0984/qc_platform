@@ -1,6 +1,6 @@
 # Eligibility-system (IEE) adapters: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: nothing in this document is built yet. It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the second-look list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per State, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the State allows; exclude federal tax information until handling is confirmed), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
+Status, 2026-10-13: nothing in this document is built yet. It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the extra check list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per State, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the State allows; exclude federal tax information until handling is confirmed), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
 
 ## Why this exists
 
@@ -47,7 +47,7 @@ The historical case data for a State is not ours and not available to us. It liv
                                    |              allowed-field raw copy) -> reproduces the worker's view (X-4.2)
                                    v
                                   toEngine    -> calc Inputs + EligibilityBlock (recompute)
-                                              -> CertFacts (second-look list)
+                                              -> CertFacts (extra check list)
                                               -> agency-certified figures (to compare against the recompute)
 ```
 
@@ -181,7 +181,7 @@ One suite every connector, mapping and State configuration must pass:
 - Replay: a recorded run's scenarios can be replayed and give identical results.
 - Static scans: no live import of fixtures or the generator; no hard-coded State constant outside config; no use of the current date in a resolver.
 
-## Integration with the second-look list and the back-test
+## Integration with the extra check list and the back-test
 
 - `toCertFacts` replaces the empty `certFacts()` stub in `SecondLookService`; this is slice 4b (case-record plumbing). Screen features that need a field marked `unavailable` stay `unavailable`.
 - The screen reads IEE facts as the agency certified them (never the reviewer's findings), consistent with the evidence contract.

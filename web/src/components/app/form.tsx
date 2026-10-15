@@ -49,6 +49,10 @@ export const TextField = ({ id, label, hint, error, optional, className, ...p }:
 export const AreaField = ({ id, label, hint, error, optional, className, rows = 4, ...p }: C & Omit<React.ComponentProps<"textarea">, "className" | "id">) => (
   <Field {...{ id, label, hint, error, optional, className }}>{(a) => <Textarea rows={rows} {...a} {...p} />}</Field>
 );
+/** A file chooser in the same label, hint and error markup as every other field, with the design system's file-input styling. `multiple` hands back every chosen file; otherwise `onFile` gets the one file or null. */
+export const FileField = ({ id, label, hint, error, optional, className, accept, multiple, onFile, onFiles }: C & { accept?: string; multiple?: boolean; onFile?: (f: File | null) => void; onFiles?: (f: File[]) => void }) => (
+  <Field {...{ id, label, hint, error, optional, className: cn("max-w-md", className) }}>{(a) => <input {...a} type="file" accept={accept} multiple={multiple} className="usa-file-input" onChange={(e) => { onFile?.(e.target.files?.[0] ?? null); onFiles?.(Array.from(e.target.files ?? [])); }} />}</Field>
+);
 export type Opt = { value: string; label: string };
 /** Dropdown: the native select (usa-select), so it works with every keyboard, phone and screen reader. An empty value shows the placeholder first. */
 export const PickField = ({ id, label, hint, error, optional, className, value, onChange, options, placeholder = "Choose one" }: C & { value: string; onChange: (v: string) => void; options: Opt[]; placeholder?: string }) => (

@@ -64,7 +64,7 @@ function Status() {
   return (
     <Panel title="Status" hint="This system records backups and restore tests. The backups themselves are taken by the hosting service.">
       {entries.length === 0 ? <Empty>No status to show. Set targets and record checks on the other tabs.</Empty> : (
-        <Table>
+        <Table aria-label="Status of operations items">
           <TableCaption className="sr-only">System health status</TableCaption>
           <TableHeader><TableRow><TableHead>Item</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
           <TableBody>{entries.map(([k, v]) => <TableRow key={k}><TableCell className="font-medium">{STATUS[k] ?? TARGET[k] ?? EVID[k] ?? k}</TableCell><TableCell className="whitespace-normal break-words">{show(v)}</TableCell></TableRow>)}</TableBody>
@@ -83,7 +83,7 @@ function Targets({ manage }: { manage: boolean }) {
   return (
     <>
       <Panel title="Agreed targets" hint="A provisional value stands in until your State agrees one. Each agreed target must point to the agreement it came from. Saving a new value keeps the old one on record." className="mb-4">
-        <Table>
+        <Table aria-label="Agreed operations targets">
           <TableCaption className="sr-only">Agreed operating targets</TableCaption>
           <TableHeader><TableRow><TableHead>Target</TableHead><TableHead>Value</TableHead><TableHead>Agreed in</TableHead></TableRow></TableHeader>
           <TableBody>{Object.entries(TARGET).map(([k, l]) => { const t = data?.[k]; return <TableRow key={k}><TableCell className="font-medium">{l}</TableCell><TableCell>{t?.value}{t?.provisional && <> <Chip tone="warn">Provisional</Chip></>}</TableCell><TableCell>{t && !t.provisional ? `${t.agreementRef}, ${t.agreedOn}` : "Not agreed yet"}</TableCell></TableRow>; })}</TableBody>
