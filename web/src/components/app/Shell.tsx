@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { loadNotes, unreadCount } from "@/pages/Notifications";
+import { JumpTo } from "@/components/app/JumpTo";
 import {
   Sheet,
   SheetContent,
@@ -400,6 +401,7 @@ export function Shell({
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [tick, setTick] = useState(0);
   const [menu, setMenu] = useState(false);
+  const [jump, setJump] = useState(false);
   useEffect(() => {
     const f = () => setTick((t) => t + 1);
     window.addEventListener("qc:notes", f);
@@ -511,6 +513,9 @@ export function Shell({
         <div className="flex items-center gap-2 border-b px-4 py-4">
           <span className="text-sm font-bold">{S.pub?.brand?.product}</span>
         </div>
+        <button type="button" onClick={() => setJump(true)} className="usa-button usa-button--outline margin-x-2 margin-y-1 text-left" aria-keyshortcuts="Control+K Meta+K">
+          Jump to page or case <kbd className="margin-left-1 text-xs">Ctrl K</kbd>
+        </button>
         {navBody}
         {navFoot}
       </nav>
@@ -576,6 +581,7 @@ export function Shell({
             {navFoot}
           </SheetContent>
         </Sheet>
+        <JumpTo go={go} open={jump} onOpenChange={setJump} />
         <main
           id="main"
           tabIndex={-1}
