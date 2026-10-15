@@ -1,3 +1,3 @@
 #!/bin/sh
-# Refuses a commit when a source file has missing or stale top matter (see docs/CONVENTIONS.md).
-exec npx tsx scripts/check-headers.ts
+# Refuses a commit when a source file has missing or stale top matter (see docs/CONVENTIONS.md), or when the secrets scan finds a key or password in the tree.
+npx tsx scripts/check-headers.ts && exec npm run --silent scan:secrets

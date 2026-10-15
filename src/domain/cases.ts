@@ -488,12 +488,13 @@ export class CaseService {
     this.requireTolerance(V, s.sample_month);
     const trace = V.trace.map((t) => ({ id: t.id, title: t.title, jurisdiction: t.jurisdiction, effectiveFrom: t.effectiveFrom, effectiveTo: t.effectiveTo ?? null, tier: t.tier, belowTier: t.belowTier, citation: t.citation, value: t.value }));
     const inputHash = createHash('sha256').update(stableJson({ ew: s.data.ew, sq: s.data.sq, month: s.sample_month })).digest('hex');
+    const ruleSetHash = createHash('sha256').update(stableJson(trace)).digest('hex');
     // A new round is frozen only when the Regional Office has returned the case since the last one; otherwise a retry finds the same frozen result.
     const last = await one<any>(this.db, 'SELECT round, frozen_at FROM case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1', [r.id]);
     const returned = last ? await one(this.db, `SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2`, [r.id, last.frozen_at]) : null;
     const round = last ? Number(last.round) + (returned ? 1 : 0) : 1;
-    await this.db.query('INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (case_id, round) DO NOTHING',
-      [r.id, round, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), inputHash, JSON.stringify(trace), p.id]);
+    await this.db.query('INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (case_id, round) DO NOTHING',
+      [r.id, round, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), inputHash, JSON.stringify(trace), ruleSetHash, p.id]);
   }
   private async exportRows(rows: any[]): Promise<ExportCase[]> {
     const frozen = new Map<string, any>();

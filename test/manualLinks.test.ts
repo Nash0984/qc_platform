@@ -61,7 +61,7 @@ test('a memo-changed rule gives the old value for old months and the new value f
 test('a frozen case result cannot be changed or removed after the rules change', async () => {
   const e = await apiEnv();
   const c = (await e.db.query<any>('SELECT id, tenant_id FROM cases LIMIT 1')).rows[0];
-  await e.db.query("INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, frozen_by) VALUES ($1, 9, $2, 1, 50000, 0, false, $3, '[]', 'test')", [c.id, c.tenant_id, 'a'.repeat(64)]);
+  await e.db.query("INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1, 9, $2, 1, 50000, 0, false, $3, '[]', $3, 'test')", [c.id, c.tenant_id, 'a'.repeat(64)]);
   await assert.rejects(() => e.db.query('UPDATE case_results SET allotment_cents = 60000 WHERE case_id=$1 AND round=9', [c.id]), /frozen case result/);
   await assert.rejects(() => e.db.query('DELETE FROM case_results WHERE case_id=$1 AND round=9', [c.id]), /frozen case result/);
   assert.equal(Number((await e.db.query<any>('SELECT allotment_cents FROM case_results WHERE case_id=$1 AND round=9', [c.id])).rows[0].allotment_cents), 50000);
