@@ -112,7 +112,7 @@ test("a seeded run cannot support an accuracy claim and says so", () => {
 });
 
 test('seeded case output names no real county or state', async () => {
-  const { seedCases } = await import('../tools/seeded-evidence.js');
+  const { seedCases } = await import('../tools/demo/seed.js');
   const hh = ['WICOMICO COUNTY', 'HOWARD COUNTY'].flatMap((county, i) => Array.from({ length: 5 }, (_, k) => ({ id: `${i}-${k}`, county, size: 2, earned: 100, unearned: 0, children: false, married: false, elderlyDisabled: false })));
   const text = JSON.stringify(seedCases(hh));
   assert.ok(!/wicomico|howard|maryland|pennsylvania|allegh/i.test(text));
