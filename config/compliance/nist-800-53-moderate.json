@@ -14,7 +14,7 @@
       "family": "AC",
       "title": "Account management",
       "status": "implemented",
-      "how": "Accounts are created by an administrator, carry roles, can be disabled, and every change is audited.",
+      "how": "Accounts come from the State's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. Every create, change, enable, disable and role change is audited.",
       "evidence": [
         {
           "type": "code",
@@ -35,6 +35,18 @@
         {
           "type": "test",
           "ref": "test/oidcBackchannelLogout.test.ts"
+        },
+        {
+          "type": "code",
+          "ref": "src/auth/provisioning.ts"
+        },
+        {
+          "type": "code",
+          "ref": "src/auth/scim.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/scim.test.ts"
         }
       ]
     },
@@ -483,7 +495,7 @@
       "family": "IA",
       "title": "Identification and authentication",
       "status": "implemented",
-      "how": "Password plus a second step for everyone; security keys and passkeys supported.",
+      "how": "Staff sign in through the State's identity provider (OIDC or SAML), identified by issuer plus subject; the platform's own second step applies unless the State trusts the provider's. Break-glass uses a password plus a passkey or security key only.",
       "evidence": [
         {
           "type": "code",
@@ -500,6 +512,14 @@
         {
           "type": "test",
           "ref": "test/auth.test.ts"
+        },
+        {
+          "type": "code",
+          "ref": "src/auth/federation.ts"
+        },
+        {
+          "type": "test",
+          "ref": "test/keyOnly.test.ts"
         }
       ]
     },
@@ -508,11 +528,19 @@
       "family": "IA",
       "title": "Identifier management",
       "status": "implemented",
-      "how": "Each person has one unique account id; ids are never reused.",
+      "how": "Each person has one account id, never reused; a provider identity (issuer plus subject) belongs to one account, enforced by a unique index; accounts are disabled, not deleted, so ids are never reassigned.",
       "evidence": [
         {
           "type": "code",
           "ref": "src/auth/service.ts"
+        },
+        {
+          "type": "code",
+          "ref": "src/db/001_baseline.sql"
+        },
+        {
+          "type": "test",
+          "ref": "test/scim.test.ts"
         }
       ]
     },

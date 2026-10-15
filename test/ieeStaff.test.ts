@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the eligibility-system staff roles (iee_worker, iee_supervisor) and the trainer: scoping to own or team cases, nothing before transmission, no hand-granted staff roles, SCIM provisioning, and the trainer's limits.
+ * @file Tests the eligibility-system staff roles (iee_worker, iee_supervisor) and the trainer: scoping to own or team cases, nothing before transmission, no hand-granted staff roles, SCIM provisioning through the shared account model (roles from pushed groups, held back until the staff id arrives), and the trainer's limits.
  * @module ieeStaff.test
  * @see QC Policy Memo 16-02
  * @remarks
@@ -86,25 +86,39 @@ test('the trainer writes lessons but cannot verify, assign, or touch corrective 
   assert.ok(!w.auth.policy.has(t, 'ca:write')); assert.ok(!w.auth.policy.has(t, 'case:read'));
 });
 
-async function scim(w: any, body: any, token = 'x'.repeat(40)) {
-  const before = process.env.SCIM_TOKEN; process.env.SCIM_TOKEN = 'x'.repeat(40);
-  try { return await w.app.inject({ method: 'POST', url: '/scim/v2/Users', payload: body, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/scim+json' } }); }
-  finally { if (before === undefined) delete process.env.SCIM_TOKEN; else process.env.SCIM_TOKEN = before; }
+/** SCIM is set up for this State: the eligibility system's identity provider pushes its staff and groups (RFC 7644; docs/PROVISIONING.md). */
+function scimOn(w: any) {
+  process.env.IEE_SCIM_TOKEN = 'x'.repeat(40);
+  w.cfg.auth.oidc.providers = [{ id: 'iee', label: 'Eligibility system sign-in', issuer: 'https://iee.example', clientId: 'x', clientSecret: 'y', accountResolution: 'subject' }];
+  w.cfg.auth.scim = { provider: 'iee', tokenEnv: 'IEE_SCIM_TOKEN' };
+}
+async function scim(w: any, method: string, url: string, body?: any, token = 'x'.repeat(40)) {
+  return w.app.inject({ method, url, payload: body === undefined ? undefined : JSON.stringify(body), headers: { authorization: `Bearer ${token}`, 'content-type': 'application/scim+json' } });
 }
 const ENT = 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User';
-const user = (over: any = {}) => ({ schemas: ['urn:ietf:params:scim:schemas:core:2.0:User', ENT], userName: 'new@iee.example', displayName: 'New Worker', groups: [{ value: 'iee-workers' }], [ENT]: { employeeNumber: 'W77', department: 'Dover', manager: { value: 'S1' } }, ...over });
+const GROUP = 'urn:ietf:params:scim:schemas:core:2.0:Group';
+const user = (over: any = {}) => ({ schemas: ['urn:ietf:params:scim:schemas:core:2.0:User', ENT], userName: 'new@iee.example', displayName: 'New Worker', externalId: 'ext-new', [ENT]: { employeeNumber: 'W77', department: 'Dover', manager: { value: 'S1' } }, ...over });
+const rolesOf = async (w: any, email: string) => (await w.db.query("SELECT ur.role_id FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE lower(u.email)=$1", [email])).rows.map((r: any) => r.role_id);
 
-test('SCIM creates an eligibility worker with staff id, office and manager, and no usable password', async () => {
-  const w = await world();
-  const r = await scim(w, user()); assert.equal(r.statusCode, 201);
+test('SCIM creates an eligibility worker with staff id, office and manager and no password; the group push gives the role', async () => {
+  const w = await world(); scimOn(w);
+  const r = await scim(w, 'POST', '/scim/v2/Users', user()); assert.equal(r.statusCode, 201);
   const row = (await w.db.query("SELECT staff_ref, staff_manager_ref, office, password_hash FROM users WHERE lower(email)='new@iee.example'")).rows[0] as any;
   assert.deepEqual([row.staff_ref, row.staff_manager_ref, row.office, row.password_hash], ['W77', 'S1', 'Dover', null]);
+  assert.deepEqual(await rolesOf(w, 'new@iee.example'), []);
+  assert.equal((await scim(w, 'POST', '/scim/v2/Groups', { schemas: [GROUP], displayName: 'iee-workers', members: [{ value: r.json().id }] })).statusCode, 201);
+  assert.deepEqual(await rolesOf(w, 'new@iee.example'), ['iee_worker']);
 });
 
-test('SCIM refuses a missing staff id, a wrong token, a duplicate, and a group that maps to a non-staff role', async () => {
-  const w = await world();
-  assert.equal((await scim(w, user({ [ENT]: { department: 'Dover' } }))).statusCode, 400);
-  assert.equal((await scim(w, user(), 'y'.repeat(40))).statusCode, 401);
-  assert.equal((await scim(w, user())).statusCode, 201); assert.equal((await scim(w, user())).statusCode, 409);
-  assert.equal((await scim(w, user({ userName: 'adm@iee.example', groups: [{ value: 'admins' }] }))).statusCode, 400);
+test('SCIM: no staff id means the eligibility role waits; a wrong token, a duplicate, and a group mapped to a role that does not exist give nothing', async () => {
+  const w = await world(); scimOn(w);
+  const noStaff = await scim(w, 'POST', '/scim/v2/Users', user({ userName: 'nostaff@iee.example', externalId: 'ext-ns', [ENT]: { department: 'Dover' } }));
+  assert.equal(noStaff.statusCode, 201);
+  await scim(w, 'POST', '/scim/v2/Groups', { schemas: [GROUP], displayName: 'iee-workers', members: [{ value: noStaff.json().id }] });
+  assert.deepEqual(await rolesOf(w, 'nostaff@iee.example'), [], 'withheld until the staff id arrives');
+  assert.equal((await scim(w, 'POST', '/scim/v2/Users', user(), 'y'.repeat(40))).statusCode, 401);
+  assert.equal((await scim(w, 'POST', '/scim/v2/Users', user())).statusCode, 201); assert.equal((await scim(w, 'POST', '/scim/v2/Users', user({ externalId: 'ext-2' }))).statusCode, 409);
+  const adm = await scim(w, 'POST', '/scim/v2/Users', user({ userName: 'adm@iee.example', externalId: 'ext-adm' }));
+  await scim(w, 'POST', '/scim/v2/Groups', { schemas: [GROUP], displayName: 'admins', members: [{ value: adm.json().id }] });
+  assert.deepEqual(await rolesOf(w, 'adm@iee.example'), [], 'qc_admin is not a role here, so the group gives nothing');
 });

@@ -21,7 +21,7 @@ Staff sign in through the State's identity provider over OpenID Connect (OIDC). 
 
 ## What happens at sign-in
 
-- First sign-in creates the account from the groups (`jitProvision`). No mapped group: refused (DE-7.2, DE-7.3).
+- First sign-in creates the account from the groups (`jitProvision`), bound to Keycloak's issuer and subject. Roles follow the groups at each sign-in. No mapped group: refused (DE-7.2, DE-7.3). An existing account is never claimed by email (docs/PROVISIONING.md).
 - The platform still asks for its own second factor, because the provider is not trusted to assert MFA (`trustIdpMfa: false`).
 - Password sign-in on the platform is for the break-glass administrator only (`localSignIn: break_glass_only`).
 

@@ -18,7 +18,7 @@ Controls the product itself addresses or inherits. This is not the full baseline
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| AC-2 | Account management | implemented | Accounts are created by an administrator, carry roles, can be disabled, and every change is audited. | code: `src/auth/service.ts`<br>test: `test/auth.test.ts`<br>test: `test/access.matrix.test.ts`<br>test: `test/localSignIn.test.ts`<br>test: `test/oidcBackchannelLogout.test.ts` |
+| AC-2 | Account management | implemented | Accounts come from the State's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. Every create, change, enable, disable and role change is audited. | code: `src/auth/service.ts`<br>test: `test/auth.test.ts`<br>test: `test/access.matrix.test.ts`<br>test: `test/localSignIn.test.ts`<br>test: `test/oidcBackchannelLogout.test.ts`<br>code: `src/auth/provisioning.ts`<br>code: `src/auth/scim.ts`<br>test: `test/scim.test.ts` |
 | AC-3 | Access enforcement | implemented | Every service call checks a named permission; every route is covered by a guard test. | code: `src/policy/permissions.ts`<br>test: `test/routes.guard.test.ts`<br>test: `test/access.matrix.test.ts` |
 | AC-5 | Separation of duties | implemented | A reviewer cannot clear their own case; a release approver must differ from the recorder; a model approver must differ from its trainer. | code: `src/domain/ops.ts`<br>test: `test/workflow.test.ts` |
 | AC-6 | Least privilege | implemented | Roles are tenant configuration with minimum permissions; service accounts get only adapter permissions. | doc: `docs/ROLE_MODEL.md`<br>test: `test/roleFunctions.test.ts` |
@@ -77,8 +77,8 @@ Controls the product itself addresses or inherits. This is not the full baseline
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| IA-2 | Identification and authentication | implemented | Password plus a second step for everyone; security keys and passkeys supported. | code: `src/auth/service.ts`<br>code: `src/auth/totp.ts`<br>code: `src/auth/webauthn.ts`<br>test: `test/auth.test.ts` |
-| IA-4 | Identifier management | implemented | Each person has one unique account id; ids are never reused. | code: `src/auth/service.ts` |
+| IA-2 | Identification and authentication | implemented | Staff sign in through the State's identity provider (OIDC or SAML), identified by issuer plus subject; the platform's own second step applies unless the State trusts the provider's. Break-glass uses a password plus a passkey or security key only. | code: `src/auth/service.ts`<br>code: `src/auth/totp.ts`<br>code: `src/auth/webauthn.ts`<br>test: `test/auth.test.ts`<br>code: `src/auth/federation.ts`<br>test: `test/keyOnly.test.ts` |
+| IA-4 | Identifier management | implemented | Each person has one account id, never reused; a provider identity (issuer plus subject) belongs to one account, enforced by a unique index; accounts are disabled, not deleted, so ids are never reassigned. | code: `src/auth/service.ts`<br>code: `src/db/001_baseline.sql`<br>test: `test/scim.test.ts` |
 | IA-5 | Authenticator management | implemented | Passwords are hashed with PBKDF2-HMAC-SHA-512, checked against common lists and length rules; recovery codes are one time. | code: `src/auth/crypto.ts`<br>test: `test/auth.test.ts`<br>test: `test/passwordHash.test.ts` |
 | IA-8 | Non-organizational users | partial | Federation through OIDC or SAML for State staff is built; no outside users have accounts. | code: `src/auth/federation.ts`<br>test: `test/identity.test.ts` |
 

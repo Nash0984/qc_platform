@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0, mapping identity-provider groups to roles and optionally creating accounts on first sign-in.
+ * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0, plus OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning.
  * @module auth/federation
- * @see DE-7.1 to DE-7.3 and DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md
+ * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md
  * @remarks
- * Data handled: Identity-provider subject, email, display name and group claims. Protection: sign-in challenges expire in 10 minutes and are deleted on use; provider secrets come from the environment; no password is kept for accounts created this way.
- * Access: none before sign-in; this establishes the session. Roles come from the configured group mapping, and the local second factor still applies unless the provider is trusted to assert MFA.
+ * Data handled: Identity-provider issuer, subject, email and whether the provider verified it, display name, group claims and staff id; logout tokens. Protection: sign-in challenges expire in 10 minutes and are deleted on use; provider secrets come from the environment; logout tokens are checked against the provider's published keys and used once.
+ * Access: none before sign-in; this establishes the session. The local second factor still applies unless the provider is trusted to assert MFA.
  */
 import * as client from "openid-client";
 import { SAML } from "@node-saml/node-saml";
@@ -20,6 +20,12 @@ import type { Audit } from "../audit/chain.js";
 import type { AuthService } from "./service.js";
 import { AuthError } from "./service.js";
 import { token } from "./crypto.js";
+import {
+  Provisioning,
+  samlIssuerOf,
+  type Asserted,
+  type ProviderRef,
+} from "./provisioning.js";
 
 export interface OidcProvider {
   id: string;
@@ -31,6 +37,8 @@ export interface OidcProvider {
   scopes?: string;
   trustIdpMfa?: boolean;
   jitProvision?: boolean;
+  /** See ProviderRef.accountResolution in auth/provisioning. */
+  accountResolution?: "subject" | "verified_email";
   allowInsecureHttp?: boolean;
 }
 export interface SamlProvider {
@@ -40,9 +48,12 @@ export interface SamlProvider {
   issuer: string;
   idpCert: string;
   callbackUrl: string;
+  /** The identity provider's entity id. Responses from any other issuer are refused, and it is the issuer half of the person's federated identifier. */
+  idpEntityId?: string;
   groupAttribute?: string;
   trustIdpMfa?: boolean;
   jitProvision?: boolean;
+  accountResolution?: "subject" | "verified_email";
 }
 
 /**
@@ -59,6 +70,7 @@ export class Federation {
     private audit: Audit,
     private auth: AuthService,
     private baseUrl: string,
+    private prov: Provisioning = new Provisioning(db, cfg, audit, auth),
   ) {}
 
   list() {
@@ -161,10 +173,11 @@ export class Federation {
     });
     const claims: any = tokens.claims()!;
     return this.finish(
-      p,
+      { ...p, kind: "oidc" },
       {
         sub: String(claims.sub),
-        email: claims.email_verified === false ? undefined : claims.email,
+        email: typeof claims.email === "string" ? claims.email : undefined,
+        emailVerified: claims.email_verified === true,
         name: claims.name,
         groups: claims[this.cfg.auth.idpRoleMapping.claim] as
           | string[]
@@ -292,6 +305,7 @@ export class Federation {
         wantAssertionsSigned: true,
         wantAuthnResponseSigned: false,
         audience: p.issuer,
+        ...(p.idpEntityId ? { idpIssuer: p.idpEntityId } : {}),
         signatureAlgorithm: "sha256",
         digestAlgorithm: "sha256",
       }),
@@ -319,10 +333,12 @@ export class Federation {
       ? ([] as string[]).concat(attrs[p.groupAttribute] ?? [])
       : undefined;
     return this.finish(
-      p,
+      { ...p, kind: "saml" },
       {
         sub: String(profile.nameID),
         email: profile.email ?? attrs.email,
+        // SAML has no standard "verified" flag, so a SAML email never links an existing account (NIST SP 800-63C-4 sec. 3.8.2).
+        emailVerified: false,
         name: attrs.displayName ?? profile.nameID,
         groups,
         staffRef: this.staffRefOf(attrs),
@@ -342,94 +358,18 @@ export class Federation {
   }
 
   private async finish(
-    p: { id: string; trustIdpMfa?: boolean; jitProvision?: boolean } & Record<
-      string,
-      any
-    >,
-    id: {
-      sub: string;
-      email?: string;
-      name?: string;
-      groups?: string[];
-      staffRef?: string;
-      mfa: boolean;
-    },
+    p: (OidcProvider | SamlProvider) & { kind: "oidc" | "saml" },
+    id: Asserted & { mfa: boolean },
     ctx: { ip?: string; ua?: string },
   ) {
-    const issuer = (p as any).issuer ?? p.id;
-    let u = await one<any>(
-      this.db,
-      "SELECT * FROM users WHERE tenant_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
-      [this.cfg.tenantId, issuer, id.sub],
-    );
-    const mapped = new Set<string>();
-    for (const g of id.groups ?? [])
-      for (const r of this.cfg.auth.idpRoleMapping.map[g] ?? []) mapped.add(r);
-    if (!u && id.email) {
-      const byMail = await one<any>(
-        this.db,
-        "SELECT * FROM users WHERE tenant_id=$1 AND email=$2",
-        [this.cfg.tenantId, id.email.toLowerCase()],
-      );
-      if (byMail && byMail.kind === "human" && !byMail.idp_subject) {
-        await this.db.query(
-          "UPDATE users SET idp_issuer=$2, idp_subject=$3 WHERE id=$1",
-          [byMail.id, issuer, id.sub],
-        );
-        u = { ...byMail, idp_issuer: issuer, idp_subject: id.sub };
-      }
-    }
-    if (!u) {
-      if (!p.jitProvision || !id.email || !mapped.size) {
-        await this.audit.append({
-          action: "auth.federated",
-          outcome: "deny",
-          detail: {
-            provider: p.id,
-            why: "no account and no provisioning rule",
-          },
-        });
-        throw new AuthError(
-          "no_account",
-          "Your account is not set up for this system. Contact your administrator.",
-          403,
-        );
-      }
-      const uid = await this.auth.createUser({
-        email: id.email,
-        name: id.name ?? id.email,
-        roles: [...mapped],
-        kind: "human",
-        password: token(24) + "Aa1!",
-        staffRef: id.staffRef,
-        viaIdp: true,
-      });
-      await this.db.query(
-        "UPDATE users SET idp_issuer=$2, idp_subject=$3, password_hash=NULL WHERE id=$1",
-        [uid, issuer, id.sub],
-      );
-      u = await one<any>(this.db, "SELECT * FROM users WHERE id=$1", [uid]);
-    } else if (p.jitProvision && mapped.size) {
-      const cur = (
-        await q<any>(
-          this.db,
-          "SELECT role_id FROM user_roles WHERE user_id=$1",
-          [u.id],
-        )
-      )
-        .map((r) => r.role_id)
-        .sort()
-        .join(",");
-      if (cur !== [...mapped].sort().join(","))
-        await this.auth.setRoles(u.id, [...mapped], "idp", true);
-    }
-    if (id.staffRef && id.staffRef !== u.staff_ref)
-      await this.db.query("UPDATE users SET staff_ref=$2 WHERE id=$1", [
-        u.id,
-        id.staffRef,
-      ]);
-    if (u.status !== "active")
-      throw new AuthError("disabled", "Account is disabled", 403);
+    const ref: ProviderRef = {
+      id: p.id,
+      kind: p.kind,
+      issuer: p.kind === "oidc" ? (p as OidcProvider).issuer : samlIssuerOf(p as SamlProvider),
+      jitProvision: !!p.jitProvision,
+      accountResolution: p.accountResolution ?? "subject",
+    };
+    const u = await this.prov.resolveAtSignIn(ref, id);
     const skipLocal = !!(p.trustIdpMfa && id.mfa);
     const has = await this.auth.hasMfa(u.id);
     const stage = skipLocal ? "full" : has ? "pending" : "enroll";

@@ -74,8 +74,13 @@ export class AuthService {
     actorId?: string;
     supervisorId?: string;
     viaIdp?: boolean;
+    /** Where the account came from. "scim" and "sign_in" accounts belong to the State's identity provider: no platform password, roles from provider groups. */
+    provisionedBy?: "admin" | "sign_in" | "scim" | "seed";
+    givenName?: string;
+    familyName?: string;
   }) {
     const kind = a.kind ?? "human";
+    const fromIdp = a.provisionedBy === "scim" || a.provisionedBy === "sign_in";
     if (a.supervisorId) {
       if (!a.roles.some((r) => rolesFor(this.cfg, "reviewer").includes(r)))
         throw new AuthError(
@@ -107,7 +112,13 @@ export class AuthService {
           400,
         );
     let hash: string | null = null;
-    if (kind === "human") {
+    if (fromIdp && a.password)
+      throw new AuthError(
+        "password_not_allowed",
+        "Accounts from the State's identity provider have no password here",
+        400,
+      );
+    if (kind === "human" && !fromIdp) {
       if (!a.password)
         throw new AuthError("password_required", "A password is required", 400);
       const issues = checkPasswordPolicy(
@@ -125,7 +136,7 @@ export class AuthService {
     }
     const id = randomUUID();
     await this.db.query(
-      "INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+      "INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
       [
         id,
         this.cfg.tenantId,
@@ -137,6 +148,9 @@ export class AuthService {
         a.office ?? null,
         a.supervisorId ?? null,
         a.staffRef ?? null,
+        a.provisionedBy ?? "admin",
+        a.givenName ?? null,
+        a.familyName ?? null,
       ],
     );
     for (const r of a.roles)
@@ -150,7 +164,7 @@ export class AuthService {
       resourceType: "user",
       resourceId: id,
       outcome: "success",
-      detail: { email, roles: a.roles, kind },
+      detail: { roles: a.roles, kind, via: a.provisionedBy ?? "admin" },
     });
     return id;
   }
@@ -199,7 +213,20 @@ export class AuthService {
     actorId: string,
     viaIdp = false,
   ) {
-    if (!viaIdp) this.refuseIeeRoles(roles);
+    if (!viaIdp) {
+      this.refuseIeeRoles(roles);
+      const src = await one<any>(
+        this.db,
+        "SELECT provisioned_by FROM users WHERE id=$1 AND tenant_id=$2",
+        [userId, this.cfg.tenantId],
+      );
+      if (src && (src.provisioned_by === "scim" || src.provisioned_by === "sign_in"))
+        throw new AuthError(
+          "role_from_idp",
+          "This person's roles come from their groups in the State's sign-in system. Ask the identity team to change the groups.",
+          400,
+        );
+    }
     const conflict = this.policy.rolesAreCompatible(roles);
     if (conflict) {
       await this.audit.append({
@@ -235,6 +262,22 @@ export class AuthService {
       outcome: "success",
       detail: { roles },
     });
+  }
+
+  /** Unread notices about the person's own account, newest first (NIST SP 800-63C-4 sec. 3.8). */
+  async accountNotices(userId: string) {
+    return q<any>(
+      this.db,
+      "SELECT id, kind, message, created_at AS \"createdAt\" FROM account_notices WHERE tenant_id=$1 AND user_id=$2 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20",
+      [this.cfg.tenantId, userId],
+    );
+  }
+  /** Marks one of the person's own notices as read. Nobody can mark another person's. */
+  async markNoticeRead(userId: string, id: string) {
+    await this.db.query(
+      "UPDATE account_notices SET read_at=now() WHERE id=$1 AND user_id=$2 AND tenant_id=$3 AND read_at IS NULL",
+      [id, userId, this.cfg.tenantId],
+    );
   }
 
   /** Why a platform-held password may not be used for this email, or null when it may. Decided from configuration alone, so the answer says nothing about which accounts exist. */

@@ -27,10 +27,49 @@ CREATE TABLE IF NOT EXISTS users (
   staff_manager_ref TEXT,
   supervisor_id TEXT REFERENCES users(id),   -- the supervisor a QC reviewer reports to
   grade         TEXT,                        -- reviewer grade, from the list each State sets in configuration
+  given_name    TEXT,                        -- SCIM name.givenName (Okta stores and sends it)
+  family_name   TEXT,                        -- SCIM name.familyName
+  provisioned_by TEXT NOT NULL DEFAULT 'admin' CHECK (provisioned_by IN ('admin','sign_in','scim','seed')),
+  scim_external_id TEXT,                     -- the identity provider's own id for the person (RFC 7643 externalId)
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, email),
-  CONSTRAINT users_not_own_supervisor CHECK (supervisor_id IS NULL OR supervisor_id <> id)
+  CONSTRAINT users_not_own_supervisor CHECK (supervisor_id IS NULL OR supervisor_id <> id),
+  CONSTRAINT users_idp_pair CHECK ((idp_issuer IS NULL) = (idp_subject IS NULL))
 );
+-- A federated identifier (issuer plus subject) belongs to one account (NIST SP 800-63C-4 sec. 3.4; OpenID Connect Core sec. 5.7).
+CREATE UNIQUE INDEX IF NOT EXISTS users_federated_id ON users (tenant_id, idp_issuer, idp_subject) WHERE idp_subject IS NOT NULL;
+-- externalId is unique within a tenant (RFC 7644 sec. 6.2).
+CREATE UNIQUE INDEX IF NOT EXISTS users_scim_external_id ON users (tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL;
+
+-- Groups the State's identity provider pushes over SCIM (RFC 7643 sec. 4.2). A group gives roles only through auth.idpRoleMapping, the same map sign-in uses.
+CREATE TABLE IF NOT EXISTS scim_groups (
+  id           TEXT PRIMARY KEY,
+  tenant_id    TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  external_id  TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS scim_groups_name ON scim_groups (tenant_id, lower(display_name));
+CREATE TABLE IF NOT EXISTS scim_group_members (
+  group_id TEXT NOT NULL REFERENCES scim_groups(id) ON DELETE CASCADE,
+  user_id  TEXT NOT NULL REFERENCES users(id),
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS scim_group_members_user ON scim_group_members (user_id);
+
+-- Notices to staff about their own account, such as a sign-in identity being linked or removed (NIST SP 800-63C-4 sec. 3.8). Shown at the next sign-in.
+CREATE TABLE IF NOT EXISTS account_notices (
+  id         TEXT PRIMARY KEY,
+  tenant_id  TEXT NOT NULL,
+  user_id    TEXT NOT NULL REFERENCES users(id),
+  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled')),
+  message    TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  read_at    TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS account_notices_user ON account_notices (tenant_id, user_id) WHERE read_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS user_roles (
   user_id   TEXT NOT NULL REFERENCES users(id),

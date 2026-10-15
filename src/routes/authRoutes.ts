@@ -86,6 +86,7 @@ export function registerAuthRoutes(h: Hub): void {
       },
       aal: p.aal,
       keyOnly: await auth.keyOnly(s.userId),
+      notices: s.stage === "full" ? await auth.accountNotices(s.userId) : [],
       permissions: perms,
       pages: pagesFor(perms, {
         callCenter: !!d.cfg.callCenter?.enabled && !!process.env.CALL_HASH_KEY,
@@ -95,6 +96,13 @@ export function registerAuthRoutes(h: Hub): void {
         Date.now() - p.mfaAt.getTime() <= d.cfg.auth.mfa.stepUpMinutes * 60_000
       ),
     };
+  });
+  app.post("/api/auth/notices/:id/read", async (req) => {
+    const s = req.sess;
+    if (!s || s.stage !== "full")
+      throw new AuthError("unauthenticated", "Sign in first", 401);
+    await auth.markNoticeRead(s.userId, (req.params as { id: string }).id);
+    return { ok: true };
   });
   app.post("/api/auth/logout", async (req, reply) => {
     if (req.sess) await auth.logout(req.sess.idHash, req.sess.userId);

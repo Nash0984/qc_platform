@@ -23,7 +23,7 @@ Okta uses the same OIDC code as Keycloak (`src/auth/federation.ts`). Nothing is 
     "id": "okta", "label": "Delaware sign-in",
     "issuer": "https://<state>.okta.com",
     "clientId": "<client id>", "clientSecretEnv": "OKTA_CLIENT_SECRET",
-    "jitProvision": true, "trustIdpMfa": false
+    "jitProvision": false, "trustIdpMfa": false
   }]},
   "idpRoleMapping": { "claim": "groups", "map": { "qcp-qc_reviewer": ["qc_reviewer"] } }
 }
@@ -33,11 +33,17 @@ Okta uses the same OIDC code as Keycloak (`src/auth/federation.ts`). Nothing is 
 - The client secret goes in the environment (`OKTA_CLIENT_SECRET`), never in the file.
 - `trustIdpMfa: true` only after confirming step 1.6; then the platform accepts Okta's `amr` claim containing `mfa`.
 
-## 3. Ending access (DE-7.4): SCIM
+## 3. SCIM provisioning (DE-7.4)
 
-Okta sends SCIM 2.0 to `https://<host>/scim/v2` with a bearer token (`SCIM_TOKEN`, at least 32 characters). Deactivating someone in Okta sends `PATCH active=false`, which disables the account and ends every session at once.
+Okta pushes people and groups to `https://<host>/scim/v2` (Okta SCIM 2.0 reference). Full detail: docs/PROVISIONING.md.
 
-Open decision: Okta links its users to platform accounts only when its **Create Users** option is on (Okta support forum; a JIT-only setup never links, so deactivation never fires). Today the platform's SCIM create accepts eligibility staff only; QC staff are created at first sign-in. For Okta deactivation to reach QC staff, SCIM create has to accept them too.
+1. Provisioning tab, Configure API Integration, tick Enable API Integration. Base URL: `https://<host>/scim/v2`. Credentials: HTTP Header, with the bearer token; keep the same token in the platform host's secret store under the name in `auth.scim.tokenEnv`. Click Test API Credentials, then Save (Okta, "Configure your app integration").
+2. Provisioning, To App, Edit: enable Create Users (leave "Set password when creating new users" off), Update User Attributes and Deactivate Users. When Okta assigns someone, it first looks the person up by userName; a match is linked and keeps its id (Okta SCIM 2.0 reference, "Determine if the user already exists").
+3. Push Groups: push the role groups (for example the `qcp-` groups). Group names map to roles through `auth.idpRoleMapping.map`.
+4. Map `employeeNumber` (enterprise extension) for eligibility staff; their roles wait until it arrives.
+5. In the State's `deployment.json`: `"scim": { "provider": "okta", "tokenEnv": "SCIM_TOKEN" }`, and on the Okta provider set `"jitProvision": false` and `"accountResolution": "subject"` (docs/PROVISIONING.md).
+
+Deactivating someone in Okta sends active=false (PATCH for Okta Integration Network apps, PUT for custom apps). The platform disables the account, ends every session and removes the sign-in link at once.
 
 ## 4. Check
 

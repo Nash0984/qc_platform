@@ -163,6 +163,20 @@ export const TenantConfigSchema = z.object({
     }),
     /** The sign-in claim or attribute that carries the person's id in the eligibility system. IEE staff roles need it. */
     idpStaffRefClaim: z.string().optional(),
+    /**
+     * SCIM 2.0 pre-provisioning (RFC 7644; NIST SP 800-63C-4 sec. 4.6.3 and 4.6.5). Part of the State's trust agreement with its identity provider.
+     * provider: the OIDC or SAML provider whose people this feed creates. For that provider, accounts come only from SCIM and roles only from SCIM groups.
+     * tokenEnv: the environment variable holding the bearer token (at least 32 characters). One token per State deployment; the token decides the tenant (RFC 7644 sec. 6.1).
+     */
+    scim: z
+      .object({
+        provider: z.string().min(1),
+        tokenEnv: z
+          .string()
+          .regex(/^[A-Z][A-Z0-9_]*$/)
+          .default("SCIM_TOKEN"),
+      })
+      .optional(),
   }),
   workflow: z.object({
     stages: z.array(z.string()),
@@ -309,6 +323,24 @@ export function validateInvariants(c: TenantConfig): string[] {
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
     );
+  for (const p of [...(c.auth.oidc.providers as any[]), ...(c.auth.saml.providers as any[])])
+    if (p.accountResolution !== undefined && !["subject", "verified_email"].includes(p.accountResolution))
+      errs.push(`auth provider ${p.id}: accountResolution must be "subject" or "verified_email"`);
+  if (c.auth.scim) {
+    const all = [
+      ...(c.auth.oidc.providers as { id?: string; jitProvision?: boolean }[]),
+      ...(c.auth.saml.providers as { id?: string; jitProvision?: boolean }[]),
+    ];
+    const p = all.find((x) => x.id === c.auth.scim!.provider);
+    if (!p)
+      errs.push(
+        `auth.scim.provider "${c.auth.scim.provider}" is not one of the State's sign-in providers`,
+      );
+    else if (p.jitProvision)
+      errs.push(
+        `auth provider ${p.id}: accounts come from SCIM, so jitProvision must be off (one provisioning model per provider, NIST SP 800-63C-4 sec. 4.6.3)`,
+      );
+  }
   if (c.environment === "production")
     for (const p of c.auth.oidc.providers as {
       id?: string;
