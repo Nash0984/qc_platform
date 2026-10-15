@@ -220,6 +220,7 @@ describe("human gates: role, kind, assurance, step-up", () => {
     "HG-9": "security_manager",
     "HG-10": "qc_director",
     "HG-11": "qc_director",
+    "HG-12": "qc_director",
   };
   const stepUp: Record<string, boolean> = {
     "HG-1": false,
@@ -233,6 +234,7 @@ describe("human gates: role, kind, assurance, step-up", () => {
     "HG-9": true,
     "HG-10": true,
     "HG-11": true,
+    "HG-12": false,
   };
   test("gate table matches the design: required role and step-up per gate", () => {
     for (const g of cfg.humanGates) {
@@ -240,7 +242,7 @@ describe("human gates: role, kind, assurance, step-up", () => {
       assert.equal(g.stepUp, stepUp[g.id], g.id);
       assert.equal(g.systemMayDecide, false);
     }
-    assert.equal(cfg.humanGates.length, 11);
+    assert.equal(cfg.humanGates.length, 12);
   });
   test("the right role with AAL2 and fresh MFA is allowed at every gate", () => {
     for (const [g, role] of Object.entries(required)) {
@@ -436,7 +438,7 @@ describe("separation of duties", () => {
   test("CHARACTERIZATION (unverified rule): HG-3 without a case in context skips separation of duties", () => {
     assert.equal(pol.canDecide(sup, "HG-3", { now: NOW }).allow, true);
   });
-  test("config defines SOD-1 to SOD-6 with the expected actions", () => {
+  test("config defines SOD-1 to SOD-7 with the expected actions", () => {
     assert.deepEqual(
       cfg.separationOfDuties.map((s) => [s.id, s.action]),
       [
@@ -446,6 +448,7 @@ describe("separation of duties", () => {
         ["SOD-4", "param:decide"],
         ["SOD-5", "second_look:configure"],
         ["SOD-6", "iee:configure"],
+        ["SOD-7", "help:propose"],
       ],
     );
   });

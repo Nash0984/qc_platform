@@ -7,7 +7,7 @@
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in config/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` , `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure` and `iee:configure`.
+ * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` , `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import { stageMarks, type StageMarks } from '../domain/stages.js';
 import type { TenantConfig } from '../config.js';
@@ -79,7 +79,7 @@ export class Policy {
       const sod = this.sod(p, 'case:clear', ctx.case);
       if (!sod.allow) return sod;
     }
-    const sodAction = gateId === 'HG-7' ? 'param:decide' : gateId === 'HG-10' ? 'second_look:configure' : gateId === 'HG-11' ? 'iee:configure' : null;
+    const sodAction = gateId === 'HG-7' ? 'param:decide' : gateId === 'HG-10' ? 'second_look:configure' : gateId === 'HG-11' ? 'iee:configure' : gateId === 'HG-12' ? 'help:propose' : null;
     if (sodAction) {
       const sod = this.sod(p, sodAction, undefined, { proposedBy: ctx.proposedBy });
       if (!sod.allow) return sod;

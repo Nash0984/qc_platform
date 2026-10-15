@@ -17,7 +17,7 @@ import CaseChatFacts from "@/components/app/CaseChatFacts";
 import { TextField, AreaField, Form, useCheck } from "@/components/app/form";
 import { useEffect, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { S, api, has, money, fmtD, fmtM, marks, saveFile } from "@/lib/api";
+import { S, api, has, money, fmtD, fmtM, marks, saveFile, cite } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import {
   Banner,
@@ -62,11 +62,11 @@ import { SecondLookCasePanel } from "@/pages/SecondLookCasePanel";
 import { CaseDocuments } from "@/components/app/CaseDocuments";
 import { toast } from "sonner";
 
-const UF: [string, string, string][] = [
+const utilityFacts = (): [string, string, string][] => [
   [
     "heatCool",
     "Pays its own heating or cooling cost, separate from rent",
-    "Gives the heating and cooling standard (7 CFR 273.9(d)(6)(iii)).",
+    `Gives the heating and cooling standard (${cite("heating_cooling_standard")}).`,
   ],
   [
     "energyAssistance",
@@ -128,7 +128,7 @@ function UtilityCheck({
   return (
     <Panel title="Utility standard">
       <div className="space-y-2">
-        {UF.map(([k, l, h]) => (
+        {utilityFacts().map(([k, l, h]) => (
           <label key={k} className="flex items-start gap-2 text-sm">
             <Checkbox
               disabled={!editable}
@@ -779,7 +779,7 @@ export default function CasePage({
             title="Review tasks"
             hint={
               <>
-                Handbook steps 211-214 ·{" "}
+                {cite("review_steps")} ·{" "}
                 <a className="underline" href={`#/manual/${id}`}>
                   Open the policy manual for this case
                 </a>

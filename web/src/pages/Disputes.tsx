@@ -11,7 +11,7 @@
  * Access: dispute:respond or dispute:decide to open the page. Starting and recording the clock follows the server; requesting arbitration, closing and recording the decision need dispute:decide with step-up.
  */
 import { useState } from "react";
-import { api, has, fmtD, marks } from "@/lib/api";
+import { api, has, fmtD, marks, cite } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ function Detail({ id, close, reload }: { id: string; close: () => void; reload: 
       <div className="flex flex-wrap items-center gap-2">{clockChip(d)}<span className="text-sm text-muted-foreground">Last day to request: <b>{fmtD(d.lastDay)}</b>{d.extendedFrom && ` (moved from ${fmtD(d.extendedFrom)}, a weekend or holiday)`}</span></div>
       <p className="text-sm">Findings letter received <b>{fmtD(d.letterReceived)}</b>. Day 1 is the next day. Disposition was <b>{d.daysLateDisposition}</b> day{d.daysLateDisposition === 1 ? "" : "s"} late{d.daysLateDisposition ? `, so ${d.daysLateDisposition} day${d.daysLateDisposition === 1 ? "" : "s"} come off the 20.` : "."}</p>
       <Panel title="Regional findings"><ul className="space-y-1 text-sm">{d.letters.map((l: any, i: number) => <li key={i}><span className="mono text-xs">{fmtD(l.received)}</span> · {l.finding}</li>)}</ul></Panel>
-      <Panel title="What to send with the request" hint="Handbook 310 section 1421">
+      <Panel title="What to send with the request" hint={cite("dispute_request")}>
         <ul className="space-y-2">{d.packetItems.map((t: string, i: number) => <li key={i} className="flex items-start gap-2 text-sm"><Checkbox id={`pk-${i}`} checked={!!d.packet[String(i)]} disabled={d.status !== "Informal resolution"} onCheckedChange={(v) => run(() => api("PUT", `/api/disputes/${id}/packet`, { ...d.packet, [String(i)]: !!v }), "Saved")} /><Label htmlFor={`pk-${i}`} className="font-normal leading-snug">{t}</Label></li>)}</ul>
         <p className="mt-2 text-xs text-muted-foreground">{done} of {d.packetItems.length} confirmed. Missing documents can lose the case, but more may be sent within the 20 days.</p>
       </Panel>

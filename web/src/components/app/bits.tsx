@@ -12,7 +12,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { TableLabel } from "@/components/ui/table";
-import { daysLeft, DUE_SOON_DAYS, marks } from "@/lib/api";
+import { daysLeft, dueSoonDays, marks } from "@/lib/api";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
 const tones: Record<Tone, string> = {
@@ -45,7 +45,7 @@ export const DueChip = ({ due, stage }: { due: string; stage: number }) => {
   if (stage >= marks().cleared) return <Chip tone="ok">Done</Chip>;
   const d = daysLeft(due);
   return (
-    <Chip tone={d < 0 ? "bad" : d <= DUE_SOON_DAYS ? "warn" : "neutral"}>
+    <Chip tone={d < 0 ? "bad" : d <= dueSoonDays() ? "warn" : "neutral"}>
       {d < 0 ? `${Math.abs(d)} days late` : `${d} days left`}
     </Chip>
   );

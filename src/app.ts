@@ -110,6 +110,8 @@ import { registerAlertRoutes } from "./routes/alerts.js";
 import { registerLetterRoutes } from "./routes/letters.js";
 import { registerOpsRoutes } from "./routes/ops.js";
 import { registerAccessRoutes } from "./routes/access.js";
+import { registerHelpRoutes } from "./routes/help.js";
+import { HelpContentService } from "./domain/helpContent.js";
 import { registerIeeRoutes } from "./routes/iee.js";
 import { IeeScheduleService, scheduleEnvFromProcess } from "./iee/schedule.js";
 import type { FetchLike } from "./iee/connector.js";
@@ -241,6 +243,7 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerAccessRoutes(app, { svc: access, principalOf });
+  registerHelpRoutes(app, { svc: new HelpContentService(d.db, d.cfg, audit), principalOf });
   const ieeRegistry = new MappingRegistry(d.db, d.cfg, audit),
     ieeStore = new IeeExtractStore(d.db, d.cfg, audit);
   const ieeSchedules = new IeeScheduleService(

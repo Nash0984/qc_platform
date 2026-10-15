@@ -2342,3 +2342,21 @@ CREATE TABLE IF NOT EXISTS data_dictionary (
   PRIMARY KEY (tenant_id, identifier),
   CHECK (min_length <= max_length)
 );
+
+-- ===== Creates help_content: versioned help contacts and per-role help, proposed by one person and approved by a State QC Director (gate HG-12)
+CREATE TABLE IF NOT EXISTS help_content (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  version INTEGER,
+  base_version INTEGER NOT NULL DEFAULT 0,
+  body JSONB NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','active','superseded','rejected','withdrawn')),
+  proposed_by TEXT NOT NULL REFERENCES users(id),
+  proposed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_by TEXT REFERENCES users(id),
+  decided_at TIMESTAMPTZ,
+  decision_note TEXT,
+  UNIQUE (tenant_id, version)
+);
+CREATE INDEX IF NOT EXISTS help_content_status ON help_content (tenant_id, status);

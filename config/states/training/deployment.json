@@ -3,11 +3,16 @@
   "tenantId": "training-state",
   "brand": {
     "product": "QC Platform",
-    "agency": "Training State Department of Human Services",
+    "agency": "Example State Department of Human Services",
     "stateFips": "98",
-    "stateName": "Training State",
+    "stateName": "Example State",
     "federalOnly": true,
-    "accent": "#7a4b1f"
+    "accent": "#7a4b1f",
+    "helpPhone": "555-0100",
+    "helpEmail": "qc-help@training.example.gov",
+    "accessibilityUrl": "https://training.example.gov/accessibility",
+    "privacyUrl": "https://training.example.gov/privacy",
+    "languageAccessNotice": "Need help in another language? Call 555-0100 and ask for an interpreter. It is free."
   },
   "environment": "training"
 }

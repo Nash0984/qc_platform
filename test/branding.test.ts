@@ -39,3 +39,13 @@ test('the public config carries the brand without the email sender', async () =>
   assert.equal(pub.brand.webAddress, 'https://state.example.gov');
   assert.equal('emailSender' in pub.brand, false);
 });
+
+test('help, accessibility and privacy settings are checked and reach the public config', async () => {
+  assert.equal(BrandOnly.safeParse({ ...brand, helpEmail: 'nope' }).success, false);
+  assert.equal(BrandOnly.safeParse({ ...brand, privacyUrl: 'http://x.gov' }).success, false);
+  assert.equal(BrandOnly.safeParse({ ...brand, helpPhone: '555-0100', helpEmail: 'h@state.example.gov', accessibilityUrl: 'https://state.example.gov/a11y' }).success, true);
+  const e = await apiEnv((c: any) => { c.brand = { ...c.brand, helpPhone: '555-0100', languageAccessNotice: 'Interpreters are free.' }; });
+  const pub = (await e.call({} as any, 'GET', '/api/config/public')).json;
+  assert.equal(pub.brand.helpPhone, '555-0100');
+  assert.equal(pub.brand.languageAccessNotice, 'Interpreters are free.');
+});

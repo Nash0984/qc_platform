@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { S, api, has } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -305,7 +305,7 @@ export default function PreApprovalChecks() {
       />
       <SummaryBox title="Advice only">
         <p>
-          An extra check never holds up an approval. It never changes the 30-day
+          An extra check never holds up an approval. It never changes the {S.ref.processingDays}-day
           processing clock. Approve on time, and use the check if it helps you.
         </p>
       </SummaryBox>

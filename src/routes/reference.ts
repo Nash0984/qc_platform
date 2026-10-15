@@ -9,12 +9,13 @@
  * Access: a signed-in session; no extra permission.
  */
 import { todayYmd, type Hub } from './hub.js';
+import { CITES } from '../domain/citations.js';
 import { CAUSE, DISC, ELEMS, ELNAME, ELNAT, FIND, NAT, OCC } from '../domain/codes.js';
 
 export function registerReferenceRoutes(h: Hub): void {
   const { app, d, qc, need } = h;
   // ---------- reference data ----------
-  app.get('/api/reference', async () => ({ ELEMS, ELNAME, ELNAT, NAT, CAUSE, DISC, OCC, FIND, stages: d.cfg.workflow.stages, dispositionDays: qc.dispositionDays(todayYmd().slice(0, 7)) }));
+  app.get('/api/reference', async () => ({ ELEMS, ELNAME, ELNAT, NAT, CAUSE, DISC, OCC, FIND, stages: d.cfg.workflow.stages, dispositionDays: qc.dispositionDays(todayYmd().slice(0, 7)), dueSoonDays: d.cfg.workflow.dueSoonDays, processingDays: qc.processingDays(todayYmd()), figures: qc.figureCounts(todayYmd()), cites: CITES }));
 
   app.get('/api/how-it-works', async (req) => {
     need(req);

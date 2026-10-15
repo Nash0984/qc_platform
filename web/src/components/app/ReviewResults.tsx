@@ -9,6 +9,7 @@
  * Data handled: counts, dollar totals and rates per month and office; no household or worker detail; nothing is kept in the browser.
  * Access: whoever can read analytics; the server decides what each person sees.
  */
+import { cite } from "@/lib/api";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/hooks";
@@ -31,7 +32,7 @@ export function ReviewResults() {
   };
   return (<Panel title="State review results by month and county office" hint="Finished Active reviews already released to FNA. Negative case reviews have their own rate and are not in this report."
     actions={data?.rows ? <Button variant="outline" onClick={save}>Download spreadsheet</Button> : undefined} className="overflow-x-auto">
-    <Banner tone="info">These are the State's own sample results. They are not the official payment error rate. FNA (formerly FNS) sets that rate after its own re-review (7 CFR 275.23).</Banner>
+    <Banner tone="info">These are the State's own sample results. They are not the official payment error rate. FNA (formerly FNS) sets that rate after its own re-review ({cite("payment_error_rate")}).</Banner>
     <p role="status" className="sr-only">{!bad && !loading && !error && data?.rows ? `${data.rows.length} rows shown` : ""}</p>
     <div className="my-3 flex flex-wrap items-end gap-3">
       <TextField label="From month" type="month" hint="For example 2026-01" error={from && !ym.test(from) ? "Write the month as year, dash, month, like 2026-01." : undefined} value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />

@@ -14,7 +14,7 @@
  */
 import { TextField } from "@/components/app/form";
 import { useState } from "react";
-import { S, api, money } from "@/lib/api";
+import { S, api, money, cite } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { PageHead, Panel, Stat, Loading, ErrorBox, Empty, Bar, Chip, Banner } from "@/components/app/bits";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -104,7 +104,7 @@ export function Insights() {
   const maxC = Math.max(1, ...causes.map(([, v]) => v.dollars));
   return (
     <>
-      <PageHead title="Results" sub={a.postTransmissionOnly ? "Shows only reviews already transmitted to FNA. Results are not shared with the agency before transmission (Handbook 623, 1240; QC Policy Memo 16-02)." : `Scope: ${a.scope}.`} />
+      <PageHead title="Results" sub={a.postTransmissionOnly ? `Shows only reviews already transmitted to FNA. Results are not shared with the agency before transmission (${cite("post_transmission_results")}).` : `Scope: ${a.scope}.`} />
       {a.unratedReviewsByMonth && Object.keys(a.unratedReviewsByMonth).length > 0 && <Banner tone="warn">The error tolerance has not been published for {Object.entries<number>(a.unratedReviewsByMonth).map(([m, n]) => `${m} (${n} review${n === 1 ? "" : "s"})`).join(", ")}. Those reviews are counted but not classed as error or no error.</Banner>}
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3"><Stat label="Reviews" value={a.cases} /><Stat label="With errors" value={a.errors} /><Stat label="Dollar error rate (sample)" value={a.dollarErrorRate == null ? "—" : `${(a.dollarErrorRate * 100).toFixed(2)}%`} /><Stat label="Overissued and underissued error dollars" value={`${money(a.overissuedDollars)} / ${money(a.underissuedDollars)}`} /></div>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
