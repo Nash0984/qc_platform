@@ -28,8 +28,8 @@ export default function Configuration() {
     <>
       <PageHead title={`${d.brand.stateName} configuration`} sub={`${d.brand.agency}. A State is two files: who and where it is, and how its work is done.`} />
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <Stat label="State" value={d.brand.stateCode ?? (d.brand.federalOnly ? "Federal only" : "not set")} note={`FIPS ${d.brand.stateFips}`} />
-        <Stat label="Environment" value={d.environment} tone={d.environment === "production" ? "ok" : "warn"} />
+        <Stat label="State" value={d.brand.stateCode ?? (d.brand.federalOnly ? "Federal only" : "Not set")} note={`FIPS ${d.brand.stateFips}`} />
+        <Stat label="Environment" value={d.environment} />
         <Stat label="Roles" value={d.roles.length} />
         <Stat label="Open before go-live" value={blockers.length} tone={blockers.length ? "bad" : "ok"} />
       </div>
