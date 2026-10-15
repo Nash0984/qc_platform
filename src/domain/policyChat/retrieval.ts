@@ -18,7 +18,7 @@ export const tokens = (s: string): string[] => s.toLowerCase().normalize('NFKC')
 
 export interface Chunk { id: string; label: string; text: string; kind: 'rule' | 'source'; citation: string; url?: string }
 
-class Bm25 {
+export class Bm25 {
   private tf: Map<string, number>[] = []; private len: number[] = []; private df = new Map<string, number>(); private avg = 0;
   constructor(readonly chunks: Chunk[]) {
     for (const c of chunks) {

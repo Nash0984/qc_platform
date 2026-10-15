@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Policy chat service: answers a policy question from cited rule and source passages plus values the rules engine computed for a case, optionally having a configured model word the answer after its output is checked. Every exchange is stored and tied to the audit chain.
+ * @file Policy chat service: answers a policy question from cited rule, source and manual-page passages plus values the rules engine computed for a case, optionally having a configured model word the answer after its output is checked. Every exchange is stored and tied to the audit chain.
  * @module domain/policyChat/service
  * @see X-10; X-10.5
  * @remarks
@@ -19,7 +19,8 @@ import { Policy, type Principal } from '../../policy/permissions.js';
 import { loadRuleRecords } from '../../rules/index.js';
 import { DomainError } from '../errors.js';
 import { checkModelOutput, providerFor, type ComputedFact, type ModelProvider, type Passage } from './provider.js';
-import { citationFor, retrieve, ruleChunks } from './retrieval.js';
+import { citationFor, retrieve, ruleChunks, type Chunk } from './retrieval.js';
+import type { ManualService } from '../manual.js';
 
 const usd = (c: number) => '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 const SSN = /\b\d{3}-\d{2}-\d{4}\b|\b\d{9}\b/g;
@@ -50,7 +51,7 @@ type CaseReader = { get(p: Principal, id: string): Promise<any> };
  */
 export class PolicyChatService {
   readonly policy: Policy; private provider: ModelProvider;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: CaseReader, private today: () => string, providers: Record<string, () => ModelProvider> = {}) {
+  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: CaseReader, private today: () => string, providers: Record<string, () => ModelProvider> = {}, private manual?: Pick<ManualService, 'chunksFor'>) {
     this.policy = new Policy(cfg); this.provider = providerFor(cfg.policyChat?.provider ?? 'placeholder', providers);
   }
 
@@ -106,7 +107,10 @@ export class PolicyChatService {
     const rules = await loadRuleRecords(this.db);
     const forced: Passage[] = ruleChunks(rules.filter((r) => traceRuleIds.includes(r.id)), asOf, this.cfg.brand.stateCode).map((c) => ({ id: c.id, label: `${c.label} - ${c.citation}`, text: c.text.slice(0, 900) }));
     const found = retrieve(question, rules, asOf, this.cfg.brand.stateCode, this.cfg.policyChat?.maxPassages ?? 6);
-    const passages = [...forced, ...found.filter((f) => !forced.some((x) => x.id === f.id))].slice(0, (this.cfg.policyChat?.maxPassages ?? 6) + forced.length);
+    const max = this.cfg.policyChat?.maxPassages ?? 6;
+    const manualHits: Chunk[] = this.manual ? await this.manual.chunksFor(question, Math.ceil(max / 2)) : [];
+    const fromManual: Passage[] = manualHits.map((c) => ({ id: c.id, label: `${c.label} - ${c.citation}`, text: c.text.slice(0, 900) }));
+    const passages = [...forced, ...[...found, ...fromManual].filter((f, i, all) => !forced.some((x) => x.id === f.id) && all.findIndex((y) => y.id === f.id) === i)].slice(0, max + forced.length + fromManual.length);
 
     let answer: string | null = null; let mode: ChatAnswer['mode'] = 'retrieval_only';
     let cites = passages.map((x) => x.id); let modelRejected: string | undefined;
@@ -122,7 +126,7 @@ export class PolicyChatService {
 
     const id = randomUUID();
     const head = (await one<{ hash: string }>(this.db, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.cfg.tenantId]))?.hash ?? '0'.repeat(64);
-    const shown = passages.map((x) => ({ ...x, ...citationFor(x.id, rules) }));
+    const shown = passages.map((x) => ({ ...x, ...(x.id.startsWith('manual:') ? { id: x.id, citation: manualHits.find((c) => c.id === x.id)?.citation ?? x.id } : citationFor(x.id, rules)) }));
     const computedJson = JSON.stringify(computed);
     await this.db.query(`INSERT INTO policy_chat_exchanges (id,tenant_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
