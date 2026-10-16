@@ -35,6 +35,11 @@ export { DomainError };
 export interface CaseData {
   face: { head: string; hh: number; program: string; participation: string; address?: string; ebtLastUsed?: string; decisionFrozen?: boolean; frozenNote?: string };
   ew: Inputs; sq: Inputs;
+  /** The allotment the State authorized for the sample month, from the master issuance file (7 CFR 275.10(a); Handbook 310 s.231-232): the full amount before any recoupment,
+   *  claim collection or returned benefits, with `restoredCents` the restored or retroactive part included in it, which QC excludes (7 CFR 275.12(e)). Whole cents. */
+  authorized?: { cents: number; restoredCents: number; source: 'intake' | 'reviewer'; note?: string };
+  /** Comparison II inputs: the reviewer's verified budget-month circumstances, excluding variances as appropriate (Handbook 310 s.622.1). Needed only when Comparison I exceeds the threshold. */
+  cmp2?: Inputs;
   tasks: { k: string; label: string; st: 'Open' | 'Scheduled' | 'Done' | 'N/A'; due?: string; req: boolean }[];
   docs: { elem: number; label: string; st: 'Filed' | 'Missing' | 'Requested' }[];
   results: Record<string, 1 | 2 | 3>;
@@ -47,18 +52,24 @@ export interface CaseData {
 const num = z.number().finite().nonnegative();
 /** Whole cents. */
 const cents = z.number().int().nonnegative();
+const INPUTS_SCHEMA = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), homelessActual: z.boolean().optional(), initial: z.boolean().optional(), elig: eligibilitySchema.optional(),
+  /** Facts that decide which utility standard applies (7 CFR 273.9(d)(6)); read by the utility check. */
+  uf: z.object({ heatCool: z.boolean(), energyAssistance: z.boolean(), otherUtility: z.boolean(), phone: z.boolean(), region: z.string().max(40).regex(/^[a-z0-9_]+$/).optional() }).strict().optional() });
 const PATCH_SCHEMA = z.object({
   tasks: z.array(z.object({ k: z.string(), label: z.string(), st: z.enum(['Open', 'Scheduled', 'Done', 'N/A']), due: z.string().optional(), req: z.boolean() })),
   docs: z.array(z.object({ elem: z.number().int(), label: z.string(), st: z.enum(['Filed', 'Missing', 'Requested']) })),
   results: z.record(z.string(), z.union([z.literal(1), z.literal(2), z.literal(3)])),
   findings: z.array(z.object({ elem: z.number().int(), nature: z.number().int(), cause: z.number().int(), finding: z.union([z.literal(2), z.literal(3), z.literal(4)]), amount: cents, discovery: z.number().int(), verified: z.number().int(), occurrence: z.number().int(), note: z.string().optional() })),
   narrE: z.string().max(20000), narrF: z.string().max(20000), compReviewed: z.boolean(), negDone: z.boolean(),
-  sq: z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), homelessActual: z.boolean().optional(), initial: z.boolean().optional(), elig: eligibilitySchema.optional(),
-    /** Facts that decide which utility standard applies (7 CFR 273.9(d)(6)); read by the utility check. */
-    uf: z.object({ heatCool: z.boolean(), energyAssistance: z.boolean(), otherUtility: z.boolean(), phone: z.boolean(), region: z.string().max(40).regex(/^[a-z0-9_]+$/).optional() }).strict().optional() }),
+  sq: INPUTS_SCHEMA,
+  cmp2: INPUTS_SCHEMA,
+  authorized: z.object({ cents, restoredCents: cents, source: z.literal('reviewer'), note: z.string().max(300).optional() }).strict().refine((a) => a.restoredCents <= a.cents, { message: 'The restored or retroactive part cannot be more than the authorized amount' }),
 }).partial().strict();
 
-const WORK_FIELDS = ['tasks', 'docs', 'results', 'findings', 'narrE', 'narrF', 'compReviewed', 'negDone', 'sq'] as const;
+const WORK_FIELDS = ['tasks', 'docs', 'results', 'findings', 'narrE', 'narrF', 'compReviewed', 'negDone', 'sq', 'cmp2', 'authorized'] as const;
+
+/** The authorized allotment QC measures against: the authorized amount less its restored or retroactive part (7 CFR 275.12(e)). Undefined when not recorded. */
+export const authorizedNet = (d: Pick<CaseData, 'authorized'>): number | undefined => d.authorized ? d.authorized.cents - d.authorized.restoredCents : undefined;
 
 const wc = (t: string) => (t || '').trim().split(/\s+/).filter(Boolean).length;
 
@@ -138,7 +149,7 @@ export class CaseService {
   }
 
   // ---------- intake (sidecar adapters / extracts) ----------
-  async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; ewRef?: string | null; face: CaseData['face']; ew: Inputs }) {
+  async intake(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; ewRef?: string | null; face: CaseData['face']; ew: Inputs; authorized?: { cents: number; restoredCents?: number } }) {
     if (!this.policy.has(p, 'intake:write')) return this.deny(p, 'case.intake', undefined, 'no intake permission');
     const issues = this.intakeIssues(c);
     if (!/^\d{6}$/.test(c.reviewNo)) issues.push('Review number must be six digits');
@@ -162,20 +173,21 @@ export class CaseService {
     return id;
   }
 
-  private intakeIssues(c: { type: string; sampleMonth: string; ew: Inputs }): string[] {
+  private intakeIssues(c: { type: string; sampleMonth: string; ew: Inputs; authorized?: { cents: number; restoredCents?: number } }): string[] {
     const issues: string[] = [];
     if (c.type !== 'Active' && c.type !== 'Negative') issues.push('Case type must be Active or Negative');
     if (!/^\d{4}-\d{2}$/.test(c.sampleMonth)) issues.push('Sample month must be YYYY-MM');
     if (!(c.ew.hh >= 1)) issues.push('Household size is missing');
+    if (c.authorized && (!Number.isInteger(c.authorized.cents) || c.authorized.cents < 0 || (c.authorized.restoredCents ?? 0) < 0 || (c.authorized.restoredCents ?? 0) > c.authorized.cents)) issues.push('The authorized allotment must be whole cents, and its restored or retroactive part cannot be more than it');
     return issues;
   }
 
   /** Builds the case record and tasks for either kind and inserts it. */
-  private async create(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; ewRef?: string | null; face: CaseData['face']; ew: Inputs }, kind: 'qc' | 'qa', received: string): Promise<string> {
+  private async create(p: Principal, c: { reviewNo: string; caseNumber: string; type: 'Active' | 'Negative'; sampleMonth: string; office: string; ewRef?: string | null; face: CaseData['face']; ew: Inputs; authorized?: { cents: number; restoredCents?: number } }, kind: 'qc' | 'qa', received: string): Promise<string> {
     const due = disposalDeadline(c.sampleMonth, this.qc.dispositionDays(c.sampleMonth));
     const id = randomUUID();
     const d: CaseData = {
-      face: c.face, ew: c.ew, sq: { ...c.ew }, tasks: [], docs: [], results: {}, findings: [], narrE: '', narrF: '', compReviewed: false, negDone: false, history: [],
+      face: c.face, ew: c.ew, sq: { ...c.ew }, ...(c.authorized ? { authorized: { cents: c.authorized.cents, restoredCents: c.authorized.restoredCents ?? 0, source: 'intake' as const } } : {}), tasks: [], docs: [], results: {}, findings: [], narrE: '', narrF: '', compReviewed: false, negDone: false, history: [],
     };
     d.tasks = [
       { k: 'cert', label: 'Review certification record and eligibility/benefit history', st: 'Open', req: true },
@@ -225,13 +237,16 @@ export class CaseService {
     const d = this.policy.canReadCase(p, this.ref(r));
     if (!d.allow) return this.deny(p, 'case.read', id, d.reason);
     const s = this.shape(r);
-    const V = s.data.face.program === 'Negative' ? null : variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    const V = s.data.face.program === 'Negative' ? null : this.vary(s);
     const tasks = await q<any>(this.db, "SELECT id, gate_id, kind, status, payload, decision, reason, created_at, decided_at FROM hitl_tasks WHERE case_id=$1 ORDER BY created_at", [id]);
     const clearances = await q<any>(this.db, 'SELECT id, clearer_id, decision, comment, amendments, at FROM clearances WHERE case_id=$1 ORDER BY at', [id]);
     const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.source, c.info_date::text AS "infoDate", c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.tenant_id=$2 ORDER BY c.at', [id, this.cfg.tenantId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.read', resourceType: 'case', resourceId: id, outcome: 'success' });
     return { summary: this.summary(r), flags: workerFlags(s.data.face, this.cfg.caseFlags?.dormantEbtDays, new Date().toISOString().slice(0, 10)), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCentsOrNull(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
   }
+
+  /** Comparison I and, when given, Comparison II, both measured against the State's authorized allotment. */
+  private vary(s: any): Variance { return variance(s.data.ew, s.data.sq, this.ctx(s.sample_month), s.data.cmp2, authorizedNet(s.data)); }
 
   // ---------- gate: what must be true before the case may advance ----------
   gate(s: any, V: Variance | null) {
@@ -242,6 +257,9 @@ export class CaseService {
     if (k === 'determination') {
       items.push({ ok: d.compReviewed, text: 'Computation sheet reviewed and accepted by the reviewer' });
       if (V && V.over === null) items.push({ ok: false, text: `The error tolerance threshold for sample month ${s.sample_month} has not been published by FNA, so this review cannot be completed` });
+      if (V) items.push({ ok: V.authorizedCents !== null, text: V.authorizedCents !== null ? `Allotment the State authorized for the sample month recorded (${usd(V.authorizedCents)})` : 'Record the allotment the State authorized for the sample month, from the master issuance file, before the comparison can be used (7 CFR 275.10(a))' });
+      if (V?.comparisonII === 'required') items.push({ ok: false, text: `Comparison I differs from the authorized allotment by more than the ${usd(this.qc.toleranceCents(s.sample_month))} threshold: enter the Comparison II figures (Handbook 310 s.621.4)` });
+      if (V?.comparisonII === 'ineligible_unresolved') items.push({ ok: false, text: 'The Comparison II figures show the household ineligible. Check them with your supervisor before you go on' });
       if (V?.over) items.push({ ok: d.findings.length > 0, text: `Variance of ${usd(V.amt)} exceeds the ${usd(this.qc.toleranceCents(s.sample_month))} threshold: at least one finding is required` });
       const fp = findingProblems(d.findings, V, this.qc.anyElementNatures(s.sample_month));
       fp.forEach((x) => items.push({ ok: false, text: x }));
@@ -307,7 +325,7 @@ export class CaseService {
     const dec = this.policy.canWorkCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'case.advance', id, dec.reason);
     const s = this.shape(r);
-    const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    const V = this.vary(s);
     this.requireTolerance(V, s.sample_month);
     const g = this.gate(s, V);
     if (!g.ok) throw new DomainError('gate_open', 'Open items must be resolved first', 409, g.items.filter((i) => !i.ok));
@@ -384,7 +402,7 @@ export class CaseService {
     const dec = this.policy.canReadCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'record.preview', id, dec.reason);
     const s = this.shape(r);
-    const V = s.case_type === 'Negative' ? null : variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    const V = s.case_type === 'Negative' ? null : this.vary(s);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'record.preview', resourceType: 'case', resourceId: id, outcome: 'success' });
     return {
       layoutVerified: false,
@@ -394,7 +412,9 @@ export class CaseService {
         item8_finding: V ? V.item8 : null,
         item10_error_amount: V ? wholeDollars(V.amt) : 0,
         qc_allotment: V ? wholeDollars(V.b.allot) : null,
-        ew_allotment: V ? wholeDollars(V.a.allot) : null,
+        item9_allotment_under_review: V && V.authorizedCents !== null ? wholeDollars(V.authorizedCents) : null,
+        ew_recomputed_allotment: V ? wholeDollars(V.a.allot) : null,
+        item71_allotment_test: V ? V.item71 : null,
         findings: s.data.findings.map((f: Finding) => ({ item12_element: f.elem, item13_nature: f.nature, item14_cause: f.cause, item15_finding: f.finding, item16_amount: wholeDollars(f.amount), item17_discovery: f.discovery, item18_verified: f.verified, item19_occurrence: f.occurrence })),
         due_by: s.due_date, cleared_by: s.cleared_by, transmitted_at: s.transmitted_at,
       },
@@ -487,17 +507,18 @@ export class CaseService {
   // ---------- transmittal (HG-5) ----------
   /** Freezes what the case was cleared with: the result, a hash of the inputs, and the dated rules and evidence tiers behind it. */
   private async freezeResult(p: Principal, r: any, s: any) {
-    const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    const V = this.vary(s);
     this.requireTolerance(V, s.sample_month);
+    if (V.authorizedCents === null) throw new DomainError('authorized_missing', 'Record the allotment the State authorized for the sample month before this case is cleared', 409);
     const trace = V.trace.map((t) => ({ id: t.id, title: t.title, jurisdiction: t.jurisdiction, effectiveFrom: t.effectiveFrom, effectiveTo: t.effectiveTo ?? null, tier: t.tier, belowTier: t.belowTier, citation: t.citation, value: t.value }));
-    const inputHash = createHash('sha256').update(stableJson({ ew: s.data.ew, sq: s.data.sq, month: s.sample_month })).digest('hex');
+    const inputHash = createHash('sha256').update(stableJson({ ew: s.data.ew, sq: s.data.sq, cmp2: s.data.cmp2 ?? null, authorized: s.data.authorized ?? null, month: s.sample_month })).digest('hex');
     const ruleSetHash = createHash('sha256').update(stableJson(trace)).digest('hex');
     // A new round is frozen only when the Regional Office has returned the case since the last one; otherwise a retry finds the same frozen result.
     const last = await one<any>(this.db, 'SELECT round, frozen_at FROM case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1', [r.id]);
     const returned = last ? await one(this.db, `SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2`, [r.id, last.frozen_at]) : null;
     const round = last ? Number(last.round) + (returned ? 1 : 0) : 1;
     await this.db.query('INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (case_id, round) DO NOTHING',
-      [r.id, round, this.cfg.tenantId, V.item8, V.a.allot, V.amt, trace.some((t) => t.belowTier), V.item71, inputHash, JSON.stringify(trace), ruleSetHash, p.id]);
+      [r.id, round, this.cfg.tenantId, V.item8, V.authorizedCents, V.amt, trace.some((t) => t.belowTier), V.item71, inputHash, JSON.stringify(trace), ruleSetHash, p.id]);
   }
   private async exportRows(rows: any[]): Promise<ExportCase[]> {
     const frozen = new Map<string, any>();
@@ -561,11 +582,11 @@ export class CaseService {
    *  Item 10 stores the actual amount; it counts as error only when item 8 is 4 (ineligible) or the amount exceeds the tolerance (7 CFR 275.12(f)).
    *  `rated` is false when FNS has not published the tolerance for the sample month, so the review cannot be classed as error or not. */
   private reviewFacts(s: any): { allot: number; over: number; under: number; rated: boolean } {
-    const V = variance(s.data.ew, s.data.sq, this.ctx(s.sample_month));
+    const V = this.vary(s);
     const amt = Number(s.error_amount ?? 0);
     const tol = this.qc.toleranceCentsOrNull(s.sample_month);
     const err = (Number(s.item8) === 4 || (tol !== null && amt > tol)) ? amt : 0;
-    return { allot: V.a.allot, over: V.code === 3 ? 0 : err, under: V.code === 3 ? err : 0, rated: !(tol === null && Number(s.item8) !== 4) };
+    return { allot: V.aAllot, over: V.code === 3 ? 0 : err, under: V.code === 3 ? err : 0, rated: !(tol === null && Number(s.item8) !== 4) };
   }
   /** Error rates by office over transmitted Active reviews: the same counting as `analytics` (cases with an error over cases reviewed, error dollars over dollars issued).
    *  Run by the system, so no one's access limit applies; it feeds the office error-rate alerts (X-18.3) and returns counts only. */
