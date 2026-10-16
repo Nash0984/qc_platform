@@ -16,7 +16,7 @@ import { secondLookFeatures, FEATURE_NAMES, type CertFacts, type FeatureName } f
 
 const P = testParams();
 const base: Inputs = { hh: 2, ed: false, cat: false, earned: 120000, unearned: 30000, medical: 0, depcare: 0, child: 0, rent: 90000, util: 30000, homeless: false };
-const cert: CertFacts = { monthsSinceCert: 5, expedited: false, memberAbawd: [true, false], married: false, children: true, bbce: true, suaAnchorCents: 40000, reportedAmountsCents: [120000, 30000, 90000, 30000, 4550] };
+const cert: CertFacts = { monthsSinceCert: 5, expedited: false, memberAbawd: [true, false], married: false, children: true, bbce: true, suaAnchorCents: 40000, reportedAmountsCents: [120000, 30000, 90000, 30000, 4550], authorizedAllotmentCents: 300 }; // same unit as calc() here, which support.ts returns in dollars
 const feats = (o: Partial<Inputs> = {}, c: Partial<CertFacts> = {}) => { const ew = { ...base, ...o }; return secondLookFeatures({ ew, result: calc(ew, P), cert: { ...cert, ...c } }); };
 const val = (f: ReturnType<typeof feats>, n: FeatureName) => { const x = f[n]; assert.ok(x.ok, `${n} should be available`); return x.value; };
 
@@ -34,9 +34,9 @@ test('threshold units: money features are dollars, not cents (the upstream rules
   assert.equal(val(f, 'HH_size_n'), 2);
 });
 
-test('benefit ratios: allotment over the maximum allotment, and the uncapped form before the cap', () => {
+test('benefit ratios: the State-certified allotment (RAWBEN) over the maximum allotment, and the uncapped form before the cap', () => {
   const ew = base; const r = calc(ew, P); const f = feats();
-  assert.equal(val(f, 'rawben_rel_max'), r.L[34] / r.L[32]);
+  assert.equal(val(f, 'rawben_rel_max'), 300 / r.L[32]);
   assert.equal(val(f, 'unc_rawben_rel_max'), (r.L[32] - r.L[33]) / r.L[32]);
   assert.ok(val(f, 'unc_rawben_rel_max') <= 1);
 });
@@ -115,6 +115,14 @@ test('shelter expenses: a null or non-numeric rent or utility is unavailable and
   assert.ok(!b.ok && b.needs.join() === 'ew.util');
   const c = direct({ rent: undefined as unknown as number, util: -1 });
   assert.ok(!c.ok && c.needs.join() === 'ew.rent,ew.util');
+});
+
+test('rawben uses the State-certified allotment, never the recompute: a State arithmetic error moves it, and a missing figure makes only it unavailable', () => {
+  const r = calc(base, P);
+  assert.equal(val(feats({}, { authorizedAllotmentCents: r.L[34] + 50 }), 'rawben_rel_max'), (r.L[34] + 50) / r.L[32]);
+  const f = feats({}, { authorizedAllotmentCents: null });
+  assert.ok(!f.rawben_rel_max.ok && f.rawben_rel_max.needs.join() === 'cert.authorizedAllotmentCents');
+  assert.ok(f.unc_rawben_rel_max.ok);
 });
 
 test('benefit ratios stay between 0 and 1 for the capped one, and are never infinite', () => {

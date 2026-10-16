@@ -46,6 +46,8 @@ export interface CertFacts {
   suaAnchorCents?: number | null;
   /** Every income and deduction amount on the certified record, in whole cents, one entry per source. Pass null when the record has not been loaded: an empty list means the record was read and has no amounts (a household with none), and counts as zero. */
   reportedAmountsCents?: number[] | null;
+  /** The allotment the State certified for the sample month, in whole cents (USDA SNAP QC Database RAWBEN, "Reported amount of SNAP benefits that the unit was certified to receive during the sample month", FY 2023 technical documentation). Null when not supplied. */
+  authorizedAllotmentCents?: number | null;
 }
 
 export interface SecondLookInput {
@@ -95,7 +97,8 @@ export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
     shelter_expenses_by_hh_size: !hhOk ? no('ew.hh') : money(ew.rent, ew.util) ? ok(dollars(ew.rent + ew.util) / ew.hh) : no(...(money(ew.rent) ? [] : ['ew.rent']), ...(money(ew.util) ? [] : ['ew.util'])),
     medical_deductions: isNum(L[15]) && L[15] >= 0 ? ok(dollars(L[15])) : no('calc.L15'),
     // Benefit relative to the maximum for the household size. Upstream "uncapped" is the maximum less 30 percent of net income, before the floor and the cap.
-    rawben_rel_max: benOk && L[34] >= 0 && L[34] <= maxAllot ? ok(L[34] / maxAllot) : no('calc.L32', 'calc.L34'),
+    // Upstream rawben is RAWBEN, the benefit the State certified (USDA FY 2023 technical documentation), so the State's own figure is used, never the recompute.
+    rawben_rel_max: hhOk && isNum(maxAllot) && maxAllot > 0 && isNum(cert.authorizedAllotmentCents) && cert.authorizedAllotmentCents >= 0 ? ok(cert.authorizedAllotmentCents / maxAllot) : no(...(isNum(maxAllot) && maxAllot > 0 ? [] : ['calc.L32']), ...(isNum(cert.authorizedAllotmentCents) ? [] : ['cert.authorizedAllotmentCents'])),
     unc_rawben_rel_max: benOk && L[33] >= 0 && Number.isFinite((maxAllot - L[33]) / maxAllot) ? ok((maxAllot - L[33]) / maxAllot) : no('calc.L32', 'calc.L33'),
     utilities_sua: utilitiesSua(ew.util, cert.suaAnchorCents),
     bbce_state_i: flag(cert.bbce, 'cert.bbce'),
