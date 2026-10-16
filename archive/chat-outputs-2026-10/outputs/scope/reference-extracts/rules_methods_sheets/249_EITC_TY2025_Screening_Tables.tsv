@@ -1,0 +1,6 @@
+qualifying_children	income_limit_dollars_single_hoh	max_credit_dollars	citation	source_file	evidence_tier
+0	19104	649	IRS Rev. Proc. 2024-40 §3.10 (income limits); IRS Rev. Proc. 2024-61 §3.10 (max credits, 3+ reflects updated 2024-61 value)	eitcPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
+1	50434	4328	IRS Rev. Proc. 2024-40 §3.10 (income limits); IRS Rev. Proc. 2024-61 §3.10 (max credits, 3+ reflects updated 2024-61 value)	eitcPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
+2	57310	7152	IRS Rev. Proc. 2024-40 §3.10 (income limits); IRS Rev. Proc. 2024-61 §3.10 (max credits, 3+ reflects updated 2024-61 value)	eitcPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
+3+	61555	8050	IRS Rev. Proc. 2024-40 §3.10 (income limits); IRS Rev. Proc. 2024-61 §3.10 (max credits, 3+ reflects updated 2024-61 value)	eitcPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
+NOTE	Pre-filing screening estimates only (drives VITA referral priority, not IRS-authoritative amounts). Single/HOH only -- MFJ values live in a separate uncaptured file, api/config/eitcLimits.ts (EITC_TY2025_ROWS).			eitcPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)

@@ -1,0 +1,8 @@
+jurisdictionCode	programCode	hoCanSchedule	hoCanMarkHeld	hoCanIssuePreliminary	aljCanSchedule	aljCanDecide	requireSeparateDecider	statutoryWindowDays	maxContinuances	source_file	evidence_tier
+CHI	CHI_UBR	true	true	true	false	true	true	35	2	seedChiHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+CHI	CHI_CITYKEY	true	true	true	false	true	true	35	2	seedChiHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+CHI	CHI_EMERGENCY_AID	true	true	true	false	true	true	35	2	seedChiHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+CHI	COOK_HOMEOWNER_EXEMPTION	true	true	true	false	true	true	35	2	seedChiHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+CHI	COOK_SENIOR_EXEMPTION	true	true	true	false	true	true	35	2	seedChiHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+CHI	COOK_SENIOR_FREEZE	true	true	true	false	true	true	35	2	seedChiHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+CHI	COOK_DISABILITY_EXEMPTION	true	true	true	false	true	true	35	2	seedChiHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

@@ -1,0 +1,65 @@
+ruleId	statutoryCitation	source	effectiveDate	fieldName	operator	evidentiary_tier_note	source_file
+MAGI-INCOME-138	42 U.S.C. § 1396a(e)(14)	federal	2024-01-01	magiIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+TANF-TIME-LIMIT-60	42 U.S.C. § 608(a)(7)	federal	1997-07-01	monthsReceived	lte		jawn_ALL_policy_snapshot_rules_64.csv
+TANF-WORK-REQUIREMENT	42 U.S.C. § 602(a)(1)(A)(ii)	federal	1997-07-01	isParticipatingInWork	eq		jawn_ALL_policy_snapshot_rules_64.csv
+TANF-WORK-PARTICIPATION-RATE	42 U.S.C. § 607(a); 45 CFR § 261.21	federal	2006-10-01	workParticipationRate	gte		jawn_ALL_policy_snapshot_rules_64.csv
+SSI-AGE-DISABILITY	42 U.S.C. § 1382; 20 CFR § 416.202	federal	2024-01-01	eligibilityCategory	in		jawn_ALL_policy_snapshot_rules_64.csv
+SSI-FBR-INDIVIDUAL	20 CFR § 416.1100; SSA COLA CY2025	federal	2025-01-01	countableIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+SSI-FBR-COUPLE	20 CFR § 416.1100; SSA COLA CY2025	federal	2025-01-01	countableIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+SSI-RESOURCE-INDIVIDUAL	42 U.S.C. § 1382(a)(3)(A); 20 CFR § 416.1205	federal	1989-01-01	countableResources	lte		jawn_ALL_policy_snapshot_rules_64.csv
+SSI-RESOURCE-COUPLE	42 U.S.C. § 1382(a)(3)(B); 20 CFR § 416.1205	federal	1989-01-01	countableResources	lte		jawn_ALL_policy_snapshot_rules_64.csv
+LIHEAP-INCOME-150FPG	42 USC § 8624(b)(2)	federal	2024-10-01	grossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+LIHEAP-ENERGY-BURDEN	42 USC § 8624(b)(2)	federal	2024-10-01	hasHomeEnergyCostResponsibility	eq		jawn_ALL_policy_snapshot_rules_64.csv
+LIHEAP-CATEGORICAL-SSI	42 USC § 8624(b)(2)(C)	federal	2024-10-01	receivesSSI	eq		jawn_ALL_policy_snapshot_rules_64.csv
+WIC-INCOME-185FPL	7 CFR § 246.7(d)(2)(iv)	federal	2024-10-01	grossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+WIC-CATEGORY	7 CFR § 246.7(c)(1)	federal	2024-10-01	wicCategory	in		jawn_ALL_policy_snapshot_rules_64.csv
+WIC-NUTRITIONAL-RISK	7 CFR § 246.7(e)	federal	2024-10-01	isNutritionalRisk	eq		jawn_ALL_policy_snapshot_rules_64.csv
+S8-INCOME-50AMI	24 CFR § 982.201(b)(1)	federal	2024-10-01	grossAnnualIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+S8-TARGETING-30AMI	24 CFR § 982.201(b)(2)	federal	2024-10-01	grossAnnualIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+S8-TTP-CALCULATION	24 CFR § 5.628	federal	2024-10-01	totalTenantPayment	eq		jawn_ALL_policy_snapshot_rules_64.csv
+EITC-EARNED-INCOME	26 U.S.C. § 32(c)(2)	federal	2025-01-01	earnedIncome	gt		jawn_ALL_policy_snapshot_rules_64.csv
+EITC-INVESTMENT-INCOME-LIMIT	26 U.S.C. § 32(i); IRS Rev. Proc. 2024-40	federal	2025-01-01	investmentIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+EITC-MAX-CREDIT-0-CHILDREN	26 U.S.C. § 32(b); IRS Rev. Proc. 2024-40	federal	2025-01-01	maxCredit	lte		jawn_ALL_policy_snapshot_rules_64.csv
+EITC-INCOME-LIMIT-3PLUS	26 U.S.C. § 32(b); IRS Rev. Proc. 2024-40	federal	2025-01-01	adjustedGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+CTC-MAX-CREDIT	26 U.S.C. § 24(a); P.L. 119-21	federal	2025-01-01	ctcCreditPerChild	lte		jawn_ALL_policy_snapshot_rules_64.csv
+CTC-CHILD-AGE	26 U.S.C. § 24(c)(1)	federal	2025-01-01	childAge	lt		jawn_ALL_policy_snapshot_rules_64.csv
+CTC-SSN-REQUIREMENT	26 U.S.C. § 24(h)(7)	federal	2025-01-01	childHasSSN	eq		jawn_ALL_policy_snapshot_rules_64.csv
+CTC-PHASEOUT-SINGLE	26 U.S.C. § 24(b)(1)	federal	2025-01-01	adjustedGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+CCDF-INCOME-85SMI	45 CFR § 98.20(a)(2)	federal	2024-10-01	familyIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+CCDF-CHILD-AGE	45 CFR § 98.20(a)(1)	federal	2024-10-01	childAge	lt		jawn_ALL_policy_snapshot_rules_64.csv
+CCDF-PARENT-ACTIVITY	45 CFR § 98.20(a)(3)(i)	federal	2024-10-01	parentActivityStatus	in		jawn_ALL_policy_snapshot_rules_64.csv
+CCDF-12MONTH-ELIGIBILITY	45 CFR § 98.21(a)	federal	2024-10-01	eligibilityPeriodMonths	gte		jawn_ALL_policy_snapshot_rules_64.csv
+CCDF-COPAY-CAP	45 CFR § 98.45(l)(2)	federal	2024-10-01	copaymentPercent	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-LOOP-OWNERSHIP-YEARS	Philadelphia Code § 19-1303.8(2)(a)(i)	local	2013-01-01	yearsOwned	gte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-LOOP-PRIMARY-RESIDENCE	Philadelphia Code § 19-1303.8(2)(a)	local	2013-01-01	isPrimaryResidence	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-LOOP-ASSESSED-VALUE-CAP	Philadelphia Code § 19-1303.8(2)(a)(ii)	local	2013-01-01	assessedValueCents	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-LOOP-ASSESSMENT-INCREASE	Philadelphia Code § 19-1303.8(1)	local	2013-01-01	assessedValueIncreasePct	gte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-TAX-FREEZE-AGE	Philadelphia Code § 19-1306(2)(a)	local	1996-01-01	age	gte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-TAX-FREEZE-PRIMARY-RESIDENCE	Philadelphia Code § 19-1306(2)(a)	local	1996-01-01	isPrimaryResidence	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-TAX-FREEZE-INCOME	Philadelphia Code § 19-1306(2)(b)	local	1996-01-01	grossAnnualIncomeCents	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-BSRP-INCOME-AMI80	Philadelphia Code § 9-1703; 24 CFR § 570.208(a)(3)	local	2001-01-01	grossAnnualIncomeCents	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-BSRP-OWNERSHIP-MIN	Philadelphia Code § 9-1703	local	2001-01-01	yearsOwned	gte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-BSRP-PRIMARY-RESIDENCE	Philadelphia Code § 9-1703	local	2001-01-01	isPrimaryResidence	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-CITY-ID-RESIDENCY	Philadelphia Code § 9-3201(3)	local	2019-01-01	isPhiladelphiaResident	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-CITY-ID-GUARDIAN-CONSENT	Philadelphia Code § 9-3201(4)	local	2019-01-01	guardianConsentPresent	conditional_if_age_under_14		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-WAGE-TAX-RESIDENCY	Philadelphia Code § 19-509(3)	local	2016-01-01	isPhiladelphiaResident	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-WAGE-TAX-REFUND-INCOME	Philadelphia Code § 19-509(3)(a)	local	2016-01-01	grossAnnualIncomeCents	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-WAGE-TAX-REFUND-PAYMENT	Philadelphia Code § 19-509(3)(b)	local	2016-01-01	wageTaxPaidCents	gt		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-SPLASH-INCOME-150FPL	Philadelphia Code § 14-306; Philadelphia Water Revenue Code § 19-1602	local	2014-01-01	grossMonthlyIncomeCents	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-SPLASH-PWD-ACCOUNT	Philadelphia Water Revenue Code § 19-1602	local	2014-01-01	isPwdAccountHolder	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-SPLASH-RESIDENCY	Philadelphia Code § 14-306	local	2014-01-01	isPhiladelphiaResident	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-UESF-INCOME-175FPL	UESF Operating Agreement (PECO/PGW/PURA); 52 Pa. Code § 56.1 et seq.	local	2005-01-01	grossMonthlyIncomeCents	lte_or_categorical		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-UESF-SHUTOFF-EMERGENCY	UESF Operating Agreement; 52 Pa. Code § 56.81	local	2005-01-01	hasShutoffNotice	eq_or_alt_field		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-HOMESTEAD-OWNER-OCCUPIED	Phila. Code § 19-1301.1(2)(a); PA Act 72 of 2004	local	2004-01-01	isOwnerOccupied	eq		jawn_ALL_policy_snapshot_rules_64.csv
+PHL-HOMESTEAD-EXEMPTION-AMOUNT	Phila. Code § 19-1301.1; Philadelphia Ordinance No. 220730 (eff. TY2023)	local	2023-01-01	homesteadExemptionCents	eq		jawn_ALL_policy_snapshot_rules_64.csv
+MD-SNAP-GROSS-INCOME-200FPL	COMAR 07.03.17.04; 7 CFR 273.2(j)	state	2024-10-01	monthlyGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+MD-TANF-INCOME-200FPL	COMAR 07.02.11.14; 45 CFR § 261.2	state	2024-10-01	monthlyGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+MD-MEDASSIST-MAGI-138FPL	COMAR 07.09.64.05; 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)	state	2014-01-01	magiIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+MD-OHEP-60SMI	COMAR 07.01.10.07; 42 U.S.C. § 8624	state	2024-10-01	grossMonthlyIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+MD-CCAP-INCOME-300FPL	COMAR 07.02.25.04; 45 CFR § 98.20	state	2024-10-01	monthlyGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PA-SNAP-GROSS-INCOME-160FPL	55 Pa. Code § 501.1; 7 CFR 273.2(j)	state	2024-10-01	monthlyGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PA-TANF-INCOME-185FPL	55 Pa. Code § 141.21; 45 CFR § 261.2	state	2024-10-01	monthlyGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PA-TANF-LIFETIME-LIMIT-60	42 U.S.C. § 608(a)(7); 55 Pa. Code § 141.71	federal	1997-07-01	monthsReceived	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PA-MEDICAID-MAGI-138FPL	55 Pa. Code § 141 Subch. C; 42 U.S.C. § 1396a(a)(10)(A)(i)(VIII)	state	2015-01-01	magiIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PA-LIHEAP-60SMI	55 Pa. Code § 601.1; PA DHS LIHEAP State Plan CY2025	state	2024-10-01	grossMonthlyIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv
+PA-CHIP-INCOME-300FPL	55 Pa. Code § 168; 42 U.S.C. § 1397aa; 42 CFR § 457.310	state	2015-01-01	monthlyGrossIncome	lte		jawn_ALL_policy_snapshot_rules_64.csv

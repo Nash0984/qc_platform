@@ -1,0 +1,9 @@
+role	windowMs	max	message	source_file	evidence_tier
+platform_admin	900000 (15 min)	1000	Too many requests from platform admin account	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+program_admin	900000 (15 min)	1000	Too many requests from program admin account	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+supervisor	900000 (15 min)	600	Too many requests from supervisor account	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+qc_reviewer	900000 (15 min)	500	Too many requests from QC reviewer account	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+eligibility_worker	900000 (15 min)	500	Too many requests from eligibility worker account	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+community_navigator	900000 (15 min)	500	Too many requests from navigator account	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+applicant	900000 (15 min)	100	Too many requests from your account	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+anonymous	900000 (15 min)	300	Too many requests. Please log in for higher limits.	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

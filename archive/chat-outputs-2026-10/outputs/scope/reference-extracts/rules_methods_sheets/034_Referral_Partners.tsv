@@ -1,0 +1,6 @@
+tenantId	jurisdictionCode	orgName	orgType	serviceTypes	programCodes	intakePhone	intakeUrl	languagesServed	source_file	evidence_tier
+PA	pa	Community Legal Services	legal_aid	benefits_appeal, tax_representation, legal_consultation, document_prep	SNAP, MEDICAID, TANF, EITC, CTC	215-981-3700	https://clsphila.org/get-legal-help	en, es	seedReferralPartners.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+PA	pa	Philadelphia Legal Assistance	legal_aid	benefits_appeal, legal_consultation	SNAP, MEDICAID	215-981-3800	https://philalegal.org/get-help	en, es, zh	seedReferralPartners.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+PA	pa	PA CareerLink	et_provider	employment_training	SNAP	888-313-7284	https://www.pacareerlink.pa.gov	en, es	seedReferralPartners.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+MD	md	Maryland Legal Aid	legal_aid	benefits_appeal, tax_representation, legal_consultation	SNAP, MEDICAID, TANF, EITC	410-539-5340	https://mdlab.org/get-help	en, es, am	seedReferralPartners.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+NY	NY	Legal Aid Society of New York	legal_aid	benefits_appeal, legal_consultation, document_prep	SNAP, MEDICAID, TANF	212-577-3300	https://legalaidnyc.org/get-help	en, es, zh, ht	seedReferralPartners.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

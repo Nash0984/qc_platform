@@ -1,0 +1,31 @@
+termName	canonicalName	domain	mppCitation	federalCitation	evidentiary_tier_note	source_file
+GrossMonthlyIncome	gross_monthly_income	income	MPP §63-503.1	7 CFR 273.9(b)		jawn_ALL_calfresh_ontology_30.csv
+NetMonthlyIncome	net_monthly_income	income	MPP §63-502.3	7 CFR 273.9(d)		jawn_ALL_calfresh_ontology_30.csv
+FederalPovertyLevel	federal_poverty_level	income	MPP §63-409.1	7 CFR 273.9(a)		jawn_ALL_calfresh_ontology_30.csv
+GrossIncomeLimit130FPL	gross_income_limit_130_fpl	income	MPP §63-409.1	7 CFR 273.9(a)(1)		jawn_ALL_calfresh_ontology_30.csv
+NetIncomeLimit100FPL	net_income_limit_100_fpl	income	MPP §63-409.2	7 CFR 273.9(a)(2)		jawn_ALL_calfresh_ontology_30.csv
+EarnedIncomeDeduction	earned_income_deduction	income	MPP §63-502.31	7 CFR 273.9(d)(2)		jawn_ALL_calfresh_ontology_30.csv
+StandardDeduction	standard_deduction	income	MPP §63-502.32	7 CFR 273.9(d)(1)		jawn_ALL_calfresh_ontology_30.csv
+CaliforniaResident	is_california_resident	residency	MPP §63-401.1	7 CFR 273.3		jawn_ALL_calfresh_ontology_30.csv
+CountyOfResidence	county_of_residence	residency	MPP §63-401.2	7 CFR 273.3(a)		jawn_ALL_calfresh_ontology_30.csv
+ApplicationCounty	application_county	residency	MPP §63-401.2			jawn_ALL_calfresh_ontology_30.csv
+ResidencyVerification	residency_verification_provided	residency	MPP §63-300.5	7 CFR 273.2(f)(1)(v)		jawn_ALL_calfresh_ontology_30.csv
+USCitizen	is_us_citizen	citizenship	MPP §63-402.1	7 CFR 273.4(a)(1)		jawn_ALL_calfresh_ontology_30.csv
+QualifiedNoncitizen	is_qualified_noncitizen	citizenship	MPP §63-402.2	7 CFR 273.4(a)(2)		jawn_ALL_calfresh_ontology_30.csv
+LPRStatus	has_lpr_status	citizenship	MPP §63-402.21	7 CFR 273.4(a)(6)		jawn_ALL_calfresh_ontology_30.csv
+RefugeeAsyleeStatus	has_refugee_asylee_status	citizenship	MPP §63-402.22	7 CFR 273.4(a)(3)		jawn_ALL_calfresh_ontology_30.csv
+WorkQuarters	qualifying_work_quarters	citizenship	MPP §63-402.23	7 CFR 273.4(a)(6)(ii)		jawn_ALL_calfresh_ontology_30.csv
+CountableResources	countable_resources	resources	MPP §63-501	7 CFR 273.8		jawn_ALL_calfresh_ontology_30.csv
+ResourceLimit	resource_limit	resources	MPP §63-501.1	7 CFR 273.8(b)		jawn_ALL_calfresh_ontology_30.csv
+ExemptResources	exempt_resources	resources	MPP §63-501.2	7 CFR 273.8(e)		jawn_ALL_calfresh_ontology_30.csv
+ElderlyDisabledMember	has_elderly_disabled_member	resources	MPP §63-501.11	7 CFR 273.8(b)		jawn_ALL_calfresh_ontology_30.csv
+StudentStatus	is_student	student_status	MPP §63-405.1	7 CFR 273.5(a)		jawn_ALL_calfresh_ontology_30.csv
+StudentExemptionWorking	student_exemption_working	student_status	MPP §63-405.2(a)	7 CFR 273.5(b)(5)		jawn_ALL_calfresh_ontology_30.csv
+StudentExemptionWorkStudy	student_exemption_work_study	student_status	MPP §63-405.2(b)	7 CFR 273.5(b)(6)		jawn_ALL_calfresh_ontology_30.csv
+StudentExemptionParent	student_exemption_parent	student_status	MPP §63-405.2(c)	7 CFR 273.5(b)(8)		jawn_ALL_calfresh_ontology_30.csv
+StudentExemptionSNAP_ET	student_exemption_snap_et	student_status	MPP §63-405.2(d)	7 CFR 273.5(b)(11)		jawn_ALL_calfresh_ontology_30.csv
+StudentExemptionEOP	student_exemption_eop	student_status	MPP §63-405.2(e)			jawn_ALL_calfresh_ontology_30.csv
+HouseholdSize	household_size	household	MPP §63-402	7 CFR 273.1		jawn_ALL_calfresh_ontology_30.csv
+CategoricalEligibility	categorical_eligibility	eligibility	MPP §63-410	7 CFR 273.2(j)(2)		jawn_ALL_calfresh_ontology_30.csv
+ABAWDStatus	is_abawd	work_requirements	MPP §63-410.4	7 CFR 273.24(b)		jawn_ALL_calfresh_ontology_30.csv
+ABAWDExemption	abawd_exemption	work_requirements	MPP §63-410.41	7 CFR 273.24(c)		jawn_ALL_calfresh_ontology_30.csv

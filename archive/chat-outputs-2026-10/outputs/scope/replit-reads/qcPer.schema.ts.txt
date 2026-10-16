@@ -1,0 +1,1978 @@
+// @control-exempt: Pure Drizzle ORM schema definition — table/column declarations only, no security logic enforced here
+import { sql } from 'drizzle-orm';
+import {
+  pgTable,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  decimal,
+  numeric,
+  index,
+  uniqueIndex,
+  serial,
+  uuid,
+  real,
+  date,
+} from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
+import {
+  cases,
+  cases as clientCases,
+} from '../../../cases/determinations/schema/eligibility.schema';
+import { benefitsAccessReviews } from './compliance.schema';
+import {
+  errorSeverityEnum,
+  eligibilityReviewNudgePriorityEnum,
+  eligibilityReviewNudgeStatusEnum,
+  programEnum,
+  qcFindingTypeEnum,
+  qcReviewStatusEnum,
+  remediationStatusEnum,
+} from '../../../shared/schema/enums';
+import { tenants } from '../../../users/auth/schema/tenancy.schema';
+import { jurisdictions } from '../../../users/auth/schema/jurisdictions.schema';
+import {
+  CFR_CITATIONS,
+  CITATION_PREFIXES,
+} from '../../../shared/citations/cfrCitationConstants';
+
+export const perReviewQueue = pgTable(
+  'per_review_queue',
+  {
+    id: serial('id').primaryKey(),
+    caseId: integer('case_id').notNull(),
+    householdId: integer('household_id'),
+    determinationId: integer('determination_id'),
+    riskScore: integer('risk_score').notNull().default(0),
+    predictedErrorType: varchar('predicted_error_type', {
+      length: 64,
+    }).notNull(),
+    errorCategory: varchar('error_category', { length: 32 }).notNull(),
+    statutoryDeadline: timestamp('statutory_deadline').notNull(),
+    fns310Deadline: timestamp('fns_310_deadline').notNull(),
+    cfrCitation: varchar('cfr_citation', { length: 128 }),
+    discoveryDate: timestamp('discovery_date').defaultNow().notNull(),
+    priority: varchar('priority', { length: 16 }).notNull().default('medium'),
+    status: varchar('status', { length: 32 }).notNull().default('pending'),
+    assignedTo: varchar('assigned_to', { length: 255 }),
+    reviewNotes: text('review_notes'),
+    correctionAction: text('correction_action'),
+    correctedAt: timestamp('corrected_at'),
+    correctedBy: varchar('corrected_by', { length: 255 }),
+    originalBenefitAmount: integer('original_benefit_amount'), // cents
+    correctedBenefitAmount: integer('corrected_benefit_amount'), // cents
+    errorAmount: integer('error_amount'), // cents
+    rootCause: varchar('root_cause', { length: 128 }),
+    metadata: jsonb('metadata'),
+    countsAsQcError: boolean('counts_as_qc_error').default(false),
+    tenantId: varchar('tenant_id', { length: 10 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_per_queue_case').on(table.caseId),
+    index('idx_per_queue_status').on(table.status),
+    index('idx_per_queue_priority').on(table.priority),
+    index('idx_per_queue_deadline').on(table.statutoryDeadline),
+    index('idx_per_queue_assigned').on(table.assignedTo),
+  ],
+);
+
+export const perAuditLogs = pgTable(
+  'per_audit_logs',
+  {
+    id: serial('id').primaryKey(),
+    perItemId: integer('per_item_id')
+      .references(() => perReviewQueue.id)
+      .notNull(),
+    action: varchar('action', { length: 64 }).notNull(),
+    actorId: varchar('actor_id', { length: 255 }),
+    actorRole: varchar('actor_role', { length: 64 }),
+    previousStatus: varchar('previous_status', { length: 32 }),
+    newStatus: varchar('new_status', { length: 32 }),
+    notes: text('notes'),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_per_audit_item').on(table.perItemId),
+    index('idx_per_audit_action').on(table.action),
+    index('idx_per_audit_created').on(table.createdAt),
+  ],
+);
+
+export const perReviewQueueRelations = relations(
+  perReviewQueue,
+  ({ one, many }) => ({
+    case: one(cases, {
+      fields: [perReviewQueue.caseId],
+      references: [cases.id],
+    }),
+    auditLogs: many(perAuditLogs),
+  }),
+);
+
+export const perAuditLogsRelations = relations(perAuditLogs, ({ one }) => ({
+  perItem: one(perReviewQueue, {
+    fields: [perAuditLogs.perItemId],
+    references: [perReviewQueue.id],
+  }),
+}));
+
+export type PERReviewItem = typeof perReviewQueue.$inferSelect;
+
+export type InsertPERReviewItem = typeof perReviewQueue.$inferInsert;
+
+export type PERAuditLog = typeof perAuditLogs.$inferSelect;
+
+export type InsertPERAuditLog = typeof perAuditLogs.$inferInsert;
+
+/**
+ * PER Correction Deadlines - Database-driven FNS 310 deadline configurations
+ * Replaces hardcoded CORRECTION_DEADLINES constant
+ */
+export const perCorrectionDeadlines = pgTable(
+  'per_correction_deadlines',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 10 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    fiscalYear: integer('fiscal_year').notNull().default(2024),
+    errorType: varchar('error_type', { length: 50 }).notNull(),
+    fns310Days: integer('fns_310_days').notNull(),
+    cfrDays: integer('cfr_days').notNull(),
+    citation: varchar('citation', { length: 100 }).notNull(),
+    description: text('description'),
+    programCode: varchar('program_code', { length: 20 }).default('SNAP'),
+    effectiveDate: date('effective_date').notNull(),
+    expirationDate: date('expiration_date'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_per_deadlines_error_type').on(table.errorType),
+    index('idx_per_deadlines_tenant').on(table.tenantId),
+    index('idx_per_deadlines_active').on(table.isActive),
+    index('idx_per_deadlines_fiscal_year').on(table.fiscalYear),
+  ],
+);
+
+export type PERCorrectionDeadline = typeof perCorrectionDeadlines.$inferSelect;
+
+export type InsertPERCorrectionDeadline =
+  typeof perCorrectionDeadlines.$inferInsert;
+
+/**
+ * PER Priority Thresholds - Database-driven risk score thresholds
+ * Replaces hardcoded PRIORITY_THRESHOLDS constant
+ */
+export const perPriorityThresholds = pgTable(
+  'per_priority_thresholds',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 10 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    fiscalYear: integer('fiscal_year').notNull().default(2024),
+    priorityLevel: varchar('priority_level', { length: 20 }).notNull(),
+    minScore: integer('min_score').notNull(),
+    maxScore: integer('max_score'),
+    color: varchar('color', { length: 20 }),
+    description: text('description'),
+    escalationHours: integer('escalation_hours'),
+    programCode: varchar('program_code', { length: 20 }).default('SNAP'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_per_thresholds_priority').on(table.priorityLevel),
+    index('idx_per_thresholds_tenant').on(table.tenantId),
+    index('idx_per_thresholds_fiscal_year').on(table.fiscalYear),
+  ],
+);
+
+export type PERPriorityThreshold = typeof perPriorityThresholds.$inferSelect;
+
+export type InsertPERPriorityThreshold =
+  typeof perPriorityThresholds.$inferInsert;
+
+/**
+ * PER Error Type Mappings - Database-driven CFR citation to error type mappings
+ * Replaces hardcoded mapViolationToErrorType function logic
+ */
+export const perErrorTypeMappings = pgTable(
+  'per_error_type_mappings',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 10 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    fiscalYear: integer('fiscal_year').notNull().default(2024),
+    citationPattern: varchar('citation_pattern', { length: 100 }).notNull(),
+    ruleNamePattern: varchar('rule_name_pattern', { length: 100 }),
+    errorType: varchar('error_type', { length: 50 }).notNull(),
+    errorCategory: varchar('error_category', { length: 30 }).notNull(),
+    priority: integer('priority').default(0),
+    programCode: varchar('program_code', { length: 20 }).default('SNAP'),
+    description: text('description'),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_per_mappings_citation').on(table.citationPattern),
+    index('idx_per_mappings_tenant').on(table.tenantId),
+    index('idx_per_mappings_priority').on(table.priority),
+    index('idx_per_mappings_fiscal_year').on(table.fiscalYear),
+  ],
+);
+
+export type PERErrorTypeMapping = typeof perErrorTypeMappings.$inferSelect;
+
+export type InsertPERErrorTypeMapping =
+  typeof perErrorTypeMappings.$inferInsert;
+
+/**
+ * QC Verification Standards - Database-driven QC thresholds per FNS 310 QC Primer
+ *
+ * Key QC Primer requirements:
+ * - $58 variance threshold: Errors resulting in <$58 variance are excluded from PER
+ * - Eligibility vs QC verification: Different standards for program eligibility vs QC review
+ * - Root cause tracking: Integration with FNS 310 error codes
+ */
+export const qcVerificationStandards = pgTable(
+  'qc_verification_standards',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: varchar('tenant_id', { length: 10 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    fiscalYear: integer('fiscal_year').notNull().default(2024),
+    programCode: varchar('program_code', { length: 20 })
+      .notNull()
+      .default('SNAP'),
+
+    // FNS 310 $58 Threshold: Errors below this variance are excluded from PER
+    dollarVarianceThreshold: integer('dollar_variance_threshold')
+      .notNull()
+      .default(58),
+
+    // Eligibility vs QC verification distinction
+    eligibilityVerificationLevel: varchar('eligibility_verification_level', {
+      length: 50,
+    })
+      .notNull()
+      .default('standard'),
+    qcVerificationLevel: varchar('qc_verification_level', { length: 50 })
+      .notNull()
+      .default('enhanced'),
+
+    // Error tolerance thresholds per category
+    incomeVarianceTolerancePercent: integer(
+      'income_variance_tolerance_percent',
+    ).default(25),
+    deductionVarianceTolerancePercent: integer(
+      'deduction_variance_tolerance_percent',
+    ).default(10),
+    assetVarianceTolerancePercent: integer(
+      'asset_variance_tolerance_percent',
+    ).default(0),
+
+    // PER rate calculation settings
+    targetPerRate: integer('target_per_rate').default(6), // 6% target
+    warningPerRate: integer('warning_per_rate').default(10), // 10% warning
+    criticalPerRate: integer('critical_per_rate').default(15), // 15% critical
+
+    // Root cause integration
+    requireRootCauseAnalysis: boolean('require_root_cause_analysis').default(
+      true,
+    ),
+    minCasesForTrend: integer('min_cases_for_trend').default(10),
+
+    // FNS 310 compliance settings
+    fns310Version: varchar('fns_310_version', { length: 20 }).default('2024'),
+    cfrCitation: varchar('cfr_citation', { length: 50 }).default(
+      CFR_CITATIONS.QC_VERIFICATION_STANDARDS,
+    ),
+
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_qc_standards_tenant').on(table.tenantId),
+    index('idx_qc_standards_fiscal_year').on(table.fiscalYear),
+    index('idx_qc_standards_program').on(table.programCode),
+  ],
+);
+
+export type QCVerificationStandard =
+  typeof qcVerificationStandards.$inferSelect;
+
+export type InsertQCVerificationStandard =
+  typeof qcVerificationStandards.$inferInsert;
+
+/**
+ * Error Reports - Comprehensive error tracking with root cause analysis
+ */
+export const errorReports = pgTable(
+  'error_reports',
+  {
+    id: varchar('id', { length: 64 }).primaryKey(),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    caseId: varchar('case_id', { length: 64 }),
+    determinationId: varchar('determination_id', { length: 64 }),
+    workerId: varchar('worker_id', { length: 64 }),
+    supervisorId: varchar('supervisor_id', { length: 64 }),
+    errorCode: varchar('error_code', { length: 50 }).notNull(),
+    errorCategory: varchar('error_category', { length: 100 }).notNull(),
+    errorSubcategory: varchar('error_subcategory', { length: 100 }),
+    severity: errorSeverityEnum('severity').default('medium'),
+    programAffected: varchar('program_affected', { length: 50 }),
+    financialImpact: decimal('financial_impact', { precision: 12, scale: 2 }),
+    impactType: varchar('impact_type', { length: 50 }),
+    title: varchar('title', { length: 255 }).notNull(),
+    description: text('description'),
+    rootCauseAnalysis: text('root_cause_analysis'),
+    rootCauseCategory: varchar('root_cause_category', { length: 100 }),
+    contributingFactors: jsonb('contributing_factors').default([]),
+    policyViolations: jsonb('policy_violations').default([]),
+    cfrCitations: jsonb('cfr_citations').default([]),
+    z3TraceId: varchar('z3_trace_id', { length: 64 }),
+    detectedBy: varchar('detected_by', { length: 50 }),
+    detectedAt: timestamp('detected_at').defaultNow(),
+    aiConfidenceScore: decimal('ai_confidence_score', {
+      precision: 5,
+      scale: 4,
+    }),
+    systemFlags: jsonb('system_flags').default([]),
+    remediationStatus:
+      remediationStatusEnum('remediation_status').default('open'),
+    assignedTo: varchar('assigned_to', { length: 64 }),
+    dueDate: timestamp('due_date'),
+    resolvedAt: timestamp('resolved_at'),
+    resolvedBy: varchar('resolved_by', { length: 64 }),
+    resolutionNotes: text('resolution_notes'),
+    preventionRecommendations: jsonb('prevention_recommendations').default([]),
+    linkedTrainingModuleId: varchar('linked_training_module_id', {
+      length: 64,
+    }),
+    isRecurring: boolean('is_recurring').default(false),
+    recurrenceCount: integer('recurrence_count').default(0),
+    previousOccurrenceId: varchar('previous_occurrence_id', { length: 64 }),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => ({
+    errorCodeIdx: index('error_reports_error_code_idx').on(table.errorCode),
+    errorCategoryIdx: index('error_reports_error_category_idx').on(
+      table.errorCategory,
+    ),
+    severityIdx: index('error_reports_severity_idx').on(table.severity),
+    workerIdIdx: index('error_reports_worker_id_idx').on(table.workerId),
+    caseIdIdx: index('error_reports_case_id_idx').on(table.caseId),
+    statusIdx: index('error_reports_status_idx').on(table.remediationStatus),
+    detectedAtIdx: index('error_reports_detected_at_idx').on(table.detectedAt),
+    tenantIdx: index('error_reports_tenant_idx').on(table.tenantId),
+  }),
+);
+
+/**
+ * Remediation Actions - Tracking error corrections and follow-ups
+ */
+export const remediationActions = pgTable(
+  'remediation_actions',
+  {
+    id: serial('id').primaryKey(),
+    errorReportId: varchar('error_report_id', { length: 64 }).notNull(),
+    actionType: varchar('action_type', { length: 100 }).notNull(),
+    actionDescription: text('action_description'),
+    assignedTo: varchar('assigned_to', { length: 64 }),
+    priority: varchar('priority', { length: 20 }).default('medium'),
+    dueDate: timestamp('due_date'),
+    status: varchar('status', { length: 50 }).default('pending'),
+    startedAt: timestamp('started_at'),
+    completedAt: timestamp('completed_at'),
+    completedBy: varchar('completed_by', { length: 64 }),
+    outcome: text('outcome'),
+    benefitAdjustmentAmount: decimal('benefit_adjustment_amount', {
+      precision: 12,
+      scale: 2,
+    }),
+    trainingRequired: boolean('training_required').default(false),
+    trainingCompletionId: integer('training_completion_id'),
+    supervisorApproval: boolean('supervisor_approval'),
+    approvedBy: varchar('approved_by', { length: 64 }),
+    approvedAt: timestamp('approved_at'),
+    z3ValidationId: varchar('z3_validation_id', { length: 64 }),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => ({
+    errorReportIdIdx: index('remediation_actions_error_report_id_idx').on(
+      table.errorReportId,
+    ),
+    assignedToIdx: index('remediation_actions_assigned_to_idx').on(
+      table.assignedTo,
+    ),
+    statusIdx: index('remediation_actions_status_idx').on(table.status),
+    dueDateIdx: index('remediation_actions_due_date_idx').on(table.dueDate),
+  }),
+);
+
+// Error Reporting Types
+export type ErrorReport = typeof errorReports.$inferSelect;
+
+export type InsertErrorReport = typeof errorReports.$inferInsert;
+
+export type RemediationAction = typeof remediationActions.$inferSelect;
+
+export type InsertRemediationAction = typeof remediationActions.$inferInsert;
+
+export const eligibilityReviewNudges = pgTable(
+  'eligibility_review_nudges',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+    caseId: integer('case_id').references(() => cases.id),
+    eligibilityWorkerId: varchar('eligibility_worker_id', { length: 64 }),
+    clientId: varchar('client_id', { length: 64 }),
+    nudgeType: varchar('nudge_type', { length: 100 }).notNull(), // missing_income_verification, missing_shelter_verification, abawd_warning, etc.
+    priority: eligibilityReviewNudgePriorityEnum('priority')
+      .notNull()
+      .default('normal'),
+    status: eligibilityReviewNudgeStatusEnum('status')
+      .notNull()
+      .default('pending'),
+    channels: jsonb('channels').default(['in_app']), // in_app, email, sms
+    subject: varchar('subject', { length: 500 }),
+    body: text('body'),
+    actionUrl: text('action_url'),
+    metadata: jsonb('metadata').default({}),
+    riskScore: real('risk_score'),
+    fns310ErrorCodes: jsonb('fns310_error_codes').default([]), // E01-E12 codes
+    deadlineDate: timestamp('deadline_date'),
+    sentAt: timestamp('sent_at'),
+    deliveredAt: timestamp('delivered_at'),
+    readAt: timestamp('read_at'),
+    actionedAt: timestamp('actioned_at'),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }),
+    viewedAt: timestamp('viewed_at'),
+    actionTaken: text('action_taken'),
+    outcome: varchar('outcome', { length: 50 }),
+  },
+  (table) => [
+    index('idx_eligibility_review_nudges_case').on(table.caseId),
+    index('idx_eligibility_review_nudges_eligibility_worker').on(
+      table.eligibilityWorkerId,
+    ),
+    index('idx_eligibility_review_nudges_status').on(table.status),
+    index('idx_eligibility_review_nudges_deadline').on(table.deadlineDate),
+  ],
+);
+
+export const eligibilityReviewNudgesRelations = relations(
+  eligibilityReviewNudges,
+  ({ one }) => ({
+    tenant: one(tenants, {
+      fields: [eligibilityReviewNudges.tenantId],
+      references: [tenants.id],
+    }),
+    case: one(cases, {
+      fields: [eligibilityReviewNudges.caseId],
+      references: [cases.id],
+    }),
+  }),
+);
+
+export type EligibilityReviewNudge =
+  typeof eligibilityReviewNudges.$inferSelect;
+
+export type InsertEligibilityReviewNudge =
+  typeof eligibilityReviewNudges.$inferInsert;
+
+/**
+ * FNS Error Reports - FFY SNAP/TANF/Medicaid error tracking per FNS 310 and QC Primer
+ * Supports PER/CAPER report data ingestion with root cause analysis
+ * Reference: SNAP Payment Accuracy Effective Practices (Oct 2025), $58 threshold per QC Primer
+ */
+export const fnsErrorReports = pgTable(
+  'fns_error_reports',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }).notNull(),
+    fiscalYear: integer('fiscal_year').notNull(),
+    reportType: varchar('report_type', { length: 50 }).notNull(),
+    reportPeriod: varchar('report_period', { length: 20 }),
+    errorCode: varchar('error_code', { length: 20 }),
+    errorCategory: varchar('error_category', { length: 100 }),
+    errorDescription: text('error_description'),
+    caseCount: integer('case_count').default(0),
+    dollarAmount: decimal('dollar_amount', { precision: 12, scale: 2 }).default(
+      '0',
+    ),
+    errorRate: decimal('error_rate', { precision: 5, scale: 4 }),
+    rootCause: text('root_cause'),
+    correctiveAction: text('corrective_action'),
+    correctiveActionStatus: varchar('corrective_action_status', {
+      length: 50,
+    }).default('pending'),
+    responsibleOffice: varchar('responsible_office', { length: 100 }),
+    dueDate: timestamp('due_date'),
+    completionDate: timestamp('completion_date'),
+    fns310Eligible: boolean('fns_310_eligible').default(false),
+    reviewFindings: jsonb('review_findings').default({}),
+    uploadedBy: varchar('uploaded_by', { length: 64 }),
+    uploadedAt: timestamp('uploaded_at').defaultNow(),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_fns_error_reports_tenant').on(table.tenantId),
+    index('idx_fns_error_reports_state').on(table.jurisdictionCode),
+    index('idx_fns_error_reports_fy').on(table.fiscalYear),
+    index('idx_fns_error_reports_type').on(table.reportType),
+    index('idx_fns_error_reports_code').on(table.errorCode),
+    index('idx_fns_error_reports_tenant_fy_state').on(
+      table.tenantId,
+      table.fiscalYear,
+      table.jurisdictionCode,
+    ),
+    uniqueIndex('uq_fns_error_reports_xml_submission')
+      .on(table.tenantId, table.jurisdictionCode, table.reportPeriod)
+      .where(sql`report_type = 'FNS-380-1-XML'`),
+  ],
+);
+
+export type FnsErrorReport = typeof fnsErrorReports.$inferSelect;
+
+export type InsertFnsErrorReport = typeof fnsErrorReports.$inferInsert;
+
+/**
+ * FNS 310 Error Elements - Complete FNS Handbook 310 QC Element Codes (Elements 110-225+)
+ * Per FNS-380 Worksheet for Quality Control Reviews
+ * Reference: https://fns-prod.azureedge.us/sites/default/files/resource-files/snap-qc-handbook310-fy25-102924.pdf
+ */
+export const fns310ErrorElements = pgTable(
+  'fns_310_error_elements',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    elementCode: varchar('element_code', { length: 10 }).notNull(),
+    elementGroup: varchar('element_group', { length: 100 }).notNull(),
+    elementName: varchar('element_name', { length: 255 }).notNull(),
+    description: text('description'),
+    cfrReference: varchar('cfr_reference', { length: 100 }),
+    cfrTitle: text('cfr_title'),
+    errorType: varchar('error_type', { length: 50 }),
+    natureCode: varchar('nature_code', { length: 10 }),
+    causeCode: varchar('cause_code', { length: 10 }),
+    discoveryCode: varchar('discovery_code', { length: 10 }),
+    verifiedCode: varchar('verified_code', { length: 10 }),
+    varianceThreshold: integer('variance_threshold').default(5800),
+    isReportable: boolean('is_reportable').default(true),
+    affectsOverissuance: boolean('affects_overissuance').default(false),
+    affectsUnderissuance: boolean('affects_underissuance').default(false),
+    requiresZ3Verification: boolean('requires_z3_verification').default(true),
+    riskWeight: integer('risk_weight').default(10),
+    commonRootCauses: jsonb('common_root_causes').default([]),
+    correctiveActionTemplates: jsonb('corrective_action_templates').default([]),
+    trainingModules: jsonb('training_modules').default([]),
+    fiscalYear: integer('fiscal_year').notNull(),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_fns310_element_code').on(table.elementCode),
+    index('idx_fns310_element_group').on(table.elementGroup),
+    index('idx_fns310_fy').on(table.fiscalYear),
+    index('idx_fns310_active').on(table.isActive),
+    // Composite: element code within a fiscal year — universal reference table,
+    // NO tenant_id column. RLS intentionally excluded from this table.
+    index('idx_fns310_element_fy').on(table.elementCode, table.fiscalYear),
+  ],
+);
+
+export type Fns310ErrorElement = typeof fns310ErrorElements.$inferSelect;
+
+export type InsertFns310ErrorElement = typeof fns310ErrorElements.$inferInsert;
+
+/**
+ * FNS 310 Chapter 12 — Negative Case Reviews
+ * Covers denial, suspension, and termination review procedures
+ * Each negative action type has its own review protocol and documentation requirements
+ */
+export const fns310NegativeReviews = pgTable(
+  'fns_310_negative_reviews',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    actionCode: varchar('action_code', { length: 10 }).notNull(),
+    actionType: varchar('action_type', { length: 50 }).notNull(),
+    actionName: varchar('action_name', { length: 255 }).notNull(),
+    chapterRef: varchar('chapter_ref', { length: 50 }).notNull(),
+    sectionRef: varchar('section_ref', { length: 100 }).notNull(),
+    cfrReference: varchar('cfr_reference', { length: 100 }),
+    description: text('description').notNull(),
+    reviewObjective: text('review_objective'),
+    timelinessStandard: text('timeliness_standard'),
+    timelinessdays: integer('timeliness_days'),
+    documentationRequirements: jsonb('documentation_requirements').default([]),
+    reviewSteps: jsonb('review_steps').default([]),
+    commonErrors: jsonb('common_errors').default([]),
+    verificationChecklist: jsonb('verification_checklist').default([]),
+    regulatoryBasis: jsonb('regulatory_basis').default([]),
+    correctiveActions: jsonb('corrective_actions').default([]),
+    fiscalYear: integer('fiscal_year').notNull(),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_fns310_neg_action_code').on(table.actionCode),
+    index('idx_fns310_neg_action_type').on(table.actionType),
+    index('idx_fns310_neg_active').on(table.isActive),
+  ],
+);
+
+export type Fns310NegativeReview = typeof fns310NegativeReviews.$inferSelect;
+
+export type InsertFns310NegativeReview =
+  typeof fns310NegativeReviews.$inferInsert;
+
+/**
+ * FNS 310 Chapters 5-8 — Field Investigation Procedures
+ * Covers QC field review protocols, interview procedures, household visits,
+ * collateral contacts, third-party verification, and documentation standards
+ */
+export const fns310FieldProcedures = pgTable(
+  'fns_310_field_procedures',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    procedureCode: varchar('procedure_code', { length: 20 }).notNull(),
+    chapterRef: varchar('chapter_ref', { length: 50 }).notNull(),
+    sectionRef: varchar('section_ref', { length: 100 }).notNull(),
+    procedureCategory: varchar('procedure_category', { length: 100 }).notNull(),
+    procedureName: varchar('procedure_name', { length: 255 }).notNull(),
+    description: text('description').notNull(),
+    applicablePhase: varchar('applicable_phase', { length: 50 }),
+    cfrReference: varchar('cfr_reference', { length: 100 }),
+    requiredActions: jsonb('required_actions').default([]),
+    prohibitedActions: jsonb('prohibited_actions').default([]),
+    documentationStandards: jsonb('documentation_standards').default([]),
+    interviewProtocol: jsonb('interview_protocol').default([]),
+    collateralContactRules: jsonb('collateral_contact_rules').default([]),
+    verificationHierarchy: jsonb('verification_hierarchy').default([]),
+    exceptionRules: jsonb('exception_rules').default([]),
+    edgeCases: jsonb('edge_cases').default([]),
+    supervisorGuidance: jsonb('supervisor_guidance').default([]),
+    fiscalYear: integer('fiscal_year').notNull(),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_fns310_fp_code').on(table.procedureCode),
+    index('idx_fns310_fp_category').on(table.procedureCategory),
+    index('idx_fns310_fp_chapter').on(table.chapterRef),
+    index('idx_fns310_fp_active').on(table.isActive),
+  ],
+);
+
+export type Fns310FieldProcedure = typeof fns310FieldProcedures.$inferSelect;
+
+export type InsertFns310FieldProcedure =
+  typeof fns310FieldProcedures.$inferInsert;
+
+/**
+ * FNS 310 Chapter 14 — Federal/State Arbitration
+ * Covers dispute resolution between state QC findings and federal sub-reviews,
+ * good cause determinations, appeal rights, and liability calculations
+ */
+export const fns310Arbitration = pgTable(
+  'fns_310_arbitration',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    processCode: varchar('process_code', { length: 20 }).notNull(),
+    sectionRef: varchar('section_ref', { length: 100 }).notNull(),
+    cfrReference: varchar('cfr_reference', { length: 100 }),
+    processName: varchar('process_name', { length: 255 }).notNull(),
+    processPhase: varchar('process_phase', { length: 50 }).notNull(),
+    description: text('description').notNull(),
+    timelineRequirements: jsonb('timeline_requirements').default([]),
+    documentationRequired: jsonb('documentation_required').default([]),
+    procedureSteps: jsonb('procedure_steps').default([]),
+    goodCauseCriteria: jsonb('good_cause_criteria').default([]),
+    appealRights: jsonb('appeal_rights').default([]),
+    federalSubReviewProcess: jsonb('federal_sub_review_process').default([]),
+    liabilityCalculation: jsonb('liability_calculation').default([]),
+    precedentGuidance: jsonb('precedent_guidance').default([]),
+    fiscalYear: integer('fiscal_year').notNull(),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_fns310_arb_code').on(table.processCode),
+    index('idx_fns310_arb_phase').on(table.processPhase),
+    index('idx_fns310_arb_active').on(table.isActive),
+  ],
+);
+
+export type Fns310Arbitration = typeof fns310Arbitration.$inferSelect;
+
+export type InsertFns310Arbitration = typeof fns310Arbitration.$inferInsert;
+
+/**
+ * FNS 310 Chapters 3-4 — Sampling Methodology
+ * Covers QC sample frame construction, selection procedures, completion requirements,
+ * substitution rules, NSTR classification detail, and federal reporting deadlines
+ */
+export const fns310Sampling = pgTable(
+  'fns_310_sampling',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    topicCode: varchar('topic_code', { length: 20 }).notNull(),
+    chapterRef: varchar('chapter_ref', { length: 50 }).notNull(),
+    sectionRef: varchar('section_ref', { length: 100 }).notNull(),
+    cfrReference: varchar('cfr_reference', { length: 100 }),
+    topicName: varchar('topic_name', { length: 255 }).notNull(),
+    topicCategory: varchar('topic_category', { length: 100 }).notNull(),
+    description: text('description').notNull(),
+    requirements: jsonb('requirements').default([]),
+    procedures: jsonb('procedures').default([]),
+    calculationMethodology: jsonb('calculation_methodology').default([]),
+    substitutionRules: jsonb('substitution_rules').default([]),
+    nstrClassification: jsonb('nstr_classification').default([]),
+    reportingDeadlines: jsonb('reporting_deadlines').default([]),
+    qualityStandards: jsonb('quality_standards').default([]),
+    commonIssues: jsonb('common_issues').default([]),
+    exampleScenarios: jsonb('example_scenarios').default([]),
+    fiscalYear: integer('fiscal_year').notNull(),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_fns310_samp_code').on(table.topicCode),
+    index('idx_fns310_samp_category').on(table.topicCategory),
+    index('idx_fns310_samp_chapter').on(table.chapterRef),
+    index('idx_fns310_samp_active').on(table.isActive),
+  ],
+);
+
+export type Fns310Sampling = typeof fns310Sampling.$inferSelect;
+
+export type InsertFns310Sampling = typeof fns310Sampling.$inferInsert;
+
+/**
+ * BAR (Benefits Accuracy Reporting) Dashboard Reviews — FNS 310 Chapter 11
+ * Administrative reporting layer for QC review data. Each record links to a
+ * case, reviewer (users table), jurisdiction (jurisdiction_configurations),
+ * and optional FNS-380 error element code.
+ *
+ * Architecture note: This table bridges the QC review pipeline to the admin
+ * dashboard. When qc_reviews is fully populated, the BAR dashboard endpoints
+ * can be rewired to aggregate from qc_reviews + benefits_access_reviews
+ * instead of this table. Stats are computed live via SQL aggregation — no
+ * separate metrics table needed.
+ */
+export const barReviews = pgTable(
+  'bar_reviews',
+  {
+    id: serial('id').primaryKey(),
+    caseId: integer('case_id').references(() => cases.id),
+    reviewerId: varchar('reviewer_id', { length: 255 }),
+    program: programEnum('program').notNull(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 20 }).notNull(),
+    reviewType: varchar('review_type', { length: 50 })
+      .notNull()
+      .default('random_sample'),
+    status: varchar('status', { length: 50 }).notNull().default('pending'),
+    findings: jsonb('findings').default([]),
+    errorElementCode: varchar('error_element_code', { length: 20 }),
+    score: integer('score'),
+    reviewPeriod: varchar('review_period', { length: 20 }),
+    fiscalYear: integer('fiscal_year').notNull().default(2026),
+    determinationMatch: boolean('determination_match'),
+    benefitVariance: decimal('benefit_variance', { precision: 10, scale: 2 }),
+    reviewNotes: text('review_notes'),
+    completedAt: timestamp('completed_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_bar_reviews_case').on(table.caseId),
+    index('idx_bar_reviews_reviewer').on(table.reviewerId),
+    index('idx_bar_reviews_program').on(table.program),
+    index('idx_bar_reviews_jurisdiction').on(table.jurisdictionCode),
+    index('idx_bar_reviews_status').on(table.status),
+    index('idx_bar_reviews_fiscal_year').on(table.fiscalYear),
+  ],
+);
+
+export type BarReview = typeof barReviews.$inferSelect;
+
+export type InsertBarReview = typeof barReviews.$inferInsert;
+
+/**
+ * QC Error Analysis - Dynamic error pattern analysis using dual engine (Gemini + Z3)
+ * Replaces hardcoded "Top 4" with data-driven analysis from E&E case data
+ * Per FNS 310 QC Primer and 7 CFR 275 quality control requirements
+ * Note: underlying DB table is named ptig_error_analysis — rename requires migration
+ */
+export const ptigErrorAnalysis = pgTable(
+  'ptig_error_analysis',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }).notNull(),
+    fiscalYear: integer('fiscal_year').notNull(),
+    analysisMonth: integer('analysis_month'),
+    analysisPeriod: varchar('analysis_period', { length: 20 }),
+    fns310ElementCode: varchar('fns_310_element_code', { length: 10 }),
+    errorCategory: varchar('error_category', { length: 100 }),
+    errorFrequency: integer('error_frequency').default(0),
+    dollarImpact: decimal('dollar_impact', { precision: 12, scale: 2 }).default(
+      '0',
+    ),
+    percentOfTotal: decimal('percent_of_total', { precision: 5, scale: 2 }),
+    rankingPosition: integer('ranking_position'),
+    trendDirection: varchar('trend_direction', { length: 20 }),
+    monthOverMonthChange: decimal('month_over_month_change', {
+      precision: 5,
+      scale: 2,
+    }),
+    geminiAnalysis: jsonb('gemini_analysis').default({}),
+    z3VerificationTrace: jsonb('z3_verification_trace').default({}),
+    rootCauseAnalysis: jsonb('root_cause_analysis').default({}),
+    recommendedInterventions: jsonb('recommended_interventions').default([]),
+    affectedCaseIds: jsonb('affected_case_ids').default([]),
+    affectedWorkerIds: jsonb('affected_worker_ids').default([]),
+    affectedOffices: jsonb('affected_offices').default([]),
+    trainingRecommendations: jsonb('training_recommendations').default([]),
+    confidenceScore: decimal('confidence_score', { precision: 5, scale: 4 }),
+    dualEngineVerified: boolean('dual_engine_verified').default(false),
+    analysisTimestamp: timestamp('analysis_timestamp').defaultNow(),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_ptig_tenant').on(table.tenantId),
+    index('idx_ptig_state').on(table.jurisdictionCode),
+    index('idx_ptig_fy').on(table.fiscalYear),
+    index('idx_ptig_element').on(table.fns310ElementCode),
+    index('idx_ptig_ranking').on(table.rankingPosition),
+    index('idx_ptig_timestamp').on(table.analysisTimestamp),
+  ],
+);
+
+export type PtigErrorAnalysis = typeof ptigErrorAnalysis.$inferSelect;
+
+export type InsertPtigErrorAnalysis = typeof ptigErrorAnalysis.$inferInsert;
+
+/**
+ * Review Samples - Individual cases selected for QC review
+ * Includes stratification statistics and sampling metadata
+ */
+export const reviewSamples = pgTable('review_samples', {
+  id: serial('id').primaryKey(),
+  reviewId: varchar('review_id').references(() => benefitsAccessReviews.id),
+  caseId: integer('case_id').references(() => clientCases.id),
+  eligibilityWorkerId: varchar('eligibility_worker_id', { length: 64 }),
+  programType: varchar('program_type', { length: 50 }),
+  county: varchar('county', { length: 100 }),
+  weight: real('weight').default(1.0),
+  status: varchar('status', { length: 30 }).default('pending'),
+  reviewerId: varchar('reviewer_id', { length: 64 }),
+  anonymizedId: varchar('anonymized_id', { length: 100 }),
+  findingsJson: jsonb('findings_json'),
+  errorCodes: jsonb('error_codes'),
+  samplingPeriod: varchar('sampling_period', { length: 20 }),
+  totalCases: integer('total_cases'),
+  selectedCases: integer('selected_cases'),
+  samplingRate: real('sampling_rate'),
+  stratificationDimensions: jsonb('stratification_dimensions'),
+  stratificationDistribution: jsonb('stratification_distribution'),
+  diversityScore: real('diversity_score'),
+  representativenessScore: real('representativeness_score'),
+  workersIncluded: integer('workers_included'),
+  casesPerWorker: jsonb('cases_per_worker'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export type ReviewSample = typeof reviewSamples.$inferSelect;
+
+export type InsertReviewSample = typeof reviewSamples.$inferInsert;
+
+/**
+ * Reviewer Feedback - Feedback from QC reviewers
+ */
+export const reviewerFeedback = pgTable('reviewer_feedback', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  reviewId: varchar('review_id').notNull(),
+  reviewerId: varchar('reviewer_id').notNull(),
+  accuracyScore: real('accuracy_score'),
+  timelinessScore: real('timeliness_score'),
+  documentationScore: real('documentation_score'),
+  customerServiceScore: real('customer_service_score'),
+  overallScore: real('overall_score'),
+  strengths: text('strengths').array(),
+  areasForImprovement: text('areas_for_improvement').array(),
+  criticalIssues: text('critical_issues').array(),
+  feedbackNotes: text('feedback_notes'),
+  recommendations: text('recommendations'),
+  requiresFollowUp: boolean('requires_follow_up').default(false),
+  followUpActions: jsonb('follow_up_actions'),
+  escalationRequired: boolean('escalation_required').default(false),
+  escalationReason: text('escalation_reason'),
+  reviewDate: timestamp('review_date').defaultNow().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export type ReviewerFeedback = typeof reviewerFeedback.$inferSelect;
+
+export type InsertReviewerFeedback = typeof reviewerFeedback.$inferInsert;
+
+/**
+ * QC Reviews - Master table for Quality Control case reviews
+ * Legal Citation: 7 CFR 275, FNS 310
+ */
+export const qcReviews = pgTable(
+  'qc_reviews',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 }).references(() => tenants.id),
+
+    // Case Reference
+    caseId: integer('case_id')
+      .notNull()
+      .references(() => cases.id),
+    reviewNumber: varchar('review_number', { length: 50 }).notNull(),
+
+    // Review Period
+    sampleMonth: varchar('sample_month', { length: 7 }).notNull(), // 'MM/YYYY'
+    selectionMonth: varchar('selection_month', { length: 7 }).notNull(),
+    federalFiscalYear: integer('federal_fiscal_year').notNull(),
+
+    // Household Info (denormalized for QC snapshot)
+    hohName: varchar('hoh_name', { length: 255 }),
+    householdSize: integer('household_size'),
+
+    // Review Status
+    reviewStatus:
+      qcReviewStatusEnum('review_status').default('pending_selection'),
+    snapResult: varchar('snap_result', { length: 50 }), // 'SNAP Positive', 'SNAP Negative'
+
+    // Finding Details
+    findingType: qcFindingTypeEnum('finding_type'),
+    errorAmount: decimal('error_amount', { precision: 10, scale: 2 }),
+    isPaymentError: boolean('is_payment_error').default(false),
+
+    // Income Calculations (snapshot)
+    agencyGrossIncome: decimal('agency_gross_income', {
+      precision: 10,
+      scale: 2,
+    }),
+    sampleGrossIncome: decimal('sample_gross_income', {
+      precision: 10,
+      scale: 2,
+    }),
+    correctedGrossIncome: decimal('corrected_gross_income', {
+      precision: 10,
+      scale: 2,
+    }),
+    agencyNetIncome: decimal('agency_net_income', { precision: 10, scale: 2 }),
+    sampleNetIncome: decimal('sample_net_income', { precision: 10, scale: 2 }),
+    correctedNetIncome: decimal('corrected_net_income', {
+      precision: 10,
+      scale: 2,
+    }),
+
+    // Allotment Calculations
+    agencyAllotment: decimal('agency_allotment', { precision: 10, scale: 2 }),
+    correctAllotment: decimal('correct_allotment', { precision: 10, scale: 2 }),
+    varianceAmount: decimal('variance_amount', { precision: 10, scale: 2 }),
+
+    // FPL Comparison
+    fpl130Limit: decimal('fpl_130_limit', { precision: 10, scale: 2 }),
+    fpl200Limit: decimal('fpl_200_limit', { precision: 10, scale: 2 }),
+    exceeds130Fpl: boolean('exceeds_130_fpl').default(false),
+    exceeds200Fpl: boolean('exceeds_200_fpl').default(false),
+
+    // Z3 Verification
+    z3ProofId: varchar('z3_proof_id', { length: 64 }),
+    z3VerificationResult: varchar('z3_verification_result', { length: 20 }), // 'SAT', 'UNSAT'
+    z3ViolationTrace: jsonb('z3_violation_trace'),
+
+    // Completion tracking
+    isComplete: boolean('is_complete').default(false),
+    completedAt: timestamp('completed_at'),
+
+    // Assignment
+    assignedReviewerId: varchar('assigned_reviewer_id', { length: 64 }),
+    supervisorId: varchar('supervisor_id', { length: 64 }),
+
+    // Program association — allows non-SNAP programs (TANF, Medicaid, LIHEAP, etc.)
+    // to store their own QC reviews and have their error categories reported separately.
+    // Defaults to 'SNAP' for all existing rows (backward-compatible).
+    programCode: varchar('program_code', { length: 20 }).default('SNAP'),
+
+    // FR Notice fns.usda.gov/snap/fr-051826 (May 18, 2026), Section III.A:
+    //   Household contact identifier changed from SSN to email address.
+    contactEmail: varchar('contact_email', { length: 255 }),
+
+    // FR Notice fns.usda.gov/snap/fr-051826 (May 18, 2026), Section III.B:
+    //   New Section E — Case Review Narrative field added to the FNS-380 Worksheet.
+    sectionECaseNarrative: text('section_e_case_narrative'),
+
+    // FR Notice fns.usda.gov/snap/fr-051826 (May 18, 2026), Section III.B:
+    //   Section F — Worksheet Narrative (renamed from the prior "Worksheet Narrative" section).
+    sectionFWorksheetNarrative: text('section_f_worksheet_narrative'),
+
+    // JIRA Integration (stub for future)
+    jiraIssueKey: varchar('jira_issue_key', { length: 50 }),
+    jiraIssueUrl: varchar('jira_issue_url', { length: 500 }),
+
+    // Audit Fields
+    traceId: varchar('trace_id', { length: 64 }),
+    createdBy: varchar('created_by', { length: 64 }),
+    updatedBy: varchar('updated_by', { length: 64 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_qc_reviews_case').on(table.caseId),
+    index('idx_qc_reviews_tenant').on(table.tenantId),
+    index('idx_qc_reviews_sample_month').on(table.sampleMonth),
+    index('idx_qc_reviews_status').on(table.reviewStatus),
+    index('idx_qc_reviews_ffy').on(table.federalFiscalYear),
+    index('idx_qc_reviews_reviewer').on(table.assignedReviewerId),
+    index('idx_qc_reviews_program_code').on(table.programCode),
+  ],
+);
+
+export type QCReview = typeof qcReviews.$inferSelect;
+
+export type InsertQCReview = typeof qcReviews.$inferInsert;
+
+/**
+ * QC Income Entries - Detailed income line items for QC review
+ * Supports prior months columns as shown in Maryland QC system
+ * Legal Citation: 7 CFR 273.9, 7 CFR 275.12
+ */
+export const qcIncomeEntries = pgTable(
+  'qc_income_entries',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    qcReviewId: varchar('qc_review_id', { length: 64 })
+      .notNull()
+      .references(() => qcReviews.id, { onDelete: 'cascade' }),
+
+    // Element Identification (matching FNS 310 element codes)
+    elementCode: varchar('element_code', { length: 10 }).notNull(), // '311', '312', etc.
+    elementDescription: text('element_description').notNull(),
+    incomeCategory: varchar('income_category', { length: 50 }).notNull(), // 'earned', 'unearned', 'self_employment', 'educational'
+    // FNS-380-1 Section 2 item 13: nature-of-variance code for this per-variance entry.
+    natureCode: varchar('nature_code', { length: 10 }),
+
+    // Member/Source info (for self-employment addendum)
+    memberName: varchar('member_name', { length: 255 }),
+    incomeSource: varchar('income_source', { length: 255 }),
+
+    // Prior Months Data (for trend analysis)
+    priorMonth1Amount: decimal('prior_month_1_amount', {
+      precision: 10,
+      scale: 2,
+    }),
+    priorMonth1Date: varchar('prior_month_1_date', { length: 7 }), // 'MM/YYYY'
+    priorMonth2Amount: decimal('prior_month_2_amount', {
+      precision: 10,
+      scale: 2,
+    }),
+    priorMonth2Date: varchar('prior_month_2_date', { length: 7 }),
+    priorMonth3Amount: decimal('prior_month_3_amount', {
+      precision: 10,
+      scale: 2,
+    }),
+    priorMonth3Date: varchar('prior_month_3_date', { length: 7 }),
+
+    // Review Month Values
+    localAgencyAmount: decimal('local_agency_amount', {
+      precision: 10,
+      scale: 2,
+    }),
+    sampleAmount: decimal('sample_amount', { precision: 10, scale: 2 }),
+    correctedAmount: decimal('corrected_amount', { precision: 10, scale: 2 }),
+
+    // Verification
+    verificationMethod: varchar('verification_method', { length: 100 }), // 'DOL_API', 'SOLQ_API', 'pay_stubs', 'employer_statement'
+    isVerified: boolean('is_verified').default(false),
+    isDiscrepant: boolean('is_discrepant').default(false),
+    discrepancyNotes: text('discrepancy_notes'),
+
+    // Record timestamp for filtering
+    recordMonth: timestamp('record_month'),
+
+    // Audit
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_qc_income_review').on(table.qcReviewId),
+    index('idx_qc_income_element').on(table.elementCode),
+    index('idx_qc_income_category').on(table.incomeCategory),
+    index('idx_qc_income_record_month').on(table.recordMonth),
+  ],
+);
+
+export type QCIncomeEntry = typeof qcIncomeEntries.$inferSelect;
+
+export type InsertQCIncomeEntry = typeof qcIncomeEntries.$inferInsert;
+
+/**
+ * QC Data Questions - Responses to FNS 310 data questions
+ * Legal Citation: 7 CFR 275.12(c)
+ */
+export const qcDataQuestions = pgTable(
+  'qc_data_questions',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    qcReviewId: varchar('qc_review_id', { length: 64 })
+      .notNull()
+      .references(() => qcReviews.id, { onDelete: 'cascade' }),
+
+    // Question identification
+    questionCode: varchar('question_code', { length: 10 }).notNull(), // '151', '152', etc.
+    questionText: text('question_text').notNull(),
+    questionCategory: varchar('question_category', { length: 50 }), // 'data_questions', 'simplified_reporting', 'expenses'
+
+    // Responses
+    localAgencyResponse: varchar('local_agency_response', { length: 255 }),
+    sampleResponse: varchar('sample_response', { length: 255 }),
+    correctedResponse: varchar('corrected_response', { length: 255 }),
+    isCorrect: boolean('is_correct'),
+
+    // Notes
+    notes: text('notes'),
+
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_qc_questions_review').on(table.qcReviewId),
+    index('idx_qc_questions_code').on(table.questionCode),
+  ],
+);
+
+export type QCDataQuestion = typeof qcDataQuestions.$inferSelect;
+
+export type InsertQCDataQuestion = typeof qcDataQuestions.$inferInsert;
+
+/**
+ * QC Audit Log - Comprehensive audit trail for all QC actions
+ * Legal Citation: 7 CFR 275.21
+ */
+export const qcAuditLog = pgTable(
+  'qc_audit_log',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    qcReviewId: varchar('qc_review_id', { length: 64 }).references(
+      () => qcReviews.id,
+    ),
+
+    // Action details
+    action: varchar('action', { length: 100 }).notNull(), // 'create', 'update', 'status_change', 'income_verification', etc.
+    actionCategory: varchar('action_category', { length: 50 }), // 'review', 'income', 'expense', 'determination'
+
+    // Before/After state
+    previousValue: jsonb('previous_value'),
+    newValue: jsonb('new_value'),
+    fieldChanged: varchar('field_changed', { length: 100 }),
+
+    // Actor information
+    performedBy: varchar('performed_by', { length: 64 }).notNull(),
+    performerRole: varchar('performer_role', { length: 50 }),
+
+    // Z3 proof trail
+    z3ProofId: varchar('z3_proof_id', { length: 64 }),
+    traceId: varchar('trace_id', { length: 64 }),
+
+    // Request context
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    requestId: varchar('request_id', { length: 64 }),
+
+    // Legal citation for this action
+    legalCitation: varchar('legal_citation', { length: 100 }),
+
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_qc_audit_review').on(table.qcReviewId),
+    index('idx_qc_audit_action').on(table.action),
+    index('idx_qc_audit_performer').on(table.performedBy),
+    index('idx_qc_audit_trace').on(table.traceId),
+    index('idx_qc_audit_created').on(table.createdAt),
+  ],
+);
+
+export type QCAuditLog = typeof qcAuditLog.$inferSelect;
+
+export type InsertQCAuditLog = typeof qcAuditLog.$inferInsert;
+
+export const perConsistencyChecks = pgTable(
+  'per_consistency_checks',
+  {
+    id: serial('id').primaryKey(),
+    caseId: varchar('case_id', { length: 255 }).notNull(),
+    checkType: varchar('check_type', { length: 50 }).notNull(),
+    checkResult: varchar('check_result', { length: 30 }).notNull(),
+    expectedValue: text('expected_value'),
+    actualValue: text('actual_value'),
+    discrepancyDetails: text('discrepancy_details'),
+    severity: varchar('severity', { length: 20 }).default('medium'),
+    resolvedAt: timestamp('resolved_at'),
+    resolvedBy: varchar('resolved_by', { length: 255 }),
+    tenantId: text('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }),
+    passed: boolean('passed'),
+    addressed: boolean('addressed'),
+  },
+  (table) => [
+    index('idx_per_consistency_checks_case').on(table.caseId),
+    // Composite: case_id + check_result covers the 'failed' filter in perAnalytics
+    index('idx_per_consistency_case_result').on(
+      table.caseId,
+      table.checkResult,
+    ),
+  ],
+);
+
+export type PerConsistencyCheck = typeof perConsistencyChecks.$inferSelect;
+
+export type InsertPerConsistencyCheck =
+  typeof perConsistencyChecks.$inferInsert;
+
+export const perDuplicateClaims = pgTable(
+  'per_duplicate_claims',
+  {
+    id: serial('id').primaryKey(),
+    originalCaseId: varchar('original_case_id', { length: 255 }).notNull(),
+    duplicateCaseId: varchar('duplicate_case_id', { length: 255 }).notNull(),
+    matchType: varchar('match_type', { length: 50 }).notNull(),
+    matchScore: real('match_score'),
+    matchedFields: jsonb('matched_fields'),
+    status: varchar('status', { length: 30 }).default('pending_review'),
+    reviewedBy: varchar('reviewed_by', { length: 255 }),
+    reviewedAt: timestamp('reviewed_at'),
+    tenantId: text('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_per_duplicate_claims_original').on(table.originalCaseId),
+    index('idx_per_duplicate_claims_duplicate').on(table.duplicateCaseId),
+  ],
+);
+
+export type PerDuplicateClaim = typeof perDuplicateClaims.$inferSelect;
+
+export type InsertPerDuplicateClaim = typeof perDuplicateClaims.$inferInsert;
+
+export const perIncomeVerifications = pgTable(
+  'per_income_verifications',
+  {
+    id: serial('id').primaryKey(),
+    caseId: varchar('case_id', { length: 255 }).notNull(),
+    incomeSource: varchar('income_source', { length: 100 }).notNull(),
+    reportedAmount: integer('reported_amount'),
+    verifiedAmount: integer('verified_amount'),
+    verificationMethod: varchar('verification_method', { length: 50 }),
+    verificationDate: timestamp('verification_date'),
+    discrepancyAmount: integer('discrepancy_amount'),
+    status: varchar('status', { length: 30 }).default('pending'),
+    documentIds: jsonb('document_ids'),
+    tenantId: text('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }),
+    hasDiscrepancy: boolean('has_discrepancy'),
+    resolved: boolean('resolved'),
+    discrepancyPercent: real('discrepancy_percent'),
+  },
+  (table) => [index('idx_per_income_verifications_case').on(table.caseId)],
+);
+
+export type PerIncomeVerification = typeof perIncomeVerifications.$inferSelect;
+
+export type InsertPerIncomeVerification =
+  typeof perIncomeVerifications.$inferInsert;
+
+export const perPermSamples = pgTable(
+  'per_perm_samples',
+  {
+    id: serial('id').primaryKey(),
+    sampleMonth: varchar('sample_month', { length: 7 }).notNull(),
+    caseId: varchar('case_id', { length: 255 }).notNull(),
+    programCode: varchar('program_code', { length: 50 }),
+    sampleType: varchar('sample_type', { length: 30 }),
+    reviewStatus: varchar('review_status', { length: 30 }).default('pending'),
+    findingType: varchar('finding_type', { length: 50 }),
+    errorAmount: integer('error_amount'),
+    reviewerNotes: text('reviewer_notes'),
+    reviewedBy: varchar('reviewed_by', { length: 255 }),
+    reviewedAt: timestamp('reviewed_at'),
+    tenantId: text('tenant_id').references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdateFn(() => new Date()),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 10 }),
+    fiscalQuarter: varchar('fiscal_quarter', { length: 10 }),
+    hasError: boolean('has_error'),
+    errorCategory: varchar('error_category', { length: 50 }),
+  },
+  (table) => [
+    index('idx_per_perm_samples_month').on(table.sampleMonth),
+    index('idx_per_perm_samples_case').on(table.caseId),
+  ],
+);
+
+export type PerPermSample = typeof perPermSamples.$inferSelect;
+
+export type InsertPerPermSample = typeof perPermSamples.$inferInsert;
+
+export const perConfigurations = pgTable('per_configurations', {
+  id: varchar('id')
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  stateConfigId: varchar('state_config_id').notNull().unique(),
+  abawdZeroHoursAction: text('abawd_zero_hours_action')
+    .notNull()
+    .default('auto_flag_sanction'),
+  abawdCompliantMinHours: integer('abawd_compliant_min_hours')
+    .notNull()
+    .default(80),
+  abawdEdgeCaseMinHours: integer('abawd_edge_case_min_hours')
+    .notNull()
+    .default(1),
+  abawdEdgeCaseMaxHours: integer('abawd_edge_case_max_hours')
+    .notNull()
+    .default(79),
+  mbrAutoRenewTolerancePercent: real('mbr_auto_renew_tolerance_percent')
+    .notNull()
+    .default(0.02),
+  mbrAutoRenewToleranceAbsolute: real('mbr_auto_renew_tolerance_absolute')
+    .notNull()
+    .default(50),
+  mbrReviewMaxPercent: real('mbr_review_max_percent').notNull().default(0.1),
+  mbrReviewMaxAbsolute: real('mbr_review_max_absolute').notNull().default(200),
+  mbrFullRedeterminationPercent: real('mbr_full_redetermination_percent')
+    .notNull()
+    .default(0.1),
+  mbrFullRedeterminationAbsolute: real('mbr_full_redetermination_absolute')
+    .notNull()
+    .default(200),
+  perTargetRate: real('per_target_rate').notNull().default(0.06),
+  perAlertThreshold: real('per_alert_threshold').notNull().default(0.1),
+  perCriticalThreshold: real('per_critical_threshold').notNull().default(0.15),
+  riskLevelCriticalMin: integer('risk_level_critical_min')
+    .notNull()
+    .default(80),
+  riskLevelHighMin: integer('risk_level_high_min').notNull().default(60),
+  riskLevelMediumMin: integer('risk_level_medium_min').notNull().default(35),
+  riskWeightIncomeVariability: real('risk_weight_income_variability')
+    .notNull()
+    .default(0.18),
+  riskWeightHouseholdComplexity: real('risk_weight_household_complexity')
+    .notNull()
+    .default(0.08),
+  riskWeightDocumentationCompleteness: real(
+    'risk_weight_documentation_completeness',
+  )
+    .notNull()
+    .default(0.15),
+  riskWeightHistoricalErrorRate: real('risk_weight_historical_error_rate')
+    .notNull()
+    .default(0.22),
+  riskWeightChangeFrequency: real('risk_weight_change_frequency')
+    .notNull()
+    .default(0.1),
+  riskWeightEmploymentStability: real('risk_weight_employment_stability')
+    .notNull()
+    .default(0.12),
+  riskWeightVerificationMismatch: real('risk_weight_verification_mismatch')
+    .notNull()
+    .default(0.2),
+  riskWeightDuplicateRisk: real('risk_weight_duplicate_risk')
+    .notNull()
+    .default(0.15),
+  riskWeightWorkRequirementCompliance: real(
+    'risk_weight_work_requirement_compliance',
+  )
+    .notNull()
+    .default(0.08),
+  riskWeightResourceProximity: real('risk_weight_resource_proximity')
+    .notNull()
+    .default(0.07),
+  gamificationWeightDigitalVerification: real(
+    'gamification_weight_digital_verification',
+  )
+    .notNull()
+    .default(0.25),
+  gamificationWeightAiToolAdoption: real('gamification_weight_ai_tool_adoption')
+    .notNull()
+    .default(0.25),
+  gamificationWeightPolicyKnowledge: real(
+    'gamification_weight_policy_knowledge',
+  )
+    .notNull()
+    .default(0.25),
+  gamificationWeightProactiveOutreach: real(
+    'gamification_weight_proactive_outreach',
+  )
+    .notNull()
+    .default(0.25),
+  aiGuardrailIncomeDeviationPercent: real(
+    'ai_guardrail_income_deviation_percent',
+  )
+    .notNull()
+    .default(0.1),
+  aiGuardrailShelterDeviationPercent: real(
+    'ai_guardrail_shelter_deviation_percent',
+  )
+    .notNull()
+    .default(0.15),
+  oververificationAlertThreshold: real('oververification_alert_threshold')
+    .notNull()
+    .default(0.25),
+  oververificationTargetThreshold: real('oververification_target_threshold')
+    .notNull()
+    .default(0.1),
+  topErrorCategories: jsonb('top_error_categories'),
+  errorCategoryWeights: jsonb('error_category_weights'),
+  statutoryCitationPrefix: text('statutory_citation_prefix')
+    .notNull()
+    .default(CITATION_PREFIXES.SNAP_QC),
+  stateRegulationPrefix: text('state_regulation_prefix'),
+  modelVersion: text('model_version').notNull().default('PER-LR-v2.1.0'),
+  lastCalibrationDate: timestamp('last_calibration_date'),
+  fnsNationalThreshold: numeric('fns_national_threshold').default('0.06'),
+  fnsNationalAveragePer: numeric('fns_national_average_per').default('0.088'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+export const qualifyingActivityLogs = pgTable('qualifying_activity_logs', {
+  id: varchar('id', { length: 64 })
+    .primaryKey()
+    .default(sql`(gen_random_uuid())::text`),
+  clientCaseId: varchar('client_case_id', { length: 64 }).notNull(),
+  activityTypeCode: varchar('activity_type_code', { length: 50 }).notNull(),
+  hoursReported: decimal('hours_reported').notNull(),
+  activityDate: date('activity_date').notNull(),
+  periodMonth: integer('period_month').notNull(),
+  periodYear: integer('period_year').notNull(),
+  verificationMethod: varchar('verification_method', { length: 50 }).notNull(),
+  verificationStatus: varchar('verification_status', { length: 30 }).default(
+    'pending',
+  ),
+  verificationTier: integer('verification_tier'),
+  certifyingOrgId: varchar('certifying_org_id', { length: 64 }),
+  certifyingOfficialName: text('certifying_official_name'),
+  certifyingOfficialTitle: text('certifying_official_title'),
+  supportingDocumentIds: jsonb('supporting_document_ids').default([]),
+  notes: text('notes'),
+  fraudFlags: jsonb('fraud_flags').default([]),
+  jurisdictionCode: varchar('jurisdiction_code', { length: 2 }).notNull(),
+  tenantId: varchar('tenant_id', { length: 10 })
+    .notNull()
+    .references(() => tenants.id),
+  jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+    () => jurisdictions.code,
+  ),
+  programCode: varchar('program_code', { length: 20 }).default('MEDICAID'),
+  reportedBy: varchar('reported_by', { length: 64 }),
+  verifiedBy: varchar('verified_by', { length: 64 }),
+  verifiedAt: timestamp('verified_at'),
+  traceId: varchar('trace_id', { length: 64 }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+/**
+ * Corrective Action Plans — 7 CFR § 275.16
+ *
+ * States whose rolling 6-month SNAP payment error rate equals or exceeds 6%
+ * must submit a documented corrective action plan to FNS within 90 days.
+ * FNS may impose $10,000/case sanctions for non-compliance.
+ *
+ * CAPs are auto-flagged by CorrectiveActionPlanService.checkThresholdAndAutoFlag()
+ * which is hooked into the PER auditor scan cycle.
+ */
+export const correctiveActionPlans = pgTable(
+  'corrective_action_plans',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 })
+      .notNull()
+      .references(() => tenants.id),
+    jurisdictionId: varchar('jurisdiction_id', { length: 10 }).references(
+      () => jurisdictions.code,
+    ),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }).notNull(),
+    fiscalYear: integer('fiscal_year').notNull(),
+    capNumber: varchar('cap_number', { length: 64 }).notNull().unique(),
+
+    // Lifecycle status
+    // draft → submitted → approved → in_progress → closed | withdrawn
+    status: varchar('status', { length: 32 }).notNull().default('draft'),
+
+    // Error rate tracking (stored as decimals, e.g. 0.072 = 7.2%)
+    triggerErrorRate: numeric('trigger_error_rate', {
+      precision: 7,
+      scale: 4,
+    }).notNull(),
+    currentErrorRate: numeric('current_error_rate', { precision: 7, scale: 4 }),
+    targetErrorRate: numeric('target_error_rate', {
+      precision: 7,
+      scale: 4,
+    }).notNull(),
+
+    // Root cause and strategy arrays (jsonb)
+    rootCauseCategories: jsonb('root_cause_categories')
+      .default([])
+      .$type<string[]>(),
+    correctionStrategies: jsonb('correction_strategies')
+      .default([])
+      .$type<string[]>(),
+
+    // Timeline
+    dueDate: timestamp('due_date').notNull(),
+    submittedAt: timestamp('submitted_at'),
+    approvedAt: timestamp('approved_at'),
+    closedAt: timestamp('closed_at'),
+
+    // Personnel
+    submittedBy: varchar('submitted_by', { length: 64 }),
+    approvedBy: varchar('approved_by', { length: 64 }),
+    closedBy: varchar('closed_by', { length: 64 }),
+    responsibleOffice: varchar('responsible_office', { length: 255 }),
+
+    // Flags and traceability
+    autoFlagged: boolean('auto_flagged').notNull().default(false),
+    cfrCitation: varchar('cfr_citation', { length: 64 }).default(
+      CFR_CITATIONS.CORRECTIVE_ACTION_PLANS,
+    ),
+    progressNotes: text('progress_notes'),
+    metadata: jsonb('metadata'),
+
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_cap_tenant').on(table.tenantId),
+    index('idx_cap_status').on(table.status),
+    index('idx_cap_state_fy').on(table.jurisdictionCode, table.fiscalYear),
+    index('idx_cap_due_date').on(table.dueDate),
+    index('idx_cap_auto_flagged').on(table.autoFlagged),
+  ],
+);
+
+export type CorrectiveActionPlan = typeof correctiveActionPlans.$inferSelect;
+export type InsertCorrectiveActionPlan =
+  typeof correctiveActionPlans.$inferInsert;
+
+/**
+ * CAP Action Items — individual corrective measures tracked under a CAP.
+ * Each item has its own assignee, deadline, and completion tracking.
+ */
+export const capActionItems = pgTable(
+  'cap_action_items',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    capId: varchar('cap_id', { length: 64 })
+      .notNull()
+      .references(() => correctiveActionPlans.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 512 }).notNull(),
+    description: text('description'),
+    assignedTo: varchar('assigned_to', { length: 64 }),
+    priority: varchar('priority', { length: 20 }).notNull().default('medium'),
+
+    // Status: pending | in_progress | completed | blocked
+    status: varchar('status', { length: 32 }).notNull().default('pending'),
+
+    dueDate: timestamp('due_date').notNull(),
+    completedAt: timestamp('completed_at'),
+    completedBy: varchar('completed_by', { length: 64 }),
+    notes: text('notes'),
+
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_cap_items_cap').on(table.capId),
+    index('idx_cap_items_status').on(table.status),
+    index('idx_cap_items_assigned').on(table.assignedTo),
+    index('idx_cap_items_due').on(table.dueDate),
+  ],
+);
+
+export type CAPActionItem = typeof capActionItems.$inferSelect;
+export type InsertCAPActionItem = typeof capActionItems.$inferInsert;
+
+export const correctiveActionPlanRelations = relations(
+  correctiveActionPlans,
+  ({ one, many }) => ({
+    tenant: one(tenants, {
+      fields: [correctiveActionPlans.tenantId],
+      references: [tenants.id],
+    }),
+    jurisdiction: one(jurisdictions, {
+      fields: [correctiveActionPlans.jurisdictionId],
+      references: [jurisdictions.code],
+    }),
+    actionItems: many(capActionItems),
+  }),
+);
+
+export const capActionItemRelations = relations(capActionItems, ({ one }) => ({
+  cap: one(correctiveActionPlans, {
+    fields: [capActionItems.capId],
+    references: [correctiveActionPlans.id],
+  }),
+}));
+
+// =============================================================================
+// APT REPORTING — Application Processing Timeliness (7 CFR 273.2(g))
+// Live service: server/domain/documentIntelligence/aptReporting.service.ts
+// Route: server/routes/aptReporting.routes.ts
+// =============================================================================
+
+export const aptReports = pgTable(
+  'apt_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull(),
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }),
+    fiscalYear: integer('fiscal_year').notNull(),
+    fiscalQuarter: integer('fiscal_quarter').notNull(),
+    reportMonth: date('report_month').notNull(),
+    totalApplications: integer('total_applications').default(0),
+    expeditedApplications: integer('expedited_applications').default(0),
+    regularApplications: integer('regular_applications').default(0),
+    expeditedOnTime: integer('expedited_on_time').default(0),
+    expeditedLate: integer('expedited_late').default(0),
+    regularOnTime: integer('regular_on_time').default(0),
+    regularLate: integer('regular_late').default(0),
+    expeditedAptRate: numeric('expedited_apt_rate'),
+    regularAptRate: numeric('regular_apt_rate'),
+    combinedAptRate: numeric('combined_apt_rate'),
+    aptRateLowerBound: numeric('apt_rate_lower_bound'),
+    aptRateUpperBound: numeric('apt_rate_upper_bound'),
+    performanceStatus: varchar('performance_status', { length: 20 }).default(
+      'acceptable',
+    ),
+    escalationLevel: varchar('escalation_level', { length: 20 }).default(
+      'none',
+    ),
+    capRequired: boolean('cap_required').default(false),
+    capDueDate: date('cap_due_date'),
+    capSubmittedDate: date('cap_submitted_date'),
+    primaryDelayReason: varchar('primary_delay_reason', { length: 100 }),
+    secondaryDelayReasons: jsonb('secondary_delay_reasons').default(
+      sql`'[]'::jsonb`,
+    ),
+    correctiveActions: jsonb('corrective_actions').default(sql`'[]'::jsonb`),
+    reviewedBy: uuid('reviewed_by'),
+    reviewDate: timestamp('review_date'),
+    reviewNotes: text('review_notes'),
+    z3VerificationTraceId: uuid('z3_verification_trace_id'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_apt_reports_tenant').on(table.tenantId),
+    index('idx_apt_reports_state_fy').on(
+      table.jurisdictionCode,
+      table.fiscalYear,
+    ),
+    index('idx_apt_reports_quarter').on(table.fiscalQuarter),
+    index('idx_apt_reports_status').on(table.performanceStatus),
+  ],
+);
+
+export type AptReport = typeof aptReports.$inferSelect;
+export type InsertAptReport = typeof aptReports.$inferInsert;
+
+// =============================================================================
+// QC ARITHMETIC COMPUTATION — 520 Calc Sheet (7 CFR 275.12(d))
+// Companion to qcReviews; records arithmetic accuracy for each computation line.
+// No live service yet — bucket-b: needs qcReview.service.ts arithmetic worksheet handler
+// =============================================================================
+
+/* STUB-SCHEMA: bucket-b — QC 520 Calc Sheet arithmetic verification; qcReviews FK exists; needs service handler */
+export const qcArithmeticComputation = pgTable(
+  'qc_arithmetic_computation',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    qcReviewId: varchar('qc_review_id', { length: 64 }).notNull(),
+    computationCode: varchar('computation_code', { length: 10 }).notNull(),
+    computationDescription: text('computation_description').notNull(),
+    ldssValue: numeric('ldss_value', { precision: 10, scale: 2 }),
+    sampleValue: numeric('sample_value', { precision: 10, scale: 2 }),
+    correctedValue: numeric('corrected_value', { precision: 10, scale: 2 }),
+    isArithmeticallyCorrect: boolean('is_arithmetically_correct'),
+    varianceAmount: numeric('variance_amount', { precision: 10, scale: 2 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [index('idx_qc_arith_review').on(table.qcReviewId)],
+);
+
+export type QCArithmeticComputation =
+  typeof qcArithmeticComputation.$inferSelect;
+export type InsertQCArithmeticComputation =
+  typeof qcArithmeticComputation.$inferInsert;
+
+// =============================================================================
+// QC ERROR ELEMENTS — FNS standardized error element catalog
+// Lookup table for QC module; populated via seed; no runtime writes expected.
+// =============================================================================
+
+/* STUB-SCHEMA: bucket-b — FNS QC error element catalog; needs seed + qcReview.service.ts integration */
+export const qcErrorElements = pgTable(
+  'qc_error_elements',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    tenantId: varchar('tenant_id', { length: 64 }),
+    elementCode: varchar('element_code', { length: 10 }).notNull(),
+    elementName: varchar('element_name', { length: 255 }).notNull(),
+    elementCategory: varchar('element_category', { length: 50 }).notNull(),
+    displayOrder: integer('display_order').default(0),
+    dataType: varchar('data_type', { length: 20 }).default('currency'),
+    isRequired: boolean('is_required').default(false),
+    legalCitation: varchar('legal_citation', { length: 100 }),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    index('idx_qc_err_elem_code').on(table.elementCode),
+    index('idx_qc_err_elem_category').on(table.elementCategory),
+    uniqueIndex('qc_error_elements_element_code_key').on(table.elementCode),
+  ],
+);
+
+export type QCErrorElement = typeof qcErrorElements.$inferSelect;
+export type InsertQCErrorElement = typeof qcErrorElements.$inferInsert;
+
+// =============================================================================
+// QC ERROR PATTERNS — error trend analysis for risk engine / CAP decisions
+// =============================================================================
+
+/* STUB-SCHEMA: bucket-b — QC error pattern analytics; feeds risk engine & CAP auto-flag logic */
+export const qcErrorPatterns = pgTable(
+  'qc_error_patterns',
+  {
+    id: varchar('id')
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    errorCategory: text('error_category').notNull(),
+    errorSubtype: text('error_subtype').notNull(),
+    errorDescription: text('error_description').notNull(),
+    quarterOccurred: text('quarter_occurred').notNull(),
+    errorCount: integer('error_count').notNull(),
+    totalCases: integer('total_cases').notNull(),
+    errorRate: real('error_rate').notNull(),
+    trendDirection: text('trend_direction').notNull(),
+    severity: text('severity').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_qc_err_pattern_category').on(table.errorCategory),
+    index('idx_qc_err_pattern_quarter').on(table.quarterOccurred),
+  ],
+);
+
+export type QCErrorPattern = typeof qcErrorPatterns.$inferSelect;
+export type InsertQCErrorPattern = typeof qcErrorPatterns.$inferInsert;
+
+// =============================================================================
+// QC STATE RISK COEFFICIENTS
+// Per-state, per-element QC risk multipliers for the PTIG pre-determination
+// risk gate.  Previously these rows were mis-stored in fns_state_options with
+// category='risk_coefficient' — wrong table, wrong domain.
+//
+// Design authority: every coefficient must be traceable to a calibration source
+// (CAPER data, FNS 310 QC Primer thresholds, internal QC review, or FNS alert)
+// so auditors can reproduce how the risk score was derived for any given case.
+// Coefficients should be revisited annually after each state CAPER report drops.
+//
+// Legal basis: 7 CFR 275.11 (QC review requirements), FNS Handbook 310
+// =============================================================================
+
+export const qcStateRiskCoefficients = pgTable(
+  'qc_state_risk_coefficients',
+  {
+    id: varchar('id', { length: 64 })
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+
+    jurisdictionCode: varchar('jurisdiction_code', { length: 2 }).notNull(),
+
+    elementCode: varchar('element_code', { length: 10 }).notNull(),
+
+    aaCategory: varchar('aa_category', { length: 64 }),
+
+    programCode: varchar('program_code', { length: 20 })
+      .notNull()
+      .default('SNAP'),
+
+    fiscalYear: integer('fiscal_year').notNull(),
+
+    multiplier: real('multiplier').notNull().default(1.0),
+
+    rationale: text('rationale'),
+
+    calibrationSource: varchar('calibration_source', { length: 100 })
+      .notNull()
+      .default('FNS_310_QC_PRIMER'),
+
+    stateErrorRateBasis: real('state_error_rate_basis'),
+
+    effectiveDate: date('effective_date').notNull(),
+
+    expirationDate: date('expiration_date'),
+
+    lastCalibratedAt: timestamp('last_calibrated_at'),
+
+    calibratedByUserId: varchar('calibrated_by_user_id', { length: 64 }),
+
+    isActive: boolean('is_active').notNull().default(true),
+
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_qc_risk_coeff_state_element_fy').on(
+      table.jurisdictionCode,
+      table.elementCode,
+      table.programCode,
+      table.fiscalYear,
+    ),
+    index('idx_qc_risk_coeff_state').on(table.jurisdictionCode),
+    index('idx_qc_risk_coeff_element').on(table.elementCode),
+    index('idx_qc_risk_coeff_fy').on(table.fiscalYear),
+    index('idx_qc_risk_coeff_active').on(table.isActive),
+  ],
+);
+
+export type QcStateRiskCoefficient =
+  typeof qcStateRiskCoefficients.$inferSelect;
+export type InsertQcStateRiskCoefficient =
+  typeof qcStateRiskCoefficients.$inferInsert;

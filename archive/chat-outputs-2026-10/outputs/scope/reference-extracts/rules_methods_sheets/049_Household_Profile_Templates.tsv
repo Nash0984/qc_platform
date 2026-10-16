@@ -1,0 +1,10 @@
+profileMode	householdSize	jurisdictionCode	county	employmentIncome_cents	householdAssets_cents	rentOrMortgage_cents	hasChildren	hasElderly	hasDisabled	employmentStatus	source_file	evidence_tier
+snap	3	MD	Baltimore City	158000	45000	95000	true	false	false	employed_part_time	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+snap	2	MD	Montgomery County	0	12000	87500	false	false	false	unemployed	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+medicaid	4	MD	Prince George's County	212000	98000	105000	true	false	false	employed_full_time	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+snap	2	MD	Anne Arundel County	0	5000	72000	false	true	false	retired	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+snap	3	IL	Cook County	145000	38000	105000	true	false	false	employed_part_time	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+snap	1	IL	Cook County	0	62000	0	false	true	false	retired	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+tanf	4	IL	Cook County	89000	12000	118000	true	false	false	employed_full_time	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+tanf	5	MD	Baltimore County	97000	31000	88000	true	false	false	self_employed	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+snap	2	MD	Howard County	0	8000	0	false	true	true	disabled	seedHouseholdProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

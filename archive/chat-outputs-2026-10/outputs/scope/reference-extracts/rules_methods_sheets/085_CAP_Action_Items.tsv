@@ -1,0 +1,7 @@
+cap_number	title	priority	status	source_file	evidence_tier
+CAP-FED-2026-000001	Deploy enhanced income verification module to all participating state offices	high	in_progress	seedCorrectiveActionPlans.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- demo data
+CAP-FED-2026-000001	Conduct targeted staff retraining on net income deduction rules	medium	completed	seedCorrectiveActionPlans.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- demo data
+CAP-FED-2026-000002	Implement data-entry QA gate in case management systems	high	pending	seedCorrectiveActionPlans.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- demo data
+CAP-FED-2026-000002	Establish monthly error-rate review cadence with regional supervisors	medium	in_progress	seedCorrectiveActionPlans.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- demo data
+CAP-FED-2025-000001	Publish categorical eligibility policy clarification memo	high	completed	seedCorrectiveActionPlans.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- demo data
+CAP-FED-2025-000001	Enable QC pre-issuance gate for high-risk cases	high	completed	seedCorrectiveActionPlans.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- demo data

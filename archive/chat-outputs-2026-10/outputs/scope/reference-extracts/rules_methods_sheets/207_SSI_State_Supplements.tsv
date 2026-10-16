@@ -1,0 +1,6 @@
+jurisdictionCode	individual	couple	citation	source_file	evidence_tier
+CA	160.72	407.14	W&I Code § 12200 (California SSP)	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+NY	87.0	0	SSL § 209 (New York SSP)	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+MA	114.39	0	MGL c. 118A (Massachusetts SSP)	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+PA	27.4	0	62 P.S. § 1721 (Pennsylvania SSP)	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+MA			DISCREPANCY NOTE	regulatory.ts vs federalBenefitTables.ts	DISCREPANCY NOTE: MA individual SSI supplement here is $114.39 (MGL c. 118A) vs $174.00 in 'Jurisdiction SNAP TANF Config' (federalBenefitTables.ts, explicitly annotated as verified 2026-05-27 and 'highest in 24-jurisdiction set'). Found via a targeted numeric cross-check (2026-09-11) rather than the vocabulary-similarity method, since these two sheets share little text overlap. Recorded as an open discrepancy.

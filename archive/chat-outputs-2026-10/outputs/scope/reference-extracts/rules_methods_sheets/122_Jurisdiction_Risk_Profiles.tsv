@@ -1,0 +1,8 @@
+jurisdictionCode	highEarnerThreshold	shelterCheckRequired	wageFrequencyCheck	latencyDaysLimit	requireNomiCheck	shelterDiscrepancyWeight	highEarnerWeight	latencyWeight	source_file	evidence_tier
+MD	0	true	true	10	true	35	0	15	riskProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- QC/PER discrepancy-detection risk weighting, data-driven (no hardcoded jurisdiction logic in engine)
+AZ	1000	false	false	10	false	0	40	15	riskProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- QC/PER discrepancy-detection risk weighting, data-driven (no hardcoded jurisdiction logic in engine)
+UT	0	true	false	14	true	30	0	10	riskProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- QC/PER discrepancy-detection risk weighting, data-driven (no hardcoded jurisdiction logic in engine)
+NC	0	true	false	10	true	35	0	15	riskProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- QC/PER discrepancy-detection risk weighting, data-driven (no hardcoded jurisdiction logic in engine)
+CA	0	true	true	7	true	30	0	20	riskProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- QC/PER discrepancy-detection risk weighting, data-driven (no hardcoded jurisdiction logic in engine)
+TX	1200	false	false	14	false	0	35	10	riskProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- QC/PER discrepancy-detection risk weighting, data-driven (no hardcoded jurisdiction logic in engine)
+FEDERAL_DEFAULT	0	false	false	30	true	25	0	10	riskProfiles.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- QC/PER discrepancy-detection risk weighting, data-driven (no hardcoded jurisdiction logic in engine)

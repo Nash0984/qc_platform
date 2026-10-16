@@ -1,0 +1,4 @@
+tenantId	jurisdictionCode	programCode	hoCanSchedule	hoCanMarkHeld	hoCanIssuePreliminary	aljCanSchedule	aljCanDecide	requireSeparateDecider	statutoryWindowDays	maxContinuances	source_file	evidence_tier
+us	US	snap	true	true	false	false	true	true	10	3	seedHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+us	US	medicaid	true	true	false	false	true	true	10	3	seedHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+us	US	tanf	true	true	false	false	true	true	10	3	seedHearingProgramConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

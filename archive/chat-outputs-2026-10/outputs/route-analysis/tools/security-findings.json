@@ -1,0 +1,92 @@
+[
+ {
+  "id": "SEC-01",
+  "sev": "High",
+  "cwe": "CWE-639 (IDOR) / CWE-285",
+  "title": "Applicant work-requirement routes skip the ownership check for any user who has no household",
+  "loc": "workRequirement.routes.ts:153-163; workRequirement.routes.ts:229-238",
+  "scenario": "A logged-in applicant whose account has no household calls GET /my-status/<any case id> and reads that case's work-requirement status (including whether a wage record was found and the verified hours), and POST /self-report/<any case id> to write hours onto someone else's case. An applicant who already has a household is correctly refused, so the hole is invisible in normal testing.",
+  "fix": "Invert the guard: refuse unless the case belongs to one of the caller's households (and the caller's tenant); do the check in a single tenant-scoped query; add a negative test for a user with no household. Use the fail-closed pattern already present in ebtTheftClaim.routes.ts.",
+  "ev": "EXEC (H-01a, H-01b, H-01c)"
+ },
+ {
+  "id": "SEC-02",
+  "sev": "High",
+  "cwe": "CWE-863 / CWE-639",
+  "title": "EBT theft claims: staff of any tenant can read, file and resolve claims by id; the data calls take no tenant",
+  "loc": "ebtTheftClaim.routes.ts:247-249; ebtTheftClaim.routes.ts:304-316",
+  "scenario": "A worker in tenant B requests GET /api/.../42/ebt-theft-claims and receives the claims for case 42 in tenant A. Case ids are sequential integers, so enumeration is trivial. Approve, deny and mark-replaced are keyed by claim id alone.",
+  "fix": "Pass the caller's tenant into every service call and filter on it; verify the case or claim belongs to that tenant before returning or changing it; add cross-tenant negative tests.",
+  "ev": "EXEC for the read (H-02b); static for approve, deny, replace"
+ },
+ {
+  "id": "SEC-03",
+  "sev": "High",
+  "cwe": "CWE-639 / CWE-284",
+  "title": "Tenant filter silently disappears when the caller's tenant is null (CMS report, QC sampling status, QC sampling authorization)",
+  "loc": "cmsAggregateReporting.routes.ts:94-95; qcSupervisor.routes.ts:206-207; qcSupervisor.routes.ts:317-320",
+  "scenario": "A staff identity with no tenant gets the community-engagement report aggregated across every tenant, and a QC supervisor with no tenant can advance ANY review to supervisor_approved by id. Depends on whether such identities exist; the code makes the null case an all-tenants case instead of a refusal.",
+  "fix": "Treat a missing tenant as an error (HTTP 403) on every tenant-scoped route; do not build the filter conditionally.",
+  "ev": "EXEC for the report (H-03c); static for QC supervisor"
+ },
+ {
+  "id": "SEC-04",
+  "sev": "Medium",
+  "cwe": "CWE-755 / CWE-390",
+  "title": "CMS community-engagement report reports success with an empty result when the database query fails",
+  "loc": "cmsAggregateReporting.routes.ts:114-118",
+  "scenario": "A missing table or a timeout produces HTTP 200, success=true and zero enrollees, compliant and non-compliant. A state submitting this to CMS would be submitting a clean-looking blank. The same expression also gives a start month later than the end month in January and February, which returns nothing.",
+  "fix": "Return an error (HTTP 5xx) with a request id when the query fails; fix the default period arithmetic and test January and February.",
+  "ev": "EXEC (H-03a); expression run for the date bug"
+ },
+ {
+  "id": "SEC-05",
+  "sev": "Medium",
+  "cwe": "CWE-345 (data authenticity) / CWE-1059",
+  "title": "Call center appointment confirmation and queue metrics are fabricated",
+  "loc": "callCenter.routes.ts:352-358; callCenter.routes.ts:64-72",
+  "scenario": "POST /appointments returns status 'scheduled' and a confirmation number but stores nothing; a caller leaves believing an interview is booked. GET /queue/live shows a real daily call count beside hard-coded zeros for queue depth and abandonment.",
+  "fix": "Persist appointments and return the stored record, or return HTTP 501 until implemented; compute queue metrics from real data or omit them.",
+  "ev": "EXEC (H-05a, H-05b)"
+ },
+ {
+  "id": "SEC-06",
+  "sev": "Medium",
+  "cwe": "CWE-639 / CWE-1068",
+  "title": "Lifecycle demo-family endpoint has no tenant condition and labels cases from their case number, not their state",
+  "loc": "lifecycleFamilies.routes.ts:132-134; lifecycleFamilies.routes.ts:167-168",
+  "scenario": "A worker sees demo-pattern cases across tenants, and a case that was denied is displayed as 'Determined Eligible - Z3 Verified' because the label comes from the last four digits of the case number. Demo data is wired into a production route.",
+  "fix": "Remove the route from production builds or scope it to a demo tenant; derive labels from real case state.",
+  "ev": "EXEC (H-06)"
+ },
+ {
+  "id": "SEC-07",
+  "sev": "Medium",
+  "cwe": "CWE-20",
+  "title": "Several routes validate the request body and then read the unvalidated body",
+  "loc": "callCenter POST /logs and /appointments; workRequirement POST /client/:id/hours and /exemption; navigator POST submit-on-behalf, upload-on-behalf, process-document, screen-client, goals",
+  "scenario": "Validation passes on the schema but the handler destructures req.body, so extra or differently typed fields reach services (for example hours with no upper bound on the staff route, durationSeconds sent as a string and converted with Number()).",
+  "fix": "Always read parsed.data; make schemas strict; set bounds (hours at most 744 as on the applicant route).",
+  "ev": "Static (AST pattern; handler text read for workRequirement and callCenter)"
+ },
+ {
+  "id": "SEC-08",
+  "sev": "Medium",
+  "cwe": "CWE-778",
+  "title": "Audit failures are swallowed on sensitive actions",
+  "loc": "12 fire-and-forget audit calls (for example callCenter POST /logs, navigator submit-on-behalf, workforce reassign); empty catch around audit in ebtTheftClaim; non-blocking audit on healthBreakers reset",
+  "scenario": "A case reassignment, an on-behalf submission or an operator breaker reset succeeds with no audit record when the audit write fails, and nothing alerts.",
+  "fix": "Write the audit event in the same transaction as the change, or fail the action; alert on audit failure.",
+  "ev": "Static"
+ },
+ {
+  "id": "SEC-09",
+  "sev": "Needs evidence",
+  "cwe": "CWE-306 (if truly ungated)",
+  "title": "Routes with no gate inside the file: navigator goals, peers, KPIs, sessions, exports, county assignments (7 routes); outreach (8); research patterns (24); screener (7, intentionally public)",
+  "loc": "see route-inventory.csv",
+  "scenario": "If the router is not gated where it is mounted, anyone could read case-pattern and navigator data or write navigator goals. The screener's public routes are deliberate; its saved-session routes are paused with HTTP 403 pending an authorization review, which its own tests assert.",
+  "fix": "Confirm the mount-level gate from the route registry for each router and add an in-file default-deny so a missing mount gate cannot expose a router.",
+  "ev": "Static; mount configuration not supplied"
+ }
+]
