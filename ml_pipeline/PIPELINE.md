@@ -67,3 +67,11 @@ Profile (113,318 reviews, 817 columns common to all four files, 32 sample months
 - Figure 02_distributions.png: Histograms of 12 numeric features; 10 are strongly skewed (CERTHHSZ, RAWBEN, FSBEN, BENMAX, FSGRINC), which matters for scaling and outliers.
 - Figure 02_correlations.png: Strongest correlation with ANY_ERROR: STATUS (0.91); anything above 0.95 is a leakage suspect.
 - Figure 02_temporal_coverage.png: SAMPLE_MONTH spans 2019-10-01 to 2023-09-01 over 32 months; a chronological split must hold out the latest period.
+
+## Where the data and model records live on Hugging Face (private, account grahamoneill1984)
+
+- Dataset `grahamoneill1984/snap-qc-public`: the four USDA public files, their technical documentation, the combined Parquet table (113,318 reviews) and the build script. Commit 20ce4f9.
+- Model `grahamoneill1984/qc-platform-models`: the model register (M1 to M7), the delivered Giannella rule lists, this file, the data profile and the figures. Commit a1c0e6b.
+- Dataset `grahamoneill1984/snap-qc-synthetic-cases`: `seeded_cases.csv` (70,667 synthetic household-months with planted errors). Commit 9f42b82.
+
+No State data goes to Hugging Face.
