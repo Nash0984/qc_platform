@@ -8,7 +8,7 @@
  * Data handled: case figures (income, deductions, household size) from the case record, the list's fired rule ranks, and the reviewer's id; the audit entry holds the result and reason but not the figures.
  * Access: scoring is called by server code on behalf of a signed-in user or a job; the suggestion is assigned to the case's reviewer and decided only by a qc_reviewer through the HG-2 route. The work list is read with second_look:work (a supervisor sees all of it, a reviewer only the cases given to them) or second_look:read (all of it, unblinded); decisions need second_look:work, and a reviewer can decide only an assigned case; a supervisor assigns with second_look:work and case:assign, to a reviewer who reports to them; a run is started by a person with second_look:run; reports need second_look:read.
  */
-import { authorizedNet, type CaseData } from './cases.js';
+import { certFactsOf } from './labelledCases.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
@@ -87,12 +87,8 @@ export class SecondLookService {
   /** Facts the case record carries beyond the FNS-380 inputs. Empty until the case-record plumbing supplies them; each missing one makes only its own feature unavailable. */
   /** Facts beyond calc(), read from the case's canonical IEE record when it carries one. A case without one (or with an unreadable one) supplies none, so only the features that need them are unavailable: never defaulted. */
   protected certFacts(data: unknown): CertFacts {
-    const iee = (data as { iee?: unknown } | null)?.iee;
-    const parsed = iee === undefined ? null : caseSchema.safeParse(iee);
-    const base: CertFacts = parsed?.success ? toCertFacts(parsed.data) : {};
-    // The case's recorded authorized allotment, net of any restored part, is the State's certified figure for this sample month.
-    const net = authorizedNet((data ?? {}) as Pick<CaseData, 'authorized'>);
-    return net === undefined ? base : { ...base, authorizedAllotmentCents: net };
+    // One definition of the certified facts, shared with the labelled-case loader so training and scoring read the same inputs.
+    return certFactsOf((data ?? {}) as Parameters<typeof certFactsOf>[0]);
   }
 
   /**

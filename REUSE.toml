@@ -4,7 +4,7 @@ SPDX-PackageSupplier = "Applied Policy Systems LLC"
 
 # Files that cannot carry a comment header, and project configuration, documentation and data.
 [[annotations]]
-path = ["src/domain/codes.json", "test/README.rule-engine.md", "test/data/**", "web/src/index.css", "config/**", "docs/**", "design/**", "research/**", "public/**", "README.md", "package.json", "package-lock.json", "tsconfig.json", "web/package.json", "web/tsconfig*.json", "web/index.html", "web/*.json", "web/*.ts", "web/*.js", "web/*.cjs", "web/*.mjs", "scripts/verify.sh", "tools/**", "LICENSES/LicenseRef-Proprietary.txt", ".gitignore", "web/.gitignore", "web/pnpm-lock.yaml", "web/public/**", "CLAUDE.md", ".githooks/**", "archive/**"]
+path = ["src/domain/codes.json", "test/README.rule-engine.md", "test/data/**", "web/src/index.css", "config/**", "docs/**", "design/**", "research/**", "public/**", "README.md", "package.json", "package-lock.json", "tsconfig.json", "web/package.json", "web/tsconfig*.json", "web/index.html", "web/*.json", "web/*.ts", "web/*.js", "web/*.cjs", "web/*.mjs", "scripts/verify.sh", "tools/**", "LICENSES/LicenseRef-Proprietary.txt", ".gitignore", "web/.gitignore", "web/pnpm-lock.yaml", "web/public/**", "CLAUDE.md", ".githooks/**", "archive/**", "ml_pipeline/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
 SPDX-License-Identifier = "LicenseRef-Proprietary"

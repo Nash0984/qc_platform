@@ -18,7 +18,7 @@ Started 2026-10-14. Every model in the platform follows the 16 steps of the ml-p
 
 | Step                                                         | Status                                                                                                            |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| 1 Data inspection                                            | in progress. Detail files: 12,004 households. Error records: 544. FFY2023 monthly rates: 12 months.               |
+| 1 Data inspection                                            | in progress. Seeded: 12,004 households, 544 error records. Real: USDA public QC database, 113,318 reviews (section D2). |
 | 2 EDA                                                        | todo                                                                                                              |
 | 3 Define the prediction problem                              | drafted below, waiting for Gate A                                                                                 |
 | 4 to 8 Cleaning, engineering, split, features, preprocessing | done for M1 and M2 in code (time split: FFY2023 train, FFY2024 validation, FFY2025 hold-out). Not yet written up. |
@@ -46,3 +46,24 @@ M6 Recalibration. Target: decide when a list must be retrained. Triggers: alert 
 - Gate B: pending
 - Gate C: pending
 - Gate D: pending
+
+## D2. Real data: USDA SNAP Quality Control Database, public-use files (added 2026-10-16)
+
+Source: USDA FNS, SNAP QC Database, Ag Data Commons (public domain). FY2020 period 1 (Oct 2019 to Feb 2020), FY2021, FY2022, FY2023. Technical documentation for each year is kept beside the files. Build script: `ml_pipeline/build_public_qc.py`. Profile: `ml_pipeline/data_profile.json`. The data files are not in git (65 MB); SHA-256 of each download:
+
+- Full hashes of the four data files and four technical documents: `ml_pipeline/public_qc_sha256.txt`.
+
+Facts from the FY 2023 technical documentation that decide the design:
+
+1. RAWBEN is "Reported amount of SNAP benefits that the unit was certified to receive during the sample month". It is the State's certified allotment, so the `rawben_rel_max` feature must read the authorized amount (fixed in commit 6e9b7a7).
+2. AMTERR is "the difference between the benefits the State authorized and the benefits the State should have authorized". STATUS is 1 correct, 2 overissuance, 3 underissuance.
+3. Ineligible cases (STATUS 4), cases of unknown eligibility, and overissuances at or above the reported benefit are dropped from the public file. A model trained on it never sees an ineligible case.
+4. The income and deduction amounts are the QC reviewer's verified figures: USDA matches its calculated benefit to "the raw benefit adjusted for the error amount". The platform scores the certified figures before review. Training on verified figures and scoring certified ones is a mismatch to handle at step 3.
+
+Profile (113,318 reviews, 817 columns common to all four files, 32 sample months, all States): ANY_ERROR (STATUS 2 or 3, any size) is 37.6%. The guard listed no leakage suspects, but STATUS, AMTERR, FSBEN, and every E_FINDG, ELEMENT, NATURE and cause column are outcomes of the review and must never be inputs.
+
+- Figure 01_missingness.png: 5 of 20 columns have missing values; worst is FSMEDDED at 2.1%.
+- Figure 02_target_balance.png: ANY_ERROR=0 is 62.4% of 113,318 rows, so a majority-class dummy scores 62.4%; the minority share is 37.6%.
+- Figure 02_distributions.png: Histograms of 12 numeric features; 10 are strongly skewed (CERTHHSZ, RAWBEN, FSBEN, BENMAX, FSGRINC), which matters for scaling and outliers.
+- Figure 02_correlations.png: Strongest correlation with ANY_ERROR: STATUS (0.91); anything above 0.95 is a leakage suspect.
+- Figure 02_temporal_coverage.png: SAMPLE_MONTH spans 2019-10-01 to 2023-09-01 over 32 months; a chronological split must hold out the latest period.
