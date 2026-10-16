@@ -56,7 +56,10 @@ Each provider sets `accountResolution` (part of the trust agreement, SP 800-63C-
 
 The person sees a notice at their next sign-in when a sign-in identity is linked to their account, or removed while the account is kept (SP 800-63C-4 sec. 3.8).
 
+## Account management
+
+Inactivity, notices to the security manager, access reviews and unusual-use alerts: docs/ACCOUNT_MANAGEMENT.md. An account switched off for inactivity keeps its link to the State's sign-in, so it can be switched back on; a SCIM `active=true` from the provider switches it back on and restarts its 90 days.
+
 ## Not built yet
 
-- Switching off accounts that have not been used for a period the State sets (NIST 800-53 AC-2(3)(d); SP 800-63C-4 sec. 4.6.7).
 - A check against a live Okta tenant, including whether Okta's SCIM externalId equals its ID token subject.

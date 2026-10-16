@@ -226,7 +226,10 @@ export class AuthService {
         "SELECT provisioned_by FROM users WHERE id=$1 AND tenant_id=$2",
         [userId, this.cfg.tenantId],
       );
-      if (src && (src.provisioned_by === "scim" || src.provisioned_by === "sign_in"))
+      if (
+        src &&
+        (src.provisioned_by === "scim" || src.provisioned_by === "sign_in")
+      )
         throw new AuthError(
           "role_from_idp",
           "This person's roles come from their groups in the State's sign-in system. Ask the identity team to change the groups.",
@@ -253,28 +256,44 @@ export class AuthService {
       ))
     )
       throw new AuthError("not_found", "User not found", 404);
-    await this.db.query("DELETE FROM user_roles WHERE user_id=$1", [userId]);
-    for (const r of roles)
-      await this.db.query(
-        "INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)",
-        [userId, r, actorId],
-      );
-    await this.revokeSessions(userId); // role change forces re-authentication
-    await this.audit.append({
-      actorId,
-      action: "user.roles",
-      resourceType: "user",
-      resourceId: userId,
-      outcome: "success",
-      detail: { roles },
+    // The change and its audit entry commit together, so the account watch never misses a role change (NIST 800-53 AC-2(h)).
+    const notify = await this.db.transaction(async (tx) => {
+      const before = (
+        await q<{ role_id: string }>(
+          tx,
+          "SELECT role_id FROM user_roles WHERE user_id=$1",
+          [userId],
+        )
+      ).map((r) => r.role_id);
+      await tx.query("DELETE FROM user_roles WHERE user_id=$1", [userId]);
+      for (const r of roles)
+        await tx.query(
+          "INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)",
+          [userId, r, actorId],
+        );
+      return this.audit.appendIn(tx, {
+        actorId,
+        action: "user.roles",
+        resourceType: "user",
+        resourceId: userId,
+        outcome: "success",
+        // Added and removed roles let the security role see a change in need-to-know (NIST 800-53 AC-2(h)(3)).
+        detail: {
+          roles,
+          added: roles.filter((r) => !before.includes(r)),
+          removed: before.filter((r) => !roles.includes(r)),
+        },
+      });
     });
+    notify();
+    await this.revokeSessions(userId); // role change forces re-authentication
   }
 
   /** Unread notices about the person's own account, newest first (NIST SP 800-63C-4 sec. 3.8). */
   async accountNotices(userId: string) {
     return q<any>(
       this.db,
-      "SELECT id, kind, message, created_at AS \"createdAt\" FROM account_notices WHERE tenant_id=$1 AND user_id=$2 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20",
+      'SELECT id, kind, message, created_at AS "createdAt" FROM account_notices WHERE tenant_id=$1 AND user_id=$2 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20',
       [this.cfg.tenantId, userId],
     );
   }
@@ -497,9 +516,98 @@ export class AuthService {
           AND revoked_at IS NULL AND absolute_expires > now()
           AND last_seen > now() - make_interval(mins => $5)
         RETURNING csrf`,
-      [sha256(tok), oldHash, userId, providerId, this.cfg.auth.session.idleMinutes],
+      [
+        sha256(tok),
+        oldHash,
+        userId,
+        providerId,
+        this.cfg.auth.session.idleMinutes,
+      ],
     );
     return r ? { token: tok, csrf: r.csrf } : null;
+  }
+
+  /**
+   * Switches an account off (NIST 800-53 AC-2(3)): every session ends, the provider link stays so the account can be switched back on,
+   * and the audit entry says who and why. The security role hears of it from the account watch (AC-2(h)).
+   */
+  async disableAccount(
+    userId: string,
+    by: { actorId: string; reason: string },
+  ): Promise<boolean> {
+    const notify = await this.db.transaction(async (tx) => {
+      const hit = await one<{ id: string }>(
+        tx,
+        "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND tenant_id=$2 AND status<>'disabled' RETURNING id",
+        [userId, this.cfg.tenantId],
+      );
+      if (!hit) return null;
+      // A service account's keys stop working with it.
+      await tx.query(
+        "UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
+        [userId],
+      );
+      return this.audit.appendIn(tx, {
+        actorId: by.actorId,
+        action: "user.disable",
+        resourceType: "user",
+        resourceId: userId,
+        outcome: "success",
+        detail: { reason: by.reason },
+      });
+    });
+    if (!notify) return false;
+    notify();
+    await this.revokeSessions(userId);
+    return true;
+  }
+
+  /** Switches an account back on. Its inactivity clock starts again, so it is not switched off again at once. */
+  async enableAccount(
+    userId: string,
+    by: { actorId: string; reason: string },
+  ): Promise<boolean> {
+    const notify = await this.db.transaction(async (tx) => {
+      const hit = await one<{ id: string }>(
+        tx,
+        "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND tenant_id=$2 AND status='disabled' RETURNING id",
+        [userId, this.cfg.tenantId],
+      );
+      if (!hit) return null;
+      return this.audit.appendIn(tx, {
+        actorId: by.actorId,
+        action: "user.enable",
+        resourceType: "user",
+        resourceId: userId,
+        outcome: "success",
+        detail: { reason: by.reason },
+      });
+    });
+    if (!notify) return false;
+    notify();
+    return true;
+  }
+
+  /**
+   * Who would still receive security notices if this person lost their account or their notice roles: at least two people must remain,
+   * so a notice about either of them still reaches someone (NIST 800-53 AC-2(12)(b), AC-2(h)). Returns the count left.
+   */
+  async watchersLeftWithout(
+    userId: string,
+    keepRoles?: string[],
+  ): Promise<number> {
+    const am = this.cfg.accountManagement;
+    const roles = [...am.notifyRoles, ...am.fallbackRoles];
+    const rows = await q<{ id: string }>(
+      this.db,
+      `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id
+        WHERE u.tenant_id=$1 AND u.status='active' AND u.kind='human' AND ur.role_id = ANY($2)`,
+      [this.cfg.tenantId, roles],
+    );
+    const left = rows.filter((r) => r.id !== userId).length;
+    return keepRoles && keepRoles.some((r) => roles.includes(r))
+      ? left + 1
+      : left;
   }
 
   /** Ends one session by its stored hash (used when a provider round trip for it fails or returns another person). */
@@ -553,11 +661,25 @@ export class AuthService {
       return null;
     }
     // A session waiting for its provider is not in use, so a refused request does not reset the idle clock.
-    if (!recheckDue)
+    if (!recheckDue) {
       await this.db.query(
         "UPDATE sessions SET last_seen=now() WHERE id_hash=$1",
         [s.id_hash],
       );
+      // Signed-in use keeps the account active (AC-2(3)(d)). Kept to the hour, so most requests write nothing.
+      if (s.stage === "full") {
+        const r = await this.db.query(
+          "UPDATE users SET last_active_at=now() WHERE id=$1 AND (last_active_at IS NULL OR last_active_at < now() - interval '1 hour')",
+          [s.user_id],
+        );
+        // Signing in answers an inactivity warning, so it is not shown afterwards.
+        if (r.affectedRows)
+          await this.db.query(
+            "UPDATE account_notices SET read_at=now() WHERE user_id=$1 AND kind='inactivity_warning' AND read_at IS NULL",
+            [s.user_id],
+          );
+      }
+    }
     const user = await one<any>(
       this.db,
       "SELECT id, email, display_name, office, status FROM users WHERE id=$1",
@@ -598,7 +720,12 @@ export class AuthService {
       [idHash, this.cfg.auth.session.idleMinutes],
     );
     if (!s) return false;
-    return !s.idp_checked_at || new Date(s.idp_checked_at).getTime() + this.cfg.auth.session.idpRecheckMinutes * 60_000 > Date.now();
+    return (
+      !s.idp_checked_at ||
+      new Date(s.idp_checked_at).getTime() +
+        this.cfg.auth.session.idpRecheckMinutes * 60_000 >
+        Date.now()
+    );
   }
 
   private providerConfigured(id: string): boolean {
@@ -803,6 +930,11 @@ export class AuthService {
       [k.user_id],
     );
     if (!u || u.status !== "active" || u.kind !== "service") return null;
+    // Last use, to the hour, so keys unused for 90 days can be revoked (AC-2(3)(d) for non-user accounts).
+    await this.db.query(
+      "UPDATE api_keys SET last_used_at=now() WHERE key_hash=$1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 hour')",
+      [sha256(raw)],
+    );
     return this.principalOf(k.user_id, 1, null);
   }
 }

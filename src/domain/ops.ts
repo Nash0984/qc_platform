@@ -199,6 +199,13 @@ export class OpsService {
       storageEncryption: enc ? { ...enc, status: enc.result === 'pass' ? 'on file, passed' : 'on file, did not pass' } : { status: 'no report on file' },
       incidents: { overdue: (await this.incidents(p)).filter((i) => i.notice === 'Notice overdue' && !i.closed).length },
       lastRelease: await one(this.db, `SELECT action, version, created_at AS at FROM ops_releases WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 1`, [this.cfg.tenantId]) ?? null,
+      /** AC-2: the account watch runs every 5 minutes on a server with QCP_SCHEDULER=1. Older than 15 minutes means nothing is running it. */
+      accountWatch: await (async () => {
+        const r = await one<{ value: string }>(this.db, "SELECT value FROM job_state WHERE tenant_id=$1 AND name='account_watch_last_run'", [this.cfg.tenantId]);
+        if (!r) return { status: 'has never run. Set QCP_SCHEDULER=1 on one server' };
+        const late = Date.now() - new Date(r.value).getTime() > 15 * 60_000;
+        return { lastRun: r.value, status: late ? 'not running. Set QCP_SCHEDULER=1 on one server' : 'running' };
+      })(),
     };
   }
 }

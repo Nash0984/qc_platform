@@ -742,3 +742,21 @@ test("two identical creates at the same moment: one 201, one 409 uniqueness", as
   assert.deepEqual([a.status, b.status].sort(), [201, 409]);
   assert.equal((a.status === 409 ? a : b).json.scimType, "uniqueness");
 });
+
+test("a body that is not JSON gets a SCIM 400 invalidSyntax answer, under either content type", async () => {
+  const { e } = await world();
+  for (const ct of ["application/scim+json", "application/json"]) {
+    const r = await e.app.inject({
+      method: "POST",
+      url: "/scim/v2/Users",
+      payload: "{not json",
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": ct },
+    });
+    assert.equal(r.statusCode, 400, ct);
+    assert.match(String(r.headers["content-type"]), /^application\/scim\+json/);
+    const j = r.json();
+    assert.deepEqual(j.schemas, ["urn:ietf:params:scim:api:messages:2.0:Error"]);
+    assert.equal(j.status, "400");
+    assert.equal(j.scimType, "invalidSyntax");
+  }
+});

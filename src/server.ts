@@ -29,6 +29,8 @@ if (!cfg.brand.stateCode && !cfg.brand.federalOnly) {
   if (process.env.NODE_ENV === 'production') { console.error(`Refusing to start: ${msg}`); process.exit(1); }
   console.warn(`WARNING: ${msg}`);
 }
+// AC-2: break-glass expiry and the account watch run only on a server with QCP_SCHEDULER=1. System health shows whether any server runs them.
+if (process.env.NODE_ENV === 'production' && process.env.QCP_SCHEDULER !== '1') console.warn('This server runs no scheduled security work. At least one server must set QCP_SCHEDULER=1 (break-glass expiry, inactive accounts, access reviews, security notices).');
 const port = Number(process.env.PORT ?? 3000);
 const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;
 if (process.env.NODE_ENV === 'production' && !baseUrl.startsWith('https://')) { console.error('Refusing to start: BASE_URL must be https:// in production, so every connection is encrypted in transit.'); process.exit(1); }

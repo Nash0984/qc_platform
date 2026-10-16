@@ -18,6 +18,7 @@ import type { AlertService } from "./domain/alerts.js";
 import type { QaFlagService } from "./domain/qaFlags.js";
 import type { TrainingService } from "./domain/training.js";
 import type { PreApprovalService } from "./domain/preApproval.js";
+import type { AccountWatch } from "./domain/accountWatch.js";
 import { startSecurityExport } from "./audit/siem.js";
 
 export function startBackground(
@@ -25,6 +26,7 @@ export function startBackground(
   s: {
     cfg: TenantConfig;
     audit: Audit;
+    watch?: AccountWatch;
     bg: BreakGlassService;
     access: AccessSettingsService;
     notifySvc: NotificationService;
@@ -37,6 +39,7 @@ export function startBackground(
   const {
     cfg,
     audit,
+    watch,
     bg,
     access,
     notifySvc,
@@ -54,11 +57,33 @@ export function startBackground(
       stop();
     });
   }
-  // Background work runs only when the state has configured notifications, and never in tests unless QCP_SCHEDULER=1.
-  if (cfg.notifications && process.env.QCP_SCHEDULER === "1") {
-    const safe = (label: string, f: () => Promise<unknown>) => () => {
-      f().catch((e) => app.log.error({ err: String(e) }, `${label} failed`));
-    };
+  if (process.env.QCP_SCHEDULER !== "1") return; // never in tests unless asked
+  const safe = (label: string, f: () => Promise<unknown>) => () => {
+    f().catch((e) => app.log.error({ err: String(e) }, `${label} failed`));
+  };
+  // Security work runs whether or not the State has set up notifications: break-glass expiry (AC-2(2)), access changes,
+  // and the account watch (AC-2(3), AC-2(h), AC-2(j), AC-2(12)). Each is safe to run on several servers at once.
+  const security = [
+    setInterval(
+      safe("break-glass expiry", () => bg.sweep()),
+      60_000,
+    ),
+    setInterval(
+      safe("access changes", () => access.sweep()),
+      60_000,
+    ),
+    setInterval(
+      safe("account watch", async () => {
+        await watch?.run();
+      }),
+      5 * 60_000,
+    ),
+  ];
+  app.addHook("onClose", async () => {
+    security.forEach(clearInterval);
+  });
+  // The rest needs the State's notification settings.
+  if (cfg.notifications) {
     const timers = [
       setInterval(
         safe("notifications", () => notifySvc.dispatchDue()),
@@ -67,14 +92,6 @@ export function startBackground(
       setInterval(
         safe("reminders", () => notifySvc.scheduleReminders()),
         60 * 60_000,
-      ),
-      setInterval(
-        safe("break-glass expiry", () => bg.sweep()),
-        60_000,
-      ),
-      setInterval(
-        safe("access changes", () => access.sweep()),
-        60_000,
       ),
       setInterval(
         safe("alerts", () => alertSvc.evaluate()),

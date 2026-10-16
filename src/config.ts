@@ -315,12 +315,79 @@ export const TenantConfigSchema = z.object({
     })
     .optional(),
   grades: z.array(z.string().min(1)).default([]),
+  /**
+   * Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values (fedramp.gov baseline workbook):
+   * inactive accounts switched off after at most 90 days (AC-2(3)(d)); account changes reported to the security role within 8 hours (AC-2(h));
+   * access reviewed quarterly for privileged accounts and yearly for others (AC-2(j)); unusual use of privileged accounts reported to the ISSO (AC-2(12)).
+   */
+  accountManagement: z
+    .object({
+      inactivity: z
+        .object({
+          disableAfterDays: z.number().int().min(1).max(90).default(90),
+          warnDaysBefore: z.array(z.number().int().min(1).max(60)).default([14, 3]),
+        })
+        .prefault({}),
+      /** Roles whose holders are privileged. The break-glass account and service accounts are always privileged too. */
+      privilegedRoles: z.array(z.string()).min(1).default(["system_admin", "security_manager", "security_auditor"]),
+      /** Who is told about account changes and unusual use (the ISSO role). Nobody is told about themselves; with nobody left, fallbackRoles are told. */
+      notifyRoles: z.array(z.string()).min(1).default(["security_manager"]),
+      fallbackRoles: z.array(z.string()).default(["security_auditor"]),
+      reviews: z
+        .object({
+          privilegedMonths: z.number().int().min(1).max(3).default(3),
+          otherMonths: z.number().int().min(1).max(12).default(12),
+          daysToComplete: z.number().int().min(1).max(60).default(30),
+        })
+        .prefault({}),
+      /** The State's working week, in its own time zone, for the "outside work hours" signal. Days are 1 (Monday) to 7 (Sunday). */
+      workHours: z
+        .object({
+          timeZone: z.string().default("America/New_York"),
+          days: z.array(z.number().int().min(1).max(7)).default([1, 2, 3, 4, 5]),
+          start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("06:00"),
+          end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("20:00"),
+        })
+        .prefault({}),
+      /** A day of reads or exports is "bulk" at factor times the person's median day over baselineDays, and never below minimum. */
+      bulk: z
+        .object({
+          factor: z.number().min(1).default(3),
+          minimum: z.number().int().min(1).max(100_000).default(50),
+          baselineDays: z.number().int().min(7).max(90).default(30),
+        })
+        .prefault({}),
+      /** Refusals (permission denied, failed sign-in or step-up) in a short window. */
+      refusals: z
+        .object({
+          count: z.number().int().min(2).max(1000).default(10),
+          windowMinutes: z.number().int().min(1).max(1440).default(15),
+        })
+        .prefault({}),
+      /** A sign-in network or browser not seen for the person in this many days is new. */
+      newNetworkDays: z.number().int().min(1).max(365).default(90),
+    })
+    .prefault({}),
 });
 export type TenantConfig = z.infer<typeof TenantConfigSchema>;
 
 /** Invariants that make "a human decides" a property of the configuration, not a convention. */
 export function validateInvariants(c: TenantConfig): string[] {
   const errs: string[] = stageProblems(c);
+
+  {
+    const am = c.accountManagement;
+    for (const r of [...am.privilegedRoles, ...am.notifyRoles, ...am.fallbackRoles])
+      if (!c.roles[r]) errs.push(`accountManagement names a role that does not exist: ${r}`);
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: am.workHours.timeZone });
+    } catch {
+      errs.push(`accountManagement.workHours.timeZone is not a time zone: ${am.workHours.timeZone}`);
+    }
+    if (am.workHours.start >= am.workHours.end) errs.push("accountManagement.workHours.start must be before end");
+    if (am.inactivity.warnDaysBefore.some((d) => d >= am.inactivity.disableAfterDays))
+      errs.push("accountManagement.inactivity.warnDaysBefore must be fewer days than disableAfterDays");
+  }
   if (c.auth.localSignIn === "demo" && c.environment === "production")
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',

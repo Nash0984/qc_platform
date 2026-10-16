@@ -15,6 +15,8 @@ import QaReviews from "@/pages/QaReviews";
 import QaFollowUp from "@/pages/QaFollowUp";
 import QaAudits from "@/pages/QaAudits";
 import DocumentChecks from "@/pages/DocumentChecks";
+import SecurityNotices from "@/pages/SecurityNotices";
+import AccessReviews from "@/pages/AccessReviews";
 import QaFlagged from "@/pages/QaFlagged";
 import PreApprovalChecks from "@/pages/PreApprovalChecks";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
@@ -195,6 +197,8 @@ export default function App() {
     "second-look": SecondLookList,
     "eligibility-system": EligibilitySystem,
     emergency: BreakGlass,
+    "security-notices": SecurityNotices,
+    "access-reviews": AccessReviews,
     calls: CallCenter,
     accounts: Users,
     audit: Audit,

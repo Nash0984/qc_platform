@@ -171,11 +171,33 @@ export class Provisioning {
     if (!u) throw new AuthError("not_found", "User not found", 404);
     const to = active ? "active" : "disabled";
     if (u.status === to) return;
+    const p = active ? this.scimProvider() : undefined;
+    const rebind = active && p && p.accountResolution === "subject" && u.scim_external_id;
+    // The change and its audit entry commit together, so the account watch never misses it (NIST 800-53 AC-2(h)).
+    const notify = await this.db.transaction(async (tx) => {
+      if (!active)
+        await tx.query(
+          "UPDATE users SET status='disabled', idp_issuer=NULL, idp_subject=NULL, updated_at=now() WHERE id=$1",
+          [userId],
+        );
+      // Switched back on: the inactivity clock starts again, so the account is not switched off again at once (AC-2(3)(d)).
+      else
+        await tx.query(
+          "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1",
+          [userId],
+        );
+      return this.audit.appendIn(tx, {
+        actorId: via,
+        actorRoles: ["service"],
+        action: active ? "user.enable" : "user.disable",
+        resourceType: "user",
+        resourceId: userId,
+        outcome: "success",
+        detail: { via },
+      });
+    });
+    notify();
     if (!active) {
-      await this.db.query(
-        "UPDATE users SET status='disabled', idp_issuer=NULL, idp_subject=NULL, updated_at=now() WHERE id=$1",
-        [userId],
-      );
       await this.auth.revokeSessions(userId);
       // The account is disabled, not terminated, so the person is told the sign-in link was removed (NIST SP 800-63C-4 sec. 3.8).
       if (u.idp_subject)
@@ -184,25 +206,7 @@ export class Provisioning {
           "identity_removed",
           "Your account here was switched off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.",
         );
-    } else {
-      const p = this.scimProvider();
-      const rebind =
-        p && p.accountResolution === "subject" && u.scim_external_id;
-      await this.db.query(
-        "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, updated_at=now() WHERE id=$1",
-        [userId],
-      );
-      if (rebind) await this.bind(userId, p!.issuer, u.scim_external_id);
-    }
-    await this.audit.append({
-      actorId: via,
-      actorRoles: ["service"],
-      action: active ? "user.enable" : "user.disable",
-      resourceType: "user",
-      resourceId: userId,
-      outcome: "success",
-      detail: { via },
-    });
+    } else if (rebind) await this.bind(userId, p!.issuer, u.scim_external_id);
   }
 
   /** Links a provider identity (issuer plus subject) to an account. One identity belongs to one account. */
