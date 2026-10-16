@@ -1,0 +1,690 @@
+JAWN Rules-as-Code — Structured Extraction																																																																																									
+Generated	2026-09-10 (revised: added full_source_snippet column to Rules sheet)																																																																																								
+Structure	Follows the industry-standard rules-as-code pattern (PolicyEngine/OpenFisca):																																																																																								
+	  - one row per rule/method, jurisdiction and program as real columns																																																																																								
+	  - every row contains the actual logic/code, not just an ID or pointer to it																																																																																								
+Sheet: Rules (Z3 Axioms)	398 axioms from db.zip/db/seeds/axiomData/*.rules.ts, read in full 2026-09-10.																																																																																								
+	z3_logic column: just the Z3 SMT-LIB assertion field, decomposed out for filtering.																																																																																								
+	full_source_snippet column: the ENTIRE verbatim TypeScript object literal as written																																																																																								
+	in source — id, jurisdictionCode, programCode, ruleName, description, eligibilityDomain,																																																																																								
+	ruleType, z3Logic, statutoryCitation, effectiveDate — exactly as it appears in the file,																																																																																								
+	not decomposed. This is the real code; the other columns are convenience fields parsed																																																																																								
+	out of it for sorting/filtering. All 398 rows matched, 0 gaps.																																																																																								
+Sheet: Methods (Rules Engine Code)	27 methods from 3 real .ts service files pulled individually from Drive.																																																																																								
+	code column: the FULL method body (brace-matched, verbatim from source).																																																																																								
+	jurisdiction column reflects what was actually found in the code, including the																																																																																								
+	rulesEngineAdapter.ts finding that jurisdiction is hardcoded (MD_*) into its routing																																																																																								
+	table rather than passed as a parameter, unlike vitaTaxRulesEngine.service.ts which																																																																																								
+	is genuinely parameterized via stateCode.																																																																																								
+Known gaps (see prior session docs for detail)																																																																																									
+	  - 619 of 1,011 axiom IDs in the broader superset have no Tier-0 source in db.zip																																																																																								
+	  - ~11 more real source files identified but not yet pulled (see progress review doc)																																																																																								
+	  - stateRulesEngines.service.ts (the 14,000-line multi-state engine) not yet located																																																																																								
+Note on individually-uploaded rules.ts files (2026-09-10)																																																																																									
+	10 files (federal-baseline, state-tax-credits, state-energy, md, fed, wv, wi, wa, tx, tn																																																																																								
+	rules.ts) were uploaded individually and found to be the SAME source already captured																																																																																								
+	in the Rules sheet from db.zip — exact axiom-ID-set match on all 10. Skipped as																																																																																								
+	duplicates per explicit instruction, EXCEPT: byte-level comparison found real drift on																																																																																								
+	2 files — federal-baseline.rules.ts (wording changes "eligibility worker"->"caseworker";																																																																																								
+	db.zip copy has an extra metadata block on one SEBT axiom this upload lacks) and																																																																																								
+	md.rules.ts (one comment line differs). No axiom logic or citation differs. Flagged																																																																																								
+	here as evidence of real version drift between circulating copies of the same file,																																																																																								
+	not incorporated into the Rules sheet rows.																																																																																								
+Lifecycle Code sheet extended (2026-09-10)																																																																																									
+	27 more entries added: 24 real functions from databaseAuthority.ts,																																																																																								
+	referenceReconciliation.ts, programParameters.ts, formalEligibilityRules.ts,																																																																																								
+	benefitProgramReferences.ts (the reference-domain reconciler and its 3 owned-data																																																																																								
+	modules named in the lifecycle manifest) — plus the real DATABASE_AUTHORITY_ROLES and																																																																																								
+	DATABASE_AUTHORITY_CONTRACT data objects and the full databaseAuthority_test.ts suite.																																																																																								
+Second batch of individually-uploaded rules.ts files (2026-09-10)																																																																																									
+	19 more files uploaded (state-tax-credits, state-energy, phl, sc, pa, pa-programs, or,																																																																																								
+	ok, oh, nyc, ny, nv, nj, ne, nc, ms, mo, mn, md-programs, ma). All 19 confirmed to be																																																																																								
+	the SAME source already in the Rules sheet from db.zip — zero new axiom IDs found.																																																																																								
+	17 of 19 byte-identical to the db.zip copies. 2 have drift, neither affecting axiom																																																																																								
+	logic/citations: state-tax-credits (see prior note) and pa-programs.rules.ts — this																																																																																								
+	upload has 4 extra lines (a Z3-cache-invalidation import and logger setup) that																																																																																								
+	db.zip's copy lacks, suggesting db.zip's snapshot predates that wiring being added.																																																																																								
+	All 19 skipped as duplicate rows per explicit instruction.																																																																																								
+Genuinely new axioms found (2026-09-10)																																																																																									
+	14 real, new axioms added to the Rules sheet from 3 seed-owned modules that																																																																																								
+	federal-baseline.rules.ts imports from but were never themselves in db.zip or any																																																																																								
+	prior upload: wicRules.seed.ts (6 axioms: federal + MD/PA/DC/NM/VA WIC-CHIP adjunct																																																																																								
+	eligibility), section8Rules_seed.ts (4 axioms: income test, ELI preference, payment																																																																																								
+	standard, citizenship), nslpRules_seed.ts (4 axioms: free/reduced meals, direct																																																																																								
+	certification, school enrollment).																																																																																								
+CORRECTION to prior project findings	the findings register states Section 8 is																																																																																								
+	"SCREENING-ONLY -- no Z3, no benefit calc." section8Rules_seed.ts shows this is not																																																																																								
+	fully accurate: real Z3 axioms exist for Section 8, including a benefit-calculation																																																																																								
+	rule (fr_fed_section8_payment_standard). Whether these axioms are actually wired into																																																																																								
+	the live determination pipeline is a separate question this upload does not answer.																																																																																								
+New sheet: Jargon Glossary	47 rows -- plain-language term definitions from																																																																																								
+	jargonGlossaryData.ts, spanning SNAP/Medicaid/TANF/LIHEAP/WIC/EITC/CTC/VITA/Section 8/																																																																																								
+	CCDF/SSI, each with official name, abbreviation, and CFR/statutory source.																																																																																								
+New: citationData/ directory (2026-09-10)	Fully complete -- 5 files, confirmed exhaustive																																																																																								
+	via the folder INDEX.md. This is the citation-string counterpart to axiomData/:																																																																																								
+	seed files import citation strings from here instead of hardcoding them.																																																																																								
+New sheet: Jurisdiction Citations	45 rows -- SNAP/TANF/Medicaid/LIHEAP citations for																																																																																								
+	every jurisdiction (44 states/territories + nyc + US). Verified against the source																																																																																								
+	file's own completeness rule: all 4 keys populated for every entry except US, which																																																																																								
+	is explicitly exempt (federal reference carries only liheap_citation). Zero gaps.																																																																																								
+New sheet: Other Citations	28 rows across 4 domains -- VITA (IRS Pub citations for																																																																																								
+	certification axioms), ADA/Section 508 compliance deadlines, Chicago municipal																																																																																								
+	program citations (MCC), and FNS SNAP state options (RPA thresholds, BBCE,																																																																																								
+	transitional benefits, simplified reporting, and 5 more, each with statutory +																																																																																								
+	regulatory citation).																																																																																								
+MAJOR ADDITION: db/seeds/ bulk seed files (2026-09-10)																																																																																									
+	20 files uploaded from db/seeds/ (one level up from axiomData/ and citationData/).																																																																																								
+	This is a genuinely new layer: bulk regional axiom seed files never covered by																																																																																								
+	db.zip. 146 net-new axioms found and added to the Rules sheet (now 558 total),																																																																																								
+	after checking every ID against the full existing baseline (406 IDs) to avoid																																																																																								
+	duplicates. Zero empty fields across all 146 -- every axiom has real z3Logic,																																																																																								
+	description, and citation.																																																																																								
+New axioms by source file:																																																																																									
+	  seedGaWaCoNjDeMaNcTnAzZ3Axioms.ts: 45 (GA/WA/CO/NJ/DE/MA/NC/TN/AZ)																																																																																								
+	  seedMtIdWyNdSdVtNhMeAkHiRiZ3Axioms.ts: 44 (MT/ID/WY/ND/SD/VT/NH/ME/AK/HI/RI --																																																																																								
+	    an entire mountain/plains/New England cluster never covered before)																																																																																								
+	  seedTxFlOhIlZ3Axioms.ts: 31 (TX/FL/OH/IL)																																																																																								
+	  seedCaNyPaWaZ3Axioms.ts: 17 (CA/NY/PA/WA)																																																																																								
+	  seedInZ3Axioms.ts: 6 (Indiana)																																																																																								
+	  seedHighGapAxioms.ts: 2 (federal WIC adjunct + EITC childless-worker gate)																																																																																								
+	  seedMdPaZ3Axioms.ts: 1																																																																																								
+	  seedZ3FormalRules.ts and seedLiheapCcdfZ3Axioms.ts: 0 new (fully duplicate what																																																																																								
+	    was already captured)																																																																																								
+New sheet: Program Parameters	32 rows -- actual dollar/percent parameter values																																																																																								
+	(distinct from Z3 axiom logic) for SNAP, CHIP, Lifeline, CCDF, Section 8, SEBT,																																																																																								
+	EITC, PA/PHL tax rates, ACA APTC, WIC, LIHEAP, TANF, and CTC, each with effective																																																																																								
+	date and citation.																																																																																								
+New sheet: Jurisdiction Setup	1 row -- the real Cook County (IL) jurisdiction/																																																																																								
+	tenant/profile seed data (ADR-094), a county-level jurisdiction distinct from the																																																																																								
+	City of Chicago.																																																																																								
+New sheet: Operational Seed Data	18 rows combining 3 distinct operational seed																																																																																								
+	categories: ML drift-monitoring model configs (3), plain-language comprehension																																																																																								
+	test templates (3), and the JAWN QC deployment runbook checklist (12 steps).																																																																																								
+THIRD MAJOR BATCH: db/seeds/ operational + reference data (2026-09-10)																																																																																									
+	20 more files from db/seeds/. 5 new axioms (TAX_VITA_001-005, VITA preparer																																																																																								
+	certification-tier gating) added to Rules sheet -- these use a different ID																																																																																								
+	convention (ruleId prefix, not fr_*) so were not caught by earlier overlap checks.																																																																																								
+	Rules sheet now 563 rows total.																																																																																								
+9 new sheets added, all real operational/reference data (not axioms):																																																																																									
+	  Page Role Mappings (364 rows) -- the real RBAC access-control matrix: every																																																																																								
+	    route path mapped to its allowed roles. 25 distinct access patterns found.																																																																																								
+	  State Program Reference (233 rows) -- program code/name/jurisdiction/type for																																																																																								
+	    every state benefit program in the platform.																																																																																								
+	  SNAP Policy Registry (57 rows) -- all 50 states + DC + territories, each with																																																																																								
+	    agency name, program brand, and policy manual URL.																																																																																								
+	  VITA Statutory Sources (33 rows) -- full-text IRC/CFR statutory sources with																																																																																								
+	    citations, used by the VITA tax rules engine for grounded explanations.																																																																																								
+	  Jurisdiction Config Detail (15 rows) -- BBCE %, portal URLs, program phone																																																																																								
+	    numbers for MD/DC/NM/PA/VA/CA/TX/NY/FL/IL/OH/UT/IN/ME/MI.																																																																																								
+	  Notice Templates (13 rows) -- 7 SNAP notice templates + 6 submission																																																																																								
+	    next-steps templates, each with real plain-language body text and citations.																																																																																								
+	  Spanish Notice Text (1 row) -- the Spanish-language SNAP work-requirements																																																																																								
+	    notice, full text.																																																																																								
+	  Training Modules (10 rows) -- SNAP eligibility-worker training curriculum.																																																																																								
+	  WIC Income Limits Formula (8 rows) -- the real FY2026 monthly limit by																																																																																								
+	    household size (1-8), with the computation formula.																																																																																								
+	  Benefit Programs Federal+VA (13 rows) -- federal and Virginia benefit_programs																																																																																								
+	    records (CHIP, NSLP, LIFELINE, CDCC, AOTC, SEBT, tax filing paths, ACA, VA EITC).																																																																																								
+Jurisdiction Setup sheet extended	from 1 to 19 rows: added Chicago (CHI) tenant/																																																																																								
+	branding record and 17 grandfathered LIHEAP/SNAP jurisdiction profiles (CA, CT, DC,																																																																																								
+	IA, IN, KS, MD, MI, MS, NE, NM, NV, OK, PA, US, UT, VA).																																																																																								
+Finding NOT extracted	seedTerritoryJurisdictions.ts documents PR/GU/VI/AS/MP																																																																																								
+	+ Navajo Nation + NYC/CHI jurisdiction rows, but the actual row data lives in a																																																																																								
+	separate seedTerritoryJurisdictions.data.ts file that was not uploaded. The file																																																																																								
+	comment also documents a real historical bug: an earlier implementation's																																																																																								
+	uppercase jurisdiction codes ('PR','GU', etc.) created duplicate/orphaned rows																																																																																								
+	alongside the canonical lowercase ones, since jurisdictions.code is case-sensitive.																																																																																								
+seedTxFlOhIlJurisdictionProfiles.ts	explicitly marked @deprecated in its own																																																																																								
+	header -- data moved to migration 0072. Not extracted (superseded by the																																																																																								
+	migration, which was not part of this upload).																																																																																								
+FOURTH MAJOR BATCH: db/seeds/ policy-variable + reference data (2026-09-10)																																																																																									
+	20 more files. No new Z3 axioms this batch. 9 new/extended sheets, 649 new rows.																																																																																								
+New sheet: Policy Variables	292 rows (largest reference sheet in the workbook) --																																																																																								
+	the real dependency-graph variable catalog underlying PolicyReader/RulesAsCode.																																																																																								
+	Every variable: key, name, program, jurisdiction scope, description, regulatory																																																																																								
+	citation, data type, dependsOn chain, and input/output/threshold flags. Covers																																																																																								
+	SNAP/TANF/Medicaid/LIHEAP federal baseline plus MD/PA/UT/IN/... state variants.																																																																																								
+New sheet: State SNAP Options	57 rows -- all 50 states + DC + 5 territories,																																																																																								
+	each with real SUA/heating-cooling/phone utility allowance amounts (cents) and																																																																																								
+	BBCE gross-income-limit percentages.																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	Q	C	 	R	i	s	k	 	C	o	e	f	f	i	c	i	e	n	t	s	 	(	2	2	)	,	 	R	e	f	e	r	r	a	l	 	P	a	r	t	n	e	r	s	 	(	5	)	,	 	R	e	s	t	a	u	r	a	n	t	 	M	e	a	l	s												
+	Programs (9), Program Agency Mappings (236 jurisdiction x program -> agency																																																																																								
+	priority-order rows), Prediction History Seed Data (3 ML model specs + 6 QC demo																																																																																								
+	risk cases).																																																																																								
+GAP RESOLVED: Territory Jurisdictions	Last batch flagged that																																																																																								
+	seedTerritoryJurisdictions.ts referenced real row data in a separate .data.ts																																																																																								
+	file that had not been uploaded. That file arrived this batch -- new sheet with																																																																																								
+	all 9 real rows: PR, GU, VI, AS, MP (territories), Navajo Nation (tribal), NYC,																																																																																								
+	Chicago, Cook County (local/county), each with FIPS code, ISO alpha-2, and																																																																																								
+	administering agency.																																																																																								
+New sheet: Spanish Notice Templates	10 rows -- BUT: 8 of 10 are explicitly																																																																																								
+	marked "TRANSLATION PENDING" in source (a TRANSLATION_NOTICE constant prefixes																																																																																								
+	the body text) -- the Spanish text is placeholder/structural, not a real																																																																																								
+	professional translation yet. Flagged per-row in the bodyTemplate field.																																																																																								
+6 files were pure no-op stubs (2026-09-10)	seedStateTaxBrackets.ts,																																																																																								
+	seedStateTanfBenefitAmounts.ts, seedStateEitcRates.ts, seedSMIThresholds.ts,																																																																																								
+	seedSebtProgramLimits.ts, seedQcPolicyParameters.ts. Each says its real data was																																																																																								
+	promoted to a specific numbered SQL migration (not uploaded) and the seed																																																																																								
+	function is now a logged no-op kept only so old callers still compile. Row																																																																																								
+	counts these stubs documented but could not verify: 47 tax-bracket rows (10																																																																																								
+	jurisdictions), 312 TANF benefit rows (39 jurisdictions x 8 sizes), 33+32 EITC																																																																																								
+	rows, 64 SMI rows (8x8), 10 SEBT rows. Not extracted -- no data in these files.																																																																																								
+seedProgramJurisdictionCitations.ts	is a loader importing from																																																																																								
+	shared/citations/citationResolver.ts (not uploaded) -- no new row data,																																																																																								
+	architecture note only.																																																																																								
+seedProgramDescriptions.ts / seedProgramDisplayConfig.ts / seedProgramEnrollments.ts																																																																																									
+	all import their real data from separate files not included in this upload																																																																																								
+	(benefitProgramDescriptions.ts, programDisplayConfigs.ts) or generate synthetic																																																																																								
+	demo data from live DB state at runtime -- no static data to extract.																																																																																								
+FIFTH MAJOR BATCH: db/seeds/ (2026-09-10)																																																																																									
+	20 more files. No new Z3 axioms -- seedMnWiOrWvKyMoLaScAlArZ3Axioms.ts (Group D,																																																																																								
+	10 states) is a pure loader importing MN/WI/OR/WV/KY/MO/LA/SC/AL/AR axioms from																																																																																								
+	axiomData/*.rules.ts, all already captured in the Rules sheet.																																																																																								
+New sheet: PHA Waiting List Status	94 rows -- real, verified-at-seed-time																																																																																								
+	Section 8/HCV Public Housing Authority waiting-list open/closed status across																																																																																								
+	MD/PA/etc, each with source URL, last-checked date, and operational notes																																																																																								
+	(e.g. "HABC list closed since 2018").																																																																																								
+New sheet: Navigator Badge Definitions	13 rows (not 12 as the source file																																																																																								
+	comment claimed) -- the real CQI-style professional-milestone badges.																																																																																								
+New sheet: Navigator KPI Demo Profiles	5 rows -- representative demo KPI value																																																																																								
+	sets used to seed the supervisor dashboard.																																																																																								
+Extended sheets	Jurisdiction Setup +22 rows (AK/AL/AR/HI/ID/KY/LA/ME/MN/MO/MT/																																																																																								
+	ND/NH/OR/RI/SC/SD/TN/VT/WI/WV/WY -- from a file marked @deprecated, data moved to																																																																																								
+	migration 0074, but the real row-level data is still inline in the seed file itself																																																																																								
+	so it was extracted). Notice Templates +4 PHL fair-hearing notices. Benefit																																																																																								
+	Programs +29 rows (PA 5, MD 6, NM 1, MI 1, NYC 2, PHL 14).																																																																																								
+Files with no new data this batch:																																																																																									
+	  seedPolicyEmbeddingsBatch.ts -- runtime embedding-generation script (calls a																																																																																								
+	    live Jina AI API); no static data.																																																																																								
+	  seedPhlHearingProgramConfig.ts -- config values only (30-day window, 2 max																																																																																								
+	    continuances) for 7 PHL programs; already captured in Case Transition Rules																																																																																								
+	    context, not duplicated as a new sheet.																																																																																								
+	  seedOutreachContacts.ts, seedOpsSettings.ts, seedPredictionHistory-adjacent																																																																																								
+	    files -- generate synthetic demo data from live DB state, or import registries																																																																																								
+	    (opsSettingsRegistry.data.ts) not included in this upload.																																																																																								
+	  seedMultiStateLocalTaxRates.ts -- re-exports from seedMarylandTenantParams.ts																																																																																								
+	    (not uploaded); no inline data.																																																																																								
+	  seedMissingBenefitPrograms.ts -- explicit no-op stub, work redistributed to the																																																																																								
+	    per-jurisdiction files already captured.																																																																																								
+	  seedMdSnapParams.ts -- no-op stub, data moved to migration 20260722120004																																																																																								
+	    (not uploaded).																																																																																								
+SIXTH MAJOR BATCH: db/seeds/ (2026-09-10) -- largest single-file finds yet																																																																																									
+	20 more files. No new Z3 axioms. This batch had the richest textual content of																																																																																								
+	any batch so far.																																																																																								
+New sheet: Policy Manual Sections	35 rows -- FULL regulatory policy-manual																																																																																								
+	text (avg 2,454 chars/section) for SNAP/Medicaid/TANF, e.g. Section 100																																																																																								
+	"Household Composition" with complete statutory definitions. This is the actual																																																																																								
+	content shown in the platform Policy Manual UI, not a summary or pointer.																																																																																								
+New sheet: LEP Notice Templates	32 rows -- 8 notice types x 4 languages																																																																																								
+	(Haitian Creole, Korean, Vietnamese, Chinese), marked translation_status:																																																																																								
+	"approved" (professionally translated) -- this CONTRASTS with the Spanish																																																																																								
+	templates found 2 batches ago, most of which were TRANSLATION PENDING																																																																																								
+	placeholders. LEP coverage for these 4 languages is real; Spanish is not yet.																																																																																								
+New sheets: Improper Payment Rates	National (17 rows, already had this) +																																																																																								
+	State Breakdowns (317 rows, NEW) -- 5 years of real SNAP QC error rates for all																																																																																								
+	53 jurisdictions (FY2020/2021/2022/2023/2025) plus FY2024 Medicaid PERM (26) and																																																																																								
+	CHIP PERM (26) state-level breakdowns. The richest quantitative dataset in the																																																																																								
+	workbook after Policy Variables.																																																																																								
+New sheets (smaller, all real)	Legislature Session Windows (9), Jurisdiction																																																																																								
+	ABAWD Waivers (4, real FNS-approved Section 1115 waivers for CA/DC/MI/NM),																																																																																								
+	Household Profile Templates (9), Hearing Program Config (3), FNS State Options																																																																																								
+	Detail (16, richer than the earlier citations-only version -- has real																																																																																								
+	policy_engine_variable/eligibility_impact/benefit_impact text). Lapse Risk Demo																																																																																								
+	(3 rows) appended to Operational Seed Data. IN_EITC appended to Benefit Programs.																																																																																								
+New sheet: Lifecycle Demo Families	10 rows -- SUMMARIZED, not fully parsed.																																																																																								
+	seedLifecycleFamilies.ts uses a shared makeCase() helper called 10x across																																																																																								
+	1300+ lines rather than a clean per-household object list, so this sheet																																																																																								
+	reflects the documented stage map (Rivera=draft through Taylor=hearing																																																																																								
+	decided) rather than a field-by-field parse of the generator calls.																																																																																								
+7 more no-op stubs / tombstones / loaders found this batch:																																																																																									
+	  seedMarylandTenantParams.ts + seedMdLocalTaxParams.ts (loader wrapping it) --																																																																																								
+	    no-op, data moved to migration 20260722120006.																																																																																								
+	  seedLiheapBenefitCaps.ts -- no-op, migration 20260724150002 (23 rows																																																																																								
+	    documented: PA/MD/VA/DC/NM/CA/UT/MI/IN/TX/NY/FL/OH/IL/GA/WA/CO/NJ/DE/MA/NC/TN/AZ).																																																																																								
+	  seedFederalTaxBrackets.ts -- no-op, migration 20260724150007 (56 rows																																																																																								
+	    documented: TY2025+TY2026 x 4 filing statuses x 7 brackets).																																																																																								
+	  seedFY2026FederalParams.ts, seedFederalBenefitParams.ts -- no-op stubs,																																																																																								
+	    migrations 20260722120001 and 20260722120000.																																																																																								
+	  seedJurisdictionExtendedData.ts -- deliberate empty tombstone (export {}).																																																																																								
+	  seedLanguageCodes.ts -- pure UPDATE-null-backfill, no static data.																																																																																								
+	  seedGaWaCoNjDeMaNcTnAzTanfIncomeLimits.ts -- loader delegating to																																																																																								
+	    seedStateTanfBenefitAmounts.ts (not uploaded, already flagged as a stub).																																																																																								
+SEVENTH BATCH: legacy superset CSV merged in as a separate LEGACY layer (2026-09-10)																																																																																									
+	35 new sheets, all prefixed "LEGACY ", 3,989 rows -- merged from																																																																																								
+	jawn_MASTER_SUPERSET_all_data_MERGED_2026-09-10.csv (the 2026-09-05 audit																																																																																								
+	session's 4,381-row, 36-source-file merge).																																																																																								
+IMPORTANT: these are NOT the same evidentiary tier as Rules/Methods/etc above.																																																																																									
+	Of the CSV's 4,381 rows, only 392 carried real Tier-0-verified z3_logic -- and																																																																																								
+	those 392 are already in the Rules (Z3 Axioms) sheet (with fuller detail: full																																																																																								
+	z3_logic + full_source_snippet + statutory_citation), plus 165 MORE axioms the																																																																																								
+	CSV never had. Confirmed 2026-09-10: zero CSV Tier-0 rows are missing from the																																																																																								
+	Rules sheet -- the xlsx fully supersedes the CSV for axiom/rules content.																																																																																								
+What these 35 LEGACY sheets actually hold	the other ~3,990 CSV rows --																																																																																								
+	mostly citation/metadata POINTERS (citation text, statute numbers, field names,																																																																																								
+	line counts, one-line description previews) from a prior session's summary																																																																																								
+	extractions, not verified source code or full z3 logic. Several duplicate																																																																																								
+	data already covered by verified sheets above in fuller form (marked "(dup)"																																																																																								
+	in the sheet name) -- e.g. LEGACY Policy Variables (dup) vs. the real,																																																																																								
+	richer Policy Variables sheet; LEGACY SNAP Policy Registry (dup) vs. State																																																																																								
+	SNAP Options. Kept for completeness/traceability to the original CSV, not																																																																																								
+	because they add new verified facts.																																																																																								
+Two sheets worth flagging specifically																																																																																									
+	  LEGACY Unverified Axiom IDs (619 rows) -- axiom IDs from the 985-row extraction																																																																																								
+	  that were NEVER confirmed against real source (no z3_logic_VERIFIED_TIER0 flag).																																																																																								
+	  These are id/program/jurisdiction/domain only -- no logic, no citation text.																																																																																								
+	  Treat as a to-do list of axiom IDs still needing a real source read, not as																																																																																								
+	  confirmed rules.																																																																																								
+	  LEGACY Manifest Axioms (no logic) (102 rows) -- axiom_id + rule_name +																																																																																								
+	  statutory_citation only, sourced from capability-manifest.json rather than																																																																																								
+	  actual .rules.ts files. Same caveat: names and citations, not logic.																																																																																								
+EIGHTH BATCH: 8 duplicate LEGACY sheets merged into their verified counterparts, then deleted (2026-09-10)																																																																																									
+	Checked all 35 LEGACY sheets against the 51 verified sheets by matching key																																																																																								
+	fields row-by-row (not just by title). 8 were true duplicates at the row level;																																																																																								
+	their non-redundant columns were folded into the verified sheet, then the																																																																																								
+	LEGACY copy was deleted rather than kept side by side.																																																																																								
+Merged and deleted:																																																																																									
+	  Policy Variables -- legacy isInput/isOutput/isThreshold fields were confirmed																																																																																								
+	    byte-identical to the verified isInput/isOutput/isThreshold columns (spot-																																																																																								
+	    checked, 0 mismatches) -- dropped as pure duplication, nothing added.																																																																																								
+	  SNAP Policy Registry -- added isActive (57/57 populated, not previously present).																																																																																								
+	  VITA Statutory Sources -- legacy fullText_char_length is fully derivable from																																																																																								
+	    the verified fullText column (already 100% populated) -- not carried over.																																																																																								
+	  LEP Notice Templates -- legacy jurisdictionCode_as_written/_normalized matched																																																																																								
+	    the verified jurisdictionCode column exactly -- dropped, nothing added.																																																																																								
+	  Improper Payment Rates (Natl + State) -- 52/52 state rows and 13/14 national																																																																																								
+	    rows matched exactly; the one unmatched national row (SEBT FY2024) was a																																																																																								
+	    near-duplicate of itself with no new data, not a real gap.																																																																																								
+	  Policy Manual Sections -- added body_char_length and citations_found_in_body																																																																																								
+	    (both 35/35 populated, genuinely new metadata) as two new columns.																																																																																								
+	  Jurisdiction ABAWD Waivers -- legacy had zero fields not already in the																																																																																								
+	    verified sheet -- straightforward delete.																																																																																								
+	  Rules (Z3 Axioms) -- 20 of 22 IDs in "Confirmed Live Extra Axioms" were																																																																																								
+	    already present. The 2 genuinely new ones (fr_fed_wic_nutritional_risk,																																																																																								
+	    fr_fed_wic_participant_category) were appended to the Rules sheet WITH AN																																																																																								
+	    EXPLICIT CAVEAT -- they carry a program/jurisdiction/citation but no																																																																																								
+	    z3_logic was ever captured for them, so their evidence_tier reads																																																																																								
+	    "CITATION-ONLY... NOT Tier-0 verified" rather than the TIER-0 DIRECT tag																																																																																								
+	    the other 563 rows carry. Treat these 2 as a known gap, not a verified rule.																																																																																								
+27 LEGACY sheets remain	-- confirmed to cover distinct subject matter with no																																																																																								
+	verified-sheet counterpart (citations index, YAML parameters, program																																																																																								
+	descriptions, plain-language dictionary, role access, display configs, etc.)																																																																																								
+NINTH BATCH: 20 more db/seeds/ files (2026-09-10)																																																																																									
+	20 files. No new Z3 axioms. 15 new/extended sheets, 268 new rows.																																																																																								
+New sheet: Document Requirement Templates	74 rows -- the full plain-language																																																																																								
+	document-upload guidance shown to applicants (what a document is, where to get																																																																																								
+	it, common mistakes, accepted formats) across identity/income/residence/etc.,																																																																																								
+	each tagged to applicablePrograms. Genuinely new content type, not previously																																																																																								
+	in the workbook.																																																																																								
+New sheets: CCDF Copay Schedule (37) + CCDF NY Income Limits (6)																																																																																									
+	Sliding-fee copay tiers (% of SMI -> copay % of gross income) for the federal																																																																																								
+	default + 9 Tier 1 states. NY income limits are FORMULA-GENERATED at runtime																																																																																								
+	(85% of a per-household-size SMI table in a file not uploaded) rather than a																																																																																								
+	static row list -- flagged explicitly in the formula_note column.																																																																																								
+New sheet: Desk Aid Error Trends	41 rows -- real SNAP payment-error taxonomy																																																																																								
+	(5 categories: income_verification, employment_verification, shelter_deduction,																																																																																								
+	household_composition, categorical_eligibility) with severity and root-cause																																																																																								
+	tags. Explicitly demo/seed data for the desk-aids UI panel, non-production only.																																																																																								
+Benefit Programs sheet extended	+21 rows: 5 DC programs (incl. DC_EITC),																																																																																								
+	8 CHIP programs (federal + 7 states), 7 Chicago/Cook programs, 1 CA program																																																																																								
+	(CalEITC). Benefit Programs sheet now 64 rows total.																																																																																								
+New sheet: CHIP Income Limits	14 rows -- state CHIP FPL thresholds (federal																																																																																								
+	200% floor + 13 states/DC/PHL), distinct from the existing Policy Variables sheet.																																																																																								
+New sheets: Cross-Enrollment Triggers (7) + Cross-Enrollment Outcomes (7)																																																																																									
+	Demo/fixture specs (not live case data) covering the 5 trigger-status variants																																																																																								
+	(chip_referred, marketplace_referred, both_referred, not_applicable, pending)																																																																																								
+	and 7 outcome-program result specs with real CFR citations per program.																																																																																								
+New sheets: Corrective Action Plans (3) + CAP Action Items (6)																																																																																									
+	Demo QC/CAP dashboard data -- one CAP in each lifecycle state (in_progress,																																																																																								
+	submitted/overdue, closed) with real error-rate figures and 7 CFR 275.16 citation.																																																																																								
+New sheet: Compliance Rules	10 rows -- real federal compliance rule definitions																																																																																								
+	(SNAP/Medicaid/TANF/VITA/ADA) with CFR citations and validation prompts, for the																																																																																								
+	admin Compliance Dashboard.																																																																																								
+New sheet: Community Resource Search Terms	31 rows -- search-term mappings per																																																																																								
+	program code, migrated from a hardcoded constant per ADR-002/ADR-028. Covers all																																																																																								
+	31 federal + state + Philadelphia + NYC local programs.																																																																																								
+New sheets: Chicago Hearing Program Config (7) + Education Credit Config AOC-LLC (4)																																																																																									
+	CHI/COOK fair-hearing rules (35-day appeal window per MCC Section 2-14-100,																																																																																								
+	distinct from both the federal 10-day and PHL 30-day windows); AOC/LLC federal																																																																																								
+	education tax credit parameters for TY2024+TY2025.																																																																																								
+2 more no-op stubs found this batch:																																																																																									
+	  seedEitcCtcTables.ts -- no-op, migration 20260724150005 (32 EITC + 8 CTC rows																																																																																								
+	    documented but not extractable from this stub).																																																																																								
+	  seedChicagoProgramParameters.ts -- no-op, migration 20260722120005.																																																																																								
+2 loader-only files (no static data in this upload):																																																																																									
+	  seedCategoricalRules.ts -- imports ALL_FEDERAL_RULES from																																																																																								
+	    engine/policy/ontologies/ontology/baseRules.ts (not uploaded). Architecture																																																																																								
+	    note only: seeds the ontology_rules table from that array via onConflictDoUpdate.																																																																																								
+	  seedCtIaKsMsNeNvOkZ3Axioms.ts -- imports 7 state axiom arrays (CT/IA/KS/MS/NE/																																																																																								
+	    NV/OK) from api/db/seeds/axiomData/*.rules.ts files not in this upload. Same																																																																																								
+	    situation as the Rules sheet's existing per-state files -- confirms these 7																																																																																								
+	    states are wired into seedAllAxioms step 14, but the actual z3Logic text was																																																																																								
+	    not resupplied this batch.																																																																																								
+TENTH BATCH: final 15 files from api/db/seeds (2026-09-10)																																																																																									
+	15 files. No new Z3 axioms directly, but seedAllAxioms.ts (the master runner)																																																																																								
+	let us cross-reference all 16 axiom-seed steps against the Rules sheet -- see																																																																																								
+	below. 20 new/upgraded sheets, ~230 new rows.																																																																																								
+New sheets: Admin Burden module (8 sheets, ~70 rows)	Components (7), Config (15),																																																																																								
+	Doc Requirements (15), Uncertainty Factors (6), Equity Metrics (9, civil-rights-																																																																																								
+	adjacent disparate-impact data by race/language/disability with a disparity_flag																																																																																								
+	column), Staff Feedback (8), Assessments (16, pre/post-initiative pairs),																																																																																								
+	Initiatives (3). Together these demonstrate the dynamic burden-reduction formula																																																																																								
+	((avg_before - avg_after)/avg_before) = 40.0% for the "Ex Parte Auto-Verification"																																																																																								
+	initiative, computed from real pre/post assessment score averages (7.5 -> 4.5).																																																																																								
+UPGRADED (not duplicated): Program Display Configs	renamed from "LEGACY Display																																																																																								
+	Configs" and rebuilt from the real programDisplayConfigs.ts source -- same 86																																																																																								
+	rows, now with estBenefitLabel, ctaHref, displayOrder, isLandingVisible columns																																																																																								
+	the legacy citation-only version lacked. No longer tagged LEGACY since this is																																																																																								
+	now a direct Tier-0 source read, not a prior-session summary extraction.																																																																																								
+UPGRADED (not duplicated): Plain Language Dictionary	renamed from "LEGACY Plain																																																																																								
+	Language Dictionary" -- same 90 rows and same fields, but now independently																																																																																								
+	re-verified against a real Tier-0 source file rather than a summary CSV.																																																																																								
+New sheet: Ops Settings Registry	32 rows -- genuinely new content type: platform-																																																																																								
+	operator configuration (env vars, thresholds, warn levels) for internal ops/																																																																																								
+	monitoring scripts. Distinct from all program/policy data elsewhere in the workbook.																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	B	A	R	 	R	e	v	i	e	w	s	 	(	8	)	,	 	W	C	A	G	 	I	s	s	u	e	 	T	r	a	c	k	i	n	g	 	(	5	)	,	 	A	D	A	 	C	o	m	p	l	i	a	n	c	e	 	D	e	a	d	l	i	n	e	s	 	(	3	)	,							
+	ACA Transfer Notice Templates (2), CCDF Referral URLs (9, live-audited 2026-06-29),																																																																																								
+	CCDF Provider Records (15), AIVE Test Cases (5) -- demo/dashboard seed data and																																																																																								
+	one real notice-template pair (ACA_TRANSFER EN + professionally-translated ES).																																																																																								
+New sheet: seedAllAxioms Runner Steps	18 rows -- the full ordered list of																																																																																								
+	axiom-seed function calls from the master runner, WITH a confirmed_present_in_																																																																																								
+	rules_sheet column cross-referencing each state-group step against what actually																																																																																								
+	exists in the Rules (Z3 Axioms) sheet. Confirmed present: steps 6, 9, 10, 14, 15,																																																																																								
+	16 (GA/WA/CO/NJ/DE/MA/NC/TN/AZ; CA/NY/PA/WA; MN/WI/OR/WV/KY/MO/LA/SC/AL/AR;																																																																																								
+	CT/IA/KS/MS/NE/NV/OK; CHI; CA/TX/FL/OH/PA -- all fully present).																																																																																								
+CONFIRMED GAP: step 11	(MT/ID/WY/ND/SD/VT/NH/ME/AK/HI/RI -- 11 states, Task #6288)																																																																																								
+	is wired into the runner (seedMtIdWyNdSdVtNhMeAkHiRiZ3Axioms) but NONE of the 11																																																																																								
+	expected .rules.ts files appear anywhere in the Rules sheet. Real, specific gap:																																																																																								
+	if these files are ever uploaded, they would add real new axiom rows.																																																																																								
+CONFIRMED GAP: step 13	(Indiana TANF+SNAP, Task #7323, seedInZ3Axioms) -- also																																																																																								
+	wired into the runner but in.rules.ts is not in the Rules sheet.																																																																																								
+PARTIAL: step 12	(TX/FL/OH/IL) -- TX, FL, OH rules files present; IL is missing.																																																																																								
+4 more no-op/architecture-only files this batch:																																																																																									
+	  plainLanguagePolicyCatalog_seed.ts -- no-op stub, migration 20260724150003																																																																																								
+	    (15 form_standard + 5 header_pattern rows documented but not extractable).																																																																																								
+	  auditEmbeddingModels.ts -- a read-only diagnostic script (embedding-model																																																																																								
+	    consistency checker across formal_rules/rule_fragments/document_chunks),																																																																																								
+	    not a seed at all. No static data; architecture/tooling note only.																																																																																								
+	  backfillVitaPreparerId.ts -- a one-time idempotent backfill script (Task #4084),																																																																																								
+	    not a seed. Documents the PTIN-join and ERO-attestation-join resolution																																																																																								
+	    strategy for vita_intake_sessions.prepared_by_user_id. No static data.																																																																																								
+	  activateNycJurisdiction.ts -- a one-time idempotent UPDATE script (Task #6997)																																																																																								
+	    flipping the NYC jurisdiction row to is_active=true. No static data, but																																																																																								
+	    confirms NYC SNAP uses a flat 200% FPL BBCE (OTDA 16-ADM-06) distinct from																																																																																								
+	    NY state and administered independently by NYC HRA/DSS (NY SSL Section 62).																																																																																								
+ELEVENTH BATCH: RLS/security infrastructure + canonical program descriptions (2026-09-10)																																																																																									
+	9 files. No new Z3 axioms, but this batch RESOLVES a long-standing CONTESTED item																																																																																								
+	and finds a genuine, specific security gap.																																																																																								
+RESOLVED: RLS-protected table count	Prior project findings recorded four																																																																																								
+	conflicting values (46/60/133/150) for how many tables have Row-Level Security.																																																																																								
+	rls-policies.sql (the actual checked-in policy bundle, 100KB) gives a definitive																																																																																								
+	answer: 151 unique tables have ENABLE ROW LEVEL SECURITY, every one of those 151																																																																																								
+	has at least one CREATE POLICY (155 policies total; program_parameters alone has																																																																																								
+	4 -- two jurisdiction-scoped, one tenant-isolation, one reference-read).																																																																																								
+NEW FINDING -- real security gap, not previously known:																																																																																									
+	30 of the 151 RLS-enabled tables have ENABLE but NOT FORCE ROW LEVEL SECURITY.																																																																																								
+	Without FORCE, the table OWNER role (not just superusers) can bypass RLS entirely.																																																																																								
+	The 30 tables include 8 fair-hearing tables explicitly commented in the source as																																																																																								
+	"previously unprotected... hearing PII is the most sensitive applicant data"																																																																																								
+	(adverse_action_notices, fair_hearing_requests, hearing_dockets, hearing_decisions,																																																																																								
+	hearing_continuances, hearing_compliance_deadlines, hearing_authorized_																																																																																								
+	representatives, hearing_interpreter_requests) plus prediction_history,																																																																																								
+	predictive_profiles, program_parameters, solver_runs, violation_traces,																																																																																								
+	fti_access_logs (Federal Tax Information -- IRS Pub 1075 scope), and 17 others.																																																																																								
+	Full list with policy names in the RLS Table Coverage sheet (red header = gap																																																																																								
+	flagged). This is exactly what rlsVerification.ts (applyRlsPolicies.ts's own																																																																																								
+	coverage check) tests for via relforcerowsecurity -- meaning either (a) this gap																																																																																								
+	would be caught and block provisioning, or (b) verifyRlsCoverage has not actually																																																																																								
+	been run against a database with this exact policy bundle applied. Cannot																																																																																								
+	determine which from static source alone -- worth direct verification.																																																																																								
+UPGRADED (LEGACY sheet deleted): Program Descriptions	benefitProgramDescriptions.ts																																																																																								
+	is explicitly headed "canonical single source of truth" for all 318 program																																																																																								
+	descriptions. Full descriptions (with statutory citations) now in a new																																																																																								
+	"Benefit Program Descriptions" sheet. Verified 318/318 codes match the old																																																																																								
+	"LEGACY Program Descriptions" sheet exactly (which only had truncated																																																																																								
+	description_preview text) -- the legacy sheet was deleted, not kept as a dup.																																																																																								
+New sheets: Composite Indexes (11)	incl. 2 HNSW pgvector cosine-distance indexes																																																																																								
+	for formal_rules/rule_fragments embeddings (Task #8360) and the ontology_rules																																																																																								
+	(program, jurisdiction) composite backing findRelevantRules (Task #5937).																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	L	e	g	a	l	 	H	o	l	d	s	 	T	a	b	l	e	 	(	1	)	,	 	R	u	n	b	o	o	k	 	C	h	e	c	k	l	i	s	t	 	T	a	b	l	e	s	 	(	2	)	,	 	I	m	m	u	t	a	b	i	l	i	t	y													
+	Triggers (5), Authority Functions/Roles (6)	Schema and enforcement-control																																																																																							
+	definitions. The Immutability Triggers sheet documents the DB-level tamper-																																																																																								
+	evidence guarantees (cases.status can only change via a SECURITY DEFINER																																																																																								
+	function owned by a NOLOGIN role; audit_logs/audit_logs_archive/																																																																																								
+	neuro_symbolic_audit_logs are append-only or fully immutable) -- the concrete																																																																																								
+	DDL backing the "Audit Immutability" ADR law already noted in project findings.																																																																																								
+A	r	c	h	i	t	e	c	t	u	r	e	-	o	n	l	y	 	(	n	o	 	s	t	a	t	i	c	 	d	a	t	a	)	:	 	a	p	p	l	y	R	l	s	P	o	l	i	c	i	e	s	.	t	s	,	 	r	l	s	V	e	r	i	f	i	c	a	t	i	o	n	.	t	s	 	+													
+	.test.ts	Confirm the provisioning-time application and verification mechanism																																																																																							
+	for the policies above (fail-closed: a server that cannot install or verify RLS																																																																																								
+	policies refuses to start). Test file confirms verifyRlsCoverage() checks																																																																																								
+	relrowsecurity AND relforcerowsecurity AND policy existence -- so the 30-table																																																																																								
+	FORCE gap above would fail this check if run.																																																																																								
+TWELFTH BATCH: canonical federal/state benefit tables (2026-09-10)																																																																																									
+	11 files, the richest single batch of canonical calculation-parameter sources																																																																																								
+	yet. No new Z3 axioms, but multiple sheets RESOLVE or CONFIRM prior findings.																																																																																								
+RESOLVED: SSI FBR staleness finding	Project findings previously recorded the																																																																																								
+	live seed code as hardcoded at FY2025 values ($967/$1,450) when correct FY2026																																																																																								
+	values are $994/$1,491. federalBenefitTables.ts (the canonical FiscalYearConfig																																																																																								
+	source) CONFIRMS the FY2026 config already has the correct $994/$1,491 -- see																																																																																								
+	new "Fiscal Year Configs FY25-27" sheet (red header = resolves a known issue).																																																																																								
+	This does not confirm the fix reached every caller, only that the canonical																																																																																								
+	source itself is correct for FY2026.																																																																																								
+NEW FINDING: FY2027 SNAP values are an explicit stub	All FY2027 SNAP numeric																																																																																								
+	fields (allotments, deductions, shelter cap, minimum benefit) are hardcoded to 0																																																																																								
+	as a documented placeholder -- USDA FNS had not published FY2027 Thrifty Food Plan																																																																																								
+	adjustments as of June 2026. getFiscalYearConfig() detects this and falls back to																																																																																								
+	FY2026. Not a defect -- an honestly-flagged known gap in the source itself.																																																																																								
+New sheet: Jurisdiction SNAP TANF Config	33 rows -- the primary state-level																																																																																								
+	SNAP/TANF override table (SUA, BBCE thresholds, TANF benefit schedules by																																																																																								
+	household size), each with inline @verified audit dates spanning 2026-05-22 to																																																																																								
+	2026-05-27 and per-state statutory citations for TANF payment standards.																																																																																								
+New sheets: State LIHEAP Configs (25) + State CCDF Configs (25)	agency names,																																																																																								
+	contact URLs, income threshold type/percent, and an @verified/@source-cited/																																																																																								
+	@needs-research annotation per jurisdiction for both programs.																																																																																								
+U	P	G	R	A	D	E	D	 	(	L	E	G	A	C	Y	 	s	h	e	e	t	s	 	d	e	l	e	t	e	d	)	:	 	J	u	r	i	s	d	i	c	t	i	o	n	 	E	I	T	C	 	T	a	b	l	e	,	 	F	e	d	e	r	a	l	 	E	I	T	C	 	T	Y	2	0	2	5												
+	Rows	Both confirmed exact row/key matches against their LEGACY predecessors,																																																																																							
+	then superseded them with richer fields. The Jurisdiction EITC Table specifically																																																																																								
+	carries two documented corrections worth knowing: (1) PA -- the prior citation																																																																																								
+	Section 7308 was actually the low-income exclusion, not an EITC; PA has no																																																																																								
+	personal-income EITC, rateAsFraction correctly stays 0; (2) CA -- prior																																																																																								
+	rateAsFraction=0.4 was a rough approximation; CalEITC is corrected to its own																																																																																								
+	income-based formula (rateAsFraction=0, routed to computeCalEitc()).																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	S	M	I	 	T	h	r	e	s	h	o	l	d	s	 	C	Y	2	0	2	5	 	(	6	4	,	 	8	 	j	u	r	i	s	d	i	c	t	i	o	n	s	 	x	 	8	 	h	o	u	s	e	h	o	l	d	 	s	i	z	e	s	)	,														
+	Jurisdiction Risk Profiles (7, QC/PER discrepancy-detection weighting),																																																																																								
+	Jurisdiction Contacts (17, versioned single source for notice explainers),																																																																																								
+	PHL BSRP AMI 80pct (8), CalEITC TY2025 Breakpoints (4), SNAP Fallback																																																																																								
+	Constants (1 row, 9 named constants), Timeouts and Sweep Config (17),																																																																																								
+	Session Cookie Config (1), FTI Consent Policy (1).																																																																																								
+FTI Consent Policy sheet worth flagging	-- documents the two-layer enforcement																																																																																								
+	(DB column default-false + service-layer ConsentMissingError) gating any use of																																																																																								
+	VITA tax return data (FTI, 26 U.S.C. Section 6103) for benefits cross-enrollment																																																																																								
+	screening. This is the actual legal/technical control referenced by the																																																																																								
+	cross-enrollment sheets added in an earlier batch.																																																																																								
+THIRTEENTH BATCH: security/infrastructure middleware (2026-09-10)																																																																																									
+	20 files (9 not previously shown in context: auth.ts, requestLogger.ts,																																																																																								
+	tenantMiddleware.ts, healthCheck.ts, securityHeaders.ts, enhancedRateLimiting.ts,																																																																																								
+	avScan.ts + 13 already-seen middleware files). No new program/rule data -- this																																																																																								
+	batch is entirely platform security architecture. 21 new sheets. Two genuinely																																																																																								
+	major findings, both red-headered below.																																																																																								
+MAJOR FINDING: ALL HTTP request logging is deliberately disabled																																																																																									
+	requestLogger.ts sets HTTP_REQUEST_LOGGING_DISABLED = true under a large																																																																																								
+	"AGENT HARD STOP" warning banner, citing ADR-052 Section 4 and a dated																																																																																								
+	2026-06-07 user approval. Scope: no logger.info, no logToAuditService DB writes,																																																																																								
+	no performanceMonitoring writes for any HTTP request. requestId/traceId headers																																																																																								
+	and the pino req.log binding remain functional -- only the OUTPUT is suppressed.																																																																																								
+	The file explicitly distinguishes this from AUDIT logging (auditLog.service.ts),																																																																																								
+	which is unaffected and requires a filed ADR + user approval to modify.																																																																																								
+	See "HTTP Request Logging Status" sheet.																																																																																								
+MAJOR FINDING: AV malware scanning is a silent no-op unless AV_SCAN_URL is set																																																																																									
+	avScan.ts implements a real NIST SI-3 malware-protection gate (ClamAV REST																																																																																								
+	compatible), but isAvScanRequired() / scanFile() return {clean:true} with only																																																																																								
+	a WARNING log when AV_SCAN_URL is unset -- every uploaded file passes scanning																																																																																								
+	by default. This directly bears on the existing CONTESTED "av-service Replit-vs-																																																																																								
+	Docker status" item in project findings: the code confirms the wiring exists and																																																																																								
+	is architecturally sound, but whether a real scanner is actually deployed and																																																																																								
+	AV_SCAN_URL is actually set in the live environment remains unconfirmed from																																																																																								
+	static source alone. See "AV Scan Configuration" sheet.																																																																																								
+New sheets: Auth Control Mappings (17) + Auth Middleware Functions (15)																																																																																									
+	The full NIST 800-53/MARS-E/IRS-1075/NIST 800-63-4/FedRAMP control-mapping																																																																																								
+	header from auth.ts, plus all 15 exported middleware functions including																																																																																								
+	requireAAL(1/2/3) (WebAuthn FIDO2 at AAL3), requireIdleTimeout (30min AAL2 /																																																																																								
+	15min AAL3 per NIST SP 800-63B), and requireRecentMfa (15min re-auth window).																																																																																								
+New sheets: Rate Limit Tiers by Role (8) + Named Rate Limiters (7)	Real numeric																																																																																								
+	budgets -- platform_admin/program_admin get 1000 req/15min, applicant gets 100,																																																																																								
+	anonymous gets 300. Auth endpoint is capped at 5 attempts/15min in production																																																																																								
+	(brute-force protection). Falls back from Redis to in-memory automatically on																																																																																								
+	Redis errors, but REDIS_URL is required in production for multi-instance																																																																																								
+	enforcement to actually work.																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	S	e	c	u	r	i	t	y	 	H	e	a	d	e	r	s	 	P	o	l	i	c	y	 	(	1	2	)	,	 	C	S	R	F	 	P	r	o	t	e	c	t	i	o	n	 	C	o	n	f	i	g	 	+	 	W	e	b	h	o	o	k	 	E	x	e	m	p	t									
+	Paths (9) + Public Open Paths (32), CORS Configuration	Full transport-layer																																																																																							
+	security posture: HSTS 1yr+preload, strict CSP in production, Double-Submit																																																																																								
+	Cookie CSRF pattern with 32 public unauthenticated path prefixes and 9 webhook																																																																																								
+	exemptions each with a named authenticity check (Twilio signature, HMAC, etc.).																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	H	e	a	l	t	h	 	R	e	a	d	i	n	e	s	s	 	E	n	d	p	o	i	n	t	s	 	(	6	)	,	 	T	e	n	a	n	t	 	M	i	d	d	l	e	w	a	r	e	 	F	u	n	c	t	i	o	n	s	 	(	5	)	,														
+	Incident Alert Dispatchers (3), API Key Auth Configuration, Error Codes (11) +																																																																																								
+	Error Handler Behavior, Upload Configuration, Accept-Language Middleware,																																																																																								
+	Webhook Signature Verification (2), Graceful Shutdown Sequence																																																																																								
+	Tenant Middleware Functions confirms the exact enforceTenantIsolation mechanism																																																																																								
+	referenced by rls-policies.sql in an earlier batch: platform_admin must supply																																																																																								
+	an explicit X-Impersonate-Tenant header (no wildcard RLS context ever), every																																																																																								
+	cross-tenant impersonation is audited (NIST AU-2/AU-12), and the audit write																																																																																								
+	itself is fail-closed (503 if the audit service is unavailable).																																																																																								
+FOURTEENTH (FINAL) BATCH: remaining jawn-api src/db/middleware files (2026-09-10)																																																																																									
+	17 files, all shown fully in context (no unseen files this batch). This completes																																																																																								
+	the middleware directory sweep started in the prior batch. 19 new sheets, entirely																																																																																								
+	architecture/control facts -- no new program/rule row data.																																																																																								
+NEW FINDING: Internal accounts see a fully zeroed-out benefit response																																																																																									
+	internalAccountSanitizer.ts zeroes 15 named dollar-value fields (monthlyBenefit,																																																																																								
+	estimatedCredit, eitc, ctc, maxAllotment, etc.) recursively through summary/																																																																																								
+	programs/results/data wrappers whenever the requesting user has userType==internal,																																																																																								
+	then tags the response stubMode:true. Appears designed to let internal/demo/test																																																																																								
+	accounts exercise the full application flow without ever seeing real calculated																																																																																								
+	benefit amounts -- worth knowing if a demo walkthrough shows unexpected $0 values.																																																																																								
+	See "Internal Account Sanitizer" sheet (red header).																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	V	I	T	A	 	S	e	g	r	e	g	a	t	i	o	n	 	o	f	 	D	u	t	i	e	s	,	 	P	r	o	g	r	a	m	 	A	c	c	e	s	s	 	T	w	o	-	L	a	y	e	r	 	M	o	d	e	l	,	 	H	e	a	r	i	n	g											
+	Grant Middleware	Three distinct SoD/authorization patterns, each with its own																																																																																							
+	legal citation: VITA preparer-cannot-review-own-return (IRS PWS Section 3.5, GAP-																																																																																								
+	VITA-001 fix extends this to ALL roles including program_admin); program-level																																																																																								
+	access via an authoritative-once-scoped model (user_program_scopes overrides role																																																																																								
+	defaults entirely once any scope exists); and hearing-officer/ALJ grants with an																																																																																								
+	APA Section 554 separate-decider rule (an ALJ cannot decide a case they personally																																																																																								
+	scheduled/were assigned to).																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	X	S	S	 	S	a	n	i	t	i	z	a	t	i	o	n	 	C	o	n	f	i	g	,	 	F	i	l	e	 	U	p	l	o	a	d	 	S	e	c	u	r	i	t	y	,	 	G	l	o	b	a	l	 	E	r	r	o	r	 	H	a	n	d	l	e	r											
+	XSS: iterative HTML-entity decoding (max 5 passes) catches double/triple-encoded																																																																																								
+	payloads; 9 fields whitelisted for HTML content. File upload: real magic-byte																																																																																								
+	detection (not just extension) for PDF/JPEG/PNG/WEBP/GIF/HEIC with cross-MIME																																																																																								
+	validation -- a JPEG-labeled PHP shell is rejected 422. Global error handler:																																																																																								
+	blocks 3 categories of internal-detail leaks (Drizzle/Postgres query text,																																																																																								
+	filesystem paths from ENOENT-style errors, module resolution paths) citing a																																																																																								
+	named finding, DAST-005.																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	P	I	I	 	A	c	c	e	s	s	 	L	o	g	 	R	o	u	t	e	s	 	(	1	1	)	,	 	P	I	I	 	R	e	d	a	c	t	i	o	n	 	M	i	d	d	l	e	w	a	r	e	,	 	N	a	v	i	g	a	t	o	r	 	A	c	c	e	s	s								
+	Control, Execution Context, AV Scan Circuit Breaker, API Versioning, Admin																																																																																								
+	Applicant Fallback, Low Bandwidth Middleware, Pagination Defaults, Validate Body																																																																																								
+	Zod Config	Rounds out the request lifecycle: which routes are PII-logged and																																																																																							
+	with which fields, how jurisdiction is resolved for AsyncLocalStorage context																																																																																								
+	(explicit header > tenant record > slug fallback > us default -- never from																																																																																								
+	AuthUser), the AV-scan circuit breaker that complements the pass-through gap																																																																																								
+	found in the prior batch (5 consecutive failures opens the circuit, 30s cooldown),																																																																																								
+	and a defense-in-depth pattern (adminApplicantFallback) that returns an empty																																																																																								
+	result rather than the real dataset when an admin role hits an applicant-scoped																																																																																								
+	route by mistake.																																																																																								
+T	h	i	s	 	c	o	m	p	l	e	t	e	s	 	t	h	e	 	f	u	l	l	 	j	a	w	n	-	a	p	i	 	s	r	c	/	d	b	/	m	i	d	d	l	e	w	a	r	e	 	d	i	r	e	c	t	o	r	y	 	a	c	r	o	s	s	 	t	h	i	s	 	a	n	d	 	t	h	e										
+	prior batch -- all uploaded middleware files have now been read and extracted.																																																																																								
+FIFTEENTH BATCH: checked-in OpenAPI contract (2026-09-10)																																																																																									
+	2 files: the generated openapi.json contract itself (354KB, v10.7.0) and its generator script. 5 new sheets. RESOLVES another long-standing CONTESTED item.																																																																																								
+RESOLVED: API endpoint count	Prior project findings recorded three conflicting values -- 1,205 in manifest prose, 1,365 in generated developer API metrics, 3,115 in a generated route catalog. The actual checked-in openapi.json (built by generateOpenApi.ts, which has a --check mode that fails CI if the file is stale relative to the live route registrations) gives a real, generator-verified count: 179 paths / 190 operations (method+path combos) / 33 schemas across 28 functional tags. This is GENERATED tier -- the highest confidence available short of a live route dump -- and is now the authoritative figure going forward.																																																																																								
+New sheet: OpenAPI Operations	190 rows -- every method+path in the spec, with operationId, tags, summary, security requirement, parameters, and response codes. Top tags by operation count: Policy Authoring (24), Administration (15), Eligibility (11), PER Auditor (11), Ontology (11). Notably: only 2 operations use apiKey auth (the rest use sessionCookie) -- one of those is a distinct "Machine Contracts" tag (/v1/case-data/read) requiring tenant-bound API keys PLUS three custom X-JAWN-Contract-* headers, suggesting a separate machine-to-machine contract surface layered on top of the session-based REST API.																																																																																								
+New sheet: OpenAPI Schemas (33) + OpenAPI Security Schemes (2)	sessionCookie (connect.sid, NIST SP 800-63-4 aligned) and apiKey (X-API-Key header, bcrypt-hashed, api_keys table) -- both already independently confirmed in earlier middleware-extraction batches (auth.ts / apiKeyAuth.ts).																																																																																								
+New sheet: OpenAPI Generator Facts	confirms JAWN is part of a larger monorepo/workspace (@workspace/jawn_api) -- verifySharedHealthContract() in the generator reads a SEPARATE spec file at lib/api-spec/openapi.yaml OUTSIDE this package, at the repository root, and fails generation if either spec stops defining GET /api/health with operationId healthCheck. This is new architecture context -- prior sessions had not established that JAWN sits inside a multi-package workspace with cross-package contract enforcement.																																																																																								
+NEW DISCREPANCY (not resolved, flagged for Graham): rate-limit documentation vs. code	The OpenAPI info block states flat numbers -- "Auth endpoints: 10 req/15 min... Standard API: 1000 req/15 min" -- but enhancedRateLimiting.ts (read in an earlier batch) showed role-TIERED values instead: standardRateLimiter's 1000 cap applied only to platform_admin/program_admin, with lower per-role tiers down to 100 for applicant and 300 for anonymous; authRateLimiter used a function-derived max, not a flat 10. This looks like the API docs describe the ceiling/admin case rather than the full tiered picture -- worth a look if this documentation is ever shown externally to partners.																																																																																								
+SIXTEENTH BATCH: api/admin handlers and schema governance (2026-09-10)																																																																																									
+	5 files. No new Z3 axioms, but this batch produces the most significant CROSS-REFERENCED finding of the whole extraction effort. 8 new sheets.																																																																																								
+MAJOR FINDING: only 11 of 74 legally-protected tables have full RLS coverage	schemaGraph_handler.ts defines an explicit LEGALLY_PROTECTED_TABLES registry -- 74 tables across 10 statutory categories (SNAP QC/FNS-380-1, TANF federal reporting, Medicaid/CHIP/T-MSIS, IRS FTI, HIPAA, GDPR, Fair Hearings, LIHEAP/OHEP, core audit ledger, security boundaries). This registry gates a PUT annotation endpoint (returns 409 if a protected table is targeted) and is exposed via GET /api/admin/schema-graph/config for the admin UI's annotation editor. Cross-referencing all 74 against the RLS Table Coverage sheet built in an earlier batch: 11 have RLS enabled AND forced (fully protected), 11 more have RLS enabled but NOT forced (the same owner-bypassable gap found earlier -- includes fti_access_logs, fair_hearing_requests, adverse_action_notices), and 52 of the 74 have NO RLS AT ALL in rls-policies.sql -- including every SNAP/TANF/Medicaid federal-reporting and income-limit table (snap_income_limits, tanf_acf196r_records, medicaid_income_limits, etc.), all 5 HIPAA tables, and all 5 GDPR tables. See "Legally Protected Tables" sheet (red header) for the full row-by-row cross-reference.																																																																																								
+IMPORTANT CAVEAT on the finding above	not every one of the 74 legally-protected tables necessarily carries a tenant_id column, so RLS (which is a tenant-isolation control) may not be the applicable protection mechanism for all of them -- e.g. federal_poverty_levels and wic_income_limits are universal reference tables, not tenant-scoped case data. This needs a table-by-table review before treating "52 unprotected" as a flat count of missing security controls. The overlap between the two independently-discovered lists is real and worth attention regardless.																																																																																								
+New sheet: Admin Service Methods	25 rows -- the full AdminService class covering user-count aggregates (with a documented "single source of truth" design decision: orphaned users, tenant_id IS NULL, are counted in total but also surfaced separately for remediation), e-file metrics/submissions/retry, county analytics, and BAR (Benefits Accuracy Review) case workflow. One method, getCountyAnalytics, carries a self-flagged inline gap comment (Task #10491 follow-up): counties/county_metrics tables have no tenant_id column and this query has never been tenant-scoped -- flagged in the sheet.																																																																																								
+New sheets: Z3 Cache Sweep Endpoint, Z3 Proof Export Endpoints (4)	Operational admin tooling: a Redis cache-eviction sweep for post-failover recovery (removes orphaned z3:eligible:* entries whose rulesVersionHash is stale), a downloadable SMT-LIB 2.6 proof export per solver run (bundles TBox axioms + ABox assertions into one .smt2 file), and a pending-axiom review/approve/reject workflow -- all platform_admin-gated.																																																																																								
+New sheets: Schema Overlay Registry (28), Schema Graph Admin Endpoints (5), Schema Graph Valid Programs (14)	The developer-annotation index mapping table names to their legal grounding, Z3 solver stage (ABox/TBox/none), and active programs -- explicitly NOT database-driven config per an ADR-002 compliance note in the source, since it is a code-level audit artifact rather than admin-editable UI text.																																																																																								
+SEVENTEENTH BATCH: repository layer + tenant-isolation tests (2026-09-10)																																																																																									
+	6 files (cases, households, policy, FNS-reporting repositories + 2 test suites). No new Z3 axioms, but real application-layer confirmation of tenant isolation and one genuinely new set of program codes. 8 new sheets.																																																																																								
+IMPORTANT CONTEXT for the RLS/legal-protection finding from the prior batch	cases_repository_test.ts and households_repository_test.ts both contain explicit, passing tenant-isolation test suites at the APPLICATION layer -- independent of and in addition to the database-level RLS controls found earlier. CasesRepository.findCaseForStaff is tested to BLOCK cross-tenant access in both directions (tenant-A cannot read tenant-B's case and vice versa) and fails closed when a case's tenantId is null. This does not resolve the RLS gap (a determined attacker with direct DB access, or a bug in this specific code path, would still hit whatever the DB layer allows) but it is a real, tested mitigating control worth knowing about alongside that finding, not a substitute for it.																																																																																								
+NOTABLE: households_repository_test.ts confirms platform-master role bypasses tenant scope entirely	roleLevel 10 (platform master) results in NO where clause being applied at all -- a deliberate, explicitly-tested break-glass design rather than an oversight, consistent with the platform_admin bypass pattern already seen elsewhere (programAccess.ts, hearingGrant.ts).																																																																																								
+New sheets: Cases Repository Methods (8) + Test Coverage (7), Households Repository Methods (3) + Tests (5)																																																																																									
+	Full method inventories plus what each test suite actually exercises -- pagination clamping (MAX_PAGE_SIZE=200 households, hard ceiling regardless of caller input), cursor-vs-offset mode behavior, and the specific tenant-isolation assertions.																																																																																								
+New sheet: Policy Repository Facts	getEnabledBenefitProgramCodes() -- the function gating which benefit_programs codes a jurisdiction context can see -- confirmed to always include federal programs and layer in state-specific ones without cross-jurisdiction bleed. Its own docstring lists 5 PHL program codes never captured anywhere else in this workbook: PHL_BIRT_EXEMPT, PHL_SENIOR_FREEZE, PHL_TAP, PHL_TRIBAL_TANF, PHL_WRAP (alongside 8 already-known PHL codes). Worth a follow-up read of whichever seed file actually defines these 5 if their full program details matter.																																																																																								
+New sheets: FNS Error Reports Methods (8) + FNS State Options Methods (7)																																																																																									
+	The full tenant-scoped repository behind the fns_error_reports table (one of the 74 legally-protected tables, and one of the 11 with confirmed full RLS enable+force from the prior batch's cross-reference) -- every method here is tenant-scoped via ExecutionContext, consistent with that RLS protection actually being backed by app-layer discipline too. One hardcoded rule worth knowing: insertFromCsv() auto-flags fns_310_eligible = true whenever dollarAmount >= 58, a specific dollar threshold baked directly into the insert rather than read from any config table. FnsStateOptionsRepository also reveals a previously-unknown per-state override mechanism on top of the 16-row FNS State Options Detail sheet found earlier: option codes suffixed :<state> (e.g. RPA_THRESHOLD_X:MD) let a state override a global option's value while inheriting its citations if none are supplied.																																																																																								
+EIGHTEENTH BATCH: application core + full directory map (2026-09-10)																																																																																									
+	11 files -- index.ts/app.ts (the whole middleware chain), db.ts (the startup safety boundary), routes.ts, and INDEX.md (a 454-file authoritative map of the entire api/ tree). No new Z3 axioms. 13 new sheets, one of them the single largest reference artifact in the workbook.																																																																																								
+New sheet: API Directory Index	454 rows -- a canonical, human-maintained one-line description for every file across routes/ (214), db/ (91), middleware/ (35), infrastructure/ (24), jobs/ (22), utils/ (15), config/ (10), shared/ (8), routes/groups/ (7), repositories/ (6), types/ (4), plus top-level and capability-owned-services entries. DOCUMENTED tier, not generated -- this is the closest thing to a verified table of contents for the whole backend that exists in this workbook. Use it to find where any capability actually lives before assuming a file needs to be requested and read.																																																																																								
+MAJOR FINDING: every /api/* route requires AAL2 by default	app.ts mounts app.use('/api', requireAAL(2)) globally, positioned AFTER all public/webhook routes (health probes, CSP reports, Twilio/docassemble webhooks) but BEFORE piiAccessLogger, restrictNavigatorRoutes, attachExecutionContext, and detectTenantContext. This means password+TOTP (NIST SP 800-63B AAL2) is the DEFAULT bar for the entire authenticated API surface, not an opt-in per-route decision -- routes that need looser or tighter auth must explicitly deviate from this baseline. See "App Global Middleware Chain" sheet (red header) for the full 32-step ordered chain.																																																																																								
+MAJOR FINDING: the server refuses to start on a failed database identity/privilege check	db.ts's assertJawnApiStartupEvidence() validates 16 distinct facts about the live DB connection before jawn_api can bind its HTTP listener -- physical/logical database identity, schema, search_path, current_user/session_user, AND six privilege checks (rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, schema_create, owns_product_objects must all be false/false/false/false/false/false) AND three readiness checks (migration_ready, audit_ready, audit_owned_by_migration_role must all be true). startupBoundary_test.ts CONFIRMS every one of these 16 fields has a dedicated failing test, and directly confirms the server literally never calls listen() if any check throws. This is the actual mechanism that makes the RLS/legal-protection findings from earlier batches trustworthy AT ALL -- it is what stops jawn_api from ever running with superuser or RLS-bypass privileges in the first place, independent of whatever the per-table RLS coverage gaps turn out to be.																																																																																								
+New sheet: DB Connection Pool Config	production 20 / development 25 connections (with an explicit inline warning NOT to lower dev back to 10 -- documented reasoning: up to 10 parallel task agents plus 56 React Query polling hooks saturated the old ceiling and returned 500s). Session store uses a SEPARATE dedicated pool (max 3) isolated from the main app pool (ADR-036) so session reads never compete with request handlers or tenant RLS checkouts.																																																																																								
+New sheet: RLS GUC Batch Loop Rule	a documented, named architectural requirement: RLS enforcement depends on the PostgreSQL GUC app.tenant_id being set PER CONNECTION CHECKOUT, not per logical request. A pooled connection retains the GUC from the previous item in a batch loop until explicitly reset -- omitting runWithTenantContext() per item in a batch is explicitly called "a multi-tenancy defect" in the source. The pool's connect-hook GUC reset is described as a safety net only, not a substitute. Worth checking against any batch/sweep code encountered in future extraction passes.																																																																																								
+Smaller findings: Contextual Help Ghost Table	contextual_help exists in PostgreSQL with NO Drizzle schema -- raw pool.query() only, with an explicit inline warning not to convert it without first adding a shared-schema definition. Object Storage Service falls back to persistent local storage (not a non-persistent placeholder) when OBJECT_STORAGE_URL is unset. Violation Trace Endpoints (3) is a standalone pre-reorganization route file serving the eligibility-worker appeal-guidance UI.																																																																																								
+NINETEENTH BATCH: canonical registries, page catalog, and shared config (2026-09-10)																																																																																									
+	19 files including the two largest source files uploaded to this project (citationResolver.ts, 230KB; allPageCatalog.ts, 227KB). No new Z3 axioms. 40 new/merged sheets.																																																																																								
+New sheet: Canonical Program Jur Citations	584 rows -- PROGRAM_JURISDICTION_CITATIONS in citationResolver.ts, the actual canonical source that the LEGACY Citations Index and Jurisdiction Citations sheets (built in much earlier batches) both explicitly point back to as authoritative. Also extracted from the same file: Notice Type to Program Map (32) and Notice Citation Overrides (149, migrated verbatim from a deleted STATE_ADMIN_CITATIONS object per an inline comment).																																																																																								
+New sheet: Frontend Page Catalog	393 rows -- the complete frontend route inventory (path, label, domain, category, role list, platform-only flag) from allPageCatalog.ts. Cross-referenceable against the 190 backend API operations found several batches ago. Scanning all roles: arrays surfaced 24 distinct role strings in actual use across the frontend -- a genuine, code-derived data point on the long-CONTESTED USER_ROLES count, but it matches NEITHER of the two prior values (14 or 21) exactly, so this is a third independent data point, not a resolution.																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	R	e	g	u	l	a	t	o	r	y	 	C	o	n	s	t	a	n	t	s	 	R	e	g	i	s	t	r	y	 	(	9	5	)	 	+	 	R	e	g	u	l	a	t	o	r	y	 	C	F	R	 	R	e	g	i	s	t	r	i	e	s	 	(	1	1	)	 	+	 	T	A	N	F				
+	State Need Standards (56) + SSI State Supplements (4) + 6 EITC-related sheets	regulatory.ts																																																																																							
+	is the single richest constants file found this session -- FPL base amounts for FY2025/																																																																																								
+	CY2025/CY2026, all major program calculation constants, 8 CFR citation registries with																																																																																								
+	key-provision breakdowns, TANF need standards by state and household size, SSI state																																																																																								
+	supplements, and full EITC TY2024/TY2025/TY2026 bracket tables.																																																																																								
+C	O	N	F	I	R	M	E	D	 	(	n	o	t	 	n	e	w	,	 	b	u	t	 	i	n	d	e	p	e	n	d	e	n	t	l	y	 	r	e	-	v	e	r	i	f	i	e	d	)	:	 	S	S	I	 	F	B	R	 	s	t	a	l	e	 	v	a	l	u	e	 	p	e	r	s	i	s	t	s	 	i	n	 	a					
+	THIRD location	SSI_INDIVIDUAL_BENEFIT_RATE=967 / SSI_COUPLE_BENEFIT_RATE=1450 in																																																																																							
+	regulatory.ts are the FY2025 values -- a second file (besides federalBenefitTables.ts,																																																																																								
+	confirmed correct at 994/1491 for FY2026) still carrying the outdated figures. Flagged																																																																																								
+	directly in the Regulatory Constants Registry sheet (red header).																																																																																								
+CONFIRMED (not resolved): Medicaid work-requirement citation still Section 4001																																																																																									
+	MEDICAID_WORK_REQ_CITATION in regulatory.ts still reads "H.R. 1 Section 4001 (2025);																																																																																								
+	42 CFR Section 440.250" -- consistent with, not a correction of, the earlier project																																																																																								
+	finding that live seed code cites Section 4001 where Section 71119 may be correct.																																																																																								
+N	e	w	 	s	h	e	e	t	:	 	J	u	r	i	s	d	i	c	t	i	o	n	 	E	n	e	r	g	y	 	P	r	o	g	r	a	m	s	 	/	 	A	g	e	n	c	y	 	C	o	n	f	i	g	 	/	 	E	E	 	S	y	s	t	e	m	s	 	/	 	S	u	p	p	o	r	t	e	d	 	P	r	o	g	r	a	m	s	
+	(45 rows each)	jurisdictionStaticData.ts -- explicitly marked @deprecated per ADR-098																																																																																							
+	("DB as Single Source of Truth"); this is interim seed/sync-fallback data, richer than																																																																																								
+	what exists in the DB-facing sheets built earlier. Jurisdiction EE Systems is a genuine																																																																																								
+	find worth knowing about even given the deprecation: the actual eligibility-system																																																																																								
+	technology name per state (MD THINK, CalSAWS, ICES, ImpaCT, ASPEN, etc.).																																																																																								
+UPGRADED (not duplicated): CFR Citation Constants	renamed from "LEGACY CFR Citation																																																																																								
+	Constants" -- 21 of the 41 rows confirmed byte-identical against a direct read of																																																																																								
+	cfrCitationConstants.ts (0 value mismatches) and upgraded with used_by_table and																																																																																								
+	description columns; the other 20 legacy rows (from constants not in this specific																																																																																								
+	file) were kept as-is with their original SYNTHESIZED tier honestly preserved rather																																																																																								
+	than silently upgraded.																																																																																								
+New sheet: OBBBA Policy Changes Summary	5 rows -- a concise, citation-backed summary																																																																																								
+	of P.L. 119-21 provisions (CTC raised to $2,200, new EITC pre-certification requirement,																																																																																								
+	SNAP ABAWD age expansion, Medicaid work requirements) -- politically neutral, mechanism-																																																																																								
+	only framing consistent with the project's standing OBBBA framing rule.																																																																																								
+New sheet: Thesis Citation Block	index.ts hardcodes concrete validated-accuracy																																																																																								
+	numbers (97.7% accuracy, 43 validated cases, directed-prompting success range																																																																																								
+	73-93% vs vanilla 0-7%) likely corresponding to the arXiv:2512.12109v2 thesis																																																																																								
+	reference already on file -- these numbers are baked into the running platform code,																																																																																								
+	not just cited in documentation.																																																																																								
+NEW DISCREPANCY: platform version string mismatch	shared/config/index.ts sets																																																																																								
+	APP_VERSION = "v10.0.0", but openapi.json (found several batches ago) is versioned																																																																																								
+	10.7.0 -- two different version strings for what should be the same platform version.																																																																																								
+Smaller sheets	Federal Benefit Programs Enum (13), EITC Due Diligence Requirements																																																																																								
+	(4, real Form 8867 / Treas. Reg. Section 1.6695-2 due-diligence steps with penalty																																																																																								
+	PENALTY_PER_FAILURE_TY2025=$650), EE Field Mapping (34), Submission Capabilities																																																																																								
+	(the direct-submission fail-safe gate pattern, ADR-075), Program Manual Slugs (6),																																																																																								
+	BCP47 Language Options (15), Jurisdiction Prefix Rules (56), Jurisdiction Centroids																																																																																								
+	(61 lat/lng pairs for map placement), FNS SNAP E&T Activity Codes (7), and JAWN QC																																																																																								
+	Demo Datasets (21 states, explicitly scripted presentation demo data for the separate																																																																																								
+	jawn_qc package, not live backend data).																																																																																								
+TWENTIETH BATCH: canonical RBAC/enums registries + QC models (2026-09-10)																																																																																									
+	20 files including a second, different INDEX.md (for shared/, not api/). No new Z3 axioms. 15 new sheets. RESOLVES the last major contested item and surfaces two real internal discrepancies.																																																																																								
+RESOLVED: USER_ROLES count	Prior project findings recorded two conflicting values (14 vs. 21). userRoles.ts -- the single, import-free canonical source, explicitly stating "24-role model (Public + 23 authenticated roles)" in its own docstring -- settles this definitively at 24, independently confirmed by the 24-role scan of allPageCatalog.ts done in the prior batch. See "USER_ROLES Canonical (24)" sheet (red header).																																																																																								
+NEW DISCREPANCY: security_admin role-graph position disagrees between two files	enums.ts (the canonical Drizzle schema source) lists security_admin with ZERO parents -- domain-isolated, with an explicit comment "SoD via graph isolation". ability.ts's own docstring states the opposite: "security_admin is hierarchical (parent: jurisdiction_admin)". These two files, which both claim to derive from the same ROLE_INHERITANCE_PARENTS graph, disagree on where this one role actually sits. See "Role Inheritance Graph" sheet (red header).																																																																																								
+MAJOR DISCREPANCY: two files claim different FY2023 SNAP payment error rates for all 53 jurisdictions	snapErrorRates.ts and the earlier-captured seedImproperPaymentRates.ts (Improper Payment State Rates sheet, SNAP_FY2023_BREAKDOWNS group) BOTH cite "USDA FNS SNAP QC Annual Report FY2023" as their source, but the actual numbers disagree for every single jurisdiction -- e.g. Alaska: 16.4% (snapErrorRates.ts) vs. 60.37% (seedImproperPaymentRates.ts). Not a rounding difference -- large, systematic divergence. Flagged in full as "SNAP Error Rates FY2023 ALT" (red header); this needs Graham's judgment on which source is authoritative, or whether they measure genuinely different things (e.g. one may include a since-corrected data-entry error, or the two files may have been sourced from different report vintages/printings).																																																																																								
+CONFIRMED (fourth location): SNAP minimum benefit stale value	snapPolicyConstants.ts sets SNAP_MINIMUM_BENEFIT_DOLLARS=23 (FY2025); correct FY2026 value is $24, confirmed in federalBenefitTables.ts several batches ago. This is now the fourth file found carrying a stale FY2025 figure (alongside two SSI FBR locations and this one).																																																																																								
+New sheet: Jurisdiction Master Enum	61 rows -- ALL_JURISDICTIONS / SUPPORTED_JURISDICTION_CODES / SUB_STATE_JURISDICTION_CODES (Cook County only) merged with display names, system names, and FIPS codes. Confirms the 61-jurisdiction count independently found via jurisdictionCentroids.ts in the prior batch. systemName here (60 populated) is the canonical, richer version of the @deprecated JURISDICTION_EE_SYSTEMS fallback (45 jurisdictions) found last batch.																																																																																								
+New sheet: Master Program Codes Registry	44 rows -- PROGRAM_CODES, the single authoritative program list ("no file may maintain a local copy" per docstring), supersedes the smaller 13-code federal-only list captured from a different programs.ts file two batches ago. Includes Program Administration Level (the exact data submissionCapabilities.ts reads to gate direct e-file/e-submission eligibility, found in an earlier batch).																																																																																								
+New sheet: SNAP QC CART Trees Summary	53 rows -- top-level summaries of the Giannella et al. FNS SNAP QC CART regression trees (one per jurisdiction, up to 51+ nodes each, transcribed from published source images and confirmed against unit tests per the file's own docstring). Full node-by-node trees were not flattened given their nested scale -- root-split feature, sample size, and mean error are captured; qcRegressionTrees.ts itself has the complete structure if deeper analysis is needed.																																																																																								
+New sheet: API Wiring Domain Registry	20 rows -- the ordered route-prefix-to-DB-domain map (wiringDomains.ts) that ties together the 190 backend operations and 393 frontend pages found in earlier batches. Insertion order is significant and documented with explicit ordering-conflict notes (e.g. eligibility must precede compliance to avoid /api/immigration-eligibility being shadowed).																																																																																								
+N	e	w	 	s	h	e	e	t	s	:	 	R	o	l	e	 	D	i	s	p	l	a	y	 	N	a	m	e	s	/	L	e	v	e	l	s	,	 	R	o	l	e	 	G	r	o	u	p	i	n	g	s	,	 	S	t	a	t	u	s	 	C	o	n	s	t	a	n	t	s	 	T	a	x	o	n	o	m	y	 	(	8	 	s	t	a	t	u	s
+	families, 60 total status values), Federal Policy Constants (11, spanning SNAP/WIC/TANF/																																																																																								
+	Section8), Program Groupings, Program Display/Short Names																																																																																								
+6 files were architecture-only or confirmed duplicates this batch	rbac.ts (canonical import barrel), ability.ts (CASL factory, discussed above), fnsEtQcGrouping.ts (pure helper), documentTemplates.ts (Zod schema only, no new data), eeDataDictionary.ts (confirmed identical duplicate of eeDictionary.ts from an earlier batch), schema.ts (pure Drizzle re-export barrel) -- see "Architecture-Only Files This Batch" sheet.																																																																																								
+STALENESS WARNING (added 2026-09-11)	Everything above this point stops updating partway through the 2026-09-10 session -- the last batch documented above is an early-numbering-scheme batch corresponding to roughly what this workbook's current batch log (see /projects memory, not this sheet) calls 'batch 20'. A SUBSTANTIAL amount of additional work happened after this point that is NOT reflected in this README: the jawn_qc separate-product discovery, the full 10-program error-prediction model family, the 643-file index.mjs server-bundle sweep (ontology rules, job queue, foster care trigger, explanation clause parser), the AI rule-drafting pipeline, the schema-parsing experiment (127 tables/2,373 columns), a full workbook QC pass (fixed 2 real defects: a corrupted CFR-citations sheet and an unverified grep-based claim), a content-similarity dedup pass (found and fixed a real cross-sheet SUA discrepancy affecting 32/33 jurisdictions and a real MA SSI-supplement conflict), and a final pass closing the zen-decision-table and state-.rules.ts gaps. None of that is summarized here in the same batch-by-batch style as the entries above -- doing so would roughly double this already-687-row sheet for marginal navigational value. For an accurate, current picture of the whole session, do not rely on this README alone.																																																																																								
+Where the current, accurate state actually lives	1. The COVER - Start Here tab (the very first tab) has an honest 'Last updated' line and an accurate current sheet/row count -- trust that over anything below this warning. 2. Individual sheets carry their own evidence_tier and source_file columns per row, which remain accurate regardless of README staleness. 3. Sheets with real, still-open discrepancies (found in the later QC/dedup passes) are self-documenting: look for rows literally titled 'DISCREPANCY NOTE', 'MAJOR DISCREPANCY NOTE', or 'CROSS-REFERENCE NOTE' within the affected sheets themselves (e.g. State SNAP Options, SSI State Supplements, Jurisdiction Agency Config) -- these were added directly to the data, not just described here.																																																																																								
+A general caution about this whole workbook	This workbook has grown to 286+ sheets over many extraction batches. A high sheet/row count does NOT mean uniformly comprehensive coverage -- several entire categories of platform logic (the actual Z3 solver engine implementation, most of the routes/ directory, a 14,000-line multi-state rules engine, the live zenSnapRule.service.ts decision-table content) remain unread or only partially captured despite the workbook's size. Treat 'this sheet doesn't mention X' as inconclusive, not as evidence X doesn't exist in the real codebase. When in doubt about whether something is genuinely covered, check for an explicit gap-closure or discrepancy note on the relevant sheet before assuming completeness.																																																																																								

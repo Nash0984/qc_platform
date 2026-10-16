@@ -1,0 +1,2 @@
+priority_order	legal_basis	cookie_max_age_days	cookie_flags	header_parsing	source_file	evidence_tier
+1) ui_language cookie (explicit user selection) 2) Accept-Language header (browser default) 3) en fallback	ACA Section 1557 (42 U.S.C. Section 18116) -- meaningful access for LEP individuals; Title VI (42 U.S.C. Section 2000d)	365	httpOnly=false (client JS reads it for component-level i18n); sameSite=lax; secure=true	quality-value (q=) aware, normalizes to base BCP-47 tag (e.g. zh-Hant -> zh)	acceptLanguage.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

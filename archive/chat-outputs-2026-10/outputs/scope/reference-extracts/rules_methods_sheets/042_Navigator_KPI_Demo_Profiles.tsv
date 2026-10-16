@@ -1,0 +1,6 @@
+casesClosed	casesApproved	casesDenied	totalBenefitsSecured	avgCaseCompletionTime	crossEnrollmentsIdentified	documentsVerified	successRate	performanceScore	countyId	source_file	evidence_tier
+42	36	6	84200	2.4	8	130	85.7	88.0	county-baltimore	seedNavigatorKpis.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+38	31	7	71500	3.1	5	112	81.6	80.5	county-baltimore	seedNavigatorKpis.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+55	49	6	103000	1.9	14	178	89.1	93.2	county-montgomery	seedNavigatorKpis.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+29	22	7	44800	4.0	3	88	75.9	72.0	county-montgomery	seedNavigatorKpis.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+47	41	6	91300	2.7	10	145	87.2	85.5	county-prince-georges	seedNavigatorKpis.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

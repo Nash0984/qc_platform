@@ -1,0 +1,4 @@
+designation	description	citation	source_file	evidence_tier
+qc_certified	QC Certified — may access QC tooling (regression tree, BAR, sampling)	FNS 7 CFR § 275.11 staffing requirements	permissions.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
+eligibility_certified	Eligibility Certified — may access eligibility review tooling	FNS 7 CFR § 275.11 staffing requirements	permissions.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
+ARCHITECTURE NOTE	Per-person boolean flags on the users table (qcCertified, eligibilityCertified), independent of and supplementing the base role system. Lets agencies designate specific individuals as QC-/eligibility-certified without granting the full supervisor role. VITA certification is explicitly a SEPARATE system (IRS Pub 4491 / PWS §3.5), not covered by these two designations.		permissions.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)

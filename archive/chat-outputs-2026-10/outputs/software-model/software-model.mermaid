@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph Channels["Channels"]
+    Portal["jawn_portal"]
+    Mobile["jawn_mobile"]
+  end
+  subgraph Core["jawn_iee: assembles the modules"]
+    Cases["Cases: applications, determinations, renewals, hearings"]
+    Engine["Eligibility engine: rules, Z3 solver, hybrid, neural"]
+    Progs["Programs"]
+    Juris["Jurisdictions: 56 + 4 municipal"]
+    Comp["Compliance: notices, audit, PII, reporting"]
+  end
+  subgraph Standalone["Standalone modules"]
+    QC["jawn_qc: error prediction and review queue"]
+    VITA["jawn_vita_efile_diy: tax prep and e-file"]
+    Ref["jawn_policy_reference"]
+  end
+  Contracts{{"lib/domain-contracts"}}
+  TC[["tenant-core (new): isolation, identity, audit"]]
+  Portal --> Core
+  Mobile --> Core
+  Cases --> Engine
+  Engine --> Progs
+  Engine --> Juris
+  Cases --> Comp
+  QC <--> Contracts
+  VITA <--> Contracts
+  Ref -.-> Engine
+  Core <--> Contracts
+  TC -.-> Core
+  QC -. reads tables by stub .-> Core

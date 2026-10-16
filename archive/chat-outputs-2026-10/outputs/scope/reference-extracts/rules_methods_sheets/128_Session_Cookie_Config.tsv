@@ -1,0 +1,2 @@
+rule	security_note	source_file	evidence_tier
+REPLIT_DEV_DOMAIN present -> sameSite=lax (Replit preview iframe breaks SameSite=Strict); otherwise sameSite=strict	lax is OWASP-safe -- still blocks cookies on cross-site state-changing requests (POST/PUT/PATCH/DELETE); only top-level GET navigations carry the cookie	sessionCookieConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

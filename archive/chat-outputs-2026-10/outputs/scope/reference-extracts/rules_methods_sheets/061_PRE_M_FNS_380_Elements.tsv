@@ -1,0 +1,55 @@
+elementCode	elementName	cfrReference	riskWeight	evidentiary_tier_note	source_file
+110	Age	7 CFR 273.1	8		jawn_ALL_fns380_elements_54.csv
+111	Student Status	7 CFR 273.5	12		jawn_ALL_fns380_elements_54.csv
+130	Citizenship and Non-Citizen Status	7 CFR 273.4	18		jawn_ALL_fns380_elements_54.csv
+140	Residency	7 CFR 273.3	10		jawn_ALL_fns380_elements_54.csv
+150	Household Composition	7 CFR 273.1	20		jawn_ALL_fns380_elements_54.csv
+151	Recipient Disqualification	7 CFR 273.16	15		jawn_ALL_fns380_elements_54.csv
+160	Employment & Training Programs	7 CFR 273.7	12		jawn_ALL_fns380_elements_54.csv
+161	Time Limited Participation	7 CFR 273.24	15		jawn_ALL_fns380_elements_54.csv
+162	Work Registration	7 CFR 273.7(a)	10		jawn_ALL_fns380_elements_54.csv
+163	Voluntary Quit/Reducing Work Effort	7 CFR 273.7(j)	10		jawn_ALL_fns380_elements_54.csv
+164	Workfare and Comparable Workfare	7 CFR 273.7(m)	10		jawn_ALL_fns380_elements_54.csv
+165	Employment Status/Job Availability	7 CFR 273.7	10		jawn_ALL_fns380_elements_54.csv
+166	Acceptance of Employment	7 CFR 273.7	10		jawn_ALL_fns380_elements_54.csv
+170	Social Security Number	7 CFR 273.6	10		jawn_ALL_fns380_elements_54.csv
+211	Bank Accounts or Cash on Hand	7 CFR 273.8	15		jawn_ALL_fns380_elements_54.csv
+212	Nonrecurring Lump-sum Payments (includes non-substantial lottery or gambling winnings)	7 CFR 273.8(c)	12		jawn_ALL_fns380_elements_54.csv
+213	Other Liquid Assets	7 CFR 273.8	12		jawn_ALL_fns380_elements_54.csv
+214	Substantial Lottery or Gambling Winnings	7 CFR 273.11(r)	15		jawn_ALL_fns380_elements_54.csv
+221	Real Property	7 CFR 273.8	12		jawn_ALL_fns380_elements_54.csv
+222	Vehicle	7 CFR 273.8	12		jawn_ALL_fns380_elements_54.csv
+224	Other Non-Liquid Resources	7 CFR 273.8	12		jawn_ALL_fns380_elements_54.csv
+225	Combined Resources	7 CFR 273.8(b)	18		jawn_ALL_fns380_elements_54.csv
+311	Wages and Salaries	7 CFR 273.9(b)(1)	25		jawn_ALL_fns380_elements_54.csv
+312	Self-Employment	7 CFR 273.11(a)	22		jawn_ALL_fns380_elements_54.csv
+314	Other Earned Income	7 CFR 273.9(b)(1)	15		jawn_ALL_fns380_elements_54.csv
+321	Earned Income Deductions	7 CFR 273.9(d)(2)	12		jawn_ALL_fns380_elements_54.csv
+323	Dependent Care Deduction	7 CFR 273.9(d)(4)	12		jawn_ALL_fns380_elements_54.csv
+331	RSDI Benefits	7 CFR 273.9(b)(2)	15		jawn_ALL_fns380_elements_54.csv
+332	Veterans Benefits	7 CFR 273.9(b)(2)	12		jawn_ALL_fns380_elements_54.csv
+333	SSI and/or State SSI Supplement	7 CFR 273.9(b)(2)	12		jawn_ALL_fns380_elements_54.csv
+334	Unemployment Compensation	7 CFR 273.9(b)(2)	12		jawn_ALL_fns380_elements_54.csv
+335	Worker's Compensation	7 CFR 273.9(b)(2)	12		jawn_ALL_fns380_elements_54.csv
+336	Other Government Benefits	7 CFR 273.9(b)(2)	12		jawn_ALL_fns380_elements_54.csv
+342	Contributions	7 CFR 273.9(b)(2)	10		jawn_ALL_fns380_elements_54.csv
+343	Deemed Income	7 CFR 273.11(c)	12		jawn_ALL_fns380_elements_54.csv
+344	TANF, PA or GA	7 CFR 273.9(b)(2)	12		jawn_ALL_fns380_elements_54.csv
+345	Educational Grants/Scholarships/Loans	7 CFR 273.9(c)(3)	10		jawn_ALL_fns380_elements_54.csv
+346	Other Unearned Income	7 CFR 273.9(b)(2)	10		jawn_ALL_fns380_elements_54.csv
+350	Child Support Payments Received from Absent Parent	7 CFR 273.9(b)(2)	12		jawn_ALL_fns380_elements_54.csv
+361	Standard Deduction	7 CFR 273.9(d)(1)	10		jawn_ALL_fns380_elements_54.csv
+362	Homeless Shelter Deduction	7 CFR 273.9(d)(6)(i)	10		jawn_ALL_fns380_elements_54.csv
+363	Shelter Deduction	7 CFR 273.9(d)(6)	15		jawn_ALL_fns380_elements_54.csv
+364	Standard Utility Allowance	7 CFR 273.9(d)(6)(iii)	12		jawn_ALL_fns380_elements_54.csv
+365	Medical Deduction	7 CFR 273.9(d)(3)	12		jawn_ALL_fns380_elements_54.csv
+366	Child Support Payment Deduction	7 CFR 273.9(d)(5)	10		jawn_ALL_fns380_elements_54.csv
+371	Combined Gross Income	7 CFR 273.9(a)	25		jawn_ALL_fns380_elements_54.csv
+372	Combined Net Income	7 CFR 273.9(a)	25		jawn_ALL_fns380_elements_54.csv
+520	Arithmetic Computation	7 CFR 273.10(e)	15		jawn_ALL_fns380_elements_54.csv
+530	Transitional Benefits	7 CFR 273.26	10		jawn_ALL_fns380_elements_54.csv
+540	Missing Reports	7 CFR 273.12	10		jawn_ALL_fns380_elements_54.csv
+542	Expired Certification Period	7 CFR 273.14	12		jawn_ALL_fns380_elements_54.csv
+560	Reporting System	7 CFR 273.12	10		jawn_ALL_fns380_elements_54.csv
+810	SNAP Simplification Project	7 CFR 273	8		jawn_ALL_fns380_elements_54.csv
+820	Demonstration Projects	7 CFR 273	8		jawn_ALL_fns380_elements_54.csv

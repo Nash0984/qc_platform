@@ -1,0 +1,7 @@
+function_name	path	purpose	source_file	evidence_tier
+healthCheck	/health	Liveness probe -- production returns minimal {status:healthy} only, no internal metrics exposed on public unauthenticated endpoint	healthCheck.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+readinessCheck	/ready	Readiness probe -- checks DB pool health, connection budget, Z3 solver pool status	healthCheck.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+checkPolicyParameters	(internal)	Verifies policy parameter tables are populated before declaring readiness	healthCheck.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+startupCheck	(internal)	Startup-time verification	healthCheck.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+tlsHealthCheck	(internal)	TLS/certificate health verification	healthCheck.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+tlsAttestationEndpoint	(internal)	TLS attestation endpoint	healthCheck.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

@@ -1,0 +1,4 @@
+method_name	signature	purpose	source_file	evidence_tier
+findByUser	userId: string	Scoped lookup of household profiles by user	households_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+findById	id: string	Scoped single household lookup	households_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+findManyPaginated	limit, offset, cursor?	Cursor and offset pagination. MAX_PAGE_SIZE=200 is a hard ceiling applied inside the repository regardless of caller input. Cursor mode: results begin strictly after the given household ID, offset is ignored. Offset mode: kept for backward compatibility.	households_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

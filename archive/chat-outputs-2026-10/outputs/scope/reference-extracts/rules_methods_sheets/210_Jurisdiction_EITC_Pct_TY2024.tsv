@@ -1,0 +1,13 @@
+jurisdictionCode	pctOfFederal	citation_note	source_file	evidence_tier
+MD	0.5	MD Tax-Gen. § 10-704	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+CA	0.4	Cal. Rev. & Tax. Code § 17052	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+DC	0.7	D.C. Code § 47-1806.04	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+VA	0.15	Va. Code § 58.1-339.8	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+PA	0.15	72 P.S. § 7308 (Pennsylvania EITC)	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+MI	0.06	MCL § 206.254	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+NJ	0.4	N.J.S.A. 54A:4-7	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+NY	0.3	N.Y. Tax Law § 606(d)	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+NM	0.25	NMSA § 7-2-18.15	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+IN	0.09	IC 6-3.1-21	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+UT	0	Utah has no jurisdiction EITC (TY2024)	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace
+US	0	Federal-only pseudo-jurisdiction	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- superseded by the richer TY2025 stateEitcTables.ts sheet found in an earlier batch; kept for historical trace

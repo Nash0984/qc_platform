@@ -1,0 +1,409 @@
+file,id,jurisdictionCode,programCode,eligibilityDomain,ruleType,z3Logic,effectiveDate,tenantId_present
+al.rules.ts,fr_al_snap_gross_income_130fpl,al,al_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+al.rules.ts,fr_al_snap_resource_limit,al,al_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+al.rules.ts,fr_al_tanf_lifetime_limit,al,al_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+al.rules.ts,fr_al_tanf_income_20fpl,al,al_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 20 federalPovertyLevel))),<expr:FY2026>,yes
+al.rules.ts,fr_al_medicaid_children_312fpl,al,al_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 312 federalPovertyLevel))),<expr:FY2026>,yes
+ar.rules.ts,fr_ar_snap_gross_income_130fpl,ar,ar_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ar.rules.ts,fr_ar_snap_resource_limit,ar,ar_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+ar.rules.ts,fr_ar_tanf_state_time_limit,ar,ar_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 24)),<expr:FY2026>,yes
+ar.rules.ts,fr_ar_tanf_income_17fpl,ar,ar_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 17 federalPovertyLevel))),<expr:FY2026>,yes
+ar.rules.ts,fr_ar_medicaid_magi_138fpl,ar,ar_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+az.rules.ts,fr_az_snap_gross_income_185fpl,az,az_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+az.rules.ts,fr_az_snap_resource_waived_bbce,az,az_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+az.rules.ts,fr_az_tanf_state_lifetime_limit,az,az_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 12)),<expr:FY2026>,yes
+az.rules.ts,fr_az_tanf_income_46fpl,az,az_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 46 federalPovertyLevel))),<expr:FY2026>,yes
+az.rules.ts,fr_az_medicaid_magi_138fpl,az,az_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ca_tanf_no_asset_test,ca,ca_tanf,assets,eligibility_test,(assert (= calWorksAssetTestApplies 0)),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ca_tanf_work_exempt_disability,ca,ca_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ca_tanf_work_exempt_infant,ca,ca_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ca_tanf_sanction_partial,ca,ca_tanf,sanctions,sanction,(assert (or (= calWorksSanctionApplied 0) (= calWorksAdultShareCents 0))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ny_tanf_no_asset_test,ny,ny_tanf,assets,eligibility_test,(assert (= nyFaAssetTestApplies 0)),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ny_tanf_work_exempt_disability,ny,ny_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ny_tanf_work_exempt_infant,ny,ny_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_ny_tanf_sanction_partial,ny,ny_tanf,sanctions,sanction,(assert (or (= nyFaSanctionApplied 0) (= nyFaAdultShareCents 0))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_pa_tanf_asset_1000,pa,pa_tanf,assets,eligibility_test,(assert (<= paCaCountableResources 100000)),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_pa_tanf_work_exempt_disability,pa,pa_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_pa_tanf_work_exempt_infant,pa,pa_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_pa_tanf_sanction_graduated,pa,pa_tanf,sanctions,sanction,(assert (or (= paCaSanctionApplied 0) (>= paCaSanctionDurationMonths 2))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_wa_tanf_asset_standard_3000,wa,wa_tanf,assets,eligibility_test,(assert (<= workFirstCountableResources 300000)),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_wa_tanf_asset_twoparent_6000,wa,wa_tanf,assets,eligibility_test,(assert (or (= waHhIsTwoParentFt 0) (<= workFirstCountableResources 600000))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_wa_tanf_work_exempt_disability,wa,wa_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_wa_tanf_work_exempt_infant,wa,wa_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+ca-ny-pa-wa.rules.ts,fr_wa_tanf_sanction_partial,wa,wa_tanf,sanctions,sanction,(assert (or (= workFirstSanctionApplied 0) (= workFirstAdultShareCents 0))),<expr:FY2026>,yes
+ca.rules.ts,fr_ca_snap_bbce_200fpl,ca,ca_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+ca.rules.ts,fr_ca_snap_net_100fpl,ca,ca_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+ca.rules.ts,fr_ca_snap_resource_waived_bbce,ca,ca_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+ca.rules.ts,fr_ca_tanf_60_month_limit,ca,ca_tanf,time_limits,lifetime_limit,(assert (<= caWorksCountableMonths 60)),<expr:FY2026>,yes
+ca.rules.ts,fr_ca_tanf_income_gross,ca,ca_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+ca.rules.ts,fr_ca_medicaid_magi_138fpl,ca,ca_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+chi-supplemental.rules.ts,fr_chi_ubr_residency,chi,CHI_UBR,categorical,eligibility_test,(assert (= isChicagoResident true)),,no
+chi-supplemental.rules.ts,fr_chi_ubr_account_holder,chi,CHI_UBR,categorical,eligibility_test,(assert (= hasWaterSewerAccount true)),,no
+chi-supplemental.rules.ts,fr_chi_citykey_residency,chi,CHI_CITYKEY,categorical,eligibility_test,(assert (= isChicagoResident true)),,no
+chi-supplemental.rules.ts,fr_chi_citykey_guardian_consent,chi,CHI_CITYKEY,categorical,eligibility_test,(assert (or (>= age 14) (= guardianConsentPresent true))),,no
+chi-supplemental.rules.ts,fr_chi_emergency_aid_residency,chi,CHI_EMERGENCY_AID,categorical,eligibility_test,(assert (= isChicagoResident true)),,no
+chi-supplemental.rules.ts,fr_chi_cook_homeowner_exemption_owner_occupied,cook,COOK_HOMEOWNER_EXEMPTION,categorical,eligibility_test,(assert (= isOwnerOccupied true)),,no
+chi-supplemental.rules.ts,fr_chi_cook_homeowner_exemption_primary_residence,cook,COOK_HOMEOWNER_EXEMPTION,categorical,eligibility_test,(assert (= isPrimaryResidence true)),,no
+chi-supplemental.rules.ts,fr_chi_cook_senior_exemption_age,cook,COOK_SENIOR_EXEMPTION,categorical,eligibility_test,(assert (>= age 65)),,no
+chi-supplemental.rules.ts,fr_chi_cook_senior_exemption_primary_residence,cook,COOK_SENIOR_EXEMPTION,categorical,eligibility_test,(assert (= isPrimaryResidence true)),,no
+chi-supplemental.rules.ts,fr_chi_cook_senior_exemption_income,cook,COOK_SENIOR_EXEMPTION,income,eligibility_test,(assert (<= grossAnnualIncomeCents 6500000)),,no
+chi-supplemental.rules.ts,fr_chi_cook_senior_freeze_age,cook,COOK_SENIOR_FREEZE,categorical,eligibility_test,(assert (>= age 65)),,no
+chi-supplemental.rules.ts,fr_chi_cook_senior_freeze_primary_residence,cook,COOK_SENIOR_FREEZE,categorical,eligibility_test,(assert (= isPrimaryResidence true)),,no
+chi-supplemental.rules.ts,fr_chi_cook_senior_freeze_years,cook,COOK_SENIOR_FREEZE,categorical,eligibility_test,(assert (>= yearsAtResidence 1)),,no
+chi-supplemental.rules.ts,fr_chi_cook_senior_freeze_income,cook,COOK_SENIOR_FREEZE,income,eligibility_test,(assert (<= grossAnnualIncomeCents 6500000)),,no
+chi-supplemental.rules.ts,fr_chi_cook_disability_exemption_owner_occupied,cook,COOK_DISABILITY_EXEMPTION,categorical,eligibility_test,(assert (= isOwnerOccupied true)),,no
+chi-supplemental.rules.ts,fr_chi_cook_disability_exemption_primary_residence,cook,COOK_DISABILITY_EXEMPTION,categorical,eligibility_test,(assert (= isPrimaryResidence true)),,no
+chi.rules.ts,fr_chi_ubr_income_400fpl,chi,CHI_UBR,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 400 federalPovertyLevel))),<expr:FY2026>,yes
+chi.rules.ts,fr_chi_citykey_universal_eligibility,chi,CHI_CITYKEY,categorical,eligibility_test,(assert (<= 0 999999999)),<expr:FY2026>,yes
+chi.rules.ts,fr_chi_emergency_aid_income_200fpl,chi,CHI_EMERGENCY_AID,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+chi.rules.ts,fr_chi_emergency_aid_documented_emergency,chi,CHI_EMERGENCY_AID,categorical,eligibility_test,(assert documentedEmergency),<expr:FY2026>,yes
+chi.rules.ts,fr_cook_homeowner_exemption_eligibility,cook,COOK_HOMEOWNER_EXEMPTION,categorical,eligibility_test,(assert (and isHomeowner isPrimaryResidence)),<expr:FY2026>,yes
+chi.rules.ts,fr_cook_senior_exemption_eligibility,cook,COOK_SENIOR_EXEMPTION,categorical,eligibility_test,(assert (and (>= applicantAge 65) isPrimaryResidence)),<expr:FY2026>,yes
+chi.rules.ts,fr_cook_senior_exemption_income_cap,cook,COOK_SENIOR_EXEMPTION,income,eligibility_test,(assert (<= annualHouseholdIncomeCents 6500000)),<expr:FY2026>,yes
+chi.rules.ts,fr_cook_senior_freeze_age_65,cook,COOK_SENIOR_FREEZE,categorical,eligibility_test,(assert (>= applicantAge 65)),<expr:FY2026>,yes
+chi.rules.ts,fr_cook_senior_freeze_income_cap,cook,COOK_SENIOR_FREEZE,income,eligibility_test,(assert (<= annualHouseholdIncomeCents 6500000)),<expr:FY2026>,yes
+chi.rules.ts,fr_cook_disability_exemption_eligibility,cook,COOK_DISABILITY_EXEMPTION,categorical,eligibility_test,(assert (and hasQualifyingDisability isPrimaryResidence)),<expr:FY2026>,yes
+co.rules.ts,fr_co_snap_gross_income_200fpl,co,co_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+co.rules.ts,fr_co_snap_resource_waived_bbce,co,co_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+co.rules.ts,fr_co_tanf_lifetime_limit,co,co_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 48)),<expr:FY2026>,yes
+co.rules.ts,fr_co_tanf_income_130fpl,co,co_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+co.rules.ts,fr_co_medicaid_magi_138fpl,co,co_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+cross-enrollment.rules.ts,fr_fed_cross_percent_of_fpl,,,cross_enrollment,eligibility_test,(assert (= percentOfFpl (div (* 100 magiAnnualCents) annualFplCents))),,no
+cross-enrollment.rules.ts,fr_fed_cross_magi_annual_cents,,,cross_enrollment,bounds_check,(assert (>= magiAnnualCents 0)),,no
+cross-enrollment.rules.ts,fr_fed_cross_household_size,,,cross_enrollment,bounds_check,(assert (>= householdSize 1)),,no
+cross-enrollment.rules.ts,fr_fed_cross_children_under_19,,,cross_enrollment,bounds_check,(assert (>= childrenUnder19 0)),,no
+cross-enrollment.rules.ts,fr_fed_cross_chip_fpl_threshold,,,cross_enrollment,threshold_constant,(assert (= chipFplThresholdPct 200)),,no
+cross-enrollment.rules.ts,fr_fed_cross_marketplace_min_pct,,,cross_enrollment,threshold_constant,(assert (= marketplaceMinPct 138)),,no
+cross-enrollment.rules.ts,fr_fed_cross_marketplace_max_pct,,,cross_enrollment,threshold_constant,(assert (= marketplaceMaxPct 400)),,no
+cross-enrollment.rules.ts,fr_fed_cross_chip_eligible,,,cross_enrollment,eligibility_test,(assert (= chipEligible (and (>= childrenUnder19 1) (<= percentOfFpl chipFplThresholdPct)))),,no
+cross-enrollment.rules.ts,fr_fed_cross_marketplace_eligible,,,cross_enrollment,eligibility_test,(assert (= marketplaceEligible (and (>= percentOfFpl marketplaceMinPct) (<= percentOfFpl marketplaceMaxPct)))),,no
+cross-enrollment.rules.ts,fr_fed_cross_chip_percent_of_fpl,,CROSS_ENROLLMENT_CHIP,cross_enrollment,bounds_check,(assert (>= percentOfFpl 0)),,no
+cross-enrollment.rules.ts,fr_fed_cross_chip_children_under_19,,CROSS_ENROLLMENT_CHIP,cross_enrollment,bounds_check,(assert (>= childrenUnder19 0)),,no
+cross-enrollment.rules.ts,fr_fed_cross_aca_percent_of_fpl,,CROSS_ENROLLMENT_ACA,cross_enrollment,bounds_check,(assert (>= percentOfFpl 0)),,no
+ct.rules.ts,fr_ct_snap_bbce_gross_185fpl,ct,ct_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+ct.rules.ts,fr_ct_snap_resource_waived_bbce,ct,ct_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+ct.rules.ts,fr_ct_tanf_state_21month_limit,ct,ct_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 21)),<expr:FY2026>,yes
+ct.rules.ts,fr_ct_tanf_income_30fpl,ct,ct_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 30 federalPovertyLevel))),<expr:FY2026>,yes
+ct.rules.ts,fr_ct_medicaid_husky_magi_138fpl,ct,ct_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+de.rules.ts,fr_de_snap_gross_income_200fpl,de,de_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+de.rules.ts,fr_de_snap_resource_waived_bbce,de,de_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+de.rules.ts,fr_de_tanf_lifetime_limit,de,de_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 48)),<expr:FY2026>,yes
+de.rules.ts,fr_de_tanf_income_17fpl,de,de_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 17 federalPovertyLevel))),<expr:FY2026>,yes
+de.rules.ts,fr_de_medicaid_magi_138fpl,de,de_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+fed.rules.ts,fr_fed_wic_adjunct_bypass,us,WIC,income,adjunct_eligibility,(assert (=> (or receives_snap receives_tanf receives_medicaid) wic_income_test_passed)),<expr:FED_FY2026>,yes
+fed.rules.ts,fr_fed_wic_income_185fpl_standard,us,WIC,income,eligibility_test,(assert (=> (not wic_adjunct_ok) (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel)))),<expr:FED_FY2026>,yes
+federal-baseline.rules.ts,fr_fed_snap_gross_income,us,SNAP,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),,no
+federal-baseline.rules.ts,fr_fed_snap_net_income,us,SNAP,income,eligibility_test,(assert (<= monthlyNetIncome federalPovertyLevel)),,no
+federal-baseline.rules.ts,fr_fed_tanf_lifetime_limit,us,TANF,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),,no
+federal-baseline.rules.ts,fr_fed_medicaid_magi_138,us,MEDICAID,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),,no
+federal-baseline.rules.ts,fr_fed_medicaid_work_req_4001,us,MEDICAID,work_requirements,work_requirement,(assert (=> medicaidWorkRequirementEnabled (>= medicaidWorkHoursCurrentMonth 80))),<expr:new>,no
+federal-baseline.rules.ts,fr_fed_medicaid_work_req_exemption_4001,us,MEDICAID,exemptions,exemption,(assert (=> (or isPregnant disabilityVerified fullTimeStudent caretakerChildUnder6 medicallyFrail) medicaidWorkRequirementExempt)),<expr:new>,no
+federal-baseline.rules.ts,fr_fed_abawd_3month_limit,us,SNAP,time_limits,time_limit,(assert (<= abawdCountableMonths 3)),<expr:new>,no
+federal-baseline.rules.ts,fr_fed_tanf_fvo_exemption,us,TANF,exemptions,exemption,(assert (=> fvoWaiverActive (and workExempt childSupportCooperationExempt timeLimitTolled))),,no
+federal-baseline.rules.ts,fr_fed_snap_state_cost_sharing_hr1,us,SNAP,administration,cost_sharing,(assert (<= stateAdminCostShareBps 7500)),<expr:new>,no
+federal-baseline.rules.ts,fr_fed_snap_work_verification_hr1,us,SNAP,work_requirements,verification_requirement,(assert (<= statePaymentErrorRateBps 600)),<expr:new>,no
+federal-baseline.rules.ts,fr_fed_snap_sua_internet_exclusion_10104,us,SNAP,utility_deductions,statutory_exclusion,(assert (= suaInternetFeeIncluded false)),<expr:new>,no
+federal-baseline.rules.ts,fr_doc_completeness_gate,us,SNAP,documentation,eligibility_test,(assert (= docCompletenessVerified true)),,no
+federal-baseline.rules.ts,fr_fed_snap_student_exclusion,us,SNAP,eligibility,exclusion,(assert (not studentEnrolled)),,no
+federal-baseline.rules.ts,fr_fed_snap_ssi_exclusion,us,SNAP,eligibility,exclusion,(assert (not receivingSsiInNonPassThroughState)),,no
+federal-baseline.rules.ts,fr_fed_snap_abawd_compound_exemption,us,SNAP,exemptions,exemption,(assert (=> (and disabilityVerified inEtProgram) abawdExempt)),,no
+federal-baseline.rules.ts,fr_fed_tanf_hardship_nested_tolling,us,TANF,time_limits,exemption,(assert (=> hardshipExemptionActive (=> timeLimitReached timeLimitTolled))),,no
+federal-baseline.rules.ts,fr_fed_snap_abawd_area_waiver_chaining,us,SNAP,exemptions,exemption,(assert (=> areaWaiverActive (=> meetsAbawdDefinition abawdTimeExempt))),,no
+federal-baseline.rules.ts,fr_fed_medicaid_ex_parte_dual_condition,us,MEDICAID,renewals,renewal_condition,(assert (=> (and incomeVerificationPassed householdCompositionUnchanged) exParteRenewalApproved)),,no
+federal-baseline.rules.ts,fr_fed_snap_expedited_service_compound,us,SNAP,eligibility,expedited_service,(assert (=> (and grossIncomeBelowExpedited liquidResourcesBelowExpedited) expeditedServiceGranted)),,no
+federal-baseline.rules.ts,fr_fed_wic_income_185,us,WIC,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),,no
+federal-baseline.rules.ts,fr_fed_liheap_income_150,us,LIHEAP,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel))),,no
+federal-baseline.rules.ts,fr_fed_ccdf_income_85smi,us,CCDF,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 85 stateMedianIncome))),,no
+federal-baseline.rules.ts,fr_fed_ssi_countable_income,us,SSI,income,eligibility_test,(assert (< countableMonthlyIncome federalBenefitRate)),,no
+federal-baseline.rules.ts,fr_fed_ssi_individual_fbr_fy2025,us,SSI,income,eligibility_test,(assert (<= countableMonthlyIncomeCents 96700)),,no
+federal-baseline.rules.ts,fr_fed_ssi_couple_fbr_fy2025,us,SSI,income,eligibility_test,(assert (<= countableMonthlyIncomeCouple 145000)),,no
+federal-baseline.rules.ts,fr_fed_ssi_asset_limit,us,SSI,assets,eligibility_test,(assert (<= countableResources 200000)),,no
+federal-baseline.rules.ts,fr_fed_ssi_earned_income_exclusion,us,SSI,income,eligibility_test,(assert (= countableEarnedIncome (div earnedIncome 2))),,no
+federal-baseline.rules.ts,fr_us_ssi_resource_asset_eligible_limit,us,SSI,resources,eligibility_test,(assert (<= resourceCents 200000)),,no
+federal-baseline.rules.ts,fr_us_ssi_disability_disabled_criterion,us,SSI,disability,eligibility_test,(assert (= disabilityDeterminationMet true)),,no
+federal-baseline.rules.ts,fr_us_ssi_statutory_blind_eligibility,us,SSI,disability,eligibility_test,(assert (= statutoryBlindnessMet true)),,no
+federal-baseline.rules.ts,fr_us_ssi_age_aged_eligibility_gate,us,SSI,age,eligibility_test,(assert (>= ageYears 65)),,no
+federal-baseline.rules.ts,fr_tax_eitc_investment_income_cap,us,TAX_EITC,income,eligibility_test,(assert (<= investmentIncome 1195000)),,no
+federal-baseline.rules.ts,fr_tax_eitc_positive_earned_income,us,TAX_EITC,income,eligibility_test,(assert (> earnedIncome 0)),,no
+federal-baseline.rules.ts,fr_tax_eitc_agi_ceiling,us,TAX_EITC,income,eligibility_test,(assert (<= adjustedGrossIncome 5989900)),,no
+federal-baseline.rules.ts,fr_tax_eitc_max_credit_3plus_children,us,TAX_EITC,benefit_amount,benefit_cap,(assert (<= computedEitcCents 805000)),,no
+federal-baseline.rules.ts,fr_tax_ctc_qualifying_child_count,us,TAX_CTC,eligibility,eligibility_test,(assert (> numberOfQualifyingChildren 0)),,no
+federal-baseline.rules.ts,fr_tax_ctc_agi_phase_out_ceiling,us,TAX_CTC,income,eligibility_test,(assert (<= adjustedGrossIncome 40000000)),,no
+federal-baseline.rules.ts,fr_tax_aoc_magi_ceiling,us,TAX_AOC,income,eligibility_test,(assert (<= adjustedGrossIncome 18000000)),,no
+federal-baseline.rules.ts,fr_tax_aoc_education_expenses,us,TAX_AOC,eligibility,eligibility_test,(assert (> qualifiedEducationExpenses 0)),,no
+federal-baseline.rules.ts,fr_tax_llc_magi_ceiling,us,TAX_LLC,income,eligibility_test,(assert (<= adjustedGrossIncome 18000000)),,no
+federal-baseline.rules.ts,fr_tax_llc_education_expenses,us,TAX_LLC,eligibility,eligibility_test,(assert (> qualifiedEducationExpenses 0)),,no
+federal-baseline.rules.ts,fr_tax_savers_credit_agi_ceiling,us,TAX_SAVERS_CREDIT,income,eligibility_test,(assert (<= adjustedGrossIncome 7900000)),,no
+federal-baseline.rules.ts,fr_tax_savers_credit_filer_age,us,TAX_SAVERS_CREDIT,eligibility,eligibility_test,(assert (>= filerAge 18)),,no
+federal-baseline.rules.ts,fr_tax_dependent_care_expense_cap,us,TAX_DEPENDENT_CARE,eligibility,eligibility_test,(assert (<= qualifiedDependentCareExpenses 600000)),,no
+federal-baseline.rules.ts,fr_tax_dependent_care_earned_income,us,TAX_DEPENDENT_CARE,income,eligibility_test,(assert (> earnedIncome 0)),,no
+federal-baseline.rules.ts,fr_fed_sebt_income_185,us,SEBT,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),,no
+federal-baseline.rules.ts,fr_fed_sebt_categorical,us,SEBT,categorical,categorical_eligibility,(assert (or nslpFreeEligible nslpReducedEligible snapEnrolled tanfEnrolled)),,no
+federal-baseline.rules.ts,fr_fed_sebt_age_6to18,us,SEBT,eligibility,eligibility_test,(assert (and (>= childAge 6) (<= childAge 18))),,no
+federal-baseline.rules.ts,fr_fed_lifeline_income_135,us,LIFELINE,income,eligibility_test,(assert (<= (* 100 annualHouseholdIncome) (* 135 annualFederalPovertyLevel))),,no
+federal-baseline.rules.ts,fr_fed_lifeline_adjunct,us,LIFELINE,program_enrollment,eligibility_test,(assert (=> (or snapEnrolled medicaidEnrolled ssiEnrolled fphaEnrolled veteransPensionEnrolled) isEligible)),,no
+federal-baseline.rules.ts,fr_fed_cdcc_qualifying_expenses,us,CDCC,eligibility,benefit_calculation,(assert (<= qualifyingExpenses 600000)),,no
+federal-baseline.rules.ts,fr_fed_aotc_income_phaseout,us,AOTC,income,eligibility_test,(assert (<= annualMAGI 9000000)),,no
+federal-baseline.rules.ts,fr_fed_medicaid_reasonable_compat,us,MEDICAID,income,verification_rule,(assert (<= incomeDiscrepancyPercent compatThresholdPercent)),,no
+federal-baseline.rules.ts,fr_fed_doc_income_30d,us,SNAP,document_validation,recency_check,(assert (<= documentAgeDays 30)),,no
+federal-baseline.rules.ts,fr_fed_doc_utility_bill_90d,us,SNAP,document_validation,recency_check,(assert (<= documentAgeDays 90)),,no
+federal-baseline.rules.ts,fr_pa_doc_utility_bill_60d,pa,LIHEAP,document_validation,recency_check,(assert (<= documentAgeDays 60)),,no
+federal-baseline.rules.ts,fr_md_doc_utility_bill_30d,md,MD_LIHEAP,document_validation,recency_check,(assert (<= documentAgeDays 30)),,no
+federal-baseline.rules.ts,fr_fed_doc_id_not_expired,us,SNAP,document_validation,expiry_check,(assert (<= verificationDate expiryDate)),,no
+federal-baseline.rules.ts,fr_fed_doc_abawd_work_verification,us,SNAP,document_validation,work_verification,(assert (>= verifiedHours 80)),,no
+federal-baseline.rules.ts,fr_fed_chip_income_200,us,CHIP,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),,no
+federal-baseline.rules.ts,fr_fed_ievs_discrepancy_threshold,US,SNAP,income,cross_match_threshold,(assert (and (> discrepancyPct 1000) (> discrepancyCents 10000))),,no
+fl.rules.ts,fr_fl_snap_gross_130fpl,fl,fl_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+fl.rules.ts,fr_fl_snap_net_100fpl,fl,fl_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+fl.rules.ts,fr_fl_snap_resource_limit,fl,fl_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+fl.rules.ts,fr_fl_tanf_48_month_limit,fl,fl_tanf,time_limits,lifetime_limit,(assert (<= tcaCountableMonths 48)),<expr:FY2026>,yes
+fl.rules.ts,fr_fl_tanf_income_gross,fl,fl_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+fl.rules.ts,fr_fl_medicaid_non_expansion_parents_26fpl,fl,fl_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 26 federalPovertyLevel))),<expr:FY2026>,yes
+ga.rules.ts,fr_ga_snap_gross_income_130fpl,ga,ga_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ga.rules.ts,fr_ga_snap_resource_limit,ga,ga_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+ga.rules.ts,fr_ga_tanf_lifetime_limit,ga,ga_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ga.rules.ts,fr_ga_tanf_income_17fpl,ga,ga_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 17 federalPovertyLevel))),<expr:FY2026>,yes
+ga.rules.ts,fr_ga_medicaid_pathways_100fpl,ga,ga_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+ia.rules.ts,fr_ia_snap_bbce_gross_160fpl,ia,ia_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 160 federalPovertyLevel))),<expr:FY2026>,yes
+ia.rules.ts,fr_ia_snap_resource_waived_bbce,ia,ia_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+ia.rules.ts,fr_ia_tanf_lifetime_limit,ia,ia_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ia.rules.ts,fr_ia_tanf_income_21fpl,ia,ia_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 21 federalPovertyLevel))),<expr:FY2026>,yes
+ia.rules.ts,fr_ia_medicaid_magi_138fpl,ia,ia_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+in.rules.ts,fr_in_tanf_60_month_limit,in,in_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+in.rules.ts,fr_in_tanf_income_gross,in,in_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+in.rules.ts,fr_in_tanf_asset_limit,in,in_tanf,assets,eligibility_test,(assert (<= countableAssets 150000)),<expr:FY2026>,yes
+in.rules.ts,fr_in_tanf_work_exempt_disability,in,in_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+in.rules.ts,fr_in_tanf_work_exempt_infant,in,in_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+in.rules.ts,fr_in_snap_net_100fpl,in,in_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+ks.rules.ts,fr_ks_snap_gross_income_130fpl,ks,ks_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ks.rules.ts,fr_ks_snap_resource_limit,ks,ks_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+ks.rules.ts,fr_ks_tanf_lifetime_limit,ks,ks_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ks.rules.ts,fr_ks_tanf_income_38fpl,ks,ks_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 38 federalPovertyLevel))),<expr:FY2026>,yes
+ks.rules.ts,fr_ks_medicaid_non_expansion_parents_33fpl,ks,ks_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 33 federalPovertyLevel))),<expr:FY2026>,yes
+ky.rules.ts,fr_ky_snap_gross_income_130fpl,ky,ky_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ky.rules.ts,fr_ky_snap_resource_limit,ky,ky_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+ky.rules.ts,fr_ky_tanf_lifetime_limit,ky,ky_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ky.rules.ts,fr_ky_tanf_income_56fpl,ky,ky_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 56 federalPovertyLevel))),<expr:FY2026>,yes
+ky.rules.ts,fr_ky_medicaid_magi_138fpl,ky,ky_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+la.rules.ts,fr_la_snap_gross_income_130fpl,la,la_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+la.rules.ts,fr_la_snap_resource_limit,la,la_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+la.rules.ts,fr_la_tanf_state_time_limit,la,la_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 24)),<expr:FY2026>,yes
+la.rules.ts,fr_la_tanf_income_15fpl,la,la_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 15 federalPovertyLevel))),<expr:FY2026>,yes
+la.rules.ts,fr_la_medicaid_magi_138fpl,la,la_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+ma.rules.ts,fr_ma_snap_gross_income_200fpl,ma,ma_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+ma.rules.ts,fr_ma_snap_resource_waived_bbce,ma,ma_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+ma.rules.ts,fr_ma_tanf_state_time_limit,ma,ma_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ma.rules.ts,fr_ma_tanf_income_115fpl,ma,ma_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 115 federalPovertyLevel))),<expr:FY2026>,yes
+ma.rules.ts,fr_ma_medicaid_magi_138fpl,ma,ma_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+md-programs.rules.ts,fr_md_snap_gross_income_200fpl,md,MD_SNAP,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),,no
+md-programs.rules.ts,fr_md_tanf_income_200fpl,md,MD_TANF,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),,no
+md-programs.rules.ts,fr_md_medassist_magi_138fpl,md,MD_MEDASSIST,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),,no
+md-programs.rules.ts,fr_md_ohep_60smi_md_program,md,MD_OHEP,income,eligibility_test,(assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents))),,no
+md-programs.rules.ts,fr_md_ccap_income_300fpl,md,MD_CCAP,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 300 federalPovertyLevel))),,no
+md.rules.ts,fr_md_snap_gross_income_200fpl_bbce,md,md_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:MD_FY2026>,yes
+md.rules.ts,fr_md_snap_resource_test_waived_bbce,md,md_snap,resources,eligibility_test,(assert true),<expr:MD_FY2026>,yes
+md.rules.ts,fr_md_tanf_lifetime_limit,md,md_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:MD_FY2026>,yes
+md.rules.ts,fr_md_tanf_income_185fpl,md,md_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:MD_FY2026>,yes
+md.rules.ts,fr_md_medassist_magi_138fpl,md,md_medassist,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:MD_FY2026>,yes
+md.rules.ts,fr_md_ohep_income_60smi,md,md_ohep,income,eligibility_test,(assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents))),<expr:MD_FY2026>,yes
+mn.rules.ts,fr_mn_snap_gross_income_165fpl,mn,mn_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 165 federalPovertyLevel))),<expr:FY2026>,yes
+mn.rules.ts,fr_mn_snap_resource_waived_bbce,mn,mn_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+mn.rules.ts,fr_mn_tanf_lifetime_limit,mn,mn_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+mn.rules.ts,fr_mn_tanf_income_74fpl,mn,mn_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 74 federalPovertyLevel))),<expr:FY2026>,yes
+mn.rules.ts,fr_mn_medicaid_magi_138fpl,mn,mn_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+mo.rules.ts,fr_mo_snap_gross_income_130fpl,mo,mo_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+mo.rules.ts,fr_mo_snap_resource_limit,mo,mo_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+mo.rules.ts,fr_mo_tanf_lifetime_limit,mo,mo_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+mo.rules.ts,fr_mo_tanf_income_45fpl,mo,mo_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 45 federalPovertyLevel))),<expr:FY2026>,yes
+mo.rules.ts,fr_mo_medicaid_magi_138fpl,mo,mo_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+ms.rules.ts,fr_ms_snap_gross_income_130fpl,ms,ms_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ms.rules.ts,fr_ms_snap_resource_limit,ms,ms_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+ms.rules.ts,fr_ms_tanf_state_24month_limit,ms,ms_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 24)),<expr:FY2026>,yes
+ms.rules.ts,fr_ms_tanf_income_22fpl,ms,ms_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 22 federalPovertyLevel))),<expr:FY2026>,yes
+ms.rules.ts,fr_ms_medicaid_non_expansion_parents_27fpl,ms,ms_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 27 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_mt_tanf_60_month_limit,mt,mt_tanf,time_limits,lifetime_limit,(assert (<= mtTanfCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_mt_tanf_income_gross,mt,mt_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_mt_snap_bbce_200fpl,mt,mt_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_mt_snap_net_100fpl,mt,mt_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_id_tanf_24_month_limit,id,id_tanf,time_limits,lifetime_limit,(assert (<= idTanfCountableMonths 24)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_id_tanf_income_gross,id,id_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_id_snap_gross_130fpl,id,id_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_id_snap_net_100fpl,id,id_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_wy_tanf_60_month_limit,wy,wy_tanf,time_limits,lifetime_limit,(assert (<= wyTanfCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_wy_tanf_income_gross,wy,wy_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_wy_snap_gross_130fpl,wy,wy_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_wy_snap_net_100fpl,wy,wy_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nd_tanf_60_month_limit,nd,nd_tanf,time_limits,lifetime_limit,(assert (<= ndTanfCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nd_tanf_income_gross,nd,nd_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nd_snap_bbce_200fpl,nd,nd_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nd_snap_net_100fpl,nd,nd_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_sd_tanf_60_month_limit,sd,sd_tanf,time_limits,lifetime_limit,(assert (<= sdTanfCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_sd_tanf_income_gross,sd,sd_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_sd_snap_gross_130fpl,sd,sd_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_sd_snap_net_100fpl,sd,sd_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_vt_tanf_60_month_limit,vt,vt_tanf,time_limits,lifetime_limit,(assert (<= vtReachUpCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_vt_tanf_income_gross,vt,vt_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_vt_snap_bbce_185fpl,vt,vt_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_vt_snap_net_100fpl,vt,vt_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nh_tanf_60_month_limit,nh,nh_tanf,time_limits,lifetime_limit,(assert (<= nhFamilyAssistCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nh_tanf_income_gross,nh,nh_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nh_snap_bbce_185fpl,nh,nh_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_nh_snap_net_100fpl,nh,nh_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_me_tanf_60_month_limit,me,me_tanf,time_limits,lifetime_limit,(assert (<= meAspireCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_me_tanf_income_gross,me,me_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_me_snap_bbce_185fpl,me,me_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_me_snap_net_100fpl,me,me_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ak_tanf_60_month_limit,ak,ak_tanf,time_limits,lifetime_limit,(assert (<= akAtapCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ak_tanf_income_gross,ak,ak_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ak_snap_bbce_200fpl,ak,ak_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ak_snap_net_100fpl,ak,ak_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_hi_tanf_60_month_limit,hi,hi_tanf,time_limits,lifetime_limit,(assert (<= hiFamCountableMonths 60)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_hi_tanf_income_gross,hi,hi_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_hi_snap_bbce_200fpl,hi,hi_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_hi_snap_net_100fpl,hi,hi_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ri_tanf_48_month_limit,ri,ri_tanf,time_limits,lifetime_limit,(assert (<= riFipCountableMonths 48)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ri_tanf_income_gross,ri,ri_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ri_snap_bbce_185fpl,ri,ri_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+mt-id-wy-nd-sd-vt-nh-me-ak-hi-ri.rules.ts,fr_ri_snap_net_100fpl,ri,ri_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+nc.rules.ts,fr_nc_snap_gross_income_130fpl,nc,nc_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+nc.rules.ts,fr_nc_snap_resource_limit,nc,nc_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+nc.rules.ts,fr_nc_tanf_lifetime_limit,nc,nc_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+nc.rules.ts,fr_nc_tanf_income_49fpl,nc,nc_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 49 federalPovertyLevel))),<expr:FY2026>,yes
+nc.rules.ts,fr_nc_medicaid_magi_138fpl,nc,nc_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+ne.rules.ts,fr_ne_snap_gross_income_130fpl,ne,ne_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ne.rules.ts,fr_ne_snap_resource_limit,ne,ne_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+ne.rules.ts,fr_ne_tanf_lifetime_limit,ne,ne_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ne.rules.ts,fr_ne_tanf_income_51fpl,ne,ne_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 51 federalPovertyLevel))),<expr:FY2026>,yes
+ne.rules.ts,fr_ne_medicaid_magi_138fpl,ne,ne_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+nj.rules.ts,fr_nj_snap_gross_income_185fpl,nj,nj_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+nj.rules.ts,fr_nj_snap_resource_waived_bbce,nj,nj_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+nj.rules.ts,fr_nj_tanf_lifetime_limit,nj,nj_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+nj.rules.ts,fr_nj_tanf_income_30fpl,nj,nj_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 30 federalPovertyLevel))),<expr:FY2026>,yes
+nj.rules.ts,fr_nj_medicaid_magi_138fpl,nj,nj_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+nv.rules.ts,fr_nv_snap_bbce_gross_200fpl,nv,nv_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+nv.rules.ts,fr_nv_snap_resource_waived_bbce,nv,nv_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+nv.rules.ts,fr_nv_tanf_lifetime_limit,nv,nv_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+nv.rules.ts,fr_nv_tanf_income_37fpl,nv,nv_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 37 federalPovertyLevel))),<expr:FY2026>,yes
+nv.rules.ts,fr_nv_medicaid_magi_138fpl,nv,nv_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+ny.rules.ts,fr_ny_snap_bbce_tier_a_200fpl,ny,ny_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+ny.rules.ts,fr_ny_snap_bbce_tier_b_150fpl,ny,ny_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 150 federalPovertyLevel))),<expr:FY2026>,yes
+ny.rules.ts,fr_ny_snap_bbce_tier_c_130fpl,ny,ny_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ny.rules.ts,fr_ny_snap_resource_waived_bbce,ny,ny_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+ny.rules.ts,fr_ny_tanf_lifetime_limit,ny,ny_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ny.rules.ts,fr_ny_tanf_income_38fpl,ny,ny_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 38 federalPovertyLevel))),<expr:FY2026>,yes
+ny.rules.ts,fr_ny_medicaid_magi_138fpl,ny,ny_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+nyc.rules.ts,fr_nyc_snap_bbce_flat_200fpl,nyc,nyc_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+nyc.rules.ts,fr_nyc_snap_resource_waived_bbce,nyc,nyc_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+nyc.rules.ts,fr_nyc_sna_cash_24month_limit,nyc,nyc_sna,time_limits,lifetime_limit,(assert (<= snaCountableMonths 24)),<expr:FY2026>,yes
+nyc.rules.ts,fr_nyc_medicaid_magi_138fpl,nyc,nyc_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+oh.rules.ts,fr_oh_snap_bbce_200fpl,oh,oh_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+oh.rules.ts,fr_oh_snap_net_100fpl,oh,oh_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+oh.rules.ts,fr_oh_snap_asset_test_waived,oh,oh_snap,assets,eligibility_test,(assert (= ohSnapAssetTestApplies 0)),<expr:FY2026>,yes
+oh.rules.ts,fr_oh_tanf_36_month_limit,oh,oh_tanf,time_limits,lifetime_limit,(assert (<= owfCountableMonths 36)),<expr:FY2026>,yes
+oh.rules.ts,fr_oh_tanf_income_gross,oh,oh_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+oh.rules.ts,fr_oh_medicaid_magi_138fpl,oh,oh_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+ok.rules.ts,fr_ok_snap_gross_income_130fpl,ok,ok_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+ok.rules.ts,fr_ok_snap_resource_limit,ok,ok_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+ok.rules.ts,fr_ok_tanf_lifetime_limit,ok,ok_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+ok.rules.ts,fr_ok_tanf_income_17fpl,ok,ok_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 17 federalPovertyLevel))),<expr:FY2026>,yes
+ok.rules.ts,fr_ok_medicaid_sooner_care_magi_138fpl,ok,ok_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+or.rules.ts,fr_or_snap_gross_income_185fpl,or,or_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+or.rules.ts,fr_or_snap_resource_waived_bbce,or,or_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+or.rules.ts,fr_or_tanf_lifetime_limit,or,or_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+or.rules.ts,fr_or_tanf_income_60fpl,or,or_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 60 federalPovertyLevel))),<expr:FY2026>,yes
+or.rules.ts,fr_or_medicaid_magi_138fpl,or,or_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+pa-programs.rules.ts,fr_pa_snap_gross_income_160fpl,pa,PA_SNAP,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 160 federalPovertyLevel))),,no
+pa-programs.rules.ts,fr_pa_tanf_income_185fpl,pa,PA_TANF,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),,no
+pa-programs.rules.ts,fr_pa_tanf_lifetime_limit,pa,PA_TANF,temporal,eligibility_test,(assert (<= tanfCountableMonths 60)),,no
+pa-programs.rules.ts,fr_pa_medicaid_magi_138fpl,pa,PA_MEDICAID,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),,no
+pa-programs.rules.ts,fr_pa_liheap_60smi_pa_program,pa,PA_LIHEAP,income,eligibility_test,(assert (<= (* 100 grossIncomeCents) (* 60 smiMonthlyCents))),,no
+pa-programs.rules.ts,fr_pa_chip_income_300fpl,pa,PA_CHIP,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 300 federalPovertyLevel))),,no
+pa.rules.ts,fr_pa_snap_gross_income_160fpl,pa,pa_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 160 federalPovertyLevel))),<expr:FY2026>,yes
+pa.rules.ts,fr_pa_snap_resource_limit,pa,pa_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+pa.rules.ts,fr_pa_tanf_lifetime_limit,pa,pa_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+pa.rules.ts,fr_pa_tanf_income_185fpl,pa,pa_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 185 federalPovertyLevel))),<expr:FY2026>,yes
+pa.rules.ts,fr_pa_medicaid_magi_138fpl,pa,pa_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+phl.rules.ts,fr_phl_loop_ownership_years,phl,PHL_LOOP,categorical,eligibility_test,(assert (>= yearsOwned 10)),,no
+phl.rules.ts,fr_phl_loop_primary_residence,phl,PHL_LOOP,categorical,eligibility_test,(assert (= isPrimaryResidence true)),,no
+phl.rules.ts,fr_phl_loop_assessment_value_cap,phl,PHL_LOOP,assets,eligibility_test,(assert (<= assessedValueCents 35000000)),,no
+phl.rules.ts,fr_phl_loop_assessment_increase,phl,PHL_LOOP,categorical,eligibility_test,(assert (>= assessedValueIncreasePct 100)),,no
+phl.rules.ts,fr_phl_tax_freeze_age,phl,PHL_TAX_FREEZE,categorical,eligibility_test,(assert (>= age 65)),,no
+phl.rules.ts,fr_phl_tax_freeze_primary_residence,phl,PHL_TAX_FREEZE,categorical,eligibility_test,(assert (= isPrimaryResidence true)),,no
+phl.rules.ts,fr_phl_tax_freeze_income,phl,PHL_TAX_FREEZE,income,eligibility_test,(assert (<= grossAnnualIncomeCents 3350000)),,no
+phl.rules.ts,fr_phl_bsrp_income_ami80,phl,PHL_BSRP,income,eligibility_test,(assert (<= (* 100 grossAnnualIncomeCents) (* 80 ami100PctCents))),,no
+phl.rules.ts,fr_phl_bsrp_ownership_min,phl,PHL_BSRP,categorical,eligibility_test,(assert (>= yearsOwned 1)),,no
+phl.rules.ts,fr_phl_bsrp_primary_residence,phl,PHL_BSRP,categorical,eligibility_test,(assert (= isPrimaryResidence true)),,no
+phl.rules.ts,fr_phl_city_id_residency,phl,PHL_CITY_ID,categorical,eligibility_test,(assert (= isPhiladelphiaResident true)),,no
+phl.rules.ts,fr_phl_city_id_guardian_consent,phl,PHL_CITY_ID,categorical,eligibility_test,(assert (=> (< age 14) (= guardianConsentPresent true))),,no
+phl.rules.ts,fr_phl_wage_tax_refund_residency,phl,PHL_WAGE_TAX_REFUND,categorical,eligibility_test,(assert (= isPhiladelphiaResident true)),,no
+phl.rules.ts,fr_phl_wage_tax_refund_income,phl,PHL_WAGE_TAX_REFUND,income,eligibility_test,(assert (<= grossAnnualIncomeCents fplCents)),,no
+phl.rules.ts,fr_phl_wage_tax_refund_payment,phl,PHL_WAGE_TAX_REFUND,categorical,eligibility_test,(assert (> wageTaxPaidCents 0)),,no
+phl.rules.ts,fr_phl_splash_income_150fpl,phl,PHL_SPLASH,income,eligibility_test,(assert (<= (* 100 grossMonthlyIncomeCents) (* 150 fplMonthlyCents))),,no
+phl.rules.ts,fr_phl_splash_pwd_account,phl,PHL_SPLASH,categorical,eligibility_test,(assert (= isPwdAccountHolder true)),,no
+phl.rules.ts,fr_phl_splash_residency,phl,PHL_SPLASH,categorical,eligibility_test,(assert (= isPhiladelphiaResident true)),,no
+phl.rules.ts,fr_phl_uesf_income_175fpl,phl,PHL_UESF,income,eligibility_test,(assert (or receivesSnapTanfSsi (<= (* 100 grossMonthlyIncomeCents) (* 175 fplMonthlyCents)))),,no
+phl.rules.ts,fr_phl_uesf_shutoff_emergency,phl,PHL_UESF,categorical,eligibility_test,(assert (or hasShutoffNotice utilityServiceTerminated)),,no
+phl.rules.ts,fr_phl_homestead_owner_occupied,phl,PHL_HOMESTEAD,categorical,eligibility_test,(assert (= isOwnerOccupied true)),,no
+phl.rules.ts,fr_phl_homestead_exemption_amount,phl,PHL_HOMESTEAD,benefit_amount,benefit_cap,(assert (= homesteadExemptionCents 10000000)),,no
+sc.rules.ts,fr_sc_snap_gross_income_130fpl,sc,sc_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+sc.rules.ts,fr_sc_snap_resource_limit,sc,sc_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+sc.rules.ts,fr_sc_tanf_state_time_limit,sc,sc_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 24)),<expr:FY2026>,yes
+sc.rules.ts,fr_sc_tanf_income_28fpl,sc,sc_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 28 federalPovertyLevel))),<expr:FY2026>,yes
+sc.rules.ts,fr_sc_medicaid_children_208fpl,sc,sc_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 208 federalPovertyLevel))),<expr:FY2026>,yes
+tn.rules.ts,fr_tn_snap_gross_income_130fpl,tn,tn_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+tn.rules.ts,fr_tn_snap_resource_limit,tn,tn_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+tn.rules.ts,fr_tn_tanf_lifetime_limit,tn,tn_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+tn.rules.ts,fr_tn_tanf_income_17fpl,tn,tn_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 17 federalPovertyLevel))),<expr:FY2026>,yes
+tn.rules.ts,fr_tn_medicaid_children_250fpl,tn,tn_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 250 federalPovertyLevel))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_60_month_limit,il,il_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_income_gross,il,il_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_snap_bbce_165fpl,il,il_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 165 federalPovertyLevel))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_snap_net_income_100fpl,il,il_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_tx_tanf_no_asset_test,tx,tx_tanf,assets,eligibility_test,(assert (= tanfAssetTestApplies 0)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_fl_tanf_asset_standard,fl,fl_tanf,assets,eligibility_test,(assert (<= countableAssets 200000)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_fl_tanf_asset_elderly,fl,fl_tanf,assets,eligibility_test,(assert (or (= householdHasElderly 0) (<= countableAssets 300000))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_oh_tanf_asset_limit,oh,oh_tanf,assets,eligibility_test,(assert (<= owfCountableAssets 100000)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_asset_limit,il,il_tanf,assets,eligibility_test,(assert (<= countableAssets 250000)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_tx_tanf_work_exempt_disability,tx,tx_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_tx_tanf_work_exempt_infant,tx,tx_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_fl_tanf_work_exempt_disability,fl,fl_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_fl_tanf_work_exempt_infant,fl,fl_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_oh_tanf_work_exempt_disability,oh,oh_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_oh_tanf_work_exempt_infant,oh,oh_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_work_exempt_disability,il,il_tanf,work_requirements,exemption,(assert (or (= hasCertifiedDisability 0) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_work_exempt_infant,il,il_tanf,work_requirements,exemption,(assert (or (> infantAgeMonths 11) (= workParticipationExempt 1))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_tx_tanf_sanction_full,tx,tx_tanf,sanctions,sanction,(assert (or (= tanfSanctionApplied 0) (= tanfGrantCents 0))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_fl_tanf_sanction_partial,fl,fl_tanf,sanctions,sanction,(assert (or (= tanfAdultSanctioned 0) (= tanfAdultShareCents 0))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_oh_tanf_sanction_adult,oh,oh_tanf,sanctions,sanction,(assert (or (= owfSanctionApplied 0) (= owfAdultBenefitCents 0))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_sanction_graduated,il,il_tanf,sanctions,sanction,(assert (or (= tanfSanctionApplied 0) (>= tanfSanctionDurationMonths 3))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_tx_tanf_eid_phase1_100pct,tx,tx_tanf,income,earned_income_disregard,(assert (or (= txEidPhase 2) (<= countableIncome (- monthlyGrossIncome monthlyEarnedIncome)))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_tx_tanf_eid_phase2_50pct,tx,tx_tanf,income,earned_income_disregard,(assert (or (= txEidPhase 1) (<= (* 2 countableIncome) (- (* 2 monthlyGrossIncome) monthlyEarnedIncome)))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_fl_tanf_eid_200_plus_50pct,fl,fl_tanf,income,earned_income_disregard,(assert (<= (+ (* 2 countableIncome) monthlyEarnedIncome 40000) (* 2 monthlyGrossIncome))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_oh_tanf_eid_250_plus_50pct,oh,oh_tanf,income,earned_income_disregard,(assert (<= (+ (* 2 countableIncome) monthlyEarnedIncome 50000) (* 2 monthlyGrossIncome))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_eid_200_plus_third,il,il_tanf,income,earned_income_disregard,(assert (<= (+ (* 3 countableIncome) monthlyEarnedIncome 60000) (* 3 monthlyGrossIncome))),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_tx_tanf_benefit_cap,tx,tx_tanf,benefit_calculation,benefit_cap,(assert (<= tanfMonthlyCents tanfMaxBenefitCents)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_fl_tanf_benefit_cap,fl,fl_tanf,benefit_calculation,benefit_cap,(assert (<= tanfMonthlyCents tanfMaxBenefitCents)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_oh_tanf_benefit_cap,oh,oh_tanf,benefit_calculation,benefit_cap,(assert (<= owfMonthlyCents owfMaxBenefitCents)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_il_tanf_benefit_cap,il,il_tanf,benefit_calculation,benefit_cap,(assert (<= tanfMonthlyCents tanfMaxBenefitCents)),<expr:FY2026>,yes
+tx-fl-oh-il.rules.ts,fr_oh_snap_gross_130fpl,oh,oh_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+tx.rules.ts,fr_tx_snap_gross_130fpl,tx,tx_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+tx.rules.ts,fr_tx_snap_net_100fpl,tx,tx_snap,income,eligibility_test,(assert (<= (* 100 monthlyNetIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+tx.rules.ts,fr_tx_snap_resource_limit,tx,tx_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+tx.rules.ts,fr_tx_tanf_60_month_limit,tx,tx_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+tx.rules.ts,fr_tx_tanf_income_gross,tx,tx_tanf,income,eligibility_test,(assert (<= monthlyGrossIncome tanfPaymentStandard)),<expr:FY2026>,yes
+tx.rules.ts,fr_tx_medicaid_non_expansion_parents_15fpl,tx,tx_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 15 federalPovertyLevel))),<expr:FY2026>,yes
+wa.rules.ts,fr_wa_snap_gross_income_200fpl,wa,wa_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+wa.rules.ts,fr_wa_snap_resource_waived_bbce,wa,wa_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+wa.rules.ts,fr_wa_tanf_lifetime_limit,wa,wa_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+wa.rules.ts,fr_wa_tanf_income_30fpl,wa,wa_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 30 federalPovertyLevel))),<expr:FY2026>,yes
+wa.rules.ts,fr_wa_medicaid_magi_138fpl,wa,wa_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes
+wi.rules.ts,fr_wi_snap_gross_income_200fpl,wi,wi_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 200 federalPovertyLevel))),<expr:FY2026>,yes
+wi.rules.ts,fr_wi_snap_resource_waived_bbce,wi,wi_snap,resources,eligibility_test,(assert (<= resourceCents 999999999)),<expr:FY2026>,yes
+wi.rules.ts,fr_wi_tanf_lifetime_limit,wi,wi_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+wi.rules.ts,fr_wi_tanf_income_115fpl,wi,wi_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 115 federalPovertyLevel))),<expr:FY2026>,yes
+wi.rules.ts,fr_wi_medicaid_adults_100fpl,wi,wi_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 100 federalPovertyLevel))),<expr:FY2026>,yes
+wv.rules.ts,fr_wv_snap_gross_income_130fpl,wv,wv_snap,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 130 federalPovertyLevel))),<expr:FY2026>,yes
+wv.rules.ts,fr_wv_snap_resource_limit,wv,wv_snap,resources,eligibility_test,(assert (<= resourceCents 275000)),<expr:FY2026>,yes
+wv.rules.ts,fr_wv_tanf_lifetime_limit,wv,wv_tanf,time_limits,lifetime_limit,(assert (<= tanfCountableMonths 60)),<expr:FY2026>,yes
+wv.rules.ts,fr_wv_tanf_income_35fpl,wv,wv_tanf,income,eligibility_test,(assert (<= (* 100 monthlyGrossIncome) (* 35 federalPovertyLevel))),<expr:FY2026>,yes
+wv.rules.ts,fr_wv_medicaid_magi_138fpl,wv,wv_medicaid,income,eligibility_test,(assert (<= (* 100 magiIncome) (* 138 federalPovertyLevel))),<expr:FY2026>,yes

@@ -1,0 +1,9 @@
+interaction_type	courtesy_rating	helpfulness_rating	clarity_rating	wait_time_minutes	issue_resolved	feedback_text	source_file	evidence_tier
+in_person	5	5	4	8	true	Staff was extremely helpful explaining the income deduction rules.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+phone	4	4	5	12	true	Clear explanation of ABAWD waiver status for my county.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+in_person	3	4	3	35	false	Had to return because the document checklist was incomplete.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+phone	5	5	5	5	true	Issue resolved in one call. Very courteous and efficient.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+in_person	2	3	2	60	false	Long wait time. Needed multiple follow-up contacts.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+portal	4	4	4	0	true	Portal submission was smooth once I found the right form.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+phone	5	5	5	7	true	Worker proactively identified an additional deduction I was eligible for.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+in_person	3	3	3	20	true	Office was helpful but the paperwork itself is confusing.	seedAdminBurden.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

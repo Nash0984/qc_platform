@@ -1,0 +1,8 @@
+limiter_name	windowMs	max	notes	source_file	evidence_tier
+standardRateLimiter	900000 (15 min)	role-tiered (see RATE_LIMIT_TIERS)	Default limiter for authenticated routes	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+authRateLimiter	900000 (15 min)	5 (production; env-configurable)	skipSuccessfulRequests=true; blocks brute-force enumeration on login/auth endpoints	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+aiRateLimiter	60000 (1 min)	30 admin / 20 navigator+worker / other roles vary / 30 anonymous default	Per-minute budget for AI-backed endpoints	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+uploadRateLimiter	3600000 (1 hr)	200 admin / 100 navigator+worker / 5 anonymous	Per-hour budget for file upload endpoints	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+publicRateLimiter	60000 (1 min)	100	Flat limit for unauthenticated public routes	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+aiIntensiveRateLimiter	60000 (1 min)	10	Tighter budget for AI-intensive (higher-cost) endpoints	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+aggressiveRateLimiter	900000 (15 min)	10	skipSuccessfulRequests=false; used for already-flagged/blocked callers	enhancedRateLimiting.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

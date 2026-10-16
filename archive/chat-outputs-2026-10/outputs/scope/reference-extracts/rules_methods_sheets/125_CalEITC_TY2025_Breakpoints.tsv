@@ -1,0 +1,5 @@
+minChildren	phaseInRate	phaseInEndCents	maxCreditCents	phaseOutStartCents	phaseOutEndCents	taxYear	source_file	evidence_tier
+0	0.305	83600	25500	849000	2400100	2025	calEitcTable.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- FTB Form 3514 TY2025 piecewise-linear schedule; Cal. Rev. & Tax. Code Section 17052
+1	0.34	595600	202500	1553700	3095000	2025	calEitcTable.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- FTB Form 3514 TY2025 piecewise-linear schedule; Cal. Rev. & Tax. Code Section 17052
+2	0.4	839000	335600	1653700	3095000	2025	calEitcTable.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- FTB Form 3514 TY2025 piecewise-linear schedule; Cal. Rev. & Tax. Code Section 17052
+3	0.45	834700	375600	1853500	3290000	2025	calEitcTable.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- FTB Form 3514 TY2025 piecewise-linear schedule; Cal. Rev. & Tax. Code Section 17052

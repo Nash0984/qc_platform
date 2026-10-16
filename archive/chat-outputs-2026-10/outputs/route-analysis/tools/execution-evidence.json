@@ -1,0 +1,72 @@
+[
+ {
+  "id": "H-01a",
+  "ok": true,
+  "text": "applicant with NO household reads work-requirement status of arbitrary case 987654 -> HTTP 200; fields returned: clientCaseId, isSubjectToWorkRequirement, currentMonthHours, swicaWageRecordFound, swicaVerifiedHours"
+ },
+ {
+  "id": "H-01b",
+  "ok": true,
+  "text": "same applicant WRITES 40 self-reported hours onto case 987654 -> HTTP 200"
+ },
+ {
+  "id": "H-01c",
+  "ok": true,
+  "text": "an applicant WITH a household is correctly refused for a case that is not theirs -> HTTP 403 (the guard works only after a household exists)"
+ },
+ {
+  "id": "H-02a",
+  "ok": true,
+  "text": "EBT claims guard is fail-closed for an applicant with no household -> HTTP 403 (the correct pattern; compare H-01)"
+ },
+ {
+  "id": "H-02b",
+  "ok": true,
+  "text": "a worker from TENANT-B reads claims for case 42 -> HTTP 200; the data call received only the case id ([42]), no tenant"
+ },
+ {
+  "id": "H-03a",
+  "ok": true,
+  "text": "database failure -> HTTP 200, success=true, tracked=0, compliant=0 (a report that looks real but is empty)"
+ },
+ {
+  "id": "H-03b",
+  "ok": true,
+  "text": "report states statutory authority \"42 U.S.C. §1396o-1 as amended by P.L. 119-21 §4001\" and an implementation deadline of 2026-10-01"
+ },
+ {
+  "id": "H-03c",
+  "ok": true,
+  "text": "tenant filter present with a tenant (true); with tenantId = null the query has NO tenant condition (true) so it aggregates every tenant"
+ },
+ {
+  "id": "H-04a",
+  "ok": true,
+  "text": "on 2026-10-06 the default fiscal year is 2026, but federal fiscal year 2027 began on 2026-10-01"
+ },
+ {
+  "id": "H-04b",
+  "ok": true,
+  "text": "\"regulatoryDeadline\" = Jan 24, 2027 (first day of the current month + 115 days); 7 CFR 275.21(b)(2) counts 115 days from the END of the sample month, which for the September 2026 sample month is 2027-01-23"
+ },
+ {
+  "id": "H-04c",
+  "ok": true,
+  "text": "target sample size is fixed at 60; 7 of 60 reports 11.7% complete; 7 CFR 275.11(b) sets annual sample sizes by caseload tier (hundreds of cases)"
+ },
+ {
+  "id": "H-05a",
+  "ok": true,
+  "text": "POST /appointments returns status \"scheduled\" with confirmation APPT-1791320701207 and persists nothing (inserts: 0)"
+ },
+ {
+  "id": "H-05b",
+  "ok": true,
+  "text": "GET /queue/live reports the real call count (37) next to hard-coded values: in queue 0, agents available 1, abandonment 0"
+ },
+ {
+  "id": "H-06",
+  "ok": true,
+  "text": "a case with status \"denied\" is shown as \"Determined Eligible — Z3 Verified\"; rows from two tenants returned together (2); the query has no tenant condition"
+ }
+]

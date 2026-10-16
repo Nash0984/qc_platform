@@ -1,0 +1,924 @@
+<title>QC Reviewer Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;500;600&display=swap">
+<style>
+/* Design: a calm, focused desk for a QC reviewer. Warm stone ground, deep teal accent, serif numerals (Newsreader) for the
+   figures that matter, Inter for working text, JetBrains Mono for case numbers. Colour is reserved for status:
+   rose = past limit/error, amber = due soon, green = clear. One guided flow per case (Handbook steps 211–217). */
+:root{
+  --bg:#f5f4f0;--surface:#ffffff;--surface2:#efede7;--fg:#1c2426;--muted:#667270;--line:#e2dfd7;
+  --accent:#0e6e68;--accent2:#0a524d;--accent-soft:#dff0ee;--accent-fg:#ffffff;
+  --amber:#9c5a00;--amber-soft:#fcefd6;--rose:#b3362b;--rose-soft:#fbe4e0;--green:#2a7a4b;--green-soft:#e0f1e6;--blue:#3a6aa3;--blue-soft:#e4ecf7;
+  --shadow:0 1px 2px rgba(24,34,32,.05),0 6px 20px rgba(24,34,32,.05);
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;--sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--serif:'Newsreader',Georgia,serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1514;--surface:#172120;--surface2:#1e2b29;--fg:#e6ece9;--muted:#94a5a1;--line:#2a3a37;
+  --accent:#52c1b8;--accent2:#7dd6ce;--accent-soft:#15322f;--accent-fg:#08201e;
+  --amber:#e7b25a;--amber-soft:#3a2d12;--rose:#f0877c;--rose-soft:#3b1b18;--green:#6fcf97;--green-soft:#14301f;--blue:#7fb0ea;--blue-soft:#15283d;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1514;--surface:#172120;--surface2:#1e2b29;--fg:#e6ece9;--muted:#94a5a1;--line:#2a3a37;
+  --accent:#52c1b8;--accent2:#7dd6ce;--accent-soft:#15322f;--accent-fg:#08201e;
+  --amber:#e7b25a;--amber-soft:#3a2d12;--rose:#f0877c;--rose-soft:#3b1b18;--green:#6fcf97;--green-soft:#14301f;--blue:#7fb0ea;--blue-soft:#15283d;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:14.5px/1.5 var(--sans);margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.serif{font-family:var(--serif)}
+#app{display:grid;grid-template-columns:92px minmax(0,1fr);min-height:100%}
+nav.rail{position:sticky;top:0;align-self:start;height:100vh;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:18px 8px}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-family:var(--serif);font-size:20px;font-weight:600;margin:0 auto 18px}
+nav.rail button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;border-radius:12px;padding:10px 4px;color:var(--muted);font-size:11.5px;font-weight:500}
+nav.rail button:hover{background:var(--surface2);color:var(--fg)}
+nav.rail button.on{background:var(--accent-soft);color:var(--accent2)}
+.badge{position:absolute;top:4px;right:12px;background:var(--rose);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;font-weight:600}
+.col{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 36px}
+.search{position:relative;flex:1 1 280px;max-width:460px}
+.search input[type=text]{width:100%;padding:9px 14px 9px 36px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted)}
+#qres{position:absolute;left:0;right:0;top:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:6px;box-shadow:var(--shadow);max-height:300px;overflow:auto;display:none}
+#qres button{display:flex;width:100%;gap:10px;justify-content:space-between;text-align:left;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line)}
+#qres button:hover{background:var(--surface2)}
+.spacer{flex:1}
+.seg{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px}
+.seg button{background:transparent;border:0;border-radius:8px;padding:5px 12px;color:var(--muted);font-size:13px;font-weight:500}
+.seg button.on{background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+.topbar select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.note{padding:6px 36px;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 18px;border-bottom:1px solid var(--line)}
+.note b{color:var(--amber)}
+main{padding:28px 36px 64px;max-width:1560px;width:100%}
+h1{font-family:var(--serif);font-size:30px;line-height:1.15;margin:0 0 4px;font-weight:500;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-size:21px;margin:0 0 8px;font-weight:500}
+h3{font-size:12px;margin:0 0 10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.sub{color:var(--muted);margin:0 0 20px;max-width:70ch}
+.small{font-size:12.5px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);min-width:0}
+.card.flat{box-shadow:none}
+.row{display:flex;flex-wrap:wrap;gap:14px}.row>*{min-width:0}
+.chead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:500;background:var(--surface2);color:var(--fg);white-space:nowrap}
+.chip.bad{background:var(--rose-soft);color:var(--rose)}.chip.warn{background:var(--amber-soft);color:var(--amber)}.chip.ok{background:var(--green-soft);color:var(--green)}.chip.info{background:var(--accent-soft);color:var(--accent2)}
+.btn{background:var(--accent);color:var(--accent-fg);border:1px solid var(--accent);border-radius:11px;padding:9px 18px;font-weight:600}
+.btn:hover{background:var(--accent2);border-color:var(--accent2)}
+.btn.sec{background:var(--surface);color:var(--fg);border-color:var(--line)}
+.btn.sec:hover{background:var(--surface2)}
+.btn.sm{padding:5px 12px;font-size:13px;border-radius:9px}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=text],input[type=number],input[type=date],input[type=month],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 10px;max-width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=number]{width:110px;text-align:right;font-variant-numeric:tabular-nums}
+textarea{width:100%;min-height:170px;line-height:1.6}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+label.f>*:not(span){color:var(--fg);font-size:14px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--surface2);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap;font-weight:600}
+tbody tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--surface2)}
+.ln-gate td{background:var(--accent-soft)}
+/* Today */
+.hello{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:22px}
+.focus-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:26px}
+.focus{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);text-align:left;width:100%;cursor:pointer}
+.focus:hover{border-color:var(--accent)}
+.focus .nx{grid-column:1/-1;color:var(--muted);font-size:13.5px}
+.focus .nx b{color:var(--fg);font-weight:500}
+.ring{display:block}
+.vt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 12px}
+.board{display:grid;grid-template-columns:repeat(6,minmax(220px,1fr));gap:14px;overflow-x:auto;padding-bottom:10px}
+.colm{background:var(--surface2);border-radius:16px;padding:12px;min-height:160px}
+.colm h4{margin:0 0 10px;font-size:13px;display:flex;justify-content:space-between;font-weight:600}
+.colm h4 span{color:var(--muted);font-weight:500}
+.kc{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;width:100%;text-align:left}
+.kc:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+.kc .nx{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.kc .al{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.cal{display:grid;grid-template-columns:repeat(14,minmax(92px,1fr));gap:8px;overflow-x:auto}
+.day{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:92px}
+.day.today{border-color:var(--accent);background:var(--accent-soft)}
+.day .dh{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
+.day .dh b{color:var(--fg);font-size:15px}
+.ev{display:block;width:100%;text-align:left;border:0;border-radius:7px;padding:3px 7px;margin-bottom:4px;font-size:11.5px;line-height:1.3}
+.ev.due{background:var(--rose-soft);color:var(--rose)}.ev.task{background:var(--blue-soft);color:var(--blue)}
+/* Case */
+.back{color:var(--accent);text-decoration:none;font-size:13px}
+.chd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin:6px 0 14px}
+.tl{margin-bottom:22px;padding:14px 20px 8px}
+.cgrid{display:grid;grid-template-columns:250px minmax(0,1fr) 340px;gap:26px;align-items:start}
+.steps{list-style:none;margin:0;padding:0;position:sticky;top:84px;display:grid;gap:2px}
+.stp{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;cursor:pointer;background:none;border:0;text-align:left;width:100%}
+.stp:hover{background:var(--surface2)}
+.stp .dot{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--surface);color:var(--muted)}
+.stp b{display:block;font-weight:500;font-size:14px;line-height:1.25}
+.stp small{color:var(--muted);font-size:11.5px}
+.stp.done .dot{background:var(--green);border-color:var(--green);color:#fff}
+.stp.cur{background:var(--accent-soft)}.stp.cur .dot{border-color:var(--accent);color:var(--accent2)}.stp.cur.done .dot{color:#fff}
+.stephead{margin-bottom:18px}
+.stephead small{color:var(--accent2);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:11.5px}
+.stephead p{color:var(--muted);margin:4px 0 0;max-width:62ch}
+.sidep{position:sticky;top:84px;display:grid;gap:14px}
+.sidep .card{margin:0}
+.big{font-family:var(--serif);font-size:38px;line-height:1;font-weight:500;font-variant-numeric:lining-nums tabular-nums}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.pair small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.verdict{border-radius:12px;padding:10px 12px;font-weight:500;font-size:13.5px}
+.verdict.bad{background:var(--rose-soft);color:var(--rose)}.verdict.ok{background:var(--green-soft);color:var(--green)}.verdict.neutral{background:var(--surface2)}
+.todo{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:7px;font-size:13.5px}
+.todo li{display:flex;gap:8px}.todo li::before{content:"○";color:var(--amber)}
+.todo li.ok{color:var(--muted)}.todo li.ok::before{content:"✓";color:var(--green)}
+.ab{display:grid;grid-template-columns:70px 1fr 64px;gap:10px;align-items:center;margin:8px 0;font-size:13px}
+.trk{height:12px;background:var(--surface2);border-radius:99px;overflow:hidden}.trk i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.trk.ew i{background:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:20px;align-items:start}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px;background:var(--surface)}
+details summary{cursor:pointer;font-weight:500}
+.nav2{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+/* element grid */
+.elgrp{margin-bottom:14px}
+.el{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--line)}
+.el:last-child{border-bottom:0}.el .nm{flex:1 1 240px;min-width:0}
+.rs{display:inline-flex;background:var(--surface2);border-radius:10px;padding:2px}
+.rs button{background:transparent;border:0;border-radius:8px;padding:3px 13px;color:var(--muted)}
+.rs button.on1{background:var(--green-soft);color:var(--green);font-weight:600}
+.rs button.on2{background:var(--rose-soft);color:var(--rose);font-weight:600}
+.rs button.on3{background:var(--amber-soft);color:var(--amber);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+.tile b{display:block;font-family:var(--serif);font-size:32px;font-weight:500}
+.tile span{color:var(--muted);font-size:12.5px}
+.tile.bad b{color:var(--rose)}.tile.warn b{color:var(--amber)}.tile.ok b{color:var(--green)}
+.gate{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.bar{height:12px;background:var(--surface2);border-radius:99px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--accent)}
+.filters{display:flex;gap:6px}
+pre.json{overflow-x:auto;background:var(--surface2);padding:12px;border-radius:10px;font-family:var(--mono);font-size:12px;margin:0}
+.aud{font-family:var(--mono);font-size:12px}
+#modal{position:fixed;inset:0;background:rgba(10,18,17,.5);display:none;align-items:flex-start;justify-content:center;padding:8vh 20px;z-index:50;overflow:auto}
+#modal .box{background:var(--surface);border-radius:18px;max-width:680px;width:100%;padding:24px;box-shadow:var(--shadow)}
+#modal pre{white-space:pre-wrap;background:var(--surface2);padding:14px;border-radius:10px;font-family:var(--mono);font-size:12.5px}
+#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:12px;display:none;z-index:60;max-width:90vw}
+@media (max-width:1240px){.cgrid{grid-template-columns:230px minmax(0,1fr)}.sidep{grid-column:1/-1;position:static;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}}
+@media (max-width:900px){
+  #app{grid-template-columns:1fr}
+  nav.rail{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
+  .logo{display:none}nav.rail button{flex:none;padding:8px 14px}
+  main,.topbar,.note{padding-inline:16px}
+  .cgrid{grid-template-columns:1fr}.steps{position:static;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .two{grid-template-columns:1fr}
+}
+</style>
+
+<div id="app">
+  <nav class="rail" id="nav"></nav>
+  <div class="col">
+    <header class="topbar">
+      <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="text" placeholder="Find a case — number, month, stage" autocomplete="off"><div id="qres"></div></div>
+      <div class="spacer"></div>
+      <div class="seg" id="modeSeg" title="Deployment mode"><button data-mode="sidecar" class="on">Sidecar</button><button data-mode="embedded">Embedded in IES</button></div>
+      <select id="roleSel" aria-label="Role"><option value="reviewer">QC reviewer · R. Alvarez</option><option value="director">State QC director</option><option value="policy">SNAP policy staff</option><option value="corrective">Corrective action &amp; training</option><option value="county">County office · Riverside</option></select>
+      <button class="btn sec sm" id="resetBtn">Reset demo</button>
+    </header>
+    <div class="note" id="ctx"></div>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ===== reference data (from FNS Handbook 310 as supplied, Oct 2021 ed. through QC PM 22-02) ===== */
+const ELEMS=[
+['Basic program requirements',[[111,'Student status'],[130,'Citizenship / non-citizen status'],[140,'Residency'],[150,'Household composition'],[151,'Recipient disqualification'],[160,'Employment & training'],[161,'Time-limited participation'],[162,'Work registration'],[163,'Voluntary quit / reduced work effort'],[164,'Workfare'],[165,'Employment status / job availability'],[166,'Acceptance of employment'],[170,'Social Security number']]],
+['Resources',[[211,'Bank accounts or cash on hand'],[212,'Nonrecurring lump-sum payments'],[213,'Other liquid assets'],[214,'Substantial lottery/gambling winnings (proposed)'],[221,'Real property'],[222,'Vehicles'],[224,'Other non-liquid resources'],[225,'Combined resources']]],
+['Income',[[311,'Wages and salaries'],[312,'Self-employment'],[314,'Other earned income'],[321,'Earned income deductions'],[323,'Dependent care deduction'],[331,'RSDI benefits'],[332,'Veterans benefits'],[333,'SSI / state supplement'],[334,'Unemployment compensation'],[335,"Worker's compensation"],[336,'Other government benefits'],[342,'Contributions'],[343,'Deemed income'],[344,'TANF, PA or GA'],[345,'Educational grants / scholarships / loans'],[346,'Other unearned income'],[350,'Child support received']]],
+['Deductions & income tests',[[361,'Standard deduction'],[362,'Homeless shelter deduction (proposed)'],[363,'Shelter deduction'],[364,'Standard utility allowance'],[365,'Medical deductions'],[366,'Child support payment deduction'],[371,'Combined gross income'],[372,'Combined net income']]],
+['Other',[[520,'Arithmetic computation'],[530,'Transitional benefits'],[540,'Missing reports (proposed)'],[542,'Expired certification period (proposed)'],[560,'Reporting systems'],[810,'SNAP simplification project'],[820,'Demonstration projects']]]
+];
+const ELNAME={};ELEMS.forEach(g=>g[1].forEach(e=>ELNAME[e[0]]=e[1]));
+const U=[35,37,38,44,124];
+const ELNAT={};
+[111,130,151,160,161,162,163,164,165,166,170].forEach(e=>ELNAT[e]=[6,7]);ELNAT[130]=[6,7,200,201,124];
+ELNAT[140]=[99];ELNAT[150]=[7,12,13,14,15,16];
+[211,212,213,221,222,224].forEach(e=>ELNAT[e]=[24,30]);ELNAT[225]=[20,29];
+ELNAT[311]=[32,35,36,38,39,40,41,42,43,44,46,123];ELNAT[312]=ELNAT[314]=[32,35,36,38,39,40,41,42,43,44,45];
+[321,323,365,366].forEach(e=>ELNAT[e]=[52,53]);
+[331,332,333,334,335,336,342,343,345,346].forEach(e=>ELNAT[e]=U);ELNAT[344]=[35,37,38,44,120,124];ELNAT[346]=[35,37,38,44,120,124];ELNAT[350]=[35,37,38,44,111,112,124,127];
+ELNAT[361]=[52,53,65];ELNAT[363]=[52,53,64,123];ELNAT[364]=[52,53,54,64,123];ELNAT[371]=ELNAT[372]=[28,29];
+ELNAT[520]=[75,79,80];ELNAT[530]=[75,77,99];ELNAT[560]=[301,302,303,304,305,306,307,308,309];ELNAT[810]=ELNAT[820]=[98,99];
+const NAT={6:'Eligible person(s) excluded',7:'Ineligible person(s) included',12:'Eligible person, no income/resources/expenses, excluded',13:'Eligible person with income excluded',14:'Eligible person with resources excluded',15:'Eligible person with deductible expenses excluded',16:'Newborn improperly excluded',20:'Incorrect resource limit applied',24:'Resource should have been excluded',28:'Incorrect income limit applied',29:'Exceeds prescribed limit',30:'Resource should have been included',32:'Income of ineligible member not/incorrectly considered',35:'Unreported source of income',36:'Rounding used/not used or incorrect',37:'All income from source known but not included',38:'More income received than budgeted',39:'Changed from unemployed to employed',40:'Changed from employed to unemployed',41:'Change only in amount of earnings',42:'Conversion to monthly not used/incorrect',43:'Averaging not used/incorrect',44:'Less income received than budgeted',45:'Cost of doing business not used/incorrect',46:'Failed to anticipate extra pay date',52:'Deduction that should have been included was not',53:'Deduction included that should not have been',54:'Incorrect standard used (not household size/move)',64:'Incorrect amount after change of residence',65:'Incorrect standard after household-size change',75:'Benefit/allotment incorrectly computed',77:'Household not entitled to transitional benefits',79:'Incorrect use of allotment tables',80:'Improper proration of initial month',97:'Below error threshold — not required to be acted on',98:'Transcription or computation errors',99:'Other',111:'Child support not considered (initial months)',112:'Retained child support not considered',120:'Noncompliance with other means-tested program',123:'Income/expense incorrectly prorated',124:'Variance from automatic Federal data exchange',127:'Pass-through not considered',200:'Eligible non-citizen excluded',201:'Ineligible non-citizen included'};
+for(let i=301;i<=309;i++)NAT[i]='Household improperly participating under reporting system '+i;
+const CAUSE={1:'Information not reported (client)',2:'Incomplete/incorrect info provided (client)',3:'Information withheld by client (IPV referral)',4:'Incorrect info provided by client (IPV referral)',7:'Collateral contact info inaccurate',8:'Acted on incorrect Federal match (excluded from error determination)',10:'Policy incorrectly applied',12:'Reported information disregarded/not applied',14:'Agency failed to follow up on inconsistent/incomplete info',15:'Agency failed to follow up on impending changes',16:'Agency failed to verify required information',17:'Computer programming error',18:'Data entry / coding error',19:'Mass change',20:'Arithmetic computation',21:'Computer user error',99:'Other agency cause'};
+const CLIENT_C=[1,2,3,4],AGENCY_C=[10,12,14,15,16,17,18,19,20,21,99];
+const DISC={1:'Case record (not automated match)',2:'Case record (automated match)',3:'Recipient interview',4:'Employer',5:'Financial institution / business',6:'Landlord',7:'Govt agency/public records (not match)',8:'Govt agency/public records (match)',9:'Other'};
+const OCC={1:'Before most recent agency action',2:'At time of most recent action',3:'After most recent action',9:'Cannot be determined'};
+const FIND={1:'1 Amount correct',2:'2 Overissuance',3:'3 Underissuance',4:'4 Ineligible'};
+const STAGES=['Assigned','Field work','Determination','File assembly','Clearance','Cleared','Transmitted'];
+const NEXTLBL=['Begin review','Complete field work','Complete determination','Submit for clearance','Record clearance','Transmit to SNAP-QCS (simulated)','—'];
+const OWNERS={A:'R. Alvarez (PCS I)',B:'T. Brennan (PCS II)'};
+const ASOF=new Date('2026-10-06T00:00:00Z');
+
+/* ===== illustrative parameter tables (UNVERIFIED) ===== */
+const P0={clearance:true,thresh:58,medStd:35,shelterCap:744,minBenefit:24,homeless:198.99,
+ std:{s13:209,s4:223,s5:261,s6:299},
+ tfp:{1:298,2:546,3:785,4:994,5:1183,6:1421,7:1571,8:1789},addlTfp:218,
+ gross:{1:1696,2:2292,3:2888,4:3483,5:4079,6:4675,7:5271,8:5867},addlGross:596,
+ net:{1:1305,2:1763,3:2221,4:2680,5:3138,6:3596,7:4055,8:4513},addlNet:459};
+
+/* ===== helpers ===== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>(n<0?'-':'')+'$'+Math.round(Math.abs(n)).toLocaleString('en-US');
+const money2=n=>'$'+n.toFixed(2);
+const clone=o=>JSON.parse(JSON.stringify(o));
+function eom(m){const [y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo,0));}
+function addDays(d,n){return new Date(d.getTime()+n*864e5);}
+function iso(d){return d.toISOString().slice(0,10);}
+function dueOf(c){return addDays(eom(c.month),115);}
+function daysLeft(c){return Math.round((dueOf(c)-ASOF)/864e5);}
+function fmtD(d){return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});}
+function monthName(m){const [y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo-1,1)).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});}
+function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16).padStart(8,'0');}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800);}
+
+/* ===== computation sheet (FNS-380 lines as read in Handbook 310; labels paraphrased) ===== */
+function lim(tbl,addl,hh){return hh<=8?tbl[hh]:tbl[8]+(hh-8)*addl;}
+function calc(i){
+  const P=S.P,L={},hh=Math.max(1,i.hh|0);
+  L[1]=i.earned;L[9]=i.earned+i.unearned;L[10]=lim(P.gross,P.addlGross,hh);
+  const grossFail=L[9]>L[10]&&!i.ed&&!i.cat;
+  L[11]=Math.round(.2*L[1]);L[12]=L[9]-L[11];
+  L[13]=hh<=3?P.std.s13:hh===4?P.std.s4:hh===5?P.std.s5:P.std.s6;
+  L[14]=i.medical;L[15]=i.ed?Math.max(0,i.medical-P.medStd):0;
+  L[16]=i.depcare;L[17]=i.depcare;L[18]=i.child;L[19]=i.child;
+  L[21]=i.homeless?P.homeless:0;
+  L[22]=Math.max(0,L[12]-L[13]-L[15]-L[17]-L[19]-L[21]);
+  const shelter=i.homeless?0:i.rent+i.util;
+  L[23]=(shelter>0&&!i.homeless)?L[22]/2:0;
+  L[24]=shelter;L[25]=L[23];L[26]=Math.max(0,L[24]-L[25]);L[27]=P.shelterCap;
+  L[28]=L[22];L[29]=i.ed?L[26]:Math.min(L[26],L[27]);
+  L[30]=Math.max(0,L[28]-L[29]);L[31]=lim(P.net,P.addlNet,hh);
+  const netFail=L[30]>L[31]&&!i.cat;
+  L[32]=lim(P.tfp,P.addlTfp,hh);L[33]=Math.ceil(.3*L[30]-1e-9);
+  L[34]=Math.max(0,L[32]-L[33]);
+  let reason='',elig=true;
+  if(grossFail){elig=false;reason='Gross income (line 9) exceeds limit (line 10)';}
+  else if(netFail){elig=false;reason='Net income (line 30) exceeds limit (line 31)';}
+  else if(hh>2&&L[34]<=0){elig=false;reason='Allotment computes to $0';}
+  if(elig&&hh<=2&&L[34]<P.minBenefit)L[34]=P.minBenefit;
+  return{L,elig,reason,allot:elig?L[34]:0,grossFail,netFail};
+}
+function variance(c){
+  const a=calc(c.ew),b=calc(c.sq);let amt,code;
+  if(a.elig&&!b.elig){amt=a.allot;code=4;}
+  else if(!a.elig&&b.elig){amt=b.allot;code=3;}
+  else{const d=a.allot-b.allot;amt=Math.abs(d);code=d>0?2:d<0?3:1;}
+  const over=code===4||amt>S.P.thresh;
+  return{a,b,amt,code,over,item8:over?code:1,diff:a.allot-b.allot};
+}
+const LINES=[[1,'Gross earned income'],[9,'Total gross income'],[10,'Gross income limit'],[11,'Earned income deduction (20%)'],[12,'Income after earned deduction'],[13,'Standard deduction'],[15,'Medical deduction (over $35, elderly/disabled)'],[17,'Dependent care deduction'],[19,'Child support paid deduction'],[21,'Homeless shelter deduction'],[22,'Income after other deductions'],[23,'50% of line 22 (if shelter costs)'],[24,'Total shelter costs'],[26,'Excess shelter costs'],[27,'Shelter cap (no elderly/disabled)'],[29,'Shelter deduction allowed'],[30,'Net income'],[31,'Net income limit'],[32,'Thrifty Food Plan (max allotment)'],[33,'30% of net income'],[34,'Allotment']];
+
+/* ===== seed data ===== */
+const ZERO={hh:1,ed:false,cat:true,earned:0,unearned:0,medical:0,depcare:0,child:0,rent:0,util:0,homeless:false};
+function mk(o,sq){
+  const ew=Object.assign({},ZERO,o.ew);const c=Object.assign({type:'Active',owner:'A',stage:0,results:{},findings:[],log:[],tasks:null,docs:null,risk:20,drivers:[],narrE:'',narrF:'',compReviewed:false,audit:[],cleared:null,transmitted:null,supComment:''},o);
+  c.ew=ew;c.sq=Object.assign({},ew,sq||{});return c;
+}
+function mkTasks(c,stage){
+  const e=c.ew,t=[
+   {k:'cert',label:'Review certification record & eligibility/benefit history',st:'Open',due:'',req:1},
+   {k:'int',label:'Client interview (Appendix E guide)',st:'Open',due:'',req:1}];
+  if(e.earned>0)t.push({k:'emp',label:'Employer contact — verify gross wages / hours',st:'Open',due:'',req:1});
+  if(e.rent>0)t.push({k:'land',label:'Landlord / shelter verification',st:'Open',due:'',req:1});
+  if(e.unearned>0)t.push({k:'ssa',label:'Benefit verification (SSA / agency data exchange)',st:'Open',due:'',req:1});
+  if(e.medical>0||c.sq.medical>0)t.push({k:'med',label:'Medical expense documentation',st:'Open',due:'',req:1});
+  t.push({k:'data',label:'Data matches: wage, SAVE/SSA, resources',st:'Open',due:'',req:1});
+  if(stage>=2)t.forEach(x=>x.st='Done');
+  return t;
+}
+function mkDocs(c,stage){
+  const d=[[150,'Household composition — interview notes'],[130,'Citizenship / identity verification'],[170,'SSN verification']];
+  if(c.ew.earned>0)d.push([311,'Pay stubs / employer statement']);
+  if(c.ew.unearned>0)d.push([331,'Benefit award letter / data exchange printout']);
+  if(c.ew.rent>0)d.push([363,'Lease / rent receipt']);
+  if(c.ew.util>0)d.push([364,'Utility bills / SUA basis']);
+  if(c.ew.medical>0||c.sq.medical>0)d.push([365,'Medical bills']);
+  if(c.ew.depcare>0)d.push([323,'Dependent care receipts']);
+  if(c.ew.child>0)d.push([366,'Child support payment records']);
+  d.push([211,'Bank statements / resource verification']);
+  return d.map((x,i)=>({elem:x[0],name:x[1],st:stage>=3?(c.id==='SQ-2606-0150'&&i%3===1?'Missing':'Received'):(stage>=1?(i%3===0?'Received':i%3===1?'Requested':'Missing'):'Missing')}));
+}
+function seed(){
+  const cs=[];
+  const add=(o,sq)=>{const c=mk(o,sq);c.tasks=mkTasks(c,c.stage);c.docs=mkDocs(c,c.stage);cs.push(c);return c;};
+  let c;
+  c=add({id:'SQ-2606-0117',month:'2026-06',owner:'A',stage:2,risk:78,drivers:['Variable-hours wage earner','Wage-match flag in extract','Shelter above 50% of income'],ew:{hh:3,cat:false,earned:1840,depcare:220,rent:1150,util:410}},{earned:2210});
+  c.tasks.forEach(t=>t.st='Done');c.tasks.find(t=>t.k==='emp').note='Employer statement: 38 hrs/wk at higher rate than budgeted.';
+  c=add({id:'SQ-2606-0131',month:'2026-06',owner:'A',stage:1,risk:41,drivers:['Elderly household','Medical expense not budgeted in record'],ew:{hh:1,ed:true,unearned:1120,rent:640,util:380}},{medical:210});
+  c.tasks.find(t=>t.k==='cert').st='Done';c.tasks.find(t=>t.k==='int').st='Scheduled';c.tasks.find(t=>t.k==='int').due='2026-10-14';c.tasks.find(t=>t.k==='med').st='Scheduled';c.tasks.find(t=>t.k==='med').due='2026-10-16';
+  c=add({id:'SQ-2607-0044',month:'2026-07',owner:'B',stage:0,risk:55,drivers:['Child support deduction claimed','Four-person household, single earner'],ew:{hh:4,cat:false,earned:2400,child:300,rent:1300,util:380}});
+  c=add({id:'SQ-2607-0052',month:'2026-07',owner:'B',type:'Negative',stage:1,risk:33,drivers:['Denial — procedural reason code'],ew:{hh:2}});
+  c.tasks=[{k:'cert',label:'Review denial record & notice (FNS-245 path)',st:'Done',due:'',req:1},{k:'int',label:'Client contact — confirm denial basis',st:'Open',due:'',req:1}];
+  c.docs=[{elem:0,name:'Application and denial notice',st:'Received'},{elem:0,name:'Verification request & due-date record',st:'Requested'}];
+  c=add({id:'SQ-2605-0089',month:'2026-05',owner:'A',stage:4,risk:24,drivers:['Small unearned-income difference'],ew:{hh:2,earned:980,unearned:400,rent:900,util:300}},{unearned:440});
+  c.results[331]=3;c.findings=[{elem:331,nature:97,cause:2,amount:18,discovery:4,verified:7,occ:'2026-05',occP:1,find:1}];
+  c.narrE='Sample month May 2026, two-person household certified Dec 2025. QC found RSDI of $440 rather than $400 budgeted (element 331). Computation shows a $18 allotment difference, below the error threshold; recorded with nature code 97. Item 8 finding: amount correct.';
+  c.narrF='Worksheet: unearned income corrected to $440 on SSA award letter verified with agency data exchange. Earned income unchanged at $980 (employer statement). Shelter and SUA as budgeted. Comparison I allotment $467 (EW) vs $449 (QC); difference $18.';
+  c.compReviewed=true;c.tasks.forEach(t=>t.st='Done');c.docs.forEach(d=>d.st='Received');
+  c=add({id:'SQ-2606-0102',month:'2026-06',owner:'B',stage:5,risk:9,drivers:['No risk factors above prior'],ew:{hh:5,unearned:1650,rent:1000,util:420}});
+  c.compReviewed=true;c.cleared='2026-10-02';c.clr={sup:'J. Whitfield (SQCR)',date:'2026-10-02',changed:'no',note:''};c.tasks.forEach(t=>t.st='Done');c.docs.forEach(d=>d.st='Received');
+  c.narrE='Sample month June 2026, five-person household on RSDI/SSI-equivalent income of $1,650. All elements reviewed; no variances. Allotment correct.';c.narrF='Worksheet: income verified through data exchange and award letter. Shelter and SUA verified by lease and bills. QC allotment equals EW allotment.';
+  c=add({id:'SQ-2606-0150',month:'2026-06',owner:'A',stage:3,risk:12,drivers:['Stable single earner'],ew:{hh:1,earned:1100,rent:700,util:250}});
+  c.compReviewed=true;c.tasks.forEach(t=>t.st='Done');
+  c=add({id:'SQ-2608-0021',month:'2026-08',owner:'B',stage:0,risk:49,drivers:['Elderly household','Medical deduction claimed'],ew:{hh:3,ed:true,unearned:1480,medical:95,rent:880,util:300}});
+  c=add({id:'SQ-2604-0033',month:'2026-04',owner:'A',stage:6,risk:15,drivers:[],ew:{hh:2,earned:1300,rent:850,util:280}});
+  c.compReviewed=true;c.cleared='2026-08-07';c.clr={sup:'M. Okafor (SQCR)',date:'2026-08-07',changed:'no',note:''};c.transmitted='2026-08-10';c.tasks.forEach(t=>t.st='Done');c.docs.forEach(d=>d.st='Received');
+  c.narrE='Sample month April 2026. No variances.';c.narrF='Worksheet: all income and expenses verified; QC allotment equals EW allotment.';
+  cs.forEach(x=>{audit(x,'System','Case selected into monthly sample and assigned to '+OWNERS[x.owner],1);});
+  return{cases:cs,P:clone(P0),actions:[{id:1,elem:311,title:'Require employer statement when hours vary month to month',owner:'Training',status:'In progress',due:'2026-12-15'},{id:2,elem:364,title:'Audit SUA table against the state update (cause 17, programming)',owner:'Systems',status:'Planned',due:'2026-11-30'},{id:3,elem:365,title:'Job aid: medical deduction for elderly/disabled households',owner:'Training',status:'Done',due:'2026-09-30'}]};
+}
+function audit(c,who,msg,quiet){const prev=c.audit.length?c.audit[c.audit.length-1].h:'genesis';const t=quiet?iso(addDays(eom(c.month),12))+'T09:00':new Date().toISOString().slice(0,16);c.audit.push({t,who,msg,h:fnv(prev+t+who+msg)});}
+
+/* ===== state ===== */
+const KEY='qcwb-v2';
+let S;
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r);}catch(e){}
+if(!S||!S.cases)S=seed();
+let UI={view:'worklist',caseId:null,step:1,wl:'board',role:'reviewer',mode:'sidecar',filter:'all',attempt:false};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+const getCase=id=>S.cases.find(c=>c.id===id);
+const cur=()=>getCase(UI.caseId);
+const WHO=()=>UI.role==='reviewer'?'R. Alvarez':UI.role;
+
+/* ===== gates ===== */
+function findingProblems(c){
+  const p=[];c.findings.forEach((f,i)=>{
+    const n='Finding '+(i+1)+(f.elem?' (el. '+f.elem+')':'');
+    if(!f.elem)p.push(n+': element not chosen');
+    if(!f.nature)p.push(n+': nature code (item 13) missing');
+    if(!f.cause)p.push(n+': cause (item 14) missing');
+    if(!f.discovery||!f.verified)p.push(n+': discovery/verified (items 17–18) missing');
+    if(!f.occ||!f.occP)p.push(n+': occurrence (item 19) missing');
+    const r=c.results[f.elem];
+    if(f.elem&&r===3&&AGENCY_C.includes(+f.cause))p.push(n+': result says client error but cause code is an agency cause');
+    if(f.elem&&r===2&&CLIENT_C.includes(+f.cause))p.push(n+': result says agency error but cause code is a client cause');
+  });
+  Object.keys(c.results).forEach(e=>{if(c.results[e]>1&&!c.findings.some(f=>+f.elem===+e))p.push('Element '+e+' coded as error with no finding row');});
+  return p;
+}
+function gate(c){
+  const items=[];const s=c.stage;const neg=c.type==='Negative';
+  if(s===0)items.push({ok:true,text:'Case assigned from monthly sample — ready to start'});
+  if(s===1)c.tasks.forEach(t=>items.push({ok:t.st==='Done'||t.st==='N/A',text:t.label+' — '+t.st}));
+  if(s===2){
+    if(neg){items.push({ok:c.findings.length>0||c.negDone,text:'Negative-case determination recorded (FNS-245 workflow not built — mark reviewed on Findings tab)'});}
+    else{
+      const V=variance(c);
+      items.push({ok:c.compReviewed,text:'Computation sheet reviewed and accepted (Computation tab)'});
+      if(V.over)items.push({ok:c.findings.length>0,text:'Variance of '+money(V.amt)+' exceeds threshold '+money(S.P.thresh)+' → at least one finding row required'});
+      const fp=findingProblems(c);
+      if(!fp.length)items.push({ok:true,text:'Findings complete and consistent with element results'});
+      fp.forEach(x=>items.push({ok:false,text:x}));
+      if(V.over&&c.findings.length===1&&Math.abs((+c.findings[0].amount||0)-V.amt)>0.5)items.push({ok:false,text:'Single finding amount (item 16) must equal error amount '+money(V.amt)});
+      if(V.over&&c.findings.length>1){const sum=c.findings.reduce((a,f)=>a+(+f.amount||0),0);items.push({ok:Math.abs(sum-V.amt)<=0.5||sum===0,text:'Multiple findings: item 16 amounts optional; if entered they should total '+money(V.amt)+' (entered '+money(sum)+')'});}
+    }
+  }
+  if(s===3){
+    const wc=t=>(t||'').trim().split(/\s+/).filter(Boolean).length;
+    items.push({ok:wc(c.narrE)>=25,text:'Section E case narrative written (≥25 words)'});
+    items.push({ok:wc(c.narrF)>=25,text:'Section F worksheet narrative written (≥25 words)'});
+    c.findings.forEach(f=>{if(f.elem)items.push({ok:(c.narrE+' '+c.narrF).includes(String(f.elem)),text:'Narrative addresses element '+f.elem});});
+    const miss=c.docs.filter(d=>d.st==='Missing').length;
+    items.push({ok:miss===0,text:'Verification documents filed by element number — '+(miss?miss+' marked Missing':'none missing')});
+  }
+  if(s===4){const k=c.clr||{};items.push({ok:!!k.sup,text:'Supervisor recorded (item 20)'});items.push({ok:!!k.date,text:'Date cleared recorded (item 21)'});items.push({ok:!!k.changed,text:'Stated whether review changed any finding'});if(k.changed==='yes')items.push({ok:(k.note||'').trim().length>=10,text:'Changes written into the review record'});}
+  if(s===5)items.push({ok:true,text:'Cleared for statistical processing — ready to transmit (adapter not built; simulated)'});
+  return{label:NEXTLBL[s],items,ok:items.every(i=>i.ok)};
+}
+function advance(c){
+  const g=gate(c);
+  if(c.stage>=6)return;
+  if(!g.ok){UI.attempt=true;render();toast('Resolve the open items first');return;}
+  UI.attempt=false;c.stage++;
+  if(c.stage===4&&!S.P.clearance)c.stage=5;
+  if(c.stage===5)c.cleared=(c.clr&&c.clr.date)||iso(ASOF);
+  if(c.stage===6)c.transmitted=iso(ASOF);
+  audit(c,WHO(),'Stage → '+STAGES[c.stage]);
+  save();render();toast('Case moved to: '+STAGES[c.stage]);
+}
+function nextAction(c){
+  const s=c.stage;
+  if(s===0)return'Open case; review certification record';
+  if(s===1){const t=c.tasks.find(x=>x.st!=='Done'&&x.st!=='N/A');return t?(t.st==='Scheduled'&&t.due?t.label.split(' — ')[0]+' · '+fmtD(t.due):t.label.split(' — ')[0]):'Field work complete';}
+  if(s===2)return c.type==='Negative'?'Record negative-case determination':(c.compReviewed?'Complete findings':'Finish computation & findings');
+  if(s===3){const m=c.docs.filter(d=>d.st==='Missing').length;return m?'Missing documents: '+m:'Finish narratives; submit';}
+  if(s===4)return'Record supervisor clearance';
+  if(s===5)return'Transmit to SNAP-QCS';
+  return'Monitor federal re-review / arbitration window';
+}
+function alerts(c){
+  const a=[];const d=daysLeft(c);
+  if(c.stage<6){if(d<0)a.push(['bad','Overdue '+(-d)+'d']);else if(d<=14)a.push(['warn','Due in '+d+'d']);}
+  if(c.stage===3){const m=c.docs.filter(x=>x.st==='Missing').length;if(m)a.push(['warn',m+' doc'+(m>1?'s':'')+' missing']);}
+  if(c.stage===1){const t=c.tasks.find(x=>x.st==='Scheduled'&&x.due&&x.due<=iso(addDays(ASOF,10)));if(t)a.push(['info','Contact in '+Math.round((new Date(t.due)-ASOF)/864e5)+'d']);}
+  if(c.supComment&&c.stage===3)a.push(['warn','Returned by supervisor']);
+  return a;
+}
+const chip=(k,t)=>'<span class="chip '+k+'">'+esc(t)+'</span>';
+function dueChip(c){if(c.stage===6)return chip('ok','Transmitted '+fmtD(c.transmitted)+' (day '+Math.round((new Date(c.transmitted)-eom(c.month))/864e5)+')');const d=daysLeft(c);return chip(d<0?'bad':d<=14?'warn':d<=30?'info':'',d<0?(-d)+' days overdue':d+' days left');}
+
+
+function faceTab(c){
+  const V=c.type==='Negative'?null:variance(c);
+  const members=[];const n=c.ew.hh;
+  for(let i=1;i<=n;i++){const ed=c.ew.ed&&i===1;members.push('<tr><td>Member '+i+' (synthetic)</td><td>'+(i===1?'Head of household':i===2?'Spouse/partner':'Child')+'</td><td class="num">'+(ed?72:i===1?39:i===2?37:8+i)+'</td><td>'+(ed?'Elderly':'—')+'</td><td>'+(i===1&&c.ew.earned>0?'Employed':i===1&&c.ew.unearned>0?'Benefit income':'—')+'</td></tr>');}
+  const src=UI.mode==='embedded'?'<div class="card"><h3>IES record (read-only)</h3><div class="small">Case context passed by deep link from the IES; fields below are fetched from the IES read-only API. 🔒 Nothing here can be edited from the workbench.</div></div>':'<div class="card"><h3>Imported extract</h3><div class="small">Snapshot imported from <span class="mono">ies-extract-2026-09-30.csv</span> on 30 Sep 2026. Re-import replaces the EW (as-certified) column only; QC entries are never overwritten.</div></div>';
+  return src+'<div class="row"><div class="card" style="flex:1 1 320px"><h3>Section A — Case identification</h3><div class="fgrid">'+
+   fld('Case number',c.id,1)+fld('Sample month',monthName(c.month))+fld('Review type',c.type+' · '+(c.type==='Active'?'FNS-380':'FNS-245'))+fld('Sample selected',fmtD(addDays(eom(c.month),3)))+fld('Review started',c.stage>0?fmtD(addDays(eom(c.month),14)):'—')+fld('Categorical eligibility (EW)',c.ew.cat?'Yes — BBCE (conferral type: to be recorded; proposed Section A row)':'No')+
+   '</div></div><div class="card" style="flex:1 1 280px"><h3>Section C — Reviewer</h3><div class="fgrid">'+fld('Reviewer',OWNERS[c.owner])+fld('Contact email','reviewer@state.example (synthetic)')+fld('Supervisor (item 20)',c.clr?c.clr.sup:'—')+fld('Date cleared (item 21)',c.clr&&c.clr.date?fmtD(c.clr.date):'—')+'</div><p class="small">Email replaces SSN in Section C per the proposed FNS-380 changes (FR notice 2026-09935, May 2026) — proposed, not final.</p></div></div>'+
+   '<div class="card"><h3>Section B — Household (synthetic members)</h3><div class="tw"><table><thead><tr><th>Member</th><th>Role</th><th>Age</th><th>Flag</th><th>Income</th></tr></thead><tbody>'+members.join('')+'</tbody></table></div></div>'+
+   '<div class="card"><h3>Section D — Determination summary</h3>'+(V?'<div class="fgrid">'+fld('EW allotment (as certified)',money(V.a.allot))+fld('QC allotment',money(V.b.allot))+fld('Difference (EW − QC)',money(V.diff))+fld('Error threshold (illustrative)',money(S.P.thresh))+fld('Item 8 finding',FIND[V.item8])+fld('Error amount (item 10)',V.over?money(V.amt):'$0')+'</div>':'<p class="small">Negative case — FNS-245 determination fields are not built yet.</p>')+'</div>'+
+   (c.risk?'<div class="card"><h3>Why this case was prioritised</h3><div>'+(c.drivers.length?c.drivers.map(d=>chip('info',d)).join(' '):'<span class="small">No factors above prior.</span>')+'</div><p class="small">Prior score '+c.risk+'/100 — hand-weighted, untrained. Shown to order the worklist; the reviewer determines the case independently.</p></div>':'');
+}
+function fld(l,v,mono){return '<label class="f"><span>'+esc(l)+'</span><div'+(mono?' class="mono"':'')+'>'+esc(v)+'</div></label>';}
+
+function elemTab(c){
+  if(c.type==='Negative')return '<div class="card">Negative cases are reviewed for the correctness of the denial/closure (FNS-245), not by element grid. This path is not built yet.</div>';
+  const errs=Object.keys(c.results).filter(k=>c.results[k]>1).length;
+  const sug='<button class="btn sec sm" id="sugBtn">Suggest findings from computation differences</button>';
+  return '<div class="card"><div class="chead" style="margin:0"><div><b>Element results</b> — 1 No error · 2 Agency error · 3 Client error<div class="small">'+errs+' element(s) coded as error. Setting 2 or 3 opens a finding row (nature, cause, discovery, verification, occurrence).</div></div><div>'+sug+'</div></div></div>'+
+  ELEMS.map(g=>'<details class="elgrp"'+(g[1].some(e=>(c.results[e[0]]||1)>1)||g[0]==='Income'?' open':'')+'><summary>'+g[0]+' <span class="small">· '+g[1].length+' elements</span></summary><div style="padding:6px 0 0;margin:0 -14px -10px">'+g[1].map(e=>{
+    const r=c.results[e[0]]||1;
+    return '<div class="el"><div class="nm"><span class="mono">'+e[0]+'</span> '+esc(e[1])+(c.findings.some(f=>+f.elem===e[0])?' '+chip('warn','finding'):'')+'</div><div class="rs">'+[1,2,3].map(v=>'<button data-el="'+e[0]+'" data-r="'+v+'" class="'+(r===v?'on'+v:'')+'">'+v+'</button>').join('')+'</div></div>';
+  }).join('')+'</div></details>').join('');
+}
+function suggest(c){
+  const a=c.ew,b=c.sq,out=[];
+  const push=(elem,up,codes)=>out.push({elem,nature:up?codes[0]:codes[1],cause:'',amount:'',discovery:'',verified:'',occ:c.month,occP:'',find:0});
+  if(b.earned!==a.earned)push(311,b.earned>a.earned,[38,44]);
+  if(b.unearned!==a.unearned)push(331,b.unearned>a.unearned,[38,44]);
+  if(b.medical!==a.medical)push(365,b.medical>a.medical,[52,53]);
+  if(b.depcare!==a.depcare)push(323,b.depcare>a.depcare,[52,53]);
+  if(b.child!==a.child)push(366,b.child>a.child,[52,53]);
+  if(b.rent!==a.rent)push(363,b.rent>a.rent,[52,53]);
+  if(b.util!==a.util)push(364,b.util>a.util,[52,53]);
+  if(b.hh!==a.hh)push(150,b.hh>a.hh,[12,7]);
+  if(b.homeless!==a.homeless)push(362,b.homeless,[99,99]);
+  return out;
+}
+
+function findTab(c){
+  if(c.type==='Negative')return '<div class="card"><p>Negative-case findings follow FNS-245 reason codes (QC PM 22-03 added new codes). Not built yet.</p><button class="btn sec sm" id="negBtn">'+(c.negDone?'✓ Marked reviewed':'Mark negative-case review recorded')+'</button></div>';
+  const V=variance(c);
+  const list=c.findings.map((f,i)=>{
+    const nat=(ELNAT[f.elem]||[]).concat([97,98,99]).filter((v,j,a)=>a.indexOf(v)===j);
+    const opt=(o,sel,blank)=>'<option value="">'+blank+'</option>'+Object.keys(o).map(k=>'<option value="'+k+'"'+(String(sel)===k?' selected':'')+'>'+k+' — '+esc(o[k])+'</option>').join('');
+    const elOpts='<option value="">Choose element…</option>'+ELEMS.map(g=>'<optgroup label="'+g[0]+'">'+g[1].map(e=>'<option value="'+e[0]+'"'+(+f.elem===e[0]?' selected':'')+'>'+e[0]+' '+esc(e[1])+'</option>').join('')+'</optgroup>').join('');
+    const natO={};nat.forEach(n=>natO[n]=NAT[n]||'');
+    return '<div class="card" data-fi="'+i+'"><div class="chead" style="margin-bottom:8px"><b>Finding '+(i+1)+'</b><button class="btn sec sm" data-delf="'+i+'">Remove</button></div><div class="fgrid">'+
+     '<label class="f"><span>Item 12 — Element</span><select data-ff="elem">'+elOpts+'</select></label>'+
+     '<label class="f"><span>Item 13 — Nature</span><select data-ff="nature">'+opt(natO,f.nature,'Choose…')+'</select></label>'+
+     '<label class="f"><span>Item 14 — Cause</span><select data-ff="cause">'+opt(CAUSE,f.cause,'Choose…')+'</select></label>'+
+     '<label class="f"><span>Item 15 — Error finding</span><select data-ff="find"><option value="0">—</option>'+[1,2,3,4].map(k=>'<option value="'+k+'"'+(+f.find===k?' selected':'')+'>'+FIND[k]+'</option>').join('')+'</select></label>'+
+     '<label class="f"><span>Item 16 — Amount ($)</span><input type="number" step="1" data-ff="amount" value="'+(f.amount===''?'':f.amount)+'"></label>'+
+     '<label class="f"><span>Item 17 — Discovery</span><select data-ff="discovery">'+opt(DISC,f.discovery,'Choose…')+'</select></label>'+
+     '<label class="f"><span>Item 18 — Verified</span><select data-ff="verified">'+opt(DISC,f.verified,'Choose…')+'</select></label>'+
+     '<label class="f"><span>Item 19a — Month occurred</span><input type="month" data-ff="occ" value="'+(f.occ||'')+'"></label>'+
+     '<label class="f"><span>Item 19b — Time period</span><select data-ff="occP">'+opt(OCC,f.occP,'Choose…')+'</select></label></div></div>';
+  }).join('');
+  return '<div class="card"><div class="chead" style="margin:0"><div><b>Error findings (FNS-380-1 Section 2, items 12–19)</b><div class="small">Computed: '+(V.over?FIND[V.item8]+' · '+money(V.amt):'no error above threshold')+'. A single finding must carry the full error amount (item 16 = item 10).</div></div><div><button class="btn sm" id="addF">+ Add finding</button> <button class="btn sec sm" id="sugBtn2">Suggest from computation</button></div></div></div>'+(list||'<div class="card small">No findings recorded.</div>');
+}
+
+function fieldTab(c){
+  const tasks=c.tasks.map((t,i)=>'<tr><td>'+esc(t.label)+(t.note?'<div class="small">'+esc(t.note)+'</div>':'')+'</td><td><select data-ts="'+i+'">'+['Open','Scheduled','Done','N/A'].map(s=>'<option'+(t.st===s?' selected':'')+'>'+s+'</option>').join('')+'</select></td><td><input type="date" data-td="'+i+'" value="'+(t.due||'')+'"></td><td>'+(/interview|contact|Landlord|Medical|Benefit/.test(t.label)?'<button class="btn sec sm" data-letter="'+i+'">Draft letter</button>':'')+'</td></tr>').join('');
+  const log=(c.log||[]).slice().reverse().map(l=>'<tr><td class="mono">'+esc(l.t)+'</td><td>'+esc(l.type)+'</td><td>'+esc(l.who)+'</td><td>'+esc(l.out)+'</td></tr>').join('');
+  return '<div class="card"><h3>Field investigation tasks (Handbook steps 213–214)</h3><div class="tw"><table><thead><tr><th>Task</th><th>Status</th><th>Due / scheduled</th><th></th></tr></thead><tbody>'+tasks+'</tbody></table></div><p style="margin:10px 0 0" class="row"><input type="text" id="newTask" placeholder="Add task, e.g. Collateral contact — former employer" style="flex:1 1 260px"><button class="btn sec sm" id="addTask">Add task</button></p></div>'+
+  '<div class="card"><h3>Contact log</h3><div class="row"><label class="f"><span>Type</span><select id="lgT"><option>Phone call</option><option>Letter sent</option><option>Email</option><option>Interview</option><option>Collateral contact</option><option>Data match</option></select></label><label class="f" style="flex:1 1 220px"><span>Who / outcome</span><input type="text" id="lgO" placeholder="Spoke to employer payroll — confirmed 38 hrs/wk"></label><label class="f"><span>&nbsp;</span><button class="btn sm" id="lgAdd">Log contact</button></label></div>'+(log?'<div class="tw" style="margin-top:10px"><table><thead><tr><th>When</th><th>Type</th><th>By</th><th>Outcome</th></tr></thead><tbody>'+log+'</tbody></table></div>':'<p class="small">No contacts logged yet.</p>')+'<p class="small">Letters and reminders are drafted here but not sent: mail-merge, e-mail and text adapters are not built.</p></div>';
+}
+function docsTab(c){
+  const rows=c.docs.map((d,i)=>'<tr><td class="mono">'+(d.elem||'—')+'</td><td>'+esc(d.name)+'</td><td><select data-ds="'+i+'">'+['Received','Requested','Missing','N/A'].map(s=>'<option'+(d.st===s?' selected':'')+'>'+s+'</option>').join('')+'</select></td></tr>').join('');
+  return '<div class="card"><h3>Verification documents — filed by element number (QC PM 09-02 case-file order)</h3><div class="tw"><table><thead><tr><th>Element</th><th>Document</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small">Case file order: narrative summary · FNS-380-1 · FNS-380 · application/certification · eligibility &amp; benefit history · verification documents by element · timeliness documents.</p></div>';
+}
+function narrTab(c){
+  return '<div class="card"><div class="chead" style="margin:0 0 8px"><h3 style="margin:0">Section E — Case narrative <span class="chip warn">proposed FNS-380 section</span></h3><button class="btn sec sm" id="skelBtn">Insert draft from case data</button></div><textarea id="nE" data-n="narrE">'+esc(c.narrE)+'</textarea></div>'+
+  '<div class="card"><h3>Section F — Worksheet narrative</h3><textarea id="nF" data-n="narrF">'+esc(c.narrF)+'</textarea><p class="small" id="nCount"></p></div>';
+}
+function skeleton(c){
+  const V=c.type==='Negative'?null:variance(c);
+  let e='Sample month '+monthName(c.month)+', '+c.ew.hh+'-person household'+(c.ew.ed?' with an elderly member':'')+'. ';
+  if(V){e+='Comparison I: EW allotment '+money(V.a.allot)+' vs QC allotment '+money(V.b.allot)+' (difference '+money(V.diff)+'; threshold '+money(S.P.thresh)+'). ';
+    e+=V.over?('Item 8 finding: '+FIND[V.item8].slice(2)+', error amount '+money(V.amt)+'. '):'No error above threshold. ';
+    c.findings.forEach(f=>{if(f.elem)e+='Element '+f.elem+' ('+ELNAME[f.elem]+'): nature '+f.nature+(NAT[f.nature]?' — '+NAT[f.nature]:'')+(f.cause?'; cause '+f.cause+' — '+CAUSE[f.cause]:'')+'. ';});}
+  let f='Worksheet: ';
+  if(V)f+='QC income — earned '+money(c.sq.earned)+', unearned '+money(c.sq.unearned)+'; deductions per lines 11–29; net income '+money(V.b.L[30])+'. ';
+  f+='Verification sources: '+c.tasks.filter(t=>t.st==='Done').map(t=>t.label.split(' — ')[0]).join('; ')+'.';
+  return[e,f];
+}
+function recTab(c){
+  const V=c.type==='Negative'?null:variance(c);
+  const rec={schema:'qc-record-preview/0 (layout unverified)',case_number:c.id,sample_month:c.month,review_type:c.type,
+    item8_finding:V?V.item8:null,item10_error_amount:V&&V.over?Math.round(V.amt):0,
+    qc_allotment:V?Math.round(V.b.allot):null,ew_allotment:V?Math.round(V.a.allot):null,
+    findings:c.findings.map(f=>({item12_element:+f.elem||null,item13_nature:+f.nature||null,item14_cause:+f.cause||null,item15_finding:+f.find||null,item16_amount:f.amount===''?null:+f.amount,item17_discovery:+f.discovery||null,item18_verified:+f.verified||null,item19_occurrence:{month:f.occ||null,period:+f.occP||null}})),
+    disposition:{due_by:iso(dueOf(c)),transmitted:c.transmitted},audit_head:c.audit.length?c.audit[c.audit.length-1].h:null};
+  const io=UI.mode==='embedded'?'<span class="chip warn">Write-back to IES disabled (read-only)</span> Record is stored in the workbench only.':'<span class="chip info">Sidecar export</span> Record + audit hash would be exported to SNAP-QCS (adapter not built).';
+  return '<div class="card"><h3>FNS-380-1 record preview</h3><p>'+io+'</p><pre class="json">'+esc(JSON.stringify(rec,null,2))+'</pre><p class="small">Sections 1 and 3–5 of FNS-380-1 (review summary, household characteristics items 20–45, members, income) are not populated in this demo; the real record layout and edit checks come from Chapter 12 of the Handbook (not yet supplied in full). Item 8, item 10 and items 12–19 follow the Handbook code tables.</p></div>';
+}
+function audTab(c){
+  return '<div class="card"><h3>Audit trail (hash-chained)</h3><div class="tw"><table class="aud"><thead><tr><th>When</th><th>By</th><th>Event</th><th>Hash</th></tr></thead><tbody>'+c.audit.slice().reverse().map(a=>'<tr><td>'+esc(a.t)+'</td><td>'+esc(a.who)+'</td><td style="font-family:var(--sans)">'+esc(a.msg)+'</td><td>'+a.h+'</td></tr>').join('')+'</tbody></table></div><p class="small">Each entry hashes the one before it (FNV-1a here, for illustration; the design calls for SHA-256), so edits to history are detectable.</p></div>';
+}
+
+function transmitView(){
+  const q=S.cases.filter(c=>c.stage===5),done=S.cases.filter(c=>c.stage===6);
+  const r1=q.map(c=>'<tr><td class="mono"><b>'+c.id+'</b></td><td>'+monthName(c.month)+'</td><td>'+fmtD(c.cleared)+'</td><td>'+dueChip(c)+'</td><td><button class="btn sm" data-tx="'+c.id+'">Transmit (simulated)</button></td></tr>').join('');
+  const r2=done.map(c=>'<tr><td class="mono">'+c.id+'</td><td>'+monthName(c.month)+'</td><td>'+fmtD(c.transmitted)+'</td><td>Day '+Math.round((new Date(c.transmitted)-eom(c.month))/864e5)+' of 115</td></tr>').join('');
+  return '<h1>Transmittal to SNAP-QCS</h1><p class="sub">Cleared cases are transmitted to FNS through SNAP-QCS within 115 days of the end of the sample month. This screen simulates the step; no data leaves the demo.</p><h2>Ready to transmit</h2><div class="tw"><table><thead><tr><th>Case</th><th>Sample month</th><th>Cleared</th><th>115-day clock</th><th></th></tr></thead><tbody>'+(r1||'<tr><td colspan="5" class="small">None.</td></tr>')+'</tbody></table></div><h2 style="margin-top:16px">Transmitted</h2><div class="tw"><table><thead><tr><th>Case</th><th>Sample month</th><th>Transmitted</th><th>Timeliness</th></tr></thead><tbody>'+(r2||'<tr><td colspan="4" class="small">None.</td></tr>')+'</tbody></table></div><p class="small">After transmittal: federal re-review; an arbitration request must be filed within 20 calendar days (informal resolution first, one-tier final arbitration). Tracking to FNS Regional Office approval is not built yet.</p>';
+}
+function paramsView(){
+  const P=S.P;const num=(p,v)=>'<input type="number" step="1" data-p="'+p+'" value="'+v+'">';
+  const tb=(k,l)=>'<tr><td>'+l+'</td>'+[1,2,3,4,5,6,7,8].map(n=>'<td>'+num(k+'.'+n,P[k][n])+'</td>').join('')+'</tr>';
+  return '<h1>Parameters</h1><div class="gate" style="border-left-color:var(--warn)"><b>Illustrative placeholders — not verified.</b> Replace from the FNS COLA memo (max allotments, deductions, shelter cap, income limits), Handbook Appendix A (error threshold; the code supplied hard-codes $58, the supplied Handbook edition shows $48 for FY2022) and the state\'s SUA. Changing a value recomputes every case immediately.</div>'+
+  '<div class="card"><h3>State options</h3><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pb="clearance" '+(P.clearance?'checked':'')+'> Supervisory / second-party clearance step (a state option; Handbook 154.6–154.8, FNS-380 items 20–21)</label><p class="small" style="margin:8px 0 0">If used, it must apply to every case, not only error cases, and substantive changes must be written into the review record.</p></div>'+
+  '<div class="card"><h3>Scalars</h3><div class="fgrid"><label class="f"><span>Error threshold ($)</span>'+num('thresh',P.thresh)+'</label><label class="f"><span>Medical standard ($)</span>'+num('medStd',P.medStd)+'</label><label class="f"><span>Shelter cap ($)</span>'+num('shelterCap',P.shelterCap)+'</label><label class="f"><span>Minimum benefit ($)</span>'+num('minBenefit',P.minBenefit)+'</label><label class="f"><span>Homeless deduction ($)</span>'+num('homeless',P.homeless)+'</label><label class="f"><span>Std ded. HH 1–3</span>'+num('std.s13',P.std.s13)+'</label><label class="f"><span>Std ded. HH 4</span>'+num('std.s4',P.std.s4)+'</label><label class="f"><span>Std ded. HH 5</span>'+num('std.s5',P.std.s5)+'</label><label class="f"><span>Std ded. HH 6+</span>'+num('std.s6',P.std.s6)+'</label></div></div>'+
+  '<div class="card"><h3>Tables by household size</h3><div class="tw"><table><thead><tr><th></th>'+[1,2,3,4,5,6,7,8].map(n=>'<th>HH '+n+'</th>').join('')+'</tr></thead><tbody>'+tb('tfp','Max allotment')+tb('gross','Gross limit (130% FPL)')+tb('net','Net limit (100% FPL)')+'</tbody></table></div></div>';
+}
+function integrationView(){
+  const map=[['case_id','NormalizedCase.case_id','FNS-380 Section A — case number'],['sample_month','NormalizedCase.sample_month','Section A — sample month; 115-day clock'],['household[]','NormalizedCase.members[]','Section B; element 150'],['earned_income','NormalizedCase.income.earned','Line 1; element 311/312'],['unearned_income[]','NormalizedCase.income.unearned[]','Line 9; elements 331–350'],['shelter, sua','NormalizedCase.expenses.shelter','Lines 22–29; elements 363/364'],['medical, depcare, child_support','NormalizedCase.expenses.*','Lines 15–19; elements 365/323/366'],['benefit_issued','NormalizedCase.ew_allotment','Line 34 EW column; Comparison I'],['cert_history[]','NormalizedCase.history[]','Case-file item: eligibility & benefit history']];
+  return '<h1>Integration modes</h1><p class="sub">The same workbench runs two ways. Use the switch in the header bar to see each; everything below is design — no adapter is connected to a real system.</p>'+
+  '<div class="row"><div class="card" style="flex:1 1 300px"><h2>Sidecar</h2><ul><li>Cases arrive as a batch extract (CSV or REST) from any eligibility system.</li><li>The workbench keeps its own case file, tasks, narratives and audit log.</li><li>Reviewer works entirely in the workbench; results export as an FNS-380-1 record.</li><li>Works for a state with a legacy or vendor system and no integration budget.</li></ul></div>'+
+  '<div class="card" style="flex:1 1 300px"><h2>Embedded in an IES</h2><ul><li>Launched from the worker portal by deep link carrying the case id and the reviewer\'s SSO identity.</li><li>IES data is fetched read-only; QC entries never write back (matches the read-only access model in QC PM 17-01).</li><li>The workbench appears as a QC task/tab inside the portal, or a linked window.</li><li>Needs the IES vendor\'s integration spec — to be supplied by Graham.</li></ul></div></div>'+
+  '<div class="card"><h3>Interface requirements states are writing into eligibility RFIs</h3><div class="tw"><table><thead><tr><th>Area</th><th>What the public documents ask for</th></tr></thead><tbody><tr><td>APIs</td><td>Open APIs, NIEM, HL7 FHIR, or event-driven design</td></tr><tr><td>Identity</td><td>State enterprise SSO; IAL2 / AAL2</td></tr><tr><td>Hosting &amp; security</td><td>Cloud, FedRAMP, encryption in transit and at rest, IRS 1075, NIST, HIPAA, HA/DR</td></tr><tr><td>Rules</td><td>Rules as Code, configuration over customisation, engine callable on its own</td></tr><tr><td>QC</td><td>SNAP error-rate tracking and dashboards named as a need; no case-review workflow specified</td></tr><tr><td>Reality</td><td>Many backends still fragmented: batch extracts remain the common denominator</td></tr></tbody></table></div><p class="small">Source: Louisiana Dept. of Health eligibility RFI (29 Sep 2025) and the seven-state IES study, both on the Digital Government Hub.</p></div>'+
+  '<div class="card"><h3>Embedded launch simulator</h3><p class="small">Pretend you are a reviewer in the IES and press “QC review” on a case.</p><div class="row"><button class="btn" data-sim="SQ-2606-0117">Launch from IES: SQ-2606-0117</button><button class="btn sec" data-sim="SQ-2606-0131">Launch from IES: SQ-2606-0131</button></div></div>'+
+  '<div class="card"><h3>Field mapping (sidecar extract → normalized case → FNS-380)</h3><div class="tw"><table><thead><tr><th>Extract column</th><th>Normalized field</th><th>Used for</th></tr></thead><tbody>'+map.map(r=>'<tr><td class="mono">'+r[0]+'</td><td class="mono">'+r[1]+'</td><td>'+r[2]+'</td></tr>').join('')+'</tbody></table></div><p class="small">Each state maps its own columns once; the QC logic downstream is state-independent except for parameters and state options.</p></div>';
+}
+
+
+/* ===== shell & new views ===== */
+const ICON={today:'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',check:'M5 12l4 4 10-10',send:'M22 2L11 13M22 2l-7 20-4-9-9-4z',chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',sliders:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',plug:'M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4'};
+function icon(n){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+ICON[n]+'"/></svg>';}
+function visible(){return S.cases.filter(c=>UI.role==='director'||c.owner==='A');}
+function renderNav(){
+  const R=UI.role;let items;
+  if(R==='reviewer')items=[['worklist','Today','today'],['transmit','Transmit','send'],['params','Parameters','sliders'],['integration','Integration','plug']];
+  else if(R==='director')items=[['worklist','Unit','today'],['insights','Insights','chart'],['transmit','Transmit','send'],['params','Parameters','sliders'],['integration','Integration','plug']];
+  else items=[['insights','Insights','chart'],['integration','Integration','plug']];
+  $('#nav').innerHTML='<div class="logo">Q</div>'+items.map(i=>'<button data-view="'+i[0]+'" class="'+((UI.view===i[0]||(UI.view==='case'&&i[0]==='worklist'))?'on':'')+'">'+icon(i[2])+'<span>'+i[1]+'</span>'+(i[3]?'<b class="badge">'+i[3]+'</b>':'')+'</button>').join('');
+}
+function renderCtx(){
+  $('#ctx').innerHTML='<span><b>Synthetic demo data.</b> Invented households; benefit tables, limits and threshold are unverified placeholders. Demo date 6 Oct 2026.</span>'+(UI.mode==='embedded'?'<span>Embedded mode (simulation): launched from the IES worker portal · SSO identity · IES data read-only · no write-back (QC PM 17-01 model).</span>':'<span>Sidecar mode: cases arrive as an extract from the eligibility system; the workbench keeps its own case file and audit log.</span>');
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===UI.mode));
+  $('#roleSel').value=UI.role;
+}
+function render(){
+  renderNav();renderCtx();
+  const m=$('#main');
+  if(UI.view==='case'&&cur())m.innerHTML=caseView(cur());
+  else{if(UI.view==='case')UI.view='worklist';
+    m.innerHTML=({worklist:todayView,transmit:transmitView,insights:insightsView,params:paramsView,integration:integrationView}[UI.view]||todayView)();}
+  bindAfter();
+}
+function openCase(id,step){const c=getCase(id);UI.view='case';UI.caseId=id;UI.step=step||firstOpenStep(c);UI.attempt=false;$('#qres').style.display='none';render();window.scrollTo(0,0);}
+
+function ring(c,size){
+  size=size||48;const h=size/2,r=h-5,C=2*Math.PI*r;const d=daysLeft(c);
+  const f=c.stage===6?1:Math.min(1,Math.max(0,(115-d)/115));
+  const col=c.stage===6?'var(--green)':d<0?'var(--rose)':d<=14?'var(--amber)':'var(--accent)';
+  const txt=c.stage===6?'✓':(d<0?'+'+(-d):d);
+  return '<svg class="ring" width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="'+(d<0?(-d)+' days overdue':d+' days left')+'"><circle cx="'+h+'" cy="'+h+'" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="'+h+'" cy="'+h+'" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+(C*f).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 '+h+' '+h+')"/><text x="'+h+'" y="'+(h+1)+'" text-anchor="middle" dominant-baseline="central" font-size="'+Math.round(size*.28)+'" fill="'+col+'" style="font-family:var(--mono);font-weight:500">'+txt+'</text></svg>';
+}
+function alertChips(c){return alerts(c).map(a=>chip(a[0],a[1])).join('');}
+
+function todayView(){
+  const all=visible(),sup=UI.role==='director';
+  const open=all.filter(c=>c.stage<6);
+  const mine=c=>sup?(c.stage<6&&daysLeft(c)<=30):(c.owner==='A'&&c.stage<4);
+  const urgent=open.filter(mine).sort((a,b)=>daysLeft(a)-daysLeft(b)).slice(0,3);
+  const late=open.filter(c=>daysLeft(c)<0).length,soon=open.filter(c=>daysLeft(c)>=0&&daysLeft(c)<=30).length;
+  const dateStr=ASOF.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
+  const sentence=(late?'<b style="color:var(--rose)">'+late+' case'+(late>1?'s are':' is')+' past the 115-day limit.</b> ':'')+(soon?soon+' more fall due within 30 days. ':'')+(urgent.length?'Start with the cases below.':'Nothing needs you right now.');
+  const focus=urgent.map(c=>'<button class="focus" data-open="'+c.id+'">'+ring(c,56)+'<div><div class="mono" style="font-weight:500">'+c.id+'</div><div class="small">'+monthName(c.month)+' · '+c.type+' · '+STAGES[c.stage]+'</div></div><div class="nx"><b>Next:</b> '+esc(nextAction(c))+'</div><div class="nx">'+alertChips(c)+'</div></button>').join('');
+  const wl=UI.wl;
+  const toggle='<div class="seg"><button data-wl="board" class="'+(wl==='board'?'on':'')+'">Board</button><button data-wl="list" class="'+(wl==='list'?'on':'')+'">List</button></div>';
+  return '<div class="hello"><div><h1>'+(sup?'Unit overview':'Welcome back, R. Alvarez')+'</h1><div class="sub" style="margin:4px 0 0">'+dateStr+' · '+sentence+'</div></div></div>'+
+   (focus?'<h3>Needs you first</h3><div class="focus-row">'+focus+'</div>':'')+
+   '<div class="vt"><h3 style="margin:0">'+(sup?'Unit workload':'My cases')+'</h3>'+toggle+'</div>'+(wl==='board'?boardView(all):listView(all))+
+   '<h3 style="margin-top:26px">Next 14 days</h3>'+calView(all)+
+   '<p class="small" style="margin-top:14px">Rings show days left on the 115-day clock (end of sample month + 115 days). “Prior risk” is a hand-weighted starting score with no trained model behind it; it only helps order attention. '+(UI.mode==='sidecar'?'Source: extract <span class="mono">ies-extract-2026-09-30.csv</span> (9 synthetic rows).':'Source: IES worker-portal launch list (read-only).')+'</p>';
+}
+function boardView(all){
+  const cols=[['Assigned',[0]],['Field work',[1]],['Determination',[2]],['File assembly',[3]],['Review & transmit',[4,5]],['Transmitted',[6]]];
+  return '<div class="board">'+cols.map(col=>{
+    const cs=all.filter(c=>col[1].includes(c.stage)).sort((a,b)=>daysLeft(a)-daysLeft(b));
+    return '<div class="colm"><h4>'+col[0]+'<span>'+cs.length+'</span></h4>'+cs.map(c=>'<button class="kc" data-open="'+c.id+'">'+ring(c,42)+'<div><div class="mono" style="font-weight:500;font-size:13px">'+c.id+'</div><div class="small">'+monthName(c.month)+' · '+c.type+(UI.role==='director'?' · '+OWNERS[c.owner].split(' (')[0]:'')+'</div></div><div class="nx">'+esc(nextAction(c))+'</div>'+(alerts(c).length?'<div class="al">'+alertChips(c)+'</div>':'')+'</button>').join('')+(cs.length?'':'<div class="small" style="padding:6px">Nothing here</div>')+'</div>';
+  }).join('')+'</div>';
+}
+function listView(all){
+  const rows=all.slice().sort((a,b)=>(a.stage===6)-(b.stage===6)||daysLeft(a)-daysLeft(b)).map(c=>'<tr class="click" data-open="'+c.id+'"><td class="mono"><b>'+c.id+'</b></td><td>'+monthName(c.month)+'</td><td>'+c.type+'</td><td>'+STAGES[c.stage]+'</td><td>'+fmtD(dueOf(c))+'<br>'+dueChip(c)+'</td><td>'+esc(nextAction(c))+'</td><td class="num">'+c.risk+'</td><td>'+alertChips(c)+'</td>'+(UI.role==='director'?'<td>'+OWNERS[c.owner]+'</td>':'')+'</tr>').join('');
+  return '<div class="tw"><table><thead><tr><th>Case</th><th>Sample month</th><th>Type</th><th>Stage</th><th>115-day due</th><th>Next action</th><th>Prior risk</th><th>Alerts</th>'+(UI.role==='director'?'<th>Reviewer</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function calView(all){
+  const items={};const add=(k,o)=>{(items[k]=items[k]||[]).push(o);};
+  all.forEach(c=>{if(c.stage<6)add(iso(dueOf(c)),{k:'due',t:c.id.slice(3)+' · 115-day limit',c:c.id});(c.tasks||[]).forEach(t=>{if(t.st==='Scheduled'&&t.due)add(t.due,{k:'task',t:t.label.split(' — ')[0].slice(0,30)+' · '+c.id.slice(-4),c:c.id});});});
+  let out='';
+  for(let i=0;i<14;i++){const d=addDays(ASOF,i),k=iso(d);
+    out+='<div class="day'+(i===0?' today':'')+'"><div class="dh"><span>'+d.toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'</span><b>'+d.getUTCDate()+'</b></div>'+(items[k]||[]).map(o=>'<button class="ev '+o.k+'" data-open="'+o.c+'">'+esc(o.t)+'</button>').join('')+'</div>';}
+  const past=all.filter(c=>c.stage<6&&daysLeft(c)<0);
+  return (past.length?'<p class="small"><span class="chip bad">Past limit</span> '+past.map(c=>'<a href="#" data-open="'+c.id+'" class="mono" style="color:var(--rose)">'+c.id+'</a>').join(', ')+'</p>':'')+'<div class="cal">'+out+'</div>';
+}
+
+/* ----- case screen ----- */
+const STEPS=[['Case record','211','Confirm the systems and records this review relies on, and what the sample selection tells you.'],['Certification record','212','Read what the worker budgeted and when. This is the “as certified” side of the comparison.'],['Field investigation','213','Interview the household and verify with third parties. Anything you change needs evidence on file.'],['Variances','214','Decide, element by element, which differences are variances to include in the review.'],['Allotment','215','Recompute the allotment from verified facts and compare it with what was issued.'],['Cause','216','For each variance, say what went wrong and who was responsible: the agency or the client.'],['Validate & report','217','Check the file is complete, write the narratives, and record clearance if your state uses it.']];
+function stepDone(c,i){
+  const neg=c.type==='Negative';const V=neg?null:variance(c);const ct=c.tasks.find(t=>t.k==='cert');
+  switch(i){
+    case 0:return c.stage>=1;
+    case 1:return !!ct&&ct.st==='Done';
+    case 2:return c.tasks.every(t=>t.st==='Done'||t.st==='N/A');
+    case 3:return neg?c.stage>=3:(c.stage>=3||(c.compReviewed&&(!V.over||c.findings.length>0)));
+    case 4:return neg?c.stage>=3:c.compReviewed;
+    case 5:return neg?c.stage>=3:(findingProblems(c).length===0&&(!V.over||c.findings.length>0));
+    case 6:return c.stage>=4;
+  }return false;
+}
+function firstOpenStep(c){for(let i=0;i<7;i++)if(!stepDone(c,i))return i+1;return 7;}
+function stepRail(c){
+  return '<div class="steps" id="steps">'+STEPS.map((s,i)=>'<button class="stp '+(stepDone(c,i)?'done ':'')+(UI.step===i+1?'cur':'')+'" data-step="'+(i+1)+'"><span class="dot">'+(stepDone(c,i)?'✓':i+1)+'</span><span><b>'+s[0]+'</b><small>Handbook step '+s[1]+'</small></span></button>').join('')+'</div>';
+}
+function timeline(c){
+  const W=900,x0=30,x1=870,eomD=eom(c.month);
+  const elapsed=Math.round((ASOF-eomD)/864e5);const maxD=Math.max(120,elapsed+6);
+  const X=d=>x0+(x1-x0)*d/maxD;
+  const late=c.stage<6&&elapsed>115;
+  let s='<svg viewBox="0 0 '+W+' 86" width="100%" role="img" aria-label="115-day timeline"><line x1="'+x0+'" y1="40" x2="'+x1+'" y2="40" stroke="var(--line)" stroke-width="8" stroke-linecap="round"/>';
+  const endDay=c.stage===6?Math.round((new Date(c.transmitted)-eomD)/864e5):elapsed;
+  s+='<line x1="'+x0+'" y1="40" x2="'+X(Math.min(endDay,maxD))+'" y2="40" stroke="'+(c.stage===6?'var(--green)':late?'var(--rose)':'var(--accent)')+'" stroke-width="8" stroke-linecap="round"/>';
+  s+='<rect x="'+X(115)+'" y="26" width="'+Math.max(0,x1-X(115))+'" height="28" fill="var(--rose-soft)" opacity=".7" rx="4"/>';
+  [0,30,60,90,115].forEach(d=>{s+='<line x1="'+X(d)+'" y1="52" x2="'+X(d)+'" y2="58" stroke="var(--muted)"/><text x="'+X(d)+'" y="72" text-anchor="'+(d===0?'start':d===115&&maxD<=122?'end':'middle')+'" font-size="11" fill="var(--muted)">'+(d===0?'Day 0 · '+fmtD(eomD).replace(', '+eomD.getUTCFullYear(),''):d===115?'Day 115 · '+fmtD(dueOf(c)).replace(', '+dueOf(c).getUTCFullYear(),''):'Day '+d)+'</text>';});
+  (c.tasks||[]).forEach(t=>{if(t.st==='Scheduled'&&t.due){const d=Math.round((new Date(t.due)-eomD)/864e5);s+='<g><title>'+esc(t.label.split(' — ')[0])+' · '+fmtD(t.due)+'</title><path d="M'+X(d)+' 28l5 5-5 5-5-5z" fill="var(--blue)"/></g>';}});
+  if(c.stage<6)s+='<g><circle cx="'+X(elapsed)+'" cy="40" r="8" fill="'+(late?'var(--rose)':'var(--accent)')+'" stroke="var(--surface)" stroke-width="3"/><text x="'+X(elapsed)+'" y="16" text-anchor="middle" font-size="12" font-weight="600" fill="'+(late?'var(--rose)':'var(--accent2)')+'">Today · day '+elapsed+'</text></g>';
+  else s+='<g><circle cx="'+X(endDay)+'" cy="40" r="8" fill="var(--green)" stroke="var(--surface)" stroke-width="3"/><text x="'+X(endDay)+'" y="16" text-anchor="middle" font-size="12" font-weight="600" fill="var(--green)">Transmitted · day '+endDay+'</text></g>';
+  return s+'</svg>';
+}
+function caseView(c){
+  const sc=UI.step||1,st=STEPS[sc-1];
+  return '<a href="#" class="back" data-view="worklist">← Today</a>'+
+  '<div class="chd"><div><h1><span class="mono" style="font-size:26px">'+c.id+'</span> <span class="chip info" style="vertical-align:6px">'+c.type+'</span></h1><div class="sub" style="margin:2px 0 0">Sample month '+monthName(c.month)+' · '+OWNERS[c.owner]+' · stage: <b>'+STAGES[c.stage]+'</b></div></div><div>'+dueChip(c)+'</div></div>'+
+  '<div class="card tl">'+timeline(c)+'</div>'+
+  '<div class="cgrid"><div>'+stepRail(c)+'</div><div id="stepbody"><div class="stephead"><small>Step '+st[1]+' · '+sc+' of 7</small><h2>'+st[0]+'</h2><p>'+st[2]+'</p></div>'+(UI.role==='reviewer'?'':'<div class="chip warn" style="margin-bottom:12px">Read-only view — only the assigned reviewer edits a case</div>')+'<fieldset '+(UI.role==='reviewer'?'':'disabled ')+'style="border:0;padding:0;margin:0;min-width:0">'+stepBody(c,sc)+'</fieldset><div class="nav2">'+(sc>1?'<button class="btn sec" data-step="'+(sc-1)+'">← '+STEPS[sc-2][0]+'</button>':'<span></span>')+(sc<7?'<button class="btn sec" data-step="'+(sc+1)+'">'+STEPS[sc][0]+' →</button>':'')+'</div></div><div class="sidep" id="sidep">'+sidePanel(c)+'</div></div>';
+}
+function sidePanel(c){
+  const g=gate(c);const neg=c.type==='Negative';
+  let res;
+  if(neg)res='<div class="card"><h3>Result</h3><p class="small" style="margin:0">Negative-case review (FNS-245) is not built yet. Record the denial determination in step 6.</p></div>';
+  else{
+    const V=variance(c);
+    const v=V.over?(V.code===4?'Ineligible — the full allotment is an error':(V.code===2?'Overissuance':'Underissuance')+' of '+money(V.amt)+' · above the '+money(S.P.thresh)+' threshold'):(V.amt?'Difference of '+money(V.amt)+' is below the '+money(S.P.thresh)+' threshold — not an error':'QC allotment matches what was issued');
+    res='<div class="card"><h3>Result so far</h3><div class="pair"><div><small>As certified (EW)</small><div class="big">'+(V.a.elig?money(V.a.allot):'—')+'</div></div><div><small>QC determined</small><div class="big" style="color:var(--accent2)">'+(V.b.elig?money(V.b.allot):'—')+'</div></div></div><div class="verdict '+(V.over?'bad':'ok')+'">'+v+'</div><p class="small" style="margin:10px 0 0">Item 8 finding: <b>'+FIND[V.item8]+'</b>'+(V.over&&V.code!==4?' · Comparison II still to run':'')+'</p></div>';
+  }
+  const open=g.items.filter(i=>!i.ok),done=g.items.filter(i=>i.ok);
+  const todo='<div class="card"><h3>'+(c.stage>=6?'Complete':'To '+g.label.toLowerCase())+'</h3>'+(c.stage<6?'<ul class="todo">'+open.slice(0,6).map(i=>'<li>'+esc(i.text)+'</li>').join('')+done.slice(0,3).map(i=>'<li class="ok">'+esc(i.text)+'</li>').join('')+'</ul><div style="margin-top:14px;display:grid;gap:8px">'+(UI.role==='reviewer'?'<button class="btn wide" id="advBtn">'+g.label+' →</button>'+(c.stage>=4?'<button class="btn sec wide" id="reopenBtn">Reopen determination</button>':''):'')+'</div>':'<p class="small" style="margin:0">Transmitted '+fmtD(c.transmitted)+'. Monitor federal re-review and the arbitration window.</p>')+(UI.attempt&&!g.ok?'<p class="small" style="color:var(--rose);margin:10px 0 0">Resolve the open items above first.</p>':'')+'</div>';
+  const why=c.drivers.length?'<div class="card flat"><h3>Why this case</h3><div style="display:flex;flex-wrap:wrap;gap:6px">'+c.drivers.map(d=>chip('info',d)).join('')+'</div><p class="small" style="margin:8px 0 0">Prior score '+c.risk+' of 100 — untrained, for ordering only.</p></div>':'';
+  return res+todo+why;
+}
+function bindAfter(){const n=$('#nCount');if(n)updCount();}
+function updCount(){const c=cur();if(!c)return;const wc=t=>(t||'').trim().split(/\s+/).filter(Boolean).length;const el=$('#nCount');if(el)el.textContent='Words — Section E: '+wc(c.narrE)+' · Section F: '+wc(c.narrF)+'. Name every element that has a finding.';}
+function refreshGate(){const c=cur();if(!c||UI.view!=='case')return;const a=$('#sidep');if(a)a.innerHTML=sidePanel(c);const b=$('#steps');if(b)b.outerHTML=stepRail(c);}
+
+function stepBody(c,n){
+  switch(n){
+    case 1:return certSummary(c)+faceTab(c);
+    case 2:return certStep(c);
+    case 3:return fieldProgress(c)+fieldTab(c)+docsTab(c);
+    case 4:return elemTab(c);
+    case 5:return compTab(c);
+    case 6:return findTab(c);
+    case 7:return validateStep(c);
+  }return '';
+}
+function certSummary(c){
+  if(c.type==='Negative')return '<div class="card"><p style="margin:0">This is a <b>negative case</b> (application denied or case closed). The review checks whether that action was correct. FNS-245 handling is not built yet.</p></div>';
+  const V=variance(c);
+  return '<div class="card"><p class="serif" style="font-size:20px;line-height:1.4;margin:0">'+(c.ew.hh)+'-person household'+(c.ew.ed?' with an elderly member':'')+', '+(c.ew.cat?'categorically eligible (BBCE)':'not categorically eligible')+'. The agency issued <b>'+money(V.a.allot)+'</b> for '+monthName(c.month)+'.</p></div>';
+}
+function certStep(c){
+  if(c.type==='Negative')return '<div class="card">Review the denial notice and the verification request/due-date record in step 3.</div>';
+  const a=c.ew,V=variance(c),ct=c.tasks.find(t=>t.k==='cert');
+  const rows=[['Gross earned income',a.earned],['Unearned income',a.unearned],['Medical expenses',a.medical],['Dependent care',a.depcare],['Child support paid',a.child],['Rent / mortgage',a.rent],['Utilities (SUA or actual)',a.util]].map(r=>'<tr><td>'+r[0]+'</td><td class="num mono">'+money(r[1])+'</td></tr>').join('');
+  return '<div class="card"><h3>Budget as certified (EW)</h3><div class="tw"><table><tbody>'+rows+'<tr><td>Household size</td><td class="num mono">'+a.hh+'</td></tr><tr><td><b>Allotment issued</b></td><td class="num mono"><b>'+money(V.a.allot)+'</b></td></tr></tbody></table></div><p style="margin:14px 0 0"><button class="btn'+(ct&&ct.st==='Done'?' sec':'')+'" id="certBtn">'+(ct&&ct.st==='Done'?'✓ Certification record reviewed':'Mark certification record reviewed')+'</button></p></div>'+
+  '<div class="card flat"><h3>Eligibility & benefit history</h3><p class="small" style="margin:0">History from the eligibility system would appear here (certification dates, prior actions, claims, sanctions). In this demo it is not populated.</p></div>';
+}
+function fieldProgress(c){
+  const n=c.tasks.length,d=c.tasks.filter(t=>t.st==='Done'||t.st==='N/A').length;
+  return '<div class="card flat" style="padding:14px 18px"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Evidence gathered</b><span class="small">'+d+' of '+n+' field tasks done</span></div><div class="bar"><i style="width:'+Math.round(100*d/Math.max(1,n))+'%"></i></div></div>';
+}
+function validateStep(c){
+  const g=gate(c);
+  return '<div class="card"><h3>File check</h3><ul class="todo">'+g.items.map(i=>'<li class="'+(i.ok?'ok':'')+'">'+esc(i.text)+'</li>').join('')+'</ul></div>'+narrTab(c)+clearanceCard(c)+
+  '<details><summary>FNS-380-1 record preview</summary><div style="margin-top:12px">'+recTab(c)+'</div></details><details><summary>Audit trail ('+c.audit.length+' entries)</summary><div style="margin-top:12px">'+audTab(c)+'</div></details>';
+}
+
+/* ----- allotment step: inputs + waterfall ----- */
+function compTab(c){
+  if(c.type==='Negative')return '<div class="card">Negative case: there is no allotment computation. FNS-245 review is not built yet.</div>';
+  const I=[['earned','Gross earned income'],['unearned','Unearned income'],['medical','Medical expenses'],['depcare','Dependent care'],['child','Child support paid'],['rent','Rent / mortgage'],['util','Utilities']];
+  const cells=I.map(r=>'<label class="f"><span>'+r[1]+' · certified '+money(c.ew[r[0]])+'</span><input type="number" min="0" step="1" data-f="'+r[0]+'" value="'+c.sq[r[0]]+'" aria-label="QC '+r[1]+'"></label>').join('')+
+   '<label class="f"><span>Household size · certified '+c.ew.hh+'</span><input type="number" min="1" step="1" data-f="hh" value="'+c.sq.hh+'"></label>';
+  const flags=[['ed','Elderly / disabled member'],['cat','Categorically eligible'],['homeless','Homeless']].map(r=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-fb="'+r[0]+'" '+(c.sq[r[0]]?'checked':'')+'> '+r[1]+' <span class="small">(certified: '+(c.ew[r[0]]?'yes':'no')+')</span></label>').join('');
+  return '<div class="card"><div class="chead" style="margin-bottom:10px"><h3 style="margin:0">What you verified (QC column)</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" id="rstBtn">Reset to certified</button><button class="btn sm" id="revBtn">'+(c.compReviewed?'✓ Computation accepted':'Accept computation')+'</button></div></div><div class="fgrid">'+cells+'</div><div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:14px">'+flags+'</div></div><div id="compOut">'+compOut(c)+'</div>';
+}
+function waterfall(V){
+  const A=V.a.L,B=V.b.L;
+  const steps=[['Gross income',A[9],B[9],'t'],['Earned deduction',A[11],B[11],'d'],['Standard deduction',A[13],B[13],'d'],['Medical',A[15],B[15],'d'],['Dependent care',A[17],B[17],'d'],['Child support',A[19],B[19],'d'],['Homeless shelter',A[21],B[21],'d'],['Shelter',A[29],B[29],'d'],['Net income',A[30],B[30],'t']].filter(s=>s[3]==='t'||s[1]||s[2]);
+  const pos=[[],[]];
+  [A,B].forEach((L,si)=>{let r=L[9];steps.forEach((s,i)=>{const v=s[1+si];if(s[3]==='t')pos[si].push([0,v]);else{const to=Math.max(0,r-v);pos[si].push([to,r]);r=to;}});});
+  const W=720,H=300,mL=46,mR=10,mT=30,mB=52,pw=W-mL-mR,n=steps.length,gw=pw/n,bw=Math.min(30,gw*.34);
+  const mx=Math.max(A[9],B[9],1)*1.08;const y=v=>mT+(1-v/mx)*(H-mT-mB);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Income waterfall from gross income to net income, EW versus QC">';
+  for(let g=0;g<=4;g++){const v=mx*g/4;s+='<line x1="'+mL+'" x2="'+(W-mR)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)" stroke-dasharray="'+(g?'2 3':'0')+'"/><text x="'+(mL-6)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--muted)">'+money(Math.round(v/50)*50)+'</text>';}
+  steps.forEach((st,i)=>{
+    const gx=mL+gw*i,x1=gx+gw/2-bw-1.5,x2=gx+gw/2+1.5;
+    [[0,x1],[1,x2]].forEach(p=>{const si=p[0],x=p[1],pp=pos[si][i];const top=y(pp[1]),bot=y(pp[0]);const h=Math.max(1.5,bot-top);
+      const fill=si===0?'var(--surface2)':(st[3]==='t'?'var(--accent)':'var(--blue)');
+      s+='<rect x="'+x.toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'"'+(si===0?' stroke="var(--muted)" stroke-dasharray="3 2"':'')+'/>';
+      if(si===1)s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(top-5).toFixed(1)+'" text-anchor="middle" font-size="12" fill="var(--fg)" style="font-family:var(--mono)">'+(st[3]==='d'?'−':'')+money(st[2])+'</text>';});
+    const d=st[2]-st[1];if(Math.abs(d)>=1)s+='<text x="'+(gx+gw/2).toFixed(1)+'" y="13" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--rose)">'+(d>0?'+':'−')+money(Math.abs(d))+'</text>';
+    const words=st[0].split(' ');const l1=words.length>1?words.slice(0,Math.ceil(words.length/2)).join(' '):st[0],l2=words.length>1?words.slice(Math.ceil(words.length/2)).join(' '):'';
+    s+='<text x="'+(gx+gw/2).toFixed(1)+'" y="'+(H-mB+18)+'" text-anchor="middle" font-size="12.5" fill="var(--muted)">'+l1+'</text>'+(l2?'<text x="'+(gx+gw/2).toFixed(1)+'" y="'+(H-mB+31)+'" text-anchor="middle" font-size="12.5" fill="var(--muted)">'+l2+'</text>':'');
+  });
+  return s+'</svg>';
+}
+function allotBars(V){
+  const mx=Math.max(V.a.L[32],V.b.L[32],1);
+  const row=(l,R,cls)=>'<div class="ab"><span>'+l+'</span><div class="trk '+cls+'"><i style="width:'+Math.round(100*R.allot/mx)+'%"></i></div><b class="mono">'+(R.elig?money(R.allot):'$0')+'</b></div>';
+  return row('Certified',V.a,'ew')+row('QC',V.b,'')+'<p class="small" style="margin:6px 0 0">Bars scale to the maximum allotment for the household ('+money(Math.max(V.a.L[32],V.b.L[32]))+').</p>';
+}
+function compOut(c){
+  const V=variance(c);
+  const cmp2=V.over&&V.code!==4?'<p class="small" style="margin:10px 0 0"><b>Comparison II</b> is required when the sample-month difference exceeds the threshold (re-check against the EW budgeted allotment basis). The workbench shows Comparison I only; Comparison II is not built.</p>':'';
+  const lines=LINES.map(l=>{const n=l[0],x=V.a.L[n],y=V.b.L[n],d=y-x;return '<tr class="'+((n===10||n===31)?'ln-gate':'')+'"><td class="mono">'+n+'</td><td>'+l[1]+'</td><td class="num mono">'+money(x)+'</td><td class="num mono">'+money(y)+'</td><td class="num mono small">'+(d?(d>0?'+':'')+money(d):'')+'</td></tr>';}).join('');
+  return '<div class="card"><div class="chead" style="margin:0 0 6px"><div><h3 style="margin:0">From gross income to net income</h3></div><div class="legend"><span><i style="background:var(--surface2);border:1px dashed var(--muted)"></i>Certified</span><span><i style="background:var(--accent)"></i>QC total</span><span><i style="background:var(--blue)"></i>QC deduction</span><span style="color:var(--rose)">Δ = difference</span></div></div>'+waterfall(V)+'</div>'+
+  '<div class="card"><h3>What that does to the allotment</h3>'+allotBars(V)+(V.b.elig?'':'<p class="small" style="color:var(--rose)">QC finds the household ineligible: '+esc(V.b.reason)+'.</p>')+cmp2+'</div>'+
+  '<details><summary>Computation sheet lines 1–34</summary><div class="tw" style="margin-top:12px"><table><thead><tr><th>Line</th><th>Description</th><th class="num">EW</th><th class="num">QC</th><th class="num">Δ</th></tr></thead><tbody>'+lines+'</tbody></table></div><p class="small">Line numbers follow the FNS-380 computation sheet as read from Handbook 310; descriptions paraphrased; limits come from Parameters (illustrative, unverified).</p></details>';
+}
+
+/* ===== statewide insights (post-transmission only) ===== */
+UI.ins={office:'all',from:'2025-10',to:'2026-06'};
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const OFFICES=['Capital Region','Riverside County','Lakeshore','Northgate County','Harbor City','Valley','Summit County','Prairie'];
+const EWT=[[311,.22],[331,.09],[312,.05],[363,.08],[364,.08],[365,.07],[150,.09],[323,.03],[366,.04],[211,.03],[130,.03],[520,.05],[361,.02],[350,.03],[346,.03],[140,.02],[160,.02],[221,.02]];
+const CLIENT_EL=[311,331,312,346,350,211,221];
+let SW=null;
+function statewide(){
+  if(SW)return SW;const r=rng(2026);const rows=[];
+  const months=['2025-10','2025-11','2025-12','2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'];
+  const ow=[.18,.11,.12,.1,.17,.12,.08,.12];
+  const pick=arr=>{let x=r(),a=0;for(const p of arr){a+=p[1];if(x<=a)return p[0];}return arr[arr.length-1][0];};
+  months.forEach((m,mi)=>{for(let i=0;i<72;i++){
+    const oi=pick(ow.map((w,j)=>[j,w]));
+    const issued=Math.round(Math.max(24,150+r()*r()*1100));
+    const base=.09-(mi>4?.012:0)+(oi===4?.035:0)+(oi===2?-.03:0);
+    const err=r()<base;let amt=0,find=1,elem=null,cause=null,party=null;
+    if(err){elem=pick(EWT);const u=r();find=u<.05?4:u<.65?2:3;
+      amt=find===4?issued:Math.round(S.P.thresh-Math.log(1-r())*110);
+      party=r()<(CLIENT_EL.includes(elem)?.62:.2)?3:2;
+      cause=pick(party===3?[[1,.45],[2,.4],[4,.1],[3,.05]]:[[10,.2],[12,.12],[14,.14],[16,.16],[18,.14],[20,.1],[21,.06],[99,.08]]);}
+    rows.push({m,office:OFFICES[oi],issued,err,amt,find,elem,cause,party});}});
+  return SW=rows;
+}
+const pct=x=>(x*100).toFixed(1)+'%';
+function vbars(items){
+  const W=640,H=210,mL=44,mB=30,mT=22,mx=Math.max(...items.map(i=>i.v),.001)*1.2;
+  const bw=(W-mL-10)/items.length*.55,gw=(W-mL-10)/items.length;const y=v=>mT+(1-v/mx)*(H-mT-mB);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Monthly dollar error rate">';
+  for(let g=0;g<=3;g++){const v=mx*g/3;s+='<line x1="'+mL+'" x2="'+(W-6)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(mL-6)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--muted)">'+pct(v)+'</text>';}
+  items.forEach((it,i)=>{const x=mL+gw*i+(gw-bw)/2;s+='<rect x="'+x.toFixed(1)+'" y="'+y(it.v).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(H-mB-y(it.v)).toFixed(1)+'" rx="4" fill="var(--accent)"/><text x="'+(x+bw/2).toFixed(1)+'" y="'+(y(it.v)-6).toFixed(1)+'" text-anchor="middle" font-size="12" fill="var(--fg)" style="font-family:var(--mono)">'+pct(it.v)+'</text><text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle" font-size="12.5" fill="var(--muted)">'+it.l+'</text>';});
+  return s+'</svg>';
+}
+function hstack(rows,mx,fmt){
+  return rows.map(r=>'<div style="display:grid;grid-template-columns:minmax(120px,210px) 1fr 70px;gap:10px;align-items:center;margin:7px 0;font-size:13.5px"><span>'+esc(r.l)+'</span><div class="trk" style="display:flex;height:14px">'+(r.a?'<i style="width:'+(100*r.a/mx)+'%;background:var(--accent);border-radius:99px 0 0 99px"></i>':'')+(r.c?'<i style="width:'+(100*r.c/mx)+'%;background:var(--amber);border-radius:0 99px 99px 0"></i>':'')+'</div><b class="mono" style="text-align:right">'+fmt(r)+'</b></div>').join('');
+}
+function insightsView(){
+  const R=UI.role,county=R==='county',office=county?'Riverside County':UI.ins.office;
+  const all=statewide();
+  const rows=all.filter(x=>(office==='all'||x.office===office)&&x.m>=UI.ins.from&&x.m<=UI.ins.to);
+  const E=rows.filter(x=>x.err);const issued=rows.reduce((a,x)=>a+x.issued,0),errAmt=E.reduce((a,x)=>a+x.amt,0);
+  const over=E.filter(x=>x.find===2).reduce((a,x)=>a+x.amt,0),under=E.filter(x=>x.find===3).reduce((a,x)=>a+x.amt,0);
+  const mths=[...new Set(rows.map(x=>x.m))].sort();
+  const series=mths.map(m=>{const rr=rows.filter(x=>x.m===m);const i=rr.reduce((a,x)=>a+x.issued,0),e=rr.reduce((a,x)=>a+x.amt,0);return{l:new Date(m+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'short',timeZone:'UTC'}),v:i?e/i:0};});
+  const em={};E.forEach(x=>{const o=em[x.elem]=em[x.elem]||{a:0,c:0};if(x.party===2)o.a+=x.amt;else o.c+=x.amt;});
+  const el=Object.keys(em).map(k=>({k,l:k+' '+(ELNAME[k]||''),a:em[k].a,c:em[k].c,t:em[k].a+em[k].c})).sort((p,q)=>q.t-p.t).slice(0,8);
+  const emx=Math.max(1,...el.map(x=>x.t));
+  const cm={};E.forEach(x=>{const o=cm[x.cause]=cm[x.cause]||{n:0,amt:0,party:x.party};o.n++;o.amt+=x.amt;});
+  const ca=Object.keys(cm).map(k=>({k,l:k+' '+CAUSE[k],a:cm[k].party===2?cm[k].amt:0,c:cm[k].party===3?cm[k].amt:0,t:cm[k].amt})).sort((p,q)=>q.t-p.t).slice(0,7);
+  const cmx=Math.max(1,...ca.map(x=>x.t));
+  const stateRate=all.reduce((a,x)=>a+x.amt,0)/all.reduce((a,x)=>a+x.issued,0);
+  const oft=OFFICES.map(o=>{const rr=all.filter(x=>x.office===o&&x.m>=UI.ins.from&&x.m<=UI.ins.to);const i=rr.reduce((a,x)=>a+x.issued,0),e=rr.reduce((a,x)=>a+x.amt,0);return{o,n:rr.length,ne:rr.filter(x=>x.err).length,r:i?e/i:0};});
+  const title={director:'Statewide results',policy:'Error patterns for policy',corrective:'Corrective action planning',county:'Riverside County office results'}[R]||'Statewide results';
+  const offSel=county?'<span class="chip info">Your office only</span>':'<label class="f" style="flex-direction:row;align-items:center;gap:8px"><span>Office</span><select data-ins="office"><option value="all">All offices</option>'+OFFICES.map(o=>'<option'+(office===o?' selected':'')+'>'+o+'</option>').join('')+'</select></label>';
+  const mo=[...new Set(all.map(x=>x.m))].sort();
+  const mSel=(k)=>'<select data-ins="'+k+'">'+mo.map(m=>'<option value="'+m+'"'+(UI.ins[k]===m?' selected':'')+'>'+monthName(m)+'</option>').join('')+'</select>';
+  const canAct=R!=='county';
+  const acts=canAct?'<div class="card"><div class="chead"><div><h3 style="margin:0">Corrective actions</h3><div class="small">Built from the patterns above, after results are transmitted.</div></div></div><div class="tw"><table><thead><tr><th>Pattern</th><th>Action</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>'+S.actions.map(a=>'<tr><td class="mono">'+a.elem+'</td><td>'+esc(a.title)+'</td><td>'+esc(a.owner)+'</td><td>'+fmtD(a.due)+'</td><td><select data-actst="'+a.id+'">'+['Planned','In progress','Done'].map(s=>'<option'+(a.status===s?' selected':'')+'>'+s+'</option>').join('')+'</select></td></tr>').join('')+'</tbody></table></div><div class="row" style="margin-top:12px;align-items:flex-end"><label class="f"><span>Element</span><select id="actEl">'+el.map(x=>'<option value="'+x.k+'">'+esc(x.l)+'</option>').join('')+'</select></label><label class="f" style="flex:1 1 260px"><span>Action</span><input type="text" id="actTx" placeholder="e.g. Job aid on verifying variable work hours"></label><label class="f"><span>Owner</span><select id="actOw"><option>Training</option><option>Policy</option><option>County offices</option><option>Systems</option></select></label><button class="btn sm" id="actAdd">Add action</button></div></div>':'';
+  return '<h1>'+title+'</h1><p class="sub">Results of QC reviews already transmitted to FNS. '+(county?'You see your own office only, read-only.':'Read-only.')+'</p>'+
+  '<div class="gate" style="border-left-color:var(--amber)"><b>Why only transmitted cases:</b> QC information is not shared before it goes to FNS, and error review for corrective action planning may happen only after transmission, never to change a finding (Handbook 154.8, 623). In-progress cases do not appear here.</div>'+
+  '<div class="vt"><div class="filters" style="flex-wrap:wrap;align-items:center;gap:12px">'+offSel+'<label class="f" style="flex-direction:row;align-items:center;gap:8px"><span>From</span>'+mSel('from')+'</label><label class="f" style="flex-direction:row;align-items:center;gap:8px"><span>To</span>'+mSel('to')+'</label></div></div>'+
+  '<div class="tiles"><div class="tile"><b>'+rows.length+'</b><span>Cases reviewed (synthetic)</span></div><div class="tile"><b>'+E.length+'</b><span>Error cases</span></div><div class="tile '+(issued&&errAmt/issued>stateRate?'warn':'ok')+'"><b>'+pct(issued?errAmt/issued:0)+'</b><span>Dollar error rate (statewide '+pct(stateRate)+')</span></div><div class="tile"><b>'+money(over)+' / '+money(under)+'</b><span>Over- / underissued error dollars</span></div></div>'+
+  '<div class="row"><div class="card" style="flex:1 1 460px"><h3>Dollar error rate by sample month</h3>'+vbars(series)+'</div><div class="card" style="flex:1 1 420px"><h3>Where the error dollars sit, by element</h3><div class="legend"><span><i style="background:var(--accent)"></i>Agency error</span><span><i style="background:var(--amber)"></i>Client error</span></div>'+hstack(el,emx,x=>money(x.t))+'</div></div>'+
+  '<div class="row"><div class="card" style="flex:1 1 460px"><h3>What caused them (cause codes)</h3>'+hstack(ca,cmx,x=>money(x.t))+'</div>'+(county?'':'<div class="card" style="flex:1 1 420px"><h3>By office</h3><div class="tw"><table><thead><tr><th>Office</th><th class="num">Cases</th><th class="num">Errors</th><th class="num">Dollar error rate</th></tr></thead><tbody>'+oft.map(x=>'<tr><td>'+x.o+'</td><td class="num">'+x.n+'</td><td class="num">'+x.ne+'</td><td class="num"><span class="chip '+(x.r>stateRate*1.25?'bad':x.r<stateRate*.75?'ok':'')+'">'+pct(x.r)+'</span></td></tr>').join('')+'</tbody></table></div></div>')+'</div>'+acts+
+  '<p class="small">All figures here are generated demo data (about 650 invented cases) and calibrated to nothing real. The dollar error rate is a simple ratio of error dollars to issued dollars; the official FNS payment error rate adds regression adjustment and federal re-review.</p>';
+}
+
+function clearanceCard(c){
+  if(!S.P.clearance)return '<div class="card flat"><h3>Clearance</h3><p class="small" style="margin:0">This state does not use a supervisory or second-party clearance step (Parameters → State options).</p></div>';
+  const k=c.clr||{sup:'',date:'',changed:'',note:''};
+  const sups=['','J. Whitfield (SQCR)','M. Okafor (SQCR)'];
+  return '<div class="card"><h3>Clearance record (FNS-380 items 20–21)</h3><div class="fgrid"><label class="f"><span>Supervisor (item 20)</span><select data-clr="sup">'+sups.map(x=>'<option value="'+x+'"'+(k.sup===x?' selected':'')+'>'+(x||'Choose…')+'</option>').join('')+'</select></label><label class="f"><span>Date cleared (item 21)</span><input type="date" data-clr="date" value="'+(k.date||'')+'"></label><label class="f"><span>Did the review change any finding?</span><select data-clr="changed"><option value="">Choose…</option><option value="no"'+(k.changed==='no'?' selected':'')+'>No</option><option value="yes"'+(k.changed==='yes'?' selected':'')+'>Yes</option></select></label></div>'+(k.changed==='yes'?'<label class="f" style="margin-top:12px"><span>What changed and why — goes into the QC review record</span><textarea data-clr="note" style="min-height:90px">'+esc(k.note||'')+'</textarea></label>':'')+'<p class="small" style="margin:12px 0 0">Clearance releases the case for statistical processing. It must apply to every case, not only errors, and findings may not be changed to offset an error. Discussion of results for corrective action begins only after transmission to FNS.</p></div>';
+}
+function openModal(h){$('#mbox').innerHTML=h;$('#modal').style.display='flex';}
+function closeModal(){$('#modal').style.display='none';}
+function letter(c,t){
+  const interview=/interview/i.test(t.label);
+  const due=t.due?fmtD(t.due):'[date]';
+  const body=interview?
+   'Re: SNAP quality control review — case '+c.id+'\n\nDear household,\n\nYour SNAP case was selected for a routine quality control review of '+monthName(c.month)+'. A reviewer needs to speak with you to confirm your household\'s circumstances.\n\nInterview: '+due+' at [time] by [phone / in person]\nIf this time does not work, call [QC office number] to reschedule.\n\nPlease have ready: ID, proof of income, rent and utility bills, medical bills (if any).\n\n[State letterhead / signature block]':
+   'Re: SNAP quality control review — case '+c.id+'\n\nDear household,\n\nTo complete your review we need the following by '+due+':\n  • '+t.label.split(' — ')[0]+'\n  • Any pay stubs, benefit letters, lease, utility and medical bills for '+monthName(c.month)+'\n\nSend by mail, upload or drop off at [address]. Call [QC office number] with questions.\n\n[State letterhead / signature block]';
+  openModal('<h2>Draft letter — '+esc(t.label.split(' — ')[0])+'</h2><pre>'+esc(body)+'</pre><p class="small">Template wording is a placeholder: client-notice language, response deadlines and rights text must come from the state\'s approved QC letters. Not sent.</p><div class="row"><button class="btn" id="mLog">Log as sent (simulated)</button><button class="btn sec" id="mClose">Close</button></div>');
+  $('#mClose').onclick=closeModal;
+  $('#mLog').onclick=()=>{c.log.push({t:new Date().toISOString().slice(0,16).replace('T',' '),type:'Letter sent',who:WHO(),out:t.label.split(' — ')[0]+' — letter drafted/logged (not actually sent)'});audit(c,WHO(),'Letter logged: '+t.label.split(' — ')[0]);save();closeModal();render();toast('Logged');};
+}
+function returnDialog(id){
+  openModal('<h2>Return '+id+' to reviewer</h2><label class="f"><span>Comment (required)</span><textarea id="retTxt" style="min-height:90px"></textarea></label><p class="row" style="margin-top:12px"><button class="btn" id="retOk">Return</button><button class="btn sec" id="mClose">Cancel</button></p>');
+  $('#mClose').onclick=closeModal;
+  $('#retOk').onclick=()=>{const v=$('#retTxt').value.trim();if(!v){toast('A comment is required');return;}const c=getCase(id);c.stage=3;c.supComment=v;audit(c,'Supervisor','Returned to reviewer: '+v);save();closeModal();render();toast('Returned');};
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target;const q=s=>t.closest(s);let b;
+  if(b=q('[data-view]')){e.preventDefault();UI.view=b.dataset.view;render();return;}
+  if(b=q('[data-open]')){openCase(b.dataset.open);return;}
+  if(b=q('[data-filter]')){UI.filter=b.dataset.filter;render();return;}
+  if(b=q('[data-mode]')){UI.mode=b.dataset.mode;render();return;}
+  if(b=q('[data-step]')){UI.step=+b.dataset.step;render();window.scrollTo(0,0);return;}
+  if(b=q('[data-wl]')){UI.wl=b.dataset.wl;render();return;}
+  if(q('#certBtn')){const c=cur(),t=c.tasks.find(x=>x.k==='cert');if(t){t.st=t.st==='Done'?'Open':'Done';audit(c,WHO(),'Certification record '+(t.st==='Done'?'reviewed':'reopened'));save();render();}return;}
+  if(b=q('[data-sim]')){UI.mode='embedded';openCase(b.dataset.sim);toast('Launched with IES context');return;}
+    if(b=q('[data-tx]')){const c=getCase(b.dataset.tx);c.stage=6;c.transmitted=iso(ASOF);audit(c,WHO(),'Transmitted to SNAP-QCS (simulated)');save();render();toast('Transmitted (simulated)');return;}
+  if(q('#advBtn')){advance(cur());return;}
+  if(q('#reopenBtn')){const c=cur();c.stage=3;audit(c,WHO(),'Determination reopened');save();render();toast('Reopened — record any substantive change in the clearance note');return;}
+  if(q('#actAdd')){const t=$('#actTx').value.trim();if(!t){toast('Describe the action');return;}S.actions.push({id:Date.now(),elem:+$('#actEl').value,title:t,owner:$('#actOw').value,status:'Planned',due:iso(addDays(ASOF,60))});save();render();return;}
+  if(b=q('[data-el]')){const c=cur(),el=+b.dataset.el,r=+b.dataset.r;c.results[el]=r;if(r>1&&!c.findings.some(f=>+f.elem===el)){const n=suggest(c).find(x=>x.elem===el);c.findings.push(n||{elem:el,nature:'',cause:'',amount:'',discovery:'',verified:'',occ:c.month,occP:'',find:0});}audit(c,WHO(),'Element '+el+' result → '+r);save();render();return;}
+  if(q('#sugBtn')||q('#sugBtn2')){const c=cur();const s=suggest(c);let added=0;s.forEach(x=>{if(!c.findings.some(f=>+f.elem===x.elem)){const V=variance(c);if(s.length===1&&V.over){x.amount=Math.round(V.amt);x.find=V.item8;}c.findings.push(x);c.results[x.elem]=c.results[x.elem]>1?c.results[x.elem]:3;added++;}});audit(c,WHO(),'Suggested '+added+' finding(s) from computation');save();UI.step=6;render();toast(added?added+' finding(s) added — choose causes and verification':'No differences between EW and QC inputs');return;}
+  if(q('#addF')){const c=cur();c.findings.push({elem:'',nature:'',cause:'',amount:'',discovery:'',verified:'',occ:c.month,occP:'',find:0});save();render();return;}
+  if(b=q('[data-delf]')){const c=cur();c.findings.splice(+b.dataset.delf,1);audit(c,WHO(),'Finding removed');save();render();return;}
+  if(q('#rstBtn')){const c=cur();c.sq=Object.assign({},c.ew);c.compReviewed=false;save();render();return;}
+  if(q('#revBtn')){const c=cur();c.compReviewed=!c.compReviewed;audit(c,WHO(),'Computation '+(c.compReviewed?'accepted':'reopened'));save();render();return;}
+  if(q('#negBtn')){const c=cur();c.negDone=!c.negDone;audit(c,WHO(),'Negative-case review '+(c.negDone?'recorded':'reopened'));save();render();return;}
+  if(b=q('[data-letter]')){const c=cur();letter(c,c.tasks[+b.dataset.letter]);return;}
+  if(q('#addTask')){const v=$('#newTask').value.trim();if(!v)return;const c=cur();c.tasks.push({k:'x',label:v,st:'Open',due:'',req:1});audit(c,WHO(),'Task added: '+v);save();render();return;}
+  if(q('#lgAdd')){const v=$('#lgO').value.trim();if(!v){toast('Enter who/outcome');return;}const c=cur();c.log.push({t:new Date().toISOString().slice(0,16).replace('T',' '),type:$('#lgT').value,who:WHO(),out:v});audit(c,WHO(),$('#lgT').value+': '+v);save();render();return;}
+  if(q('#skelBtn')){const c=cur();const s=skeleton(c);c.narrE=s[0];c.narrF=s[1];audit(c,WHO(),'Narrative draft inserted from case data');save();render();return;}
+  if(q('#resetBtn')){S=seed();save();UI.view='worklist';render();toast('Demo data reset');return;}
+  if(!q('.search'))$('#qres').style.display='none';
+});
+document.addEventListener('change',e=>{
+  const t=e.target;const c=cur();
+  if(t.id==='roleSel'){UI.role=t.value;UI.view=(t.value==='reviewer'||t.value==='director')?'worklist':'insights';UI.filter='all';render();return;}
+  if(t.dataset.ins){UI.ins[t.dataset.ins]=t.value;render();return;}
+  if(t.dataset.actst){const a=S.actions.find(x=>String(x.id)===t.dataset.actst);if(a){a.status=t.value;save();toast('Action updated');}return;}
+  if(t.dataset.pb){S.P[t.dataset.pb]=t.checked;save();toast('State option updated');return;}
+  if(t.dataset.clr&&c){c.clr=c.clr||{};c.clr[t.dataset.clr]=t.value;audit(c,WHO(),'Clearance record: '+t.dataset.clr);save();render();return;}
+  if(t.dataset.ts!=null){c.tasks[+t.dataset.ts].st=t.value;audit(c,WHO(),'Task "'+c.tasks[+t.dataset.ts].label.split(' — ')[0]+'" → '+t.value);save();render();return;}
+  if(t.dataset.td!=null){c.tasks[+t.dataset.td].due=t.value;save();return;}
+  if(t.dataset.ds!=null){c.docs[+t.dataset.ds].st=t.value;save();render();return;}
+  if(t.dataset.fb){c.sq[t.dataset.fb]=t.checked;c.compReviewed=false;save();render();return;}
+  if(t.dataset.ff){const f=c.findings[+t.closest('[data-fi]').dataset.fi];const k=t.dataset.ff;f[k]=(k==='amount')?(t.value===''?'':+t.value):t.value;
+    if(k==='elem'){f.nature='';if(f.elem&&!c.results[f.elem])c.results[f.elem]=3;}
+    if(k==='cause'&&f.elem){const cc=+f.cause;if(CLIENT_C.includes(cc))c.results[f.elem]=3;else if(AGENCY_C.includes(cc))c.results[f.elem]=2;}
+    audit(c,WHO(),'Finding updated: '+k);save();render();return;}
+  if(t.dataset.p){const path=t.dataset.p.split('.');let o=S.P;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=+t.value;save();toast('Parameter updated — all cases recomputed');return;}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;const c=cur();
+  if(t.dataset.f&&c){c.sq[t.dataset.f]=Math.max(0,+t.value||0);c.compReviewed=false;save();$('#compOut').innerHTML=compOut(c);refreshGate();const r=$('#revBtn');if(r)r.textContent='Accept computation';return;}
+  if(t.dataset.n&&c){c[t.dataset.n]=t.value;save();updCount();refreshGate();return;}
+  if(t.id==='q'){
+    const v=t.value.trim().toLowerCase();const box=$('#qres');
+    if(!v){box.style.display='none';return;}
+    const m=visible().filter(c=>(c.id+' '+c.month+' '+monthName(c.month)+' '+STAGES[c.stage]+' '+c.type).toLowerCase().includes(v)).slice(0,8);
+    box.innerHTML=m.length?m.map(c=>'<button data-open="'+c.id+'"><span class="mono">'+c.id+'</span><span class="small">'+monthName(c.month)+' · '+STAGES[c.stage]+'</span></button>').join(''):'<div style="padding:10px" class="small">No matching case</div>';
+    box.style.display='block';
+  }
+});
+document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'){const b=document.querySelector('#qres button');if(b)openCase(b.dataset.open);}if(e.key==='Escape')closeModal();});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+render();
+</script>

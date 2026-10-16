@@ -1,0 +1,10 @@
+jurisdictionCode	jurisdictionName	sessionStartMonth	sessionEndMonth	notes	source_file	evidence_tier
+md	Maryland	0	3	Jan–Apr regular session per Md. Const. Art. III § 14	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+VA	Virginia	0	1	Jan–Feb 60-day session in even years; 45-day in odd years	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+pa	Pennsylvania	0	11	Year-round two-year legislative sessions	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+CA	California	0	8	Jan–Sep regular session; interim committees year-round	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+MI	Michigan	0	11	Year-round two-year sessions	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+IN	Indiana	0	3	Jan–Apr biennial long sessions; short sessions in even years	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+NM	New Mexico	0	2	Jan–Mar; 60-day sessions odd years, 30-day even years	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+DC	District of Columbia	0	11	DC Council operates year-round	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+UT	Utah	0	1	45-day general session Jan–Mar; interim committees year-round	seedLegislatureSessionWindows.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

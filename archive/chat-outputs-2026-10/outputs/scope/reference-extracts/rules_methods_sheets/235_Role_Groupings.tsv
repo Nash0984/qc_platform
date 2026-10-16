@@ -1,0 +1,5 @@
+group	roles	count	source_file	evidence_tier
+STAFF_ROLES	call_center_rep; community_navigator; municipal_navigator; vita_site_coordinator; vita_volunteer; vita_preparer; vita_quality_reviewer; interpreter_services; eligibility_worker; municipal_eligibility_worker; training_staff; data_analyst; qc_reviewer; qc_supervisor; supervisor; hearing_officer; alj; program_admin; jurisdiction_admin; security_admin; compliance_officer; platform_admin	22	enums.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+ADMIN_ROLES	program_admin; jurisdiction_admin; platform_admin	3	enums.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+QC_ROLES	qc_reviewer; qc_supervisor; supervisor; program_admin; jurisdiction_admin; platform_admin	6	enums.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+TRAINING_ROLES	training_staff; supervisor; program_admin; jurisdiction_admin; platform_admin	5	enums.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

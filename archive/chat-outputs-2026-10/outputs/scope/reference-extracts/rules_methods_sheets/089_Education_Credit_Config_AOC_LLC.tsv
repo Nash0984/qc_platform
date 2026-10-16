@@ -1,0 +1,5 @@
+taxYear	creditType	maxCredit_cents	expenseLimit_cents	refundablePortion	phaseOutStartSingle_cents	phaseOutEndSingle_cents	phaseOutStartMfj_cents	phaseOutEndMfj_cents	perStudent	maxYears	statutoryCitation	source_file	evidence_tier
+2024	AOC	250000	400000	0.4	8000000	9000000	16000000	18000000	true	4	26 USC Section 25A(a)(1), Section 25A(d)(2)	seedEducationCreditConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+2024	LLC	200000	1000000	0.0	8000000	9000000	16000000	18000000	false		26 USC Section 25A(c), Section 25A(d)(2)	seedEducationCreditConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+2025	AOC	250000	400000	0.4	8000000	9000000	16000000	18000000	true	4	26 USC Section 25A(a)(1), Section 25A(d)(2)	seedEducationCreditConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
+2025	LLC	200000	1000000	0.0	8000000	9000000	16000000	18000000	false		26 USC Section 25A(c), Section 25A(d)(2)	seedEducationCreditConfig.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
