@@ -19,3 +19,12 @@ Left out on purpose:
 
 - `outputs/qc-platform/` and `qc-platform-src.tgz`: an older copy of this repository (superseded by `main`).
 - The code zips sent to the chat (`qc-platform-3d5de69-code.zip`, `-sources-a.zip`, `-sources-b.zip`, `qc-platform-31ad31f-code.zip`): commits 3d5de69 and 31ad31f are in `main`.
+
+## Files panel items added 15 October, second pass
+
+The first pass missed these Files panel items. Each is now in `sent-files/` (pictures as WebP):
+
+- Screenshots: breakglass-refused, breakglass-no-provider, breakglass-with-okta, demo, 2-keycloak-login, 3-enroll-after-keycloak, keyonly-enroll, keyonly-verify, h2-director, h4-ieesup, b1-auditor, k1-footer, k2-help, k3-footer, 2-notice-before-due, 4-blocked-dialog, aw-1-notices, aw-2-reviews.
+- Documents: open-requirements-checked-2026-10-15.md (now in the specification's Open work tracker), qc-platform-export-README-restore.txt.
+
+Kept out of GitHub on purpose: `qcp-secrets.env` and `admin-first-password.txt`. They hold credentials.
