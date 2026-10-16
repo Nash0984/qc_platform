@@ -45,7 +45,7 @@ export function toInputs(c: CanonicalCase): Converted<Inputs> {
 /** Facts the screen reads beyond calc(). Anything the source did not supply stays null/undefined, so only its own features become unavailable. */
 export function toCertFacts(c: CanonicalCase): CertFacts {
   const memberAbawd = c.members.length && c.members.every((m) => m.abawd.ok) && (!c.householdSize.ok || c.members.length === c.householdSize.value) ? c.members.map((m) => (m.abawd as { value: boolean }).value) : null;
-  return { monthsSinceCert: val(c.monthsSinceCert), expedited: val(c.expedited), memberAbawd, married: val(c.married), children: val(c.children), bbce: val(c.bbce), suaAnchorCents: val(c.suaAnchorCents), reportedAmountsCents: val(c.reportedAmountsCents) };
+  return { monthsSinceCert: val(c.monthsSinceCert), expedited: val(c.expedited), memberAbawd, married: val(c.married), children: val(c.children), bbce: val(c.bbce), suaAnchorCents: val(c.suaAnchorCents), reportedAmountsCents: val(c.reportedAmountsCents), authorizedAllotmentCents: val(c.agencyAllotmentCents) };
 }
 
 /** The agency's own figures, for comparison with the recompute. Null when not supplied. */
