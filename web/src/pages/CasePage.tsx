@@ -721,7 +721,11 @@ export default function CasePage({
                       : "No error above the threshold"}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Certified {money(V.a.allot)} vs QC {money(V.b.allot)} ·
+                    Authorized{" "}
+                    {V.authorizedCents == null
+                      ? "not recorded yet"
+                      : money(V.authorizedCents)}{" "}
+                    vs QC {money(V.b.allot)} ·
                     threshold{" "}
                     {C.toleranceCents == null
                       ? "not yet published by FNA"
@@ -1082,6 +1086,12 @@ export default function CasePage({
             </Panel>
           ) : (
             <>
+              <AuthorizedPanel
+                data={C.data}
+                V={V}
+                editable={editable}
+                patch={patch}
+              />
               <Panel
                 title="QC findings for the sample month"
                 className="overflow-x-auto"
@@ -1175,6 +1185,12 @@ export default function CasePage({
                   </p>
                 )}
               </Panel>
+              <ComparisonTwoPanel
+                data={C.data}
+                V={V}
+                editable={editable}
+                patch={patch}
+              />
               <UtilityCheck
                 id={id}
                 sq={C.data.sq}
@@ -1517,5 +1533,120 @@ function FindingDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The allotment the State authorized for the sample month: what both comparisons are measured against (7 CFR 275.10(a); Handbook 310 s.231). */
+function AuthorizedPanel({ data, V, editable, patch }: { data: any; V: any; editable: boolean; patch: (p: object) => void }) {
+  const a = data.authorized as { cents: number; restoredCents: number; source: string; note?: string } | undefined;
+  const save = (cents: number, restoredCents: number) => {
+    if (!Number.isFinite(cents) || cents < 0 || !Number.isFinite(restoredCents) || restoredCents < 0) return;
+    patch({ authorized: { cents, restoredCents, source: "reviewer" } });
+  };
+  return (
+    <Panel title="Allotment the State authorized">
+      <p className="text-sm text-muted-foreground">
+        Enter the full amount the State authorized for the sample month, from the issuance record.
+        Use the amount before any recoupment or claim payment. If part of it is restored or back
+        benefits, enter that part too. QC leaves it out.
+      </p>
+      {editable ? (
+        <div className="mt-3 flex flex-wrap gap-4">
+          <label className="grid gap-1 text-sm">
+            Amount authorized ($)
+            <Input
+              key={`a:${a?.cents ?? ""}`}
+              type="number" min={0} step={1} className="w-36 text-right"
+              defaultValue={a ? a.cents / 100 : ""}
+              onBlur={(e) => { if (e.target.value === "") return; const c = Math.round(+e.target.value * 100); if (c !== a?.cents) save(c, a?.restoredCents ?? 0); }}
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Restored or back benefits in it ($)
+            <Input
+              key={`r:${a?.restoredCents ?? ""}`}
+              type="number" min={0} step={1} className="w-36 text-right"
+              defaultValue={a ? a.restoredCents / 100 : 0}
+              disabled={!a}
+              onBlur={(e) => { if (!a) return; const r = Math.round(+e.target.value * 100); if (r !== a.restoredCents) save(a.cents, r); }}
+            />
+          </label>
+        </div>
+      ) : null}
+      <p className="mt-2 text-sm">
+        {a
+          ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ""}. Recorded at ${a.source === "intake" ? "case intake" : "review"}.`
+          : "Not recorded yet. The review cannot go past the determination step without it."}
+      </p>
+      {V && V.authorizedCents != null && V.a.allot !== V.authorizedCents ? (
+        <p className="mt-1 text-sm">
+          The worker's own figures give {money(V.a.allot)}, but the State authorized {money(V.authorizedCents)}.
+          Check for a computation error.
+        </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** Comparison II: the reviewer's verified budget-month figures, needed only when Comparison I is over the threshold (Handbook 310 s.621.4, s.622). */
+function ComparisonTwoPanel({ data, V, editable, patch }: { data: any; V: any; editable: boolean; patch: (p: object) => void }) {
+  if (!V || (V.comparisonII !== "required" && V.comparisonII !== "done" && V.comparisonII !== "ineligible_unresolved" && !data.cmp2)) return null;
+  const c2 = data.cmp2 ?? null;
+  return (
+    <Panel title="Comparison II: budget month figures" className="overflow-x-auto">
+      <p className="text-sm text-muted-foreground">
+        The QC finding is more than the threshold away from the authorized amount. Enter the verified
+        budget month figures, leaving out the differences policy tells you to exclude. The smaller of the two errors is used.
+      </p>
+      {!c2 ? (
+        editable ? (
+          <Button className="mt-3" onClick={() => patch({ cmp2: { ...data.sq } })}>
+            Start Comparison II from the QC figures
+          </Button>
+        ) : (
+          <p className="mt-2 text-sm">Not entered yet.</p>
+        )
+      ) : (
+        <Table aria-label="Comparison II budget month figures">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Item</TableHead>
+              <TableHead className="text-right">QC sample month</TableHead>
+              <TableHead className="text-right">Budget month</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {INPUTS.map(([k, l, t]) => (
+              <TableRow key={k}>
+                <TableCell>{l}</TableCell>
+                <TableCell className="mono text-right">{t === "n" ? (k === "hh" ? data.sq[k] : money(data.sq[k])) : data.sq[k] ? "Yes" : "No"}</TableCell>
+                <TableCell className="text-right">
+                  {t === "n" ? (
+                    editable ? (
+                      <Input
+                        key={`c2:${k}:${c2[k]}`}
+                        type="number" min={0} step={1} aria-label={`${l}, budget month`}
+                        className="ml-auto w-28 text-right"
+                        defaultValue={k === "hh" ? c2[k] : c2[k] / 100}
+                        onBlur={(e) => { const n = k === "hh" ? +e.target.value : Math.round(+e.target.value * 100); if (n !== c2[k]) patch({ cmp2: { ...c2, [k]: n } }); }}
+                      />
+                    ) : (
+                      <span className="mono">{k === "hh" ? c2[k] : money(c2[k])}</span>
+                    )
+                  ) : editable ? (
+                    <Checkbox aria-label={`${l}, budget month`} checked={!!c2[k]} onCheckedChange={(v) => patch({ cmp2: { ...c2, [k]: !!v } })} />
+                  ) : c2[k] ? "Yes" : "No"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {V.comparisonII === "done" ? (
+        <p className="mt-2 text-sm">
+          Allotment test code {V.item71}: {V.item71 === 3 ? "Comparison II used" : V.item71 === 4 ? "both comparisons gave the same result" : "Comparison I used"}.
+        </p>
+      ) : null}
+    </Panel>
   );
 }

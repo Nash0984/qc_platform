@@ -33,7 +33,13 @@ export interface Variance { a: CalcResult; b: CalcResult; amt: number; code: 1 |
   /** Comparison II (Handbook 310 s.622): `required` means Comparison I exceeds the threshold and no Comparison II inputs were given, so `amt` is the Comparison I figure and may still fall. */
   comparisonII: 'not_applicable' | 'not_needed' | 'done' | 'required' | 'ineligible_unresolved' | 'threshold_unpublished';
   /** The Comparison II computation, when inputs were given. */
-  c?: CalcResult; }
+  c?: CalcResult;
+  /** The allotment the State authorized for the sample month, net of any restored or retroactive part, in cents (7 CFR 275.10(a), 275.12(a) and (e); Handbook 310 s.231, s.621.2, s.622.2).
+   *  Both comparisons measure against it. Null when the caller did not supply it: then `aAllot` is the eligibility worker's figures recomputed by the rules,
+   *  which matches the authorized amount only when the State computed correctly, so a result without it must not be frozen or exported. */
+  authorizedCents: number | null;
+  /** The State-side allotment the comparisons used: `authorizedCents` when known, else the recomputation `a.allot`. */
+  aAllot: number; }
 
 /** The result lines `calc()` reads from the rules. Exported so the proof script (X-10.3) asks for the same ones. */
 export const CALC_TARGETS = ['snap.l1', 'snap.l9', 'snap.l10', 'snap.l11', 'snap.l12', 'snap.l13', 'snap.l14', 'snap.l15', 'snap.l17', 'snap.l19', 'snap.l21', 'snap.l22', 'snap.l23', 'snap.l24', 'snap.l25', 'snap.l26', 'snap.l27', 'snap.l29', 'snap.l30', 'snap.l31', 'snap.l32', 'snap.l33', 'snap.l34', 'snap.gross_fail', 'snap.net_fail', 'snap.eligible', 'snap.allotment'] as const;
@@ -74,21 +80,24 @@ const TOLERANCE_ID = 'snap.param.tolerance';
  * `cmp2` is the reviewer's Comparison II input (verified budget-month circumstances, excluding variances as appropriate, Handbook 310 s.622.1).
  * Which comparison's figures are used, and Item 71, come from the qc.* rules, not from this file.
  */
-export function variance(ew: Inputs, sq: Inputs, ctx: RuleContext, cmp2?: Inputs): Variance {
+export function variance(ew: Inputs, sq: Inputs, ctx: RuleContext, cmp2?: Inputs, authorizedCents?: number | null): Variance {
   const a = calc(ew, ctx), b = calc(sq, ctx), c = cmp2 ? calc(cmp2, ctx) : undefined;
+  // An active sampled case was authorized benefits, so the State side is eligible at the authorized amount. Without that amount, the recompute stands in and the result says so.
+  const known = authorizedCents !== undefined && authorizedCents !== null;
+  const aAllot = known ? authorizedCents : a.allot; const aElig = known ? true : a.elig;
   let toleranceKnown = true; let tol = 0; let tolTrace: TraceEntry[] = [];
   try { ctx.rules.resolve(TOLERANCE_ID, ctx.scope); } catch (e) { if (e instanceof RuleError && e.code === 'no_rule') toleranceKnown = false; else throw e; }
   if (toleranceKnown) { const t = evaluate(ctx.rules, {}, ctx.scope, [TOLERANCE_ID], opts(ctx)); tol = t.values[TOLERANCE_ID] as number; tolTrace = t.trace; }
-  const sel = evaluate(ctx.rules, { a_allot: a.allot, b_allot: b.allot, b_elig: b.elig, c_allot: c ? c.allot : 0, c_elig: c ? c.elig : false, c_given: !!c, tol, tol_known: toleranceKnown },
+  const sel = evaluate(ctx.rules, { a_allot: aAllot, b_allot: b.allot, b_elig: b.elig, c_allot: c ? c.allot : 0, c_elig: c ? c.elig : false, c_given: !!c, tol, tol_known: toleranceKnown },
     ctx.scope, ['qc.item71', 'qc.cmp2_required', 'qc.chosen_elig', 'qc.chosen_allot'], opts(ctx));
   const raw = sel.values['qc.item71'] as number;
   const item71 = raw === 0 ? null : raw as 1 | 2 | 3 | 4 | 5;
   const comparisonII: Variance['comparisonII'] = raw === 5 ? 'not_applicable' : raw === 1 ? 'not_needed' : raw >= 2 ? 'done'
     : !toleranceKnown ? 'threshold_unpublished' : c && !c.elig ? 'ineligible_unresolved' : 'required';
-  const facts = { a_elig: a.elig, b_elig: sel.values['qc.chosen_elig'] as boolean, a_allot: a.allot, b_allot: sel.values['qc.chosen_allot'] as number };
+  const facts = { a_elig: aElig, b_elig: sel.values['qc.chosen_elig'] as boolean, a_allot: aAllot, b_allot: sel.values['qc.chosen_allot'] as number };
   const ev = evaluate(ctx.rules, facts, ctx.scope, toleranceKnown ? ['qc.item8', 'qc.amount', 'qc.counts', 'qc.diff'] : ['qc.item8', 'qc.amount', 'qc.diff'], opts(ctx));
   const code = ev.values['qc.item8'] as 1 | 2 | 3 | 4;
   const over = toleranceKnown ? ev.values['qc.counts'] as boolean : code === 4 ? true : null;
   const seen = new Set<string>(); const trace = [...tolTrace, ...sel.trace, ...ev.trace].filter((t) => !seen.has(t.id) && !!seen.add(t.id));
-  return { a, b, amt: ev.values['qc.amount'] as number, code, over, toleranceKnown, item8: code, diff: ev.values['qc.diff'] as number, trace, item71, comparisonII, ...(c ? { c } : {}) };
+  return { a, b, amt: ev.values['qc.amount'] as number, code, over, toleranceKnown, item8: code, diff: ev.values['qc.diff'] as number, trace, item71, comparisonII, authorizedCents: known ? authorizedCents : null, aAllot, ...(c ? { c } : {}) };
 }

@@ -17,7 +17,7 @@ import { seedRules } from '../../src/rules/store.js';
 import { QcRules } from '../../src/domain/qcRules.js';
 import { CaseService, type CaseData } from '../../src/domain/cases.js';
 import { loadDataKey } from '../../src/auth/crypto.js';
-import type { Inputs } from '../../src/domain/calc.js';
+import { calc, type Inputs } from '../../src/domain/calc.js';
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import {
@@ -393,7 +393,9 @@ export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc
   const adapterId = await auth.createUser({ email: 'ies-extract@demo.example', name: 'IES extract adapter', roles: ['service_adapter'], kind: 'service' });
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];
-  for (let i = 0; i < count; i++) { const c = synthCase(i); caseIds.push(await svc.intake(adapter, { ...c })); }
+  // Synthetic data: the State is taken to have authorized what its own figures produce, so these demo cases have no State arithmetic error.
+  const qc = await QcRules.fromDb(db, cfg.brand.stateCode);
+  for (let i = 0; i < count; i++) { const c = synthCase(i); caseIds.push(await svc.intake(adapter, { ...c, authorized: { cents: calc(c.ew, qc.context(c.sampleMonth)).allot } })); }
   const sup = await auth.principalOf(ids['supervisor@demo.example'], 2, new Date());
   const r1 = ids['reviewer1@demo.example'], r2 = ids['reviewer2@demo.example'];
   for (let i = 0; i < caseIds.length; i++) await svc.assign(sup, caseIds[i], i % 2 ? r2 : r1);

@@ -38,7 +38,9 @@ async function workCase(w: Awaited<ReturnType<typeof world>>, rev: Principal, ca
   for (const t of g.hitl.filter((x: any) => x.status === 'open')) await svc.decideSuggestion(rev, t.id, false, 'Reviewed; not needed for this case');
   g = await svc.get(rev, caseId); await svc.advance(rev, caseId, g.summary.version);
   g = await svc.get(rev, caseId);
-  const V = g.variance!;
+  let V = g.variance!;
+  // Comparison II (Handbook 310 s.621.4): here the verified budget-month circumstances are the same as the sample month's.
+  if (V.comparisonII === 'required') { await svc.update(rev, caseId, { cmp2: g.data.sq }, g.summary.version); g = await svc.get(rev, caseId); V = g.variance!; }
   const patch: any = { compReviewed: true };
   if (V.over) patch.findings = [{ elem: 311, nature: 38, cause: 1, finding: V.item8, amount: V.amt, discovery: 4, verified: 4, occurrence: 2 }];
   await svc.update(rev, caseId, patch, g.summary.version);
