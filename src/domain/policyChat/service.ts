@@ -115,8 +115,8 @@ export class PolicyChatService {
       if (V) {
         const tol: number | null = c.toleranceCents;
         computed = [
-          { id: `case:${caseId}:allotA`, label: 'Allotment, computation A', value: usd(V.a.allot) },
-          { id: `case:${caseId}:allotB`, label: 'Allotment, computation B', value: usd(V.b.allot) },
+          { id: `case:${caseId}:allotA`, label: 'Allotment the State authorized for the sample month', value: V.authorizedCents === null || V.authorizedCents === undefined ? 'not recorded yet' : usd(V.authorizedCents) },
+          { id: `case:${caseId}:allotB`, label: 'Allotment from the QC figures', value: usd(V.b.allot) },
           { id: `case:${caseId}:amount`, label: 'Error amount', value: usd(V.amt) },
           { id: `case:${caseId}:tolerance`, label: 'Error tolerance threshold', value: tol === null ? 'not yet published by FNA' : usd(tol) },
           { id: `case:${caseId}:counts`, label: 'Counts toward the error rate', value: V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no' },
