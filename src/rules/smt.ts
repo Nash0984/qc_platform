@@ -4,7 +4,7 @@
 /**
  * @file Turns the rules a result depends on, plus the facts of one case, into an SMT-LIB 2 script that an outside solver can check. The script re-derives the result from the rules and states that the claimed value is wrong; the answer `unsat` proves the claim. It carries a hash of the exact rules used.
  * @module rules/smt
- * @see X-10.3; docs/SPEC_RECONCILIATION_2026-10-14.md
+ * @see X-10.3
  * @remarks
  * Data handled: household facts passed in by the caller become constants in the script text; nothing is stored here. Callers that save or send a script handle it as case data.
  * Access: none - pure computation.

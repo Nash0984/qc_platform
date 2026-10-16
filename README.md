@@ -2,7 +2,7 @@
 
 White-label SNAP Quality Control platform. Runs standalone as a sidecar (receives case extracts, holds the whole QC workflow) or embedded beside an eligibility system. Roles, duties, human decision gates, vocabulary, auth policy and workflow are tenant configuration (`config/*.json`), not code.
 
-**Status: working prototype with synthetic data. Not for production use.** Rule values (thresholds, benefit tables) are unverified placeholders and flagged as such in the UI. See `docs/GAPS.md`.
+**Status: working prototype with synthetic data. Not for production use.** Rule values (thresholds, benefit tables) are unverified placeholders and flagged as such in the UI. Open work is tracked in the Open work tracker tab of the SNAP QC Platform Requirements Specification.
 
 ## Run it
 ```
@@ -22,4 +22,3 @@ Data lives in an embedded Postgres (PGlite) under `./data`. No hosting or extern
 - `docs/AUTH_DESIGN.md` authentication, MFA, sessions, federation, threat notes
 - `docs/SUPERVISOR_DUTIES.md` sourced duty set and how to reconfigure it
 - `docs/COMPETITOR_PARITY.md` feature matrix against public vendor material
-- `docs/GAPS.md` what is unverified or not built
