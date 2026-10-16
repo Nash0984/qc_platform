@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { Principal } from '../policy/permissions.js';
 import { AuthError, type AuthService } from '../auth/service.js';
 import { DomainError } from '../domain/cases.js';
+import { S_ERROR, ScimError } from '../auth/scim.js';
 import type { Deps } from './hub.js';
 
 export function installGate(app: FastifyInstance, d: Deps, auth: AuthService, secure: boolean) {
@@ -28,7 +29,15 @@ export function installGate(app: FastifyInstance, d: Deps, auth: AuthService, se
     if (secure) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   });
 
-  app.setErrorHandler((err: any, _req, reply) => {
+  app.setErrorHandler((err: any, req, reply) => {
+    // SCIM clients read SCIM error bodies (RFC 7644 sec. 3.12), including for a body that fails before any route runs (bad JSON, too large).
+    if (req.url.startsWith('/scim/v2/')) {
+      const status = err instanceof ScimError ? err.status : err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
+      if (status >= 500) console.error(err);
+      const scimType = err instanceof ScimError ? err.scimType : status === 400 ? 'invalidSyntax' : undefined;
+      const detail = err instanceof ScimError ? err.message : status === 413 ? 'The request body is too large' : status < 500 ? 'The request body is not valid JSON' : 'Something went wrong on our side. Try again; if it keeps failing, tell the platform team.';
+      return reply.status(status).header('content-type', 'application/scim+json; charset=utf-8').send({ schemas: [S_ERROR], status: String(status), ...(scimType ? { scimType } : {}), detail });
+    }
     if (err instanceof AuthError || err instanceof DomainError) return reply.status(err.status).send({ error: err.code, message: err.message, detail: (err as any).extra });
     if (err instanceof z.ZodError) return reply.status(400).send({ error: 'invalid_input', message: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') });
     if (err.statusCode && err.statusCode < 500) return reply.status(err.statusCode).send({ error: err.code ?? 'bad_request', message: err.message });

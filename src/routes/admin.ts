@@ -16,6 +16,15 @@ import { DomainError } from '../domain/cases.js';
 
 export function registerAdminRoutes(h: Hub): void {
   const { app, d, audit, auth, principalOf } = h;
+  /** At least two people must keep receiving security notices (NIST 800-53 AC-2(12)(b)), so a notice about either still reaches someone. */
+  const keepWatchers = async (actorId: string, userId: string, newRoles?: string[]) => {
+    const am = d.cfg.accountManagement; const watchRoles = [...am.notifyRoles, ...am.fallbackRoles];
+    const isWatcher = !!(await one(d.db, 'SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id = ANY($2)', [userId, watchRoles]));
+    if (!isWatcher || (newRoles && newRoles.some((r) => watchRoles.includes(r)))) return;
+    if ((await auth.watchersLeftWithout(userId)) >= 2) return;
+    await audit.append({ actorId, action: 'user.change', resourceType: 'user', resourceId: userId, outcome: 'deny', detail: { why: 'too few left to receive security notices' } });
+    throw new DomainError('last_watchers', 'This would leave fewer than two people to receive security notices. Give another person the security manager or security auditor role first.', 409);
+  };
   // ---------- administration: accounts, roles, audit (no case access) ----------
   app.get('/api/admin/users', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
@@ -32,13 +41,23 @@ export function registerAdminRoutes(h: Hub): void {
   });
   app.post('/api/admin/users/:id/roles', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
-    const b = z.object({ roles: z.array(z.string()).min(1) }).parse(req.body); await auth.setRoles((req.params as any).id, b.roles, p.id); return { ok: true };
+    const b = z.object({ roles: z.array(z.string()).min(1) }).parse(req.body); await keepWatchers(p.id, (req.params as any).id, b.roles); await auth.setRoles((req.params as any).id, b.roles, p.id); return { ok: true };
   });
   app.post('/api/admin/users/:id/disable', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
     const id = (req.params as any).id; if (id === p.id) throw new DomainError('self', 'You cannot disable your own account', 400);
-    const hit = await q<any>(d.db, "UPDATE users SET status='disabled' WHERE id=$1 AND tenant_id=$2 RETURNING id", [id, d.cfg.tenantId]); if (!hit.length) throw new DomainError('not_found', 'User not found', 404); await auth.revokeSessions(id);
-    await audit.append({ actorId: p.id, action: 'user.disable', resourceType: 'user', resourceId: id, outcome: 'success' }); return { ok: true };
+    const b = z.object({ reason: z.string().trim().min(3).max(500).default('Switched off by an administrator') }).parse(req.body ?? {});
+    if (!(await one(d.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND tenant_id=$2', [id, d.cfg.tenantId]))) throw new DomainError('not_found', 'User not found', 404);
+    await keepWatchers(p.id, id);
+    await auth.disableAccount(id, { actorId: p.id, reason: b.reason }); return { ok: true };
+  });
+  // Switching an account back on: an administrator's decision, with a reason, never on their own account (NIST 800-53 AC-2).
+  app.post('/api/admin/users/:id/enable', async (req) => {
+    const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) { await audit.append({ actorId: p.id, action: 'user.enable', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
+    const id = (req.params as any).id; if (id === p.id) throw new DomainError('self', 'You cannot switch your own account back on', 400);
+    const b = z.object({ reason: z.string().trim().min(3).max(500) }).parse(req.body ?? {});
+    if (!(await one(d.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND tenant_id=$2', [id, d.cfg.tenantId]))) throw new DomainError('not_found', 'User not found', 404);
+    await auth.enableAccount(id, { actorId: p.id, reason: b.reason }); return { ok: true };
   });
   app.post('/api/admin/users/:id/api-key', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);

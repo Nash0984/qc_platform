@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
   family_name   TEXT,                        -- SCIM name.familyName
   provisioned_by TEXT NOT NULL DEFAULT 'admin' CHECK (provisioned_by IN ('admin','sign_in','scim','seed')),
   scim_external_id TEXT,                     -- the identity provider's own id for the person (RFC 7643 externalId)
+  last_active_at TIMESTAMPTZ,                -- last signed-in use, kept to the hour (NIST 800-53 AC-2(3)(d) inactivity)
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, email),
@@ -64,11 +65,13 @@ CREATE TABLE IF NOT EXISTS account_notices (
   id         TEXT PRIMARY KEY,
   tenant_id  TEXT NOT NULL,
   user_id    TEXT NOT NULL REFERENCES users(id),
-  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled')),
+  kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning')),
   message    TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  read_at    TIMESTAMPTZ
+  read_at    TIMESTAMPTZ,
+  dedupe_key TEXT                            -- one notice per reason (for example one warning per inactivity period and lead time)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS account_notices_once ON account_notices (tenant_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS account_notices_user ON account_notices (tenant_id, user_id) WHERE read_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS user_roles (
@@ -264,7 +267,8 @@ CREATE TABLE IF NOT EXISTS api_keys (
   key_hash TEXT NOT NULL UNIQUE,
   label TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  revoked_at TIMESTAMPTZ
+  revoked_at TIMESTAMPTZ,
+  last_used_at TIMESTAMPTZ                   -- to the hour; keys unused for 90 days are revoked (AC-2(3)(d))
 );
 
 CREATE TABLE IF NOT EXISTS contacts (
@@ -2404,3 +2408,77 @@ CREATE TABLE IF NOT EXISTS help_content (
   UNIQUE (tenant_id, version)
 );
 CREATE INDEX IF NOT EXISTS help_content_status ON help_content (tenant_id, status);
+
+-- ===== Account management (NIST 800-53 AC-2 with FedRAMP Moderate values): notices to the security role, unusual-use baselines, access reviews.
+-- Notices to the security role (ISSO): account changes within 8 hours (AC-2(h)), unusual use of privileged accounts (AC-2(12)), inactivity and review events.
+CREATE TABLE IF NOT EXISTS security_notices (
+  id              UUID PRIMARY KEY,
+  tenant_id       TEXT NOT NULL,
+  kind            TEXT NOT NULL CHECK (kind IN ('account_change','unusual_use','inactivity','access_review')),
+  signal          TEXT NOT NULL,
+  subject_user_id TEXT REFERENCES users(id),
+  message         TEXT NOT NULL,
+  detail          TEXT NOT NULL DEFAULT '{}',
+  dedupe_key      TEXT NOT NULL,
+  happened_at     TIMESTAMPTZ NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  acknowledged_at TIMESTAMPTZ,
+  acknowledged_by TEXT REFERENCES users(id),
+  UNIQUE (tenant_id, dedupe_key),
+  -- Nobody closes a notice about themselves.
+  CONSTRAINT security_notices_not_self CHECK (acknowledged_by IS NULL OR subject_user_id IS NULL OR acknowledged_by <> subject_user_id)
+);
+CREATE INDEX IF NOT EXISTS security_notices_open ON security_notices (tenant_id, created_at DESC) WHERE acknowledged_at IS NULL;
+-- Who was told and when: the evidence for the 8-hour limit.
+CREATE TABLE IF NOT EXISTS security_notice_recipients (
+  notice_id   UUID NOT NULL REFERENCES security_notices(id),
+  user_id     TEXT NOT NULL REFERENCES users(id),
+  told_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  email       TEXT NOT NULL CHECK (email IN ('pending','sent','failed','not_configured')),
+  PRIMARY KEY (notice_id, user_id)
+);
+-- Networks and browsers a privileged person has signed in from, as keyed hashes only (AC-2(12); privacy: no address or browser string is kept).
+CREATE TABLE IF NOT EXISTS sign_in_profiles (
+  tenant_id  TEXT NOT NULL,
+  user_id    TEXT NOT NULL REFERENCES users(id),
+  kind       TEXT NOT NULL CHECK (kind IN ('network','device')),
+  value_hash TEXT NOT NULL,
+  first_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, user_id, kind, value_hash)
+);
+-- Access reviews (AC-2(j)): privileged accounts every 3 months, the rest every 12. Each item is one account as it stood when the review opened.
+CREATE TABLE IF NOT EXISTS access_reviews (
+  id           UUID PRIMARY KEY,
+  tenant_id    TEXT NOT NULL,
+  scope        TEXT NOT NULL CHECK (scope IN ('privileged','standard')),
+  opened_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  due_at       TIMESTAMPTZ NOT NULL,
+  completed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS access_reviews_scope ON access_reviews (tenant_id, scope, opened_at DESC);
+-- Indexes for the account watch's reads of the audit log and sessions.
+CREATE INDEX IF NOT EXISTS audit_log_actor_ts ON audit_log (tenant_id, actor_id, ts);
+CREATE INDEX IF NOT EXISTS sessions_mfa_at ON sessions (mfa_at);
+CREATE TABLE IF NOT EXISTS access_review_items (
+  review_id  UUID NOT NULL REFERENCES access_reviews(id),
+  user_id    TEXT NOT NULL REFERENCES users(id),
+  roles      TEXT NOT NULL,
+  privileged BOOLEAN NOT NULL,
+  last_active_at TIMESTAMPTZ,
+  decision   TEXT CHECK (decision IN ('keep','remove')),
+  decided_by TEXT REFERENCES users(id),
+  decided_at TIMESTAMPTZ,
+  note       TEXT,
+  PRIMARY KEY (review_id, user_id),
+  -- Nobody reviews their own access.
+  CONSTRAINT access_review_not_self CHECK (decided_by IS NULL OR decided_by <> user_id),
+  CONSTRAINT access_review_decided CHECK ((decision IS NULL) = (decided_by IS NULL) AND (decision IS NULL) = (decided_at IS NULL))
+);
+-- Where the account watch has read up to in the audit log and the sessions table.
+CREATE TABLE IF NOT EXISTS job_state (
+  tenant_id TEXT NOT NULL,
+  name      TEXT NOT NULL,
+  value     TEXT NOT NULL,
+  PRIMARY KEY (tenant_id, name)
+);

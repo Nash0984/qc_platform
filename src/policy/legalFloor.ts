@@ -7,7 +7,7 @@
  * @see docs/ROLE_MODEL.md; QC Policy Memo 16-02; QC Policy Memo 17-01; 7 CFR 277.18(m)
  * @remarks
  * Data handled: none - role and permission names only.
- * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
+ * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
  */
 import { type TenantConfig, rolesFor, validateInvariants } from '../config.js';
 
@@ -30,7 +30,7 @@ export const FEDERAL_REVIEWER_MINIMUM = ['case:read:all', 'analytics:read:state'
 /** SOD-1 and SOD-2 (Memo 16-02 bias rule): the person who reviewed a case does not clear or amend it, so the reviewer role never holds those powers. */
 const REVIEWER_NEVER = (p: string) => p === 'case:clear' || p === 'case:return' || p.startsWith('case:amend') || p === 'case:assign' || p.startsWith('transmit:') || p === 'case:read:state' || p === 'case:read:all';
 
-const AUDITOR_ONLY_READS = new Set(['audit:read', 'audit:verify', 'ops:read', 'access:read']);
+const AUDITOR_ONLY_READS = new Set(['audit:read', 'audit:verify', 'ops:read', 'access:read', 'access:notices']);
 
 export interface FloorResult { ok: boolean; problems: string[] }
 

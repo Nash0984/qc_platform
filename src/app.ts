@@ -107,6 +107,8 @@ import { registerIdentityRoutes } from "./routes/identity.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerNotificationRoutes } from "./routes/notifications.js";
 import { registerAlertRoutes } from "./routes/alerts.js";
+import { registerAccountWatchRoutes } from "./routes/accountWatch.js";
+import { AccountWatch } from "./domain/accountWatch.js";
 import { registerLetterRoutes } from "./routes/letters.js";
 import { registerOpsRoutes } from "./routes/ops.js";
 import { registerAccessRoutes } from "./routes/access.js";
@@ -136,6 +138,7 @@ export async function buildApp(d: Deps): Promise<{
   disputes: DisputeService;
   bg: BreakGlassService;
   access: AccessSettingsService;
+  watch: AccountWatch;
 }> {
   const app = Fastify({
     logger: false,
@@ -219,9 +222,12 @@ export async function buildApp(d: Deps): Promise<{
   const preApproval = new PreApprovalService(d.db, d.cfg, audit, () =>
     caseKeyFrom(loadDataKey()),
   );
+  const watch = new AccountWatch(d.db, d.cfg, audit, auth, d.key);
+  registerAccountWatchRoutes(app, { watch, principalOf });
   startBackground(app, {
     cfg: d.cfg,
     audit,
+    watch,
     bg,
     access,
     notifySvc,
@@ -433,5 +439,5 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   await registerWebRoutes(app);
-  return { app, audit, auth, svc, qc, disputes, bg, access };
+  return { app, audit, auth, svc, qc, disputes, bg, access, watch };
 }
