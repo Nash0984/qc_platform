@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -30,7 +30,7 @@ export function rates(rows: { key: string; hasError: boolean; errors: number }[]
 
 export class QaReportService {
   private policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
   /** An error rate is errors found over finished QA reviews. "Locality" and "office" are the same field in this build: the office on the QA case. */
   async report(p: Principal, query: unknown) {
@@ -43,10 +43,10 @@ export class QaReportService {
     const rows = await q<any>(this.db, `SELECT v.period, v.worker_ref, c.office, COALESCE(s.display_name, 'No unit') AS unit,
         (SELECT count(*)::int FROM qa_errors e WHERE e.review_id=v.id) AS errors
       FROM qa_reviews v JOIN cases c ON c.id=v.case_id LEFT JOIN users u ON u.id=v.reviewer_id LEFT JOIN users s ON s.id=u.supervisor_id
-      WHERE v.tenant_id=$1 AND c.stage>=$2 AND ($3::text IS NULL OR v.period>=$3) AND ($4::text IS NULL OR v.period<=$4)`, [this.cfg.tenantId, done, r.from ?? null, r.to ?? null]);
+      WHERE v.agency_id=$1 AND c.stage>=$2 AND ($3::text IS NULL OR v.period>=$3) AND ($4::text IS NULL OR v.period<=$4)`, [this.cfg.agencyId, done, r.from ?? null, r.to ?? null]);
     const by = (key: (x: any) => string) => rates(rows.map((x) => ({ key: key(x), hasError: x.errors > 0, errors: x.errors })));
     const causes = await q<{ cause: string; n: number }>(this.db, `SELECT k.name AS cause, count(*)::int AS n FROM qa_errors e JOIN qa_causes k ON k.id=e.cause_id JOIN qa_reviews v ON v.id=e.review_id
-      WHERE e.tenant_id=$1 AND ($2::text IS NULL OR v.period>=$2) AND ($3::text IS NULL OR v.period<=$3) GROUP BY k.name ORDER BY n DESC, k.name`, [this.cfg.tenantId, r.from ?? null, r.to ?? null]);
+      WHERE e.agency_id=$1 AND ($2::text IS NULL OR v.period>=$2) AND ($3::text IS NULL OR v.period<=$3) GROUP BY k.name ORDER BY n DESC, k.name`, [this.cfg.agencyId, r.from ?? null, r.to ?? null]);
     return { overall: by(() => 'All')[0] ?? null, byOffice: by((x) => x.office), byUnit: by((x) => x.unit), byWorker: by((x) => x.worker_ref), trend: by((x) => x.period), byCause: causes };
   }
 }

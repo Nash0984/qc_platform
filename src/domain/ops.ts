@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Operating-requirement checks: refuses to start if the database belongs to another environment or tenant, scans non-production databases for real-looking identifiers, records agreed targets, test evidence, releases and security incidents, then reports status against the targets. Until the State agrees a target, a provisional value stands in and is labelled provisional.
+ * @file Operating-requirement checks: refuses to start if the database belongs to another environment or agency, scans non-production databases for real-looking identifiers, records agreed targets, test evidence, releases and security incidents, then reports status against the targets. Until the State agrees a target, a provisional value stands in and is labelled provisional.
  * @module domain/ops
  * @see DE-10.1; DE-10.2; DE-10.3; DE-10.5; DE-6.1; DE-6.5; DE-6.7; DE-6.8
  * @remarks
@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -38,32 +38,32 @@ const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
  * DE-10.1 and 10.2: refuse to start if this database belongs to another environment or holds another state's data.
  * The first start records the environment; later starts must match it, so test credentials and keys cannot reach production data.
  */
-export async function assertDeployment(db: Db, cfg: TenantConfig): Promise<void> {
-  const m = await one<any>(db, 'SELECT environment, tenant_id FROM deployment_marker');
-  if (!m) await db.query('INSERT INTO deployment_marker (environment, tenant_id) VALUES ($1,$2)', [cfg.environment, cfg.tenantId]);
-  else if (m.environment !== cfg.environment || m.tenant_id !== cfg.tenantId) throw new Error(`Refusing to start: this database is the ${m.environment} database for "${m.tenant_id}", but the configuration says ${cfg.environment} for "${cfg.tenantId}".`);
+export async function assertDeployment(db: Db, cfg: AgencyConfig): Promise<void> {
+  const m = await one<any>(db, 'SELECT environment, agency_id FROM deployment_marker');
+  if (!m) await db.query('INSERT INTO deployment_marker (environment, agency_id) VALUES ($1,$2)', [cfg.environment, cfg.agencyId]);
+  else if (m.environment !== cfg.environment || m.agency_id !== cfg.agencyId) throw new Error(`Refusing to start: this database is the ${m.environment} database for "${m.agency_id}", but the configuration says ${cfg.environment} for "${cfg.agencyId}".`);
   for (const t of ['users', 'cases', 'audit_log']) {
-    const other = await one<any>(db, `SELECT count(*)::int AS n FROM ${t} WHERE tenant_id <> $1`, [cfg.tenantId]);
-    if (other && other.n > 0) throw new Error(`Refusing to start: table ${t} holds rows for another tenant.`);
+    const other = await one<any>(db, `SELECT count(*)::int AS n FROM ${t} WHERE agency_id <> $1`, [cfg.agencyId]);
+    if (other && other.n > 0) throw new Error(`Refusing to start: table ${t} holds rows for another agency.`);
   }
 }
 
 /** DE-10.3: look for anything in a non-production database that is not marked synthetic or masked. */
-export async function scanForProductionIdentifiers(db: Db, cfg: TenantConfig) {
+export async function scanForProductionIdentifiers(db: Db, cfg: AgencyConfig) {
   if (cfg.environment === 'production') throw new DomainError('production', 'This scan is for test and training databases.', 400);
-  const cases = await q<any>(db, 'SELECT id, case_number, data FROM cases WHERE tenant_id=$1', [cfg.tenantId]);
+  const cases = await q<any>(db, 'SELECT id, case_number, data FROM cases WHERE agency_id=$1', [cfg.agencyId]);
   const synthetic = /^(SYN-|T[0-9a-f]{9}$)/;
   const ssn = /\b\d{3}[-.\s]\d{2}[-.\s]\d{4}\b/;
   const notMarked = cases.filter((c) => !synthetic.test(c.case_number)).map((c) => c.id);
   const ssnLike = cases.filter((c) => ssn.test(c.data)).map((c) => c.id);
-  const emails = Number((await one<any>(db, `SELECT count(*)::int AS n FROM users WHERE tenant_id=$1 AND email !~ '@(example\\.invalid|demo\\.example)$'`, [cfg.tenantId]))!.n);
+  const emails = Number((await one<any>(db, `SELECT count(*)::int AS n FROM users WHERE agency_id=$1 AND email !~ '@(example\\.invalid|demo\\.example)$'`, [cfg.agencyId]))!.n);
   return { clean: !notMarked.length && !ssnLike.length && emails === 0, casesNotMarkedSynthetic: notMarked.length, casesWithSsnPattern: ssnLike.length, usersWithRealLookingEmail: emails, examples: notMarked.slice(0, 10) };
 }
 
 /** Records and checks for the operating requirements. Targets are what the state agreed; none has a built-in value. */
 export class OpsService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'ops', resourceId: undefined, outcome: 'deny', detail: { reason: why } });
     throw new DomainError('forbidden', why, 403);
@@ -76,14 +76,14 @@ export class OpsService {
     const b = z.object({ name: z.enum(TARGETS), value: z.number().positive(), agreementRef: z.string().trim().min(3).max(200), agreedOn: ymd }).strict().parse(input);
     if (b.name === 'availability_pct' && b.value > 100) throw new DomainError('bad_value', 'Availability is a percentage up to 100', 400);
     const id = randomUUID();
-    await this.db.query('INSERT INTO ops_targets (id,tenant_id,name,value,agreement_ref,agreed_on,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, this.cfg.tenantId, b.name, b.value, b.agreementRef, b.agreedOn, p.id]);
+    await this.db.query('INSERT INTO ops_targets (id,agency_id,name,value,agreement_ref,agreed_on,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, this.cfg.agencyId, b.name, b.value, b.agreementRef, b.agreedOn, p.id]);
     await this.log(p, 'ops.target', id, { name: b.name, value: b.value });
     return { id };
   }
   /** The latest agreed value of each target. A target the State has not agreed shows its provisional value, marked provisional. */
   async targets(p: Principal): Promise<Record<string, { value: number; agreementRef: string | null; agreedOn: string | null; provisional: boolean }>> {
     await this.need(p, 'ops:read', 'ops.targets');
-    const rows = await q<any>(this.db, `SELECT DISTINCT ON (name) name, value::float AS value, agreement_ref AS "agreementRef", to_char(agreed_on,'YYYY-MM-DD') AS "agreedOn" FROM ops_targets WHERE tenant_id=$1 ORDER BY name, agreed_on DESC, created_at DESC`, [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, `SELECT DISTINCT ON (name) name, value::float AS value, agreement_ref AS "agreementRef", to_char(agreed_on,'YYYY-MM-DD') AS "agreedOn" FROM ops_targets WHERE agency_id=$1 ORDER BY name, agreed_on DESC, created_at DESC`, [this.cfg.agencyId]);
     const out: Record<string, any> = Object.fromEntries(TARGETS.map((t) => [t, { value: PROVISIONAL_TARGETS[t], agreementRef: null, agreedOn: null, provisional: true }]));
     for (const r of rows) if (r.name in out) out[r.name] = { value: r.value, agreementRef: r.agreementRef, agreedOn: r.agreedOn, provisional: false };
     return out;
@@ -102,8 +102,8 @@ export class OpsService {
     if (['dependency_scan', 'code_scan'].includes(b.kind) && b.result !== 'pass' && !Object.keys(b.findingsBySeverity ?? {}).length) throw new DomainError('needs_severity', 'List the open problems by severity, with the date the oldest was found', 400);
     if (b.performedOn > toYmd(new Date())) throw new DomainError('future', 'The date cannot be in the future', 400);
     const id = randomUUID();
-    await this.db.query(`INSERT INTO ops_evidence (id,tenant_id,kind,performed_on,performed_by,result,findings_open,findings_by_severity,restore_minutes,notify_minutes,report_ref,summary,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-      [id, this.cfg.tenantId, b.kind, b.performedOn, b.performedBy, b.result, b.findingsOpen ?? (b.findingsBySeverity ? Object.values(b.findingsBySeverity).reduce((n, v) => n + v.open, 0) : null), b.findingsBySeverity ? JSON.stringify(b.findingsBySeverity) : null, b.restoreMinutes ?? null, b.notifyMinutes ?? null, b.reportRef, b.summary, p.id]);
+    await this.db.query(`INSERT INTO ops_evidence (id,agency_id,kind,performed_on,performed_by,result,findings_open,findings_by_severity,restore_minutes,notify_minutes,report_ref,summary,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [id, this.cfg.agencyId, b.kind, b.performedOn, b.performedBy, b.result, b.findingsOpen ?? (b.findingsBySeverity ? Object.values(b.findingsBySeverity).reduce((n, v) => n + v.open, 0) : null), b.findingsBySeverity ? JSON.stringify(b.findingsBySeverity) : null, b.restoreMinutes ?? null, b.notifyMinutes ?? null, b.reportRef, b.summary, p.id]);
     await this.log(p, 'ops.evidence', id, { kind: b.kind, result: b.result });
     return { id };
   }
@@ -112,19 +112,19 @@ export class OpsService {
     const b = z.object({ action: z.enum(['release', 'rollback']), version: z.string().trim().min(1).max(80), fromEnvironment: z.enum(['test', 'training']).optional(), rolledBackTo: z.string().trim().min(1).max(80).optional(), approvedBy: z.string().min(1), notes: z.string().trim().min(5).max(2000) }).strict().parse(input);
     if (this.cfg.environment !== 'production') throw new DomainError('not_production', 'Releases are recorded in the production deployment', 409);
     if (b.approvedBy === p.id) return this.deny(p, 'ops.release', 'the approver must be someone other than the person recording the release');
-    if (!(await one(this.db, `SELECT 1 FROM users WHERE id=$1 AND tenant_id=$2 AND status='active'`, [b.approvedBy, this.cfg.tenantId]))) throw new DomainError('bad_approver', 'Approver not found', 400);
+    if (!(await one(this.db, `SELECT 1 FROM users WHERE id=$1 AND agency_id=$2 AND status='active'`, [b.approvedBy, this.cfg.agencyId]))) throw new DomainError('bad_approver', 'Approver not found', 400);
     if (b.action === 'rollback') {
-      const prior = await one(this.db, `SELECT 1 FROM ops_releases WHERE tenant_id=$1 AND (version=$2)`, [this.cfg.tenantId, b.rolledBackTo]);
+      const prior = await one(this.db, `SELECT 1 FROM ops_releases WHERE agency_id=$1 AND (version=$2)`, [this.cfg.agencyId, b.rolledBackTo]);
       if (!prior) throw new DomainError('unknown_version', 'Roll back only to a version that was released here', 409);
     }
     const id = randomUUID();
-    await this.db.query('INSERT INTO ops_releases (id,tenant_id,action,version,from_environment,rolled_back_to,approved_by,recorded_by,notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, b.action, b.version, b.fromEnvironment ?? null, b.rolledBackTo ?? null, b.approvedBy, p.id, b.notes]);
+    await this.db.query('INSERT INTO ops_releases (id,agency_id,action,version,from_environment,rolled_back_to,approved_by,recorded_by,notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.agencyId, b.action, b.version, b.fromEnvironment ?? null, b.rolledBackTo ?? null, b.approvedBy, p.id, b.notes]);
     await this.log(p, 'ops.release', id, { action: b.action, version: b.version });
     return { id };
   }
   async releases(p: Principal) {
     await this.need(p, 'ops:read', 'ops.releases');
-    return q(this.db, `SELECT id, action, version, from_environment AS "fromEnvironment", rolled_back_to AS "rolledBackTo", approved_by AS "approvedBy", notes, created_at AS "at" FROM ops_releases WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [this.cfg.tenantId]);
+    return q(this.db, `SELECT id, action, version, from_environment AS "fromEnvironment", rolled_back_to AS "rolledBackTo", approved_by AS "approvedBy", notes, created_at AS "at" FROM ops_releases WHERE agency_id=$1 ORDER BY created_at DESC LIMIT 200`, [this.cfg.agencyId]);
   }
 
   /** DE-6.8: open a security incident. The clock to tell the State starts at the time it was detected. */
@@ -133,7 +133,7 @@ export class OpsService {
     const b = z.object({ detectedAt: z.string().datetime({ offset: true }), severity: z.enum(['low', 'moderate', 'high', 'critical']), involvesClientData: z.boolean(), summary: z.string().trim().min(10).max(2000) }).strict().parse(input);
     if (new Date(b.detectedAt).getTime() > Date.now() + 60_000) throw new DomainError('future', 'The time cannot be in the future', 400);
     const id = randomUUID();
-    await this.db.query('INSERT INTO ops_incidents (id,tenant_id,detected_at,severity,involves_client_data,summary,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, this.cfg.tenantId, b.detectedAt, b.severity, b.involvesClientData, b.summary, p.id]);
+    await this.db.query('INSERT INTO ops_incidents (id,agency_id,detected_at,severity,involves_client_data,summary,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, this.cfg.agencyId, b.detectedAt, b.severity, b.involvesClientData, b.summary, p.id]);
     await this.log(p, 'ops.incident', id, { severity: b.severity, involvesClientData: b.involvesClientData });
     return { id };
   }
@@ -141,7 +141,7 @@ export class OpsService {
   async updateIncident(p: Principal, incidentId: string, input: unknown): Promise<{ id: string }> {
     await this.need(p, 'ops:manage', 'ops.incident.update');
     const b = z.object({ kind: z.enum(['state_notified', 'note', 'closed']), at: z.string().datetime({ offset: true }), note: z.string().trim().min(5).max(2000) }).strict().parse(input);
-    const inc = await one<any>(this.db, 'SELECT detected_at FROM ops_incidents WHERE id=$1 AND tenant_id=$2', [incidentId, this.cfg.tenantId]);
+    const inc = await one<any>(this.db, 'SELECT detected_at FROM ops_incidents WHERE id=$1 AND agency_id=$2', [incidentId, this.cfg.agencyId]);
     if (!inc) throw new DomainError('not_found', 'Incident not found', 404);
     if (new Date(b.at).getTime() > Date.now() + 60_000) throw new DomainError('future', 'The time cannot be in the future', 400);
     if (new Date(b.at) < new Date(inc.detected_at)) throw new DomainError('before_detected', 'The time cannot be before the incident was detected', 400);
@@ -149,7 +149,7 @@ export class OpsService {
     if (done.some((r) => r.kind === 'closed')) throw new DomainError('closed', 'This incident is closed', 409);
     if (b.kind === 'state_notified' && done.some((r) => r.kind === 'state_notified')) throw new DomainError('already_notified', 'The State has already been told about this incident', 409);
     const id = randomUUID();
-    await this.db.query('INSERT INTO ops_incident_updates (id,tenant_id,incident_id,kind,at,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, this.cfg.tenantId, incidentId, b.kind, b.at, b.note, p.id]);
+    await this.db.query('INSERT INTO ops_incident_updates (id,agency_id,incident_id,kind,at,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, this.cfg.agencyId, incidentId, b.kind, b.at, b.note, p.id]);
     await this.log(p, 'ops.incident.update', id, { incidentId, kind: b.kind });
     return { id };
   }
@@ -160,7 +160,7 @@ export class OpsService {
     const rows = await q<any>(this.db, `SELECT i.id, i.detected_at AS "detectedAt", i.severity, i.involves_client_data AS "involvesClientData", i.summary,
       (SELECT min(at) FROM ops_incident_updates u WHERE u.incident_id=i.id AND u.kind='state_notified') AS "stateNotifiedAt",
       (SELECT min(at) FROM ops_incident_updates u WHERE u.incident_id=i.id AND u.kind='closed') AS "closedAt"
-      FROM ops_incidents i WHERE i.tenant_id=$1 ORDER BY i.detected_at DESC LIMIT 200`, [this.cfg.tenantId]);
+      FROM ops_incidents i WHERE i.agency_id=$1 ORDER BY i.detected_at DESC LIMIT 200`, [this.cfg.agencyId]);
     return rows.map((r) => {
       const dueAt = new Date(new Date(r.detectedAt).getTime() + hours * 3_600_000);
       const told = r.stateNotifiedAt ? new Date(r.stateNotifiedAt) : null;
@@ -174,7 +174,7 @@ export class OpsService {
     await this.need(p, 'ops:read', 'ops.status');
     const T = await this.targets(p);
     const today = toYmd(new Date());
-    const latest = async (kinds: string[]) => one<any>(this.db, `SELECT kind, to_char(performed_on,'YYYY-MM-DD') AS on, result, findings_open AS "findingsOpen", findings_by_severity AS "findingsBySeverity", restore_minutes AS "restoreMinutes", notify_minutes AS "notifyMinutes", report_ref AS ref FROM ops_evidence WHERE tenant_id=$1 AND kind = ANY($2) ORDER BY performed_on DESC, created_at DESC LIMIT 1`, [this.cfg.tenantId, kinds]);
+    const latest = async (kinds: string[]) => one<any>(this.db, `SELECT kind, to_char(performed_on,'YYYY-MM-DD') AS on, result, findings_open AS "findingsOpen", findings_by_severity AS "findingsBySeverity", restore_minutes AS "restoreMinutes", notify_minutes AS "notifyMinutes", report_ref AS ref FROM ops_evidence WHERE agency_id=$1 AND kind = ANY($2) ORDER BY performed_on DESC, created_at DESC LIMIT 1`, [this.cfg.agencyId, kinds]);
     const scanDeps = await latest(['dependency_scan']), scanCode = await latest(['code_scan']), pen = await latest(['pen_test']), restore = await latest(['restore_test']), drill = await latest(['incident_drill']), tls = await latest(['tls_scan']), enc = await latest(['encryption_check']), backup = await latest(['backup_run']);
     const v = (n: Target) => T[n]!.value;
     /** Adds "provisional target" to a verdict when any target it used has not yet been agreed. */
@@ -198,13 +198,13 @@ export class OpsService {
       transport: tls ? { ...tls, status: tls.result === 'pass' ? 'on file, passed' : 'on file, did not pass' } : { status: 'no report on file' },
       storageEncryption: enc ? { ...enc, status: enc.result === 'pass' ? 'on file, passed' : 'on file, did not pass' } : { status: 'no report on file' },
       incidents: { overdue: (await this.incidents(p)).filter((i) => i.notice === 'Notice overdue' && !i.closed).length },
-      lastRelease: await one(this.db, `SELECT action, version, created_at AS at FROM ops_releases WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 1`, [this.cfg.tenantId]) ?? null,
+      lastRelease: await one(this.db, `SELECT action, version, created_at AS at FROM ops_releases WHERE agency_id=$1 ORDER BY created_at DESC LIMIT 1`, [this.cfg.agencyId]) ?? null,
       /** AC-2: the account watch runs every 5 minutes on a server with QCP_SCHEDULER=1. Older than 15 minutes means nothing is running it. */
       accountWatch: await (async () => {
-        const r = await one<{ value: string }>(this.db, "SELECT value FROM job_state WHERE tenant_id=$1 AND name='account_watch_last_run'", [this.cfg.tenantId]);
-        if (!r) return { status: 'has never run. Set QCP_SCHEDULER=1 on one server' };
+        const r = await one<{ value: string }>(this.db, "SELECT value FROM job_state WHERE agency_id=$1 AND name='account_watch_last_run'", [this.cfg.agencyId]);
+        if (!r) return { running: false, status: 'has never run' };
         const late = Date.now() - new Date(r.value).getTime() > 15 * 60_000;
-        return { lastRun: r.value, status: late ? 'not running. Set QCP_SCHEDULER=1 on one server' : 'running' };
+        return { lastRun: r.value, running: !late, status: late ? 'not running' : 'running' };
       })(),
     };
   }

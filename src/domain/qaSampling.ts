@@ -19,7 +19,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { caseKeyOf } from '../iee/mapping.js';
@@ -44,7 +44,7 @@ export function pick<T>(items: T[], n: number, seed: string): T[] {
 
 export class QaSamplingService {
   private policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private caseKey: () => string) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private caseKey: () => string) { this.policy = new Policy(cfg); }
 
   private async need(p: Principal, action: string): Promise<void> {
     if (p.kind === 'human' && this.policy.has(p, 'sample:manage')) return;
@@ -54,7 +54,7 @@ export class QaSamplingService {
 
   async settings(p: Principal): Promise<{ perWorkerCount: number | null }> {
     await this.need(p, 'qa.settings.read');
-    const r = await one<any>(this.db, 'SELECT per_worker_count FROM qa_settings WHERE tenant_id=$1', [this.cfg.tenantId]);
+    const r = await one<any>(this.db, 'SELECT per_worker_count FROM qa_settings WHERE agency_id=$1', [this.cfg.agencyId]);
     return { perWorkerCount: r ? r.per_worker_count : null };
   }
 
@@ -62,7 +62,7 @@ export class QaSamplingService {
   async setCount(p: Principal, count: unknown): Promise<void> {
     await this.need(p, 'qa.settings.write');
     const n = z.number().int().min(0).max(50).parse(count);
-    await this.db.query(`INSERT INTO qa_settings (tenant_id, per_worker_count, updated_by) VALUES ($1,$2,$3) ON CONFLICT (tenant_id) DO UPDATE SET per_worker_count=$2, updated_by=$3, updated_at=now()`, [this.cfg.tenantId, n, p.id]);
+    await this.db.query(`INSERT INTO qa_settings (agency_id, per_worker_count, updated_by) VALUES ($1,$2,$3) ON CONFLICT (agency_id) DO UPDATE SET per_worker_count=$2, updated_by=$3, updated_at=now()`, [this.cfg.agencyId, n, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'qa.settings.write', resourceType: 'qa', outcome: 'success', detail: { perWorkerCount: n } });
   }
 
@@ -70,14 +70,14 @@ export class QaSamplingService {
   async loadPool(p: Principal, input: unknown): Promise<{ loaded: number }> {
     await this.need(p, 'qa.pool.load');
     const b = z.object({ period: Period, rows: z.array(Row).min(1).max(20000) }).strict().parse(input);
-    const inQc = await q<{ case_number: string }>(this.db, 'SELECT case_number FROM sample_list WHERE tenant_id=$1 AND sample_month=$2', [this.cfg.tenantId, b.period]);
+    const inQc = await q<{ case_number: string }>(this.db, 'SELECT case_number FROM sample_list WHERE agency_id=$1 AND sample_month=$2', [this.cfg.agencyId, b.period]);
     const qc = new Set(inQc.map((r) => r.case_number));
     const clash = b.rows.filter((r) => qc.has(r.caseNumber)).map((r) => r.caseNumber);
     if (clash.length) throw new DomainError('in_qc_sample', `${clash.length} case number(s) are in the QC sample for ${b.period} and cannot be QA cases. First: ${clash[0]}`, 409);
-    if (await one(this.db, "SELECT 1 FROM qa_draws WHERE tenant_id=$1 AND period=$2 AND source='upload'", [this.cfg.tenantId, b.period])) throw new DomainError('already_drawn', `The ${b.period} upload has already been drawn from`, 409);
+    if (await one(this.db, "SELECT 1 FROM qa_draws WHERE agency_id=$1 AND period=$2 AND source='upload'", [this.cfg.agencyId, b.period])) throw new DomainError('already_drawn', `The ${b.period} upload has already been drawn from`, 409);
     await this.db.transaction(async (tx) => {
-      await tx.query('DELETE FROM qa_pool_rows WHERE tenant_id=$1 AND period=$2', [this.cfg.tenantId, b.period]);
-      for (const r of b.rows) await tx.query('INSERT INTO qa_pool_rows (id,tenant_id,period,case_number,worker_ref,office,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [randomUUID(), this.cfg.tenantId, b.period, r.caseNumber, r.workerRef ?? null, r.office ?? null, p.id]);
+      await tx.query('DELETE FROM qa_pool_rows WHERE agency_id=$1 AND period=$2', [this.cfg.agencyId, b.period]);
+      for (const r of b.rows) await tx.query('INSERT INTO qa_pool_rows (id,agency_id,period,case_number,worker_ref,office,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [randomUUID(), this.cfg.agencyId, b.period, r.caseNumber, r.workerRef ?? null, r.office ?? null, p.id]);
     });
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'qa.pool.load', resourceType: 'qa', outcome: 'success', detail: { period: b.period, rows: b.rows.length } });
     return { loaded: b.rows.length };
@@ -87,22 +87,22 @@ export class QaSamplingService {
   async draw(p: Principal, input: unknown): Promise<{ id: string; drawn: number; workers: number; excludedQc: number }> {
     await this.need(p, 'qa.draw');
     const b = z.object({ period: Period, source: z.enum(['extract', 'upload']) }).strict().parse(input);
-    const cfgRow = await one<any>(this.db, 'SELECT per_worker_count FROM qa_settings WHERE tenant_id=$1', [this.cfg.tenantId]);
+    const cfgRow = await one<any>(this.db, 'SELECT per_worker_count FROM qa_settings WHERE agency_id=$1', [this.cfg.agencyId]);
     if (!cfgRow) throw new DomainError('count_not_set', 'Set how many QA reviews each worker gets before drawing', 409);
-    if (await one(this.db, 'SELECT 1 FROM qa_draws WHERE tenant_id=$1 AND period=$2 AND source=$3', [this.cfg.tenantId, b.period, b.source])) throw new DomainError('already_drawn', `${b.period} has already been drawn from the ${b.source === 'extract' ? 'extract' : 'uploaded list'}`, 409);
+    if (await one(this.db, 'SELECT 1 FROM qa_draws WHERE agency_id=$1 AND period=$2 AND source=$3', [this.cfg.agencyId, b.period, b.source])) throw new DomainError('already_drawn', `${b.period} has already been drawn from the ${b.source === 'extract' ? 'extract' : 'uploaded list'}`, 409);
     const count: number = cfgRow.per_worker_count;
-    const inQc = await q<{ case_number: string }>(this.db, 'SELECT case_number FROM sample_list WHERE tenant_id=$1 AND sample_month=$2', [this.cfg.tenantId, b.period]);
+    const inQc = await q<{ case_number: string }>(this.db, 'SELECT case_number FROM sample_list WHERE agency_id=$1 AND sample_month=$2', [this.cfg.agencyId, b.period]);
     let pool: { ref: string; worker: string; office: string | null }[] = []; let excluded = 0; let extractId: string | null = null;
     if (b.source === 'upload') {
-      const rows = await q<any>(this.db, 'SELECT case_number, worker_ref, office FROM qa_pool_rows WHERE tenant_id=$1 AND period=$2 ORDER BY case_number', [this.cfg.tenantId, b.period]);
+      const rows = await q<any>(this.db, 'SELECT case_number, worker_ref, office FROM qa_pool_rows WHERE agency_id=$1 AND period=$2 ORDER BY case_number', [this.cfg.agencyId, b.period]);
       if (!rows.length) throw new DomainError('no_pool', `No list has been uploaded for ${b.period}`, 409);
       pool = rows.map((r) => ({ ref: r.case_number, worker: r.worker_ref || UNASSIGNED, office: r.office }));
     } else {
-      const ex = await one<any>(this.db, 'SELECT id FROM iee_extracts WHERE tenant_id=$1 ORDER BY loaded_at DESC, id LIMIT 1', [this.cfg.tenantId]);
+      const ex = await one<any>(this.db, 'SELECT id FROM iee_extracts WHERE agency_id=$1 ORDER BY loaded_at DESC, id LIMIT 1', [this.cfg.agencyId]);
       if (!ex) throw new DomainError('no_pool', 'No eligibility-system extract has been loaded', 409);
       extractId = ex.id;
       const qcKeys = new Set(inQc.map((r) => caseKeyOf(this.caseKey(), r.case_number.trim())));
-      const rows = await q<any>(this.db, 'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND tenant_id=$2 ORDER BY case_key', [ex.id, this.cfg.tenantId]);
+      const rows = await q<any>(this.db, 'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key', [ex.id, this.cfg.agencyId]);
       for (const r of rows) {
         if (qcKeys.has(r.case_key)) { excluded++; continue; }
         pool.push({ ref: r.case_key, worker: (JSON.parse(r.canonical).workerRef as string | undefined) || UNASSIGNED, office: null });
@@ -114,10 +114,10 @@ export class QaSamplingService {
     for (const c of pool) byWorker.set(c.worker, [...(byWorker.get(c.worker) ?? []), c]);
     const id = randomUUID(); let drawn = 0;
     await this.db.transaction(async (tx) => {
-      await tx.query('INSERT INTO qa_draws (id,tenant_id,period,source,extract_id,seed,per_worker_count,pool_size,excluded_qc,drawn_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [id, this.cfg.tenantId, b.period, b.source, extractId, seed, count, pool.length, excluded, p.id]);
+      await tx.query('INSERT INTO qa_draws (id,agency_id,period,source,extract_id,seed,per_worker_count,pool_size,excluded_qc,drawn_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [id, this.cfg.agencyId, b.period, b.source, extractId, seed, count, pool.length, excluded, p.id]);
       for (const [worker, cases] of [...byWorker.entries()].sort(([a], [c]) => a.localeCompare(c))) {
         for (const c of pick(cases, count, `${seed}:${worker}`)) {
-          await tx.query('INSERT INTO qa_reviews (id,tenant_id,draw_id,period,case_ref,worker_ref,office) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [randomUUID(), this.cfg.tenantId, id, b.period, c.ref, worker, c.office]);
+          await tx.query('INSERT INTO qa_reviews (id,agency_id,draw_id,period,case_ref,worker_ref,office) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [randomUUID(), this.cfg.agencyId, id, b.period, c.ref, worker, c.office]);
           drawn++;
         }
       }
@@ -129,7 +129,7 @@ export class QaSamplingService {
   async draws(p: Principal) {
     await this.need(p, 'qa.draws.read');
     return q(this.db, `SELECT d.id, d.period, d.source, d.seed, d.per_worker_count AS "perWorkerCount", d.pool_size AS "poolSize", d.excluded_qc AS "excludedQc", d.drawn_at AS "drawnAt",
-      (SELECT count(*)::int FROM qa_reviews r WHERE r.draw_id=d.id) AS drawn FROM qa_draws d WHERE d.tenant_id=$1 ORDER BY d.period DESC, d.source`, [this.cfg.tenantId]);
+      (SELECT count(*)::int FROM qa_reviews r WHERE r.draw_id=d.id) AS drawn FROM qa_draws d WHERE d.agency_id=$1 ORDER BY d.period DESC, d.source`, [this.cfg.agencyId]);
   }
 
   /** Reviews drawn for a month, with each worker's count against the target in force when it was drawn. Status follows the case's stage once the review is started. */
@@ -137,7 +137,7 @@ export class QaSamplingService {
     await this.need(p, 'qa.reviews.read'); Period.parse(period);
     const m = stageMarks(this.cfg);
     const rows = await q<any>(this.db, `SELECT r.id, r.worker_ref AS "workerRef", r.office, r.case_ref AS "caseRef", r.case_id AS "caseId", r.reviewer_id AS "reviewerId", c.stage, c.review_no AS "reviewNo", d.source, d.per_worker_count AS target
-      FROM qa_reviews r JOIN qa_draws d ON d.id=r.draw_id LEFT JOIN cases c ON c.id=r.case_id WHERE r.tenant_id=$1 AND r.period=$2 ORDER BY r.worker_ref, r.case_ref`, [this.cfg.tenantId, period]);
+      FROM qa_reviews r JOIN qa_draws d ON d.id=r.draw_id LEFT JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.period=$2 ORDER BY r.worker_ref, r.case_ref`, [this.cfg.agencyId, period]);
     const status = (r: any) => (r.caseId == null ? 'drawn' : r.stage >= m.cleared ? 'done' : r.stage > m.assignment ? 'in_review' : 'assigned');
     const reviews = rows.map((r) => ({ ...r, status: status(r), stage: undefined }));
     const workers = new Map<string, { workerRef: string; target: number; drawn: number; done: number }>();

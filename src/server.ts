@@ -15,6 +15,7 @@ import { openProviderFromEnv } from './domain/notify/openProviders.js';
 import { loadStateConfig } from './config.js';
 import { openDbFromEnv } from './db/client.js';
 import { seedRules } from './rules/store.js';
+import { bindAgency } from './db/agency.js';
 import { QcRules } from './domain/qcRules.js';
 import { loadDataKey } from './auth/crypto.js';
 import { syncWorkflowMarks } from './domain/stages.js';
@@ -36,6 +37,8 @@ const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;
 if (process.env.NODE_ENV === 'production' && !baseUrl.startsWith('https://')) { console.error('Refusing to start: BASE_URL must be https:// in production, so every connection is encrypted in transit.'); process.exit(1); }
 if (!process.env.DATABASE_URL) mkdirSync(process.env.QCP_DB_DIR ?? 'data/pgdata', { recursive: true });
 const db = await openDbFromEnv();
+try { await bindAgency(db, cfg.agencyId, { allowOwner: process.env.NODE_ENV !== 'production' }); }
+catch (e) { console.error(`Refusing to start: ${(e as Error).message}`); process.exit(1); }
 const added = await seedRules(db);
 if (added) console.log(`Seeded ${added} rule records into the database`);
 const key = loadDataKey();

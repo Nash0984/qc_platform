@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -46,7 +46,7 @@ export function merge(body: string, v: Record<string, string>): string {
 
 export class LetterService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private lang: LanguageAccessService, private clocks: NoticeClockService, private alerts?: { raise(t: 'returned_mail', caseId: string, detail: string): Promise<number> }) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private lang: LanguageAccessService, private clocks: NoticeClockService, private alerts?: { raise(t: 'returned_mail', caseId: string, detail: string): Promise<number> }) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'letter', resourceId: undefined, outcome: 'deny', detail: { reason: why } });
@@ -67,16 +67,16 @@ export class LetterService {
     const bad = unknownFields(b.summary + ' ' + b.body);
     if (bad.length) throw new DomainError('unknown_field', `Unknown merge field(s): ${bad.join(', ')}. Allowed: ${MERGE_FIELDS.join(', ')}`, 400);
     await this.lang.row(b.language);
-    const v = await one<any>(this.db, 'SELECT COALESCE(max(version),0)+1 AS v FROM letter_templates WHERE tenant_id=$1 AND kind=$2 AND language=$3', [this.cfg.tenantId, b.kind, b.language]);
+    const v = await one<any>(this.db, 'SELECT COALESCE(max(version),0)+1 AS v FROM letter_templates WHERE agency_id=$1 AND kind=$2 AND language=$3', [this.cfg.agencyId, b.kind, b.language]);
     const id = randomUUID();
-    await this.db.query('INSERT INTO letter_templates (id,tenant_id,kind,language,version,title,summary,body,reading_grade,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [id, this.cfg.tenantId, b.kind, b.language, Number(v.v), b.title, b.summary, b.body, gradeLevel(b.summary + ' ' + b.body), p.id]);
+    await this.db.query('INSERT INTO letter_templates (id,agency_id,kind,language,version,title,summary,body,reading_grade,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [id, this.cfg.agencyId, b.kind, b.language, Number(v.v), b.title, b.summary, b.body, gradeLevel(b.summary + ' ' + b.body), p.id]);
     await this.log(p, 'letter.template.create', id, { kind: b.kind, version: Number(v.v) });
     return { id, version: Number(v.v), readingGrade: gradeLevel(b.summary + ' ' + b.body), warnings: (await this.lang.checkText(b.language, b.summary + ' ' + b.body)).warnings };
   }
   /** A draft can be reworded in place; once approved, only a new version can change the wording. */
   async editDraft(p: Principal, id: string, input: unknown): Promise<void> {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:edit')) return this.deny(p, 'letter.template.edit', 'no permission to edit letter templates');
-    const t = await one<any>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const t = await one<any>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!t) throw new DomainError('not_found', 'Template not found', 404);
     if (t.status !== 'draft') throw new DomainError('wrong_state', 'Only a draft can be edited; create a new version instead', 409);
     const b = TemplateSchema.pick({ title: true, summary: true, body: true }).parse(input);
@@ -88,25 +88,25 @@ export class LetterService {
   /** Approval is by someone other than the author. */
   async approveTemplate(p: Principal, id: string): Promise<void> {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:approve')) return this.deny(p, 'letter.template.approve', 'no permission to approve letter templates');
-    const t = await one<any>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const t = await one<any>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!t) throw new DomainError('not_found', 'Template not found', 404);
     if (t.status !== 'draft') throw new DomainError('wrong_state', 'Only a draft can be approved', 409);
     if (t.authored_by === p.id) return this.deny(p, 'letter.template.approve', 'the author cannot approve their own template');
     await this.lang.requireLegalText(t.language);
     if (t.language.split('-')[0] !== 'en' && !t.translation_reviewed_by) throw new DomainError('TRANSLATION_NOT_REVIEWED', 'A person who reads this language must review the translation before it is approved.', 409);
-    await this.db.query(`UPDATE letter_templates SET status='retired' WHERE tenant_id=$1 AND kind=$2 AND language=$3 AND status='approved'`, [this.cfg.tenantId, t.kind, t.language]);
+    await this.db.query(`UPDATE letter_templates SET status='retired' WHERE agency_id=$1 AND kind=$2 AND language=$3 AND status='approved'`, [this.cfg.agencyId, t.kind, t.language]);
     await this.db.query(`UPDATE letter_templates SET status='approved', approved_by=$2, approved_at=now() WHERE id=$1`, [id, p.id]);
     await this.log(p, 'letter.template.approve', id, { kind: t.kind, version: t.version });
   }
   listTemplates(p: Principal) {
     if (p.kind !== 'human' || !(this.policy.has(p, 'letter:edit') || this.policy.has(p, 'letter:send') || this.policy.has(p, 'letter:approve'))) return this.deny(p, 'letter.template.list', 'no permission to view templates');
-    return q(this.db, 'SELECT id,kind,language,version,title,summary,reading_grade::float AS "readingGrade",status,authored_by AS "authoredBy",approved_by AS "approvedBy",approved_at AS "approvedAt",translation_reviewed_by AS "translationReviewedBy" FROM letter_templates WHERE tenant_id=$1 ORDER BY kind,language,version DESC', [this.cfg.tenantId]);
+    return q(this.db, 'SELECT id,kind,language,version,title,summary,reading_grade::float AS "readingGrade",status,authored_by AS "authoredBy",approved_by AS "approvedBy",approved_at AS "approvedAt",translation_reviewed_by AS "translationReviewedBy" FROM letter_templates WHERE agency_id=$1 ORDER BY kind,language,version DESC', [this.cfg.agencyId]);
   }
 
   /** Another person who reads the language confirms the translation. The author cannot review their own; English needs no review. */
   async reviewTranslation(p: Principal, id: string): Promise<void> {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:approve')) return this.deny(p, 'letter.template.review', 'no permission to review translations');
-    const t = await one<any>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const t = await one<any>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!t) throw new DomainError('not_found', 'Template not found', 404);
     if (t.status !== 'draft') throw new DomainError('wrong_state', 'Only a draft can be reviewed', 409);
     if (t.language.split('-')[0] === 'en') throw new DomainError('wrong_state', 'English letters do not need a translation review', 409);
@@ -117,7 +117,7 @@ export class LetterService {
 
   // ---- generation (DE-4.1, 4.3, 4.5) ----
   private async caseFor(p: Principal, caseId: string) {
-    const c = await one<any>(this.db, `SELECT c.*, u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.tenant_id=$2`, [caseId, this.cfg.tenantId]);
+    const c = await one<any>(this.db, `SELECT c.*, u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.agency_id=$2`, [caseId, this.cfg.agencyId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const dec = this.policy.canReadCase(p, { id: c.id, reviewer_id: c.reviewer_id, office: c.office, stage: c.stage, cleared_by: c.cleared_by, reviewer_supervisor_id: c.reviewer_supervisor_id });
     if (!dec.allow) return this.deny(p, 'letter.case', dec.reason);
@@ -141,7 +141,7 @@ export class LetterService {
     return { due, text: `${text}\n\n${await this.lang.footer(tpl.language)}` };
   }
   private async approvedTemplate(kind: Kind, language: string) {
-    const t = await one<any>(this.db, `SELECT * FROM letter_templates WHERE tenant_id=$1 AND kind=$2 AND language=$3 AND status='approved'`, [this.cfg.tenantId, kind, language]);
+    const t = await one<any>(this.db, `SELECT * FROM letter_templates WHERE agency_id=$1 AND kind=$2 AND language=$3 AND status='approved'`, [this.cfg.agencyId, kind, language]);
     if (!t) throw new DomainError('NO_APPROVED_TEMPLATE', `No approved ${kind.replace('_', ' ')} template in language "${language}". Letters are not sent without one.`, 409);
     return t;
   }
@@ -173,12 +173,12 @@ export class LetterService {
         const id = randomUUID();
         // X-13.3: the address check never blocks the letter. A moved or undeliverable address holds it for a person; an outage does not.
         const ac = await checkAddress(c.data.face.address, { provider: this.settings().letters.addressCheck?.provider, timeoutMs: (this.settings().letters.addressCheck?.timeoutSeconds ?? 5) * 1000, production: this.cfg.environment === 'production' });
-        await this.db.query('INSERT INTO letters (id,tenant_id,case_id,template_id,kind,template_version,rendered,language,address,sent_on,response_due,address_check,address_check_provider,suggested_address,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
-          [id, this.cfg.tenantId, c.id, tpl.id, it.kind, tpl.version, r.text, tpl.language, c.data.face.address, sentOn, r.due, ac.result, ac.provider, ac.result === 'moved' ? ac.correctedAddress : null, p.id]);
+        await this.db.query('INSERT INTO letters (id,agency_id,case_id,template_id,kind,template_version,rendered,language,address,sent_on,response_due,address_check,address_check_provider,suggested_address,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)',
+          [id, this.cfg.agencyId, c.id, tpl.id, it.kind, tpl.version, r.text, tpl.language, c.data.face.address, sentOn, r.due, ac.result, ac.provider, ac.result === 'moved' ? ac.correctedAddress : null, p.id]);
         if (ac.result === 'moved' || ac.result === 'undeliverable') held.push({ letterId: id, caseId: c.id, check: ac.result, address: c.data.face.address, suggestedAddress: ac.result === 'moved' ? ac.correctedAddress : null });
         const chk = await this.lang.checkText(tpl.language, `${tpl.summary} ${tpl.body}`);
-        await this.db.query('INSERT INTO letter_checks (letter_id,tenant_id,language,text_hash,grade,max_grade,flagged_terms,translation_status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-          [id, this.cfg.tenantId, tpl.language, createHash('sha256').update(r.text).digest('hex'), chk.grade, chk.maxGrade, chk.flagged, tpl.language.split('-')[0] === 'en' ? 'not_needed' : 'reviewed']);
+        await this.db.query('INSERT INTO letter_checks (letter_id,agency_id,language,text_hash,grade,max_grade,flagged_terms,translation_status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          [id, this.cfg.agencyId, tpl.language, createHash('sha256').update(r.text).digest('hex'), chk.grade, chk.maxGrade, chk.flagged, tpl.language.split('-')[0] === 'en' ? 'not_needed' : 'reviewed']);
         // The notice starts the clocks (appeal window, aid paid pending). Recorded once per notice.
         if (it.kind === 'adverse_action') await this.clocks.anchor(p, { caseId: c.id, kind: 'adverse_action', noticeDate: sentOn, effectiveDate: it.effectiveDate, priorBenefit: it.priorBenefit, source: 'letter', letterId: id });
         made.push(id);
@@ -192,16 +192,16 @@ export class LetterService {
   async createBatch(p: Principal, letterIds: string[]) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send')) return this.deny(p, 'letter.batch', 'no permission to prepare letters');
     z.array(z.string().uuid()).min(1).max(500).parse(letterIds);
-    const rows = await q<any>(this.db, `SELECT * FROM letters WHERE tenant_id=$1 AND id = ANY($2) AND status='generated'`, [this.cfg.tenantId, letterIds]);
+    const rows = await q<any>(this.db, `SELECT * FROM letters WHERE agency_id=$1 AND id = ANY($2) AND status='generated'`, [this.cfg.agencyId, letterIds]);
     if (rows.length !== letterIds.length) throw new DomainError('wrong_state', 'Some letters are missing or already in a batch', 409);
     const waiting = rows.filter((l) => (l.address_check === 'moved' || l.address_check === 'undeliverable') && !l.address_reviewed_at);
     if (waiting.length) throw new DomainError('address_review', `${waiting.length} letter(s) have an address that moved or cannot be delivered. A person must decide on each address before it is mailed.`, 409);
     const batchId = randomUUID();
-    await this.db.query('INSERT INTO letter_batches (id,tenant_id,created_by,letter_count) VALUES ($1,$2,$3,$4)', [batchId, this.cfg.tenantId, p.id, rows.length]);
+    await this.db.query('INSERT INTO letter_batches (id,agency_id,created_by,letter_count) VALUES ($1,$2,$3,$4)', [batchId, this.cfg.agencyId, p.id, rows.length]);
     for (const l of rows) {
       await this.db.query(`UPDATE letters SET status='batched', batch_id=$2 WHERE id=$1`, [l.id, batchId]);
-      await this.db.query('INSERT INTO contacts (id,tenant_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
-        [randomUUID(), this.cfg.tenantId, l.case_id, 'Letter sent', `${l.kind.replace(/_/g, ' ')}, template v${l.template_version}, sent ${ymd(l.sent_on)}, response due ${ymd(l.response_due)}`, p.id]);
+      await this.db.query('INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
+        [randomUUID(), this.cfg.agencyId, l.case_id, 'Letter sent', `${l.kind.replace(/_/g, ' ')}, template v${l.template_version}, sent ${ymd(l.sent_on)}, response due ${ymd(l.response_due)}`, p.id]);
     }
     await this.log(p, 'letter.batch', batchId, { count: rows.length });
     return { batchId, ...(await this.files(p, batchId)) };
@@ -210,7 +210,7 @@ export class LetterService {
   /** Print-ready file (one letter per page) and mail-house file (one row per letter). */
   async files(p: Principal, batchId: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send')) return this.deny(p, 'letter.files', 'no permission to prepare letters');
-    const rows = await q<any>(this.db, `SELECT l.*, c.review_no FROM letters l JOIN cases c ON c.id=l.case_id WHERE l.batch_id=$1 AND l.tenant_id=$2 ORDER BY l.created_at`, [batchId, this.cfg.tenantId]);
+    const rows = await q<any>(this.db, `SELECT l.*, c.review_no FROM letters l JOIN cases c ON c.id=l.case_id WHERE l.batch_id=$1 AND l.agency_id=$2 ORDER BY l.created_at`, [batchId, this.cfg.agencyId]);
     if (!rows.length) throw new DomainError('not_found', 'Batch not found', 404);
     const rtl = await this.lang.rtlLanguages();
     const printHtml = `<!doctype html><meta charset="utf-8"><title>Letters ${esc(batchId)}</title><style>.l{page-break-after:always;white-space:pre-wrap;font:12pt 'Noto Sans','Noto Sans CJK SC','Noto Naskh Arabic',serif;margin:1in}</style>` +
@@ -224,7 +224,7 @@ export class LetterService {
   async reviewAddress(p: Principal, letterId: string, input: unknown) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send')) return this.deny(p, 'letter.address.review', 'no permission to prepare letters');
     const b = z.object({ decision: z.enum(['use_corrected', 'keep', 'replace']), address: z.string().trim().min(10).max(300).optional(), note: z.string().trim().min(5).max(500).optional() }).strict().parse(input);
-    const l = await one<any>(this.db, 'SELECT * FROM letters WHERE id=$1 AND tenant_id=$2', [letterId, this.cfg.tenantId]);
+    const l = await one<any>(this.db, 'SELECT * FROM letters WHERE id=$1 AND agency_id=$2', [letterId, this.cfg.agencyId]);
     if (!l) throw new DomainError('not_found', 'Letter not found', 404);
     await this.caseFor(p, l.case_id);
     if (l.status !== 'generated') throw new DomainError('wrong_state', 'This letter is already in a batch', 409);
@@ -242,11 +242,11 @@ export class LetterService {
   async markReturned(p: Principal, letterId: string, input: { returnedOn: string; reason: string }) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send')) return this.deny(p, 'letter.returned', 'no permission to record returned mail');
     const b = z.object({ returnedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(3).max(200) }).parse(input);
-    const l = await one<any>(this.db, 'SELECT * FROM letters WHERE id=$1 AND tenant_id=$2', [letterId, this.cfg.tenantId]);
+    const l = await one<any>(this.db, 'SELECT * FROM letters WHERE id=$1 AND agency_id=$2', [letterId, this.cfg.agencyId]);
     if (!l) throw new DomainError('not_found', 'Letter not found', 404);
     if (l.status !== 'batched') throw new DomainError('wrong_state', 'Only a mailed letter can be marked returned', 409);
     await this.db.query(`UPDATE letters SET status='returned', returned_on=$2, return_reason=$3 WHERE id=$1`, [letterId, b.returnedOn, b.reason]);
-    await this.db.query('INSERT INTO contacts (id,tenant_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.tenantId, l.case_id, 'Letter returned', `${l.kind.replace(/_/g, ' ')} returned ${b.returnedOn}: ${b.reason}`, p.id]);
+    await this.db.query('INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.agencyId, l.case_id, 'Letter returned', `${l.kind.replace(/_/g, ' ')} returned ${b.returnedOn}: ${b.reason}`, p.id]);
     await this.log(p, 'letter.returned', letterId, { reason: b.reason });
     // DE-4.6: tell the people who own the case, so the letter is re-sent or the client is reached another way.
     await this.alerts?.raise('returned_mail', l.case_id, `a ${l.kind.replace('_', ' ')} letter came back undelivered (${b.reason}). Check the address and contact the client another way.`);

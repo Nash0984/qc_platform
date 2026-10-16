@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -32,8 +32,8 @@ const NoteSchema = z.object({ note: z.string().trim().min(10).max(1000) });
 
 export class AccessSettingsService {
   readonly policy: Policy;
-  private readonly baseRoles: TenantConfig['roles'];
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) {
+  private readonly baseRoles: AgencyConfig['roles'];
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) {
     this.policy = new Policy(cfg);
     this.baseRoles = JSON.parse(JSON.stringify(cfg.roles));
   }
@@ -58,7 +58,7 @@ export class AccessSettingsService {
     return r.data;
   }
   private async row(id: string) {
-    const r = await one<any>(this.db, 'SELECT * FROM access_changes WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const r = await one<any>(this.db, 'SELECT * FROM access_changes WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!r) throw new DomainError('not_found', 'Access change not found', 404);
     return r;
   }
@@ -73,7 +73,7 @@ export class AccessSettingsService {
   /** Roles as the State's files define them, and as they stand now with active changes applied. */
   async view(p: Principal) {
     if (p.kind !== 'human' || !this.policy.has(p, 'access:read')) return this.deny(p, 'access.view', 'requires access:read');
-    const changes = await q<any>(this.db, 'SELECT * FROM access_changes WHERE tenant_id=$1 ORDER BY proposed_at DESC', [this.cfg.tenantId]);
+    const changes = await q<any>(this.db, 'SELECT * FROM access_changes WHERE agency_id=$1 ORDER BY proposed_at DESC', [this.cfg.agencyId]);
     const catalog = [...new Set([...Object.values(this.baseRoles).flatMap((r) => r.permissions), ...OPTIONAL_PERMISSIONS])].sort();
     return { catalog, baseline: this.baseRoles, effective: this.cfg.roles, changes: changes.map((c) => ({ ...c, changes: JSON.parse(c.changes) })) };
   }
@@ -86,8 +86,8 @@ export class AccessSettingsService {
     await this.floorOrRefuse(p, 'access.propose', b.changes);
     const id = randomUUID();
     const notify = await this.db.transaction(async (tx) => {
-      await tx.query(`INSERT INTO access_changes (id,tenant_id,changes,reason,basis_kind,basis_text,effective_at,proposed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [id, this.cfg.tenantId, JSON.stringify(b.changes), b.reason, b.basisKind, b.basisText, effective.toISOString(), p.id]);
+      await tx.query(`INSERT INTO access_changes (id,agency_id,changes,reason,basis_kind,basis_text,effective_at,proposed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [id, this.cfg.agencyId, JSON.stringify(b.changes), b.reason, b.basisKind, b.basisText, effective.toISOString(), p.id]);
       return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'access.propose', resourceType: 'access_change', resourceId: id, outcome: 'success', detail: { changes: b.changes, basisKind: b.basisKind, reason: b.reason, effectiveAt: effective.toISOString() } });
     });
     notify();
@@ -146,7 +146,7 @@ export class AccessSettingsService {
     }
     const due = new Date(r.effective_at).getTime() <= Date.now();
     const out = await this.db.transaction(async (tx) => {
-      const v = await one<{ v: number }>(tx, 'SELECT COALESCE(MAX(version),0)+1 AS v FROM access_changes WHERE tenant_id=$1', [this.cfg.tenantId]);
+      const v = await one<{ v: number }>(tx, 'SELECT COALESCE(MAX(version),0)+1 AS v FROM access_changes WHERE agency_id=$1', [this.cfg.agencyId]);
       await tx.query(`UPDATE access_changes SET status=$2, concurred_by=$3, concurred_at=now(), version=$4, activated_at=$5 WHERE id=$1`, [id, due ? 'active' : 'scheduled', p.id, v!.v, due ? new Date().toISOString() : null]);
       if (r.rollback_of) await tx.query(`UPDATE access_changes SET status='superseded' WHERE id=$1`, [r.rollback_of]);
       const notify = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action, resourceType: 'access_change', resourceId: id, outcome: 'success', detail: { note, version: v!.v, status: due ? 'active' : 'scheduled', changes } });
@@ -170,7 +170,7 @@ export class AccessSettingsService {
 
   /** Makes scheduled changes active once their date arrives. Safe to call often. */
   async sweep(): Promise<number> {
-    const due = await q<any>(this.db, `SELECT id FROM access_changes WHERE tenant_id=$1 AND status='scheduled' AND effective_at <= now()`, [this.cfg.tenantId]);
+    const due = await q<any>(this.db, `SELECT id FROM access_changes WHERE agency_id=$1 AND status='scheduled' AND effective_at <= now()`, [this.cfg.agencyId]);
     for (const d of due) {
       const notify = await this.db.transaction(async (tx) => {
         await tx.query(`UPDATE access_changes SET status='active', activated_at=now() WHERE id=$1`, [d.id]);
@@ -188,8 +188,8 @@ export class AccessSettingsService {
    * The shared config object is updated in place so every part of the product sees the same roles.
    */
   async recompute(): Promise<{ applied: number; skipped: string[] }> {
-    const rows = await q<any>(this.db, `SELECT id, changes FROM access_changes WHERE tenant_id=$1 AND status='active' ORDER BY version ASC`, [this.cfg.tenantId]);
-    let roles: TenantConfig['roles'] = JSON.parse(JSON.stringify(this.baseRoles));
+    const rows = await q<any>(this.db, `SELECT id, changes FROM access_changes WHERE agency_id=$1 AND status='active' ORDER BY version ASC`, [this.cfg.agencyId]);
+    let roles: AgencyConfig['roles'] = JSON.parse(JSON.stringify(this.baseRoles));
     const skipped: string[] = [];
     let applied = 0;
     for (const r of rows) {

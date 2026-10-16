@@ -12,7 +12,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from '../domain/errors.js';
@@ -27,17 +27,17 @@ function sortKeys(v: unknown): unknown { return Array.isArray(v) ? v.map(sortKey
 
 export class MappingRegistry {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, id: string | undefined, why: string, step = false): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'iee_mapping', resourceId: id, outcome: 'deny', detail: { reason: why } });
     throw new DomainError(step ? 'step_up_required' : 'forbidden', why, step ? 401 : 403);
   }
-  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM iee_mappings WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Mapping change not found', 404); return r; }
+  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM iee_mappings WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]); if (!r) throw new DomainError('not_found', 'Mapping change not found', 404); return r; }
 
   /** The mapping in force for a State, or null: a State with none approved is unavailable, never another State's layout. */
   async active(stateCode: string): Promise<{ version: number; mapping: Mapping; sha256: string } | null> {
-    const r = await one<any>(this.db, "SELECT * FROM iee_mappings WHERE tenant_id=$1 AND state_code=$2 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId, stateCode]);
+    const r = await one<any>(this.db, "SELECT * FROM iee_mappings WHERE agency_id=$1 AND state_code=$2 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.agencyId, stateCode]);
     return r ? { version: r.version, mapping: mappingSchema.parse(JSON.parse(r.mapping)), sha256: r.mapping_sha256 } : null;
   }
 
@@ -53,14 +53,14 @@ export class MappingRegistry {
     const why = text(input.reason, 10, 'Say why this mapping is being proposed (at least 10 characters)');
     const base = (await this.active(code))?.version ?? 0;
     const id = randomUUID(); const sha = mappingSha(m);
-    await this.db.query('INSERT INTO iee_mappings (id, tenant_id, state_code, base_version, mapping, mapping_sha256, test_only, reason, proposed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, code, base, JSON.stringify(m), sha, m.testOnly, why, p.id]);
+    await this.db.query('INSERT INTO iee_mappings (id, agency_id, state_code, base_version, mapping, mapping_sha256, test_only, reason, proposed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.agencyId, code, base, JSON.stringify(m), sha, m.testOnly, why, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'iee.mapping.propose', resourceType: 'iee_mapping', resourceId: id, outcome: 'success', detail: { state: code, mapping: `${m.id}@${m.version}`, sha256: sha, baseVersion: base } });
     return { id };
   }
 
   async list(p: Principal, stateCode?: string): Promise<MappingChange[]> {
     if (p.kind !== 'human' || !(this.policy.has(p, 'iee:configure') || this.policy.has(p, 'iee:read'))) return this.deny(p, 'iee.mapping.read', undefined, 'no permission to read eligibility-system mappings');
-    const rows = stateCode ? await q<any>(this.db, 'SELECT * FROM iee_mappings WHERE tenant_id=$1 AND state_code=$2 ORDER BY proposed_at DESC, id', [this.cfg.tenantId, stateCode.toUpperCase()]) : await q<any>(this.db, 'SELECT * FROM iee_mappings WHERE tenant_id=$1 ORDER BY proposed_at DESC, id', [this.cfg.tenantId]);
+    const rows = stateCode ? await q<any>(this.db, 'SELECT * FROM iee_mappings WHERE agency_id=$1 AND state_code=$2 ORDER BY proposed_at DESC, id', [this.cfg.agencyId, stateCode.toUpperCase()]) : await q<any>(this.db, 'SELECT * FROM iee_mappings WHERE agency_id=$1 ORDER BY proposed_at DESC, id', [this.cfg.agencyId]);
     return rows.map(toChange);
   }
 
@@ -87,8 +87,8 @@ export class MappingRegistry {
     if (((await this.active(r.state_code))?.version ?? 0) !== r.base_version) throw new DomainError('stale', 'This State\'s mapping has changed since this was proposed. Reject it and propose again from the current mapping', 409);
     if (createHash('sha256').update(JSON.stringify(sortKeys(JSON.parse(r.mapping)))).digest('hex') !== r.mapping_sha256) throw new DomainError('integrity', 'The stored mapping does not match its recorded digest', 409);
     const done = await this.db.transaction(async (tx) => {
-      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM iee_mappings WHERE tenant_id=$1 AND state_code=$2', [this.cfg.tenantId, r.state_code])).rows[0].v as number;
-      await tx.query("UPDATE iee_mappings SET status='superseded' WHERE tenant_id=$1 AND state_code=$2 AND status='active'", [this.cfg.tenantId, r.state_code]);
+      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM iee_mappings WHERE agency_id=$1 AND state_code=$2', [this.cfg.agencyId, r.state_code])).rows[0].v as number;
+      await tx.query("UPDATE iee_mappings SET status='superseded' WHERE agency_id=$1 AND state_code=$2 AND status='active'", [this.cfg.agencyId, r.state_code]);
       const u = await tx.query("UPDATE iee_mappings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, note]);
       if (!u.affectedRows) throw new DomainError('wrong_state', 'This mapping has already been decided', 409);
       const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'iee.mapping.approve', resourceType: 'iee_mapping', resourceId: id, outcome: 'success', detail: { state: r.state_code, version: next, sha256: r.mapping_sha256, proposedBy: r.proposed_by } });

@@ -6,7 +6,7 @@
  * @module tools/dev/keycloakRealm
  * @see DE-7.1 to DE-7.3; docs/KEYCLOAK.md
  * @remarks
- * Data handled: the invented demonstration users and their shared demonstration password; nothing real. The client secret is a fixed development value, never for a real deployment.
+ * Data handled: the invented demonstration users, the first-name and last-name attributes the realm maps for them, and their shared demonstration password; nothing real. The client secret is a fixed development value, never for a real deployment.
  * Access: none - a developer runs it with `npm run keycloak:realm`.
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";

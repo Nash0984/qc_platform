@@ -45,7 +45,7 @@ Open: upstream dollar thresholds are in 2026 dollars (converted by CPI). The lis
 
 ## Prediction record (NORTH_STAR_TECHNICAL section 5 and 7)
 
-One append-only row per scored case and run: tenant, case, as-of date, model id and version, source file and digest, result (flagged, not flagged, unavailable), matched rule ids, drivers, missing inputs, provenance label `unvalidated_prior`, and the person or job that ran it. Scores are not edited; a re-run writes a new row. Model identity is defined in code and a signed manifest (id, version, digest of the vendored list). A list whose digest does not match the manifest is refused (X-16.8). The database can activate an identity, never invent one.
+One append-only row per scored case and run: agency, case, as-of date, model id and version, source file and digest, result (flagged, not flagged, unavailable), matched rule ids, drivers, missing inputs, provenance label `unvalidated_prior`, and the person or job that ran it. Scores are not edited; a re-run writes a new row. Model identity is defined in code and a signed manifest (id, version, digest of the vendored list). A list whose digest does not match the manifest is refused (X-16.8). The database can activate an identity, never invent one.
 
 ## Human control
 
@@ -69,7 +69,7 @@ Back-test before go-live: score Delaware's historic sampled cases, as they stood
 
 Promotion (X-16.4): a list or any weight change goes live only if accuracy meets the floor, fairness evidence is present at low or moderate risk with a stated minimum sample, health is green on labelled results, and the approver is not the person who prepared it. Replit's numbers (20 samples, one drift observation) are too weak and are not carried over; the minimum sample comes from a power calculation recorded in the rule record.
 
-Recalibration (X-16.5): weights may change only from labelled outcomes, tenant-scoped, pass the same gates, and never bypass them (the Replit nightly job writes weights with no gate).
+Recalibration (X-16.5): weights may change only from labelled outcomes, agency-scoped, pass the same gates, and never bypass them (the Replit nightly job writes weights with no gate).
 
 Drift (X-16.2, X-16.10): track precision over time against labels with warning and alert levels, and re-check a set number of days after a flag.
 
@@ -160,7 +160,7 @@ Hidden agent memory (.agents/memory) shows the owner's own standing decisions, w
 - prediction-approval-bootstrap: deployment and seed migrations must never mark a model approved or grant jurisdiction coverage; an authorised owner records approval for the exact program, jurisdiction and model version.
 - governed-conformal-partitions: the calibration/held-out split must come from approved, scoped configuration; if missing, report coverage as `unavailable`.
 - snap-qc-threshold-semantics: the QC error tolerance (annual dollar threshold) and state payment error rates are aggregate measures; keep them separate from case-level model thresholds.
-- qc-cross-product-case-access: QC reviewers read only assigned cases; supervisors read their tenant and jurisdiction; automated scoring needs its own service-only scope.
+- qc-cross-product-case-access: QC reviewers read only assigned cases; supervisors read their agency and jurisdiction; automated scoring needs its own service-only scope.
 Routes pattern worth copying: POST predict dispatches by program, returns 422 with `unavailable` and a reason, 409 when no governed model config, 503 when the case-data contract is down; drift, fairness and forecast are report-scope GETs.
 Still unread: jawn-benefits-portal source, IEE routes, modelPromotion.gates.ts, qcModelConfig.service.ts, fairnessAnalysis detail, outputs/ and scripts/.
 
@@ -176,7 +176,7 @@ Patterns to copy directly:
 - Maryland model card: county bands as inputs raised an unresolved race-proxy concern (Baltimore City). Decision for our build: no county or ZIP feature enters the Delaware screen unless a stratified selection-rate test passes first.
 - Promotion gate evaluator (pure function returning reasons): accuracy floor, reviewer differs from trainer, reason required, fairness evidence present with enough samples, drift green with labelled observations. Keep the shape; raise the minimums and replace accuracy with precision at the review budget.
 - Outcome-starvation check: flag any model with many predictions (500) and few matched outcomes (10).
-- Conformal-gate stats and empirical coverage scoped by tenant, jurisdiction, program and as-of date, 503 when no approved configuration exists.
+- Conformal-gate stats and empirical coverage scoped by agency, jurisdiction, program and as-of date, 503 when no approved configuration exists.
 - Supervisor routes: sampling-status and per-sample authorisation (7 CFR 275.11), NSTR approval queue, sign-off queue with 115-day window. Our workflow already covers these; check parity.
 - Lapse-risk queue ranks by churn score then time urgency: shows the same ranking pattern for the work list.
 - Known defects to fix on the way in: lapse-risk and risk-gate routes bind thresholds in code; monthly projected-annual-rate formula in qcRiskGate is not a valid rate; Maryland-only gate returns "low" for non-MD cases (must be `unavailable`).

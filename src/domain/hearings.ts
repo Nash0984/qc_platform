@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -28,7 +28,7 @@ const DecisionInput = z.object({ outcome: z.enum(['upheld', 'reversed', 'remande
 /** The fair hearing workflow: a request is tied to the notice that started the clocks, then scheduled, held, decided with a second person's review, and complied with. */
 export class HearingService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private clocks: NoticeClockService, private lang: LanguageAccessService) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private clocks: NoticeClockService, private lang: LanguageAccessService) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'hearing', resourceId: undefined, outcome: 'deny', detail: { reason: why } });
@@ -39,7 +39,7 @@ export class HearingService {
   }
   private can(p: Principal, perm: string) { return p.kind === 'human' && this.policy.has(p, perm); }
   private async get(id: string) {
-    const h = await one<any>(this.db, 'SELECT h.*, a.notice_date, a.effective_date, a.prior_benefit FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id WHERE h.id=$1 AND h.tenant_id=$2', [id, this.cfg.tenantId]);
+    const h = await one<any>(this.db, 'SELECT h.*, a.notice_date, a.effective_date, a.prior_benefit FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id WHERE h.id=$1 AND h.agency_id=$2', [id, this.cfg.agencyId]);
     if (!h) throw new DomainError('not_found', 'Hearing not found', 404);
     return h;
   }
@@ -48,7 +48,7 @@ export class HearingService {
   async recordNotice(p: Principal, input: unknown) {
     if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.notice', 'no permission to record notices');
     const b = z.object({ source: z.enum(['state_system', 'worker_entered']).default('worker_entered') }).passthrough().parse(input);
-    if (!(await one<any>(this.db, 'SELECT 1 AS x FROM cases WHERE id=$1 AND tenant_id=$2', [(input as any)?.caseId, this.cfg.tenantId]))) throw new DomainError('not_found', 'Case not found', 404);
+    if (!(await one<any>(this.db, 'SELECT 1 AS x FROM cases WHERE id=$1 AND agency_id=$2', [(input as any)?.caseId, this.cfg.agencyId]))) throw new DomainError('not_found', 'Case not found', 404);
     return this.clocks.anchor(p, { ...(input as object), source: b.source });
   }
 
@@ -59,16 +59,16 @@ export class HearingService {
   async request(p: Principal, input: unknown) {
     if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.request', 'no permission to take hearing requests');
     const b = z.object({ anchorId: z.string().uuid(), requestedOn: Ymd.default(toYmd(new Date())) }).strict().parse(input);
-    const a = await one<any>(this.db, 'SELECT * FROM notice_anchors WHERE id=$1 AND tenant_id=$2', [b.anchorId, this.cfg.tenantId]);
+    const a = await one<any>(this.db, 'SELECT * FROM notice_anchors WHERE id=$1 AND agency_id=$2', [b.anchorId, this.cfg.agencyId]);
     if (!a) throw new DomainError('not_found', 'Notice not found. Record the notice first.', 404);
     const c = await this.clocks.clocks();
     const noticeDate = ymd(a.notice_date);
     if (diffDays(b.requestedOn, noticeDate) > c.appealWindowDays) throw new DomainError('TIME_BARRED', `The ${c.appealWindowDays}-day window to ask for a hearing ended on ${addDays(noticeDate, c.appealWindowDays)}. A supervisor can decide whether good cause applies.`, 409);
-    if (await one<any>(this.db, `SELECT 1 AS x FROM hearings WHERE tenant_id=$1 AND anchor_id=$2 AND status <> 'withdrawn'`, [this.cfg.tenantId, b.anchorId])) throw new DomainError('DUPLICATE_HEARING', 'A hearing was already requested for this notice.', 409);
+    if (await one<any>(this.db, `SELECT 1 AS x FROM hearings WHERE agency_id=$1 AND anchor_id=$2 AND status <> 'withdrawn'`, [this.cfg.agencyId, b.anchorId])) throw new DomainError('DUPLICATE_HEARING', 'A hearing was already requested for this notice.', 409);
     const freeze = diffDays(b.requestedOn, noticeDate) <= c.aidPendingDays && a.prior_benefit !== null;
     const id = randomUUID();
-    await this.db.query('INSERT INTO hearings (id,tenant_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [id, this.cfg.tenantId, a.case_id, a.id, b.requestedOn, addDays(b.requestedOn, c.finalActionDays), freeze ? 'active' : 'none', freeze ? a.prior_benefit : null, p.id]);
+    await this.db.query('INSERT INTO hearings (id,agency_id,case_id,anchor_id,requested_on,final_action_due,aid_pending,frozen_benefit,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [id, this.cfg.agencyId, a.case_id, a.id, b.requestedOn, addDays(b.requestedOn, c.finalActionDays), freeze ? 'active' : 'none', freeze ? a.prior_benefit : null, p.id]);
     await this.log(p, 'hearing.request', id, { aidPending: freeze });
     return { id, finalActionDue: addDays(b.requestedOn, c.finalActionDays), aidPending: freeze ? 'active' : 'none', frozenBenefit: freeze ? Number(a.prior_benefit) : null };
   }
@@ -85,7 +85,7 @@ export class HearingService {
 
   /** Used before any benefit cut: true while aid paid pending holds the benefit at the earlier amount. */
   async reductionBlocked(caseId: string): Promise<{ blocked: boolean; frozenBenefit: number | null; hearingId: string | null }> {
-    const h = await one<any>(this.db, `SELECT id, frozen_benefit FROM hearings WHERE tenant_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1`, [this.cfg.tenantId, caseId]);
+    const h = await one<any>(this.db, `SELECT id, frozen_benefit FROM hearings WHERE agency_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1`, [this.cfg.agencyId, caseId]);
     return h ? { blocked: true, frozenBenefit: Number(h.frozen_benefit), hearingId: h.id } : { blocked: false, frozenBenefit: null, hearingId: null };
   }
 
@@ -191,12 +191,12 @@ export class HearingService {
     const rows = await q<any>(this.db, `SELECT h.id, h.case_id AS "caseId", c.review_no AS "reviewNo", h.status, h.requested_on AS "requestedOn", h.scheduled_for AS "scheduledFor", h.hearing_officer AS "officer", h.final_action_due AS "finalActionDue", h.aid_pending AS "aidPending", h.frozen_benefit AS "frozenBenefit", h.outcome, h.compliance_due AS "complianceDue", h.complied_on AS "compliedOn", h.interpreter_request_id AS "interpreterRequestId", a.notice_date AS "noticeDate", a.kind AS "noticeKind",
       (SELECT count(*)::int FROM hearing_continuances k WHERE k.hearing_id=h.id AND k.status='granted') AS continuances,
       (SELECT json_agg(json_build_object('id',k.id,'reason',k.reason)) FROM hearing_continuances k WHERE k.hearing_id=h.id AND k.status='requested') AS "openContinuances"
-      FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id JOIN cases c ON c.id=h.case_id WHERE h.tenant_id=$1 ORDER BY h.final_action_due`, [this.cfg.tenantId]);
+      FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id JOIN cases c ON c.id=h.case_id WHERE h.agency_id=$1 ORDER BY h.final_action_due`, [this.cfg.agencyId]);
     return rows.map((r) => ({ ...r, overdue: !['decided', 'withdrawn'].includes(r.status) && ymd(r.finalActionDue) < today, complianceOverdue: !!r.complianceDue && !r.compliedOn && ymd(r.complianceDue) < today }));
   }
   async notices(p: Principal) {
     if (!this.can(p, 'hearing:manage')) return this.deny(p, 'hearing.notices', 'no permission to view notices');
     return q<any>(this.db, `SELECT a.id, a.case_id AS "caseId", c.review_no AS "reviewNo", a.kind, a.notice_date AS "noticeDate", a.effective_date AS "effectiveDate", a.prior_benefit AS "priorBenefit", a.source,
-      EXISTS (SELECT 1 FROM hearings h WHERE h.anchor_id=a.id AND h.status <> 'withdrawn') AS "hasHearing" FROM notice_anchors a JOIN cases c ON c.id=a.case_id WHERE a.tenant_id=$1 ORDER BY a.notice_date DESC LIMIT 200`, [this.cfg.tenantId]);
+      EXISTS (SELECT 1 FROM hearings h WHERE h.anchor_id=a.id AND h.status <> 'withdrawn') AS "hasHearing" FROM notice_anchors a JOIN cases c ON c.id=a.case_id WHERE a.agency_id=$1 ORDER BY a.notice_date DESC LIMIT 200`, [this.cfg.agencyId]);
   }
 }

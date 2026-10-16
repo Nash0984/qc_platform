@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld, testParams, variance } from './support.js';
 import { randomBytes } from 'node:crypto';
-import { loadTenantConfig } from '../src/config.js';
+import { loadAgencyConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
 import { CaseService } from '../src/domain/cases.js';
@@ -132,7 +132,7 @@ test('service adapter can deliver cases but can never decide; system admin has n
   const admin = await w.P('admin@demo.example'); assert.equal((await svc.list(admin)).length, 0);
   await assert.rejects(() => svc.decideSuggestion(adapter, 'x', true, 'because'), () => true);
   // Nothing creates HG-2 tasks any more, so insert one: the gate must still refuse a service account.
-  await w.db.query("INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ('t-hg2', $1, 'HG-2', 'suggestion', $2, 'qc_reviewer', '{}')", [w.cfg.tenantId, w.seeded.caseIds[0]]);
+  await w.db.query("INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ('t-hg2', $1, 'HG-2', 'suggestion', $2, 'qc_reviewer', '{}')", [w.cfg.agencyId, w.seeded.caseIds[0]]);
   const openSug = { id: 't-hg2' };
   await assert.rejects(() => svc.decideSuggestion(adapter, openSug.id, true, 'machine accepted itself'), (e: any) => e.status === 403);
   await assert.rejects(() => auth.setRoles(w.seeded.ids['admin@demo.example'], ['system_admin', 'qc_supervisor'], w.seeded.ids['admin@demo.example']), (e: any) => e.code === 'role_conflict');

@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -30,12 +30,12 @@ export interface Clocks { appealWindowDays: number; aidPendingDays: number; adva
 /** The one place that holds the notice day counts and anchors the clocks to the date on a notice. Letters, hearings and the other channels all call this; none keeps its own copy. */
 export class NoticeClockService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
   /** The State's day counts. The first read stores the federal defaults from the table definition; the State edits them from then on. */
   async clocks(): Promise<Clocks> {
-    await this.db.query('INSERT INTO notice_settings (tenant_id) VALUES ($1) ON CONFLICT DO NOTHING', [this.cfg.tenantId]);
-    const r = await one<any>(this.db, 'SELECT * FROM notice_settings WHERE tenant_id=$1', [this.cfg.tenantId]);
+    await this.db.query('INSERT INTO notice_settings (agency_id) VALUES ($1) ON CONFLICT DO NOTHING', [this.cfg.agencyId]);
+    const r = await one<any>(this.db, 'SELECT * FROM notice_settings WHERE agency_id=$1', [this.cfg.agencyId]);
     return { appealWindowDays: r.appeal_window_days, aidPendingDays: r.aid_pending_days, advanceNoticeDays: r.advance_notice_days, finalActionDays: r.final_action_days, complianceDays: r.compliance_days, maxContinuances: r.max_continuances };
   }
   async view(p: Principal): Promise<Clocks> {
@@ -48,8 +48,8 @@ export class NoticeClockService {
       throw new DomainError('forbidden', 'no permission to change notice settings', 403);
     }
     const b = SettingsInput.parse(input); await this.clocks();
-    await this.db.query('UPDATE notice_settings SET appeal_window_days=$2, aid_pending_days=$3, advance_notice_days=$4, final_action_days=$5, compliance_days=$6, max_continuances=$7, updated_by=$8, updated_at=now() WHERE tenant_id=$1',
-      [this.cfg.tenantId, b.appealWindowDays, b.aidPendingDays, b.advanceNoticeDays, b.finalActionDays, b.complianceDays, b.maxContinuances, p.id]);
+    await this.db.query('UPDATE notice_settings SET appeal_window_days=$2, aid_pending_days=$3, advance_notice_days=$4, final_action_days=$5, compliance_days=$6, max_continuances=$7, updated_by=$8, updated_at=now() WHERE agency_id=$1',
+      [this.cfg.agencyId, b.appealWindowDays, b.aidPendingDays, b.advanceNoticeDays, b.finalActionDays, b.complianceDays, b.maxContinuances, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'notice.settings.set', resourceType: 'notice_settings', resourceId: undefined, outcome: 'success', detail: b });
   }
 
@@ -70,10 +70,10 @@ export class NoticeClockService {
     const b = AnchorInput.parse(input);
     await this.checkAdvance(b.noticeDate, b.effectiveDate);
     const id = randomUUID();
-    const r = await one<any>(this.db, `INSERT INTO notice_anchors (id,tenant_id,case_id,kind,notice_date,effective_date,prior_benefit,source,letter_id,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-      ON CONFLICT (tenant_id,case_id,kind,notice_date) DO NOTHING RETURNING id`, [id, this.cfg.tenantId, b.caseId, b.kind, b.noticeDate, b.effectiveDate ?? null, b.priorBenefit ?? null, b.source, b.letterId ?? null, actor.id]);
+    const r = await one<any>(this.db, `INSERT INTO notice_anchors (id,agency_id,case_id,kind,notice_date,effective_date,prior_benefit,source,letter_id,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      ON CONFLICT (agency_id,case_id,kind,notice_date) DO NOTHING RETURNING id`, [id, this.cfg.agencyId, b.caseId, b.kind, b.noticeDate, b.effectiveDate ?? null, b.priorBenefit ?? null, b.source, b.letterId ?? null, actor.id]);
     if (r) { await this.audit.append({ actorId: actor.id, actorRoles: actor.roles, action: 'notice.anchor', resourceType: 'notice_anchor', resourceId: id, outcome: 'success', detail: { kind: b.kind, source: b.source } }); return { id, created: true }; }
-    const first = await one<any>(this.db, 'SELECT id FROM notice_anchors WHERE tenant_id=$1 AND case_id=$2 AND kind=$3 AND notice_date=$4', [this.cfg.tenantId, b.caseId, b.kind, b.noticeDate]);
+    const first = await one<any>(this.db, 'SELECT id FROM notice_anchors WHERE agency_id=$1 AND case_id=$2 AND kind=$3 AND notice_date=$4', [this.cfg.agencyId, b.caseId, b.kind, b.noticeDate]);
     return { id: first.id, created: false };
   }
 }

@@ -34,8 +34,7 @@ export default function QaRecordErrors({ reviewId, onClose }: { reviewId: string
     catch (e) { toast.error((e as Error).message); }
   };
   return (
-    <Panel className="mt-4">
-      <h2 className="mb-2 text-base font-semibold">Record the errors this review found</h2>
+    <Panel title="Record the errors this review found" className="mt-4">
       <Banner>Each finding on the QA case can be sent to the worker and supervisor with a cause and a due date. It stays open until someone logs the correction.</Banner>
       {!findings.data?.length ? <Empty>The reviewer has not recorded any findings on this case yet.</Empty> : findings.data.map((f) => (
         <div key={f.index} className="mb-3 rounded border p-3">

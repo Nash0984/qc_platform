@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -55,7 +55,7 @@ const unj = (s: string) => JSON.parse(s);
 
 export class TrainingService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private alerts?: AlertService) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private alerts?: AlertService) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'training', resourceId: undefined, outcome: 'deny', detail: { reason: why } });
@@ -66,7 +66,7 @@ export class TrainingService {
   }
   private can(p: Principal, perm: string) { return p.kind === 'human' && this.policy.has(p, perm); }
   private async mod(id: string) {
-    const m = await one<any>(this.db, 'SELECT * FROM training_modules WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const m = await one<any>(this.db, 'SELECT * FROM training_modules WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!m) throw new DomainError('not_found', 'Module not found', 404);
     return m;
   }
@@ -77,11 +77,11 @@ export class TrainingService {
     if (!this.can(p, 'training:author')) return this.deny(p, 'training.module.create', 'no permission to author training');
     const b = ModuleSchema.parse(input);
     if (b.element !== undefined && !Object.hasOwn(ELNAME, String(b.element))) throw new DomainError('bad_element', `Unknown element ${b.element}`, 400);
-    if (await one(this.db, 'SELECT 1 FROM training_modules WHERE tenant_id=$1 AND code=$2', [this.cfg.tenantId, b.code])) throw new DomainError('duplicate', 'A module with this code already exists', 409);
+    if (await one(this.db, 'SELECT 1 FROM training_modules WHERE agency_id=$1 AND code=$2', [this.cfg.agencyId, b.code])) throw new DomainError('duplicate', 'A module with this code already exists', 409);
     const id = randomUUID();
-    await this.db.query(`INSERT INTO training_modules (id,tenant_id,code,kind,title,description,element,program,difficulty,minutes,prerequisites,objectives,refs,required,pass_score,max_attempts,valid_months,refresher_days,created_by)
+    await this.db.query(`INSERT INTO training_modules (id,agency_id,code,kind,title,description,element,program,difficulty,minutes,prerequisites,objectives,refs,required,pass_score,max_attempts,valid_months,refresher_days,created_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
-      [id, this.cfg.tenantId, b.code, b.kind, b.title, b.description ?? null, b.element ?? null, b.program ?? null, b.difficulty ?? null, b.minutes ?? null, j(b.prerequisites), j(b.objectives), j(b.refs), b.required, b.passScore ?? null, b.maxAttempts ?? null, b.validMonths ?? null, b.refresherDays ?? null, p.id]);
+      [id, this.cfg.agencyId, b.code, b.kind, b.title, b.description ?? null, b.element ?? null, b.program ?? null, b.difficulty ?? null, b.minutes ?? null, j(b.prerequisites), j(b.objectives), j(b.refs), b.required, b.passScore ?? null, b.maxAttempts ?? null, b.validMonths ?? null, b.refresherDays ?? null, p.id]);
     for (const [i, l] of b.lessons.entries()) await this.insertLesson(p, id, i + 1, l);
     await this.log(p, 'training.module.create', id, { code: b.code, lessons: b.lessons.length });
     return { id };
@@ -101,8 +101,8 @@ export class TrainingService {
   /** Someone other than the author checks the lesson against its cited sources and records what they checked. */
   async verifyLesson(p: Principal, lessonId: string, note: string): Promise<void> {
     if (!this.can(p, 'training:verify')) return this.deny(p, 'training.lesson.verify', 'no permission to verify training content');
-    const l = await one<any>(this.db, 'SELECT l.*, m.tenant_id FROM training_lessons l JOIN training_modules m ON m.id=l.module_id WHERE l.id=$1', [lessonId]);
-    if (!l || l.tenant_id !== this.cfg.tenantId) throw new DomainError('not_found', 'Lesson not found', 404);
+    const l = await one<any>(this.db, 'SELECT l.*, m.agency_id FROM training_lessons l JOIN training_modules m ON m.id=l.module_id WHERE l.id=$1', [lessonId]);
+    if (!l || l.agency_id !== this.cfg.agencyId) throw new DomainError('not_found', 'Lesson not found', 404);
     if (l.authored_by === p.id) return this.deny(p, 'training.lesson.verify', 'the author cannot verify their own lesson');
     if (unj(l.citations).length === 0) throw new DomainError('no_citations', 'A lesson with no cited source cannot be verified', 409);
     const n = z.string().trim().min(10).max(1000).parse(note);
@@ -134,8 +134,8 @@ export class TrainingService {
         (SELECT count(*)::int FROM training_lessons WHERE module_id=m.id) AS lessons,
         c.status AS "myStatus", c.best_score AS "myScore"
       FROM training_modules m LEFT JOIN training_completions c ON c.module_id=m.id AND c.user_id=$2
-      WHERE m.tenant_id=$1 AND ($3::int IS NULL OR m.element=$3) AND ($4::text IS NULL OR m.status=$4) AND ($5 OR m.status='published')
-      ORDER BY m.code`, [this.cfg.tenantId, p.id, filter.element ?? null, filter.status ?? null, author]);
+      WHERE m.agency_id=$1 AND ($3::int IS NULL OR m.element=$3) AND ($4::text IS NULL OR m.status=$4) AND ($5 OR m.status='published')
+      ORDER BY m.code`, [this.cfg.agencyId, p.id, filter.element ?? null, filter.status ?? null, author]);
     return rows;
   }
   /** Lesson text for learning. Correct answers and explanations are not sent; they are returned when an attempt is scored. */
@@ -162,7 +162,7 @@ export class TrainingService {
     const m = await this.mod(moduleId);
     if (m.status !== 'published') throw new DomainError('not_found', 'Module not found', 404);
     for (const pre of unj(m.prerequisites) as string[]) {
-      const ok = await one(this.db, `SELECT 1 FROM training_completions c JOIN training_modules m ON m.id=c.module_id WHERE m.tenant_id=$1 AND m.code=$2 AND c.user_id=$3 AND c.status='passed'`, [this.cfg.tenantId, pre, p.id]);
+      const ok = await one(this.db, `SELECT 1 FROM training_completions c JOIN training_modules m ON m.id=c.module_id WHERE m.agency_id=$1 AND m.code=$2 AND c.user_id=$3 AND c.status='passed'`, [this.cfg.agencyId, pre, p.id]);
       if (!ok) throw new DomainError('prerequisite', `Complete ${pre} first`, 409);
     }
     const ls = await q<any>(this.db, 'SELECT id, questions FROM training_lessons WHERE module_id=$1 ORDER BY seq', [moduleId]);
@@ -181,7 +181,7 @@ export class TrainingService {
     const passed = score >= m.pass_score;
     const id = prev?.id ?? randomUUID();
     if (prev) await this.db.query(`UPDATE training_completions SET attempts=attempts+1, best_score=GREATEST(COALESCE(best_score,0),$2), status=$3, completed_at=CASE WHEN $3='passed' THEN now() ELSE NULL END WHERE id=$1`, [id, score, passed ? 'passed' : 'failed']);
-    else await this.db.query(`INSERT INTO training_completions (id,tenant_id,module_id,user_id,status,best_score,attempts,completed_at) VALUES ($1,$2,$3,$4,$5,$6,1,$7)`, [id, this.cfg.tenantId, moduleId, p.id, passed ? 'passed' : 'failed', score, passed ? new Date().toISOString() : null]);
+    else await this.db.query(`INSERT INTO training_completions (id,agency_id,module_id,user_id,status,best_score,attempts,completed_at) VALUES ($1,$2,$3,$4,$5,$6,1,$7)`, [id, this.cfg.agencyId, moduleId, p.id, passed ? 'passed' : 'failed', score, passed ? new Date().toISOString() : null]);
     await this.log(p, 'training.attempt', moduleId, { score, passed });
     if (passed) await this.ensureCertificate(p.id, m, score);
     const badges = passed ? await this.awardBadges(p.id) : [];
@@ -195,7 +195,7 @@ export class TrainingService {
     const quiz = await one<any>(this.db, `SELECT 1 FROM training_lessons WHERE module_id=$1 AND questions <> '[]'`, [moduleId]);
     if (quiz) throw new DomainError('has_quiz', 'This module is completed by passing its questions', 409);
     const expired = await this.certificateExpired(moduleId, p.id);
-    await this.db.query(`INSERT INTO training_completions (id,tenant_id,module_id,user_id,status,attempts,completed_at) VALUES ($1,$2,$3,$4,'passed',1,now()) ON CONFLICT (module_id,user_id) DO UPDATE SET completed_at=now() WHERE $5`, [randomUUID(), this.cfg.tenantId, moduleId, p.id, expired]);
+    await this.db.query(`INSERT INTO training_completions (id,agency_id,module_id,user_id,status,attempts,completed_at) VALUES ($1,$2,$3,$4,'passed',1,now()) ON CONFLICT (module_id,user_id) DO UPDATE SET completed_at=now() WHERE $5`, [randomUUID(), this.cfg.agencyId, moduleId, p.id, expired]);
     await this.ensureCertificate(p.id, m, null);
     await this.log(p, 'training.read', moduleId);
     await this.awardBadges(p.id);
@@ -210,7 +210,7 @@ export class TrainingService {
   // ---- push to team ----
   private async assertMayManage(p: Principal, userId: string, action: string) {
     if (!this.can(p, 'training:manage')) return this.deny(p, action, 'no permission to manage training');
-    const u = await one<any>(this.db, `SELECT supervisor_id FROM users WHERE id=$1 AND tenant_id=$2 AND status='active'`, [userId, this.cfg.tenantId]);
+    const u = await one<any>(this.db, `SELECT supervisor_id FROM users WHERE id=$1 AND agency_id=$2 AND status='active'`, [userId, this.cfg.agencyId]);
     if (!u) throw new DomainError('not_found', 'User not found', 404);
     if (!this.can(p, 'user:admin') && u.supervisor_id !== p.id) return this.deny(p, action, 'this person is not in your unit');
   }
@@ -224,7 +224,7 @@ export class TrainingService {
       await this.assertMayManage(p, uid, 'training.push');
       const done = await one(this.db, `SELECT 1 FROM training_completions WHERE module_id=$1 AND user_id=$2 AND status='passed'`, [moduleId, uid]);
       if (done) { skipped.push({ userId: uid, reason: 'already passed' }); continue; }
-      const r = await this.db.query(`INSERT INTO training_assignments (id,tenant_id,module_id,user_id,assigned_by,due,reason) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (module_id,user_id) DO NOTHING RETURNING id`, [randomUUID(), this.cfg.tenantId, moduleId, uid, p.id, b.due ?? null, b.reason]);
+      const r = await this.db.query(`INSERT INTO training_assignments (id,agency_id,module_id,user_id,assigned_by,due,reason) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (module_id,user_id) DO NOTHING RETURNING id`, [randomUUID(), this.cfg.agencyId, moduleId, uid, p.id, b.due ?? null, b.reason]);
       if (r.rows.length) added.push(uid); else skipped.push({ userId: uid, reason: 'already assigned' });
     }
     await this.log(p, 'training.push', moduleId, { added: added.length, skipped: skipped.length });
@@ -252,7 +252,7 @@ export class TrainingService {
         (SELECT count(*)::int FROM training_completions c WHERE c.user_id=u.id AND c.status='passed') AS passed,
         (SELECT count(*)::int FROM training_assignments a JOIN training_modules m ON m.id=a.module_id WHERE a.user_id=u.id AND m.status='published'
            AND NOT EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=a.module_id AND c.user_id=u.id AND c.status='passed')) AS outstanding
-        FROM users u WHERE u.tenant_id=$1 AND u.status='active' AND u.staff_manager_ref=$2 ORDER BY u.display_name`, [this.cfg.tenantId, p.staffRef]);
+        FROM users u WHERE u.agency_id=$1 AND u.status='active' AND u.staff_manager_ref=$2 ORDER BY u.display_name`, [this.cfg.agencyId, p.staffRef]);
     }
     if (!this.can(p, 'training:manage')) return this.deny(p, 'training.progress', 'no permission to manage training');
     const all = this.can(p, 'user:admin');
@@ -260,7 +260,7 @@ export class TrainingService {
         (SELECT count(*)::int FROM training_completions c WHERE c.user_id=u.id AND c.status='passed') AS passed,
         (SELECT count(*)::int FROM training_assignments a JOIN training_modules m ON m.id=a.module_id WHERE a.user_id=u.id AND m.status='published'
            AND NOT EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=a.module_id AND c.user_id=u.id AND c.status='passed')) AS outstanding
-      FROM users u WHERE u.tenant_id=$1 AND u.status='active' AND ($2 OR u.supervisor_id=$3) ORDER BY u.display_name`, [this.cfg.tenantId, all, p.id]);
+      FROM users u WHERE u.agency_id=$1 AND u.status='active' AND ($2 OR u.supervisor_id=$3) ORDER BY u.display_name`, [this.cfg.agencyId, all, p.id]);
   }
 
   // ---- error trends ----
@@ -271,11 +271,11 @@ export class TrainingService {
     const shift = (ym: string, n: number) => { const [y, m] = ym.split('-').map(Number); const t = y * 12 + (m - 1) + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
     const curFrom = shift(b.endMonth, -(b.months - 1)), prevFrom = shift(b.endMonth, -(2 * b.months - 1));
     const all = this.can(p, 'user:admin') || this.can(p, 'case:read:state');
-    const rows = await q<any>(this.db, `SELECT c.sample_month, c.data FROM cases c WHERE c.tenant_id=$1 AND c.kind='qc' AND c.stage>=$2 AND c.sample_month BETWEEN $3 AND $4 AND ($5 OR c.reviewer_id IN (SELECT id FROM users WHERE supervisor_id=$6))`,
-      [this.cfg.tenantId, stageMarks(this.cfg).cleared, prevFrom, b.endMonth, all, p.id]);
+    const rows = await q<any>(this.db, `SELECT c.sample_month, c.data FROM cases c WHERE c.agency_id=$1 AND c.kind='qc' AND c.stage>=$2 AND c.sample_month BETWEEN $3 AND $4 AND ($5 OR c.reviewer_id IN (SELECT id FROM users WHERE supervisor_id=$6))`,
+      [this.cfg.agencyId, stageMarks(this.cfg).cleared, prevFrom, b.endMonth, all, p.id]);
     const cnt: Record<string, { cur: number; prev: number }> = {};
     for (const r of rows) for (const f of JSON.parse(r.data).findings ?? []) { const e = (cnt[f.elem] ??= { cur: 0, prev: 0 }); if (r.sample_month >= curFrom) e.cur++; else e.prev++; }
-    const mods = await q<any>(this.db, `SELECT element, code, title FROM training_modules WHERE tenant_id=$1 AND status='published' AND element IS NOT NULL`, [this.cfg.tenantId]);
+    const mods = await q<any>(this.db, `SELECT element, code, title FROM training_modules WHERE agency_id=$1 AND status='published' AND element IS NOT NULL`, [this.cfg.agencyId]);
     const out = Object.entries(cnt).map(([elem, c]) => ({
       element: Number(elem), name: (ELNAME as Record<string, string>)[elem] ?? `Element ${elem}`, current: c.cur, previous: c.prev,
       trend: c.cur > c.prev ? 'up' : c.cur < c.prev ? 'down' : 'steady',
@@ -302,8 +302,8 @@ export class TrainingService {
     const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + Number(m.valid_months));
     const serial = `TC-${today.replace(/-/g, '').slice(0, 6)}-${randomUUID().slice(0, 8).toUpperCase()}`;
     await this.db.query(`UPDATE training_certificates SET status='superseded' WHERE module_id=$1 AND user_id=$2 AND status='current'`, [m.id, userId]);
-    await this.db.query(`INSERT INTO training_certificates (id,tenant_id,module_id,user_id,serial,module_code,module_title,score,issued_on,expires_on) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [randomUUID(), this.cfg.tenantId, m.id, userId, serial, m.code, m.title, score, today, toYmd(d)]);
+    await this.db.query(`INSERT INTO training_certificates (id,agency_id,module_id,user_id,serial,module_code,module_title,score,issued_on,expires_on) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [randomUUID(), this.cfg.agencyId, m.id, userId, serial, m.code, m.title, score, today, toYmd(d)]);
     await this.alerts?.resolveTraining(old.map((o) => o.id));
     await this.audit.append({ actorId: userId, actorRoles: [], action: 'training.certificate.issue', resourceType: 'training', resourceId: m.id, outcome: 'success', detail: { serial, expiresOn: toYmd(d) } });
   }
@@ -311,7 +311,7 @@ export class TrainingService {
   async myCertificates(p: Principal) {
     if (p.kind !== 'human') return this.deny(p, 'training.certificates', 'sign in as a person');
     const today = toYmd(new Date());
-    const rows = await q<any>(this.db, `SELECT serial, module_code AS "moduleCode", module_title AS "moduleTitle", score, issued_on AS "issuedOn", expires_on AS "expiresOn", status FROM training_certificates WHERE tenant_id=$1 AND user_id=$2 ORDER BY (status='current') DESC, issued_on DESC`, [this.cfg.tenantId, p.id]);
+    const rows = await q<any>(this.db, `SELECT serial, module_code AS "moduleCode", module_title AS "moduleTitle", score, issued_on AS "issuedOn", expires_on AS "expiresOn", status FROM training_certificates WHERE agency_id=$1 AND user_id=$2 ORDER BY (status='current') DESC, issued_on DESC`, [this.cfg.agencyId, p.id]);
     return rows.map((r) => ({ ...r, issuedOn: toYmd(new Date(r.issuedOn)), expiresOn: toYmd(new Date(r.expiresOn)), expired: r.status === 'current' && toYmd(new Date(r.expiresOn)) < today }));
   }
   /**
@@ -320,8 +320,8 @@ export class TrainingService {
    */
   async refresherSweep(today = toYmd(new Date())): Promise<{ reminded: number }> {
     const due = await q<any>(this.db, `SELECT c.id, c.user_id, c.module_code, c.expires_on FROM training_certificates c JOIN training_modules m ON m.id=c.module_id
-      WHERE c.tenant_id=$1 AND c.status='current' AND c.refresher_sent_on IS NULL AND m.refresher_days IS NOT NULL AND m.status<>'retired'
-        AND c.expires_on - m.refresher_days <= $2::date`, [this.cfg.tenantId, today]);
+      WHERE c.agency_id=$1 AND c.status='current' AND c.refresher_sent_on IS NULL AND m.refresher_days IS NOT NULL AND m.status<>'retired'
+        AND c.expires_on - m.refresher_days <= $2::date`, [this.cfg.agencyId, today]);
     let reminded = 0;
     for (const c of due) {
       const on = toYmd(new Date(c.expires_on));
@@ -344,14 +344,14 @@ export class TrainingService {
       .refine((x) => (x.moduleId === undefined) !== (x.modulesNeeded === undefined), 'give either a module or a number of modules, not both').parse(input);
     if (b.moduleId) await this.mod(b.moduleId);
     const id = randomUUID();
-    await this.db.query('INSERT INTO training_badges (id,tenant_id,code,title,module_id,modules_needed) VALUES ($1,$2,$3,$4,$5,$6)', [id, this.cfg.tenantId, b.code, b.title, b.moduleId ?? null, b.modulesNeeded ?? null]);
+    await this.db.query('INSERT INTO training_badges (id,agency_id,code,title,module_id,modules_needed) VALUES ($1,$2,$3,$4,$5,$6)', [id, this.cfg.agencyId, b.code, b.title, b.moduleId ?? null, b.modulesNeeded ?? null]);
     await this.log(p, 'training.badge.create', id, { code: b.code });
     return { id };
   }
   private async awardBadges(userId: string): Promise<string[]> {
     const passed = Number((await one<any>(this.db, `SELECT count(*)::int AS n FROM training_completions WHERE user_id=$1 AND status='passed'`, [userId]))!.n);
-    const rows = await q<any>(this.db, `SELECT b.id, b.title FROM training_badges b WHERE b.tenant_id=$1 AND NOT EXISTS (SELECT 1 FROM training_badge_awards a WHERE a.badge_id=b.id AND a.user_id=$2)
-      AND ((b.module_id IS NOT NULL AND EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=b.module_id AND c.user_id=$2 AND c.status='passed')) OR (b.modules_needed IS NOT NULL AND $3 >= b.modules_needed))`, [this.cfg.tenantId, userId, passed]);
+    const rows = await q<any>(this.db, `SELECT b.id, b.title FROM training_badges b WHERE b.agency_id=$1 AND NOT EXISTS (SELECT 1 FROM training_badge_awards a WHERE a.badge_id=b.id AND a.user_id=$2)
+      AND ((b.module_id IS NOT NULL AND EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=b.module_id AND c.user_id=$2 AND c.status='passed')) OR (b.modules_needed IS NOT NULL AND $3 >= b.modules_needed))`, [this.cfg.agencyId, userId, passed]);
     for (const r of rows) await this.db.query('INSERT INTO training_badge_awards (badge_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [r.id, userId]);
     return rows.map((r) => r.title);
   }

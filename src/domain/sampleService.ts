@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -30,8 +30,8 @@ const pct = (x: number | null) => (x === null ? null : Math.round(x * 100_0000) 
 /** Sampling and the payment error rate: the monthly frame, the annual sample size from 7 CFR 275.11(b), the sample list, and the State-computed weighted rate set beside what FNS published. */
 export class SampleService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: FactSource, private qc: QcRules, private official: OfficialRates, private dict?: Pick<DataDictionaryService, 'problems'>) { this.policy = new Policy(cfg); }
-  private get t() { return this.cfg.tenantId; }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private cases: FactSource, private qc: QcRules, private official: OfficialRates, private dict?: Pick<DataDictionaryService, 'problems'>) { this.policy = new Policy(cfg); }
+  private get t() { return this.cfg.agencyId; }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'sample', outcome: 'deny', detail: { reason: why } });
@@ -45,8 +45,8 @@ export class SampleService {
   async setFrame(p: Principal, input: unknown) {
     await this.manage(p, 'sample.frame.set');
     const b = z.object({ sampleMonth: MONTH, caseType: TYPE, universeSize: z.number().int().min(0).max(5_000_000) }).strict().parse(input);
-    const prev = await one<{ universe_size: number }>(this.db, 'SELECT universe_size FROM sample_frames WHERE tenant_id=$1 AND sample_month=$2 AND case_type=$3', [this.t, b.sampleMonth, b.caseType]);
-    await this.db.query(`INSERT INTO sample_frames (tenant_id,sample_month,case_type,universe_size,set_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (tenant_id,sample_month,case_type) DO UPDATE SET universe_size=$4, set_by=$5, set_at=now()`, [this.t, b.sampleMonth, b.caseType, b.universeSize, p.id]);
+    const prev = await one<{ universe_size: number }>(this.db, 'SELECT universe_size FROM sample_frames WHERE agency_id=$1 AND sample_month=$2 AND case_type=$3', [this.t, b.sampleMonth, b.caseType]);
+    await this.db.query(`INSERT INTO sample_frames (agency_id,sample_month,case_type,universe_size,set_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (agency_id,sample_month,case_type) DO UPDATE SET universe_size=$4, set_by=$5, set_at=now()`, [this.t, b.sampleMonth, b.caseType, b.universeSize, p.id]);
     await this.log(p, 'sample.frame.set', `${b.sampleMonth}/${b.caseType}`, { universeSize: b.universeSize, previous: prev?.universe_size ?? null });
   }
 
@@ -61,12 +61,12 @@ export class SampleService {
     const out = await this.db.transaction(async (tx) => {
       let added = 0, skipped = 0;
       for (const r of b.records) {
-        const ex = await one<any>(tx, 'SELECT sample_month, case_type, case_number FROM sample_list WHERE tenant_id=$1 AND review_no=$2', [this.t, r.reviewNo]);
+        const ex = await one<any>(tx, 'SELECT sample_month, case_type, case_number FROM sample_list WHERE agency_id=$1 AND review_no=$2', [this.t, r.reviewNo]);
         if (ex) {
           if (ex.sample_month === b.sampleMonth && ex.case_type === b.caseType && ex.case_number === r.caseNumber) { skipped++; continue; }
           throw new DomainError('conflict', `Review number ${r.reviewNo} is already on the list for another month, type or case number`, 409);
         }
-        await tx.query('INSERT INTO sample_list (tenant_id,sample_month,case_type,review_no,case_number,household_id,client_id,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [this.t, b.sampleMonth, b.caseType, r.reviewNo, r.caseNumber, r.householdId ?? null, r.clientId ?? null, p.id]);
+        await tx.query('INSERT INTO sample_list (agency_id,sample_month,case_type,review_no,case_number,household_id,client_id,loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [this.t, b.sampleMonth, b.caseType, r.reviewNo, r.caseNumber, r.householdId ?? null, r.clientId ?? null, p.id]);
         added++;
       }
       return { added, skipped };
@@ -82,8 +82,8 @@ export class SampleService {
     if (b.formula === 'reduced' && !b.reliabilityStatement) throw new DomainError('reliability_statement_required', 'The reduced formula needs the sampling-plan statement that the sample size will not be used to challenge error rates (7 CFR 275.11(a)(2)(iii) and (iv))', 422);
     const rule = this.qc.sampleRule(b.caseType, b.formula, `${b.fiscalYear - 1}-10-01`);
     const required = requiredSample(rule.bands, b.avgMonthlyCaseload);
-    await this.db.query(`INSERT INTO sample_plans (tenant_id,fiscal_year,case_type,avg_monthly_caseload,formula,required_annual,rule_id,rule_tier,reliability_statement,set_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-      ON CONFLICT (tenant_id,fiscal_year,case_type) DO UPDATE SET avg_monthly_caseload=$4, formula=$5, required_annual=$6, rule_id=$7, rule_tier=$8, reliability_statement=$9, set_by=$10, set_at=now()`,
+    await this.db.query(`INSERT INTO sample_plans (agency_id,fiscal_year,case_type,avg_monthly_caseload,formula,required_annual,rule_id,rule_tier,reliability_statement,set_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      ON CONFLICT (agency_id,fiscal_year,case_type) DO UPDATE SET avg_monthly_caseload=$4, formula=$5, required_annual=$6, rule_id=$7, rule_tier=$8, reliability_statement=$9, set_by=$10, set_at=now()`,
       [this.t, b.fiscalYear, b.caseType, b.avgMonthlyCaseload, b.formula, required, rule.ruleId, rule.tier, b.reliabilityStatement, p.id]);
     await this.log(p, 'sample.plan.set', `FY${b.fiscalYear}/${b.caseType}`, { ...b, required, ruleId: rule.ruleId, ruleTier: rule.tier });
     return { requiredAnnual: required, monthlyTarget: Math.ceil(required / 12), ruleId: rule.ruleId, ruleTier: rule.tier };
@@ -92,10 +92,10 @@ export class SampleService {
   /** The plan with what has happened against it: frames set, reviews completed, and whether caseload growth means a larger sample (275.11(b)(3)). */
   async plan(p: Principal, fiscalYear: number, caseType: 'Active' | 'Negative' = 'Active') {
     if (p.kind !== 'human' || !(this.policy.has(p, 'sample:manage') || this.policy.analyticsScope(p) === 'state')) return this.deny(p, 'sample.plan.read', 'statewide access is required');
-    const plan = await one<any>(this.db, 'SELECT * FROM sample_plans WHERE tenant_id=$1 AND fiscal_year=$2 AND case_type=$3', [this.t, fiscalYear, caseType]);
+    const plan = await one<any>(this.db, 'SELECT * FROM sample_plans WHERE agency_id=$1 AND fiscal_year=$2 AND case_type=$3', [this.t, fiscalYear, caseType]);
     const months = monthsOfFiscalYear(fiscalYear);
-    const frames = await q<any>(this.db, 'SELECT sample_month, universe_size FROM sample_frames WHERE tenant_id=$1 AND case_type=$2 AND sample_month = ANY($3)', [this.t, caseType, months]);
-    const list = await q<any>(this.db, 'SELECT sample_month, count(*)::int AS listed, count(case_id)::int AS received FROM sample_list WHERE tenant_id=$1 AND case_type=$2 AND sample_month = ANY($3) GROUP BY sample_month', [this.t, caseType, months]);
+    const frames = await q<any>(this.db, 'SELECT sample_month, universe_size FROM sample_frames WHERE agency_id=$1 AND case_type=$2 AND sample_month = ANY($3)', [this.t, caseType, months]);
+    const list = await q<any>(this.db, 'SELECT sample_month, count(*)::int AS listed, count(case_id)::int AS received FROM sample_list WHERE agency_id=$1 AND case_type=$2 AND sample_month = ANY($3) GROUP BY sample_month', [this.t, caseType, months]);
     const fmap = new Map(frames.map((f) => [f.sample_month, Number(f.universe_size)])); const lmap = new Map(list.map((l) => [l.sample_month, l]));
     let growth: { actualAvg: number; pctOverEstimate: number; largerSampleRequired: boolean; requiredAtActual: number | null } | null = null;
     if (plan && fmap.size) {
@@ -117,7 +117,7 @@ export class SampleService {
     if (p.kind !== 'human') return this.deny(p, 'sample.rate.read', 'people only');
     const facts = (await this.cases.paymentErrorFacts(p)).filter((f) => fiscalYearOf(f.sampleMonth) === fiscalYear);
     const unrated = facts.filter((f) => !f.rated).length;
-    const frames = await q<any>(this.db, `SELECT sample_month, universe_size FROM sample_frames WHERE tenant_id=$1 AND case_type='Active' AND sample_month = ANY($2)`, [this.t, monthsOfFiscalYear(fiscalYear)]);
+    const frames = await q<any>(this.db, `SELECT sample_month, universe_size FROM sample_frames WHERE agency_id=$1 AND case_type='Active' AND sample_month = ANY($2)`, [this.t, monthsOfFiscalYear(fiscalYear)]);
     const universe = Object.fromEntries(frames.map((f) => [f.sample_month, Number(f.universe_size)]));
     const computed = weightedRate(facts.filter((f) => f.rated), universe);
     const state = this.cfg.brand.stateCode;

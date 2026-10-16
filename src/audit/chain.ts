@@ -32,7 +32,7 @@ function canonical(v: unknown): string {
   return '{' + Object.keys(o).sort().map((k) => JSON.stringify(k) + ':' + canonical(o[k])).join(',') + '}';
 }
 
-export function hashRecord(prev: string, r: { tenant: string; ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string; detail: string }): string {
+export function hashRecord(prev: string, r: { agency: string; ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string; detail: string }): string {
   return createHash('sha256').update(prev + '|' + canonical(r)).digest('hex');
 }
 
@@ -40,7 +40,7 @@ export function hashRecord(prev: string, r: { tenant: string; ts: string; actor:
 export class Audit {
   private chain: Promise<unknown> = Promise.resolve();
   private listeners: ((r: { ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string }) => void)[] = [];
-  constructor(private db: Db, private tenantId: string) {}
+  constructor(private db: Db, private agencyId: string) {}
   /** Called after each entry is safely written. A listener that throws never affects the audit write. */
   subscribe(fn: (r: { ts: string; actor: string; roles: string; action: string; rtype: string; rid: string; outcome: string }) => void): void { this.listeners.push(fn); }
 
@@ -49,16 +49,16 @@ export class Audit {
   async appendIn(tx: Queryable, e: AuditEntry): Promise<() => void> {
     // The lock is held to the end of the transaction, so writers in any process take turns and the chain cannot fork.
     // (The unique index in 006 stays as the database's own backstop.)
-    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`audit:${this.tenantId}`]);
-    const last = await one<{ hash: string }>(tx, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.tenantId]);
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`audit:${this.agencyId}`]);
+    const last = await one<{ hash: string }>(tx, 'SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1', [this.agencyId]);
     const prev = last?.hash ?? GENESIS;
     const rec = {
-      tenant: this.tenantId, ts: new Date().toISOString(), actor: e.actorId ?? '', roles: (e.actorRoles ?? []).join(','),
+      agency: this.agencyId, ts: new Date().toISOString(), actor: e.actorId ?? '', roles: (e.actorRoles ?? []).join(','),
       action: e.action, rtype: e.resourceType ?? '', rid: e.resourceId ?? '', outcome: e.outcome, detail: canonical(e.detail ?? {}),
     };
     await tx.query(
-      'INSERT INTO audit_log (tenant_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
-      [rec.tenant, rec.ts, rec.actor || null, rec.roles, rec.action, rec.rtype || null, rec.rid || null, rec.outcome, rec.detail, prev, hashRecord(prev, rec)],
+      'INSERT INTO audit_log (agency_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+      [rec.agency, rec.ts, rec.actor || null, rec.roles, rec.action, rec.rtype || null, rec.rid || null, rec.outcome, rec.detail, prev, hashRecord(prev, rec)],
     );
     return () => { for (const l of this.listeners) { try { l(rec); } catch { /* exporting must never break auditing */ } } };
   }
@@ -75,12 +75,12 @@ export class Audit {
   }
 
   async verify(): Promise<{ ok: boolean; checked: number; brokenAtSeq?: number; reason?: string }> {
-    const rows = await q<any>(this.db, 'SELECT * FROM audit_log WHERE tenant_id=$1 ORDER BY seq ASC', [this.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT * FROM audit_log WHERE agency_id=$1 ORDER BY seq ASC', [this.agencyId]);
     let prev = GENESIS;
     for (const r of rows) {
       if (r.prev_hash !== prev) return { ok: false, checked: rows.indexOf(r), brokenAtSeq: Number(r.seq), reason: 'prev_hash does not match previous row' };
       const ts = r.ts instanceof Date ? r.ts.toISOString() : String(r.ts);
-      const h = hashRecord(prev, { tenant: r.tenant_id, ts, actor: r.actor_id ?? '', roles: r.actor_roles ?? '', action: r.action, rtype: r.resource_type ?? '', rid: r.resource_id ?? '', outcome: r.outcome, detail: r.detail });
+      const h = hashRecord(prev, { agency: r.agency_id, ts, actor: r.actor_id ?? '', roles: r.actor_roles ?? '', action: r.action, rtype: r.resource_type ?? '', rid: r.resource_id ?? '', outcome: r.outcome, detail: r.detail });
       if (h !== r.hash) return { ok: false, checked: rows.indexOf(r), brokenAtSeq: Number(r.seq), reason: 'row content does not match its hash' };
       prev = r.hash;
     }
@@ -88,6 +88,6 @@ export class Audit {
   }
 
   async recent(limit = 200) {
-    return q(this.db, 'SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT $2', [this.tenantId, limit]);
+    return q(this.db, 'SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT $2', [this.agencyId, limit]);
   }
 }

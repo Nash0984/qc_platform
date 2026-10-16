@@ -6,7 +6,7 @@
  * @module iee/canonical
  * @see docs/IEE_ADAPTERS_DESIGN.md
  * @remarks
- * Data handled: Household size, amounts in whole cents, yes/no facts and member age in years, keyed by a keyed digest of the case number; no names, case numbers, addresses, dates of birth or identifiers.
+ * Data handled: Household size, earned and unearned income and expense amounts in whole cents, yes/no facts and member age in years, keyed by a keyed digest of the case number; no names, case numbers, addresses, dates of birth or identifiers.
  * Access: none - pure data definitions.
  */
 import { z } from 'zod';

@@ -5,15 +5,16 @@
  * @file The one seed for test and training copies: demo users and synthetic cases (the fixtures the tests use, and the opt-in command that fills an empty training database), and the seeded-evidence builder that plants errors in county detail files to train and back-test a second-look rule list (`seed.ts evidence ...`). The product itself never creates demo data.
  * @module tools/demo/seed
  * @remarks
- * Data handled: synthetic test data only: fictional names, a shared demo password and generated case values; county detail files (synthetic person rows) for the evidence builder, of which only household counts, income amounts and a county name are kept.
+ * Data handled: synthetic test data only: fictional names, a shared demo password and generated case values, including income amounts and street addresses on a fictional Demo Street; county detail files (synthetic person rows) for the evidence builder, of which only household counts, income amounts and a county name are kept.
  * Access: none - start-up script; blocked when the environment is production.
  */
 import { syncWorkflowMarks } from '../../src/domain/stages.js';
 import { openDb, type Db } from '../../src/db/client.js';
-import { loadTenantConfig, type TenantConfig } from '../../src/config.js';
+import { loadAgencyConfig, type AgencyConfig } from '../../src/config.js';
 import { Audit } from '../../src/audit/chain.js';
 import { AuthService } from '../../src/auth/service.js';
 import { seedRules } from '../../src/rules/store.js';
+import { bindAgency } from '../../src/db/agency.js';
 import { QcRules } from '../../src/domain/qcRules.js';
 import { CaseService, type CaseData } from '../../src/domain/cases.js';
 import { loadDataKey } from '../../src/auth/crypto.js';
@@ -377,7 +378,7 @@ function runEvidence(args: string[]) {
 
 }
 
-export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc: CaseService, count = 24) {
+export async function seedDemo(db: Db, cfg: AgencyConfig, auth: AuthService, svc: CaseService, count = 24) {
   if (cfg.environment === 'production') throw new Error('Demo seed is only for test and training deployments');
   const ids: Record<string, string> = {};
   for (const u of DEMO_USERS) ids[u.email] = await auth.createUser({ email: u.email, name: u.name, password: DEMO_PASSWORD, provisionedBy: "seed", roles: u.roles, office: u.office,
@@ -387,9 +388,9 @@ export async function seedDemo(db: Db, cfg: TenantConfig, auth: AuthService, svc
     if (u.managerRef) await db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [ids[u.email], u.managerRef]);
   }
   // Letter languages: English and Spanish are named, and their legal wording is left blank for the State to enter.
-  for (const [code, label] of [['en', 'English'], ['es', 'Spanish']]) await db.query('INSERT INTO letter_languages (tenant_id,language,label) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cfg.tenantId, code, label]);
+  for (const [code, label] of [['en', 'English'], ['es', 'Spanish']]) await db.query('INSERT INTO letter_languages (agency_id,language,label) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cfg.agencyId, code, label]);
   // Demonstration word list, stored in the database like any State's: the State edits it on the Language access page.
-  for (const [t, pl] of [['adverse action', 'change to your benefits'], ['recertification', 'renewal'], ['verification', 'proof'], ['ineligible', 'not eligible'], ['utilize', 'use'], ['terminate', 'end'], ['prior to', 'before']]) await db.query('INSERT INTO plain_language_terms (tenant_id,term,plain) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cfg.tenantId, t, pl]);
+  for (const [t, pl] of [['adverse action', 'change to your benefits'], ['recertification', 'renewal'], ['verification', 'proof'], ['ineligible', 'not eligible'], ['utilize', 'use'], ['terminate', 'end'], ['prior to', 'before']]) await db.query('INSERT INTO plain_language_terms (agency_id,term,plain) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [cfg.agencyId, t, pl]);
   const adapterId = await auth.createUser({ email: 'ies-extract@demo.example', name: 'IES extract adapter', roles: ['service_adapter'], kind: 'service' });
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];
@@ -407,14 +408,15 @@ if (process.argv[1] && process.argv[1].endsWith('seed.ts') && process.argv[2] ==
 } else if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
   // Usage: seed.ts [folder]. The folder is the argument, else QCP_DB_DIR, else data/pgdata. It only seeds an empty database, so running it twice cannot damage one.
   const dir = process.argv[2] ?? process.env.QCP_DB_DIR ?? 'data/pgdata';
-  const cfg = loadTenantConfig();
+  const cfg = loadAgencyConfig();
   if (cfg.environment === 'production') { console.error('Refusing to seed: the demo seed is only for test and training deployments.'); process.exit(1); }
   const db = await openDb(dir);
   const existing = (await db.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM users')).rows[0].n;
   if (existing > 0) { console.error(`Refusing to seed ${dir}: it already has ${existing} users. Seeding only fills an empty database; give a new folder to start fresh.`); await db.close(); process.exit(1); }
+  await bindAgency(db, cfg.agencyId, { allowOwner: true });
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
-  const audit = new Audit(db, cfg.tenantId);
+  const audit = new Audit(db, cfg.agencyId);
   const auth = new AuthService(db, cfg, audit, loadDataKey());
   const svc = new CaseService(db, cfg, audit, await QcRules.fromDb(db, cfg.brand.stateCode));
   const r = await seedDemo(db, cfg, auth, svc);

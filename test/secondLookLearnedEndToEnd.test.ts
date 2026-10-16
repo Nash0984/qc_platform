@@ -118,11 +118,11 @@ test("the evidence service scores a learned list and names every gate; a seeded 
   });
   publishLearned(dir, "learned_test.csv", res);
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>("SELECT tenant_id FROM cases LIMIT 1"))
-    .rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>("SELECT agency_id FROM cases LIMIT 1"))
+    .rows[0].agency_id as string;
   await e.db.query(
-    "INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ('adm-9',$1,'adm-9@example.test','adm-9','human','active')",
-    [tenant],
+    "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-9',$1,'adm-9@example.test','adm-9','human','active')",
+    [agency],
   );
   await e.db.query(
     "INSERT INTO user_roles (user_id, role_id) VALUES ('adm-9','system_admin')",

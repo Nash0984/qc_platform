@@ -9,7 +9,7 @@
  * Data handled: none - role and permission names only.
  * Access: none - a pure check; callers enforce who may propose, approve or concur. It names the permissions it protects: access:read, access:notices, access:propose, access:approve, policy:concur, audit:read, audit:verify, ops:read, breakglass:approve, user:admin, config:admin, case:read:all, case:read:state, case:clear, case:return, case:amend, case:assign, analytics:read:state, analytics:read:unit, finding:read:own, finding:read:team, training:author, training:manage.
  */
-import { type TenantConfig, rolesFor, validateInvariants } from '../config.js';
+import { type AgencyConfig, rolesFor, validateInvariants } from '../config.js';
 
 /** One requested change to one role. */
 export interface RoleChange { role: string; add: string[]; remove: string[] }
@@ -35,8 +35,8 @@ const AUDITOR_ONLY_READS = new Set(['audit:read', 'audit:verify', 'ops:read', 'a
 export interface FloorResult { ok: boolean; problems: string[] }
 
 /** Apply changes to a copy of the roles. Unknown roles and no-op changes are reported, never ignored. */
-export function applyChanges(roles: TenantConfig['roles'], changes: RoleChange[]): { roles: TenantConfig['roles']; problems: string[] } {
-  const out: TenantConfig['roles'] = JSON.parse(JSON.stringify(roles));
+export function applyChanges(roles: AgencyConfig['roles'], changes: RoleChange[]): { roles: AgencyConfig['roles']; problems: string[] } {
+  const out: AgencyConfig['roles'] = JSON.parse(JSON.stringify(roles));
   const problems: string[] = [];
   for (const c of changes) {
     const r = out[c.role];
@@ -52,7 +52,7 @@ export function applyChanges(roles: TenantConfig['roles'], changes: RoleChange[]
  * Checks a proposed set of roles against the legal floor and the configuration's own invariants.
  * `before` is what is in force now; `after` is what would be in force. Every problem is returned, not just the first.
  */
-export function checkLegalFloor(cfg: TenantConfig, before: TenantConfig['roles'], changes: RoleChange[]): FloorResult {
+export function checkLegalFloor(cfg: AgencyConfig, before: AgencyConfig['roles'], changes: RoleChange[]): FloorResult {
   const { roles: after, problems } = applyChanges(before, changes);
   const known = new Set([...Object.values(cfg.roles).flatMap((r) => r.permissions), ...OPTIONAL_PERMISSIONS]);
   for (const c of changes) {
@@ -66,7 +66,7 @@ export function checkLegalFloor(cfg: TenantConfig, before: TenantConfig['roles']
 }
 
 /** The floor as it stands: roles as they are, with nothing proposed. Used to prove every State's merged policy sits on it. */
-export function standingProblems(cfg: TenantConfig, after: TenantConfig['roles']): string[] {
+export function standingProblems(cfg: AgencyConfig, after: AgencyConfig['roles']): string[] {
   const problems: string[] = [];
   const has = (role: string, test: (p: string) => boolean) => (after[role]?.permissions ?? []).filter(test);
 

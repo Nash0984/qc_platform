@@ -15,7 +15,7 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import type { AuthService } from "./service.js";
 import { AuthError } from "./service.js";
@@ -135,7 +135,7 @@ export class Federation {
   private jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private auth: AuthService,
     private baseUrl: string,
@@ -360,8 +360,8 @@ export class Federation {
     );
     const u = await one<any>(
       this.db,
-      "SELECT id FROM users WHERE tenant_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
-      [this.cfg.tenantId, p.issuer, String(c.sub)],
+      "SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
+      [this.cfg.agencyId, p.issuer, String(c.sub)],
     );
     if (!u) {
       await this.audit.append({

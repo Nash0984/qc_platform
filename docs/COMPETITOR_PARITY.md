@@ -31,7 +31,7 @@ Legend: Built = works in this repo (tested or browser-checked). Partial = exists
 | Hosting, FedRAMP/StateRAMP, DR | Not built | Hosting deferred by Graham |
 
 ## Where this is designed to beat the field
-1. Every duty, gate, role and word is tenant config with a public source, so a state can retitle and reshape without a code change.
+1. Every duty, gate, role and word is agency config with a public source, so a state can retitle and reshape without a code change.
 2. The system structurally cannot make a finding: HG-1..6 have `systemMayDecide=false`, enforced at config load and in the policy engine.
 3. Metrics deliberately exclude reviewer error counts (Memo 16-02 undercounting incentive).
 4. Open intake API plus sidecar mode, no write-back to the IES.

@@ -16,6 +16,7 @@ import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -23,13 +24,13 @@ const KIND: Record<string, string> = { interview_request: "Interview request", v
 const FIELDS = ["review_no", "case_number", "household_head", "sample_month", "sent_on", "response_due", "effective_date", "appeal_deadline", "contact_number", "return_address"];
 const err = (e: unknown) => toast.error((e as Error).message);
 
-export default function Letters() {
+export default function Letters({ go }: { go?: (to: string) => void }) {
   return (
     <>
       <PageHead title="Letters" sub="Letters to the households in your sample. A supervisor approves each template before it can be used." />
       <Tabs defaultValue="send">
         <TabsList className="mb-4"><TabsTrigger value="send">Prepare letters</TabsTrigger><TabsTrigger value="templates">Templates</TabsTrigger><TabsTrigger value="consent">Contact permission</TabsTrigger></TabsList>
-        <TabsContent value="send"><Send /></TabsContent>
+        <TabsContent value="send"><Send go={go} /></TabsContent>
         <TabsContent value="templates"><Templates /></TabsContent>
         <TabsContent value="consent"><Consent /></TabsContent>
       </Tabs>
@@ -37,11 +38,21 @@ export default function Letters() {
   );
 }
 
-function Send() {
+function Send({ go }: { go?: (to: string) => void }) {
   const cases = useApi<any[]>("/api/cases");
+  const [find, setFind] = useState("");
   const [sel, setSel] = useState<string[]>([]); const [kind, setKind] = useState("interview_request"); const [lang, setLang] = useState(""); const [eff, setEff] = useState(""); const [prior, setPrior] = useState(""); const langs = useApi<any>("/api/language-access/languages"); const [out, setOut] = useState<any>(null); const [prev, setPrev] = useState<any>(null); const [done, setDone] = useState<Record<string, string>>({});
+  const one = useCheck([["one", sel.length === 1, "Choose exactly one case to preview"]]);
+  const many = useCheck([["cases", sel.length > 0, "Choose at least one case"], ["eff", kind !== "adverse_action" || !!eff, "Enter the date the change takes effect"]]);
   if (cases.loading) return <Loading />; if (cases.error) return <ErrorBox e={cases.error} />;
-  const list = cases.data ?? [];
+  const all = cases.data ?? [];
+  const q = find.trim().toLowerCase();
+  const list = q ? all.filter((c) => `${c.reviewNo} ${c.head}`.toLowerCase().includes(q)) : all;
+  const allShown = list.length > 0 && list.every((c) => sel.includes(c.id));
+  const toggleShown = (on: boolean) => setSel(on ? [...new Set([...sel, ...list.map((c) => c.id)])] : sel.filter((x) => !list.some((c) => c.id === x)));
+  const enabled: any[] = (langs.data?.languages ?? []).filter((l: any) => l.enabled);
+  const notReady = enabled.filter((l) => !l.ready).map((l) => l.label);
+  const names = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
   const pending: any[] = (out?.held ?? []).filter((h: any) => !done[h.letterId]);
   const adverse = kind === "adverse_action";
   const items = sel.map((caseId) => ({ caseId, kind, ...(lang ? { language: lang } : {}), ...(adverse ? { effectiveDate: eff, ...(prior ? { priorBenefit: Number(prior) } : {}) } : {}) }));
@@ -50,20 +61,29 @@ function Send() {
   const make = async () => { try { setOut(await api("POST", "/api/letters/generate", { items })); toast.success("Letters prepared"); } catch (e) { err(e); } };
   const batch = async () => { try { const b: any = await api("POST", "/api/letter-batches", { letterIds: out.letterIds }); const bid = b.batchId ?? b.id; const files: any = await api("GET", `/api/letter-batches/${bid}/files`); setOut({ ...out, batch: bid, files }); } catch (e) { err(e); } };
   return (
+    <>
+    {langs.data && notReady.length > 0 && <div className="usa-alert usa-alert--warning mb-4"><div className="usa-alert__body">
+      <h2 className="usa-alert__heading">{notReady.length === enabled.length ? "You can't prepare letters yet" : `Letters in ${names(notReady)} can't be prepared yet`}</h2>
+      <p className="usa-alert__text">Add the required wording for {names(notReady)} on Language access.{go && <> <Button variant="link" className="h-auto p-0" onClick={() => go("/language-access")}>Go to Language access</Button></>}</p>
+    </div></div>}
     <Panel title="Choose cases and a letter">
-      <Form className="text-base">
+      <Form check={{ errors: [...one.errors, ...many.errors] }}>
         <PickField className="max-w-sm" label="Letter" value={kind} onChange={(v) => setKind(v || "interview_request")} placeholder="Choose a letter" options={Object.entries(KIND).map(([value, label]) => ({ value, label }))} />
-        <PickField className="max-w-sm" label="Language" hint="Leave empty to use each household's written-language choice. English is used only when none is recorded." value={lang} onChange={(v) => setLang(v || "")} placeholder="Use the household's choice" options={langOptions} />
-        {adverse && <><TextField className="max-w-[12rem]" label="Change takes effect on" type="date" value={eff} onChange={(e) => setEff(e.target.value)} /><TextField optional className="max-w-[12rem]" label="Monthly benefit before the change" type="number" min={0} value={prior} onChange={(e) => setPrior(e.target.value)} hint="Used to hold the benefit if the household asks for a hearing in time." /></>}
-        <fieldset><legend className="font-medium">Cases ({sel.length} chosen)</legend>
-          <div className="mt-1 max-h-64 divide-y overflow-y-auto rounded border">{list.map((c) => (
-            <label key={c.id} className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2">
-              <Checkbox checked={sel.includes(c.id)} onCheckedChange={(v) => setSel(v ? [...sel, c.id] : sel.filter((x) => x !== c.id))} />
-              <span>{c.reviewNo} · {c.head}</span>
-            </label>))}</div></fieldset>
+        <PickField className="max-w-sm" label="Language" hint="Keep “Household's choice” to use the language each household asked for. English is used when none is recorded." value={lang} onChange={(v) => setLang(v || "")} placeholder="Household's choice" options={langOptions} />
+        {adverse && <><TextField id={many.id("eff")} error={many.err("eff")} className="max-w-[12rem]" label="Change takes effect on" type="date" value={eff} onChange={(e) => setEff(e.target.value)} /><TextField optional className="max-w-[12rem]" label="Monthly benefit before the change" type="number" min={0} value={prior} onChange={(e) => setPrior(e.target.value)} hint="Used to hold the benefit if the household asks for a hearing in time." /></>}
+        <fieldset id={many.id("cases")} tabIndex={-1} className={`usa-fieldset${many.err("cases") || one.err("one") ? " border-l-4 border-bad pl-3" : ""}`}><legend className="usa-legend margin-top-0">Cases ({sel.length} chosen)</legend>
+          {many.err("cases") && <span className="usa-error-message">Error: {many.err("cases")}</span>}
+          {one.err("one") && <span id={one.id("one")} tabIndex={-1} className="usa-error-message">Error: {one.err("one")}</span>}
+          <TextField className="max-w-sm" label="Find a case" hint="Type a review number or a name." type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+          {!list.length ? <Empty>No case matches “{find}”.</Empty> : (
+            <Table aria-label="Cases to send a letter to"><TableHeader><TableRow>
+              <TableHead className="w-12"><Checkbox aria-label="Select all cases shown" checked={allShown} onCheckedChange={(v) => toggleShown(v === true)} /></TableHead><TableHead>Review</TableHead><TableHead>Household</TableHead></TableRow></TableHeader>
+              <TableBody>{list.map((c) => (<TableRow key={c.id}>
+                <TableCell><Checkbox aria-label={`Choose ${c.reviewNo} ${c.head}`} checked={sel.includes(c.id)} onCheckedChange={(v) => setSel(v ? [...sel, c.id] : sel.filter((x) => x !== c.id))} /></TableCell><TableCell>{c.reviewNo}</TableCell><TableCell>{c.head}</TableCell></TableRow>))}</TableBody></Table>)}
+        </fieldset>
         <Actions>
-          <Button type="button" variant="outline" disabled={sel.length !== 1} onClick={preview}>Preview one letter</Button>
-          <Button type="button" disabled={!sel.length} onClick={make}>Prepare {sel.length || ""} letter{sel.length === 1 ? "" : "s"}</Button>
+          <Button type="button" variant="outline" onClick={one.submit(preview)}>Preview one letter</Button>
+          <Button type="button" onClick={many.submit(make)}>{sel.length ? `Prepare ${sel.length} letter${sel.length === 1 ? "" : "s"}` : "Prepare the letters"}</Button>
         </Actions>
         {prev && <div className="rounded border bg-secondary/40 p-4">{prev.warnings?.map((w: string) => <p key={w} role="status" className="mb-2"><Chip tone="warn">Check</Chip> {w}</p>)}<div className="whitespace-pre-line">{prev.text}</div></div>}
         {out && <div role="status" className="rounded border p-4">
@@ -77,6 +97,7 @@ function Send() {
         </div>}
       </Form>
     </Panel>
+    </>
   );
 }
 
@@ -117,6 +138,7 @@ function Templates() {
   const { data, error, loading, reload } = useApi<any[]>("/api/letter-templates");
   const [f, setF] = useState({ kind: "interview_request", language: "en", title: "", summary: "", body: "" });
   const langs = useApi<any>("/api/language-access/languages");
+  const chk = useCheck([["title", f.title.trim().length >= 3, "Enter a title of at least 3 characters"], ["summary", f.summary.trim().length >= 10, "Write a summary of at least 10 characters"], ["body", f.body.trim().length >= 20, "Write the letter text, at least 20 characters"]]);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const add = async () => { try { const r: any = await api("POST", "/api/letter-templates", f); toast.success(r.readingGrade ? `Saved as a draft. Reads at grade ${r.readingGrade}.` : "Saved as a draft."); (r.warnings ?? []).forEach((w: string) => toast.warning(w)); setF({ ...f, title: "", summary: "", body: "" }); reload(); } catch (e) { err(e); } };
   const approve = async (id: string) => { try { await api("POST", `/api/letter-templates/${id}/approve`, {}); reload(); } catch (e) { err(e); } };
@@ -125,18 +147,18 @@ function Templates() {
     <>
       <Panel title="Templates" className="mb-4">
         {!data?.length ? <Empty>No letter templates are set up yet. Ask a supervisor to add them.</Empty> : <ul className="divide-y text-sm">{data.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><b>{t.title}</b> · {KIND[t.kind] ?? t.kind} · {t.language}{t.readingGrade ? ` · grade ${t.readingGrade}` : ""}</span>
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span><b>{t.title}</b> · {KIND[t.kind] ?? t.kind} · {(langs.data?.languages ?? []).find((l: any) => l.code === t.language)?.label ?? t.language}{t.readingGrade ? ` · grade ${t.readingGrade}` : ""}</span>
             <span>{t.status === "approved" ? <Chip tone="ok">Approved</Chip> : <><Chip tone="warn">Draft</Chip> {has("letter:approve") && t.language.split("-")[0] !== "en" && !t.translationReviewedBy && <Button className="ml-2" variant="outline" size="sm" onClick={() => review(t.id)}>Mark translation reviewed</Button>} {has("letter:approve") && <Button className="ml-2" variant="outline" size="sm" onClick={() => approve(t.id)}>Approve</Button>}</>}</span></li>))}</ul>}
       </Panel>
       {has("letter:edit") && (
         <Panel title="Write a template">
-          <Form onSubmit={add}>
+          <Form check={chk} onSubmit={chk.submit(add)}>
             <PickField className="max-w-sm" label="Letter" value={f.kind} onChange={(v) => setF({ ...f, kind: v || "interview_request" })} placeholder="Choose a letter" options={Object.entries(KIND).map(([value, label]) => ({ value, label }))} />
             <PickField className="max-w-sm" label="Language" value={f.language} onChange={(v) => setF({ ...f, language: v || "en" })} placeholder="Choose a language" options={(langs.data?.languages ?? []).filter((l: any) => l.enabled).map((l: any) => ({ value: l.code, label: l.label }))} />
-            <TextField label="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
-            <AreaField label="Summary" rows={3} hint="Two or three plain sentences at the top: what this letter is and what the household must do." value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} />
-            <AreaField label="Text of the letter" rows={8} hint={<>To put in case details, write a name in double braces, for example {"{{household_head}}"}. You can use: {FIELDS.join(", ")}.</>} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />
-            <Actions><Button type="submit" disabled={f.title.trim().length < 3 || f.summary.trim().length < 10 || f.body.trim().length < 20}>Save as draft</Button></Actions>
+            <TextField id={chk.id("title")} error={chk.err("title")} label="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+            <AreaField id={chk.id("summary")} error={chk.err("summary")} label="Summary" rows={3} hint="Two or three plain sentences at the top: what this letter is and what the household must do." value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} />
+            <AreaField id={chk.id("body")} error={chk.err("body")} label="Text of the letter" rows={8} hint={<>To put in case details, write a name in double braces, for example {"{{household_head}}"}. You can use: {FIELDS.join(", ")}.</>} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />
+            <Actions><Button type="submit">Save as draft</Button></Actions>
           </Form>
         </Panel>)}
     </>

@@ -6,7 +6,7 @@
  * @module modelMonitoring.test
  * @see X-16.2; HG-10
  * @remarks
- * Data handled: demo-tenant cases and test users; no real data.
+ * Data handled: demo-agency cases and test users; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import { test } from 'node:test';
@@ -30,27 +30,27 @@ test('classifyMonth: thin, ok, warning and alert', () => {
 
 test('a bad month raises one alert for QA leads; a thin month is never judged; no permission is refused', async () => {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
   const caseId = (await e.db.query<any>('SELECT id FROM cases LIMIT 1')).rows[0].id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, tenant, `${id}@example.test`, id]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, agency, `${id}@example.test`, id]);
     await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const admin = await mk('adm-1', 'system_admin'), director = await mk('dir-1', 'qc_director');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
-  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: await insertEvidence(e.db, tenant, FILE, 'core', admin.id) });
+  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: await insertEvidence(e.db, agency, FILE, 'core', admin.id) });
   await settings.decide(director, id, { approve: true, note: 'Approved for the pilot' });
 
   const seed = async (month: string, reviewed: number, corrected: number) => {
     const run = randomUUID();
-    await e.db.query('INSERT INTO second_look_runs (id,tenant_id,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,comparison_seed,n_cases,n_flagged,n_not_flagged,n_unavailable,n_comparison,run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,0,0,$13)',
-      [run, tenant, month, 'm', '1', FILE, 'b'.repeat(64), '05', 'core', 's', reviewed, reviewed, admin.id]);
+    await e.db.query('INSERT INTO second_look_runs (id,agency_id,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,comparison_seed,n_cases,n_flagged,n_not_flagged,n_unavailable,n_comparison,run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,0,0,$13)',
+      [run, agency, month, 'm', '1', FILE, 'b'.repeat(64), '05', 'core', 's', reviewed, reviewed, admin.id]);
     for (let i = 0; i < reviewed; i++) {
       const pid = randomUUID();
-      await e.db.query("INSERT INTO second_look_predictions (id,tenant_id,case_id,run_kind,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,result,run_by) VALUES ($1,$2,$3,'file_run',$4,'m','1',$5,$6,'05','core','flagged',$7)", [pid, tenant, caseId, month, FILE, 'b'.repeat(64), admin.id]);
-      await e.db.query("INSERT INTO second_look_worklist (run_id,prediction_id,tenant_id,case_id,position,arm) VALUES ($1,$2,$3,$4,$5,'flagged')", [run, pid, tenant, caseId, i + 1]);
-      await e.db.query('INSERT INTO second_look_dispositions (id,tenant_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), tenant, run, pid, i < corrected ? 'reviewed_corrected' : 'reviewed_no_issue', admin.id]);
+      await e.db.query("INSERT INTO second_look_predictions (id,agency_id,case_id,run_kind,sample_month,model_id,model_version,list_file,list_sha256,budget,roles,result,run_by) VALUES ($1,$2,$3,'file_run',$4,'m','1',$5,$6,'05','core','flagged',$7)", [pid, agency, caseId, month, FILE, 'b'.repeat(64), admin.id]);
+      await e.db.query("INSERT INTO second_look_worklist (run_id,prediction_id,agency_id,case_id,position,arm) VALUES ($1,$2,$3,$4,$5,'flagged')", [run, pid, agency, caseId, i + 1]);
+      await e.db.query('INSERT INTO second_look_dispositions (id,agency_id,run_id,prediction_id,disposition,decided_by) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), agency, run, pid, i < corrected ? 'reviewed_corrected' : 'reviewed_no_issue', admin.id]);
     }
   };
   await seed('2026-08', 40, 6);

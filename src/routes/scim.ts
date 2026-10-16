@@ -7,11 +7,11 @@
  * @see DE-7.4; docs/PROVISIONING.md
  * @remarks
  * Data handled: what auth/scim handles (work email, names, external id, staff id, office, manager, groups). Protection: TLS in production, bearer token compared by hash in constant time, 600 requests a minute per client address.
- * Access: none from the role system. The State's SCIM client only: auth.scim must be set and the token in its environment variable must be at least 32 characters; otherwise every route answers 404. The token decides the tenant (RFC 7644 sec. 6.1).
+ * Access: none from the role system. The State's SCIM client only: auth.scim must be set and the token in its environment variable must be at least 32 characters; otherwise every route answers 404. The token decides the agency (RFC 7644 sec. 6.1).
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import { AuthError } from "../auth/service.js";
 import { S_ERROR, ScimError, type ScimService } from "../auth/scim.js";
 
@@ -20,7 +20,7 @@ const TYPE = "application/scim+json; charset=utf-8";
 
 export function registerScimRoutes(
   app: FastifyInstance,
-  d: { cfg: TenantConfig; svc: ScimService },
+  d: { cfg: AgencyConfig; svc: ScimService },
 ): void {
   /** RFC 7644 sec. 3.1: SCIM clients send application/scim+json. Fastify only reads application/json unless told. */
   app.addContentTypeParser(

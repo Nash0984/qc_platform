@@ -7,11 +7,11 @@
  * @see NIST SP 800-53 Rev. 5 AC-2(j); docs/ACCOUNT_MANAGEMENT.md
  * @remarks
  * Data handled: staff names, email addresses, roles, offices and the date each account was last used; the reviewer's optional note. No case data.
- * Access: open with access:notices (security manager, security auditor). Keep and Remove need access:review. Nobody decides on their own account.
+ * Access: open with access:notices (security manager, security auditor). Keep and Remove need access:review. Nobody decides on their own account. The warning that scheduled checks are off reads System health and shows only with ops:read or ops:manage.
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has, roleName } from "@/lib/api";
+import { api, has, hasAny, roleName } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
@@ -26,18 +26,21 @@ const scopeName = (s: string) => (s === "privileged" ? "Privileged accounts (eve
 export default function AccessReviews() {
   const { data, error, loading, reload } = useApi<any[]>("/api/access-reviews");
   const [pick, setPick] = useState<string | null>(null);
+  // Only people who can read System health learn whether the scheduled checks run.
+  const watch = useApi<any>(hasAny("ops:read", "ops:manage") ? "/api/ops/status" : null);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const current = pick ?? data?.find((r) => !r.completedAt)?.id ?? data?.[0]?.id ?? null;
   return (
     <>
-      <PageHead title="Access reviews" sub="Check that each account still needs its access. Remove switches the account off at once." />
-      {!has("access:review") && <Banner tone="info">You can read these reviews. Only the security manager can keep or remove an account.</Banner>}
+      <PageHead title="Access reviews" sub="Check that each account still needs its access." />
+      {has("access:review") ? <p className="usa-hint mb-3">Remove switches the account off at once.</p> : <Banner tone="info">You can read these reviews. Only the security manager can keep or remove an account.</Banner>}
+      {watch.data && !watch.data.accountWatch?.running && <Banner tone="warn">Automatic account checks are off, so no review can open. Ask your technical team to turn on scheduled jobs on one server.</Banner>}
       <Panel title="Reviews" className="mb-4">
         {!data?.length ? (
-          <Empty>No reviews yet. The first ones open on the next scheduled run.</Empty>
+          <Empty>No reviews yet. Reviews open by themselves when the scheduled account checks run: every 3 months for privileged accounts and every 12 months for the rest.</Empty>
         ) : (
-          <Table>
+          <Table aria-label="Reviews">
             <TableHeader>
               <TableRow>
                 <TableHead>Review</TableHead>

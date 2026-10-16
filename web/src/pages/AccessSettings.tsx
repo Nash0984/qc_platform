@@ -7,7 +7,7 @@
  * @see docs/ROLE_MODEL.md (Changing who sees what)
  * @remarks
  * Data handled: Role and permission names, user ids and free-text reasons. No case or personal data.
- * Access: Open the page with access:read. Proposing and rolling back need access:propose; approving needs access:approve with step-up; concurring needs policy:concur with step-up. The server checks the same permissions and the legal floor; this page only mirrors the floor to save a round trip.
+ * Access: Open the page with access:read. Proposing and rolling back need access:propose; approving needs access:approve with step-up; agreeing (concurring) needs policy:concur with step-up. The server checks the same permissions and the legal floor; this page only mirrors the floor to save a round trip.
  */
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -15,7 +15,8 @@ import { ApiError, api, has, fmtD, S, roleName } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Actions, AreaField, CheckRow, Form, PickField, TextField, useCheck } from "@/components/app/form";
-import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
+import { Chip, Disclosure, Empty, ErrorBox, Loading, PageHead, Panel, SummaryBox } from "@/components/app/bits";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Role = { permissions: string[]; casework: boolean; postTransmissionOnly?: boolean; duties?: { text: string; source: string }[] };
 type Change = { id: string; version: number | null; status: string; changes: { role: string; add: string[]; remove: string[] }[]; reason: string; basis_kind: string; basis_text: string; effective_at: string; proposed_by: string; proposed_at: string; approved_at?: string; concurred_at?: string; decision_note?: string; rollback_of?: string };
@@ -37,24 +38,25 @@ export default function AccessSettings() {
   const [role, setRole] = useState(""); const [want, setWant] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState(""); const [kind, setKind] = useState("operational"); const [basis, setBasis] = useState(""); const [when, setWhen] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const chk = useCheck([["role", !!role, "Choose a role"], ["reason", reason.trim().length >= 10, "Write at least 10 characters on why this is needed"], ["basis", basis.trim().length >= 10, "Write at least 10 characters on the basis"]]);
+  const [open, setOpen] = useState(false);
   const catalog = useMemo(() => data?.catalog ?? [], [data]);
+  const current = new Set(data?.effective[role]?.permissions ?? []);
+  const diff = { add: catalog.filter((p) => want[p] && !current.has(p)), remove: catalog.filter((p) => want[p] === false && current.has(p)) };
+  const chk = useCheck([["role", !!role, "Choose a role"], ["perms", !role || diff.add.length + diff.remove.length > 0, "Change at least one item this role may do"], ["reason", reason.trim().length >= 10, "Write at least 10 characters on why this is needed"], ["basis", basis.trim().length >= 10, "Write at least 10 characters on the basis"]]);
   const groups = useMemo(() => { const g: Record<string, string[]> = {}; for (const p of catalog) (g[p.split(":")[0]] ??= []).push(p); return Object.entries(g); }, [catalog]);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />; if (!data) return null;
 
-  const current = new Set(data.effective[role]?.permissions ?? []);
-  const diff = { add: catalog.filter((p) => want[p] && !current.has(p)), remove: catalog.filter((p) => want[p] === false && current.has(p)) };
   const pick = (r: string) => { setRole(r); setWant(Object.fromEntries((data.effective[r]?.permissions ?? []).map((p) => [p, true]))); };
   const mine = S.me?.user?.id as string | undefined;
 
   const propose = chk.submit(async () => {
     try { await api("POST", "/api/access/changes", { changes: [{ role, ...diff }], reason: reason.trim(), basisKind: kind, basisText: basis.trim(), ...(when ? { effectiveAt: new Date(when).toISOString() } : {}) });
-      toast.success("Proposed. The State QC director approves next."); setRole(""); setWant({}); setReason(""); setBasis(""); setWhen(""); reload(); } catch (e) { err(e); }
+      toast.success("Proposed. The State QC director approves next."); setOpen(false); setRole(""); setWant({}); setReason(""); setBasis(""); setWhen(""); reload(); } catch (e) { err(e); }
   });
   const noteFor = (id: string) => (notes[id] ?? "").trim();
   const decide = async (id: string, what: "approve" | "concur" | "reject") => {
     if (noteFor(id).length < 10) { toast.error("Write at least 10 characters in the note for your decision"); return; }
-    try { await stepUp(() => api("POST", `/api/access/changes/${id}/${what}`, { note: noteFor(id) })); toast.success(what === "reject" ? "Rejected" : what === "approve" ? "Approved. The security manager concurs next." : "Concurred"); setNotes({ ...notes, [id]: "" }); reload(); } catch (e) { err(e); }
+    try { await stepUp(() => api("POST", `/api/access/changes/${id}/${what}`, { note: noteFor(id) })); toast.success(what === "reject" ? "Rejected" : what === "approve" ? "Approved. The security manager agrees or rejects next." : "Agreed"); setNotes({ ...notes, [id]: "" }); reload(); } catch (e) { err(e); }
   };
   const simple = async (id: string, what: "withdraw" | "rollback") => {
     try { await api("POST", `/api/access/changes/${id}/${what}`, what === "rollback" ? { reason: noteFor(id) || "Rolled back by the administrator", basisKind: "operational", basisText: noteFor(id) || "Rolled back by the administrator" } : {}); toast.success(what === "withdraw" ? "Withdrawn" : "Rollback proposed. It needs the same approvals."); setNotes({ ...notes, [id]: "" }); reload(); } catch (e) { err(e); }
@@ -63,22 +65,26 @@ export default function AccessSettings() {
 
   const canAct = (c: Change) => (c.status === "proposed" && has("access:approve")) || (c.status === "approved" && has("policy:concur"));
 
+  const anyChanged = Object.keys(data.effective).some((r) => { const c = changed(r); return c.add.length + c.remove.length > 0; });
   const roles = (
-    <Panel title="Roles in force" hint="Changes from the State's policy files are marked." className="mb-4">
-      <ul className="divide-y text-sm">{Object.keys(data.effective).sort().map((r) => { const c = changed(r); return (
-        <li key={r} className="py-3">
-          <div className="font-semibold">{roleName(r)}{data.effective[r].postTransmissionOnly && <span className="ml-2 font-normal"><Chip>after transmission only</Chip></span>}</div>
-          <details className="mt-1"><summary className="min-h-11 cursor-pointer py-2">{data.effective[r].permissions.length} permissions</summary><p className="mt-1 break-words text-xs">{[...data.effective[r].permissions].sort().join(", ")}</p></details>
-          <div className="mt-1 break-words">{c.add.length + c.remove.length === 0 ? <span className="text-muted-foreground">No change from the policy files</span> : <>{c.add.length > 0 && <div>Added: {c.add.join(", ")}</div>}{c.remove.length > 0 && <div>Removed: {c.remove.join(", ")}</div>}</>}</div>
-        </li>); })}</ul>
+    <Panel title="Roles in force" hint={anyChanged ? "Roles changed from the State's policy files are marked Changed." : "No roles differ from the State's policy files."} className="mb-4">
+      <Table aria-label="Roles in force"><TableHeader><TableRow><TableHead>Role</TableHead><TableHead>What it may do</TableHead><TableHead>Changed</TableHead></TableRow></TableHeader>
+        <TableBody>{Object.keys(data.effective).sort((a, b) => roleName(a).localeCompare(roleName(b))).map((r) => { const c = changed(r); const n = data.effective[r].permissions.length; return (
+          <TableRow key={r}>
+            <TableCell><div className="font-semibold">{roleName(r)}</div>{data.effective[r].postTransmissionOnly && <div className="mt-1 text-sm">Sees results only after they are sent to FNA</div>}</TableCell>
+            <TableCell><Disclosure summary={n === 1 ? "1 permission" : `${n} permissions`}><p className="break-words text-sm">{[...data.effective[r].permissions].sort().join(", ")}</p></Disclosure></TableCell>
+            <TableCell className="break-words text-sm">{c.add.length + c.remove.length === 0 ? "No" : <><Chip tone="info">Changed</Chip>{c.add.length > 0 && <div className="mt-1">Added: {c.add.join(", ")}</div>}{c.remove.length > 0 && <div>Removed: {c.remove.join(", ")}</div>}</>}</TableCell>
+          </TableRow>); })}</TableBody></Table>
     </Panel>);
 
   const proposeForm = has("access:propose") && (
-    <Panel title="Propose a change" hint="Nothing changes until the director approves and the security manager concurs." className="mb-4">
+    <Panel title="Propose a change" hint="Nothing changes until the director approves and the security manager agrees." className="mb-4">
+      {!open ? <Button variant="outline" onClick={() => setOpen(true)}>Propose a change</Button> : (
       <Form onSubmit={propose} check={chk}>
         <PickField id={chk.id("role")} error={chk.err("role")} label="Role" value={role} onChange={pick} options={Object.keys(data.effective).sort().map((r) => ({ value: r, label: roleName(r) }))} className="max-w-sm" />
         {role && (
-          <fieldset className="mb-4"><legend className="font-semibold">What {roleName(role)} may do</legend>
+          <fieldset id={chk.id("perms")} tabIndex={-1} className="mb-4"><legend className="font-semibold">What {roleName(role)} may do</legend>
+            {chk.err("perms") && <span className="usa-error-message">Error: {chk.err("perms")}</span>}
             <p className="text-sm text-muted-foreground">Open a group to change it. Items marked locked are controlled by the process itself and cannot be changed here.</p>
             <div className="mt-2 space-y-2">{groups.map(([g, perms]) => {
               const held = perms.filter((p) => want[p]).length; const edited = perms.some((p) => !!want[p] !== current.has(p));
@@ -94,10 +100,9 @@ export default function AccessSettings() {
         <AreaField id={chk.id("reason")} error={chk.err("reason")} label="Why is this needed?" hint="At least 10 characters." rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         <PickField label="Basis" value={kind} onChange={setKind} options={[{ value: "legal", label: "Legal (cite the rule)" }, { value: "operational", label: "Operational" }]} className="max-w-sm" />
         <AreaField id={chk.id("basis")} error={chk.err("basis")} label={kind === "legal" ? "Which rule requires it?" : "What operational need does it meet?"} hint="At least 10 characters." rows={2} value={basis} onChange={(e) => setBasis(e.target.value)} />
-        <TextField label="Starts on" optional hint="Leave blank to start as soon as it is signed off." type="datetime-local" className="max-w-sm" value={when} onChange={(e) => setWhen(e.target.value)} />
-        {role && diff.add.length + diff.remove.length === 0 && <p className="text-sm text-muted-foreground">Change at least one item before sending.</p>}
-        <Actions><Button type="submit" disabled={!!role && diff.add.length + diff.remove.length === 0}>Send for approval</Button></Actions>
-      </Form>
+        <TextField label="Starts on" optional hint="Leave blank to start as soon as it is signed off." type="date" className="max-w-sm" value={when} onChange={(e) => setWhen(e.target.value)} />
+        <Actions><Button type="submit">Send for approval</Button><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Close without sending</Button></Actions>
+      </Form>)}
     </Panel>);
 
   const list = (
@@ -112,7 +117,7 @@ export default function AccessSettings() {
             {(canAct(c) || (c.status === "active" && has("access:propose"))) && <AreaField label={c.status === "active" ? "Why roll this back?" : "Note for your decision"} hint="At least 10 characters." rows={2} className="mt-2 max-w-xl" value={notes[c.id] ?? ""} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} />}
             <div className="mt-2 flex flex-wrap gap-2">
               {c.status === "proposed" && has("access:approve") && c.proposed_by !== mine && <Button size="sm" onClick={() => decide(c.id, "approve")}>Approve</Button>}
-              {c.status === "approved" && has("policy:concur") && <Button size="sm" onClick={() => decide(c.id, "concur")}>Concur</Button>}
+              {c.status === "approved" && has("policy:concur") && <Button size="sm" onClick={() => decide(c.id, "concur")}>Agree</Button>}
               {canAct(c) && <Button size="sm" variant="outline" onClick={() => decide(c.id, "reject")}>Reject</Button>}
               {["proposed", "approved"].includes(c.status) && c.proposed_by === mine && <Button size="sm" variant="outline" onClick={() => simple(c.id, "withdraw")}>Withdraw</Button>}
               {c.status === "active" && has("access:propose") && <Button size="sm" variant="outline" onClick={() => { if (noteFor(c.id).length < 10) { toast.error("Write at least 10 characters on why this is being rolled back"); return; } simple(c.id, "rollback"); }}>Propose rollback</Button>}
@@ -123,7 +128,14 @@ export default function AccessSettings() {
   return (
     <>
       <PageHead title="Access settings" sub="What each role may do in this State, and who signed off every change." />
-      <Banner tone="info">Some limits cannot be changed here: Federal reviewers cannot be blocked, the administrator holds no case access, committee-type roles see nothing before results go to FNA, and a reviewer cannot clear their own case.</Banner>
+      <SummaryBox title="Limits this page cannot change">
+        <ul className="usa-list">
+          <li>Federal reviewers' access cannot be taken away.</li>
+          <li>The administrator cannot see cases.</li>
+          <li>Review committees see results only after they are sent to FNA.</li>
+          <li>A reviewer cannot clear their own case.</li>
+        </ul>
+      </SummaryBox>
       {has("access:propose") ? <>{roles}{proposeForm}{list}</> : <>{list}{roles}</>}
     </>
   );

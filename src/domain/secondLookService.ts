@@ -13,7 +13,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import { type TenantConfig, rolesFor, roleSql } from '../config.js';
+import { type AgencyConfig, rolesFor, roleSql } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { calc, type CalcResult, type Inputs } from './calc.js';
 import type { QcRules } from './qcRules.js';
@@ -82,7 +82,7 @@ const featureValues = (f: FeatureSet): Record<string, number | null> => Object.f
  */
 export class SecondLookService {
   private policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }
 
   /** Facts the case record carries beyond the FNS-380 inputs. Empty until the case-record plumbing supplies them; each missing one makes only its own feature unavailable. */
   /** Facts beyond calc(), read from the case's canonical IEE record when it carries one. A case without one (or with an unreadable one) supplies none, so only the features that need them are unavailable: never defaulted. */
@@ -97,20 +97,20 @@ export class SecondLookService {
    * but never blocks the case. `runBy` is a user id or a job name; the caller authorises the run.
    */
   async scoreSampledCase(caseId: string, model: SecondLookModel, runBy: string): Promise<PredictionRow> {
-    const c = await one<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
+    const c = await one<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE id=$1 AND agency_id=$2', [caseId, this.cfg.agencyId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const row = this.evaluate(c, model, indexRules(model.list, model.roles), 'sampled_case', runBy);
     const ruleText = row.firedRanks.map((r) => model.list.rules.find((x) => x.rank === r)?.text).filter(Boolean);
     const gate = this.cfg.humanGates.find((g) => g.id === 'HG-2');
     const done = await this.db.transaction(async (tx) => {
       await tx.query(
-        'INSERT INTO second_look_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)',
-        [row.id, this.cfg.tenantId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy]);
+        'INSERT INTO second_look_predictions (id, agency_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)',
+        [row.id, this.cfg.agencyId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy]);
       if (row.result === 'flagged' && gate) {
-        const prior = await q<any>(tx, "SELECT payload FROM hitl_tasks WHERE case_id=$1 AND tenant_id=$2 AND gate_id='HG-2' AND kind='second-look'", [row.caseId, this.cfg.tenantId]);
+        const prior = await q<any>(tx, "SELECT payload FROM hitl_tasks WHERE case_id=$1 AND agency_id=$2 AND gate_id='HG-2' AND kind='second-look'", [row.caseId, this.cfg.agencyId]);
         const already = prior.some((t) => { try { return JSON.parse(t.payload).listSha256 === row.listSha256; } catch { return false; } });
-        if (!already) await tx.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, assignee_id, payload) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-          [randomUUID(), this.cfg.tenantId, 'HG-2', 'second-look', row.caseId, gate.requiredRole, c.reviewer_id ?? null,
+        if (!already) await tx.query('INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, assignee_id, payload) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          [randomUUID(), this.cfg.agencyId, 'HG-2', 'second-look', row.caseId, gate.requiredRole, c.reviewer_id ?? null,
             JSON.stringify({ predictionId: row.id, listSha256: row.listSha256, firedRanks: row.firedRanks, rules: ruleText, provenance: row.provenance, note: 'This case matches a pattern seen in past payment errors. It is a reason to look closely, not a finding.' })]);
       }
       return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'second_look.run', resourceType: 'case', resourceId: row.caseId ?? '', outcome: 'success', detail: { result: row.result, reason: row.unavailableReason, model: row.modelId, version: row.modelVersion, list: row.listFile, sha256: row.listSha256 } });
@@ -159,7 +159,7 @@ export class SecondLookService {
    */
   async scoreFile(sampleMonth: string, model: SecondLookModel, runBy: string, settingsVersion: number | null = null): Promise<RunSummary> {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth)) throw new DomainError('bad_month', 'Month must look like 2026-09', 400);
-    const cases = await q<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE tenant_id=$1 AND sample_month=$2 ORDER BY id', [this.cfg.tenantId, sampleMonth]);
+    const cases = await q<any>(this.db, 'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE agency_id=$1 AND sample_month=$2 ORDER BY id', [this.cfg.agencyId, sampleMonth]);
     if (!cases.length) throw new DomainError('no_cases', 'There are no cases for that month', 404);
     const idx = indexRules(model.list, model.roles); // built once; every case is checked against only its own household band
     const rows = cases.map((c) => this.evaluate(c, model, idx, 'file_run', runBy));
@@ -172,12 +172,12 @@ export class SecondLookService {
     const done = await this.db.transaction(async (tx) => {
       for (let i = 0; i < rows.length; i += 100) {
         const chunk = rows.slice(i, i + 100); const args: unknown[] = [];
-        const values = chunk.map((row, k) => { const o = k * 18; args.push(row.id, this.cfg.tenantId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy); return `(${Array.from({ length: 18 }, (_, j) => `$${o + j + 1}`).join(',')})`; });
-        await tx.query(`INSERT INTO second_look_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ${values.join(',')}`, args);
+        const values = chunk.map((row, k) => { const o = k * 18; args.push(row.id, this.cfg.agencyId, row.caseId, row.runKind, row.sampleMonth, row.modelId, row.modelVersion, row.listFile, row.listSha256, row.budget, model.roles.join(','), row.result, row.unavailableReason, JSON.stringify(row.firedRanks), JSON.stringify(row.needs), JSON.stringify(row.features), row.provenance, row.runBy); return `(${Array.from({ length: 18 }, (_, j) => `$${o + j + 1}`).join(',')})`; });
+        await tx.query(`INSERT INTO second_look_predictions (id, agency_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, fired_ranks, needs, features, provenance, run_by) VALUES ${values.join(',')}`, args);
       }
-      await tx.query('INSERT INTO second_look_runs (id, tenant_id, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, comparison_seed, n_cases, n_flagged, n_not_flagged, n_unavailable, n_comparison, run_by, settings_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
-        [run.id, this.cfg.tenantId, sampleMonth, run.modelId, run.modelVersion, run.listFile, run.listSha256, run.budget, model.roles.join(','), seed, run.nCases, run.nFlagged, run.nNotFlagged, run.nUnavailable, run.nComparison, runBy, settingsVersion]);
-      for (let i = 0; i < list.length; i++) await tx.query('INSERT INTO second_look_worklist (run_id, prediction_id, tenant_id, case_id, position, arm) VALUES ($1,$2,$3,$4,$5,$6)', [run.id, list[i].r.id, this.cfg.tenantId, list[i].r.caseId, i + 1, list[i].arm]);
+      await tx.query('INSERT INTO second_look_runs (id, agency_id, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, comparison_seed, n_cases, n_flagged, n_not_flagged, n_unavailable, n_comparison, run_by, settings_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)',
+        [run.id, this.cfg.agencyId, sampleMonth, run.modelId, run.modelVersion, run.listFile, run.listSha256, run.budget, model.roles.join(','), seed, run.nCases, run.nFlagged, run.nNotFlagged, run.nUnavailable, run.nComparison, runBy, settingsVersion]);
+      for (let i = 0; i < list.length; i++) await tx.query('INSERT INTO second_look_worklist (run_id, prediction_id, agency_id, case_id, position, arm) VALUES ($1,$2,$3,$4,$5,$6)', [run.id, list[i].r.id, this.cfg.agencyId, list[i].r.caseId, i + 1, list[i].arm]);
       return this.audit.appendIn(tx, { actorId: runBy, actorRoles: [], action: 'second_look.file_run', resourceType: 'second_look_run', resourceId: run.id, outcome: 'success',
         detail: { month: sampleMonth, model: run.modelId, version: run.modelVersion, list: run.listFile, sha256: run.listSha256, settings: settingsVersion, cases: run.nCases, flagged: run.nFlagged, unavailable: run.nUnavailable, comparison: run.nComparison } });
     });
@@ -206,7 +206,7 @@ export class SecondLookService {
         (SELECT d.decided_at FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS decided_at,
         (SELECT a.assigned_to FROM second_look_assignments a WHERE a.run_id=w.run_id AND a.prediction_id=w.prediction_id ORDER BY a.assigned_at DESC, a.id DESC LIMIT 1) AS assigned_to
       FROM second_look_worklist w JOIN cases c ON c.id=w.case_id JOIN second_look_predictions pr ON pr.id=w.prediction_id
-      WHERE w.run_id=$1 AND w.tenant_id=$2 ORDER BY w.position`, [runId, this.cfg.tenantId]);
+      WHERE w.run_id=$1 AND w.agency_id=$2 ORDER BY w.position`, [runId, this.cfg.agencyId]);
     return rows.filter((r) => seesAll || r.assigned_to === p.id).map((r) => {
       const item: WorkItem = { position: r.position, predictionId: r.prediction_id, caseId: r.case_id, caseNumber: r.case_number, disposition: r.disposition ?? null, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null, assignedTo: r.assigned_to ?? null };
       if (unblinded || r.disposition) { item.arm = r.arm; item.firedRanks = JSON.parse(r.fired_ranks); }
@@ -223,14 +223,14 @@ export class SecondLookService {
     if (!DISPOSITIONS.includes(disposition)) throw new DomainError('bad_disposition', 'Choose reviewed with no issue, reviewed and corrected, or not reviewed', 400);
     const text = (reason ?? '').trim();
     if (disposition === 'not_reviewed' && text.length < 10) throw new DomainError('reason_required', 'Say why the case was not reviewed (at least 10 characters)', 400);
-    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
+    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND agency_id=$3', [runId, predictionId, this.cfg.agencyId]);
     if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
     if (!this.policy.has(p, 'case:assign')) { // a reviewer decides only the cases a supervisor gave them
       const mine = await one<any>(this.db, 'SELECT assigned_to FROM second_look_assignments WHERE run_id=$1 AND prediction_id=$2 ORDER BY assigned_at DESC, id DESC LIMIT 1', [runId, predictionId]);
       if (mine?.assigned_to !== p.id) return this.deny(p, 'second_look.disposition', 'that case on the screen work list is not assigned to you');
     }
     const done = await this.db.transaction(async (tx) => {
-      await tx.query('INSERT INTO second_look_dispositions (id, tenant_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [randomUUID(), this.cfg.tenantId, runId, predictionId, disposition, text || null, p.id]);
+      await tx.query('INSERT INTO second_look_dispositions (id, agency_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [randomUUID(), this.cfg.agencyId, runId, predictionId, disposition, text || null, p.id]);
       return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.disposition', resourceType: 'second_look_run', resourceId: runId, outcome: 'success', detail: { predictionId, disposition } });
     });
     done();
@@ -244,13 +244,13 @@ export class SecondLookService {
    */
   async assign(p: Principal, runId: string, predictionId: string, assigneeId: string): Promise<WorkItem> {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'second_look.assign', 'no permission to assign cases on the screen work list');
-    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND tenant_id=$3', [runId, predictionId, this.cfg.tenantId]);
+    const item = await one<any>(this.db, 'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND agency_id=$3', [runId, predictionId, this.cfg.agencyId]);
     if (!item) throw new DomainError('not_found', 'That case is not on this work list', 404);
     const who = await one<any>(this.db, `SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id IN (${roleSql(this.cfg, 'reviewer')})
-      WHERE u.id=$1 AND u.tenant_id=$2 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$3`, [assigneeId, this.cfg.tenantId, p.id]);
+      WHERE u.id=$1 AND u.agency_id=$2 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$3`, [assigneeId, this.cfg.agencyId, p.id]);
     if (!who) throw new DomainError('bad_assignee', 'Choose an active QC reviewer who reports to you', 400);
     const done = await this.db.transaction(async (tx) => {
-      await tx.query('INSERT INTO second_look_assignments (id, tenant_id, run_id, prediction_id, assigned_to, assigned_by) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.tenantId, runId, predictionId, assigneeId, p.id]);
+      await tx.query('INSERT INTO second_look_assignments (id, agency_id, run_id, prediction_id, assigned_to, assigned_by) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.agencyId, runId, predictionId, assigneeId, p.id]);
       return this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.assign', resourceType: 'second_look_run', resourceId: runId, outcome: 'success', detail: { predictionId, assignedTo: assigneeId } });
     });
     done();
@@ -284,7 +284,7 @@ export class SecondLookService {
    */
   async runReport(p: Principal, runId: string): Promise<RunReport> {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:read')) return this.deny(p, 'second_look.report', 'no permission to read screen reports');
-    const run = await one<any>(this.db, 'SELECT * FROM second_look_runs WHERE id=$1 AND tenant_id=$2', [runId, this.cfg.tenantId]);
+    const run = await one<any>(this.db, 'SELECT * FROM second_look_runs WHERE id=$1 AND agency_id=$2', [runId, this.cfg.agencyId]);
     if (!run) throw new DomainError('not_found', 'Run not found', 404);
     const rows = await q<any>(this.db, `
       SELECT w.arm, (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
@@ -297,7 +297,7 @@ export class SecondLookService {
   /** Runs, newest first, so a person can open the work list or report of one. Counts only; the seed that fixed the comparison draw is not returned, so nobody can rebuild which cases were the comparison. */
   async runs(p: Principal): Promise<Omit<RunSummary, 'comparisonSeed'>[]> {
     if (p.kind !== 'human' || !(this.policy.has(p, 'second_look:work') || this.policy.has(p, 'second_look:read') || this.policy.has(p, 'second_look:run'))) return this.deny(p, 'second_look.runs', 'no permission to list screen runs');
-    const rows = await q<any>(this.db, 'SELECT * FROM second_look_runs WHERE tenant_id=$1 ORDER BY created_at DESC, id LIMIT 100', [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT * FROM second_look_runs WHERE agency_id=$1 ORDER BY created_at DESC, id LIMIT 100', [this.cfg.agencyId]);
     return rows.map((r) => ({ id: r.id, sampleMonth: r.sample_month, modelId: r.model_id, modelVersion: r.model_version, listFile: r.list_file, listSha256: r.list_sha256, budget: r.budget,
       nCases: r.n_cases, nFlagged: r.n_flagged, nNotFlagged: r.n_not_flagged, nUnavailable: r.n_unavailable, nComparison: r.n_comparison, runBy: r.run_by, createdAt: new Date(r.created_at).toISOString() }));
   }
@@ -306,7 +306,7 @@ export class SecondLookService {
   async myReviewers(p: Principal): Promise<{ id: string; name: string }[]> {
     if (p.kind !== 'human' || !this.policy.has(p, 'second_look:work') || !this.policy.has(p, 'case:assign')) return this.deny(p, 'second_look.reviewers', 'no permission to assign cases on the screen work list');
     const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id IN (${roleSql(this.cfg, 'reviewer')})
-      WHERE u.tenant_id=$1 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$2 ORDER BY u.display_name, u.id`, [this.cfg.tenantId, p.id]);
+      WHERE u.agency_id=$1 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$2 ORDER BY u.display_name, u.id`, [this.cfg.agencyId, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name }));
   }
 
@@ -318,7 +318,7 @@ export class SecondLookService {
 
   /** Every recorded look at a case, newest first. The caller checks that the person may read the case. */
   async history(caseId: string): Promise<PredictionRow[]> {
-    const rows = await q<any>(this.db, 'SELECT * FROM second_look_predictions WHERE case_id=$1 AND tenant_id=$2 ORDER BY created_at DESC, id', [caseId, this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT * FROM second_look_predictions WHERE case_id=$1 AND agency_id=$2 ORDER BY created_at DESC, id', [caseId, this.cfg.agencyId]);
     return rows.map((r) => ({ id: r.id, caseId: r.case_id, runKind: r.run_kind, sampleMonth: r.sample_month, modelId: r.model_id, modelVersion: r.model_version, listFile: r.list_file, listSha256: r.list_sha256, budget: r.budget, result: r.result, unavailableReason: r.unavailable_reason, firedRanks: JSON.parse(r.fired_ranks), needs: JSON.parse(r.needs), features: JSON.parse(r.features), provenance: r.provenance, runBy: r.run_by, createdAt: new Date(r.created_at).toISOString() }));
   }
 }

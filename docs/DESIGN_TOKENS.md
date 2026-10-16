@@ -31,7 +31,7 @@ Public Sans for all text; Roboto Mono for codes. Smallest text is 14px (`text-xs
 | error on surface | 6.98 ✓ |
 | success on surface | 6.34 ✓ |
 | input border on surface (needs 3) | 6.74 ✓ |
-| focus on surface (needs 3) | 3.20 ✓ |
+| focus on surface (needs 3) | 4.62 ✓ (blue-50v #2672de; 4.06 on #f0f0f0, 3.52 on #dfe1e2) |
 | action-soft-text on action-soft | 7.71 ✓ |
 
 Pass mark is 4.5:1 for text and 3:1 for borders, focus rings and other non-text parts.
@@ -49,3 +49,21 @@ Each part is built on a U.S. Web Design System class where one exists, uses the 
 | Panel | A titled group of content | `border-2` box | Title is an `h2` |
 
 Rules: one Banner per event, one SummaryBox per page at most, and a Disclosure never hides an action the reader must take.
+
+## USWDS rules held by code (2026-10-16)
+
+- Focus color is blue-50v `#2672de`, set by theme. USWDS lets a theme pick its focus color; the default `#2491ff` falls under 3:1 on light gray surfaces.
+- Corner radius uses only USWDS steps: 0, 2px, 4px, 8px or pill.
+- Borders: decoration uses gray-cool-20 `#c6cace`; control edges use base-dark `#565c65`.
+- A State brand color must be a USWDS system color; `src/config.ts` refuses others (list in `config/design/uswds-system-colors.json`).
+- Radios follow the usa-radio look: 20px, 2px edge, no shadow. Close buttons are 44px targets.
+
+## Candidates, not adopted
+
+Pulled in from earlier design and planning artifacts on 2026-10-16 (spec, Open work tracker, items A19, A21). None is in use until a design system is chosen (Open work tracker item 1).
+
+- Role accents: reviewer #0f6460, supervisor #4a50c4, admin #a72f10, policy #783cb9; on the dark menu, the 20 grade of the same hue.
+- Focus ring 4px with a dark inner edge. Today: #2672de, 4.62:1 on white.
+- Sizes: controls 44px high, content 1200px wide, tap targets 48px on phones.
+- Tables become stacked cards below 768px. Money is right-aligned in a monospace face.
+- A State may change only primary, primary-hover and chrome-active, and only if every contrast pair still passes (spec S-46).

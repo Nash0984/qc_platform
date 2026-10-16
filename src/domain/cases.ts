@@ -6,14 +6,14 @@
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); src/export/snapqcs.ts
  * @remarks
- * Data handled: the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is tenant scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
+ * Data handled: the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
  * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
  */
 import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import { type TenantConfig, rolesFor, roleSql } from '../config.js';
+import { type AgencyConfig, rolesFor, roleSql } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import type { Principal, CaseRef } from '../policy/permissions.js';
 import { Policy } from '../policy/permissions.js';
@@ -87,7 +87,7 @@ const CASE_WITH_SUPERVISOR = 'SELECT c.*, u.supervisor_id AS reviewer_supervisor
 export class CaseService {
   readonly policy: Policy;
   private marks: StageMarks;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, readonly qc: QcRules) { this.policy = new Policy(cfg); this.marks = stageMarks(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, readonly qc: QcRules) { this.policy = new Policy(cfg); this.marks = stageMarks(cfg); }
   /** Rules in force for a case: its sample month decides which benefit tables and thresholds apply. */
   private ctx(sampleMonth: string) { return this.qc.context(sampleMonth); }
   /** A result that depends on a threshold FNS has not published cannot be recorded or frozen. */
@@ -100,7 +100,7 @@ export class CaseService {
     throw new DomainError('forbidden', reason, 403);
   }
   private ref(row: any): CaseRef { return { id: row.id, reviewer_id: row.reviewer_id, office: row.office, stage: row.stage, cleared_by: row.cleared_by, reviewer_supervisor_id: row.reviewer_supervisor_id, transmitted_at: row.transmitted_at }; }
-  private async row(id: string) { const r = await one<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.tenant_id=$2`, [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Case not found', 404); return r; }
+  private async row(id: string) { const r = await one<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.agency_id=$2`, [id, this.cfg.agencyId]); if (!r) throw new DomainError('not_found', 'Case not found', 404); return r; }
   private shape(r: any) {
     const data: CaseData = JSON.parse(r.data);
     return { ...r, due_date: ymd(r.due_date), assigned_date: r.assigned_date ? ymd(r.assigned_date) : null, data };
@@ -115,23 +115,23 @@ export class CaseService {
   }
   async notify(caseId: string) {
     if (!this.sinks.size) return;
-    const r = await one<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.tenant_id=$2`, [caseId, this.cfg.tenantId]);
+    const r = await one<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.id=$1 AND c.agency_id=$2`, [caseId, this.cfg.agencyId]);
     if (!r) return;
     for (const s of this.sinks) { try { if (this.policy.canReadCase(s.p, this.ref(r)).allow) s.fn({ caseId, stage: r.stage, stageName: this.stageName(r.stage), at: new Date().toISOString() }); } catch { /* a closed connection removes itself */ } }
   }
-  /** The board: each visible case with its stage, how long it has been there, and days left to the disposal deadline. */
+  /** The board: each visible case with its household head name, its stage, how long it has been there, and days left to the disposal deadline. */
   async board(p: Principal) {
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 ORDER BY c.due_date`, [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 ORDER BY c.due_date`, [this.cfg.agencyId]);
     const today = new Date().toISOString().slice(0, 10);
     const out = rows.filter((r) => this.policy.canReadCase(p, this.ref(r)).allow).map((r) => ({
-      id: r.id, reviewNo: r.review_no, office: r.office, stage: r.stage, stageName: this.stageName(r.stage), enteredStageAt: r.stage_entered_at,
+      id: r.id, reviewNo: r.review_no, head: (typeof r.data === 'string' ? JSON.parse(r.data) : r.data)?.face?.head ?? '', office: r.office, stage: r.stage, stageName: this.stageName(r.stage), enteredStageAt: r.stage_entered_at,
       hoursInStage: Math.round((Date.now() - new Date(r.stage_entered_at).getTime()) / 36e5), due: ymd(r.due_date), daysLeft: diffDays(ymd(r.due_date), today), reviewerId: r.reviewer_id, version: r.version,
     }));
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.board', outcome: 'success', detail: { count: out.length } });
     return { stages: this.cfg.workflow.stages, cases: out };
   }
   private async event(p: Principal | null, caseId: string, kind: 'stage' | 'assignment', from: string | null, to: string, how: 'normal' | 'skip' | 'return' | 'system' = 'normal', reason?: string) {
-    await this.db.query('INSERT INTO case_events (tenant_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [this.cfg.tenantId, caseId, kind, from, to, how, reason ?? null, p?.id ?? 'system']);
+    await this.db.query('INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [this.cfg.agencyId, caseId, kind, from, to, how, reason ?? null, p?.id ?? 'system']);
     await this.notify(caseId);
   }
   /** Stage and assignment history for a case: from, to, how, reason, who, when. */
@@ -139,7 +139,7 @@ export class CaseService {
     const r = await this.row(id);
     const dec = this.policy.canReadCase(p, this.ref(r));
     if (!dec.allow) return this.deny(p, 'case.events', id, dec.reason);
-    return q(this.db, `SELECT e.kind, e.from_value AS "from", e.to_value AS "to", e.how, e.reason, e.by_user AS "by", u.display_name AS "byName", e.at FROM case_events e LEFT JOIN users u ON u.id=e.by_user WHERE e.case_id=$1 AND e.tenant_id=$2 ORDER BY e.id`, [id, this.cfg.tenantId]);
+    return q(this.db, `SELECT e.kind, e.from_value AS "from", e.to_value AS "to", e.how, e.reason, e.by_user AS "by", u.display_name AS "byName", e.at FROM case_events e LEFT JOIN users u ON u.id=e.by_user WHERE e.case_id=$1 AND e.agency_id=$2 ORDER BY e.id`, [id, this.cfg.agencyId]);
   }
   private async save(id: string, d: CaseData, set: Record<string, any> = {}, version?: number) {
     const cols = Object.keys(set); const vals = Object.values(set);
@@ -156,7 +156,7 @@ export class CaseService {
     if (issues.length) { await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { issues, reviewNo: c.reviewNo } }); throw new DomainError('invalid_case', issues.join('; '), 422); }
     const listed = await this.checkSampleList(p, c);
     const id = await this.create(p, c, 'qc', 'Case received from the eligibility system extract');
-    if (listed) await this.db.query('UPDATE sample_list SET case_id=$2 WHERE tenant_id=$1 AND review_no=$3', [this.cfg.tenantId, id, c.reviewNo]);
+    if (listed) await this.db.query('UPDATE sample_list SET case_id=$2 WHERE agency_id=$1 AND review_no=$3', [this.cfg.agencyId, id, c.reviewNo]);
     await this.event(p, id, 'stage', null, this.stageName(0), 'system', 'Case received from the sample list');
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.intake', resourceType: 'case', resourceId: id, outcome: 'success', detail: { reviewNo: c.reviewNo } });
     return id;
@@ -190,7 +190,7 @@ export class CaseService {
       face: c.face, ew: c.ew, sq: { ...c.ew }, ...(c.authorized ? { authorized: { cents: c.authorized.cents, restoredCents: c.authorized.restoredCents ?? 0, source: 'intake' as const } } : {}), tasks: [], docs: [], results: {}, findings: [], narrE: '', narrF: '', compReviewed: false, negDone: false, history: [],
     };
     d.tasks = [
-      { k: 'cert', label: 'Review certification record and eligibility/benefit history', st: 'Open', req: true },
+      { k: 'cert', label: 'Review certification and benefit history', st: 'Open', req: true },
       { k: 'int', label: 'Client interview', st: 'Open', req: true },
       ...(c.ew.earned > 0 ? [{ k: 'emp', label: 'Employer contact: verify gross wages and hours', st: 'Open' as const, req: true }] : []),
       ...(c.ew.rent + c.ew.util > 0 ? [{ k: 'll', label: 'Verify rent and utilities', st: 'Open' as const, req: true }] : []),
@@ -198,23 +198,23 @@ export class CaseService {
     d.docs = [{ elem: 150, label: 'Household composition', st: 'Missing' }, ...(c.ew.earned > 0 ? [{ elem: 311, label: 'Wage verification', st: 'Missing' as const }] : []), ...(c.ew.rent + c.ew.util > 0 ? [{ elem: 363, label: 'Shelter verification', st: 'Missing' as const }] : [])];
     this.hist(d, p, received);
     // X-20.1: the State's household and client identifiers come from the sample list row and are stored exactly as supplied.
-    const ids = kind === 'qc' ? await one<{ household_id: string | null; client_id: string | null }>(this.db, 'SELECT household_id, client_id FROM sample_list WHERE tenant_id=$1 AND review_no=$2 AND case_number=$3', [this.cfg.tenantId, c.reviewNo, c.caseNumber]) : null;
+    const ids = kind === 'qc' ? await one<{ household_id: string | null; client_id: string | null }>(this.db, 'SELECT household_id, client_id FROM sample_list WHERE agency_id=$1 AND review_no=$2 AND case_number=$3', [this.cfg.agencyId, c.reviewNo, c.caseNumber]) : null;
     try {
-      await this.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, household_id, client_id, case_type, sample_month, office, stage, due_date, data, ew_ref, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13)',
-        [id, this.cfg.tenantId, c.reviewNo, c.caseNumber, ids?.household_id ?? null, ids?.client_id ?? null, c.type, c.sampleMonth, c.office, due, JSON.stringify(d), c.ewRef ?? null, kind]);
+      await this.db.query('INSERT INTO cases (id, agency_id, review_no, case_number, household_id, client_id, case_type, sample_month, office, stage, due_date, data, ew_ref, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13)',
+        [id, this.cfg.agencyId, c.reviewNo, c.caseNumber, ids?.household_id ?? null, ids?.client_id ?? null, c.type, c.sampleMonth, c.office, due, JSON.stringify(d), c.ewRef ?? null, kind]);
     } catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'A case with this review number already exists', 409); throw e; }
     return id;
   }
 
   /** DE-1.7: when a sample list is loaded for the month (or the State requires one), a case must be on it. Returns true when it matched a list row. */
   private async checkSampleList(p: Principal, c: { reviewNo: string; caseNumber: string; type: string; sampleMonth: string }): Promise<boolean> {
-    const have = await one<{ n: string }>(this.db, 'SELECT count(*) AS n FROM sample_list WHERE tenant_id=$1 AND sample_month=$2 AND case_type=$3', [this.cfg.tenantId, c.sampleMonth, c.type]);
+    const have = await one<{ n: string }>(this.db, 'SELECT count(*) AS n FROM sample_list WHERE agency_id=$1 AND sample_month=$2 AND case_type=$3', [this.cfg.agencyId, c.sampleMonth, c.type]);
     if (Number(have?.n ?? 0) === 0) {
       if (!this.cfg.sampling?.requireSampleList) return false;
       await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { reviewNo: c.reviewNo, issue: 'no sample list loaded' } });
       throw new DomainError('no_sample_list', `No ${c.type} sample list is loaded for ${c.sampleMonth}, and this State requires one before cases are received.`, 422);
     }
-    const hit = await one<{ case_id: string | null }>(this.db, 'SELECT case_id FROM sample_list WHERE tenant_id=$1 AND review_no=$2 AND case_number=$3 AND sample_month=$4 AND case_type=$5', [this.cfg.tenantId, c.reviewNo, c.caseNumber, c.sampleMonth, c.type]);
+    const hit = await one<{ case_id: string | null }>(this.db, 'SELECT case_id FROM sample_list WHERE agency_id=$1 AND review_no=$2 AND case_number=$3 AND sample_month=$4 AND case_type=$5', [this.cfg.agencyId, c.reviewNo, c.caseNumber, c.sampleMonth, c.type]);
     if (!hit) { await this.audit.append({ actorId: p.id, action: 'case.intake', outcome: 'failure', detail: { reviewNo: c.reviewNo, issue: 'not on the sample list' } }); throw new DomainError('not_on_sample_list', 'This record is not on the sample list for that month and type', 422); }
     if (hit.case_id) throw new DomainError('duplicate', 'This sample record has already been received', 409);
     return true;
@@ -222,7 +222,7 @@ export class CaseService {
 
   // ---------- reading ----------
   async list(p: Principal) {
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 ORDER BY c.due_date ASC`, [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 ORDER BY c.due_date ASC`, [this.cfg.agencyId]);
     const out = [];
     for (const r of rows) if (this.policy.canReadCase(p, this.ref(r)).allow) out.push(this.summary(r));
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.list', outcome: 'success', detail: { count: out.length } });
@@ -240,7 +240,7 @@ export class CaseService {
     const V = s.data.face.program === 'Negative' ? null : this.vary(s);
     const tasks = await q<any>(this.db, "SELECT id, gate_id, kind, status, payload, decision, reason, created_at, decided_at FROM hitl_tasks WHERE case_id=$1 ORDER BY created_at", [id]);
     const clearances = await q<any>(this.db, 'SELECT id, clearer_id, decision, comment, amendments, at FROM clearances WHERE case_id=$1 ORDER BY at', [id]);
-    const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.source, c.info_date::text AS "infoDate", c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.tenant_id=$2 ORDER BY c.at', [id, this.cfg.tenantId]);
+    const contacts = await q<any>(this.db, 'SELECT c.id, c.kind, c.outcome, c.source, c.info_date::text AS "infoDate", c.at, u.display_name AS by FROM contacts c JOIN users u ON u.id=c.by_user WHERE c.case_id=$1 AND c.agency_id=$2 ORDER BY c.at', [id, this.cfg.agencyId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.read', resourceType: 'case', resourceId: id, outcome: 'success' });
     return { summary: this.summary(r), flags: workerFlags(s.data.face, this.cfg.caseFlags?.dormantEbtDays, new Date().toISOString().slice(0, 10)), data: s.data, variance: V, gate: this.gate(s, V), hitl: tasks.map((t) => ({ ...t, payload: JSON.parse(t.payload) })), clearances: clearances.map((c) => ({ ...c, amendments: JSON.parse(c.amendments) })), contacts, toleranceCents: this.qc.toleranceCentsOrNull(s.sample_month), lines: lineLabels(this.qc.labelParams(s.sample_month)), provisional: V ? QcRules.provisional(V.trace) : [] };
   }
@@ -285,7 +285,7 @@ export class CaseService {
     // Only a supervisor who can see the case (unassigned, or assigned to one of their own reviewers) may assign or reassign it.
     const mayManage = this.policy.canReadCase(p, this.ref(r));
     if (!mayManage.allow) return this.deny(p, 'case.assign', id, 'case belongs to another supervisor unit');
-    const roles = await q<any>(this.db, 'SELECT ur.role_id FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE ur.user_id=$1 AND u.tenant_id=$2', [reviewerId, this.cfg.tenantId]);
+    const roles = await q<any>(this.db, 'SELECT ur.role_id FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE ur.user_id=$1 AND u.agency_id=$2', [reviewerId, this.cfg.agencyId]);
     if (!roles.some((x) => rolesFor(this.cfg, 'reviewer').includes(x.role_id))) throw new DomainError('bad_assignee', 'Assignee is not a QC reviewer', 400);
     const nm = await q<any>(this.db, 'SELECT display_name, supervisor_id FROM users WHERE id=$1', [reviewerId]);
     // A supervisor assigns cases to the reviewers who report to them.
@@ -337,8 +337,8 @@ export class CaseService {
     if (kindAt(this.marks, next) === 'clearance') {
       set.item8 = V.item8; set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
       if (this.cfg.workflow.clearance.enabled) {
-        await this.db.query('INSERT INTO hitl_tasks (id, tenant_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-          [randomUUID(), this.cfg.tenantId, 'HG-3', 'second-party-review', id, rolesFor(this.cfg, 'supervisor')[0], JSON.stringify({ item8: V.item8, amount: V.amt })]);
+        await this.db.query('INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          [randomUUID(), this.cfg.agencyId, 'HG-3', 'second-party-review', id, rolesFor(this.cfg, 'supervisor')[0], JSON.stringify({ item8: V.item8, amount: V.amt })]);
       } else set.stage = this.marks.cleared;
     }
     this.hist(s.data, p, `Stage set to ${this.cfg.workflow.stages[set.stage]}`);
@@ -358,7 +358,7 @@ export class CaseService {
     const source = (info?.source ?? '').trim().slice(0, 200) || null;
     if (info?.infoDate && !/^\d{4}-\d{2}-\d{2}$/.test(info.infoDate)) throw new DomainError('bad_date', 'Give the date the information is from as year-month-day', 400);
     const cid = randomUUID();
-    await this.db.query('INSERT INTO contacts (id, tenant_id, case_id, kind, outcome, source, info_date, by_user) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [cid, this.cfg.tenantId, id, kind, outcome.trim().slice(0, 1000), source, info?.infoDate ?? null, p.id]);
+    await this.db.query('INSERT INTO contacts (id, agency_id, case_id, kind, outcome, source, info_date, by_user) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [cid, this.cfg.agencyId, id, kind, outcome.trim().slice(0, 1000), source, info?.infoDate ?? null, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'contact.add', resourceType: 'case', resourceId: id, outcome: 'success', detail: { kind } });
     return cid;
   }
@@ -423,7 +423,7 @@ export class CaseService {
 
   // ---------- model suggestion decisions (HG-2): human accepts or rejects ----------
   async decideSuggestion(p: Principal, taskId: string, accept: boolean, reason: string) {
-    const t = await one<any>(this.db, 'SELECT * FROM hitl_tasks WHERE id=$1 AND tenant_id=$2', [taskId, this.cfg.tenantId]);
+    const t = await one<any>(this.db, 'SELECT * FROM hitl_tasks WHERE id=$1 AND agency_id=$2', [taskId, this.cfg.agencyId]);
     if (!t) throw new DomainError('not_found', 'Task not found', 404);
     const r = await this.row(t.case_id);
     const dec = this.policy.canDecide(p, t.gate_id, { case: this.ref(r) });
@@ -459,8 +459,8 @@ export class CaseService {
       if (!['narrE', 'narrF'].includes(a.field)) throw new DomainError('amend_field', `Field ${a.field} cannot be amended at clearance`, 400);
       if (body.decision === 'cleared') (s.data as any)[a.field] = String(a.to);
     }
-    await this.db.query('INSERT INTO clearances (tenant_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-      [this.cfg.tenantId, id, r.reviewer_id, p.id, body.decision, body.comment ?? '', JSON.stringify(am)]);
+    await this.db.query('INSERT INTO clearances (agency_id, case_id, reviewer_id, clearer_id, decision, comment, amendments) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [this.cfg.agencyId, id, r.reviewer_id, p.id, body.decision, body.comment ?? '', JSON.stringify(am)]);
     await this.db.query("UPDATE hitl_tasks SET status='decided', decision=$2, reason=$3, decided_by=$4, decided_at=now() WHERE case_id=$1 AND gate_id='HG-3' AND status='open'", [id, body.decision, body.comment ?? '', p.id]);
     if (body.decision === 'returned') {
       s.data.returnComment = body.comment; this.hist(s.data, p, `Returned for reconsideration: ${body.comment}`);
@@ -495,7 +495,7 @@ export class CaseService {
   }
 
   async hitlQueue(p: Principal) {
-    const rows = await q<any>(this.db, "SELECT t.*, c.review_no, c.case_number, c.office, c.reviewer_id FROM hitl_tasks t JOIN cases c ON c.id=t.case_id WHERE t.tenant_id=$1 AND t.status='open' ORDER BY t.created_at", [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, "SELECT t.*, c.review_no, c.case_number, c.office, c.reviewer_id FROM hitl_tasks t JOIN cases c ON c.id=t.case_id WHERE t.agency_id=$1 AND t.status='open' ORDER BY t.created_at", [this.cfg.agencyId]);
     const out = rows.filter((t) => {
       if (!p.roles.includes(t.required_role)) return false;
       if (rolesFor(this.cfg, 'reviewer').includes(t.required_role)) return t.assignee_id === p.id || t.reviewer_id === p.id;
@@ -517,12 +517,12 @@ export class CaseService {
     const last = await one<any>(this.db, 'SELECT round, frozen_at FROM case_results WHERE case_id=$1 ORDER BY round DESC LIMIT 1', [r.id]);
     const returned = last ? await one(this.db, `SELECT 1 FROM regional_outcomes WHERE case_id=$1 AND outcome='returned' AND at > $2`, [r.id, last.frozen_at]) : null;
     const round = last ? Number(last.round) + (returned ? 1 : 0) : 1;
-    await this.db.query('INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (case_id, round) DO NOTHING',
-      [r.id, round, this.cfg.tenantId, V.item8, V.authorizedCents, V.amt, trace.some((t) => t.belowTier), V.item71, inputHash, JSON.stringify(trace), ruleSetHash, p.id]);
+    await this.db.query('INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, item71, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (case_id, round) DO NOTHING',
+      [r.id, round, this.cfg.agencyId, V.item8, V.authorizedCents, V.amt, trace.some((t) => t.belowTier), V.item71, inputHash, JSON.stringify(trace), ruleSetHash, p.id]);
   }
   private async exportRows(rows: any[]): Promise<ExportCase[]> {
     const frozen = new Map<string, any>();
-    for (const f of await q<any>(this.db, 'SELECT DISTINCT ON (case_id) * FROM case_results WHERE tenant_id=$1 ORDER BY case_id, round DESC', [this.cfg.tenantId])) frozen.set(f.case_id, f);
+    for (const f of await q<any>(this.db, 'SELECT DISTINCT ON (case_id) * FROM case_results WHERE agency_id=$1 ORDER BY case_id, round DESC', [this.cfg.agencyId])) frozen.set(f.case_id, f);
     const missing = rows.filter((r) => !frozen.has(r.id)).map((r) => r.review_no);
     if (missing.length) throw new DomainError('no_frozen_result', `These cases have no result frozen at clearance: ${missing.join(', ')}`, 409);
     return rows.map((r) => {
@@ -533,11 +533,11 @@ export class CaseService {
   }
   async draftTransmittal(p: Principal, fy: number) {
     if (!this.policy.has(p, 'transmit:create')) return this.deny(p, 'transmittal.draft', undefined, 'only the State QC Director drafts transmittals');
-    const open = await q<any>(this.db, "SELECT case_ids FROM transmittals WHERE tenant_id=$1 AND status IN ('drafted','released')", [this.cfg.tenantId]);
+    const open = await q<any>(this.db, "SELECT case_ids FROM transmittals WHERE agency_id=$1 AND status IN ('drafted','released')", [this.cfg.agencyId]);
     const taken = new Set<string>(open.flatMap((t) => JSON.parse(t.case_ids) as string[]));
     // The federal fiscal year runs October to September: a sample month of 2026-10 belongs to FY2027.
     const fyOf = (sm: string) => { const [y, m] = sm.split('-').map(Number); return m >= 10 ? y + 1 : y; };
-    const all = await q<any>(this.db, "SELECT * FROM cases WHERE tenant_id=$1 AND kind='qc' AND stage=$2 AND case_type='Active' ORDER BY review_no", [this.cfg.tenantId, this.marks.cleared]);
+    const all = await q<any>(this.db, "SELECT * FROM cases WHERE agency_id=$1 AND kind='qc' AND stage=$2 AND case_type='Active' ORDER BY review_no", [this.cfg.agencyId, this.marks.cleared]);
     const rows = all.filter((r) => !taken.has(r.id) && fyOf(r.sample_month) === fy);
     if (!rows.length) throw new DomainError('nothing_to_send', `No cleared cases for fiscal year ${fy} that are not already sent to the Federal office`, 409);
     const cases = await this.exportRows(rows);
@@ -545,37 +545,37 @@ export class CaseService {
     if (errs.length) throw new DomainError('export_invalid', 'Export validation failed', 422, errs);
     const file = buildUpload(cases, { caseType: 'Active', fy, stateFips: this.cfg.brand.stateFips, stateName: this.cfg.brand.stateName });
     const id = randomUUID();
-    await this.db.query('INSERT INTO transmittals (id, tenant_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [id, this.cfg.tenantId, fy, 'Active', cases.length, JSON.stringify(rows.map((r) => r.id)), file, createHash('sha256').update(file).digest('hex'), p.id]);
+    await this.db.query('INSERT INTO transmittals (id, agency_id, fiscal_year, case_type, review_count, case_ids, file_text, file_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [id, this.cfg.agencyId, fy, 'Active', cases.length, JSON.stringify(rows.map((r) => r.id)), file, createHash('sha256').update(file).digest('hex'), p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.draft', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: cases.length, fy } });
     return { id, count: cases.length };
   }
   async approveTransmittal(p: Principal, id: string) {
     const dec = this.policy.canDecide(p, 'HG-5');
     if (!dec.allow) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { reason: dec.reason } }); throw new DomainError(dec.needsStepUp ? 'step_up_required' : 'forbidden', dec.reason, dec.needsStepUp ? 401 : 403); }
-    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!t) throw new DomainError('not_found', 'That Federal office upload was not found. Check the list and try again.', 404);
     if (t.status !== 'drafted') throw new DomainError('wrong_state', 'This upload has already been approved or is not ready. Refresh the page to see its status.', 409);
     const ids: string[] = JSON.parse(t.case_ids);
-    const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE tenant_id=$1 AND id = ANY($2::text[])", [this.cfg.tenantId, ids]);
-    const still = await q<any>(this.db, "SELECT id FROM cases WHERE tenant_id=$1 AND stage=$3 AND id = ANY($2::text[])", [this.cfg.tenantId, ids, this.marks.cleared]);
+    const clearedBy = await q<any>(this.db, "SELECT DISTINCT cleared_by FROM cases WHERE agency_id=$1 AND id = ANY($2::text[])", [this.cfg.agencyId, ids]);
+    const still = await q<any>(this.db, "SELECT id FROM cases WHERE agency_id=$1 AND stage=$3 AND id = ANY($2::text[])", [this.cfg.agencyId, ids, this.marks.cleared]);
     if (still.length !== ids.length) throw new DomainError('case_set_changed', 'The cases in this upload have changed since you drafted it. Draft it again.', 409);
     if (clearedBy.some((x) => x.cleared_by === p.id)) { await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'deny', detail: { rule: 'SOD-3' } }); throw new DomainError('forbidden', 'The approver cleared cases in this batch', 403); }
     const upd = await this.db.query("UPDATE transmittals SET status='released', approved_by=$2, approved_at=now() WHERE id=$1 AND status='drafted' RETURNING id", [id, p.id]);
     if (!(upd as any).rows?.length) throw new DomainError('wrong_state', 'This upload has already been approved or is not ready. Refresh the page to see its status.', 409);
-    await this.db.query("UPDATE cases SET stage=$3, transmitted_at=now(), version=version+1 WHERE tenant_id=$1 AND stage=$4 AND id = ANY($2::text[])", [this.cfg.tenantId, ids, this.marks.released, this.marks.cleared]);
+    await this.db.query("UPDATE cases SET stage=$3, transmitted_at=now(), version=version+1 WHERE agency_id=$1 AND stage=$4 AND id = ANY($2::text[])", [this.cfg.agencyId, ids, this.marks.released, this.marks.cleared]);
     for (const cid of ids) await this.event(p, cid, 'stage', this.stageName(this.marks.cleared), this.stageName(this.marks.released), 'normal', `Released in transmittal ${id}`);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'transmittal.approve', resourceType: 'transmittal', resourceId: id, outcome: 'success', detail: { count: t.review_count, fileHash: t.file_hash, note: 'Released in this demo to a file only; no live submission to SNAP-QCS' } });
   }
   async getTransmittal(p: Principal, id: string) {
     if (!this.policy.has(p, 'transmit:create') && !this.policy.has(p, 'case:read:all')) return this.deny(p, 'transmittal.read', undefined, 'no access');
-    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const t = await one<any>(this.db, 'SELECT * FROM transmittals WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!t) throw new DomainError('not_found', 'That Federal office upload was not found. Check the list and try again.', 404);
     return t;
   }
   async listTransmittals(p: Principal) {
     if (!this.policy.has(p, 'transmit:create')) return this.deny(p, 'transmittal.list', undefined, 'no access');
-    return q(this.db, 'SELECT id, fiscal_year, case_type, review_count, status, created_at, approved_at FROM transmittals WHERE tenant_id=$1 ORDER BY created_at DESC', [this.cfg.tenantId]);
+    return q(this.db, 'SELECT id, fiscal_year, case_type, review_count, status, created_at, approved_at FROM transmittals WHERE agency_id=$1 ORDER BY created_at DESC', [this.cfg.agencyId]);
   }
 
   /** The dollar facts of one completed review, in cents: what was issued, and the error amount split into over- and underissuance.
@@ -591,7 +591,7 @@ export class CaseService {
   /** Error rates by office over transmitted Active reviews: the same counting as `analytics` (cases with an error over cases reviewed, error dollars over dollars issued).
    *  Run by the system, so no one's access limit applies; it feeds the office error-rate alerts (X-18.3) and returns counts only. */
   async officeRates(): Promise<{ office: string; cases: number; errors: number; caseRate: number | null; issuedCents: number; errorCents: number; dollarRate: number | null }[]> {
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage=$2`, [this.cfg.tenantId, this.marks.released]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage=$2`, [this.cfg.agencyId, this.marks.released]);
     const by = new Map<string, { cases: number; errors: number; issued: number; err$: number }>();
     for (const s of rows.map((r) => this.shape(r))) {
       const f = this.reviewFacts(s);
@@ -607,7 +607,7 @@ export class CaseService {
   async paymentErrorFacts(p: Principal) {
     if (this.policy.analyticsScope(p) !== 'state') return this.deny(p, 'analytics.read', undefined, 'statewide access is required');
     const post = this.policy.postTransmissionOnly(p);
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.agencyId, this.marks.clearance]);
     return rows.filter((r) => !post || r.stage === this.marks.released).map((r) => this.shape(r)).map((s) => ({ id: s.id as string, sampleMonth: s.sample_month as string, office: s.office as string, ...this.reviewFacts(s) }));
   }
 
@@ -621,8 +621,8 @@ export class CaseService {
     if (!scope || !this.policy.has(p, need)) return this.deny(p, 'findings.read', undefined, 'no permission to read findings about eligibility work');
     if (!p.staffRef) throw new DomainError('no_staff_ref', 'Your sign-in did not carry your staff id from the eligibility system, so your cases cannot be found. Ask the eligibility system team to send it.', 409);
     const rows = scope === 'self'
-      ? await q<any>(this.db, 'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE tenant_id=$1 AND transmitted_at IS NOT NULL AND ew_ref=$2 ORDER BY sample_month DESC, review_no', [this.cfg.tenantId, p.staffRef])
-      : await q<any>(this.db, 'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE tenant_id=$1 AND transmitted_at IS NOT NULL AND ew_ref IN (SELECT staff_ref FROM users WHERE tenant_id=$1 AND staff_manager_ref=$2 AND staff_ref IS NOT NULL) ORDER BY sample_month DESC, review_no', [this.cfg.tenantId, p.staffRef]);
+      ? await q<any>(this.db, 'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref=$2 ORDER BY sample_month DESC, review_no', [this.cfg.agencyId, p.staffRef])
+      : await q<any>(this.db, 'SELECT id, review_no, case_number, sample_month, office, ew_ref, data FROM cases WHERE agency_id=$1 AND transmitted_at IS NOT NULL AND ew_ref IN (SELECT staff_ref FROM users WHERE agency_id=$1 AND staff_manager_ref=$2 AND staff_ref IS NOT NULL) ORDER BY sample_month DESC, review_no', [this.cfg.agencyId, p.staffRef]);
     const cases = rows.map((r) => {
       const d = JSON.parse(r.data) as CaseData;
       return { id: r.id as string, reviewNo: r.review_no as string, caseNumber: r.case_number as string, sampleMonth: r.sample_month as string, office: r.office as string, ...(scope === 'team' ? { workerRef: r.ew_ref as string } : {}),
@@ -639,7 +639,7 @@ export class CaseService {
     const scope = this.policy.analyticsScope(p);
     if (scope === 'none') return this.deny(p, 'analytics.read', undefined, 'no analytics access');
     const post = this.policy.postTransmissionOnly(p);
-    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.tenant_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.tenantId, this.marks.clearance]);
+    const rows = await q<any>(this.db, `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`, [this.cfg.agencyId, this.marks.clearance]);
     const use = rows.filter((r) => {
       if ((post || opts?.releasedOnly) && r.stage !== this.marks.released) return false; // QC results are not shared before transmission to FNS
       if (scope === 'office') return r.office === p.office;

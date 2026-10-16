@@ -49,7 +49,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
     const p = await principalOf(req);
     if (auth.policy.analyticsScope(p) !== 'state') { await audit.append({ actorId: p.id, actorRoles: p.roles, action: 'report.federal_agreement', resourceType: 'report', outcome: 'deny', detail: { reason: 'needs State-level analytics' } }); throw new AuthError('forbidden', 'Not permitted', 403); }
     const b = z.object({ from: z.string().regex(/^\d{4}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}$/).optional() }).parse(req.query);
-    const r = await federalAgreement(d.db, d.cfg.tenantId, stageMarks(d.cfg).released, b);
+    const r = await federalAgreement(d.db, d.cfg.agencyId, stageMarks(d.cfg).released, b);
     await audit.append({ actorId: p.id, actorRoles: p.roles, action: 'report.federal_agreement', resourceType: 'report', outcome: 'success', detail: { rows: r.rows.length, from: b.from, to: b.to } });
     return { ...r, csv: federalAgreementCsv(r) };
   });
@@ -73,8 +73,8 @@ export function registerAnalyticsRoutes(h: Hub): void {
     // Reviewer quality view: workload and rework rates only. Deliberately NOT error counts per reviewer (QC Policy Memo 16-02: metrics must not incentivize undercounting errors). Error types by reviewer exist only as a supervisor-only training report, /api/reports/error-types, labelled not for ranking.
     const statewide = auth.policy.has(p, 'coaching:read:state'); // the director oversees all supervisors; a supervisor sees only their own reviewers
     const rows = await q<any>(d.db, `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=$2 THEN 1 ELSE 0 END) AS submitted,
-      (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.tenant_id=u.tenant_id AND cl.decision='returned') AS returned
-      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(d.cfg, 'reviewer')}) LEFT JOIN cases c ON c.reviewer_id=u.id AND c.tenant_id=u.tenant_id AND c.kind='qc' WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$3'} GROUP BY u.id, u.display_name`, statewide ? [d.cfg.tenantId, stageMarks(d.cfg).clearance] : [d.cfg.tenantId, stageMarks(d.cfg).clearance, p.id]);
+      (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.agency_id=u.agency_id AND cl.decision='returned') AS returned
+      FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(d.cfg, 'reviewer')}) LEFT JOIN cases c ON c.reviewer_id=u.id AND c.agency_id=u.agency_id AND c.kind='qc' WHERE u.agency_id=$1${statewide ? '' : ' AND u.supervisor_id=$3'} GROUP BY u.id, u.display_name`, statewide ? [d.cfg.agencyId, stageMarks(d.cfg).clearance] : [d.cfg.agencyId, stageMarks(d.cfg).clearance, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name, cases: Number(r.cases), submitted: Number(r.submitted), returned: Number(r.returned) }));
   });
 

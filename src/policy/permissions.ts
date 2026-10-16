@@ -10,7 +10,7 @@
  * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` , `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import { stageMarks, type StageMarks } from '../domain/stages.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 
 export interface Principal {
   id: string;
@@ -27,7 +27,7 @@ export interface Decision { allow: boolean; reason: string; rule?: string; needs
 
 export class Policy {
   private marks: StageMarks;
-  constructor(private cfg: TenantConfig) { this.marks = stageMarks(cfg); }
+  constructor(private cfg: AgencyConfig) { this.marks = stageMarks(cfg); }
 
   permissionsOf(p: Principal): Set<string> {
     const s = new Set<string>();

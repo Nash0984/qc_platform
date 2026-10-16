@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -30,7 +30,7 @@ export const maskName = (n: string | null | undefined): string | null => {
 export class CallCenterService {
   readonly policy: Policy;
   private sinks = new Map<string, Set<Sink>>();
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
   private on() {
     if (!this.cfg.callCenter?.enabled) throw new DomainError('CALLCENTER_DISABLED', 'The call-center module is not enabled for this state.', 404);
@@ -53,22 +53,22 @@ export class CallCenterService {
     const b = z.object({ number: z.string().min(7).max(20), language: z.string().min(2).max(10).optional(), queue: z.string().max(60).optional() }).strict().parse(input);
     const lang = c.languages.some((l) => l.code === b.language) ? b.language! : c.languages[0].code;
     const h = callerHash(b.number)!;
-    const pref = await one<any>(this.db, `SELECT case_ref FROM contact_preferences WHERE tenant_id=$1 AND address_hash=$2 AND channel IN ('voice','sms') ORDER BY updated_at DESC LIMIT 1`, [this.cfg.tenantId, h]);
-    const cs = pref ? await one<any>(this.db, 'SELECT id, review_no, data FROM cases WHERE tenant_id=$1 AND (review_no=$2 OR case_number=$2)', [this.cfg.tenantId, pref.case_ref]) : null;
+    const pref = await one<any>(this.db, `SELECT case_ref FROM contact_preferences WHERE agency_id=$1 AND address_hash=$2 AND channel IN ('voice','sms') ORDER BY updated_at DESC LIMIT 1`, [this.cfg.agencyId, h]);
+    const cs = pref ? await one<any>(this.db, 'SELECT id, review_no, data FROM cases WHERE agency_id=$1 AND (review_no=$2 OR case_number=$2)', [this.cfg.agencyId, pref.case_ref]) : null;
     const callId = randomUUID();
-    await this.db.query('INSERT INTO call_records (id,tenant_id,direction,caller_hash,case_id,language,queue) VALUES ($1,$2,$3,$4,$5,$6,$7)', [callId, this.cfg.tenantId, 'inbound', h, cs?.id ?? null, lang, b.queue ?? null]);
+    await this.db.query('INSERT INTO call_records (id,agency_id,direction,caller_hash,case_id,language,queue) VALUES ($1,$2,$3,$4,$5,$6,$7)', [callId, this.cfg.agencyId, 'inbound', h, cs?.id ?? null, lang, b.queue ?? null]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'call.inbound', resourceType: 'call', resourceId: callId, outcome: 'success', detail: { matched: !!cs, language: lang } });
     this.pop({ type: 'screen_pop', callId, caseId: cs?.id ?? null, reviewNo: cs?.review_no ?? null, name: cs ? maskName(JSON.parse(cs.data).face?.head) : null, language: lang, at: new Date().toISOString() });
     return { callId, matched: !!cs };
   }
 
-  private pop(e: PopEvent) { for (const s of this.sinks.get(this.cfg.tenantId) ?? []) { try { s(e); } catch { /* a closed connection is removed by its own close handler */ } } }
+  private pop(e: PopEvent) { for (const s of this.sinks.get(this.cfg.agencyId) ?? []) { try { s(e); } catch { /* a closed connection is removed by its own close handler */ } } }
   /** Staff screen subscription (server-sent events). Returns an unsubscribe function. */
   async subscribe(p: Principal, sink: Sink): Promise<() => void> {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle')) return this.deny(p, 'call.subscribe', 'no permission to take calls');
-    const set = this.sinks.get(this.cfg.tenantId) ?? new Set<Sink>();
-    set.add(sink); this.sinks.set(this.cfg.tenantId, set);
+    const set = this.sinks.get(this.cfg.agencyId) ?? new Set<Sink>();
+    set.add(sink); this.sinks.set(this.cfg.agencyId, set);
     return () => { set.delete(sink); };
   }
 
@@ -76,7 +76,7 @@ export class CallCenterService {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle')) return this.deny(p, 'call.answer', 'no permission to take calls');
     z.enum(['given', 'declined', 'not_asked']).parse(recording);
-    const r = await this.db.query(`UPDATE call_records SET status='answered', handled_by=$3, recording_consent=$4 WHERE id=$1 AND tenant_id=$2 AND status='ringing' RETURNING id`, [callId, this.cfg.tenantId, p.id, recording]);
+    const r = await this.db.query(`UPDATE call_records SET status='answered', handled_by=$3, recording_consent=$4 WHERE id=$1 AND agency_id=$2 AND status='ringing' RETURNING id`, [callId, this.cfg.agencyId, p.id, recording]);
     if (!r.rows.length) throw new DomainError('wrong_state', 'Call is not ringing', 409);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'call.answer', resourceType: 'call', resourceId: callId, outcome: 'success', detail: { recording } });
   }
@@ -88,7 +88,7 @@ export class CallCenterService {
   async complete(p: Principal, callId: string) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle')) return this.deny(p, 'call.complete', 'no permission to take calls');
-    await this.db.query(`UPDATE call_records SET status='completed', ended_at=now() WHERE id=$1 AND tenant_id=$2 AND status='answered' AND handled_by=$3`, [callId, this.cfg.tenantId, p.id]);
+    await this.db.query(`UPDATE call_records SET status='completed', ended_at=now() WHERE id=$1 AND agency_id=$2 AND status='answered' AND handled_by=$3`, [callId, this.cfg.agencyId, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'call.complete', resourceType: 'call', resourceId: callId, outcome: 'success', detail: {} });
   }
 
@@ -97,24 +97,24 @@ export class CallCenterService {
     const c = this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle')) return this.deny(p, 'call.callback', 'no permission to take calls');
     const b = z.object({ caseId: z.string(), language: z.string().max(10).optional() }).strict().parse(input);
-    const cs = await one<any>(this.db, 'SELECT review_no FROM cases WHERE id=$1 AND tenant_id=$2', [b.caseId, this.cfg.tenantId]);
+    const cs = await one<any>(this.db, 'SELECT review_no FROM cases WHERE id=$1 AND agency_id=$2', [b.caseId, this.cfg.agencyId]);
     if (!cs) throw new DomainError('not_found', 'Case not found', 404);
-    const ok = await one<any>(this.db, `SELECT 1 FROM contact_preferences WHERE tenant_id=$1 AND case_ref=$2 AND channel IN ('voice','sms') AND consent='granted'`, [this.cfg.tenantId, cs.review_no]);
+    const ok = await one<any>(this.db, `SELECT 1 FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel IN ('voice','sms') AND consent='granted'`, [this.cfg.agencyId, cs.review_no]);
     if (!ok) throw new DomainError('NO_CONSENT', 'The client has not agreed to be called back.', 409);
     const id = randomUUID(), due = new Date(Date.now() + c.callbackWithinHours * 3_600_000);
-    await this.db.query('INSERT INTO callback_requests (id,tenant_id,case_id,language,due_at,created_by) VALUES ($1,$2,$3,$4,$5,$6)', [id, this.cfg.tenantId, b.caseId, b.language ?? c.languages[0].code, due.toISOString(), p.id]);
+    await this.db.query('INSERT INTO callback_requests (id,agency_id,case_id,language,due_at,created_by) VALUES ($1,$2,$3,$4,$5,$6)', [id, this.cfg.agencyId, b.caseId, b.language ?? c.languages[0].code, due.toISOString(), p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'call.callback', resourceType: 'call', resourceId: id, outcome: 'success', detail: { caseId: b.caseId } });
     return { id, dueAt: due.toISOString() };
   }
   async callbacks(p: Principal) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle')) return this.deny(p, 'call.callbacks', 'no permission to take calls');
-    return q(this.db, `SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.tenant_id=$1 AND r.status IN ('pending','claimed') ORDER BY r.due_at LIMIT 200`, [this.cfg.tenantId]);
+    return q(this.db, `SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN ('pending','claimed') ORDER BY r.due_at LIMIT 200`, [this.cfg.agencyId]);
   }
   async claimCallback(p: Principal, id: string) {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle')) return this.deny(p, 'call.claim', 'no permission to take calls');
-    const r = await this.db.query(`UPDATE callback_requests SET status='claimed', claimed_by=$3 WHERE id=$1 AND tenant_id=$2 AND status='pending' RETURNING id`, [id, this.cfg.tenantId, p.id]);
+    const r = await this.db.query(`UPDATE callback_requests SET status='claimed', claimed_by=$3 WHERE id=$1 AND agency_id=$2 AND status='pending' RETURNING id`, [id, this.cfg.agencyId, p.id]);
     if (!r.rows.length) throw new DomainError('wrong_state', 'Already claimed or closed', 409);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'call.claim', resourceType: 'call', resourceId: id, outcome: 'success', detail: {} });
   }
@@ -122,9 +122,9 @@ export class CallCenterService {
     this.on();
     if (p.kind !== 'human' || !this.can(p, 'call:handle')) return this.deny(p, 'call.finish', 'no permission to take calls');
     const o = z.string().trim().min(3).max(300).parse(outcome);
-    const r = await this.db.query(`UPDATE callback_requests SET status='done', outcome=$4 WHERE id=$1 AND tenant_id=$2 AND status='claimed' AND claimed_by=$3 RETURNING case_id`, [id, this.cfg.tenantId, p.id, o]);
+    const r = await this.db.query(`UPDATE callback_requests SET status='done', outcome=$4 WHERE id=$1 AND agency_id=$2 AND status='claimed' AND claimed_by=$3 RETURNING case_id`, [id, this.cfg.agencyId, p.id, o]);
     if (!r.rows.length) throw new DomainError('wrong_state', 'Claim it first, and only the person who claimed it can close it', 409);
-    await this.db.query('INSERT INTO contacts (id,tenant_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.tenantId, (r.rows[0] as any).case_id, 'Phone call', `Callback: ${o}`, p.id]);
+    await this.db.query('INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), this.cfg.agencyId, (r.rows[0] as any).case_id, 'Phone call', `Callback: ${o}`, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'call.finish', resourceType: 'call', resourceId: id, outcome: 'success', detail: {} });
   }
 }

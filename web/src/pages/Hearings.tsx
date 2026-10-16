@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fair hearings: record a notice, take a hearing request, schedule, handle continuances and interpreters, mark held, write and approve the decision, and set the day counts the State uses.
+ * @file Fair hearings: record a notice, take a hearing request, schedule, handle continuances and interpreters, mark held, write and approve the decision, and set the deadlines (day counts) the State uses.
  * @module pages/Hearings
  * @remarks
  * Data handled: Case ids, review numbers, notice and hearing dates, officer names, decision text and the held benefit amount. All go to the server; nothing is kept in the browser.
@@ -10,25 +10,27 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { api, has, fmtD } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
-import { Actions, AreaField, Form, PickField, TextField } from "@/components/app/form";
+import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
 import { Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const err = (e: unknown) => toast.error((e as Error).message);
-const d10 = (v: unknown) => (v ? String(v).slice(0, 10) : "");
+const d10 = (v: unknown) => (v ? fmtD(String(v).slice(0, 10)) : "");
+const KIND: Record<string, string> = { adverse_action: "Notice of change to benefits", interview_request: "Interview request", verification_request: "Request for documents", reminder: "Reminder" };
 const STATUS: Record<string, string> = { requested: "Requested", scheduled: "Scheduled", held: "Held", decision_review: "Decision waiting for review", decided: "Decided", withdrawn: "Withdrawn" };
 const AID: Record<string, string> = { none: "", active: "Benefit held", resolved: "Hold ended", opted_out: "Household gave up the hold" };
 
 export default function Hearings() {
+  const [tab, setTab] = useState("hearings");
   return (
     <>
       <PageHead title="Fair hearings" sub="A household can ask for a hearing when they disagree with a change. The time to ask counts from the date on the notice." />
-      <Tabs defaultValue="hearings">
-        <TabsList className="mb-4"><TabsTrigger value="hearings">Hearings</TabsTrigger><TabsTrigger value="notices">Notices</TabsTrigger><TabsTrigger value="settings">Day counts</TabsTrigger></TabsList>
-        <TabsContent value="hearings"><List /></TabsContent>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-4"><TabsTrigger value="hearings">Hearings</TabsTrigger><TabsTrigger value="notices">Notices</TabsTrigger><TabsTrigger value="settings">Deadlines</TabsTrigger></TabsList>
+        <TabsContent value="hearings"><List toNotices={() => setTab("notices")} /></TabsContent>
         <TabsContent value="notices"><Notices /></TabsContent>
         <TabsContent value="settings"><Settings /></TabsContent>
       </Tabs>
@@ -36,43 +38,56 @@ export default function Hearings() {
   );
 }
 
-function List() {
+function List({ toNotices }: { toNotices: () => void }) {
   const { data, error, loading, reload } = useApi<any[]>("/api/hearings");
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
-  return !data?.length ? <Empty>No hearing requests yet. Record a notice, then take a request from the Notices tab.</Empty> : <div className="space-y-4">{data.map((h) => <Row key={h.id} h={h} reload={reload} />)}</div>;
+  return !data?.length ? (
+    <Panel title="No hearing requests yet">
+      <ol className="usa-process-list">
+        <li className="usa-process-list__item"><h3 className="usa-process-list__heading">Record the notice</h3><p className="margin-top-05">Notices made in Letters are added on their own. Record a notice from your State's system on the Notices tab.</p></li>
+        <li className="usa-process-list__item"><h3 className="usa-process-list__heading">Take the hearing request</h3><p className="margin-top-05">When the household asks for a hearing, choose Take a hearing request next to its notice.</p></li>
+      </ol>
+      {has("hearing:manage") && <Actions><Button onClick={toNotices}>Record a notice</Button></Actions>}
+    </Panel>) : <div className="space-y-4">{data.map((h) => <Row key={h.id} h={h} reload={reload} />)}</div>;
 }
 
 function Row({ h, reload }: { h: any; reload: () => void }) {
   const [f, setF] = useState({ date: "", officer: "", reason: "", newDate: "", recordRef: "", lang: "", note: "", outcome: "upheld", findings: "", conclusions: "", order: "" });
   const act = (fn: () => Promise<unknown>, ok: string) => async () => { try { await fn(); toast.success(ok); reload(); } catch (e) { err(e); } };
   const manage = has("hearing:manage"), decide = has("hearing:decide");
+  const sched = useCheck([["date", !!f.date, "Enter the hearing date"], ["officer", f.officer.trim().length >= 2, "Enter the hearing officer's name"]]);
+  const heldChk = useCheck([["rec", f.recordRef.trim().length >= 3, "Say where the hearing record is kept"]]);
+  const later = useCheck([["reason", f.reason.trim().length >= 5, "Write the reason in at least 5 characters"]]);
+  const interp = useCheck([["lang", f.lang.trim().length >= 2, "Enter the language code, for example es"]]);
+  const optOut = useCheck([["note", f.note.trim().length >= 5, "Say where the written agreement is kept"]]);
+  const dec = useCheck([["findings", f.findings.trim().length >= 10, "Write the findings of fact in at least 10 characters"], ["conclusions", f.conclusions.trim().length >= 10, "Write the conclusions of law in at least 10 characters"], ["order", f.order.trim().length >= 5, "Write the order in at least 5 characters"]]);
   return (
     <Panel title={`${h.reviewNo} · ${STATUS[h.status]}`} className="text-sm">
       <p>Notice {d10(h.noticeDate)} · asked {d10(h.requestedOn)} · decision due {d10(h.finalActionDue)} {h.overdue && <Chip tone="bad">Late</Chip>} {AID[h.aidPending] && <Chip tone={h.aidPending === "active" ? "warn" : "neutral"}>{AID[h.aidPending]}{h.aidPending === "active" ? ` at $${Number(h.frozenBenefit).toFixed(0)}` : ""}</Chip>}</p>
       {h.scheduledFor && <p>Hearing {d10(h.scheduledFor)} with {h.officer} · {h.continuances} continuance(s) used</p>}
       {h.outcome && <p>Outcome: <b>{h.outcome}</b>{h.complianceDue ? ` · carry out by ${d10(h.complianceDue)}` : ""} {h.compliedOn ? <Chip tone="ok">Carried out {d10(h.compliedOn)}</Chip> : h.complianceOverdue && <Chip tone="bad">Late</Chip>}</p>}
       {manage && h.status === "decided" && h.complianceDue && !h.compliedOn && <Actions><Button size="sm" variant="outline" onClick={act(() => api("POST", `/api/hearings/${h.id}/compliance`, {}), "Marked as carried out")}>Mark the order as carried out</Button></Actions>}
-      {manage && h.status === "requested" && <Form className="mt-2" onSubmit={act(() => api("POST", `/api/hearings/${h.id}/schedule`, { date: f.date, officer: f.officer }), "Scheduled")}>
-        <TextField className="max-w-[12rem]" label="Hearing date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /><TextField className="max-w-sm" label="Hearing officer" value={f.officer} onChange={(e) => setF({ ...f, officer: e.target.value })} />
-        <Actions><Button type="submit" disabled={!f.date || f.officer.trim().length < 2}>Schedule</Button></Actions></Form>}
+      {manage && h.status === "requested" && <Form check={sched} className="mt-2" onSubmit={sched.submit(act(() => api("POST", `/api/hearings/${h.id}/schedule`, { date: f.date, officer: f.officer }), "Scheduled"))}>
+        <TextField id={sched.id("date")} error={sched.err("date")} className="max-w-[12rem]" label="Hearing date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /><TextField id={sched.id("officer")} error={sched.err("officer")} className="max-w-sm" label="Hearing officer" value={f.officer} onChange={(e) => setF({ ...f, officer: e.target.value })} />
+        <Actions><Button type="submit">Schedule the hearing</Button></Actions></Form>}
       {manage && h.status === "scheduled" && <div className="mt-2 space-y-3">
-        <Form onSubmit={act(() => api("POST", `/api/hearings/${h.id}/held`, { recordRef: f.recordRef }), "Marked held")}>
-          <TextField className="max-w-sm" label="Where the hearing record is kept" value={f.recordRef} onChange={(e) => setF({ ...f, recordRef: e.target.value })} /><Actions><Button type="submit" disabled={f.recordRef.trim().length < 3}>Mark held</Button></Actions></Form>
-        <Form onSubmit={act(() => api("POST", `/api/hearings/${h.id}/continuances`, { reason: f.reason }), "Continuance requested")}>
-          <TextField label="Reason for a later date" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /><Actions><Button type="submit" variant="outline" disabled={f.reason.trim().length < 5}>Ask for a later date</Button></Actions></Form>
-        {!h.interpreterRequestId && <Form onSubmit={act(() => api("POST", `/api/hearings/${h.id}/interpreter`, { language: f.lang, serviceType: "phone" }), "Interpreter request recorded")}>
-          <TextField className="max-w-[10rem]" label="Interpreter language code" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })} /><Actions><Button type="submit" variant="outline" disabled={f.lang.trim().length < 2}>Request a free interpreter</Button></Actions></Form>}
+        <Form check={heldChk} onSubmit={heldChk.submit(act(() => api("POST", `/api/hearings/${h.id}/held`, { recordRef: f.recordRef }), "Marked held"))}>
+          <TextField id={heldChk.id("rec")} error={heldChk.err("rec")} className="max-w-sm" label="Where the hearing record is kept" value={f.recordRef} onChange={(e) => setF({ ...f, recordRef: e.target.value })} /><Actions><Button type="submit">Mark held</Button></Actions></Form>
+        <Form check={later} onSubmit={later.submit(act(() => api("POST", `/api/hearings/${h.id}/continuances`, { reason: f.reason }), "Continuance requested"))}>
+          <TextField id={later.id("reason")} error={later.err("reason")} label="Reason for a later date" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /><Actions><Button type="submit" variant="outline">Ask for a later date</Button></Actions></Form>
+        {!h.interpreterRequestId && <Form check={interp} onSubmit={interp.submit(act(() => api("POST", `/api/hearings/${h.id}/interpreter`, { language: f.lang, serviceType: "phone" }), "Interpreter request recorded"))}>
+          <TextField id={interp.id("lang")} error={interp.err("lang")} className="max-w-[10rem]" label="Interpreter language code" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })} /><Actions><Button type="submit" variant="outline">Request a free interpreter</Button></Actions></Form>}
       </div>}
       {manage && (h.openContinuances ?? []).map((k: any) => (
         <Form key={k.id} className="mt-2 rounded border p-2" onSubmit={act(() => api("POST", `/api/hearing-continuances/${k.id}/decide`, { grant: true, newDate: f.newDate }), "Moved")}>
           <p>Later date asked for: {k.reason}</p><TextField className="max-w-[12rem]" label="New hearing date" type="date" value={f.newDate} onChange={(e) => setF({ ...f, newDate: e.target.value })} />
           <Actions><Button type="submit" disabled={!f.newDate}>Allow</Button><Button type="button" variant="outline" onClick={act(() => api("POST", `/api/hearing-continuances/${k.id}/decide`, { grant: false }), "Refused")}>Refuse</Button></Actions></Form>))}
-      {manage && h.aidPending === "active" && <Form className="mt-2" onSubmit={act(() => api("POST", `/api/hearings/${h.id}/opt-out`, { note: f.note }), "Recorded")}>
-        <TextField label="Where the household's written agreement to give up the hold is kept" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /><Actions><Button type="submit" variant="outline" disabled={f.note.trim().length < 5}>Record agreement</Button></Actions></Form>}
-      {decide && h.status === "held" && <Form className="mt-2" onSubmit={act(() => api("POST", `/api/hearings/${h.id}/decision`, { outcome: f.outcome, findings: f.findings, conclusions: f.conclusions, order: f.order }), "Decision sent for review")}>
+      {manage && h.aidPending === "active" && <Form check={optOut} className="mt-2" onSubmit={optOut.submit(act(() => api("POST", `/api/hearings/${h.id}/opt-out`, { note: f.note }), "Recorded"))}>
+        <TextField id={optOut.id("note")} error={optOut.err("note")} label="Where the household's written agreement to give up the hold is kept" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /><Actions><Button type="submit" variant="outline">Record agreement</Button></Actions></Form>}
+      {decide && h.status === "held" && <Form check={dec} className="mt-2" onSubmit={dec.submit(act(() => api("POST", `/api/hearings/${h.id}/decision`, { outcome: f.outcome, findings: f.findings, conclusions: f.conclusions, order: f.order }), "Decision sent for review"))}>
         <PickField className="max-w-sm" label="Outcome" value={f.outcome} onChange={(v) => setF({ ...f, outcome: v || "upheld" })} options={[{ value: "upheld", label: "Agency decision upheld" }, { value: "reversed", label: "Agency decision reversed" }, { value: "remanded", label: "Sent back to the agency" }, { value: "dismissed", label: "Dismissed" }]} />
-        <AreaField label="Findings of fact" rows={4} value={f.findings} onChange={(e) => setF({ ...f, findings: e.target.value })} /><AreaField label="Conclusions of law" rows={4} value={f.conclusions} onChange={(e) => setF({ ...f, conclusions: e.target.value })} /><AreaField label="Order" rows={3} value={f.order} onChange={(e) => setF({ ...f, order: e.target.value })} />
-        <Actions><Button type="submit" disabled={f.findings.trim().length < 10 || f.conclusions.trim().length < 10 || f.order.trim().length < 5}>Send for review</Button></Actions></Form>}
+        <AreaField id={dec.id("findings")} error={dec.err("findings")} label="Findings of fact" rows={4} value={f.findings} onChange={(e) => setF({ ...f, findings: e.target.value })} /><AreaField id={dec.id("conclusions")} error={dec.err("conclusions")} label="Conclusions of law" rows={4} value={f.conclusions} onChange={(e) => setF({ ...f, conclusions: e.target.value })} /><AreaField id={dec.id("order")} error={dec.err("order")} label="Order" rows={3} value={f.order} onChange={(e) => setF({ ...f, order: e.target.value })} />
+        <Actions><Button type="submit">Send for review</Button></Actions></Form>}
       {decide && h.status === "decision_review" && <Actions><Button onClick={act(() => api("POST", `/api/hearings/${h.id}/decision/approve`, {}), "Decision approved")}>Approve decision</Button></Actions>}
       {manage && !["decided", "withdrawn"].includes(h.status) && <Actions><Button variant="outline" size="sm" onClick={act(() => api("POST", `/api/hearings/${h.id}/withdraw`, {}), "Withdrawn")}>Household withdrew the request</Button></Actions>}
     </Panel>
@@ -82,6 +97,7 @@ function Row({ h, reload }: { h: any; reload: () => void }) {
 function Notices() {
   const { data, error, loading, reload } = useApi<any[]>("/api/notices");
   const [f, setF] = useState({ caseId: "", kind: "adverse_action", noticeDate: "", effectiveDate: "", priorBenefit: "" });
+  const chk = useCheck([["case", !!f.caseId.trim(), "Enter the case id"], ["date", !!f.noticeDate, "Enter the notice date"]]);
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   const add = async () => { try { await api("POST", "/api/notices", { caseId: f.caseId.trim(), kind: f.kind.trim(), noticeDate: f.noticeDate, ...(f.effectiveDate ? { effectiveDate: f.effectiveDate } : {}), ...(f.priorBenefit ? { priorBenefit: Number(f.priorBenefit) } : {}) }); toast.success("Notice recorded"); reload(); } catch (e) { err(e); } };
   const ask = async (anchorId: string) => { try { const r: any = await api("POST", "/api/hearings", { anchorId }); toast.success(r.aidPending === "active" ? "Request taken. The benefit is held." : "Request taken."); reload(); } catch (e) { err(e); } };
@@ -89,16 +105,16 @@ function Notices() {
     <>
       <Panel title="Notices" hint="Notices made in Letters appear here on their own. A notice from your State's system can be recorded below." className="mb-4">
         {!data?.length ? <Empty>No notices recorded.</Empty> : <ul className="divide-y text-sm">{data.map((n) => (
-          <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{n.reviewNo} · {n.kind.replace(/_/g, " ")} · notice {d10(n.noticeDate)}{n.effectiveDate ? ` · takes effect ${d10(n.effectiveDate)}` : ""}</span>
+          <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{n.reviewNo} · {KIND[n.kind] ?? n.kind.replace(/_/g, " ")} · notice {d10(n.noticeDate)}{n.effectiveDate ? ` · takes effect ${d10(n.effectiveDate)}` : ""}</span>
             {n.hasHearing ? <Chip tone="ok">Hearing requested</Chip> : has("hearing:manage") && <Button variant="outline" size="sm" onClick={() => ask(n.id)}>Take a hearing request</Button>}</li>))}</ul>}
       </Panel>
-      {has("hearing:manage") && <Panel title="Record a notice"><Form onSubmit={add}>
-        <TextField className="max-w-sm" label="Case id" value={f.caseId} onChange={(e) => setF({ ...f, caseId: e.target.value })} />
-        <TextField className="max-w-sm" label="Kind of notice" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} />
-        <TextField className="max-w-[12rem]" label="Notice date" type="date" value={f.noticeDate} onChange={(e) => setF({ ...f, noticeDate: e.target.value })} />
+      {has("hearing:manage") && <Panel title="Record a notice"><Form check={chk} onSubmit={chk.submit(add)}>
+        <TextField id={chk.id("case")} error={chk.err("case")} className="max-w-sm" label="Case id" value={f.caseId} onChange={(e) => setF({ ...f, caseId: e.target.value })} />
+        <PickField className="max-w-sm" label="Kind of notice" value={f.kind} onChange={(v) => setF({ ...f, kind: v || "adverse_action" })} options={[...new Set(["adverse_action", ...(data ?? []).map((n) => n.kind)])].map((k) => ({ value: k, label: KIND[k] ?? k.replace(/_/g, " ") }))} />
+        <TextField id={chk.id("date")} error={chk.err("date")} className="max-w-[12rem]" label="Notice date" type="date" value={f.noticeDate} onChange={(e) => setF({ ...f, noticeDate: e.target.value })} />
         <TextField optional className="max-w-[12rem]" label="Change takes effect on" type="date" value={f.effectiveDate} onChange={(e) => setF({ ...f, effectiveDate: e.target.value })} />
         <TextField optional className="max-w-[12rem]" label="Monthly benefit before the change" type="number" min={0} value={f.priorBenefit} onChange={(e) => setF({ ...f, priorBenefit: e.target.value })} />
-        <Actions><Button type="submit" disabled={!f.caseId.trim() || !f.noticeDate}>Record notice</Button></Actions></Form></Panel>}
+        <Actions><Button type="submit">Record notice</Button></Actions></Form></Panel>}
     </>
   );
 }
@@ -115,9 +131,9 @@ function Settings() {
   const canEdit = has("hearing:configure"); const val = (k: string) => v[k] ?? String(data?.[k] ?? "");
   const save = async () => { try { await api("PUT", "/api/notice-settings", Object.fromEntries(LABELS.map(([k]) => [k, Number(val(k))]))); toast.success("Saved"); setV({}); reload(); } catch (e) { err(e); } };
   return (
-    <Panel title="Day counts" hint="These start as the federal numbers. Your State changes them to match its own rules. Letters and hearings both use them.">
+    <Panel title="Deadlines" hint="These start as the federal numbers. Your State changes them to match its own rules. Letters and hearings both use them.">
       <Form onSubmit={save}>{LABELS.map(([k, label, hint]) => <TextField key={k} className="max-w-[10rem]" label={label} hint={hint || undefined} type="number" min={0} disabled={!canEdit} value={val(k)} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
-        {canEdit && <Actions><Button type="submit">Save</Button></Actions>}</Form>
+        {canEdit && <Actions><Button type="submit">Save deadlines</Button></Actions>}</Form>
     </Panel>
   );
 }

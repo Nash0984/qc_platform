@@ -9,7 +9,7 @@ Auth0 plugs into the existing `/api/auth/oidc/:id/*` route. Local password, TOTP
    `api.idToken.setCustomClaim('https://qcplatform.example/roles', event.authorization?.roles ?? []);`
 4. Turn on MFA for the tenant if you want Auth0 to assert it (see `trustIdpMfa` below). Auth0 then returns `amr: ["mfa"]`.
 
-## 2. In the tenant config (`auth.oidc.providers` and `auth.idpRoleMapping`)
+## 2. In the agency config (`auth.oidc.providers` and `auth.idpRoleMapping`)
 ```json
 "oidc": { "providers": [{
   "id": "auth0", "label": "Sign in with SSO",

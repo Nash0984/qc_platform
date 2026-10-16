@@ -434,7 +434,7 @@ test("S-15: a follow-up in a thread keeps the case and reads the earlier questio
   assert.equal((await w.chat.threads(who)).length, 1);
 });
 
-test("S-15: sources that belong to another State are not shown; federal sources and the tenant's own State are", async () => {
+test("S-15: sources that belong to another State are not shown; federal sources and the agency's own State are", async () => {
   const w = await world();
   const r = await w.chat.ask(await w.P("reviewer1@demo.example"), {
     question: "standard deduction household size shelter",

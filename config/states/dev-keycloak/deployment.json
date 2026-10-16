@@ -1,13 +1,13 @@
 {
   "$comment": "Development deployment that signs staff in through a local Keycloak (dev/keycloak, docs/KEYCLOAK.md), the way a State signs in through Okta or another provider. Synthetic data only. Never a model for production: the provider uses plain http on localhost.",
-  "tenantId": "demo-state",
+  "agencyId": "demo-state",
   "brand": {
     "product": "QC Platform",
     "agency": "Demonstration State Department of Human Services",
     "stateFips": "99",
     "stateName": "Demonstration State",
     "federalOnly": true,
-    "accent": "#2f5d8a"
+    "accent": "#2c608a"
   },
   "environment": "test",
   "auth": {

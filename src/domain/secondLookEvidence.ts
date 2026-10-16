@@ -12,7 +12,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { DomainError } from "./errors.js";
@@ -29,7 +29,7 @@ import {
   type PromotionEvidence,
   type PromotionPolicy,
 } from "./secondLookFairness.js";
-import { FEATURE_NAMES, type FeatureSet } from "./secondLookFeatures.js";
+import { FEATURE_NAMES, FEATURE_LABELS, type FeatureName, type FeatureSet } from "./secondLookFeatures.js";
 import { isElementCode } from "./secondLookElements.js";
 import {
   indexRules,
@@ -57,7 +57,6 @@ export function defaultPolicy(requireHealth: boolean): PromotionPolicy {
     minFlagged: minFlaggedForLift(POLICY_BASIS.baseRate, POLICY_BASIS.lift),
     minLiftLow: 1,
     maxUnavailableShare: 0.1,
-    requireFairness: true,
     requireHealth,
     healthTolerance: 0.1,
   };
@@ -205,6 +204,25 @@ function featureAuc(
   }
   return (rankSum - (pos * (pos + 1)) / 2) / (pos * neg);
 }
+/** What the leakage check found: a result too good to be honest, and each input that almost decides the answer alone. */
+export function leakageFindings(
+  cases: readonly LabelledCase[],
+  bt: {
+    nFlagged: number;
+    precision: { estimate: number | null };
+    recall: { estimate: number | null };
+  },
+): { nearPerfect: boolean; inputs: { name: string; pct: number }[] } {
+  const nearPerfect =
+    bt.nFlagged >= 30 &&
+    ((bt.precision.estimate ?? 0) >= 0.98 || (bt.recall.estimate ?? 0) >= 0.98);
+  const inputs: { name: string; pct: number }[] = [];
+  for (const n of FEATURE_NAMES) {
+    const a = featureAuc(cases, n);
+    if (a !== null && (a >= 0.98 || a <= 0.02)) inputs.push({ name: n, pct: Math.max(a, 1 - a) * 100 });
+  }
+  return { nearPerfect, inputs };
+}
 /** Warnings a person should read before trusting a result: a result too good to be honest, or one input that almost decides the answer alone. These warn and never block, because a strong honest rule list is possible. */
 export function leakageWarnings(
   cases: readonly LabelledCase[],
@@ -214,21 +232,30 @@ export function leakageWarnings(
     recall: { estimate: number | null };
   },
 ): string[] {
+  const f = leakageFindings(cases, bt);
   const out: string[] = [];
-  if (
-    bt.nFlagged >= 30 &&
-    ((bt.precision.estimate ?? 0) >= 0.98 || (bt.recall.estimate ?? 0) >= 0.98)
-  )
+  if (f.nearPerfect)
     out.push(
       "The result is almost perfect. Check that no input was recorded after the final QC result was known.",
     );
-  for (const n of FEATURE_NAMES) {
-    const a = featureAuc(cases, n);
-    if (a !== null && (a >= 0.98 || a <= 0.02))
-      out.push(
-        `Input "${n}" alone separates errors from non-errors almost perfectly (${(Math.max(a, 1 - a) * 100).toFixed(1)}%). Check that it was not filled in after the review.`,
-      );
-  }
+  for (const i of f.inputs)
+    out.push(
+      `Input "${i.name}" alone separates errors from non-errors almost perfectly (${i.pct.toFixed(1)}%). Check that it was not filled in after the review.`,
+    );
+  return out;
+}
+/** Short lines shown first on screen: what to check by hand, grouped so each kind of warning appears once however many inputs it covers. */
+export function warningSummary(
+  f: { nearPerfect: boolean; inputs: { name: string }[] },
+  reusedLists: number,
+): string[] {
+  const out: string[] = [];
+  if (f.inputs.length)
+    out.push(`Check that ${f.inputs.length === 1 ? "this input was" : "these inputs were"} not filled in after the QC review: ${f.inputs.map((i) => FEATURE_LABELS[i.name as FeatureName] ?? i.name).join(", ")}.`);
+  else if (f.nearPerfect)
+    out.push("The result is almost perfect. Check that no input was filled in after the QC review.");
+  if (reusedLists > 0)
+    out.push(`These cases already scored ${reusedLists} other rule ${reusedLists === 1 ? "list" : "lists"}. Confirm with newer cases.`);
   return out;
 }
 
@@ -238,15 +265,15 @@ export function leakageWarnings(
  */
 export async function productionHealth(
   db: Db,
-  tenantId: string,
+  agencyId: string,
   listFile: string,
 ): Promise<{ labelled: number; rollingPrecision: number | null }> {
   const rows = await q<any>(
     db,
     `
     SELECT (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
-    FROM second_look_worklist w JOIN second_look_runs r ON r.id=w.run_id WHERE w.tenant_id=$1 AND r.list_file=$2 AND w.arm='flagged'`,
-    [tenantId, listFile],
+    FROM second_look_worklist w JOIN second_look_runs r ON r.id=w.run_id WHERE w.agency_id=$1 AND r.list_file=$2 AND w.arm='flagged'`,
+    [agencyId, listFile],
   );
   const reviewed = rows.filter(
     (r) =>
@@ -266,7 +293,7 @@ export class SecondLookEvidenceService {
   readonly policy: Policy;
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private dir: string = SECOND_LOOK_DIR,
   ) {
@@ -300,7 +327,7 @@ export class SecondLookEvidenceService {
       requireHealth?: boolean;
       attestRandomSample: boolean;
     },
-  ): Promise<{ id: string; gates: Gate[]; pass: boolean; warnings: string[] }> {
+  ): Promise<{ id: string; gates: Gate[]; pass: boolean; warnings: string[]; summary: string[] }> {
     if (p.kind !== "human" || !this.policy.has(p, "second_look:configure"))
       return this.deny(
         p,
@@ -343,7 +370,7 @@ export class SecondLookEvidenceService {
       // A list is in force: its record on real reviewed cases is computed here, never taken from the caller.
       health = await productionHealth(
         this.db,
-        this.cfg.tenantId,
+        this.cfg.agencyId,
         live.listFile,
       );
     } else if (input.health) {
@@ -383,19 +410,20 @@ export class SecondLookEvidenceService {
     // Choosing the best of several lists on one labelled file lets the file pick the winner. Count the other lists already scored on exactly these cases.
     const others = await q<any>(
       this.db,
-      "SELECT DISTINCT list_file FROM second_look_evidence WHERE tenant_id=$1 AND cases_sha256=$2 AND list_file<>$3",
-      [this.cfg.tenantId, sha, input.listFile],
+      "SELECT DISTINCT list_file FROM second_look_evidence WHERE agency_id=$1 AND cases_sha256=$2 AND list_file<>$3",
+      [this.cfg.agencyId, sha, input.listFile],
     );
     const warnings = leakageWarnings(cases, ev.backtest);
+    const summary = warningSummary(leakageFindings(cases, ev.backtest), others.length);
     if (others.length)
       warnings.push(
         `This same set of cases has already been used to score ${others.length} other rule list(s). Picking the best of several lists on one file can overstate how well the winner will do. Use newer labelled cases to confirm.`,
       );
     await this.db.query(
-      "INSERT INTO second_look_evidence (id, tenant_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+      "INSERT INTO second_look_evidence (id, agency_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
       [
         id,
-        this.cfg.tenantId,
+        this.cfg.agencyId,
         input.listFile,
         roles,
         sha,
@@ -426,14 +454,14 @@ export class SecondLookEvidenceService {
         warnings: warnings.length,
       },
     });
-    return { id, gates: r.gates, pass: r.pass, warnings };
+    return { id, gates: r.gates, pass: r.pass, warnings, summary };
   }
 
   async get(id: string): Promise<EvidenceRecord> {
     const r = await one<any>(
       this.db,
-      "SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.tenant_id=$2",
-      [id, this.cfg.tenantId],
+      "SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.agency_id=$2",
+      [id, this.cfg.agencyId],
     );
     if (!r) throw new DomainError("not_found", "Evidence not found", 404);
     return toRecord(r);
@@ -455,8 +483,8 @@ export class SecondLookEvidenceService {
     return (
       await q<any>(
         this.db,
-        "SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.tenant_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200",
-        [this.cfg.tenantId],
+        "SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.agency_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200",
+        [this.cfg.agencyId],
       )
     ).map(toRecord);
   }

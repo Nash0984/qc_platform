@@ -2,7 +2,7 @@
 Date: 2026-10-07. Status: draft for Graham's review. Basis: verified federal rules, scope/MARKET_AND_PEERS.md, RESEARCH_LEDGER.md, REQUIREMENTS_TO_CODE.md, GRAND_SYNTHESIS.md, synthesis/01-04, the code in qc-platform as of this date. Nothing here is opinion: each requirement has a source and a verification method. Anything I could not source is in section 12 and was not assumed.
 
 ## 1. Definition
-One white-label product that runs the SNAP quality-control review cycle (7 CFR 275, FNS Handbook 310) for a state agency and adds predictive analytics, deployed beside an eligibility system (sidecar) or inside it (embedded). One codebase; per-tenant configuration only. It reads from the eligibility system and never writes back.
+One white-label product that runs the SNAP quality-control review cycle (7 CFR 275, FNS Handbook 310) for a state agency and adds predictive analytics, deployed beside an eligibility system (sidecar) or inside it (embedded). One codebase; per-agency configuration only. It reads from the eligibility system and never writes back.
 
 Target outcome in measurable terms: a state's QC unit can sample, review, determine, clear, dispute, and transmit every case for a fiscal year inside the platform, inside the 115-day clock, with every computation reproducible from stored inputs and every decision attributable to a named human.
 
@@ -14,9 +14,9 @@ Target outcome in measurable terms: a state's QC unit can sample, review, determ
 | Finalize and transmit within 115 days of end of sample month | 7 CFR 275.21(b)(2) | deadline calculator, not a display field |
 | Arbitration: 20 calendar days | Handbook Ch.14 | dispute workflow with clock |
 | Hearing request window 90 days | 7 CFR 273.15(g) | notice templates; not the 10-day continuation window |
-| Cost share by PER: <6% 0; 6-7.99% 5%; 8-9.99% 10%; >=10% 15%; FFY2028; delay if >13.34% | H.R.1 section 10105 | cost-share simulator on tenant PER |
+| Cost share by PER: <6% 0; 6-7.99% 5%; 8-9.99% 10%; >=10% 15%; FFY2028; delay if >13.34% | H.R.1 section 10105 | cost-share simulator on agency PER |
 | FY2025 national PER 10.62% | FNS | benchmark data, cited |
-| 30% net income rounding is a state option, identical allotment either way | 273.10(e)(2)(ii)(A) | tenant option, tested for equivalence |
+| 30% net income rounding is a state option, identical allotment either way | 273.10(e)(2)(ii)(A) | agency option, tested for equivalence |
 | Homeless deduction subtracted from net income, excludes excess shelter | 273.9(d)(6)(i) | in calc; actual-cost option NOT modelled |
 | FY2027 COLA values | USDA memo | loaded, verified |
 | Reporting through SNAP-QCS; FNS-380-1 53 elements | FNS | export module; layout unverified |
@@ -25,14 +25,14 @@ Target outcome in measurable terms: a state's QC unit can sample, review, determ
 State QC reviewer, QC supervisor (restored; clearance authority), second-party reviewer, QC director, state eligibility liaison, federal re-reviewer (read/respond role), system admin, auditor (read-only), API client (intake only). Permissions are data: role x action x office scope. Separation of duties SOD-1..3 and human-only gates HG-1..6 are enforced in the permission checks, not in the UI. Step-up MFA on clearance, transmission, rule publication, model promotion.
 
 ## 4. Logical architecture
-1. **Tenant config** (zod, validated at boot): identity, offices, fiscal parameters, options, branding. No customer names hard-coded in code or UI.
-2. **Intake adapter**: POST /api/intake with intake:write key; batch file import (CSV/JSON) for states without an API; schema versioned. Idempotent by (tenant, case ref, sample month).
+1. **Agency config** (zod, validated at boot): identity, offices, fiscal parameters, options, branding. No customer names hard-coded in code or UI.
+2. **Intake adapter**: POST /api/intake with intake:write key; batch file import (CSV/JSON) for states without an API; schema versioned. Idempotent by (agency, case ref, sample month).
 3. **Sampling module** (7 CFR 275.11): stratified monthly draw from the state's frame, seeded and reproducible, with a stored frame hash and a stored seed. Active and negative strata. Not built.
 4. **Case service**: lifecycle Assigned, Field work, Determination, File assembly, Clearance, Cleared, Transmitted; transitions guarded by permission checks; each transition audited.
 5. **Calculation and validation rules**: calc.ts (lines 1-34), variance and Item 8 codes, finding validation against Handbook code tables. Pure functions, no DB access, parameters injected by effective date.
-6. **Deadline calculator (built, backend: src/domain/deadlines.ts; 11 tests)**: computes the 115-day disposition date, days late, and the 20-day arbitration window (Handbook 310 ch.14: starts the day after the regional letter is received, reduced by days of late disposition, extended past weekends and federal/state holidays). Not yet built: per-case deadline fields in the case summary, persisted alerts, tenant-defined internal clocks.
+6. **Deadline calculator (built, backend: src/domain/deadlines.ts; 11 tests)**: computes the 115-day disposition date, days late, and the 20-day arbitration window (Handbook 310 ch.14: starts the day after the regional letter is received, reduced by days of late disposition, extended past weekends and federal/state holidays). Not yet built: per-case deadline fields in the case summary, persisted alerts, agency-defined internal clocks.
 7. **Dispute and arbitration module**: federal re-review differences, state response, evidence packet, arbitrator decision, clock. Not built.
-8. **CAP module**: state machine (trigger, draft, approve, submit, monitor, close), trigger from tenant PER vs the 6% threshold only after the 275.16 definition is verified. Not built.
+8. **CAP module**: state machine (trigger, draft, approve, submit, monitor, close), trigger from agency PER vs the 6% threshold only after the 275.16 definition is verified. Not built.
 9. **Comparison II / FNS-245 and FNS-74A/B**: not built; layouts unverified.
 10. **Document management**: case file assembly, checklist per element, evidence packets built in-house. Parsing adapter optional, off by default.
 11. **Analytics service**: extra check list (rebuild in progress, slices 1 to 5 built as services only; slices 6 to 9 not built), drift, fairness, cost-share what-if. See section 7.
@@ -45,12 +45,12 @@ State QC reviewer, QC supervisor (restored; clearance authority), second-party r
 Deployment: sidecar (own database, reads via intake) or embedded (OIDC/SAML into the host). Database: PGlite now; target a new, separate Neon Postgres. Hosting decided later.
 
 ## 5. Data contracts (minimum)
-- **Case**: tenant, case ref, sample month, stratum, household size, program flags, income and deduction inputs (typed, bounded), source system timestamp, intake hash.
+- **Case**: agency, case ref, sample month, stratum, household size, program flags, income and deduction inputs (typed, bounded), source system timestamp, intake hash.
 - **Computation record**: inputs snapshot, parameter set id (with effective date and source), outputs for lines 1-34, calculation version, computed_at. Recomputing from the snapshot must reproduce outputs byte for byte.
 - **Finding**: element, nature, agency/client responsibility, variance amount, Item 8 code, evidence refs, reviewer, validation result.
 - **Parameter cell**: key, value, effective_date, expires_at, source_url, quote, verified (default false), verified_by, verified_at. No literal "approved" seeds.
 - **Decision/gate record**: gate id, actor, role, MFA step-up evidence, timestamp, reason.
-- **Prediction record**: tenant, case, as_of, model id/version, score or `unavailable`, band, drivers, provenance label (`unvalidated_prior` until labelled data supports otherwise).
+- **Prediction record**: agency, case, as_of, model id/version, score or `unavailable`, band, drivers, provenance label (`unvalidated_prior` until labelled data supports otherwise).
 
 ## 6. Rules as data
 Every federal and state parameter lives in a dated, sourced table. Engine reads by as-of date. A parameter without a primary source renders an `unverified` badge and blocks transmission if it affects a determination. Publication of a parameter change is maker-checker (different humans, step-up MFA, snapshot digest, replay of the test corpus before activation). State options (BBCE, resource limits, SUA, rounding) are one versioned table with a source per cell.
@@ -59,7 +59,7 @@ Every federal and state parameter lives in a dated, sourced table. Engine reads 
 - Output is a prioritisation aid for reviewer attention, never a finding. No score appears in a determination.
 - A failed or low-data prediction returns `unavailable`, never `low`.
 - Model labels come from federal QC findings and arbitration results, not from a state queue flag.
-- Retraining: tenant-scoped, hold-out evaluated, fairness measured within strata, approved by a different human than the trainer, promoted through the gate. Reporting samples used requires proof weights changed.
+- Retraining: agency-scoped, hold-out evaluated, fairness measured within strata, approved by a different human than the trainer, promoted through the gate. Reporting samples used requires proof weights changed.
 - Thresholds from synthetic cases are not calibration and are labelled as such.
 - Estimates carry uncertainty (sampling variance of PER from the regression estimator, per Handbook method; formula to be verified before implementation).
 - Current state: the earlier hand-weighted screen was deleted (commit 803ed08). Its rebuild on the Giannella snap_qc v2.7.0 rule lists is partly done (slices 1 to 5, services only; no routes or screens; no back-test against QC outcomes). Predictions are labelled `unvalidated_prior`.
@@ -68,10 +68,10 @@ Every federal and state parameter lives in a dated, sourced table. Engine reads 
 Gates HG-1..6 are human-only: determination, clearance, dispute response, CAP approval, rule/parameter publication, model promotion. The API refuses these actions for API keys and for machine-generated drafts. Machine drafts (translation, document extraction, text suggestions) enter a review queue and carry provenance until a named person signs.
 
 ## 9. Integration surface
-Inbound: intake API, batch import, OIDC/SAML. Outbound: SNAP-QCS export, evidence packet PDF, optional notice delivery adapter. Adapters (document parser, translation, SMS/email, error monitoring) are off by default, tenant-enabled, and must not send PII to a vendor without a recorded customer decision. Inbound surface list for eligibility-system vendors: applications, documents, notices, hearings, work requirements, EBT claims (from the JAWN route inventory), used only to define what the extract must carry.
+Inbound: intake API, batch import, OIDC/SAML. Outbound: SNAP-QCS export, evidence packet PDF, optional notice delivery adapter. Adapters (document parser, translation, SMS/email, error monitoring) are off by default, agency-enabled, and must not send PII to a vendor without a recorded customer decision. Inbound surface list for eligibility-system vendors: applications, documents, notices, hearings, work requirements, EBT claims (from the JAWN route inventory), used only to define what the extract must carry.
 
 ## 10. Non-functional requirements
-Tenant isolation on every query and every job. No customer-visible state names other than the tenant's own (no Maryland in shared surfaces). Reproducible computation. Audit completeness (every state change, every read of case PII by role). Accessibility WCAG 2.1 AA. Plain-language notices (grade-level lint plus a meaning-preservation check). Backup and restore target set at hosting decision. Security checks deferred by instruction; not claimed.
+Agency isolation on every query and every job. No customer-visible state names other than the agency's own (no Maryland in shared surfaces). Reproducible computation. Audit completeness (every state change, every read of case PII by role). Accessibility WCAG 2.1 AA. Plain-language notices (grade-level lint plus a meaning-preservation check). Backup and restore target set at hosting decision. Security checks deferred by instruction; not claimed.
 
 ## 11. Acceptance criteria and verification (what counts as done)
 | Capability | Done when | Verification | Status 2026-10-07 |
@@ -80,7 +80,7 @@ Tenant isolation on every query and every job. No customer-visible state names o
 | Variance/findings | Code tables enforced; Item 8 per Handbook | variance (22) + findings (41, 1 todo: element 110) | Built |
 | Policy/gates | Every gate and SoD rule has allow and deny tests | policy tests (51) | Built |
 | Extra check list | Output labelled; unavailable path tested | screen tests (see docs/SECOND_LOOK_DESIGN.md) | Partly built: slices 1 to 5 as services; no routes or screens; untrained and not back-tested |
-| Auth, audit, tenant | Login, MFA, chain verify, tenant isolation tested | api/auth/workflow tests (15) | Built; SAML untested |
+| Auth, audit, agency | Login, MFA, chain verify, agency isolation tested | api/auth/workflow tests (15) | Built; SAML untested |
 | Case lifecycle | All transitions guarded and audited | workflow tests | Built |
 | Sampling 275.11 | Reproducible draw; stored seed and frame hash | tests with fixed seed; state plan needed | NOT built |
 | 115-day deadline calculator | Clock from sample month end, alerts | date-boundary tests incl. month/leap ends | PARTLY built. Calculator and 20-day clock are built and tested (deadlines.ts, disputes.ts, Disputes page). Case summary still shows the single intake due date; the browser derives days-left from it. No persisted alerts yet |

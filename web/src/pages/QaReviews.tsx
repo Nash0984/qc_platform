@@ -6,16 +6,17 @@
  * @see X-2.1; X-2.2
  * @module pages/QaReviews
  * @remarks
- * Data handled: case numbers pasted into the upload box; they go to the server and are not kept in the browser.
+ * Data handled: case numbers pasted into the upload box; to start a review, the case number, the head of household's name, the office and household facts the reviewer types, including earned and unearned income and expense amounts. All of it goes to the server and none is kept in the browser.
  * Access: sample:manage, enforced by the server; the menu entry hides without it.
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { api, fmtM } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
-import { Actions, AreaField, Form, PickField, TextField } from "@/components/app/form";
-import { Banner, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
+import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
+import { MonthField } from "@/components/app/MonthField";
+import { Banner, Empty, ErrorBox, Loading, PageHead, Panel, SummaryBox } from "@/components/app/bits";
 import QaRecordErrors from "@/components/app/QaRecordErrors";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -40,12 +41,18 @@ export default function QaReviews({ go }: { go: (t: string) => void }) {
   const [recording, setRecording] = useState<string | null>(null);
   const [f, setF] = useState<any>(BLANK);
   const set = (k: string, v: any) => setF({ ...f, [k]: v });
+  const perWorker = settings.data?.perWorkerCount ?? null;
+  const n = Number(count);
+  const countChk = useCheck([["count", count.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 50, "Enter a number of reviews from 0 to 50"]]);
+  const drawChk = useCheck([["count", perWorker != null, "Set the number of reviews for each worker in step 1 first"], ["month", !!period, "Choose a month and type a 4-digit year"]]);
+  const listChk = useCheck([["rows", !!rows.trim(), "Paste at least one case, one case to a line"]]);
+  const startChk = useCheck([["reviewer", !!f.reviewerId, "Choose the reviewer"], ["case", !!f.caseNumber.trim(), "Enter the case number"], ["office", !!f.office.trim(), "Enter the office"], ["head", !!f.head.trim(), "Enter the head of household"]]);
   if (settings.loading || draws.loading) return <Loading />;
   if (settings.error) return <ErrorBox e={settings.error} />;
   const saveCount = async () => { try { await api("PUT", "/api/qa/settings", { perWorkerCount: Number(count) }); toast.success("Saved. It applies to the next draw."); setCount(""); settings.reload(); } catch (e) { err(e); } };
   const upload = async () => {
     const parsed = rows.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [caseNumber, workerRef, office] = l.split(",").map((x) => x.trim()); return { caseNumber, workerRef: workerRef || undefined, office: office || undefined }; });
-    try { const r = await api("POST", "/api/qa/pool", { period, rows: parsed }); toast.success(`${r.loaded} cases loaded for ${period}`); setRows(""); } catch (e) { err(e); }
+    try { const r = await api("POST", "/api/qa/pool", { period, rows: parsed }); toast.success(`${r.loaded} cases loaded for ${fmtM(period)}`); setRows(""); } catch (e) { err(e); }
   };
   const start = async () => {
     const ew = { hh: Number(f.hh), ed: f.ed, cat: false, earned: cents(f.earned), unearned: cents(f.unearned), medical: cents(f.medical), depcare: cents(f.depcare), child: cents(f.child), rent: cents(f.rent), util: cents(f.util), homeless: f.homeless };
@@ -54,44 +61,44 @@ export default function QaReviews({ go }: { go: (t: string) => void }) {
   const draw = async () => { try { const r = await api("POST", "/api/qa/draws", { period, source }); toast.success(`${r.drawn} reviews drawn for ${r.workers} workers`); draws.reload(); setViewed(period); } catch (e) { err(e); } };
   return (
     <div>
-      <PageHead title="QA reviews" sub="Reviews of cases that were not drawn for the QC sample. They are kept apart from QC counts and exports." />
-      <Panel className="mb-4">
-        <h2 className="mb-2 text-base font-semibold">Reviews for each worker each month</h2>
-        <Banner>{settings.data?.perWorkerCount == null ? "No number is set yet." : `Now ${settings.data.perWorkerCount} per worker. A change applies to the next draw only.`}</Banner>
-        <Form onSubmit={saveCount}><TextField label="Number of reviews" type="number" min={0} max={50} value={count} onChange={(e) => setCount(e.target.value)} /><Actions><Button type="submit" disabled={count === ""}>Save number</Button></Actions></Form>
+      <PageHead title="QA reviews" sub="Quality assurance (QA) reviews check cases that were not drawn for the QC sample. They are kept apart from QC counts and exports." />
+      <ol className="usa-process-list mb-4">
+        <li className="usa-process-list__item"><h2 className="usa-process-list__heading">Set the reviews for each worker</h2><p className="margin-top-05">The number of QA reviews each worker gets each month.</p></li>
+        <li className="usa-process-list__item"><h2 className="usa-process-list__heading">Draw a month</h2><p className="margin-top-05">Pick the cases for each worker. This needs step 1.</p></li>
+      </ol>
+      <Panel title="1. Reviews for each worker each month" className="mb-4">
+        <SummaryBox title="Reviews per worker">{perWorker == null ? "Not set yet. Set a number below before you draw a month." : `${perWorker} each month. A change applies to the next draw only.`}</SummaryBox>
+        <Form check={countChk} onSubmit={countChk.submit(saveCount)}><TextField id={countChk.id("count")} error={countChk.err("count")} className="max-w-xs" label="Number of reviews" type="number" min={0} max={50} value={count} onChange={(e) => setCount(e.target.value)} /><Actions><Button type="submit">Save number</Button></Actions></Form>
       </Panel>
-      <Panel className="mb-4">
-        <h2 className="mb-2 text-base font-semibold">Draw a month</h2>
-        <Form onSubmit={draw}>
-          <TextField label="Month" hint="Year and month, for example 2026-10" value={period} onChange={(e) => setPeriod(e.target.value)} />
-          <PickField label="Case list" value={source} onChange={setSource} options={[{ value: "extract", label: "Eligibility-system extract" }, { value: "upload", label: "List you uploaded" }]} />
-          <Actions><Button type="submit">Draw the reviews</Button></Actions>
+      <Panel title="2. Draw a month" className="mb-4">
+        <Form check={drawChk} onSubmit={drawChk.submit(draw)}>
+          <MonthField id={drawChk.id("month")} error={drawChk.err("month")} legend="Month to draw" value={period} onChange={setPeriod} />
+          <PickField className="max-w-sm" label="Case list" value={source} onChange={(v) => setSource(v || "extract")} options={[{ value: "extract", label: "Eligibility-system extract" }, { value: "upload", label: "List you uploaded" }]} />
+          {drawChk.err("count") && <p id={drawChk.id("count")} tabIndex={-1} className="usa-error-message">Error: {drawChk.err("count")}</p>}
+          <Actions><Button type="submit">{period ? `Draw reviews for ${fmtM(period)}` : "Draw the reviews"}</Button></Actions>
         </Form>
         {source === "upload" && (
-          <div className="mt-4"><Form onSubmit={upload}>
-            <AreaField label="Case list for this month" hint="One case per line: case number, worker, office. Worker and office are optional." value={rows} onChange={(e) => setRows(e.target.value)} />
-            <Actions><Button type="submit" variant="outline" disabled={!rows.trim()}>Load the list</Button></Actions>
+          <div className="mt-4"><Form check={listChk} onSubmit={listChk.submit(upload)}>
+            <AreaField id={listChk.id("rows")} error={listChk.err("rows")} label="Case list for this month" hint="One case per line: case number, worker, office. Worker and office are optional." value={rows} onChange={(e) => setRows(e.target.value)} />
+            <Actions><Button type="submit" variant="outline">Load the list</Button></Actions>
           </Form></div>)}
       </Panel>
-      <Panel className="mb-4 overflow-x-auto">
-        <h2 className="mb-2 text-base font-semibold">Past draws</h2>
+      <Panel title="Past draws" className="mb-4 overflow-x-auto">
         {!draws.data?.length ? <Empty>Nothing has been drawn yet.</Empty> : (
           <Table aria-label="Past draws"><TableHeader><TableRow><TableHead>Month</TableHead><TableHead>List</TableHead><TableHead>Per worker</TableHead><TableHead>Cases in list</TableHead><TableHead>Left out (in QC sample)</TableHead><TableHead>Drawn</TableHead><TableHead><span className="sr-only">Open</span></TableHead></TableRow></TableHeader><TableBody>
-            {draws.data.map((d) => (<TableRow key={d.id}><TableCell>{d.period}</TableCell><TableCell>{d.source === "extract" ? "Extract" : "Uploaded"}</TableCell><TableCell>{d.perWorkerCount}</TableCell><TableCell>{d.poolSize}</TableCell><TableCell>{d.excludedQc}</TableCell><TableCell>{d.drawn}</TableCell>
+            {draws.data.map((d) => (<TableRow key={d.id}><TableCell>{fmtM(d.period)}</TableCell><TableCell>{d.source === "extract" ? "Extract" : "Uploaded"}</TableCell><TableCell>{d.perWorkerCount}</TableCell><TableCell>{d.poolSize}</TableCell><TableCell>{d.excludedQc}</TableCell><TableCell>{d.drawn}</TableCell>
               <TableCell><Button variant="link" size="sm" onClick={() => setViewed(d.period)}>Show workers</Button></TableCell></TableRow>))}
           </TableBody></Table>)}
       </Panel>
       {viewed && reviews.data && (
-        <Panel className="overflow-x-auto">
-          <h2 className="mb-2 text-base font-semibold">Workers in {viewed}</h2>
+        <Panel title={`Workers in ${fmtM(viewed)}`} className="overflow-x-auto">
           {!reviews.data.workers.length ? <Empty>No reviews drawn.</Empty> : (
             <Table aria-label="Workers and their QA review targets"><TableHeader><TableRow><TableHead>Worker</TableHead><TableHead>Target</TableHead><TableHead>Drawn</TableHead><TableHead>Done</TableHead></TableRow></TableHeader><TableBody>
               {reviews.data.workers.map((w: any) => (<TableRow key={w.workerRef}><TableCell>{w.workerRef}</TableCell><TableCell>{w.target}</TableCell><TableCell>{w.drawn}</TableCell><TableCell>{w.done}</TableCell></TableRow>))}
             </TableBody></Table>)}
         </Panel>)}
       {viewed && reviews.data && (
-        <Panel className="mt-4 overflow-x-auto">
-          <h2 className="mb-2 text-base font-semibold">Reviews in {viewed}</h2>
+        <Panel title={`Reviews in ${fmtM(viewed)}`} className="mt-4 overflow-x-auto">
           {!reviews.data.reviews.length ? <Empty>No reviews drawn.</Empty> : (
             <Table aria-label="QA reviews drawn for the month"><TableHeader><TableRow><TableHead>Worker</TableHead><TableHead>Case</TableHead><TableHead>Status</TableHead><TableHead><span className="sr-only">Action</span></TableHead></TableRow></TableHeader><TableBody>
               {reviews.data.reviews.map((r: any) => (<TableRow key={r.id}><TableCell>{r.workerRef}</TableCell><TableCell>{r.reviewNo ?? (r.source === "upload" ? r.caseRef : "Held in the extract")}</TableCell><TableCell>{STATUS[r.status]}</TableCell>
@@ -100,19 +107,18 @@ export default function QaReviews({ go }: { go: (t: string) => void }) {
         </Panel>)}
       {recording && <QaRecordErrors reviewId={recording} onClose={() => setRecording(null)} />}
       {starting && (
-        <Panel className="mt-4">
-          <h2 className="mb-2 text-base font-semibold">Start the review</h2>
+        <Panel title="Start the review" className="mt-4">
           <Banner>Type the case facts as the eligibility worker recorded them. The reviewer then records what they find, and the review moves through the same stages as a QC case. It is never sent to the Federal office.</Banner>
-          <Form onSubmit={start}>
-            <PickField label="Reviewer" value={f.reviewerId} onChange={(v) => set("reviewerId", v)} options={(people.data ?? []).map((u: any) => ({ value: u.id, label: u.name }))} />
-            <TextField label="Case number" hint="Must be the case that was drawn" value={f.caseNumber} onChange={(e) => set("caseNumber", e.target.value)} />
+          <Form check={startChk} onSubmit={startChk.submit(start)}>
+            <PickField id={startChk.id("reviewer")} error={startChk.err("reviewer")} label="Reviewer" value={f.reviewerId} onChange={(v) => set("reviewerId", v)} options={(people.data ?? []).map((u: any) => ({ value: u.id, label: u.name }))} />
+            <TextField id={startChk.id("case")} error={startChk.err("case")} label="Case number" hint="Must be the case that was drawn" value={f.caseNumber} onChange={(e) => set("caseNumber", e.target.value)} />
             <PickField label="Case type" value={f.type} onChange={(v) => set("type", v)} options={[{ value: "Active", label: "Active" }, { value: "Negative", label: "Negative" }]} />
-            <TextField label="Office" value={f.office} onChange={(e) => set("office", e.target.value)} />
-            <TextField label="Head of household" value={f.head} onChange={(e) => set("head", e.target.value)} />
+            <TextField id={startChk.id("office")} error={startChk.err("office")} label="Office" value={f.office} onChange={(e) => set("office", e.target.value)} />
+            <TextField id={startChk.id("head")} error={startChk.err("head")} label="Head of household" value={f.head} onChange={(e) => set("head", e.target.value)} />
             <TextField label="Household size" type="number" min={1} value={f.hh} onChange={(e) => set("hh", e.target.value)} />
             {(["earned", "unearned", "medical", "depcare", "child", "rent", "util"] as const).map((k) => (
               <TextField key={k} label={{ earned: "Earned income per month ($)", unearned: "Other income per month ($)", medical: "Medical costs per month ($)", depcare: "Dependent care per month ($)", child: "Child support paid per month ($)", rent: "Rent or mortgage per month ($)", util: "Utilities per month ($)" }[k]} type="number" min={0} value={f[k]} onChange={(e) => set(k, e.target.value)} />))}
-            <Actions><Button type="submit" disabled={!f.reviewerId || !f.caseNumber || !f.head || !f.office}>Start and assign</Button><Button type="button" variant="outline" onClick={() => setStarting(null)}>Cancel</Button></Actions>
+            <Actions><Button type="submit">Start and assign</Button><Button type="button" variant="outline" onClick={() => setStarting(null)}>Cancel</Button></Actions>
           </Form>
         </Panel>)}
     </div>

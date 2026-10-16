@@ -6,7 +6,7 @@
  * @module pages/Home
  * @remarks
  * Data handled: The user's first name and household head names in the due-next list.
- * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear.
+ * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear. Start-here links show only pages the server lists for this person.
  */
 import { dueSoonDays, S, has, hasAny, fmtD, daysLeft, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -39,24 +39,55 @@ export default function Home({ go }: { go: (t: string) => void }) {
     if (canCases() && soon) return { text: `${soon} ${soon === 1 ? "case is" : "cases are"} due in ${dueSoonDays()} days`, why: "Start with the earliest due date.", label: "See open cases", to: "/cases" };
     return null;
   }
-  function shortcuts(): [string, string][] {
-    const all: [boolean, string, string][] = [[hasAny("finding:read:own", "finding:read:team"), "Findings for my work", "/my-findings"], [has("preapproval:read"), "Extra checks before approval", "/pre-approval"], [hasAny("analytics:read:state", "analytics:read:office", "analytics:read:unit"), "Results", "/results"], [has("ca:read"), "Corrective actions", "/corrective-actions"], [true, "Training", "/training"], [true, "Rules and sources", "/rules"], [true, "Policy chat", "/chat"]];
-    return all.filter((a) => a[0]).slice(0, 4).map((a) => [a[1], a[2]]);
+  /** Pages to start from when nothing is waiting: the first three this person can open, with the page's own menu name. */
+  function shortcuts(): { to: string; label: string; what: string }[] {
+    const pages: { key: string; label: string }[] = S.me.pages ?? [];
+    const what: [string, string][] = [
+      ["accounts", "Add people and change their roles."],
+      ["access-reviews", "Confirm who still needs access."],
+      ["audit", "See who did what, and when."],
+      ["my-findings", "Findings on cases you worked."],
+      ["pre-approval", "Cases to check before approval."],
+      ["results", "Error results for your area."],
+      ["corrective-actions", "Plans to fix the causes of errors."],
+      ["training", "Lessons and practice cases."],
+      ["rules", "The rules the platform uses, with their sources."],
+      ["chat", "Ask a policy question."],
+    ];
+    return what.flatMap(([k, w]) => { const pg = pages.find((x) => x.key === k); return pg ? [{ to: `/${k}`, label: pg.label, what: w }] : []; }).slice(0, 3);
   }
   return (
     <>
       <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`}  />
-      <section aria-labelledby="next-step" className="usa-summary-box mb-6">
-        <div className="usa-summary-box__body">
-          <h2 id="next-step" className="usa-summary-box__heading">Your next step</h2>
-          {step ? (
+      {step ? (
+        <section aria-labelledby="next-step" className="usa-summary-box mb-6">
+          <div className="usa-summary-box__body">
+            <h2 id="next-step" className="usa-summary-box__heading">Your next step</h2>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0"><p className="m-0 font-medium">{step.text}</p><p className="m-0 text-sm text-muted-foreground">{step.why}</p></div>
               <Button onClick={() => go(step.to)}>{step.label}</Button>
             </div>
-          ) : <div><p className="m-0">Nothing needs you right now. New work appears here when it arrives.</p><p className="mb-0 mt-2 text-sm">Useful pages: {shortcuts().map(([l, t], i) => <span key={t}>{i ? ", " : ""}<a className="usa-link" href={`#${t}`} onClick={(e) => { e.preventDefault(); go(t); }}>{l}</a></span>)}.</p></div>}
-        </div>
-      </section>
+          </div>
+        </section>
+      ) : (
+        <>
+          <p className="mb-4 text-base">Nothing needs you right now. New work appears here when it arrives.</p>
+          {shortcuts().length > 0 && (
+            <section aria-labelledby="start-here" className="mb-6">
+              <h2 id="start-here" className="mb-3 text-xl font-bold">Start here</h2>
+              <ul className="grid gap-3 sm:grid-cols-3">
+                {shortcuts().map((x) => (
+                  <li key={x.to} className="flex flex-col border-2 border-border bg-card p-4">
+                    <h3 className="text-lg font-bold">{x.label}</h3>
+                    <p className="mb-3 mt-1 flex-1 text-base text-muted-foreground">{x.what}</p>
+                    <Button variant="outline" className="self-start" onClick={() => go(x.to)}>Open {x.label.charAt(0).toLowerCase() + x.label.slice(1)}</Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />

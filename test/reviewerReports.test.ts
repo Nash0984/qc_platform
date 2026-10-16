@@ -24,12 +24,12 @@ async function world() {
   const reports = new ReviewerReportService(db, cfg, audit, () => '2026-06-30');
   const r1 = seeded.ids['reviewer1@demo.example'];
   // Two of reviewer1's cases get a known history: one submitted on time, then returned once and resubmitted; one still open and overdue.
-  const mine = (await q<any>(db, `SELECT id FROM cases WHERE reviewer_id=$1 AND tenant_id=$2 ORDER BY id LIMIT 2`, [r1, cfg.tenantId])).map((r) => r.id);
+  const mine = (await q<any>(db, `SELECT id FROM cases WHERE reviewer_id=$1 AND agency_id=$2 ORDER BY id LIMIT 2`, [r1, cfg.agencyId])).map((r) => r.id);
   assert.equal(mine.length, 2);
   await db.query(`UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=0 WHERE id=$1`, [mine[1]]);
   await db.query(`UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=$2 WHERE id=$1`, [mine[0], S.indexOf(k.clearance)]);
   await db.query(`DELETE FROM case_events WHERE false`).catch(() => {});
-  const ev = (c: string, from: string | null, to: string, how: string, at: string) => db.query(`INSERT INTO case_events (tenant_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,$5,$6,$7)`, [cfg.tenantId, c, from, to, how, r1, at]);
+  const ev = (c: string, from: string | null, to: string, how: string, at: string) => db.query(`INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,$5,$6,$7)`, [cfg.agencyId, c, from, to, how, r1, at]);
   await ev(mine[0], S[0], k.field_work, 'normal', '2026-05-03T00:00:00Z');
   await ev(mine[0], k.field_work, k.clearance, 'normal', '2026-05-11T00:00:00Z');
   await ev(mine[0], k.clearance, k.field_work, 'return', '2026-05-12T00:00:00Z');

@@ -7,12 +7,12 @@
  * @see DE-7.4; docs/PROVISIONING.md
  * @remarks
  * Data handled: email (userName), given and family names, display name, the provider's external id, staff id, office and manager id, group names and memberships. The placeholder password Okta sends is never read or kept. Audit entries carry ids and field names, not values.
- * Access: the State's SCIM client only, by bearer token (checked in routes/scim). Scoped to this deployment's tenant. The break-glass administrator and service accounts are never visible here.
+ * Access: the State's SCIM client only, by bearer token (checked in routes/scim). Scoped to this deployment's agency. The break-glass administrator and service accounts are never visible here.
  */
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy } from "../policy/permissions.js";
 import { AuthError, type AuthService } from "./service.js";
@@ -208,7 +208,7 @@ export class ScimService {
   private policy: Policy;
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private auth: AuthService,
     private prov: Provisioning,
@@ -223,8 +223,8 @@ export class ScimService {
   private visible(alias = "u"): { sql: string; params: string[] } {
     const bg = this.cfg.breakGlass?.email.toLowerCase() ?? "";
     return {
-      sql: `${alias}.tenant_id=$1 AND ${alias}.kind='human' AND lower(${alias}.email)<>$2`,
-      params: [this.cfg.tenantId, bg],
+      sql: `${alias}.agency_id=$1 AND ${alias}.kind='human' AND lower(${alias}.email)<>$2`,
+      params: [this.cfg.agencyId, bg],
     };
   }
   private async userRow(id: string): Promise<any> {
@@ -244,8 +244,8 @@ export class ScimService {
     if (!userIds.length) return out;
     const rows = await q<any>(
       this.db,
-      `SELECT m.user_id, g.id, g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE g.tenant_id=$1 AND m.user_id = ANY($2) ORDER BY g.display_name`,
-      [this.cfg.tenantId, userIds],
+      `SELECT m.user_id, g.id, g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE g.agency_id=$1 AND m.user_id = ANY($2) ORDER BY g.display_name`,
+      [this.cfg.agencyId, userIds],
     );
     for (const r of rows)
       out.set(r.user_id, [
@@ -347,8 +347,8 @@ export class ScimService {
     if (
       await one(
         this.db,
-        "SELECT 1 AS x FROM users WHERE tenant_id=$1 AND lower(email)=$2",
-        [this.cfg.tenantId, email],
+        "SELECT 1 AS x FROM users WHERE agency_id=$1 AND lower(email)=$2",
+        [this.cfg.agencyId, email],
       )
     )
       throw new ScimError(
@@ -360,8 +360,8 @@ export class ScimService {
       f.externalId &&
       (await one(
         this.db,
-        "SELECT 1 AS x FROM users WHERE tenant_id=$1 AND scim_external_id=$2",
-        [this.cfg.tenantId, f.externalId],
+        "SELECT 1 AS x FROM users WHERE agency_id=$1 AND scim_external_id=$2",
+        [this.cfg.agencyId, f.externalId],
       ))
     )
       throw new ScimError(
@@ -445,8 +445,8 @@ export class ScimService {
       if (
         await one(
           this.db,
-          "SELECT 1 AS x FROM users WHERE tenant_id=$1 AND lower(email)=$2 AND id<>$3",
-          [this.cfg.tenantId, email, id],
+          "SELECT 1 AS x FROM users WHERE agency_id=$1 AND lower(email)=$2 AND id<>$3",
+          [this.cfg.agencyId, email, id],
         )
       )
         throw new ScimError(
@@ -480,8 +480,8 @@ export class ScimService {
         f.externalId &&
         (await one(
           this.db,
-          "SELECT 1 AS x FROM users WHERE tenant_id=$1 AND scim_external_id=$2 AND id<>$3",
-          [this.cfg.tenantId, f.externalId, id],
+          "SELECT 1 AS x FROM users WHERE agency_id=$1 AND scim_external_id=$2 AND id<>$3",
+          [this.cfg.agencyId, f.externalId, id],
         ))
       )
         throw new ScimError(
@@ -555,8 +555,8 @@ export class ScimService {
   private async groupRow(id: string) {
     const g = await one<any>(
       this.db,
-      "SELECT * FROM scim_groups WHERE id=$1 AND tenant_id=$2",
-      [id, this.cfg.tenantId],
+      "SELECT * FROM scim_groups WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
     );
     if (!g) throw notFound("Group");
     return g;
@@ -566,8 +566,8 @@ export class ScimService {
     if (!groupIds.length) return out;
     const rows = await q<any>(
       this.db,
-      "SELECT m.group_id, u.id, u.email FROM scim_group_members m JOIN users u ON u.id=m.user_id WHERE m.group_id = ANY($1) AND u.tenant_id=$2 ORDER BY u.email",
-      [groupIds, this.cfg.tenantId],
+      "SELECT m.group_id, u.id, u.email FROM scim_group_members m JOIN users u ON u.id=m.user_id WHERE m.group_id = ANY($1) AND u.agency_id=$2 ORDER BY u.email",
+      [groupIds, this.cfg.agencyId],
     );
     for (const r of rows)
       out.set(r.group_id, [
@@ -625,8 +625,8 @@ export class ScimService {
           } as Record<string, string>
         )[f.attr]
       : null;
-    const where = `tenant_id=$1${col ? ` AND ${col}` : ""}`;
-    const params = [this.cfg.tenantId, ...(f ? [f.value] : [])];
+    const where = `agency_id=$1${col ? ` AND ${col}` : ""}`;
+    const params = [this.cfg.agencyId, ...(f ? [f.value] : [])];
     const total = Number(
       (await one<any>(
         this.db,
@@ -694,8 +694,8 @@ export class ScimService {
       throw bad("displayName is required (200 characters or fewer)");
     const clash = await one<any>(
       this.db,
-      "SELECT id FROM scim_groups WHERE tenant_id=$1 AND lower(display_name)=lower($2) AND id<>$3",
-      [this.cfg.tenantId, name, groupId],
+      "SELECT id FROM scim_groups WHERE agency_id=$1 AND lower(display_name)=lower($2) AND id<>$3",
+      [this.cfg.agencyId, name, groupId],
     );
     if (clash)
       throw new ScimError(
@@ -717,8 +717,8 @@ export class ScimService {
       const others = (
         await q<any>(
           this.db,
-          "SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.id<>$2 AND g.tenant_id=$3",
-          [uid, groupId, this.cfg.tenantId],
+          "SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.id<>$2 AND g.agency_id=$3",
+          [uid, groupId, this.cfg.agencyId],
         )
       ).map((r) => r.display_name as string);
       const groups = next.members.includes(uid) ? [...others, name] : others;
@@ -745,8 +745,8 @@ export class ScimService {
     }
     if (isNew)
       await this.db.query(
-        "INSERT INTO scim_groups (id, tenant_id, display_name, external_id) VALUES ($1,$2,$3,$4)",
-        [groupId, this.cfg.tenantId, name, next.externalId ?? null],
+        "INSERT INTO scim_groups (id, agency_id, display_name, external_id) VALUES ($1,$2,$3,$4)",
+        [groupId, this.cfg.agencyId, name, next.externalId ?? null],
       );
     else
       await this.db.query(

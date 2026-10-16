@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Rules health strip and filterable table of every rule version, opening the detail panel on click.
+ * @file Rules health strip and a searchable, filterable table of rule versions, 25 to a page, where each rule title opens the detail panel.
  * @module pages/rules/RulesList
  * @see docs/rules-layout.md
  * @remarks
@@ -11,68 +11,292 @@
  */
 import { useMemo, useState } from "react";
 import { Chip, Empty, Panel, Stat } from "@/components/app/bits";
+import { Field } from "@/components/app/form";
+import { Pager, usePages } from "@/components/app/Pager";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { HASH, TIER, place, span, type Health, type RuleRow } from "./ruleDisplay";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { fmtD } from "@/lib/api";
+import {
+  TIER,
+  place,
+  span,
+  type Health,
+  type RuleRow,
+} from "./ruleDisplay";
 import { TierChip } from "./TierChip";
 
-function Filter({ value, onChange, label, opts }: { value: string; onChange: (v: string) => void; label: string; opts: [string, string][] }) {
+const PAGE = 25;
+
+/** A native dropdown with a visible label above it. "all" is the first choice. */
+function Filter({
+  value,
+  onChange,
+  label,
+  all,
+  opts,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  all: string;
+  opts: [string, string][];
+}) {
   return (
-    <Select value={value} onValueChange={onChange}><SelectTrigger className="w-40" aria-label={label}><SelectValue /></SelectTrigger>
-      <SelectContent><SelectItem value="all">{label}</SelectItem>{opts.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select>
+    <Field label={label} className="w-44">
+      {(a) => (
+        <select
+          {...a}
+          className="usa-select"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="all">{all}</option>
+          {opts.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 
-/** Health strip + filterable table of every rule version. Selecting a row opens its detail. */
-export function RulesList({ rows, health, onOpen }: { rows: RuleRow[]; health: Health; onOpen: (id: string) => void }) {
-  const [q, setQ] = useState(""); const [live, setLive] = useState(true);
-  const [f, setF] = useState({ layer: "all", tier: "all", kind: "all", program: "all" });
+/** Tags only for what needs attention, so a clean row stays plain. */
+function Status({ r }: { r: RuleRow }) {
+  const tags = [
+    r.status !== "active" && <Chip key="s">{r.status}</Chip>,
+    r.status === "active" && !r.inForce && <Chip key="f">Not in force</Chip>,
+    r.problems > 0 && (
+      <Chip key="p" tone="bad">
+        {r.problems === 1 ? "1 problem" : `${r.problems} problems`}
+      </Chip>
+    ),
+    r.hash === "mismatch" && (
+      <Chip key="m" tone="bad">
+        Quote changed
+      </Chip>
+    ),
+    r.hash === "missing" && (
+      <Chip key="h" tone="warn">
+        Quote not locked
+      </Chip>
+    ),
+  ].filter(Boolean);
+  return tags.length ? (
+    <div className="flex flex-wrap gap-1">{tags}</div>
+  ) : (
+    <span className="text-sm text-muted-foreground">No problems</span>
+  );
+}
+
+/** Health strip + filterable table of every rule version, 25 to a page. The rule title opens its detail. */
+export function RulesList({
+  rows,
+  health,
+  onOpen,
+}: {
+  rows: RuleRow[];
+  health: Health;
+  onOpen: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [live, setLive] = useState(true);
+  const [f, setF] = useState({
+    layer: "all",
+    tier: "all",
+    kind: "all",
+    program: "all",
+  });
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return rows.filter((r) => (!live || r.inForce) && (f.layer === "all" || r.layer === f.layer) && (f.tier === "all" || String(r.tier) === f.tier)
-      && (f.kind === "all" || r.kind === f.kind) && (f.program === "all" || r.program === f.program)
-      && (!t || r.id.toLowerCase().includes(t) || r.title.toLowerCase().includes(t) || r.citation.toLowerCase().includes(t)));
+    return rows.filter(
+      (r) =>
+        (!live || r.inForce) &&
+        (f.layer === "all" || r.layer === f.layer) &&
+        (f.tier === "all" || String(r.tier) === f.tier) &&
+        (f.kind === "all" || r.kind === f.kind) &&
+        (f.program === "all" || r.program === f.program) &&
+        (!t ||
+          r.id.toLowerCase().includes(t) ||
+          r.title.toLowerCase().includes(t) ||
+          r.citation.toLowerCase().includes(t)),
+    );
   }, [rows, q, live, f]);
-  const uniq = (k: "kind" | "program") => [...new Set(rows.map((r) => r[k]))].sort().map((x) => [x, x] as [string, string]);
-  const issues = health.lintProblems + health.overlaps.length + health.hashMismatch;
+  const pg = usePages(
+    list,
+    PAGE,
+    `${q}|${live}|${f.layer}|${f.tier}|${f.kind}|${f.program}`,
+  );
+  const uniq = (k: "kind" | "program") =>
+    [...new Set(rows.map((r) => r[k]))]
+      .sort()
+      .map((x) => [x, x[0].toUpperCase() + x.slice(1)] as [string, string]);
+  const issues =
+    health.lintProblems + health.overlaps.length + health.hashMismatch;
   return (
     <>
-      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <Stat label={`In force ${health.asOf}`} value={health.inForce} note={`${health.total} versions in all`} />
-        <Stat label="In force, not checked" value={health.unchecked} tone={health.unchecked ? "warn" : "ok"} note="Tier 2 or 3: shown in traces as below tier" />
-        <Stat label="Problems" value={issues} tone={issues ? "bad" : "ok"} note={issues ? `${health.lintProblems} lint · ${health.overlaps.length} overlaps · ${health.hashMismatch} changed quotes` : "Lint, date overlaps and quote hashes are clean"} />
-        <Stat label="Checked, no hash" value={health.hashMissingChecked} tone={health.hashMissingChecked ? "warn" : "ok"} note="Tier 0/1 rules whose quote is not hash-protected" />
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
+        <Stat
+          label={`In force on ${fmtD(health.asOf)}`}
+          value={health.inForce}
+          note={`${health.total} versions in all`}
+        />
+        <Stat
+          label="In force, not checked against the source"
+          value={health.unchecked}
+          tone={health.unchecked ? "warn" : "ok"}
+          note="Shown as Not checked or Citation only"
+        />
+        <Stat
+          label="Problems"
+          value={issues}
+          tone={issues ? "bad" : "ok"}
+          note={
+            issues
+              ? `${health.lintProblems} rule problems, ${health.overlaps.length} overlapping dates, ${health.hashMismatch} changed quotes`
+              : "No rule problems, overlapping dates or changed quotes"
+          }
+        />
+        <Stat
+          label="Checked, quote not locked"
+          value={health.hashMissingChecked}
+          tone={health.hashMissingChecked ? "warn" : "ok"}
+          note="Checked rules whose quote has no lock to show later changes"
+        />
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search id, title or citation" aria-label="Search rules" className="w-64" />
-        <Filter value={f.layer} onChange={(v) => setF({ ...f, layer: v })} label="All layers" opts={[["federal", "Federal"], ["state", "State"], ["office", "Office"]]} />
-        <Filter value={f.tier} onChange={(v) => setF({ ...f, tier: v })} label="All tiers" opts={[0, 1, 2, 3].map((t) => [String(t), `${TIER[t].short}`] as [string, string])} />
-        <Filter value={f.kind} onChange={(v) => setF({ ...f, kind: v })} label="All kinds" opts={uniq("kind")} />
-        <Filter value={f.program} onChange={(v) => setF({ ...f, program: v })} label="All programs" opts={uniq("program")} />
-        <div className="ml-auto flex items-center gap-2"><Switch id="live" checked={live} onCheckedChange={setLive} /><Label htmlFor="live" className="text-sm">In force today only</Label></div>
+      <div className="mb-3 flex flex-wrap items-end gap-x-4 gap-y-3">
+        <Field
+          label="Search rules"
+          hint="Title, citation or rule id"
+          className="w-72"
+        >
+          {(a) => (
+            <Input
+              {...a}
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          )}
+        </Field>
+        <Filter
+          label="Level"
+          all="All levels"
+          value={f.layer}
+          onChange={(v) => setF({ ...f, layer: v })}
+          opts={[
+            ["federal", "Federal"],
+            ["state", "State"],
+            ["office", "Office"],
+          ]}
+        />
+        <Filter
+          label="Evidence"
+          all="All evidence"
+          value={f.tier}
+          onChange={(v) => setF({ ...f, tier: v })}
+          opts={[0, 1, 2, 3].map(
+            (t) => [String(t), TIER[t].short] as [string, string],
+          )}
+        />
+        <Filter
+          label="Kind"
+          all="All kinds"
+          value={f.kind}
+          onChange={(v) => setF({ ...f, kind: v })}
+          opts={uniq("kind")}
+        />
+        <Filter
+          label="Program"
+          all="All programs"
+          value={f.program}
+          onChange={(v) => setF({ ...f, program: v })}
+          opts={uniq("program")}
+        />
+        <div className="flex min-h-11 items-center gap-2">
+          <Switch id="live" checked={live} onCheckedChange={setLive} />
+          <Label htmlFor="live" className="text-base">
+            In force today only
+          </Label>
+        </div>
       </div>
+      <p className="mb-2 text-sm text-muted-foreground" role="status">
+        {list.length
+          ? `Showing ${pg.from} to ${pg.to} of ${list.length} rules`
+          : "No rules shown"}
+        {list.length !== rows.length ? ` (${rows.length} versions in all)` : ""}
+        .
+      </p>
       <Panel className="[&>div]:p-0">
-        {list.length === 0 ? <Empty>No rules match.</Empty> : (
+        {list.length === 0 ? (
+          <Empty>
+            No rules match these filters. Clear the search or choose "All" in a
+            filter.
+          </Empty>
+        ) : (
           <Table aria-label="Rules">
-            <TableHeader><TableRow><TableHead>Rule</TableHead><TableHead>Applies to</TableHead><TableHead>Effective</TableHead><TableHead>Evidence</TableHead><TableHead>Checks</TableHead></TableRow></TableHeader>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Rule</TableHead>
+                <TableHead>Applies to</TableHead>
+                <TableHead>Effective</TableHead>
+                <TableHead>Evidence</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
             <TableBody>
-              {list.map((r) => (
-                <TableRow key={`${r.id}|${r.layer}|${r.jurisdiction}|${r.office}|${r.from}`} className="cursor-pointer" tabIndex={0} onClick={() => onOpen(r.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen(r.id))}>
-                  <TableCell><div className="font-medium">{r.title}</div><div className="mono text-xs text-muted-foreground">{r.id}</div></TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{place(r)}<div className="text-xs text-muted-foreground">{r.program} · {r.kind}</div></TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{span(r)}<div className="mt-0.5">{r.status !== "active" ? <Chip tone="neutral">{r.status}</Chip> : r.inForce ? <Chip tone="ok">In force</Chip> : <Chip>Not in force today</Chip>}</div></TableCell>
-                  <TableCell className="text-sm"><TierChip tier={r.tier} /><div className="mt-0.5 max-w-xs truncate text-xs text-muted-foreground" title={r.citation}>{r.citation}</div></TableCell>
-                  <TableCell className="space-x-1 whitespace-nowrap">{r.problems > 0 && <Chip tone="bad">{r.problems} lint</Chip>}{r.hash !== "ok" && r.hash !== "none" && <Chip tone={HASH[r.hash].tone}><span title={HASH[r.hash].label}>{r.hash === "missing" ? "No hash" : "Quote changed"}</span></Chip>}{r.problems === 0 && (r.hash === "ok" || r.hash === "none") && <Chip tone="ok">Clean</Chip>}</TableCell>
+              {pg.rows.map((r) => (
+                <TableRow
+                  key={`${r.id}|${r.layer}|${r.jurisdiction}|${r.office}|${r.from}`}
+                >
+                  <TableCell>
+                    <button
+                      type="button"
+                      className="usa-button usa-button--unstyled text-left font-bold"
+                      onClick={() => onOpen(r.id)}
+                    >
+                      {r.title}
+                    </button>
+                    <div className="mt-0.5 text-sm text-muted-foreground">
+                      {r.citation}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {place(r)}
+                    <div className="text-sm text-muted-foreground">
+                      {r.program}, {r.kind}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-sm">{span(r)}</TableCell>
+                  <TableCell>
+                    <TierChip tier={r.tier} />
+                  </TableCell>
+                  <TableCell>
+                    <Status r={r} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </Panel>
-      <p className="mt-2 text-xs text-muted-foreground">{list.length} of {rows.length} versions shown.</p>
+      <Pager
+        label="Rules pages"
+        page={pg.page}
+        pages={pg.pages}
+        onPage={pg.setPage}
+      />
     </>
   );
 }
+

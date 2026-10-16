@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { AreaField, useCheck } from "@/components/app/form";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { S } from "@/lib/api";
-import { CHANGE_TONE } from "./ruleDisplay";
+import { CHANGE_TONE, TIER } from "./ruleDisplay";
 
 const show = (v: unknown) => (v === null || v === undefined ? "(none)" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
@@ -55,7 +55,7 @@ export function ChangeReview({ id, onClose, onChanged }: { id: string | null; on
               <section><h3 className="text-sm font-semibold">Evidence</h3>
                 <p className="mt-1 text-sm">{c.proposed.source.citation}</p>
                 {c.proposed.source.snippet && <blockquote className="mt-1 border-l-2 pl-2 text-sm italic">{c.proposed.source.snippet}</blockquote>}
-                <p className="mt-1 text-xs text-muted-foreground">Tier {c.proposed.source.tier}{c.proposed.source.verifiedBy ? `, checked by ${c.proposed.source.verifiedBy} on ${c.proposed.source.verifiedAt}` : ", not checked"}</p></section>
+                <p className="mt-1 text-xs text-muted-foreground">{TIER[c.proposed.source.tier]?.short ?? "Not checked"}{c.proposed.source.verifiedBy ? `, checked by ${c.proposed.source.verifiedBy} on ${c.proposed.source.verifiedAt ? fmtD(c.proposed.source.verifiedAt) : "an unknown date"}` : ""}</p></section>
               {c.status === "proposed" && c.stale && <Banner tone="bad">The rule has changed since this was proposed, so it cannot be approved. Withdraw it and propose again from the current version.</Banner>}
               {c.status === "proposed" && c.problems.length > 0 && <Banner tone="bad">This no longer passes its checks: {c.problems.join("; ")}</Banner>}
               {c.status !== "proposed" && <Banner tone={c.status === "approved" ? "info" : "warn"}>{c.status[0].toUpperCase() + c.status.slice(1)}{c.decidedBy ? ` by ${c.decidedBy}` : ""}{c.decidedAt ? ` on ${fmtD(c.decidedAt)}` : ""}.{c.decisionNote ? ` ${c.decisionNote}` : ""}</Banner>}

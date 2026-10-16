@@ -11,11 +11,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TenantConfigSchema, loadTenantConfig, validateInvariants } from '../src/config.js';
+import { AgencyConfigSchema, loadAgencyConfig, validateInvariants } from '../src/config.js';
 import { apiEnv } from './support.js';
 
-const brand = loadTenantConfig().brand;
-const BrandOnly = TenantConfigSchema.shape.brand;
+const brand = loadAgencyConfig().brand;
+const BrandOnly = AgencyConfigSchema.shape.brand;
 
 test('brand values are checked: logo must be a same-site path, web address plain https, sender an email', () => {
   assert.equal(BrandOnly.safeParse({ ...brand, logoUrl: '/brand/logo.svg' }).success, true);
@@ -27,7 +27,7 @@ test('brand values are checked: logo must be a same-site path, web address plain
 });
 
 test('keeping the vendor credit needs the vendor name', () => {
-  const base = loadTenantConfig();
+  const base = loadAgencyConfig();
   assert.ok(validateInvariants({ ...base, brand: { ...base.brand, showVendor: true } }).some((e) => /vendorName/.test(e)));
   assert.deepEqual(validateInvariants({ ...base, brand: { ...base.brand, showVendor: true, vendorName: 'Example Vendor LLC' } }).filter((e) => /vendor/i.test(e)), []);
 });

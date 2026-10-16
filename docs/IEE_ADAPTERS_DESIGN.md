@@ -139,7 +139,7 @@ One resolver, modelled on the Replit `terminologyAuthority` pattern: `resolve(st
 - A value is returned only if it is approved, in its effective period, not superseded, and unique for that scope. Two candidates, none, or a missing approver or source digest is `unavailable` with the reason named. No inheritance from another State and no fall-through to a default.
 - Provenance on every value: primary citation, source URL, source digest, effective date, expiry, approver and time, verification status (verified, unverified, contested).
 - Contested values: where the reference files conflict (the Delaware constants disagree across `DE.ts`, `de.rules.ts` and `de.rulesEngine.ts`), the parameter is stored once, marked contested, and the resolver returns it only to callers that accept contested values (the default is not to).
-- A **scope-conformance registry** (from the Replit conformal service) lists which State, program, tenant and period combinations a feature is accepted for. The screen, the back-test and any recompute check refuse an unlisted scope with `scope_unsupported`.
+- A **scope-conformance registry** (from the Replit conformal service) lists which State, program, agency and period combinations a feature is accepted for. The screen, the back-test and any recompute check refuse an unlisted scope with `scope_unsupported`.
 - A **source-freshness monitor** (from `primarySourceMonitor`) shows for each State's parameters and mapping: healthy, stale, error, pending review, with last sync and next check. It reads our own source records; it does not scrape. A parameter past its expiry is `stale`, and the resolver already refuses it.
 - The rule corpus and State layers in `config/rules` remain the home of policy. The resolver reads them; it does not copy numbers into the adapter layer.
 
@@ -271,3 +271,10 @@ Later, in order: connector kinds 2 to 4 with test doubles; permissions and publi
 3. ANSWERED 2026-10-13: no single State first; the platform supports every State. Mappings, parameters and the composite example are therefore keyed by State code, and a State with no mapping reads "unavailable", never another State's layout.
 4. Retention for the raw allowed-field copy: State-set (my default) or a platform minimum?
 5. Should the platform recompute for every case in a file, or only for cases the screen flags and the sampled ones? (Cost and noise versus coverage.)
+
+## Noted for later
+
+Pulled in from earlier design and planning artifacts on 2026-10-16 (spec, Open work tracker, items A6, A27).
+
+- Version contract with the eligibility system for live calls (today `CANONICAL_VERSION` covers file extracts only): a version header, and tests for wrong scope, wrong agency, version mismatch and slow responses.
+- The mailroom thresholds seen in the JAWN demo (accept at 0.90, reject below 0.50) stay out of scope for QC.

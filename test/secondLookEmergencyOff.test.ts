@@ -6,7 +6,7 @@
  * @module secondLookEmergencyOff.test
  * @see docs/SECOND_LOOK_DESIGN.md; HG-10
  * @remarks
- * Data handled: demo-tenant cases and test users; no real data.
+ * Data handled: demo-agency cases and test users; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import { test } from 'node:test';
@@ -21,19 +21,19 @@ const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 
 async function world() {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, tenant, `${id}@example.test`, id]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, agency, `${id}@example.test`, id]);
     await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const admin = await mk('adm-1', 'system_admin'), director = await mk('dir-1', 'qc_director'), director2 = await mk('dir-2', 'qc_director');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit), svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const on = async () => {
-    const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: await insertEvidence(e.db, tenant, FILE, 'core', admin.id) });
+    const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: await insertEvidence(e.db, agency, FILE, 'core', admin.id) });
     await settings.decide(director, id, { approve: true, note: 'Approved for the pilot' });
   };
-  return { e, tenant, admin, director, director2, settings, svc, on };
+  return { e, agency, admin, director, director2, settings, svc, on };
 }
 
 test('one director switches the screen off at once; the row is flagged, audited and runs stop', async () => {
@@ -60,10 +60,10 @@ test('the administrator, a stale second factor, a thin reason and an already-off
 });
 
 test('turning the screen back on after an emergency off still needs evidence and a second person', async () => {
-  const { e, tenant, settings, admin, director, director2, on } = await world();
+  const { e, agency, settings, admin, director, director2, on } = await world();
   await on(); await settings.emergencyOff(director, 'Fault found in the extract; stop now');
   await assert.rejects(() => settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn it back on please' }), (x: any) => x.error === 'evidence_required' || x.code === 'evidence_required');
-  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Fault fixed; turn it back on', evidenceId: await insertEvidence(e.db, tenant, FILE, 'core', admin.id) });
+  const { id } = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Fault fixed; turn it back on', evidenceId: await insertEvidence(e.db, agency, FILE, 'core', admin.id) });
   assert.equal((await settings.decide(director2, id, { approve: true, note: 'Fault fixed and checked' })).status, 'active');
   assert.equal((await settings.current())!.enabled, true);
 });

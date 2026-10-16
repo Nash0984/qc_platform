@@ -11,7 +11,7 @@
  */
 import type { Db } from '../db/client.js';
 import { q } from '../db/client.js';
-import { type TenantConfig, rolesFor, roleSql } from '../config.js';
+import { type AgencyConfig, rolesFor, roleSql } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -29,7 +29,7 @@ type CaseRow = { id: string; reviewer_id: string; assigned_date: string | null; 
 
 export class ReviewerReportService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private today: () => string = () => new Date().toISOString().slice(0, 10)) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private today: () => string = () => new Date().toISOString().slice(0, 10)) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, outcome: 'deny', detail: { reason: why } });
@@ -44,16 +44,16 @@ export class ReviewerReportService {
     if (p.kind !== 'human') return this.deny(p, action, 'only a person may read reviewer reports');
     const statewide = !ownOnly && this.policy.has(p, 'coaching:read:state');
     if (!statewide && !this.policy.has(p, 'coaching:read:unit')) return this.deny(p, action, 'no permission to read reviewer reports');
-    const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'reviewer')}) WHERE u.tenant_id=$1${statewide ? '' : ' AND u.supervisor_id=$2'} ORDER BY u.display_name`, statewide ? [this.cfg.tenantId] : [this.cfg.tenantId, p.id]);
+    const rows = await q<any>(this.db, `SELECT u.id, u.display_name FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'reviewer')}) WHERE u.agency_id=$1${statewide ? '' : ' AND u.supervisor_id=$2'} ORDER BY u.display_name`, statewide ? [this.cfg.agencyId] : [this.cfg.agencyId, p.id]);
     return rows.map((r) => ({ id: r.id, name: r.display_name }));
   }
   private async load(reviewers: { id: string }[]) {
     if (!reviewers.length) return { cases: [] as CaseRow[], events: new Map<string, Ev[]>(), ro: [] as any[] };
     const ids = reviewers.map((r) => r.id);
-    const cases = await q<CaseRow>(this.db, `SELECT id, reviewer_id, to_char(assigned_date,'YYYY-MM-DD') AS assigned_date, to_char(due_date,'YYYY-MM-DD') AS due_date, stage, created_at, data FROM cases WHERE tenant_id=$1 AND kind='qc' AND reviewer_id = ANY($2)`, [this.cfg.tenantId, ids]);
+    const cases = await q<CaseRow>(this.db, `SELECT id, reviewer_id, to_char(assigned_date,'YYYY-MM-DD') AS assigned_date, to_char(due_date,'YYYY-MM-DD') AS due_date, stage, created_at, data FROM cases WHERE agency_id=$1 AND kind='qc' AND reviewer_id = ANY($2)`, [this.cfg.agencyId, ids]);
     const events = new Map<string, Ev[]>();
-    if (cases.length) for (const e of await q<Ev>(this.db, `SELECT case_id, from_value, to_value, how, at FROM case_events WHERE tenant_id=$1 AND kind='stage' AND case_id = ANY($2) ORDER BY at, id`, [this.cfg.tenantId, cases.map((c) => c.id)])) (events.get(e.case_id) ?? events.set(e.case_id, []).get(e.case_id)!).push({ ...e, at: new Date(e.at) });
-    const ro = cases.length ? await q<any>(this.db, `SELECT case_id, outcome, at FROM regional_outcomes WHERE tenant_id=$1 AND case_id = ANY($2)`, [this.cfg.tenantId, cases.map((c) => c.id)]) : [];
+    if (cases.length) for (const e of await q<Ev>(this.db, `SELECT case_id, from_value, to_value, how, at FROM case_events WHERE agency_id=$1 AND kind='stage' AND case_id = ANY($2) ORDER BY at, id`, [this.cfg.agencyId, cases.map((c) => c.id)])) (events.get(e.case_id) ?? events.set(e.case_id, []).get(e.case_id)!).push({ ...e, at: new Date(e.at) });
+    const ro = cases.length ? await q<any>(this.db, `SELECT case_id, outcome, at FROM regional_outcomes WHERE agency_id=$1 AND case_id = ANY($2)`, [this.cfg.agencyId, cases.map((c) => c.id)]) : [];
     return { cases, events, ro };
   }
 

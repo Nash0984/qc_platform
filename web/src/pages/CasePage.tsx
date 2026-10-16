@@ -21,7 +21,6 @@ import { S, api, has, money, fmtD, fmtM, marks, saveFile, cite } from "@/lib/api
 import { useApi, useStepUp } from "@/lib/hooks";
 import {
   Banner,
-  Chip,
   DueChip,
   ErrorBox,
   Loading,
@@ -410,6 +409,12 @@ export default function CasePage({
       "Write the reason for the change",
     ],
   ]);
+  // Each case gets its own browser tab title, so two open cases can be told apart.
+  useEffect(() => {
+    if (!C?.summary) return;
+    const brand = document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
+    document.title = `${C.summary.head}, review ${C.summary.reviewNo} · ${brand}`;
+  }, [C]);
   if (loading && !C) return <Loading />;
   if (error && !C) return <ErrorBox e={error} />;
   if (!C) return <Loading />;
@@ -516,10 +521,10 @@ export default function CasePage({
             >
               Print case file (PDF)
             </Button>
+            <span className="text-base">
+              Due {fmtD(s.due)}, {S.ref.dispositionDays}-day limit
+            </span>
             <DueChip due={s.due} stage={s.stage} />
-            <Chip tone="info">
-              Due {fmtD(s.due)} ({S.ref.dispositionDays}-day limit)
-            </Chip>
           </>
         }
       />
@@ -531,13 +536,22 @@ export default function CasePage({
             </li>
           ))}
         </ol>
-        <p className="usa-sr-only">Step {s.stage + 1} of {stages.length}: {stages[s.stage]}</p>
+        <div className="usa-step-indicator__header">
+          <h2 className="usa-step-indicator__heading">
+            <span className="usa-step-indicator__heading-counter">
+              <span className="usa-sr-only">Step</span>
+              <span className="usa-step-indicator__current-step">{s.stage + 1}</span>{" "}
+              <span className="usa-step-indicator__total-steps">of {stages.length}</span>
+            </span>
+            <span className="usa-step-indicator__heading-text">{stages[s.stage]}</span>
+          </h2>
+        </div>
       </div>
       {!editable && s.stage < marks().clearance && (
         <Banner>
-          {has("case:work:assigned")
-            ? "This case is assigned to another reviewer. You can read it but not change it."
-            : "You can view this case but not change it."}
+          {s.reviewerId
+            ? "Only the assigned reviewer can change this case. You can read it."
+            : "No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page."}
         </Banner>
       )}
       {s.stage >= marks().clearance && has("case:work:assigned") && (
@@ -562,7 +576,7 @@ export default function CasePage({
         </Banner>
       )}
 
-      <Panel
+      {(editable || s.stage >= marks().clearance || C.gate.items.some((i: any) => !i.ok)) && <Panel
         className="mb-4"
         title={
           s.stage < marks().clearance
@@ -573,7 +587,7 @@ export default function CasePage({
         }
         actions={
           editable && lbl ? (
-            <Button onClick={advance} disabled={!C.gate.ok}>
+            <Button onClick={() => (C.gate.ok ? advance() : toast.error("Finish the items marked To do first, then move the case on."))}>
               {lbl}
             </Button>
           ) : undefined
@@ -589,7 +603,7 @@ export default function CasePage({
             </li>
           ))}
         </ul>
-      </Panel>
+      </Panel>}
 
       {(canClear || C.clearances.length > 0) && (
         <Panel
@@ -686,7 +700,7 @@ export default function CasePage({
           }
         }}
       >
-        <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
+        <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
           {[
             ["overview", "Overview"],
             ["field", "Field work"],
@@ -755,27 +769,12 @@ export default function CasePage({
           </div>
           <PeoplePanel id={id} />
           <SecondLookCasePanel id={id} />
-          <CaseHistory key={`${s.stage}:${s.version}`} id={id} />
+          <CaseHistory key={`${s.stage}:${s.version}`} id={id} log={C.data.history} />
           {(has("regional:record") ||
             has("case:read:all") ||
             has("case:read:state")) && (
             <RegionalPanel id={id} released={s.stage >= marks().released} />
           )}
-          <Panel title="Work log">
-            <ul className="space-y-1">
-              {C.data.history
-                .slice()
-                .reverse()
-                .map((h: any, i: number) => (
-                  <li key={i} className="text-xs text-muted-foreground">
-                    <span className="mono">
-                      {h.at.slice(0, 16).replace("T", " ")}
-                    </span>{" "}
-                    · {h.text}
-                  </li>
-                ))}
-            </ul>
-          </Panel>
         </TabsContent>
 
         <TabsContent value="field" className="space-y-4">
@@ -888,7 +887,7 @@ export default function CasePage({
                 })}
               >
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <Label htmlFor="ct-kind">Type</Label>
                     <Select
                       value={ct.kind}
@@ -1455,7 +1454,7 @@ function FindingDialog({
     : Object.keys(R.NAT);
   const nat = allowed.includes(String(v.nature)) ? v.nature : +allowed[0];
   const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label>{label}</Label>
       <Select
         value={String(k === "nature" ? nat : v[k])}

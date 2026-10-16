@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the contact log, placeholder letter drafts, dollar error-rate analytics, tenant-scoped queries, database refusal of audit-chain forks and TRUNCATE, and supervisor-unit scoping.
+ * @file Tests the contact log, placeholder letter drafts, dollar error-rate analytics, agency-scoped queries, database refusal of audit-chain forks and TRUNCATE, and supervisor-unit scoping.
  * @module contacts-analytics.test
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { q } from '../src/db/client.js';
 import { bootWorld } from './support.js';
-import { loadTenantConfig } from '../src/config.js';
+import { loadAgencyConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
 import { CaseService } from '../src/domain/cases.js';
@@ -79,19 +79,19 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
   }
 });
 
-test('tenant filters: user, transmittal and reviewer queries are scoped to the tenant', async () => {
+test('agency filters: user, transmittal and reviewer queries are scoped to the agency', async () => {
   const w = await world(); const { svc, db } = w;
   const dir = await w.P('director@demo.example');
-  await db.query("INSERT INTO users (id, tenant_id, email, display_name) VALUES ('other-u','other-tenant','x@other.example','Other')");
-  await db.query("INSERT INTO transmittals (id, tenant_id, fiscal_year, case_type, review_count, file_text, file_hash, created_by) VALUES ('other-t','other-tenant',2027,'Active',0,'','h','other-u')");
+  await db.query("INSERT INTO users (id, agency_id, email, display_name) VALUES ('other-u','other-agency','x@other.example','Other')");
+  await db.query("INSERT INTO transmittals (id, agency_id, fiscal_year, case_type, review_count, file_text, file_hash, created_by) VALUES ('other-t','other-agency',2027,'Active',0,'','h','other-u')");
   await assert.rejects(() => svc.getTransmittal(dir, 'other-t'), (e: any) => e.status === 404);
 });
 
 test('audit log: a fork of the chain and TRUNCATE are refused by the database', async () => {
   const w = await world(); const { db, cfg } = w; const audit = w.audit;
   await audit.append({ action: 'test.one', outcome: 'success' }); await audit.append({ action: 'test.two', outcome: 'success' });
-  const rows = await q<any>(db, 'SELECT prev_hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 2', [cfg.tenantId]);
-  await assert.rejects(() => db.query("INSERT INTO audit_log (tenant_id, action, outcome, prev_hash, hash) VALUES ($1,'fork','success',$2,'x')", [cfg.tenantId, rows[1].prev_hash]), (e: any) => e.code === '23505');
+  const rows = await q<any>(db, 'SELECT prev_hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 2', [cfg.agencyId]);
+  await assert.rejects(() => db.query("INSERT INTO audit_log (agency_id, action, outcome, prev_hash, hash) VALUES ($1,'fork','success',$2,'x')", [cfg.agencyId, rows[1].prev_hash]), (e: any) => e.code === '23505');
   await assert.rejects(() => db.query('TRUNCATE audit_log'), /append-only/);
   assert.equal((await audit.verify()).ok, true);
 });
@@ -119,7 +119,7 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
   assert.equal((await svc.analytics(dir)).cases, 2);
 });
 
-test('a reviewer can only report to an active QC supervisor in the same tenant', async () => {
+test('a reviewer can only report to an active QC supervisor in the same agency', async () => {
   const w = await world(); const { auth } = w;
   const rev = w.seeded.ids['reviewer1@demo.example'], sup = w.seeded.ids['supervisor@demo.example'];
   await assert.rejects(() => auth.createUser({ email: 'a@x.gov', name: 'A', password: 'Demo-Passphrase-2026!', roles: ['qc_reviewer'], supervisorId: rev }), (e: any) => e.code === 'bad_supervisor');

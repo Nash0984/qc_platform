@@ -12,7 +12,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { AuthError, type AuthService } from "./service.js";
 
@@ -48,7 +48,7 @@ export interface RoleResult {
 export class Provisioning {
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private auth: AuthService,
   ) {}
@@ -114,8 +114,8 @@ export class Provisioning {
   ): Promise<string[]> {
     const u = await one<any>(
       this.db,
-      "SELECT staff_ref FROM users WHERE id=$1 AND tenant_id=$2",
-      [userId, this.cfg.tenantId],
+      "SELECT staff_ref FROM users WHERE id=$1 AND agency_id=$2",
+      [userId, this.cfg.agencyId],
     );
     if (!u) throw new AuthError("not_found", "User not found", 404);
     const { roles, withheld } = this.rolesFor(groups, u.staff_ref);
@@ -146,8 +146,8 @@ export class Provisioning {
     const names = (
       await q<any>(
         this.db,
-        "SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.tenant_id=$2",
-        [userId, this.cfg.tenantId],
+        "SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.agency_id=$2",
+        [userId, this.cfg.agencyId],
       )
     ).map((r) => r.display_name as string);
     return this.applyGroups(userId, names, "scim");
@@ -165,8 +165,8 @@ export class Provisioning {
   ): Promise<void> {
     const u = await one<any>(
       this.db,
-      "SELECT status, scim_external_id, idp_subject FROM users WHERE id=$1 AND tenant_id=$2",
-      [userId, this.cfg.tenantId],
+      "SELECT status, scim_external_id, idp_subject FROM users WHERE id=$1 AND agency_id=$2",
+      [userId, this.cfg.agencyId],
     );
     if (!u) throw new AuthError("not_found", "User not found", 404);
     const to = active ? "active" : "disabled";
@@ -213,8 +213,8 @@ export class Provisioning {
   async bind(userId: string, issuer: string, subject: string): Promise<void> {
     const other = await one<any>(
       this.db,
-      "SELECT id FROM users WHERE tenant_id=$1 AND idp_issuer=$2 AND idp_subject=$3 AND id<>$4",
-      [this.cfg.tenantId, issuer, subject, userId],
+      "SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3 AND id<>$4",
+      [this.cfg.agencyId, issuer, subject, userId],
     );
     if (other)
       throw new AuthError(
@@ -239,8 +239,8 @@ export class Provisioning {
     message: string,
   ): Promise<void> {
     await this.db.query(
-      "INSERT INTO account_notices (id, tenant_id, user_id, kind, message) VALUES ($1,$2,$3,$4,$5)",
-      [randomUUID(), this.cfg.tenantId, userId, kind, message],
+      "INSERT INTO account_notices (id, agency_id, user_id, kind, message) VALUES ($1,$2,$3,$4,$5)",
+      [randomUUID(), this.cfg.agencyId, userId, kind, message],
     );
   }
 
@@ -255,8 +255,8 @@ export class Provisioning {
     const scim = this.scimManages(p.id);
     let u = await one<any>(
       this.db,
-      "SELECT * FROM users WHERE tenant_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
-      [this.cfg.tenantId, p.issuer, a.sub],
+      "SELECT * FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
+      [this.cfg.agencyId, p.issuer, a.sub],
     );
     if (
       !u &&
@@ -267,8 +267,8 @@ export class Provisioning {
       const bg = this.cfg.breakGlass?.email.toLowerCase() ?? "";
       const cand = await one<any>(
         this.db,
-        "SELECT * FROM users WHERE tenant_id=$1 AND lower(email)=lower($2) AND lower(email)<>$3 AND kind='human' AND idp_subject IS NULL AND status='active'",
-        [this.cfg.tenantId, a.email, bg],
+        "SELECT * FROM users WHERE agency_id=$1 AND lower(email)=lower($2) AND lower(email)<>$3 AND kind='human' AND idp_subject IS NULL AND status='active'",
+        [this.cfg.agencyId, a.email, bg],
       );
       if (cand) {
         await this.bind(cand.id, p.issuer, a.sub);
@@ -293,8 +293,8 @@ export class Provisioning {
       if (roles.length) {
         const taken = await one<any>(
           this.db,
-          "SELECT 1 AS x FROM users WHERE tenant_id=$1 AND lower(email)=lower($2)",
-          [this.cfg.tenantId, a.email],
+          "SELECT 1 AS x FROM users WHERE agency_id=$1 AND lower(email)=lower($2)",
+          [this.cfg.agencyId, a.email],
         );
         if (taken) {
           await this.audit.append({

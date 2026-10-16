@@ -119,7 +119,7 @@ describe('dependent care and child support (lines 16-19)', () => {
     const r = run({ unearned: 300, depcare: 500 });
     assert.equal(r.L[22], 0); assert.equal(r.L[30], 0); assert.equal(r.L[33] + 0, 0 /* calc yields -0 here; numerically zero */); assert.equal(r.allot, 306);
   });
-  // The tenant config does not say whether child support paid is a deduction or an income exclusion (Handbook 310 s.1180.4
+  // The agency config does not say whether child support paid is a deduction or an income exclusion (Handbook 310 s.1180.4
   // describes the exclusion alternative). calc() treats it as a deduction after the gross test, so gross 1800 > 1729 fails the gross test.
   test('CHARACTERIZATION (unverified rule): child support paid does not reduce gross income for the line 9/10 test', () => {
     const r = run({ unearned: 1800, child: 200 });

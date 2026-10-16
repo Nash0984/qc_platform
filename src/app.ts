@@ -21,6 +21,7 @@ import { loadDataKey } from "./auth/crypto.js";
 import { CaseService } from "./domain/cases.js";
 import { QcRules } from "./domain/qcRules.js";
 import { seedRules } from "./rules/store.js";
+import { bindAgency } from "./db/agency.js";
 import { DisputeService } from "./domain/disputes.js";
 import { AccessSettingsService } from "./domain/accessSettings.js";
 import { syncWorkflowMarks } from "./domain/stages.js";
@@ -151,8 +152,9 @@ export async function buildApp(d: Deps): Promise<{
     (_req, body, done) =>
       done(null, Object.fromEntries(new URLSearchParams(body as string))),
   );
-  const audit = new Audit(d.db, d.cfg.tenantId);
+  const audit = new Audit(d.db, d.cfg.agencyId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
+  await bindAgency(d.db, d.cfg.agencyId, { allowOwner: process.env.NODE_ENV !== 'production' });
   await seedRules(d.db);
   await syncWorkflowMarks(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);

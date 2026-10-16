@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from '../domain/errors.js';
@@ -43,9 +43,9 @@ export function scheduleEnvFromProcess(env: NodeJS.ProcessEnv = process.env): Sc
 export class IeeScheduleService {
   private policy: Policy;
   private breakers = new Map<string, CircuitBreaker>();
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private registry: MappingRegistry, private store: IeeExtractStore, private caseKey: () => string,
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private registry: MappingRegistry, private store: IeeExtractStore, private caseKey: () => string,
     private env: () => ScheduleEnv, private fetchImpl: FetchLike) { this.policy = new Policy(cfg); }
-  private get t() { return this.cfg.tenantId; }
+  private get t() { return this.cfg.agencyId; }
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'iee_schedule', outcome: 'deny', detail: { reason: why } });
     throw new DomainError('forbidden', why, 403);
@@ -57,7 +57,7 @@ export class IeeScheduleService {
 
   async list(p: Principal) {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read')) return this.deny(p, 'iee.schedule.list', 'no permission to read IEE schedules');
-    return (await q<any>(this.db, 'SELECT * FROM iee_schedules WHERE tenant_id=$1 ORDER BY label', [this.t])).map((r) => this.shape(r));
+    return (await q<any>(this.db, 'SELECT * FROM iee_schedules WHERE agency_id=$1 ORDER BY label', [this.t])).map((r) => this.shape(r));
   }
 
   /** Checks where the files are before the schedule is saved, so a mistake shows up now and not at 6 a.m. */
@@ -79,9 +79,9 @@ export class IeeScheduleService {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:configure')) return this.deny(p, 'iee.schedule.create', 'no permission to configure IEE schedules');
     const b = Create.parse(input); const state = b.stateCode.toUpperCase();
     this.checkSources(b.kind, [b.casesSource, b.membersSource]);
-    if (await one(this.db, 'SELECT 1 FROM iee_schedules WHERE tenant_id=$1 AND label=$2', [this.t, b.label])) throw new DomainError('duplicate', 'A schedule with this name already exists', 409);
+    if (await one(this.db, 'SELECT 1 FROM iee_schedules WHERE agency_id=$1 AND label=$2', [this.t, b.label])) throw new DomainError('duplicate', 'A schedule with this name already exists', 409);
     const id = randomUUID();
-    await this.db.query('INSERT INTO iee_schedules (id,tenant_id,state_code,label,kind,cases_source,members_source,run_at,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.t, state, b.label, b.kind, b.casesSource, b.membersSource, b.runAt, p.id]);
+    await this.db.query('INSERT INTO iee_schedules (id,agency_id,state_code,label,kind,cases_source,members_source,run_at,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.t, state, b.label, b.kind, b.casesSource, b.membersSource, b.runAt, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'iee.schedule.create', resourceType: 'iee_schedule', resourceId: id, outcome: 'success', detail: { label: b.label, state, kind: b.kind, runAt: b.runAt } });
     return { id };
   }
@@ -90,7 +90,7 @@ export class IeeScheduleService {
   async setEnabled(p: Principal, id: string, enabled: boolean): Promise<void> {
     const ok = p.kind === 'human' && (enabled ? this.policy.has(p, 'iee:load') : this.policy.has(p, 'iee:load') || this.policy.has(p, 'iee:configure'));
     if (!ok) return this.deny(p, 'iee.schedule.enable', enabled ? 'only someone who may load extracts can turn a schedule on' : 'no permission to change IEE schedules');
-    const s = await one<any>(this.db, 'SELECT * FROM iee_schedules WHERE id=$1 AND tenant_id=$2', [id, this.t]);
+    const s = await one<any>(this.db, 'SELECT * FROM iee_schedules WHERE id=$1 AND agency_id=$2', [id, this.t]);
     if (!s) throw new DomainError('not_found', 'Schedule not found', 404);
     if (enabled && s.created_by === p.id) return this.deny(p, 'iee.schedule.enable', 'the person who wrote a schedule cannot turn it on');
     if (enabled && !(await this.registry.active(s.state_code))) throw new DomainError('no_mapping', `No mapping is approved for ${s.state_code}. A director must approve one first`, 409);
@@ -132,7 +132,7 @@ export class IeeScheduleService {
   /** A person runs a schedule now (iee:load). A manual run does not count against the day's retries. */
   async runNow(p: Principal, id: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:load')) return this.deny(p, 'iee.schedule.run', 'no permission to load an IEE extract');
-    const s = await one<any>(this.db, 'SELECT * FROM iee_schedules WHERE id=$1 AND tenant_id=$2', [id, this.t]);
+    const s = await one<any>(this.db, 'SELECT * FROM iee_schedules WHERE id=$1 AND agency_id=$2', [id, this.t]);
     if (!s) throw new DomainError('not_found', 'Schedule not found', 404);
     return this.execute(s, p.id, { id: p.id, roles: p.roles });
   }
@@ -140,7 +140,7 @@ export class IeeScheduleService {
   /** The timer calls this. Each enabled schedule runs once its time has passed today, is retried up to three times if it fails, and is left alone once it has worked. */
   async runDue(now = new Date()): Promise<{ ran: number; failed: number }> {
     const today = toYmd(now), hhmm = now.toISOString().slice(11, 16);
-    const rows = await q<any>(this.db, 'SELECT * FROM iee_schedules WHERE tenant_id=$1 AND enabled AND enabled_by IS NOT NULL AND run_at <= $2', [this.t, hhmm]);
+    const rows = await q<any>(this.db, 'SELECT * FROM iee_schedules WHERE agency_id=$1 AND enabled AND enabled_by IS NOT NULL AND run_at <= $2', [this.t, hhmm]);
     let ran = 0, failed = 0;
     for (const s of rows) {
       const sameDay = s.last_attempt_on && toYmd(new Date(s.last_attempt_on)) === today;

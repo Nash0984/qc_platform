@@ -17,14 +17,15 @@ step() { # name, seconds, command...
   else echo "FAIL  $name (exit $?, $((SECONDS - t0))s) -- last lines:"; tail -n 25 "$OUT/$name.log"; exit 1; fi
 }
 step "headers" 60 npx tsx scripts/check-headers.ts
-if command -v reuse >/dev/null 2>&1; then step "reuse-lint" 60 reuse lint; fi
+command -v reuse >/dev/null 2>&1 || { echo "FAIL  reuse-lint: the reuse tool is not installed (pipx install reuse)"; exit 1; }
+step "reuse-lint" 300 reuse lint
 step "scan-secrets" 60 npm run --silent scan:secrets
 step "typecheck-server" 120 npx tsc --noEmit
 step "typecheck-web" 180 npx --prefix web tsc -p web/tsconfig.app.json --noEmit
 # The web build goes to a temporary folder so public/ (tracked) is not rewritten by a check.
 # Tailwind and PostCSS resolve paths from the web folder, so the build runs from there.
 step "build-web" 240 bash -c "cd web && node_modules/.bin/vite build --outDir '$OUT/web-dist' --emptyOutDir"
-step "tests" 480 npm test --silent
+step "tests" 900 npm test --silent
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '; echo
 grep -q "^# fail 0" "$OUT/tests.log" || { echo "FAIL  tests reported failures"; exit 1; }

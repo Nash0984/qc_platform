@@ -277,8 +277,8 @@ test("the table itself refuses an unavailable result with no reason, and a reaso
   const { e, cases } = await world();
   const ins = (result: string, reason: string | null) =>
     e.db.query(
-      "INSERT INTO second_look_predictions (id, tenant_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, run_by) VALUES (gen_random_uuid()::text,$1,$2,'sampled_case','2026-10','m','v','f',$3,'05','core',$4,$5,'t')",
-      [e.cfg.tenantId, cases[0].id, "a".repeat(64), result, reason],
+      "INSERT INTO second_look_predictions (id, agency_id, case_id, run_kind, sample_month, model_id, model_version, list_file, list_sha256, budget, roles, result, unavailable_reason, run_by) VALUES (gen_random_uuid()::text,$1,$2,'sampled_case','2026-10','m','v','f',$3,'05','core',$4,$5,'t')",
+      [e.cfg.agencyId, cases[0].id, "a".repeat(64), result, reason],
     );
   await assert.rejects(ins("unavailable", null));
   await assert.rejects(ins("flagged", "x"));

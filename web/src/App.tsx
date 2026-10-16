@@ -128,7 +128,10 @@ export default function App() {
   }, [route]);
   useEffect(() => {
     const k = route.split("/").filter(Boolean)[0];
-    document.title = `${k ? (k[0].toUpperCase() + k.slice(1)).replace(/-/g, " ") : "Home"} · ${S.pub?.brand?.product || "QC Platform"}`;
+    // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
+    const brand = S.pub?.brand?.product || "QC Platform";
+    const h1 = document.querySelector("#main h1")?.textContent?.trim();
+    document.title = `${h1 || (k ? (k[0].toUpperCase() + k.slice(1)).replace(/-/g, " ") : "Home")} · ${brand}`;
     document.getElementById("main")?.focus();
   }, [route]);
   if (!ready) return <Loading />;

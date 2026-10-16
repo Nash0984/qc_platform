@@ -47,7 +47,7 @@ export function registerAuthRoutes(h: Hub): void {
   app.get("/api/config/deployment", async (req) => {
     await principalOf(req);
     return {
-      tenantId: d.cfg.tenantId,
+      agencyId: d.cfg.agencyId,
       brand: d.cfg.brand,
       environment: d.cfg.environment,
       roles: Object.keys(d.cfg.roles),

@@ -97,12 +97,12 @@ export function labelReview(
 }
 
 /**
- * Every cleared, random-sample, active SNAP QC case of the tenant with a frozen result, labelled. QA reviews (kind 'qa') and negative
+ * Every cleared, random-sample, active SNAP QC case of the agency with a frozen result, labelled. QA reviews (kind 'qa') and negative
  * cases are left out: only the random QC sample gives labels that measure the whole caseload (7 CFR 275.11).
  */
 export async function loadLabelledCases(
   db: Db,
-  tenantId: string,
+  agencyId: string,
   qc: QcRules,
   opts: { fromMonth?: string; toMonth?: string } = {},
 ): Promise<LabelledSet> {
@@ -111,10 +111,10 @@ export async function loadLabelledCases(
     `SELECT c.id, c.sample_month, c.office, c.data, r.item8, r.error_amount_cents
       FROM cases c
       JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id ORDER BY round DESC LIMIT 1) r ON true
-      WHERE c.tenant_id=$1 AND c.kind='qc' AND c.case_type='Active'
+      WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active'
         AND ($2::text IS NULL OR c.sample_month >= $2) AND ($3::text IS NULL OR c.sample_month <= $3)
       ORDER BY c.sample_month, c.id`,
-    [tenantId, opts.fromMonth ?? null, opts.toMonth ?? null],
+    [agencyId, opts.fromMonth ?? null, opts.toMonth ?? null],
   );
   const skipped: Record<SkipReason, number> = {
     no_authorized_allotment: 0,

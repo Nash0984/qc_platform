@@ -26,15 +26,16 @@ const err = (e: unknown) => toast.error((e as Error).message);
 /** Training: take lessons, see what is assigned to you, and (for supervisors) assign training and see which errors need it. */
 export default function TrainingHub({ go }: { go: (t: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState("mine");
   const manage = has("training:manage"); const author = has("training:author") || has("training:verify");
   if (open) return <ModuleView id={open} onBack={() => setOpen(null)} />;
   const tabs: [string, string, boolean][] = [["mine", "My training", true], ["library", "All lessons", true], ["badges", "My badges", true], ["team", "My team", manage || has("training:progress:team")], ["trends", "Errors and training", manage], ["patterns", "Error patterns", has("ca:read")], ["create", "Add or check lessons", author]];
   return (
     <>
-      <PageHead title="Training" sub="Lessons on how to review cases correctly. Your supervisor can assign lessons to you. Each lesson says where its facts come from." />
-      <Tabs defaultValue="mine">
+      <PageHead title="Training" sub="Lessons on reviewing cases correctly." />
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 flex h-auto flex-wrap justify-start">{tabs.filter((t) => t[2]).map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
-        <TabsContent value="mine"><Mine onOpen={setOpen} /></TabsContent>
+        <TabsContent value="mine"><Mine onOpen={setOpen} toLibrary={() => setTab("library")} /></TabsContent>
         <TabsContent value="library"><Library onOpen={setOpen} /></TabsContent>
         <TabsContent value="badges"><Badges /></TabsContent>
         {manage && <TabsContent value="team"><Team /></TabsContent>}
@@ -46,12 +47,12 @@ export default function TrainingHub({ go }: { go: (t: string) => void }) {
   );
 }
 
-function Mine({ onOpen }: { onOpen: (id: string) => void }) {
+function Mine({ onOpen, toLibrary }: { onOpen: (id: string) => void; toLibrary: () => void }) {
   const { data, error, loading } = useApi<any[]>("/api/training/mine");
   if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
   return (
     <Panel title="Assigned to me">
-      {!data?.length ? <Empty>Nothing is assigned to you right now.</Empty> : (
+      {!data?.length ? <Empty>Nothing is assigned to you right now.<div className="mt-3"><Button variant="outline" onClick={toLibrary}>Browse all lessons</Button></div></Empty> : (
         <ul className="divide-y">{data.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div><Button variant="link" className="h-auto p-0 font-bold" onClick={() => onOpen(a.id)}>{a.title}</Button><div className="text-muted-foreground">Why: {a.reason}</div></div>

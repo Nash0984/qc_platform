@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -33,17 +33,17 @@ const text = (s: unknown, min: number, msg: string) => { const t = String(s ?? '
 export class SecondLookSettingsService {
   readonly policy: Policy;
   readonly evidence: SecondLookEvidenceService;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private dir: string = SECOND_LOOK_DIR) { this.policy = new Policy(cfg); this.evidence = new SecondLookEvidenceService(db, cfg, audit, dir); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private dir: string = SECOND_LOOK_DIR) { this.policy = new Policy(cfg); this.evidence = new SecondLookEvidenceService(db, cfg, audit, dir); }
 
   private async deny(p: Principal, action: string, id: string | undefined, why: string, step = false): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'second_look_settings', resourceId: id, outcome: 'deny', detail: { reason: why } });
     throw new DomainError(step ? 'step_up_required' : 'forbidden', why, step ? 401 : 403);
   }
-  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM second_look_settings WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Change not found', 404); return r; }
+  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM second_look_settings WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]); if (!r) throw new DomainError('not_found', 'Change not found', 404); return r; }
 
   /** The settings in force now, or null when nothing has been approved: the screen is then off. */
   async current(): Promise<SecondLookSettings | null> {
-    const r = await one<any>(this.db, "SELECT * FROM second_look_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId]);
+    const r = await one<any>(this.db, "SELECT * FROM second_look_settings WHERE agency_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.agencyId]);
     return r ? { version: r.version, enabled: r.enabled, listFile: r.list_file, roles: r.roles.split(',') as ('core' | 'buffer')[], rolesText: r.roles } : null;
   }
 
@@ -71,14 +71,14 @@ export class SecondLookSettingsService {
       evidenceId = ev.id;
     }
     const id = randomUUID();
-    await this.db.query('INSERT INTO second_look_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, evidence_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, base, input.enabled, listFile, roles, why, p.id, evidenceId]);
+    await this.db.query('INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, evidence_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.agencyId, base, input.enabled, listFile, roles, why, p.id, evidenceId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.propose', resourceType: 'second_look_settings', resourceId: id, outcome: 'success', detail: { enabled: input.enabled, list: listFile, roles, baseVersion: base, evidenceId } });
     return { id };
   }
 
   async list(p: Principal): Promise<{ current: SecondLookSettings | null; changes: SettingsChange[] }> {
     if (p.kind !== 'human' || !(this.policy.has(p, 'second_look:configure') || this.policy.has(p, 'second_look:read'))) return this.deny(p, 'second_look.settings.read', undefined, 'no permission to read extra check settings');
-    const rows = await q<any>(this.db, 'SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by WHERE s.tenant_id=$1 ORDER BY s.proposed_at DESC, s.id', [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by WHERE s.agency_id=$1 ORDER BY s.proposed_at DESC, s.id', [this.cfg.agencyId]);
     return { current: await this.current(), changes: rows.map(toChange) };
   }
 
@@ -99,12 +99,12 @@ export class SecondLookSettingsService {
     if (!dec.allow) return this.deny(p, 'second_look.settings.emergency_off', undefined, dec.reason, !!dec.needsStepUp);
     const why = text(reason, 10, 'Say why the screen is being switched off now (at least 10 characters)');
     const done = await this.db.transaction(async (tx) => {
-      const cur = (await tx.query<any>("SELECT * FROM second_look_settings WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.tenantId])).rows[0];
+      const cur = (await tx.query<any>("SELECT * FROM second_look_settings WHERE agency_id=$1 AND status='active' ORDER BY version DESC LIMIT 1", [this.cfg.agencyId])).rows[0];
       if (!cur || !cur.enabled) throw new DomainError('already_off', 'The extra check list is already off', 409);
       const id = randomUUID();
-      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
-      await tx.query("INSERT INTO second_look_settings (id, tenant_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)", [id, this.cfg.tenantId, cur.version, cur.list_file, cur.roles, why, p.id]);
-      await tx.query("UPDATE second_look_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
+      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1', [this.cfg.agencyId])).rows[0].v as number;
+      await tx.query("INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)", [id, this.cfg.agencyId, cur.version, cur.list_file, cur.roles, why, p.id]);
+      await tx.query("UPDATE second_look_settings SET status='superseded' WHERE agency_id=$1 AND status='active'", [this.cfg.agencyId]);
       await tx.query("UPDATE second_look_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, why]);
       const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.emergency_off', resourceType: 'second_look_settings', resourceId: id, outcome: 'success', detail: { version: next, list: cur.list_file, replaced: cur.version } });
       return { fin, next };
@@ -138,10 +138,10 @@ export class SecondLookSettingsService {
     }
     this.checkList(r.list_file); // checked again at approval: the file may have changed since it was proposed
     const done = await this.db.transaction(async (tx) => {
-      const live = (await tx.query<any>("SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId])).rows[0].v as number;
+      const live = (await tx.query<any>("SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE agency_id=$1 AND status='active'", [this.cfg.agencyId])).rows[0].v as number;
       if (live !== r.base_version) throw new DomainError('stale', 'The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings', 409);
-      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE tenant_id=$1', [this.cfg.tenantId])).rows[0].v as number;
-      await tx.query("UPDATE second_look_settings SET status='superseded' WHERE tenant_id=$1 AND status='active'", [this.cfg.tenantId]);
+      const next = (await tx.query<any>('SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1', [this.cfg.agencyId])).rows[0].v as number;
+      await tx.query("UPDATE second_look_settings SET status='superseded' WHERE agency_id=$1 AND status='active'", [this.cfg.agencyId]);
       const u = await tx.query("UPDATE second_look_settings SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'", [id, next, p.id, note]);
       if (!u.affectedRows) throw new DomainError('wrong_state', 'This change has already been decided', 409);
       const fin = await this.audit.appendIn(tx, { actorId: p.id, actorRoles: p.roles, action: 'second_look.settings.approve', resourceType: 'second_look_settings', resourceId: id, outcome: 'success',

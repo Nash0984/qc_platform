@@ -7,7 +7,7 @@
  * @see X-1.1 (named in this file); config/policy/base.json; config/states
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles.
+ * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -15,6 +15,10 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { stageProblems } from "./domain/stages.js";
 
+/** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
+const USWDS_COLORS = new Set<string>(
+  (JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../config/design/uswds-system-colors.json"), "utf8")) as { colors: string[] }).colors,
+);
 const Duty = z.object({ text: z.string(), source: z.string() });
 const Role = z.object({
   kind: z.enum(["human", "service"]),
@@ -44,26 +48,26 @@ const RoleId = z
     "a role id uses lowercase letters, digits and underscores",
   );
 
-/** The roles a tenant has named for a job, as a list of ids. */
+/** The roles a agency has named for a job, as a list of ids. */
 export function rolesFor(
-  cfg: Pick<TenantConfig, "roleFunctions">,
-  fn: keyof TenantConfig["roleFunctions"],
+  cfg: Pick<AgencyConfig, "roleFunctions">,
+  fn: keyof AgencyConfig["roleFunctions"],
 ): string[] {
   return cfg.roleFunctions[fn];
 }
 
 /** The same list as quoted SQL values. Ids are checked against a strict pattern when the configuration loads. */
 export function roleSql(
-  cfg: Pick<TenantConfig, "roleFunctions">,
-  fn: keyof TenantConfig["roleFunctions"],
+  cfg: Pick<AgencyConfig, "roleFunctions">,
+  fn: keyof AgencyConfig["roleFunctions"],
 ): string {
   return rolesFor(cfg, fn)
     .map((r) => `'${r}'`)
     .join(",");
 }
 
-export const TenantConfigSchema = z.object({
-  tenantId: z.string(),
+export const AgencyConfigSchema = z.object({
+  agencyId: z.string(),
   brand: z.object({
     product: z.string(),
     agency: z.string(),
@@ -72,7 +76,11 @@ export const TenantConfigSchema = z.object({
     stateCode: z.string().length(2).optional(),
     /** Set true to run on Federal rules alone, on purpose. Without it, a production deployment must name its State. */ federalOnly:
       z.boolean().optional(),
-    accent: z.string(),
+    /** Menu brand color. It must be a USWDS system color (config/design/uswds-system-colors.json), so every State stays inside the federal design system. */
+    accent: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/i, "Use a six-digit hex color")
+      .refine((v) => USWDS_COLORS.has(v.toLowerCase()), "Use a USWDS system color; see config/design/uswds-system-colors.json"),
     /** Where the State's logo is served from: a path on this site that starts with one slash, because the page security policy blocks images from other hosts. Screens show the agency name as text when it is empty. */
     logoUrl: z
       .string()
@@ -116,7 +124,7 @@ export const TenantConfigSchema = z.object({
   vocabulary: z.record(z.string(), z.string()),
   roles: z.record(z.string(), Role),
   roleExclusions: z.array(z.tuple([z.string(), z.string()])),
-  /** Which of this tenant's roles do each job the product needs done (for example, who counts as a reviewer). A tenant renames or adds roles here, not in code. */
+  /** Which of this agency's roles do each job the product needs done (for example, who counts as a reviewer). A agency renames or adds roles here, not in code. */
   roleFunctions: z.object({
     reviewer: z.array(RoleId).min(1),
     supervisor: z.array(RoleId).min(1),
@@ -168,7 +176,7 @@ export const TenantConfigSchema = z.object({
     /**
      * SCIM 2.0 pre-provisioning (RFC 7644; NIST SP 800-63C-4 sec. 4.6.3 and 4.6.5). Part of the State's trust agreement with its identity provider.
      * provider: the OIDC or SAML provider whose people this feed creates. For that provider, accounts come only from SCIM and roles only from SCIM groups.
-     * tokenEnv: the environment variable holding the bearer token (at least 32 characters). One token per State deployment; the token decides the tenant (RFC 7644 sec. 6.1).
+     * tokenEnv: the environment variable holding the bearer token (at least 32 characters). One token per State deployment; the token decides the agency (RFC 7644 sec. 6.1).
      */
     scim: z
       .object({
@@ -369,10 +377,10 @@ export const TenantConfigSchema = z.object({
     })
     .prefault({}),
 });
-export type TenantConfig = z.infer<typeof TenantConfigSchema>;
+export type AgencyConfig = z.infer<typeof AgencyConfigSchema>;
 
 /** Invariants that make "a human decides" a property of the configuration, not a convention. */
-export function validateInvariants(c: TenantConfig): string[] {
+export function validateInvariants(c: AgencyConfig): string[] {
   const errs: string[] = stageProblems(c);
 
   {
@@ -528,7 +536,7 @@ const STATES_DIR = fileURLToPath(new URL("../config/states/", import.meta.url));
  *  The deployment wins where both set a value. `state` is a folder name under config/states, or a path to such a folder. */
 export function loadStateConfig(
   state: string = process.env.QCP_STATE ?? "demo",
-): TenantConfig {
+): AgencyConfig {
   if (!/^[a-z0-9_-]+$/i.test(state) && !state.includes("/"))
     throw new Error(`"${state}" is not a State folder name`);
   const dir = state.includes("/") ? resolve(state) : resolve(STATES_DIR, state);
@@ -543,11 +551,11 @@ export function loadStateConfig(
       `Cannot load the configuration for "${state}" from ${dir}: ${e.message}`,
     );
   }
-  const c = TenantConfigSchema.parse(mergeConfig(pol, dep));
+  const c = AgencyConfigSchema.parse(mergeConfig(pol, dep));
   const errs = validateInvariants(c);
   if (errs.length)
-    throw new Error("Invalid tenant configuration:\n - " + errs.join("\n - "));
+    throw new Error("Invalid agency configuration:\n - " + errs.join("\n - "));
   return c;
 }
 /** Kept for callers that want the default State (QCP_STATE, else the demonstration State). */
-export const loadTenantConfig = loadStateConfig;
+export const loadAgencyConfig = loadStateConfig;

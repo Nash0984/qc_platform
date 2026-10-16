@@ -30,7 +30,7 @@ test("two writers appending at once make one intact chain with every entry kept"
   );
   const rows = await q<{ prev_hash: string }>(
     db,
-    `SELECT prev_hash FROM audit_log WHERE tenant_id='chain-test'`,
+    `SELECT prev_hash FROM audit_log WHERE agency_id='chain-test'`,
   );
   assert.equal(rows.length, 40, "no entry was lost");
   assert.equal(
@@ -69,7 +69,7 @@ test("DE-6.2: a row altered outside the app is found, and so is a deleted or reo
   const seqs = (
     await q<{ seq: string }>(
       db,
-      `SELECT seq FROM audit_log WHERE tenant_id='tamper' ORDER BY seq`,
+      `SELECT seq FROM audit_log WHERE agency_id='tamper' ORDER BY seq`,
     )
   ).map((r) => r.seq);
   await db.query(`UPDATE audit_log SET actor_id='someone-else' WHERE seq=$1`, [

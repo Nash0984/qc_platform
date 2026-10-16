@@ -13,9 +13,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apiEnv } from "./support.js";
 import {
-  TenantConfigSchema,
+  AgencyConfigSchema,
   validateInvariants,
-  loadTenantConfig,
+  loadAgencyConfig,
 } from "../src/config.js";
 import { deviceOf, localParts, networkOf } from "../src/domain/accountWatch.js";
 
@@ -35,8 +35,8 @@ async function world() {
   };
   // Start the watch after the demo data was made, as a running system would be.
   await e.db.query(
-    "INSERT INTO job_state (tenant_id, name, value) VALUES ($1,'audit_cursor',(SELECT COALESCE(MAX(seq),0)::text FROM audit_log)), ($1,'signin_cursor',$2), ($1,'inactivity_start','2000-01-01T00:00:00.000Z')",
-    [e.cfg.tenantId, new Date().toISOString()],
+    "INSERT INTO job_state (agency_id, name, value) VALUES ($1,'audit_cursor',(SELECT COALESCE(MAX(seq),0)::text FROM audit_log)), ($1,'signin_cursor',$2), ($1,'inactivity_start','2000-01-01T00:00:00.000Z')",
+    [e.cfg.agencyId, new Date().toISOString()],
   );
   const notices = async (signal?: string) =>
     (
@@ -94,7 +94,7 @@ test("helpers: network to /24 or /48, browser family without version, local time
 });
 
 test("configuration: FedRAMP limits are the ceiling, roles must exist, the time zone must be real", () => {
-  const c: any = loadTenantConfig("demo");
+  const c: any = loadAgencyConfig("demo");
   for (const [path, v] of [
     [["inactivity", "disableAfterDays"], 91],
     [["reviews", "privilegedMonths"], 4],
@@ -103,7 +103,7 @@ test("configuration: FedRAMP limits are the ceiling, roles must exist, the time 
     const x = structuredClone(c);
     x.accountManagement[path[0]][path[1]] = v;
     assert.equal(
-      TenantConfigSchema.safeParse(x).success,
+      AgencyConfigSchema.safeParse(x).success,
       false,
       path.join("."),
     );
@@ -111,7 +111,7 @@ test("configuration: FedRAMP limits are the ceiling, roles must exist, the time 
   const bad = structuredClone(c);
   bad.accountManagement.notifyRoles = ["no_such_role"];
   bad.accountManagement.workHours.timeZone = "Mars/Olympus";
-  const errs = validateInvariants(TenantConfigSchema.parse(bad));
+  const errs = validateInvariants(AgencyConfigSchema.parse(bad));
   assert.ok(errs.some((x) => x.includes("no_such_role")));
   assert.ok(errs.some((x) => x.includes("Mars/Olympus")));
 });
@@ -447,8 +447,8 @@ test("AC-2(12): new network, new browser and outside-hours sign-ins on privilege
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36";
   const tue = new Date("2026-10-13T14:00:00Z"); // Tuesday 10:00 in New York
   await w.e.db.query(
-    "UPDATE job_state SET value=$2 WHERE tenant_id=$1 AND name='signin_cursor'",
-    [w.e.cfg.tenantId, new Date(tue.getTime() - 60_000).toISOString()],
+    "UPDATE job_state SET value=$2 WHERE agency_id=$1 AND name='signin_cursor'",
+    [w.e.cfg.agencyId, new Date(tue.getTime() - 60_000).toISOString()],
   );
   await signIn(w.ids.admin, "203.0.113.10", chrome, tue);
   await signIn(
@@ -540,8 +540,8 @@ test("AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
   for (let d = 1; d <= 30; d++)
     for (let i = 0; i < 5; i++)
       await w.e.db.query(
-        `INSERT INTO audit_log (tenant_id, ts, actor_id, action, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,'case.read','success','{}',md5(random()::text),md5(random()::text))`,
-        [w.e.cfg.tenantId, new Date(now.getTime() - d * DAY), w.ids.auditor],
+        `INSERT INTO audit_log (agency_id, ts, actor_id, action, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,'case.read','success','{}',md5(random()::text),md5(random()::text))`,
+        [w.e.cfg.agencyId, new Date(now.getTime() - d * DAY), w.ids.auditor],
       );
   for (let i = 0; i < 60; i++)
     await w.e.audit.append({

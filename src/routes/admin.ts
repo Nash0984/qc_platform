@@ -5,7 +5,7 @@
  * @file Administration routes: accounts, roles, service keys, the configuration view, and the audit log and its check.
  * @module routes/admin
  * @remarks
- * Data handled: Account details (names, emails, roles) and the audit log. No case data.
+ * Data handled: Account details (names, emails, roles) and the audit log, shown with the name of the person behind each entry. No case data.
  * Access: user:admin for accounts and roles, config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type { Hub } from './hub.js';
@@ -31,7 +31,7 @@ export function registerAdminRoutes(h: Hub): void {
     const rows = await q<any>(d.db, `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until,
       (SELECT string_agg(role_id, ',') FROM user_roles WHERE user_id=u.id) AS roles,
       EXISTS(SELECT 1 FROM totp_secrets t WHERE t.user_id=u.id AND t.confirmed_at IS NOT NULL) AS totp,
-      (SELECT COUNT(*) FROM webauthn_credentials w WHERE w.user_id=u.id) AS keys FROM users u WHERE u.tenant_id=$1 ORDER BY u.display_name`, [d.cfg.tenantId]);
+      (SELECT COUNT(*) FROM webauthn_credentials w WHERE w.user_id=u.id) AS keys FROM users u WHERE u.agency_id=$1 ORDER BY u.display_name`, [d.cfg.agencyId]);
     return rows.map((r) => ({ ...r, roles: (r.roles ?? '').split(',').filter(Boolean), keys: Number(r.keys) }));
   });
   app.post('/api/admin/users', async (req) => {
@@ -47,7 +47,7 @@ export function registerAdminRoutes(h: Hub): void {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
     const id = (req.params as any).id; if (id === p.id) throw new DomainError('self', 'You cannot disable your own account', 400);
     const b = z.object({ reason: z.string().trim().min(3).max(500).default('Switched off by an administrator') }).parse(req.body ?? {});
-    if (!(await one(d.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND tenant_id=$2', [id, d.cfg.tenantId]))) throw new DomainError('not_found', 'User not found', 404);
+    if (!(await one(d.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND agency_id=$2', [id, d.cfg.agencyId]))) throw new DomainError('not_found', 'User not found', 404);
     await keepWatchers(p.id, id);
     await auth.disableAccount(id, { actorId: p.id, reason: b.reason }); return { ok: true };
   });
@@ -56,12 +56,12 @@ export function registerAdminRoutes(h: Hub): void {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) { await audit.append({ actorId: p.id, action: 'user.enable', outcome: 'deny' }); throw new AuthError('forbidden', 'Not permitted', 403); }
     const id = (req.params as any).id; if (id === p.id) throw new DomainError('self', 'You cannot switch your own account back on', 400);
     const b = z.object({ reason: z.string().trim().min(3).max(500) }).parse(req.body ?? {});
-    if (!(await one(d.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND tenant_id=$2', [id, d.cfg.tenantId]))) throw new DomainError('not_found', 'User not found', 404);
+    if (!(await one(d.db, 'SELECT 1 AS x FROM users WHERE id=$1 AND agency_id=$2', [id, d.cfg.agencyId]))) throw new DomainError('not_found', 'User not found', 404);
     await auth.enableAccount(id, { actorId: p.id, reason: b.reason }); return { ok: true };
   });
   app.post('/api/admin/users/:id/api-key', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'user:admin')) throw new AuthError('forbidden', 'Not permitted', 403);
-    const u = await one<any>(d.db, 'SELECT kind FROM users WHERE id=$1 AND tenant_id=$2', [(req.params as any).id, d.cfg.tenantId]); if (u?.kind !== 'service') throw new DomainError('not_service', 'API keys are only for service accounts', 400);
+    const u = await one<any>(d.db, 'SELECT kind FROM users WHERE id=$1 AND agency_id=$2', [(req.params as any).id, d.cfg.agencyId]); if (u?.kind !== 'service') throw new DomainError('not_service', 'API keys are only for service accounts', 400);
     return { key: await auth.createApiKey((req.params as any).id, 'adapter key', p.id) };
   });
   app.get('/api/admin/config', async (req) => {
@@ -70,7 +70,12 @@ export function registerAdminRoutes(h: Hub): void {
   });
   app.get('/api/audit', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'audit:read')) throw new AuthError('forbidden', 'Not permitted', 403);
-    return { rows: await audit.recent(300) };
+    // The log stores only the actor's id; the reader also needs the name. Names are read at view time and never written into the log.
+    const rows = await audit.recent(300);
+    const ids = [...new Set(rows.map((r: any) => r.actor_id).filter(Boolean))];
+    const names = ids.length ? await q<{ id: string; display_name: string }>(d.db, 'SELECT id, display_name FROM users WHERE agency_id=$1 AND id = ANY($2)', [d.cfg.agencyId, ids]) : [];
+    const byId = new Map(names.map((n) => [n.id, n.display_name]));
+    return { rows: rows.map((r: any) => ({ ...r, actor_name: r.actor_id ? (byId.get(r.actor_id) ?? null) : null })) };
   });
   app.get('/api/audit/verify', async (req) => {
     const p = await principalOf(req); if (!auth.policy.has(p, 'audit:verify')) throw new AuthError('forbidden', 'Not permitted', 403);

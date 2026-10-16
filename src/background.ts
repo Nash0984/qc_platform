@@ -9,7 +9,7 @@
  * Access: none - runs as the system.
  */
 import type { FastifyInstance } from "fastify";
-import type { TenantConfig } from "./config.js";
+import type { AgencyConfig } from "./config.js";
 import type { Audit } from "./audit/chain.js";
 import type { BreakGlassService } from "./auth/breakGlass.js";
 import type { AccessSettingsService } from "./domain/accessSettings.js";
@@ -24,7 +24,7 @@ import { startSecurityExport } from "./audit/siem.js";
 export function startBackground(
   app: FastifyInstance,
   s: {
-    cfg: TenantConfig;
+    cfg: AgencyConfig;
     audit: Audit;
     watch?: AccountWatch;
     bg: BreakGlassService;

@@ -12,13 +12,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { bootWorld } from './support.js';
-import { loadTenantConfig } from '../src/config.js';
+import { loadAgencyConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
 import { DEMO_PASSWORD, seedDemo, synthCase } from '../tools/demo/seed.js';
 import { currentCode } from '../src/auth/totp.js';
 
 type Jar = { cookie?: string; csrf?: string };
-async function env(mut?: (c: ReturnType<typeof loadTenantConfig>) => void) {
+async function env(mut?: (c: ReturnType<typeof loadAgencyConfig>) => void) {
   const { cfg, db, ...built } = await bootWorld(mut);
   const seeded = await seedDemo(db, cfg, built.auth, built.svc, 8);
   const call = async (jar: Jar, method: string, url: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -82,6 +82,7 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
   assert.equal((await e.call(adm, 'GET', '/api/audit')).status, 403, 'admins cannot read the audit log');
   const aud = await e.signin('auditor@demo.example');
   assert.equal((await e.call(aud, 'GET', '/api/audit/verify')).json.ok, true);
+  assert.ok((await e.call(aud, 'GET', '/api/audit')).json.rows.some((r: any) => r.actor_name), 'audit rows carry the name of the person who acted');
   assert.equal((await e.call(aud, 'GET', '/api/cases')).json.length, 0);
 });
 

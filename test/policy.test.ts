@@ -19,7 +19,7 @@ import {
 import {
   loadStateConfig,
   validateInvariants,
-  type TenantConfig,
+  type AgencyConfig,
 } from "../src/config.js";
 
 const cfg = loadStateConfig("demo");
@@ -513,19 +513,19 @@ describe("service accounts never hold decision permissions", () => {
   test("validateInvariants accepts the shipped config", () =>
     assert.deepEqual(validateInvariants(cfg), []));
   test("validateInvariants rejects a service role that holds a decision permission", () => {
-    const c: TenantConfig = structuredClone(cfg);
+    const c: AgencyConfig = structuredClone(cfg);
     c.roles.service_adapter.permissions.push("case:clear");
     assert.deepEqual(validateInvariants(c), [
       "service role service_adapter holds non-intake permissions: case:clear",
     ]);
   });
   test("validateInvariants rejects a gate that the system may decide, and a gate whose required role is a service role", () => {
-    const a: TenantConfig = structuredClone(cfg);
+    const a: AgencyConfig = structuredClone(cfg);
     a.humanGates[0].systemMayDecide = true;
     assert.ok(
       validateInvariants(a).includes("HG-1: systemMayDecide must be false"),
     );
-    const b: TenantConfig = structuredClone(cfg);
+    const b: AgencyConfig = structuredClone(cfg);
     b.humanGates[1].requiredRole = "service_adapter";
     assert.ok(
       validateInvariants(b).includes(
@@ -534,7 +534,7 @@ describe("service accounts never hold decision permissions", () => {
     );
   });
   test("validateInvariants rejects post-transmission-only roles that hold case permissions", () => {
-    const c: TenantConfig = structuredClone(cfg);
+    const c: AgencyConfig = structuredClone(cfg);
     c.roles.policy_staff.permissions.push("case:read:unit");
     assert.ok(
       validateInvariants(c).some(

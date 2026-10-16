@@ -13,7 +13,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -78,13 +78,13 @@ const ymd = (d = new Date()) => d.toISOString().slice(0, 10);
 
 export class RuleChangeService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules, private today: () => string = ymd) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private qc: QcRules, private today: () => string = ymd) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, id: string | undefined, why: string, step = false): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'rule_change', resourceId: id, outcome: 'deny', detail: { reason: why } });
     throw new DomainError(step ? 'step_up_required' : 'forbidden', why, step ? 401 : 403);
   }
-  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM rule_changes WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Change not found', 404); return r; }
+  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM rule_changes WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]); if (!r) throw new DomainError('not_found', 'Change not found', 404); return r; }
   private readable(p: Principal) { return p.kind === 'human' && (this.policy.has(p, 'config:read') || this.policy.has(p, 'param:propose')); }
 
   /** Problems that would stop this record from being approved, checked against a rule set with the record applied. */
@@ -127,8 +127,8 @@ export class RuleChangeService {
     if (await one(this.db, "SELECT 1 FROM rule_changes WHERE rule_key=$1 AND status='proposed'", [key])) throw new DomainError('open_proposal', 'This rule version already has a change waiting for a decision', 409);
 
     const id = randomUUID(); const kind = base ? 'revise' : 'new';
-    await this.db.query('INSERT INTO rule_changes (id,tenant_id,rule_key,kind,proposed,base,changes,reason,proposed_by,proposed_digest) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9,$10)',
-      [id, this.cfg.tenantId, key, kind, JSON.stringify(rec), base ? JSON.stringify(base) : null, JSON.stringify(changes), why, p.id, proposalDigest(rec)]);
+    await this.db.query('INSERT INTO rule_changes (id,agency_id,rule_key,kind,proposed,base,changes,reason,proposed_by,proposed_digest) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9,$10)',
+      [id, this.cfg.agencyId, key, kind, JSON.stringify(rec), base ? JSON.stringify(base) : null, JSON.stringify(changes), why, p.id, proposalDigest(rec)]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'rule.propose', resourceType: 'rule_change', resourceId: id, outcome: 'success', detail: { rule: rec.id, key, kind, fields: changes.map((c) => c.field) } });
     return { id, kind, changes };
   }
@@ -138,7 +138,7 @@ export class RuleChangeService {
     return q(this.db, `SELECT rc.id, rc.rule_key AS "ruleKey", rc.kind, rc.status, rc.reason, rc.changes, rc.proposed->>'id' AS "ruleId", rc.proposed->>'title' AS title,
         rc.proposed_by AS "proposedById", pu.display_name AS "proposedBy", rc.proposed_at AS "proposedAt", du.display_name AS "decidedBy", rc.decided_at AS "decidedAt", rc.decision_note AS "decisionNote"
       FROM rule_changes rc LEFT JOIN users pu ON pu.id = rc.proposed_by LEFT JOIN users du ON du.id = rc.decided_by
-      WHERE rc.tenant_id=$1 AND ($2::text IS NULL OR rc.status=$2) ORDER BY rc.proposed_at DESC LIMIT 200`, [this.cfg.tenantId, status ?? null]);
+      WHERE rc.agency_id=$1 AND ($2::text IS NULL OR rc.status=$2) ORDER BY rc.proposed_at DESC LIMIT 200`, [this.cfg.agencyId, status ?? null]);
   }
 
   async get(p: Principal, id: string) {

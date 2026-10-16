@@ -6,7 +6,7 @@
  * @module manualLinks.test
  * @see X-19.1; X-19.3
  * @remarks
- * Data handled: an invented manual and demo-tenant cases; no real data.
+ * Data handled: an invented manual and demo-agency cases; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import { test } from 'node:test';
@@ -27,8 +27,8 @@ test('sections are read from @see text', () => {
 
 test('links go only to a section with exactly one page; the rest are reported', async () => {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
-  await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','adm','human','active')", [tenant]);
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
+  await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','adm','human','active')", [agency]);
   await e.db.query("INSERT INTO user_roles (user_id, role_id) VALUES ('adm-1','policy_staff')");
   const admin: Principal = { id: 'adm-1', kind: 'human', roles: ['policy_staff'], aal: 2, office: null, mfaAt: new Date() };
   const svc = new ManualService(e.db, e.cfg, e.audit, new AlertService(e.db, e.cfg, e.audit));
@@ -60,8 +60,8 @@ test('a memo-changed rule gives the old value for old months and the new value f
 
 test('a frozen case result cannot be changed or removed after the rules change', async () => {
   const e = await apiEnv();
-  const c = (await e.db.query<any>('SELECT id, tenant_id FROM cases LIMIT 1')).rows[0];
-  await e.db.query("INSERT INTO case_results (case_id, round, tenant_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1, 9, $2, 1, 50000, 0, false, $3, '[]', $3, 'test')", [c.id, c.tenant_id, 'a'.repeat(64)]);
+  const c = (await e.db.query<any>('SELECT id, agency_id FROM cases LIMIT 1')).rows[0];
+  await e.db.query("INSERT INTO case_results (case_id, round, agency_id, item8, allotment_cents, error_amount_cents, below_tier, input_hash, rule_trace, rule_set_hash, frozen_by) VALUES ($1, 9, $2, 1, 50000, 0, false, $3, '[]', $3, 'test')", [c.id, c.agency_id, 'a'.repeat(64)]);
   await assert.rejects(() => e.db.query('UPDATE case_results SET allotment_cents = 60000 WHERE case_id=$1 AND round=9', [c.id]), /frozen case result/);
   await assert.rejects(() => e.db.query('DELETE FROM case_results WHERE case_id=$1 AND round=9', [c.id]), /frozen case result/);
   assert.equal(Number((await e.db.query<any>('SELECT allotment_cents FROM case_results WHERE case_id=$1 AND round=9', [c.id])).rows[0].allotment_cents), 50000);

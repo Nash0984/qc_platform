@@ -6,7 +6,7 @@
  * @module secondLookGaps.test
  * @see docs/SECOND_LOOK_DESIGN.md (slices 7 and 8)
  * @remarks
- * Data handled: demo-tenant cases and test users; no real data.
+ * Data handled: demo-agency cases and test users; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
 import { test } from 'node:test';
@@ -30,22 +30,22 @@ const MONTH = '2026-09';
 
 async function world() {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
   const t = (await e.db.query<any>('SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1')).rows[0];
-  for (let i = 0; i < 12; i++) await e.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
-    [randomUUID(), tenant, `G-${i}`, `G${1000 + i}`, 'Active', MONTH, t.office, t.reviewer_id, t.due_date, t.data]);
+  for (let i = 0; i < 12; i++) await e.db.query('INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
+    [randomUUID(), agency, `G-${i}`, `G${1000 + i}`, 'Active', MONTH, t.office, t.reviewer_id, t.due_date, t.data]);
   const mk = async (id: string, role: string, supervisor: string | null = null): Promise<Principal> => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)", [id, tenant, `${id}@example.test`, `Name ${id}`, supervisor]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)", [id, agency, `${id}@example.test`, `Name ${id}`, supervisor]);
     await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const sup = await mk('sup-1', 'qc_supervisor'); const rev = await mk('rev-1', 'qc_reviewer', 'sup-1'); await mk('rev-9', 'qc_reviewer');
-  return { e, tenant, svc: new SecondLookService(e.db, e.cfg, e.audit, e.qc), sup, rev, mk };
+  return { e, agency, svc: new SecondLookService(e.db, e.cfg, e.audit, e.qc), sup, rev, mk };
 }
 
 test('production health counts reviewed flagged cases only, and nothing reviewed is null not zero', async () => {
-  const { e, tenant, svc, sup } = await world();
-  assert.deepEqual(await productionHealth(e.db, tenant, 'x_budget05.csv'), { labelled: 0, rollingPrecision: null });
+  const { e, agency, svc, sup } = await world();
+  assert.deepEqual(await productionHealth(e.db, agency, 'x_budget05.csv'), { labelled: 0, rollingPrecision: null });
   const run = await svc.scoreFile(MONTH, model(), 'job:second_look');
   const flagged = (await svc.workList({ ...sup, roles: ['qc_supervisor'] }, run.id)).filter((x) => x.arm !== 'comparison');
   assert.ok(flagged.length >= 4);
@@ -53,9 +53,9 @@ test('production health counts reviewed flagged cases only, and nothing reviewed
   await svc.recordDisposition(sup, run.id, items[0]!, 'reviewed_corrected');
   await svc.recordDisposition(sup, run.id, items[1]!, 'reviewed_no_issue');
   await svc.recordDisposition(sup, run.id, items[2]!, 'not_reviewed', 'No time before the deadline');
-  const h = await productionHealth(e.db, tenant, 'x_budget05.csv');
+  const h = await productionHealth(e.db, agency, 'x_budget05.csv');
   assert.deepEqual(h, { labelled: 2, rollingPrecision: 0.5 });
-  assert.deepEqual(await productionHealth(e.db, tenant, 'other_budget05.csv'), { labelled: 0, rollingPrecision: null });
+  assert.deepEqual(await productionHealth(e.db, agency, 'other_budget05.csv'), { labelled: 0, rollingPrecision: null });
 });
 
 test('the supervisor sees only their own reviewers; others are refused', async () => {
@@ -74,15 +74,15 @@ test('case history is for screen readers who can read the case; the work-list re
 });
 
 test('while a list is live its health is computed on the server and a supplied figure is ignored; proposals and evidence carry names', async () => {
-  const { e, tenant, sup } = await world();
-  const admin = await (async () => { await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','Sam Admin','human','active')", [tenant]); await e.db.query("INSERT INTO user_roles (user_id, role_id) VALUES ('adm-1','system_admin')"); return { id: 'adm-1', kind: 'human', roles: ['system_admin'], aal: 2, office: null, mfaAt: new Date() } as Principal; })();
+  const { e, agency, sup } = await world();
+  const admin = await (async () => { await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('adm-1',$1,'adm-1@example.test','Sam Admin','human','active')", [agency]); await e.db.query("INSERT INTO user_roles (user_id, role_id) VALUES ('adm-1','system_admin')"); return { id: 'adm-1', kind: 'human', roles: ['system_admin'], aal: 2, office: null, mfaAt: new Date() } as Principal; })();
   const { SecondLookSettingsService } = await import('../src/domain/secondLookSettings.js');
   const { syntheticCases } = await import('./secondLookEvidenceFixture.js');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
   const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
-  const ev = await insertEvidence(e.db, tenant, FILE, 'core', 'sup-1');
+  const ev = await insertEvidence(e.db, agency, FILE, 'core', 'sup-1');
   const p = await settings.propose(admin, { enabled: true, listFile: FILE, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId: ev });
-  await e.db.query('INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,$5,$6)', ['dir-1', tenant, 'd@example.test', 'Dee Director', 'human', 'active']);
+  await e.db.query('INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,$5,$6)', ['dir-1', agency, 'd@example.test', 'Dee Director', 'human', 'active']);
   await e.db.query("INSERT INTO user_roles (user_id, role_id) VALUES ('dir-1','qc_director')");
   await settings.decide({ id: 'dir-1', kind: 'human', roles: ['qc_director'], aal: 2, office: null, mfaAt: new Date() }, p.id, { approve: true, note: 'Approved for the pilot' });
   const r = await settings.evidence.prepare(admin, { listFile: FILE, roles: 'core', cases: syntheticCases({ perGroup: 10 }), groupName: 'g', attestRandomSample: true, health: { labelled: 999, rollingPrecision: 0.99 } });

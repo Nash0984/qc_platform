@@ -6,7 +6,7 @@
  * @module iee/toEngine
  * @see docs/IEE_ADAPTERS_DESIGN.md; 7 CFR 273.9
  * @remarks
- * Data handled: Household amounts in whole cents and yes/no facts; nothing is stored here.
+ * Data handled: Household earned and unearned income and expense amounts in whole cents, and yes/no facts; nothing is stored here.
  * Access: none - pure computation; the caller decides who may use it.
  */
 import type { Inputs } from '../domain/calc.js';
