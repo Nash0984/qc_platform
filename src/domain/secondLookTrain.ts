@@ -29,9 +29,6 @@ export const TRAIN_LIMITS = {
   minLift: 1.3,
   minCoverShare: 0.03,
   minGain: 0.02,
-  minGroupN: 20,
-  minGroupsTested: 3,
-  reachShare: 0.7,
 } as const;
 export type Provenance = "real" | "seeded";
 
@@ -42,13 +39,9 @@ export interface TrainOptions {
   validation: readonly LabelledCase[];
   /** `seeded` marks labels planted in clean cases. The card then states that no accuracy claim is allowed. */
   provenance: Provenance;
-  /** Name of a group in the cases' `groups` (for example county). When given, each rule must catch errors in most groups, and groups the list under-reaches are reported. */
-  groupName?: string;
   /** Width of the interval a rule's later-case precision must clear (default 1.96, 95 percent). Many rule lists tested at once, as with one per element code, use a wider one. */
   z?: number;
 }
-
-export interface GroupReach { group: string; n: number; errors: number; caught: number; recall: number | null; flagRate: number | null }
 
 export interface LearnedRuleEvidence {
   rank: number;
@@ -71,8 +64,6 @@ export interface ModelCard {
     precision: number | null;
   };
   rules: LearnedRuleEvidence[];
-  /** Errors caught per group on the later cases, with the final rules. Present when a group name was given. */
-  reach: GroupReach[];
   warnings: string[];
 }
 export interface TrainResult {
@@ -226,89 +217,14 @@ export function learnRules(o: TrainOptions): TrainResult {
     }
     if (val.length < TRAIN_LIMITS.minValidation * 2)
       warnings.push(
-        `Household size ${stratum}: only ${val.length} later cases, so its rules are weakly checked.`,
+        `Household size ${stratum}: only ${val.length} newer cases were available to test these rules. Check picks for this size by hand.`,
       );
-  }
-  // Stage 2, fairness. Stage 1 above learned and validated the rules for error detection alone.
-  // This stage only adds or drops rules so the list reaches errors in every group, and it is undone if it costs detection.
-  let reach: GroupReach[] = [];
-  if (o.groupName) {
-    const gname = o.groupName;
-    const groupOf = (c: LabelledCase) => c.groups?.[gname] ?? "unknown";
-    const applies = (r: SecondLookRule, c: LabelledCase) => stratumOf(c) === r.stratum && r.conditions.every((k) => holds(c, k));
-    const flagged = (rs: readonly SecondLookRule[], c: LabelledCase) => rs.some((r) => applies(r, c));
-    const detection = (rs: readonly SecondLookRule[]) => {
-      const f = o.validation.filter((c) => flagged(rs, c));
-      const errs = o.validation.filter((c) => c.error);
-      const p = f.length ? f.filter((c) => c.error).length / f.length : null;
-      const b = rate(o.validation);
-      return { precision: p, recall: errs.length ? f.filter((c) => c.error).length / errs.length : null, lift: p !== null && b ? p / b : null };
-    };
-    const reachOf = (rs: readonly SecondLookRule[]): GroupReach[] => {
-      const groups = [...new Set(o.validation.map(groupOf))].sort();
-      return groups.map((g) => {
-        const cs = o.validation.filter((c) => groupOf(c) === g);
-        const errs = cs.filter((c) => c.error);
-        const fl = cs.filter((c) => flagged(rs, c));
-        const caught = errs.filter((c) => flagged(rs, c)).length;
-        return { group: g, n: cs.length, errors: errs.length, caught, recall: errs.length ? caught / errs.length : null, flagRate: cs.length ? fl.length / cs.length : null };
-      });
-    };
-    const before = detection(rules);
-    const stage1 = rules;
-    // 2a. A rule must beat the base rate in most of the groups where it can be tested.
-    const keep = rules.filter((r) => {
-      let tested = 0, worked = 0;
-      for (const g of new Set(o.validation.map(groupOf))) {
-        const cs = o.validation.filter((c) => groupOf(c) === g);
-        const hit = cs.filter((c) => applies(r, c));
-        const gb = rate(cs.filter((c) => stratumOf(c) === r.stratum));
-        if (hit.length < TRAIN_LIMITS.minGroupN || gb === null) continue;
-        tested += 1;
-        if (hit.filter((c) => c.error).length / hit.length >= gb) worked += 1;
-      }
-      const ok = tested < TRAIN_LIMITS.minGroupsTested || worked >= tested / 2;
-      if (!ok) { const e = evidence.find((x) => x.text === r.text && x.stratum === r.stratum); if (e) { e.kept = false; e.reason = `caught more errors than the base rate in only ${worked} of ${tested} groups`; } }
-      return ok;
-    });
-    rules = keep;
-    // 2b. For a group the list under-reaches, learn from that group's missed training cases, then keep the rule only if it holds on every group's later cases.
-    const overall = reachOf(rules);
-    const totErr = overall.reduce((a, g) => a + g.errors, 0), totCaught = overall.reduce((a, g) => a + g.caught, 0);
-    const meanRecall = totErr ? totCaught / totErr : 0;
-    for (const g of overall) {
-      if (g.errors < TRAIN_LIMITS.minGroupN || g.recall === null || g.recall >= meanRecall * TRAIN_LIMITS.reachShare) continue;
-      for (const stratum of STRATA) {
-        const missed = o.train.filter((c) => groupOf(c) === g.group && stratumOf(c) === stratum && !flagged(rules, c));
-        const val = o.validation.filter((c) => stratumOf(c) === stratum);
-        const conds = growRule(missed, rate(missed) ?? 0);
-        if (!conds) continue;
-        const vh = val.filter((c) => conds.every((k) => holds(c, k)));
-        const vb = rate(val), vp = wilson(vh.filter((c) => c.error).length, vh.length);
-        if (vh.length < TRAIN_LIMITS.minValidation || vb === null || vp.estimate === null || vp.estimate < vb * TRAIN_LIMITS.minLift || (vp.low ?? 0) < vb) continue;
-        const hit = o.train.filter((c) => stratumOf(c) === stratum && conds.every((k) => holds(c, k)));
-        const tp = wilson(hit.filter((c) => c.error).length, hit.length);
-        rules = [...rules, { rank: 0, role: "core", stratum, pool: "state", conditions: conds, text: text(conds), precisionTrain: tp.estimate ?? 0, precisionTrainLcb: tp.low ?? 0, dollarsPerFlagTrain: hit.length ? hit.reduce((a, c) => a + c.errorDollars, 0) / hit.length : 0, nFlaggedState: hit.length }];
-        evidence.push({ rank: 0, stratum, text: text(conds), train: { n: hit.length, precision: tp.estimate ?? 0, low: tp.low ?? 0 }, validation: { n: vh.length, precision: vp.estimate, low: vp.low }, kept: true, reason: `added to reach errors in ${g.group}; held on all later cases` });
-      }
-    }
-    // Detection comes first: if stage 2 cost detection, return to the stage 1 list.
-    const after = detection(rules);
-    if (before.precision !== null && after.precision !== null && (after.precision < before.precision * 0.95 || (before.recall !== null && after.recall !== null && after.recall < before.recall * 0.9))) {
-      rules = stage1;
-      warnings.push("The fairness stage would have cut error detection by more than 5% in precision or 10% in recall, so the stage 1 rules were kept.");
-    }
-    rules = rules.map((r, i) => ({ ...r, rank: i + 1 }));
-    for (const e of evidence) { const r = rules.find((x) => x.text === e.text && x.stratum === e.stratum); e.rank = r ? r.rank : 0; if (!r) e.kept = false; }
-    reach = reachOf(rules);
-    const tot = reach.reduce((a, g) => a + g.errors, 0), got = reach.reduce((a, g) => a + g.caught, 0);
-    for (const g of reach) if (g.errors >= TRAIN_LIMITS.minGroupN && g.recall !== null && tot && g.recall < (got / tot) * TRAIN_LIMITS.reachShare) warnings.push(`${g.group}: the list catches ${(100 * g.recall).toFixed(0)}% of errors here against ${((100 * got) / tot).toFixed(0)}% overall. No rule found that fixes it.`);
   }
   const months1 = months(o.train);
   const months2 = months(o.validation);
   if (months1.length <= 4)
     warnings.push(
-      `Weak evidence: rules learned from ${months1.length} months or fewer.`,
+      `These rules come from ${months1.length} months of cases or fewer. Add more months before relying on them.`,
     );
   if (o.provenance === "seeded")
     warnings.push(
@@ -337,7 +253,6 @@ export function learnRules(o: TrainOptions): TrainResult {
       precision: rate(o.validation),
     },
     rules: evidence,
-    reach,
     warnings,
   };
   return { list: { fileSha256: sha, rules }, card };

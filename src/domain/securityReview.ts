@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Db } from "../db/client.js";
 import { q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { DomainError } from "./errors.js";
@@ -100,7 +100,7 @@ export class SecurityReviewService {
   readonly policy: Policy;
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private ops: OpsService,
   ) {
@@ -126,15 +126,15 @@ export class SecurityReviewService {
     const status: any = await this.ops.status(p);
     const evidence = await q<any>(
       this.db,
-      `SELECT kind, to_char(performed_on,'YYYY-MM-DD') AS "on", result, report_ref AS ref, summary FROM ops_evidence WHERE tenant_id=$1 ORDER BY performed_on DESC, created_at DESC LIMIT 500`,
-      [this.cfg.tenantId],
+      `SELECT kind, to_char(performed_on,'YYYY-MM-DD') AS "on", result, report_ref AS ref, summary FROM ops_evidence WHERE agency_id=$1 ORDER BY performed_on DESC, created_at DESC LIMIT 500`,
+      [this.cfg.agencyId],
     );
     const incidents = await this.ops.incidents(p);
     const chain = await this.audit.verify();
     const roles = await q<any>(
       this.db,
-      `SELECT r AS role, count(*)::int AS people FROM users, unnest(roles) AS r WHERE tenant_id=$1 AND status='active' GROUP BY r ORDER BY r`,
-      [this.cfg.tenantId],
+      `SELECT r AS role, count(*)::int AS people FROM users, unnest(roles) AS r WHERE agency_id=$1 AND status='active' GROUP BY r ORDER BY r`,
+      [this.cfg.agencyId],
     ).catch(() => []);
     const { controls, baseline } = loadControls();
     const latestOf = (kind: string) => evidence.find((e) => e.kind === kind);
@@ -184,7 +184,7 @@ export class SecurityReviewService {
     const out = {
       generatedAt: new Date().toISOString(),
       environment: this.cfg.environment,
-      tenant: this.cfg.tenantId,
+      agency: this.cfg.agencyId,
       regulation:
         "7 CFR 277.18(m): comprehensive security program, security plan, and a review of security at least every two years, kept for FNS inspection",
       baseline,
@@ -251,7 +251,7 @@ export function renderReviewMarkdown(
   const L: string[] = [
     `# Security review evidence package`,
     "",
-    `Generated ${r.generatedAt} for ${r.tenant} (${r.environment}).`,
+    `Generated ${r.generatedAt} for ${r.agency} (${r.environment}).`,
     "",
     `Basis: ${r.regulation}. Control baseline: ${r.baseline}.`,
     "",

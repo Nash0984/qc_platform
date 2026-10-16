@@ -9,7 +9,7 @@
  * Data handled: none - shows whatever values the calling page passes in.
  * Access: none - presentation only.
  */
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { TableLabel } from "@/components/ui/table";
 import { daysLeft, dueSoonDays, marks } from "@/lib/api";
@@ -59,7 +59,13 @@ export const PageHead = ({
   title: string;
   sub?: ReactNode;
   actions?: ReactNode;
-}) => (
+}) => {
+  // The browser tab names the page with the same words as its heading, so each page has one name.
+  useEffect(() => {
+    const brand = document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
+    document.title = `${title} · ${brand}`;
+  }, [title]);
+  return (
   <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b pb-4">
     <div className="min-w-0 max-w-3xl">
       <h1 className="text-3xl font-bold">{title}</h1>
@@ -69,7 +75,8 @@ export const PageHead = ({
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     )}
   </div>
-);
+  );
+};
 
 export const Panel = ({
   title,
@@ -124,8 +131,8 @@ export const CaseRow = ({
     onClick={onOpen}
     className={cn(
       variant === "card"
-        ? "block w-full rounded-md border bg-card p-2.5 text-left shadow-sm hover:border-primary"
-        : "flex w-full items-center gap-3 py-2.5 text-left hover:bg-accent/50",
+        ? "block w-full rounded-md border bg-card p-3 text-left shadow-sm hover:border-primary"
+        : "flex w-full items-center gap-3 py-3 text-left hover:bg-accent/50",
     )}
   >
     {children}
@@ -208,7 +215,7 @@ export const Disclosure = ({
   className?: string;
 }) => (
   <details className={cn("group border-t border-border", className)}>
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-base font-bold text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus,#2491ff)] [&::-webkit-details-marker]:hidden">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-base font-bold text-primary underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
       <span
         aria-hidden
         className="inline-block transition-transform group-open:rotate-90"
@@ -269,7 +276,7 @@ export const ErrorBox = ({
   </div>
 );
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="px-2 py-6 text-center text-base text-muted-foreground">
+  <div className="px-2 py-6 text-center text-muted-foreground">
     {children}
   </div>
 );

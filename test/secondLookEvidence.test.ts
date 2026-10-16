@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiEnv } from './support.js';
 import { SecondLookSettingsService } from '../src/domain/secondLookSettings.js';
-import { parseLabelledCases, MAX_EVIDENCE_AGE_DAYS } from '../src/domain/secondLookEvidence.js';
+import { parseLabelledCases, MAX_EVIDENCE_AGE_DAYS, warningSummary } from '../src/domain/secondLookEvidence.js';
 import { insertEvidence, syntheticCases } from './secondLookEvidenceFixture.js';
 import type { Principal } from '../src/policy/permissions.js';
 
@@ -23,17 +23,17 @@ const code = (c: string) => (x: any) => x.code === c;
 
 async function world() {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, tenant, `${id}@example.test`, id]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, agency, `${id}@example.test`, id]);
     await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const admin = await mk('adm-1', 'system_admin'), director = await mk('dir-1', 'qc_director'), admin2 = await mk('adm-2', 'system_admin');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
-  const ev = (o = {}, by = admin.id, list = FILE) => insertEvidence(e.db, tenant, list, 'core', by, o);
+  const ev = (o = {}, by = admin.id, list = FILE) => insertEvidence(e.db, agency, list, 'core', by, o);
   const propose = (evidenceId?: string, enabled = true, list = FILE) => settings.propose(admin, { enabled, listFile: list, roles: 'core', reason: 'Turn the screen on for the pilot', evidenceId });
-  return { e, tenant, admin, admin2, director, settings, ev, propose, mk };
+  return { e, agency, admin, admin2, director, settings, ev, propose, mk };
 }
 
 test('turning the screen on without evidence is refused; turning it off needs none', async () => {
@@ -49,7 +49,8 @@ test('turning the screen on without evidence is refused; turning it off needs no
 test('evidence that fails a gate is refused at proposal, and every failing gate is named', async () => {
   const { propose, ev } = await world();
   await assert.rejects(async () => propose(await ev({ failAccuracy: true })), (x: any) => x.code === 'evidence_failing' && /accuracy/.test(x.message));
-  await assert.rejects(async () => propose(await ev({ skewB: true })), (x: any) => x.code === 'evidence_failing' && /fairness/.test(x.message));
+  // A skewed group is reported to the approver and never blocks the proposal (Graham, 2026-10-16).
+  assert.ok((await propose(await ev({ skewB: true }))).id);
 });
 
 test('evidence for another list, or older than the limit, cannot back a change', async () => {
@@ -111,4 +112,24 @@ test('prepare scores the delivered list, keeps only aggregates, needs the attest
   await assert.rejects(() => settings.evidence.list({ ...admin, id: 'z', roles: ['qc_reviewer'] }), (x: any) => x.status === 403);
   const audit = (await e.db.query<any>("SELECT detail FROM audit_log WHERE action='second_look.evidence.prepare' AND outcome='success'")).rows;
   assert.equal(audit.length, 1);
+});
+
+test('warningSummary: one line per kind of warning, however many inputs', () => {
+  const inputs = [{ name: 'a' }, { name: 'b' }, { name: 'c' }];
+  assert.deepEqual(warningSummary({ nearPerfect: true, inputs }, 2), [
+    'Check that these inputs were not filled in after the QC review: a, b, c.',
+    'These cases already scored 2 other rule lists. Confirm with newer cases.',
+  ]);
+  assert.deepEqual(warningSummary({ nearPerfect: true, inputs: [] }, 0), ['The result is almost perfect. Check that no input was filled in after the QC review.']);
+  assert.deepEqual(warningSummary({ nearPerfect: false, inputs: [{ name: 'a' }] }, 1), [
+    'Check that this input was not filled in after the QC review: a.',
+    'These cases already scored 1 other rule list. Confirm with newer cases.',
+  ]);
+  assert.deepEqual(warningSummary({ nearPerfect: false, inputs: [] }, 0), []);
+});
+
+test('warningSummary: shows plain input names to reviewers', () => {
+  assert.deepEqual(warningSummary({ nearPerfect: false, inputs: [{ name: 'HH_size_n' }, { name: 'earned_by_hh_size' }] }, 0), [
+    'Check that these inputs were not filled in after the QC review: household size, earned income per person.',
+  ]);
 });

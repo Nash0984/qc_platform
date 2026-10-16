@@ -170,6 +170,10 @@ export function Shell({
   useEffect(() => {
     setMenu(false);
   }, [route]);
+  // The menu scrolls inside its own column; keep the current page's link in view after every page change.
+  useEffect(() => {
+    document.querySelector('nav a[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [route]);
   const active = (to: string) =>
     to === "/" ? route === "/" : route === to || route.startsWith(to + "/");
   const navBody = (
@@ -179,10 +183,7 @@ export function Shell({
         if (!items.length) return null;
         return (
           <div key={g.group} className="margin-top-2">
-            <p
-              className="font-sans-xs text-base-dark text-uppercase text-bold margin-0 padding-x-2 padding-y-1"
-              style={{ letterSpacing: ".1em" }}
-            >
+            <p className="font-sans-xs text-base-dark text-bold margin-0 padding-x-2 padding-y-1">
               {g.group}
             </p>
             <ul className="usa-sidenav [&_a]:!py-2">

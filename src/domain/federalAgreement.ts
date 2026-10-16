@@ -24,13 +24,13 @@ const out = (month: string, element: number | null, a: Acc): AgreementRow => ({ 
  * A case is compared when it has at least one Regional Office result. It agrees when no result for it was a return or a disagreement. For an element: the case counts when the State found that element or the Regional Office named it, and it differs only when the Regional Office named it.
  * Of the cases that differed, the arbitration decision (if any) is counted as State upheld, Regional upheld, alternate finding, or not yet decided.
  */
-export async function federalAgreement(db: Db, tenantId: string, releasedStage: number, range?: { from?: string; to?: string }) {
-  const cases = await q<any>(db, `SELECT id, sample_month, data FROM cases WHERE tenant_id=$1 AND kind='qc' AND case_type='Active' AND stage>=$2`, [tenantId, releasedStage]);
+export async function federalAgreement(db: Db, agencyId: string, releasedStage: number, range?: { from?: string; to?: string }) {
+  const cases = await q<any>(db, `SELECT id, sample_month, data FROM cases WHERE agency_id=$1 AND kind='qc' AND case_type='Active' AND stage>=$2`, [agencyId, releasedStage]);
   const inRange = (m: string) => (!range?.from || m >= range.from) && (!range?.to || m <= range.to);
   const used = cases.filter((c) => inRange(c.sample_month));
   const ids = used.map((c) => c.id);
-  const outs = ids.length ? await q<any>(db, `SELECT case_id, outcome, elements, dispute_id FROM regional_outcomes WHERE tenant_id=$1 AND case_id = ANY($2)`, [tenantId, ids]) : [];
-  const decisions = ids.length ? await q<any>(db, `SELECT case_id, decision FROM disputes WHERE tenant_id=$1 AND case_id = ANY($2)`, [tenantId, ids]) : [];
+  const outs = ids.length ? await q<any>(db, `SELECT case_id, outcome, elements, dispute_id FROM regional_outcomes WHERE agency_id=$1 AND case_id = ANY($2)`, [agencyId, ids]) : [];
+  const decisions = ids.length ? await q<any>(db, `SELECT case_id, decision FROM disputes WHERE agency_id=$1 AND case_id = ANY($2)`, [agencyId, ids]) : [];
   const byCase = new Map<string, any[]>(); for (const o of outs) (byCase.get(o.case_id) ?? byCase.set(o.case_id, []).get(o.case_id)!).push(o);
   const decOf = new Map<string, (string | null)[]>(); for (const d of decisions) (decOf.get(d.case_id) ?? decOf.set(d.case_id, []).get(d.case_id)!).push(d.decision);
   const months: Record<string, Acc> = {}; const cells: Record<string, Acc> = {}; const notCompared: Record<string, number> = {};

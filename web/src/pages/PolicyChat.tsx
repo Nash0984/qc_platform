@@ -139,7 +139,7 @@ function Message({
   return (
     <div className="mb-8">
       <div className="mb-3 flex justify-end">
-        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-4 py-2 text-primary-foreground">
+        <p className="max-w-[85%] whitespace-pre-wrap rounded-lg rounded-br-sm bg-primary px-4 py-2 text-primary-foreground">
           {t.question}
         </p>
       </div>
@@ -442,7 +442,7 @@ export default function PolicyChat() {
             {showList ? "Hide conversations" : "Your conversations"}
           </Button>
           {!turns.length ? (
-            <div className="mb-6 rounded-xl border bg-card p-6">
+            <div className="mb-6 rounded-lg border bg-card p-6">
               <h2 className="mb-1 text-xl font-bold">
                 What do you want to know?
               </h2>

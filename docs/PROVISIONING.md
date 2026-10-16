@@ -47,7 +47,7 @@ Each provider sets `accountResolution` (part of the trust agreement, SP 800-63C-
 | /Groups/{id}                                     | GET, PUT, PATCH, DELETE | rename, add members, `remove members[value eq "id"]`, replace members                                                                                   |
 | /ServiceProviderConfig, /ResourceTypes, /Schemas | GET                     | what is supported                                                                                                                                       |
 
-- The bearer token is in the environment variable `auth.scim.tokenEnv` names (at least 32 characters, from the host's secret store). One token per State deployment; the token decides the tenant (RFC 7644 sec. 6.1). With no `auth.scim`, every route answers 404.
+- The bearer token is in the environment variable `auth.scim.tokenEnv` names (at least 32 characters, from the host's secret store). One token per State deployment; the token decides the agency (RFC 7644 sec. 6.1). With no `auth.scim`, every route answers 404.
 - Kept: userName (the work email), given and family names, display name, externalId, active, staff id, office, manager id. Ignored: the placeholder password Okta sends, locale, and anything else.
 - The break-glass administrator and service accounts are never visible to SCIM.
 - Every create, change, enable, disable, role change, withheld role, refused group change and group change is in the audit log by id (NIST 800-53 AC-2(4)).

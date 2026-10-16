@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import type { Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -34,8 +34,8 @@ const days = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') 
 const ymd = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
 
 export class IncomeService {
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private docs: DocumentService, private today: () => string, private caseKey: () => string) {}
-  private get t() { return this.cfg.tenantId; }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private docs: DocumentService, private today: () => string, private caseKey: () => string) {}
+  private get t() { return this.cfg.agencyId; }
   private async need(p: Principal, perm: string, action: string): Promise<void> {
     if (p.kind === 'human' && this.docs.policy.has(p, perm)) return;
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'income', outcome: 'deny', detail: { reason: `requires ${perm} as a person` } });
@@ -45,25 +45,25 @@ export class IncomeService {
   async settings(p: Principal) {
     // Whoever may change the settings may also read them.
     if (!(p.kind === 'human' && this.docs.policy.has(p, 'doc:requirements:approve'))) await this.need(p, 'doc:verify', 'income.settings.read');
-    const s = await one<any>(this.db, 'SELECT * FROM income_settings WHERE tenant_id=$1', [this.t]);
+    const s = await one<any>(this.db, 'SELECT * FROM income_settings WHERE agency_id=$1', [this.t]);
     return { selfAttestationAllowed: s?.self_attestation_allowed ?? true, defaultWindowDays: s?.default_window_days ?? null, conflictToleranceCents: s?.conflict_tolerance_cents ?? 0,
       consentVerificationOffered: s?.consent_verification_offered ?? false, consentLetterWording: s?.consent_letter_wording ?? '', wageThresholdCents: s?.wage_threshold_cents ?? null,
       restrictedIncomeAllowed: s?.restricted_income_allowed ?? false, restrictedIncomeReason: s?.restricted_income_reason ?? null, restrictedIncomeChangedAt: s?.restricted_income_changed_at ?? null };
   }
   /** X-6.5: IRS or SSA income may be loaded or entered only while the State has confirmed the section S-4 handling rules here. Used by every path that takes such income. */
   async restrictedAllowed(): Promise<boolean> {
-    return !!(await one<any>(this.db, 'SELECT restricted_income_allowed AS a FROM income_settings WHERE tenant_id=$1', [this.t]))?.a;
+    return !!(await one<any>(this.db, 'SELECT restricted_income_allowed AS a FROM income_settings WHERE agency_id=$1', [this.t]))?.a;
   }
   async setRestricted(p: Principal, input: unknown) {
     await this.need(p, 'doc:requirements:approve', 'income.restricted.write');
     const b = Restricted.parse(input);
-    await this.db.query(`INSERT INTO income_settings (tenant_id,restricted_income_allowed,restricted_income_reason,restricted_income_changed_by,restricted_income_changed_at,updated_by) VALUES ($1,$2,$3,$4,now(),$4) ON CONFLICT (tenant_id) DO UPDATE SET restricted_income_allowed=$2, restricted_income_reason=$3, restricted_income_changed_by=$4, restricted_income_changed_at=now(), updated_by=$4, updated_at=now()`, [this.t, b.allowed, b.reason, p.id]);
+    await this.db.query(`INSERT INTO income_settings (agency_id,restricted_income_allowed,restricted_income_reason,restricted_income_changed_by,restricted_income_changed_at,updated_by) VALUES ($1,$2,$3,$4,now(),$4) ON CONFLICT (agency_id) DO UPDATE SET restricted_income_allowed=$2, restricted_income_reason=$3, restricted_income_changed_by=$4, restricted_income_changed_at=now(), updated_by=$4, updated_at=now()`, [this.t, b.allowed, b.reason, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'income.restricted.write', resourceType: 'income_settings', outcome: 'success', detail: { allowed: b.allowed, reason: b.reason } });
   }
   async setSettings(p: Principal, input: unknown) {
     await this.need(p, 'doc:requirements:approve', 'income.settings.write');
     const s = Settings.parse(input);
-    await this.db.query(`INSERT INTO income_settings (tenant_id,self_attestation_allowed,default_window_days,conflict_tolerance_cents,consent_verification_offered,consent_letter_wording,wage_threshold_cents,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (tenant_id) DO UPDATE SET self_attestation_allowed=$2, default_window_days=$3, conflict_tolerance_cents=$4, consent_verification_offered=$5, consent_letter_wording=$6, wage_threshold_cents=$7, updated_by=$8, updated_at=now()`, [this.t, s.selfAttestationAllowed, s.defaultWindowDays, s.conflictToleranceCents, s.consentVerificationOffered, s.consentLetterWording, s.wageThresholdCents, p.id]);
+    await this.db.query(`INSERT INTO income_settings (agency_id,self_attestation_allowed,default_window_days,conflict_tolerance_cents,consent_verification_offered,consent_letter_wording,wage_threshold_cents,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (agency_id) DO UPDATE SET self_attestation_allowed=$2, default_window_days=$3, conflict_tolerance_cents=$4, consent_verification_offered=$5, consent_letter_wording=$6, wage_threshold_cents=$7, updated_by=$8, updated_at=now()`, [this.t, s.selfAttestationAllowed, s.defaultWindowDays, s.conflictToleranceCents, s.consentVerificationOffered, s.consentLetterWording, s.wageThresholdCents, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'income.settings.write', resourceType: 'income_settings', outcome: 'success', detail: s });
   }
 
@@ -72,7 +72,7 @@ export class IncomeService {
     await this.docs.caseFor(p, caseId, 'income.add');
     const b = Line.parse(input); const id = randomUUID();
     if (b.dataSource !== 'case' && !(await this.restrictedAllowed())) throw new DomainError('restricted_off', 'Income from the IRS or SSA cannot be entered until your State confirms how that data is handled. A State administrator turns this on under Document checks.', 409);
-    try { await this.db.query(`INSERT INTO income_sources (id,tenant_id,case_id,label,kind,amount_cents,origin,data_source,created_by) VALUES ($1,$2,$3,$4,$5,$6,'reviewer',$7,$8)`, [id, this.t, caseId, b.label, b.kind, b.amountCents, b.dataSource, p.id]); }
+    try { await this.db.query(`INSERT INTO income_sources (id,agency_id,case_id,label,kind,amount_cents,origin,data_source,created_by) VALUES ($1,$2,$3,$4,$5,$6,'reviewer',$7,$8)`, [id, this.t, caseId, b.label, b.kind, b.amountCents, b.dataSource, p.id]); }
     catch (e: any) { if (/unique/i.test(e.message)) throw new DomainError('duplicate', 'This case already has an income line with that name', 409); throw e; }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'income.add', resourceType: 'income_source', resourceId: id, outcome: 'success', detail: { caseId, kind: b.kind } });
     return { id };
@@ -81,13 +81,13 @@ export class IncomeService {
   async importFromExtract(p: Principal, caseId: string) {
     await this.need(p, 'doc:verify', 'income.import');
     await this.docs.caseFor(p, caseId, 'income.import');
-    const c = await one<any>(this.db, 'SELECT case_number FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.t]);
-    const row = await one<any>(this.db, `SELECT ic.canonical FROM iee_cases ic JOIN iee_extracts e ON e.id=ic.extract_id WHERE ic.tenant_id=$1 AND ic.case_key=$2 ORDER BY e.loaded_at DESC LIMIT 1`, [this.t, caseKeyOf(this.caseKey(), String(c.case_number).trim())]);
+    const c = await one<any>(this.db, 'SELECT case_number FROM cases WHERE id=$1 AND agency_id=$2', [caseId, this.t]);
+    const row = await one<any>(this.db, `SELECT ic.canonical FROM iee_cases ic JOIN iee_extracts e ON e.id=ic.extract_id WHERE ic.agency_id=$1 AND ic.case_key=$2 ORDER BY e.loaded_at DESC LIMIT 1`, [this.t, caseKeyOf(this.caseKey(), String(c.case_number).trim())]);
     if (!row) throw new DomainError('not_found', 'This case is not in any loaded eligibility extract', 404);
     const rec = JSON.parse(row.canonical); let imported = 0;
     for (const [field, label, kind] of [['earnedCents', 'Earned income (from extract)', 'earned'], ['unearnedCents', 'Unearned income (from extract)', 'unearned']] as const) {
       const f = rec[field]; if (!f?.ok) continue;
-      const r = await this.db.query(`INSERT INTO income_sources (id,tenant_id,case_id,label,kind,amount_cents,origin,created_by) VALUES ($1,$2,$3,$4,$5,$6,'extract',$7) ON CONFLICT (case_id,label) DO NOTHING RETURNING id`, [randomUUID(), this.t, caseId, label, kind, f.value, p.id]);
+      const r = await this.db.query(`INSERT INTO income_sources (id,agency_id,case_id,label,kind,amount_cents,origin,created_by) VALUES ($1,$2,$3,$4,$5,$6,'extract',$7) ON CONFLICT (case_id,label) DO NOTHING RETURNING id`, [randomUUID(), this.t, caseId, label, kind, f.value, p.id]);
       imported += r.rows.length;
     }
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'income.import', resourceType: 'income_source', outcome: 'success', detail: { caseId, imported } });
@@ -98,20 +98,20 @@ export class IncomeService {
     await this.need(p, 'doc:verify', 'income.verify');
     await this.docs.caseFor(p, caseId, 'income.verify');
     const b = Verify.parse(input);
-    const line = await one<any>(this.db, 'SELECT id FROM income_sources WHERE id=$1 AND tenant_id=$2 AND case_id=$3', [incomeId, this.t, caseId]);
+    const line = await one<any>(this.db, 'SELECT id FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3', [incomeId, this.t, caseId]);
     if (!line) throw new DomainError('not_found', 'Income line not found on this case', 404);
     if (b.verifiedOn > this.today()) throw new DomainError('invalid', 'The verification date cannot be in the future', 422);
-    const req = b.requirementCode ? await one<any>(this.db, `SELECT code, accepted_types FROM document_requirements WHERE tenant_id=$1 AND code=$2 AND status='approved' AND kind='income'`, [this.t, b.requirementCode]) : null;
+    const req = b.requirementCode ? await one<any>(this.db, `SELECT code, accepted_types FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved' AND kind='income'`, [this.t, b.requirementCode]) : null;
     if (b.requirementCode && !req) throw new DomainError('not_found', 'No approved income standard with that code', 404);
     if (b.method === 'document') {
       if (!b.documentId) throw new DomainError('invalid', 'Choose the document', 422);
-      const d = await one<any>(this.db, `SELECT doc_type, state FROM case_documents WHERE id=$1 AND tenant_id=$2 AND case_id=$3`, [b.documentId, this.t, caseId]);
+      const d = await one<any>(this.db, `SELECT doc_type, state FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3`, [b.documentId, this.t, caseId]);
       if (!d || d.state === 'disposed') throw new DomainError('not_found', 'Document not found on this case', 404);
       if (req && !req.accepted_types.includes(d.doc_type)) throw new DomainError('wrong_type', 'That kind of document does not meet this standard', 422);
     }
     if (b.method === 'data_match' && b.matchedAmountCents == null) throw new DomainError('invalid', 'Enter the amount the data match showed', 422);
     const id = randomUUID();
-    await this.db.query(`INSERT INTO income_verifications (id,tenant_id,income_id,method,verified_on,requirement_code,document_id,matched_amount_cents,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, this.t, incomeId, b.method, b.verifiedOn, b.requirementCode ?? null, b.documentId ?? null, b.matchedAmountCents ?? null, b.note ?? null, p.id]);
+    await this.db.query(`INSERT INTO income_verifications (id,agency_id,income_id,method,verified_on,requirement_code,document_id,matched_amount_cents,note,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, this.t, incomeId, b.method, b.verifiedOn, b.requirementCode ?? null, b.documentId ?? null, b.matchedAmountCents ?? null, b.note ?? null, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'income.verify', resourceType: 'income_source', resourceId: incomeId, outcome: 'success', detail: { caseId, method: b.method, verifiedOn: b.verifiedOn, requirement: b.requirementCode ?? null } });
     return { id };
   }
@@ -120,12 +120,12 @@ export class IncomeService {
   async list(p: Principal, caseId: string, asOfIn?: string) {
     await this.docs.caseFor(p, caseId, 'income.read');
     const asOf = asOfIn ? Ymd.parse(asOfIn) : this.today();
-    const s = await one<any>(this.db, 'SELECT * FROM income_settings WHERE tenant_id=$1', [this.t]);
+    const s = await one<any>(this.db, 'SELECT * FROM income_settings WHERE agency_id=$1', [this.t]);
     const allowSelf = s?.self_attestation_allowed ?? true; const defWindow: number | null = s?.default_window_days ?? null; const tol: number = s?.conflict_tolerance_cents ?? 0;
-    const lines = await q<any>(this.db, 'SELECT * FROM income_sources WHERE tenant_id=$1 AND case_id=$2 ORDER BY created_at', [this.t, caseId]);
+    const lines = await q<any>(this.db, 'SELECT * FROM income_sources WHERE agency_id=$1 AND case_id=$2 ORDER BY created_at', [this.t, caseId]);
     const out = [];
     for (const l of lines) {
-      const vs = await q<any>(this.db, `SELECT v.*, r.title AS standard, r.max_age_days FROM income_verifications v LEFT JOIN document_requirements r ON r.tenant_id=v.tenant_id AND r.code=v.requirement_code WHERE v.income_id=$1 ORDER BY v.recorded_at DESC, v.verified_on DESC`, [l.id]);
+      const vs = await q<any>(this.db, `SELECT v.*, r.title AS standard, r.max_age_days FROM income_verifications v LEFT JOIN document_requirements r ON r.agency_id=v.agency_id AND r.code=v.requirement_code WHERE v.income_id=$1 ORDER BY v.recorded_at DESC, v.verified_on DESC`, [l.id]);
       const last = vs[0]; const flags: { code: string; reason: string }[] = [];
       if (!last) flags.push({ code: 'unverified', reason: 'No verification has been recorded for this income.' });
       else {

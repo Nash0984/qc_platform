@@ -60,7 +60,9 @@ test('break-glass: not configured means refused; needs two other people to enabl
 
   const e = await apiEnv(withBG);
   const admin = await e.signin('admin@demo.example'); const dir = await e.signin('director@demo.example'); const aud = await e.signin('auditor@demo.example'); const sm = await e.signin('securitymgr@demo.example');
+  assert.equal((await e.call(admin, 'GET', '/api/break-glass/state')).json.accountExists, false, 'no account before set-up');
   assert.equal((await e.call(admin, 'POST', '/api/break-glass/provision', { password: 'Correct-Horse-Battery-Staple-42!' })).status, 200);
+  assert.deepEqual((await e.call(admin, 'GET', '/api/break-glass/state')).json, { configured: true, accountExists: true, maxHours: 4 }, 'set-up state shows the account and its time limit');
   const status = async () => (await e.db.query<any>(`SELECT status FROM users WHERE email=$1`, [BG])).rows[0].status;
   assert.equal(await status(), 'disabled', 'created disabled');
   const rq = await e.call(admin, 'POST', '/api/break-glass/requests', { reason: 'identity provider outage, no one can sign in' }); assert.equal(rq.status, 200);

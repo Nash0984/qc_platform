@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootWorld } from './support.js';
-import { loadTenantConfig } from '../src/config.js';
+import { loadAgencyConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService, AuthError } from '../src/auth/service.js';
 import { currentCode } from '../src/auth/totp.js';
@@ -86,9 +86,9 @@ test('audit log is append-only and tampering is detected', async () => {
 
 test('config invariants: a service account may never hold decision permissions', async () => {
   const { validateInvariants } = await import('../src/config.js');
-  const cfg = loadTenantConfig();
+  const cfg = loadAgencyConfig();
   cfg.roles.service_adapter.permissions.push('case:clear');
   assert.ok(validateInvariants(cfg).some((e) => e.includes('service role')));
-  const cfg2 = loadTenantConfig(); cfg2.humanGates[0].systemMayDecide = true;
+  const cfg2 = loadAgencyConfig(); cfg2.humanGates[0].systemMayDecide = true;
   assert.ok(validateInvariants(cfg2).some((e) => e.includes('systemMayDecide')));
 });

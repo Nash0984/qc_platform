@@ -96,7 +96,7 @@ export const PAGES: readonly Page[] = [
   {
     key: "manual",
     label: "Policy manual",
-    group: "Send and respond",
+    group: "Reference",
     rule: any("case:read:assigned", "config:read", "param:propose"),
   },
   {
@@ -203,7 +203,7 @@ export const PAGES: readonly Page[] = [
     group: "Follow-up",
     rule: any("finding:read:own", "finding:read:team"),
   },
-  { key: "training", label: "Training", group: "Follow-up", rule: OPEN },
+  { key: "training", label: "Training", group: "Reference", rule: OPEN },
   {
     key: "reports",
     label: "Reviewer reports",

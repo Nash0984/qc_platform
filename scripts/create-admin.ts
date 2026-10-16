@@ -12,6 +12,7 @@
 import { randomBytes } from 'node:crypto';
 import { loadStateConfig } from '../src/config.js';
 import { openDbFromEnv } from '../src/db/client.js';
+import { bindAgency } from '../src/db/agency.js';
 import { loadDataKey } from '../src/auth/crypto.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
@@ -21,10 +22,12 @@ const email = arg('email'), name = arg('name');
 if (!email || !name) { console.error('usage: npm run admin:create -- --email <address> --name "<full name>"'); process.exit(2); }
 const cfg = loadStateConfig();
 const db = await openDbFromEnv();
+// The first administrator may be made with the owner login on a new database; the row rules still apply to the app login afterwards.
+await bindAgency(db, cfg.agencyId, { allowOwner: true });
 const n = ((await db.query('SELECT COUNT(*)::int AS n FROM users')).rows[0] as { n: number }).n;
 if (n > 0) { console.error(`Refusing: this database already has ${n} users. The first administrator can only be created in an empty database; use the administrator screens after that.`); await db.close(); process.exit(1); }
 const password = randomBytes(18).toString('base64url');
-const auth = new AuthService(db, cfg, new Audit(db, cfg.tenantId), loadDataKey());
+const auth = new AuthService(db, cfg, new Audit(db, cfg.agencyId), loadDataKey());
 await auth.createUser({ email, name, password, roles: ['system_admin'], mustChange: true });
 console.log(`Created system administrator ${email}.\nOne-time password (shown once, change it at first sign-in): ${password}`);
 await db.close();

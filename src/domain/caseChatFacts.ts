@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import type { Principal } from '../policy/permissions.js';
 import { loadRuleRecords } from '../rules/index.js';
@@ -38,7 +38,7 @@ const Propose = z.object({
 const SSN = /\b\d{3}-\d{2}-\d{4}\b|\b\d{9}\b/g;
 
 export class CaseChatFactService {
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: CaseService) {}
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private cases: CaseService) {}
 
   /** The household and member facts the eligibility rules read, taken from the stored rules so the list cannot drift. */
   async catalogue() {
@@ -60,8 +60,8 @@ export class CaseChatFactService {
     }
     if (b.kind === 'contact' && !(['Phone call', 'Email', 'Interview', 'Collateral contact', 'Data match'] as string[]).includes(b.factKey)) throw new DomainError('bad_kind', 'Pick the type of contact', 400);
     const id = randomUUID();
-    await this.db.query(`INSERT INTO case_chat_facts (id,tenant_id,case_id,exchange_id,kind,fact_key,member_id,value,statement,proposed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [id, this.cfg.tenantId, b.caseId, b.exchangeId ?? null, b.kind, b.factKey, b.memberId ?? null, JSON.stringify(b.value), b.statement.replace(SSN, '[number removed]'), p.id]);
+    await this.db.query(`INSERT INTO case_chat_facts (id,agency_id,case_id,exchange_id,kind,fact_key,member_id,value,statement,proposed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [id, this.cfg.agencyId, b.caseId, b.exchangeId ?? null, b.kind, b.factKey, b.memberId ?? null, JSON.stringify(b.value), b.statement.replace(SSN, '[number removed]'), p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'case.chat_fact.propose', resourceType: 'case', resourceId: b.caseId, outcome: 'success', detail: { id, kind: b.kind, factKey: b.factKey } });
     return { id };
   }
@@ -70,12 +70,12 @@ export class CaseChatFactService {
     await this.cases.get(p, caseId);
     return q(this.db, `SELECT f.id, f.kind, f.fact_key AS "factKey", f.member_id AS "memberId", f.value, f.statement, f.status, f.proposed_at AS "proposedAt", f.decided_at AS "decidedAt", f.decision_note AS "decisionNote",
       u.display_name AS "proposedBy", d.display_name AS "decidedBy"
-      FROM case_chat_facts f JOIN users u ON u.id=f.proposed_by LEFT JOIN users d ON d.id=f.decided_by WHERE f.case_id=$1 AND f.tenant_id=$2 ORDER BY f.proposed_at DESC`, [caseId, this.cfg.tenantId]);
+      FROM case_chat_facts f JOIN users u ON u.id=f.proposed_by LEFT JOIN users d ON d.id=f.decided_by WHERE f.case_id=$1 AND f.agency_id=$2 ORDER BY f.proposed_at DESC`, [caseId, this.cfg.agencyId]);
   }
 
   /** Confirm applies the fact through the case service, then marks it confirmed. Reject only marks it. */
   async decide(p: Principal, id: string, accept: boolean, note: string) {
-    const f = await one<any>(this.db, 'SELECT * FROM case_chat_facts WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const f = await one<any>(this.db, 'SELECT * FROM case_chat_facts WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!f) throw new DomainError('not_found', 'Fact not found', 404);
     if (f.status !== 'proposed') throw new DomainError('already_decided', 'This fact was already decided', 409);
     const value = JSON.parse(f.value);

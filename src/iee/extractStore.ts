@@ -12,7 +12,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from '../domain/errors.js';
@@ -26,7 +26,7 @@ export interface ExtractRow { id: string; sourceLabel: string; mappingId: string
 
 export class IeeExtractStore {
   private policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
   private async deny(p: { id: string; roles: string[] }, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'iee_extract', outcome: 'deny', detail: { reason: why } });
@@ -57,12 +57,12 @@ export class IeeExtractStore {
     const h = createHash('sha256'); for (const t of input.fileTexts) h.update(createHash('sha256').update(t).digest('hex'));
     const sha = h.digest('hex');
     const label = input.sourceLabel.trim(); if (!label) throw new DomainError('invalid', 'Name the source of this extract', 400);
-    const existing = await one<any>(this.db, 'SELECT * FROM iee_extracts WHERE tenant_id=$1 AND source_label=$2 AND files_sha256=$3', [this.cfg.tenantId, label, sha]);
+    const existing = await one<any>(this.db, 'SELECT * FROM iee_extracts WHERE agency_id=$1 AND source_label=$2 AND files_sha256=$3', [this.cfg.agencyId, label, sha]);
     if (existing) return { ...this.shape(existing), alreadyLoaded: true };
     const id = randomUUID();
     const rejects = [...input.readRejects.flatMap((r) => r.rejects.map((x) => ({ source: r.source, line: x.line as number | null, reason: x.reason }))), ...input.mapped.rejects.map((x) => ({ source: x.source, line: null, reason: x.reason }))];
-    await this.db.query('INSERT INTO iee_extracts (id, tenant_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.tenantId, label, input.mapping.id, input.mapping.version, sha, input.mapped.cases.length, rejects.length, loadedBy]);
-    for (const c of input.mapped.cases) await this.db.query('INSERT INTO iee_cases (id, extract_id, tenant_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)', [randomUUID(), id, this.cfg.tenantId, c.caseKey, JSON.stringify(c)]);
+    await this.db.query('INSERT INTO iee_extracts (id, agency_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [id, this.cfg.agencyId, label, input.mapping.id, input.mapping.version, sha, input.mapped.cases.length, rejects.length, loadedBy]);
+    for (const c of input.mapped.cases) await this.db.query('INSERT INTO iee_cases (id, extract_id, agency_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)', [randomUUID(), id, this.cfg.agencyId, c.caseKey, JSON.stringify(c)]);
     for (const r of rejects) await this.db.query('INSERT INTO iee_rejects (id, extract_id, source, line_no, reason) VALUES ($1,$2,$3,$4,$5)', [randomUUID(), id, r.source, r.line, r.reason]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'iee.load', resourceType: 'iee_extract', resourceId: id, outcome: 'success', detail: { source: label, mapping: `${input.mapping.id}@${input.mapping.version}`, sha256: sha, cases: input.mapped.cases.length, rejects: rejects.length } });
     return { ...this.shape(await one<any>(this.db, 'SELECT * FROM iee_extracts WHERE id=$1', [id])), alreadyLoaded: false };
@@ -72,19 +72,19 @@ export class IeeExtractStore {
 
   async list(p: Principal): Promise<ExtractRow[]> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read')) return this.deny(p, 'iee.list', 'no permission to read IEE extracts');
-    return (await q<any>(this.db, 'SELECT * FROM iee_extracts WHERE tenant_id=$1 ORDER BY loaded_at DESC, id', [this.cfg.tenantId])).map((r) => this.shape(r));
+    return (await q<any>(this.db, 'SELECT * FROM iee_extracts WHERE agency_id=$1 ORDER BY loaded_at DESC, id', [this.cfg.agencyId])).map((r) => this.shape(r));
   }
 
   /** Why rows were rejected, by source, line and reason only: never the row itself. */
   async rejects(p: Principal, extractId: string): Promise<{ source: string; line: number | null; reason: string }[]> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read')) return this.deny(p, 'iee.read', 'no permission to read IEE extracts');
-    return (await q<any>(this.db, 'SELECT r.source, r.line_no, r.reason FROM iee_rejects r JOIN iee_extracts e ON e.id=r.extract_id WHERE r.extract_id=$1 AND e.tenant_id=$2 ORDER BY r.source, r.line_no NULLS LAST, r.id LIMIT 500', [extractId, this.cfg.tenantId])).map((r) => ({ source: r.source, line: r.line_no, reason: r.reason }));
+    return (await q<any>(this.db, 'SELECT r.source, r.line_no, r.reason FROM iee_rejects r JOIN iee_extracts e ON e.id=r.extract_id WHERE r.extract_id=$1 AND e.agency_id=$2 ORDER BY r.source, r.line_no NULLS LAST, r.id LIMIT 500', [extractId, this.cfg.agencyId])).map((r) => ({ source: r.source, line: r.line_no, reason: r.reason }));
   }
 
   /** The canonical cases of one extract, re-validated on the way out: a stored record that no longer parses is an error, not an empty case. */
   async cases(p: Principal, extractId: string): Promise<CanonicalCase[]> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read')) return this.deny(p, 'iee.read', 'no permission to read IEE extracts');
-    const rows = await q<any>(this.db, 'SELECT canonical FROM iee_cases WHERE extract_id=$1 AND tenant_id=$2 ORDER BY case_key', [extractId, this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key', [extractId, this.cfg.agencyId]);
     return rows.map((r) => caseSchema.parse(JSON.parse(r.canonical)));
   }
 }

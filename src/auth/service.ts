@@ -12,7 +12,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import { type TenantConfig, rolesFor, roleSql } from "../config.js";
+import { type AgencyConfig, rolesFor, roleSql } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import {
@@ -60,7 +60,7 @@ export class AuthService {
   readonly policy: Policy;
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private key: Buffer,
   ) {
@@ -96,13 +96,13 @@ export class AuthService {
         );
       const sup = await one(
         this.db,
-        `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, "supervisor")}) WHERE u.id=$1 AND u.tenant_id=$2 AND u.status='active'`,
-        [a.supervisorId, this.cfg.tenantId],
+        `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, "supervisor")}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
+        [a.supervisorId, this.cfg.agencyId],
       );
       if (!sup)
         throw new AuthError(
           "bad_supervisor",
-          "Supervisor must be an active QC supervisor in this tenant",
+          "Supervisor must be an active QC supervisor in this agency",
           400,
         );
     }
@@ -142,10 +142,10 @@ export class AuthService {
     }
     const id = randomUUID();
     await this.db.query(
-      "INSERT INTO users (id, tenant_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+      "INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
       [
         id,
-        this.cfg.tenantId,
+        this.cfg.agencyId,
         email,
         a.name,
         kind,
@@ -223,8 +223,8 @@ export class AuthService {
       this.refuseIeeRoles(roles);
       const src = await one<any>(
         this.db,
-        "SELECT provisioned_by FROM users WHERE id=$1 AND tenant_id=$2",
-        [userId, this.cfg.tenantId],
+        "SELECT provisioned_by FROM users WHERE id=$1 AND agency_id=$2",
+        [userId, this.cfg.agencyId],
       );
       if (
         src &&
@@ -251,8 +251,8 @@ export class AuthService {
     if (
       !(await one(
         this.db,
-        "SELECT 1 AS x FROM users WHERE id=$1 AND tenant_id=$2",
-        [userId, this.cfg.tenantId],
+        "SELECT 1 AS x FROM users WHERE id=$1 AND agency_id=$2",
+        [userId, this.cfg.agencyId],
       ))
     )
       throw new AuthError("not_found", "User not found", 404);
@@ -293,15 +293,15 @@ export class AuthService {
   async accountNotices(userId: string) {
     return q<any>(
       this.db,
-      'SELECT id, kind, message, created_at AS "createdAt" FROM account_notices WHERE tenant_id=$1 AND user_id=$2 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20',
-      [this.cfg.tenantId, userId],
+      'SELECT id, kind, message, created_at AS "createdAt" FROM account_notices WHERE agency_id=$1 AND user_id=$2 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20',
+      [this.cfg.agencyId, userId],
     );
   }
   /** Marks one of the person's own notices as read. Nobody can mark another person's. */
   async markNoticeRead(userId: string, id: string) {
     await this.db.query(
-      "UPDATE account_notices SET read_at=now() WHERE id=$1 AND user_id=$2 AND tenant_id=$3 AND read_at IS NULL",
-      [id, userId, this.cfg.tenantId],
+      "UPDATE account_notices SET read_at=now() WHERE id=$1 AND user_id=$2 AND agency_id=$3 AND read_at IS NULL",
+      [id, userId, this.cfg.agencyId],
     );
   }
 
@@ -330,8 +330,8 @@ export class AuthService {
     }
     const u = await one<any>(
       this.db,
-      "SELECT * FROM users WHERE tenant_id=$1 AND email=$2",
-      [this.cfg.tenantId, email],
+      "SELECT * FROM users WHERE agency_id=$1 AND email=$2",
+      [this.cfg.agencyId, email],
     );
     const lockedUntil = u?.locked_until ? new Date(u.locked_until) : null;
     const ok = await verifyPassword(
@@ -538,8 +538,8 @@ export class AuthService {
     const notify = await this.db.transaction(async (tx) => {
       const hit = await one<{ id: string }>(
         tx,
-        "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND tenant_id=$2 AND status<>'disabled' RETURNING id",
-        [userId, this.cfg.tenantId],
+        "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
+        [userId, this.cfg.agencyId],
       );
       if (!hit) return null;
       // A service account's keys stop working with it.
@@ -570,8 +570,8 @@ export class AuthService {
     const notify = await this.db.transaction(async (tx) => {
       const hit = await one<{ id: string }>(
         tx,
-        "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND tenant_id=$2 AND status='disabled' RETURNING id",
-        [userId, this.cfg.tenantId],
+        "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id",
+        [userId, this.cfg.agencyId],
       );
       if (!hit) return null;
       return this.audit.appendIn(tx, {
@@ -601,8 +601,8 @@ export class AuthService {
     const rows = await q<{ id: string }>(
       this.db,
       `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id
-        WHERE u.tenant_id=$1 AND u.status='active' AND u.kind='human' AND ur.role_id = ANY($2)`,
-      [this.cfg.tenantId, roles],
+        WHERE u.agency_id=$1 AND u.status='active' AND u.kind='human' AND ur.role_id = ANY($2)`,
+      [this.cfg.agencyId, roles],
     );
     const left = rows.filter((r) => r.id !== userId).length;
     return keepRoles && keepRoles.some((r) => roles.includes(r))

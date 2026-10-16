@@ -5,7 +5,7 @@
  * @file Case routes: load cases (one or a batch), read, assign, edit, move through stages, clear, add contacts, preview the record and letters, the board and its live stream, and the human-review queue.
  * @module routes/cases
  * @remarks
- * Data handled: Case data, client contact details and findings; every route passes through the case service, which decides who sees what. Batch load takes up to 5,000 records at a time.
+ * Data handled: Case data including household income amounts, client contact details including the mailing address, and findings; every route passes through the case service, which decides who sees what. Batch load takes up to 5,000 records at a time.
  * Access: case permissions are checked in the case service; these routes need a signed-in session or a valid service key.
  */
 import type { Hub } from './hub.js';

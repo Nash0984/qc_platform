@@ -15,13 +15,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../src/db/client.js';
 import { seedRules } from '../src/rules/store.js';
+import { bindAgency } from '../src/db/agency.js';
 import { syncWorkflowMarks } from '../src/domain/stages.js';
-import { loadTenantConfig } from '../src/config.js';
+import { loadAgencyConfig } from '../src/config.js';
 
 test('restart: a database with the shipped rules (including read-online sources) opens again and still refuses bad rule sources', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'qcp-'));
-  const cfg = loadTenantConfig();
-  let db = await openDb(dir); await seedRules(db); await syncWorkflowMarks(db, cfg);
+  const cfg = loadAgencyConfig();
+  let db = await openDb(dir); await bindAgency(db, cfg.agencyId, { allowOwner: true }); await seedRules(db); await syncWorkflowMarks(db, cfg);
   const n = (await db.query<any>('SELECT count(*)::int n FROM rule_records')).rows[0].n; assert.ok(n > 100);
   await db.close();
   db = await openDb(dir);

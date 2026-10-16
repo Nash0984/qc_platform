@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -40,7 +40,7 @@ export function checkIdentifier(e: Pick<Entry, 'charset' | 'minLength' | 'maxLen
 
 export class DataDictionaryService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'data_dictionary', outcome: 'deny', detail: { reason: why } });
@@ -48,10 +48,10 @@ export class DataDictionaryService {
   }
 
   async entries(): Promise<Entry[]> {
-    return q<Entry>(this.db, `SELECT identifier, charset, min_length AS "minLength", max_length AS "maxLength", prefix, state_field AS "stateField", description FROM data_dictionary WHERE tenant_id=$1 ORDER BY identifier`, [this.cfg.tenantId]);
+    return q<Entry>(this.db, `SELECT identifier, charset, min_length AS "minLength", max_length AS "maxLength", prefix, state_field AS "stateField", description FROM data_dictionary WHERE agency_id=$1 ORDER BY identifier`, [this.cfg.agencyId]);
   }
   async entry(name: IdentifierName): Promise<Entry | null> {
-    return (await one<Entry>(this.db, `SELECT identifier, charset, min_length AS "minLength", max_length AS "maxLength", prefix, state_field AS "stateField", description FROM data_dictionary WHERE tenant_id=$1 AND identifier=$2`, [this.cfg.tenantId, name])) ?? null;
+    return (await one<Entry>(this.db, `SELECT identifier, charset, min_length AS "minLength", max_length AS "maxLength", prefix, state_field AS "stateField", description FROM data_dictionary WHERE agency_id=$1 AND identifier=$2`, [this.cfg.agencyId, name])) ?? null;
   }
 
   async list(p: Principal) {
@@ -64,9 +64,9 @@ export class DataDictionaryService {
     if (p.kind !== 'human' || !this.policy.has(p, 'param:propose')) return this.deny(p, 'data_dictionary.set', 'no permission to change the data dictionary');
     const b = EntrySchema.parse(input);
     const old = await this.entry(b.identifier);
-    await this.db.query(`INSERT INTO data_dictionary (tenant_id,identifier,charset,min_length,max_length,prefix,state_field,description,set_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-      ON CONFLICT (tenant_id,identifier) DO UPDATE SET charset=$3, min_length=$4, max_length=$5, prefix=$6, state_field=$7, description=$8, set_by=$9, set_at=now()`,
-      [this.cfg.tenantId, b.identifier, b.charset, b.minLength, b.maxLength, b.prefix ?? null, b.stateField, b.description ?? null, p.id]);
+    await this.db.query(`INSERT INTO data_dictionary (agency_id,identifier,charset,min_length,max_length,prefix,state_field,description,set_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      ON CONFLICT (agency_id,identifier) DO UPDATE SET charset=$3, min_length=$4, max_length=$5, prefix=$6, state_field=$7, description=$8, set_by=$9, set_at=now()`,
+      [this.cfg.agencyId, b.identifier, b.charset, b.minLength, b.maxLength, b.prefix ?? null, b.stateField, b.description ?? null, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'data_dictionary.set', resourceType: 'data_dictionary', resourceId: b.identifier, outcome: 'success', detail: { before: old, after: { charset: b.charset, minLength: b.minLength, maxLength: b.maxLength, prefix: b.prefix ?? null, stateField: b.stateField } } });
   }
 

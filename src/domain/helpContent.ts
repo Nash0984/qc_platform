@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { DomainError } from "./errors.js";
@@ -51,7 +51,7 @@ export const HelpBody = z.object({
 export type HelpBody = z.infer<typeof HelpBody>;
 
 /** Built-in contacts and topics per role, as agreed on 2026-10-15. Teams only: a State adds its own numbers by proposing a version. */
-export function defaultHelp(cfg: TenantConfig): HelpBody {
+export function defaultHelp(cfg: AgencyConfig): HelpBody {
   const b = cfg.brand as { helpPhone?: string; helpEmail?: string };
   const c = (id: string, name: string) => ({ id, name });
   const r = (contacts: string[], policyChat: boolean, topics: string[]) => ({
@@ -189,7 +189,7 @@ export class HelpContentService {
   readonly policy: Policy;
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
   ) {
     this.policy = new Policy(cfg);
@@ -230,8 +230,8 @@ export class HelpContentService {
   private async active(): Promise<{ version: number; body: HelpBody } | null> {
     const r = await one<any>(
       this.db,
-      "SELECT version, body FROM help_content WHERE tenant_id=$1 AND status='active' ORDER BY version DESC LIMIT 1",
-      [this.cfg.tenantId],
+      "SELECT version, body FROM help_content WHERE agency_id=$1 AND status='active' ORDER BY version DESC LIMIT 1",
+      [this.cfg.agencyId],
     );
     return r ? { version: r.version, body: r.body } : null;
   }
@@ -260,8 +260,8 @@ export class HelpContentService {
         if (id === OWN_SUPERVISOR) {
           const s = await one<any>(
             this.db,
-            "SELECT s.display_name, s.email FROM users u JOIN users s ON s.id=u.supervisor_id WHERE u.id=$1 AND u.tenant_id=$2",
-            [p.id, this.cfg.tenantId],
+            "SELECT s.display_name, s.email FROM users u JOIN users s ON s.id=u.supervisor_id WHERE u.id=$1 AND u.agency_id=$2",
+            [p.id, this.cfg.agencyId],
           );
           if (s)
             out.contacts.push({
@@ -316,8 +316,8 @@ export class HelpContentService {
     const cur = await this.active();
     const rows = await q<any>(
       this.db,
-      "SELECT h.*, u.display_name AS proposed_by_name FROM help_content h JOIN users u ON u.id=h.proposed_by WHERE h.tenant_id=$1 ORDER BY h.proposed_at DESC, h.id",
-      [this.cfg.tenantId],
+      "SELECT h.*, u.display_name AS proposed_by_name FROM help_content h JOIN users u ON u.id=h.proposed_by WHERE h.agency_id=$1 ORDER BY h.proposed_at DESC, h.id",
+      [this.cfg.agencyId],
     );
     return {
       current: cur ?? { version: null, body: defaultHelp(this.cfg) },
@@ -362,8 +362,8 @@ export class HelpContentService {
     const base = (await this.active())?.version ?? 0;
     const id = randomUUID();
     await this.db.query(
-      "INSERT INTO help_content (id, tenant_id, base_version, body, reason, proposed_by) VALUES ($1,$2,$3,$4,$5,$6)",
-      [id, this.cfg.tenantId, base, JSON.stringify(body), reason, p.id],
+      "INSERT INTO help_content (id, agency_id, base_version, body, reason, proposed_by) VALUES ($1,$2,$3,$4,$5,$6)",
+      [id, this.cfg.agencyId, base, JSON.stringify(body), reason, p.id],
     );
     await this.audit.append({
       actorId: p.id,
@@ -380,8 +380,8 @@ export class HelpContentService {
   async withdraw(p: Principal, id: string): Promise<void> {
     const r = await one<any>(
       this.db,
-      "SELECT proposed_by FROM help_content WHERE id=$1 AND tenant_id=$2",
-      [id, this.cfg.tenantId],
+      "SELECT proposed_by FROM help_content WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
     );
     if (!r) throw new DomainError("not_found", "Change not found", 404);
     if (r.proposed_by !== p.id)
@@ -418,8 +418,8 @@ export class HelpContentService {
   ): Promise<{ status: "active" | "rejected"; version?: number }> {
     const r = await one<any>(
       this.db,
-      "SELECT * FROM help_content WHERE id=$1 AND tenant_id=$2",
-      [id, this.cfg.tenantId],
+      "SELECT * FROM help_content WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
     );
     if (!r) throw new DomainError("not_found", "Change not found", 404);
     const dec = this.policy.canDecide(p, "HG-12", {
@@ -466,8 +466,8 @@ export class HelpContentService {
     const done = await this.db.transaction(async (tx) => {
       const live = (
         await tx.query<any>(
-          "SELECT COALESCE(MAX(version),0) AS v FROM help_content WHERE tenant_id=$1 AND status='active'",
-          [this.cfg.tenantId],
+          "SELECT COALESCE(MAX(version),0) AS v FROM help_content WHERE agency_id=$1 AND status='active'",
+          [this.cfg.agencyId],
         )
       ).rows[0].v as number;
       if (live !== r.base_version)
@@ -478,13 +478,13 @@ export class HelpContentService {
         );
       const next = (
         await tx.query<any>(
-          "SELECT COALESCE(MAX(version),0)+1 AS v FROM help_content WHERE tenant_id=$1",
-          [this.cfg.tenantId],
+          "SELECT COALESCE(MAX(version),0)+1 AS v FROM help_content WHERE agency_id=$1",
+          [this.cfg.agencyId],
         )
       ).rows[0].v as number;
       await tx.query(
-        "UPDATE help_content SET status='superseded' WHERE tenant_id=$1 AND status='active'",
-        [this.cfg.tenantId],
+        "UPDATE help_content SET status='superseded' WHERE agency_id=$1 AND status='active'",
+        [this.cfg.agencyId],
       );
       await tx.query(
         "UPDATE help_content SET status='active', version=$2, decided_by=$3, decided_at=now(), decision_note=$4 WHERE id=$1 AND status='proposed'",

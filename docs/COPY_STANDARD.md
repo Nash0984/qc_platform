@@ -112,3 +112,7 @@ Letters to households follow the same rules plus the notice content set by 7 CFR
 - Review steps for any changed text: read it aloud, find the longest sentence, search the jargon list, confirm one name per thing, confirm every error has what happened, why and what to do.
 - Tests that assert wording are updated with the copy. Error `code` values, routes and permissions do not change for wording.
 - Open items need a person: wording of the FNA transition, State language-access languages, and any change to required notice text.
+
+## Term help (designed, not built)
+
+Pulled in from earlier design and planning artifacts on 2026-10-16 (spec, Open work tracker, items A16). A defined term gets a dotted underline. Selecting it shows the plain definition, its citation, "approved by policy staff", and a link to ask the policy chat.

@@ -5,7 +5,7 @@
  * @file System health records: status against targets (agreed, or provisional until agreed), setting targets, recording checks (scans, backups, restore tests, drills), the incident register with the clock for telling the State, release history, and a scan for real-looking identifiers.
  * @module pages/Ops
  * @remarks
- * Data handled: No personal data in normal use; the real-data scan shows any possible real Social Security numbers or email addresses it found, as returned by the server.
+ * Data handled: No personal data in normal use; the check for real personal data shows counts of cases and accounts that may hold real data.
  * Access: ops:read or ops:manage to open the page; recording checks, incidents and the scan need ops:manage; recording a release needs ops:release.
  */
 import { useState } from "react";
@@ -15,7 +15,7 @@ import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
-import { Chip, PageHead, Panel, Loading, ErrorBox, Empty } from "@/components/app/bits";
+import { Banner, Chip, PageHead, Panel, Loading, ErrorBox, Empty } from "@/components/app/bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const words = (k: string) => { const t = k.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -38,13 +38,13 @@ const SEV: Record<string, string> = { critical: "Critical", high: "High", modera
 
 /** System health: status against agreed targets, evidence records, releases, identifier scan. */
 export default function Ops() {
-  const manage = has("ops:manage"); const rel = has("ops:release");
+  const manage = has("ops:manage"); const rel = has("ops:release"); const [tab, setTab] = useState("status");
   return (
     <>
-      <PageHead title="System health" sub="Records and checks against your targets. Until your State agrees a target, a provisional value is used and marked provisional." />
-      <Tabs defaultValue="status">
-        <TabsList className="mb-4 flex h-auto flex-wrap justify-start"><TabsTrigger value="status">Status</TabsTrigger><TabsTrigger value="targets">Targets</TabsTrigger><TabsTrigger value="incidents">Incidents</TabsTrigger>{manage && <TabsTrigger value="evidence">Record a check</TabsTrigger>}<TabsTrigger value="releases">Releases</TabsTrigger>{manage && <TabsTrigger value="scan">Real-data scan</TabsTrigger>}</TabsList>
-        <TabsContent value="status"><Status /></TabsContent>
+      <PageHead title="System health" sub="Checks and records measured against your targets. Until your State agrees on a target, a starting value is used and marked Provisional." />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-4 flex h-auto flex-wrap justify-start"><TabsTrigger value="status">Status</TabsTrigger><TabsTrigger value="targets">Targets</TabsTrigger><TabsTrigger value="incidents">Incidents</TabsTrigger>{manage && <TabsTrigger value="evidence">Record a check</TabsTrigger>}<TabsTrigger value="releases">Releases</TabsTrigger>{manage && <TabsTrigger value="scan">Check for real personal data</TabsTrigger>}</TabsList>
+        <TabsContent value="status"><Status onRecord={manage ? () => setTab("evidence") : undefined} /></TabsContent>
         <TabsContent value="targets"><Targets manage={manage} /></TabsContent>
         <TabsContent value="incidents"><Incidents manage={manage} /></TabsContent>
         {manage && <TabsContent value="evidence"><Evidence /></TabsContent>}
@@ -57,19 +57,38 @@ export default function Ops() {
 
 const opts = (o: Record<string,string>) => Object.entries(o).map(([value, label]) => ({ value, label }));
 
-function Status() {
+/** Where a status row stands: nothing on file, needs attention, or fine. */
+const state = (k: string, v: any): "missing" | "bad" | "ok" | null => {
+  if (k === "accountWatch") return v?.running ? "ok" : "bad";
+  if (k === "lastRelease") return null;
+  const t = show(v).toLowerCase();
+  if (/^no |no report|nothing recorded/.test(t) || /: no [a-z ]*on file/.test(t)) return "missing";
+  if (/does not meet|did not pass|not running|never run/.test(t)) return "bad";
+  return "ok";
+};
+const TAG = { missing: <Chip tone="warn">Nothing on file</Chip>, bad: <Chip tone="bad">Needs attention</Chip>, ok: <Chip tone="ok">OK</Chip> };
+
+function Status({ onRecord }: { onRecord?: () => void }) {
   const st = useApi<any>("/api/ops/status", []);
   if (st.loading && !st.data) return <Loading />; if (st.error) return <ErrorBox e={st.error} />;
-  const entries: [string, any][] = Object.entries(st.data ?? {}).filter(([k]) => k !== "targets");
+  // The system name is in the site banner; incidents show only when one is overdue.
+  const entries: [string, any][] = Object.entries(st.data ?? {}).filter(([k, v]) => k !== "targets" && k !== "environment" && !(k === "incidents" && !(v as any)?.overdue));
+  const watch = st.data?.accountWatch;
   return (
-    <Panel title="Status" hint="This system records backups and restore tests. The backups themselves are taken by the hosting service.">
-      {entries.length === 0 ? <Empty>No status to show. Set targets and record checks on the other tabs.</Empty> : (
-        <Table aria-label="Status of operations items">
-          <TableCaption className="sr-only">System health status</TableCaption>
-          <TableHeader><TableRow><TableHead>Item</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
-          <TableBody>{entries.map(([k, v]) => <TableRow key={k}><TableCell className="font-medium">{STATUS[k] ?? TARGET[k] ?? EVID[k] ?? k}</TableCell><TableCell className="whitespace-normal break-words">{show(v)}</TableCell></TableRow>)}</TableBody>
-        </Table>)}
-    </Panel>
+    <>
+      {watch && !watch.running && <Banner tone="warn">Automatic account checks are off. Inactive accounts, account reviews and security notices wait until they run. Ask your technical team to turn on scheduled jobs on one server.</Banner>}
+      <Panel title="Where each item stands" hint="This system records backups and restore tests. The backups themselves are taken by the hosting service.">
+        {entries.length === 0 ? <Empty>No status to show. Set targets and record checks on the other tabs.</Empty> : (
+          <Table aria-label="Where each item stands">
+            <TableHeader><TableRow><TableHead>Item</TableHead><TableHead>State</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
+            <TableBody>{entries.map(([k, v]) => { const s = state(k, v); return (
+              <TableRow key={k}><TableCell className="font-medium">{STATUS[k] ?? TARGET[k] ?? EVID[k] ?? words(k)}</TableCell>
+                <TableCell>{s ? TAG[s] : null}</TableCell>
+                <TableCell className="whitespace-normal break-words">{k === "accountWatch" ? (v?.running ? "Running" : v?.lastRun ? `Not running. Last ran ${fmtD(v.lastRun)}` : "Has never run") : k === "incidents" ? `${v.overdue} overdue: the State has not been told in time` : show(v)}
+                  {s === "missing" && onRecord && <div><button type="button" className="usa-button usa-button--unstyled" onClick={onRecord}>Record a check<span className="usa-sr-only"> for {STATUS[k] ?? k}</span></button></div>}</TableCell></TableRow>); })}</TableBody>
+          </Table>)}
+      </Panel>
+    </>
   );
 }
 
@@ -185,11 +204,16 @@ function Releases({ can }: { can: boolean }) {
 function Scan() {
   const [scan, setScan] = useState<any>(null); const [busy, setBusy] = useState(false);
   const run = async () => { setBusy(true); try { setScan(await api("GET", "/api/ops/identifier-scan")); } catch (e) { err(e); } setBusy(false); };
-  const hits = scan ? (scan.findings ?? scan.hits ?? []) : [];
   return (
-    <Panel title="Real-data scan" hint="Looks for anything that is not synthetic, such as real-looking Social Security numbers or email addresses. Use it before a system is used for training or testing.">
-      <Button disabled={busy} onClick={run}>Run scan</Button>
-      {scan && <div role="status" className="mt-4">{hits.length === 0 ? <Chip tone="ok">Nothing found</Chip> : <Chip tone="bad">{hits.length} possible real record(s)</Chip>}<pre className="mono mt-2 overflow-x-auto rounded border bg-secondary/40 p-3 text-sm">{JSON.stringify(scan, null, 2)}</pre></div>}
+    <Panel title="Check for real personal data" hint="Looks for anything that is not made up for testing, such as real-looking Social Security numbers or email addresses. Run it before a system is used for training or testing.">
+      <Button onClick={() => !busy && run()} aria-busy={busy}>{busy ? "Checking" : "Run check"}</Button>
+      {scan && <div role="status" className="mt-4">{scan.clean ? <Chip tone="ok">Nothing found</Chip> : <Chip tone="bad">Possible real data found</Chip>}
+        <ul className="usa-list mt-2">
+          <li>Cases not marked as test cases: {scan.casesNotMarkedSynthetic ?? 0}</li>
+          <li>Cases with a number shaped like a Social Security number: {scan.casesWithSsnPattern ?? 0}</li>
+          <li>Accounts with a real-looking email address: {scan.usersWithRealLookingEmail ?? 0}</li>
+        </ul>
+      </div>}
     </Panel>
   );
 }

@@ -13,7 +13,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { DomainError } from "./errors.js";
@@ -141,7 +141,7 @@ export class PreApprovalService {
   private policy: Policy;
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private caseKey: () => string,
     private dir: string = SECOND_LOOK_DIR,
@@ -176,8 +176,8 @@ export class PreApprovalService {
       );
     const ex = await one<any>(
       this.db,
-      "SELECT id FROM iee_extracts WHERE tenant_id=$1 AND source_label=$2 ORDER BY loaded_at DESC, id LIMIT 1",
-      [this.cfg.tenantId, pa.sourceLabel],
+      "SELECT id FROM iee_extracts WHERE agency_id=$1 AND source_label=$2 ORDER BY loaded_at DESC, id LIMIT 1",
+      [this.cfg.agencyId, pa.sourceLabel],
     );
     if (!ex) return null;
     const lists = loadElementLists(this.dir);
@@ -208,8 +208,8 @@ export class PreApprovalService {
     const offices = new Map<string, string>();
     for (const u of await q<any>(
       this.db,
-      "SELECT staff_ref, office FROM users WHERE tenant_id=$1 AND staff_ref IS NOT NULL AND office IS NOT NULL",
-      [this.cfg.tenantId],
+      "SELECT staff_ref, office FROM users WHERE agency_id=$1 AND staff_ref IS NOT NULL AND office IS NOT NULL",
+      [this.cfg.agencyId],
     ))
       offices.set(u.staff_ref, u.office);
 
@@ -221,8 +221,8 @@ export class PreApprovalService {
     for (let last = ""; ; ) {
       const page = await q<any>(
         this.db,
-        "SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND tenant_id=$2 AND case_key > $3 ORDER BY case_key LIMIT 500",
-        [ex.id, this.cfg.tenantId, last],
+        "SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 AND case_key > $3 ORDER BY case_key LIMIT 500",
+        [ex.id, this.cfg.agencyId, last],
       );
       if (!page.length) break;
       last = page[page.length - 1].case_key;
@@ -264,7 +264,7 @@ export class PreApprovalService {
           flaggedCases.add(row.case_key);
           flags.push([
             randomUUID(),
-            this.cfg.tenantId,
+            this.cfg.agencyId,
             runId,
             row.case_key,
             canon.workerRef ?? null,
@@ -284,10 +284,10 @@ export class PreApprovalService {
       : "real";
     const done = await this.db.transaction(async (tx) => {
       await tx.query(
-        "INSERT INTO preapproval_runs (id, tenant_id, extract_id, lists_sha256, n_lists, n_cases, n_unchecked, n_flagged_cases, n_flags, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        "INSERT INTO preapproval_runs (id, agency_id, extract_id, lists_sha256, n_lists, n_cases, n_unchecked, n_flagged_cases, n_flags, provenance, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         [
           runId,
-          this.cfg.tenantId,
+          this.cfg.agencyId,
           ex.id,
           digest,
           lists.length,
@@ -301,7 +301,7 @@ export class PreApprovalService {
       );
       for (const f of flags)
         await tx.query(
-          "INSERT INTO preapproval_flags (id, tenant_id, run_id, case_key, worker_ref, office, element_code, element_name, list_file, list_sha256, fired_ranks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+          "INSERT INTO preapproval_flags (id, agency_id, run_id, case_key, worker_ref, office, element_code, element_name, list_file, list_sha256, fired_ranks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
           f,
         );
       return this.audit.appendIn(tx, {
@@ -386,7 +386,7 @@ export class PreApprovalService {
       return { sql: `f.worker_ref = $${at}`, args: [s.ref] };
     if (s.kind === "team")
       return {
-        sql: `f.worker_ref IN (SELECT staff_ref FROM users WHERE tenant_id=f.tenant_id AND staff_manager_ref=$${at} AND staff_ref IS NOT NULL)`,
+        sql: `f.worker_ref IN (SELECT staff_ref FROM users WHERE agency_id=f.agency_id AND staff_manager_ref=$${at} AND staff_ref IS NOT NULL)`,
         args: [s.ref],
       };
     return { sql: `f.office = $${at}`, args: [s.office] };
@@ -395,15 +395,15 @@ export class PreApprovalService {
   private async latestRun(): Promise<any | null> {
     return one<any>(
       this.db,
-      "SELECT id, created_at, provenance, n_unchecked FROM preapproval_runs WHERE tenant_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1",
-      [this.cfg.tenantId],
+      "SELECT id, created_at, provenance, n_unchecked FROM preapproval_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1",
+      [this.cfg.agencyId],
     );
   }
 
   private static SELECT = `SELECT f.id, f.case_key, f.worker_ref, f.element_code, f.element_name, f.list_file, f.fired_ranks,
-      (SELECT x.outcome FROM preapproval_responses x WHERE x.tenant_id=f.tenant_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS outcome,
-      (SELECT x.reason FROM preapproval_responses x WHERE x.tenant_id=f.tenant_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS reason,
-      (SELECT x.responded_at FROM preapproval_responses x WHERE x.tenant_id=f.tenant_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS responded_at
+      (SELECT x.outcome FROM preapproval_responses x WHERE x.agency_id=f.agency_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS outcome,
+      (SELECT x.reason FROM preapproval_responses x WHERE x.agency_id=f.agency_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS reason,
+      (SELECT x.responded_at FROM preapproval_responses x WHERE x.agency_id=f.agency_id AND x.case_key=f.case_key AND x.element_code=f.element_code ORDER BY x.responded_at DESC, x.id DESC LIMIT 1) AS responded_at
     FROM preapproval_flags f`;
 
   /**
@@ -423,8 +423,8 @@ export class PreApprovalService {
     const sc = this.scopeSql(scope, 3);
     const rows = await q<any>(
       this.db,
-      `${PreApprovalService.SELECT} WHERE f.tenant_id=$1 AND f.run_id=$2 AND ${sc.sql} ORDER BY f.case_key, f.element_code LIMIT 2000`,
-      [this.cfg.tenantId, run.id, ...sc.args],
+      `${PreApprovalService.SELECT} WHERE f.agency_id=$1 AND f.run_id=$2 AND ${sc.sql} ORDER BY f.case_key, f.element_code LIMIT 2000`,
+      [this.cfg.agencyId, run.id, ...sc.args],
     );
     const items = asView(rows, this.dir, scope.kind === "team");
     await this.audit.append({
@@ -489,9 +489,9 @@ export class PreApprovalService {
     const sc = this.scopeSql(scope, 4);
     const rows = await q<any>(
       this.db,
-      `${PreApprovalService.SELECT} WHERE f.tenant_id=$1 AND f.run_id=$2 AND f.case_key=$3 AND ${sc.sql} ORDER BY f.element_code`,
+      `${PreApprovalService.SELECT} WHERE f.agency_id=$1 AND f.run_id=$2 AND f.case_key=$3 AND ${sc.sql} ORDER BY f.element_code`,
       [
-        this.cfg.tenantId,
+        this.cfg.agencyId,
         run.id,
         caseKeyOf(this.caseKey(), number),
         ...sc.args,
@@ -546,8 +546,8 @@ export class PreApprovalService {
     const flag = run
       ? await one<any>(
           this.db,
-          `SELECT f.id, f.case_key, f.element_code FROM preapproval_flags f WHERE f.tenant_id=$1 AND f.run_id=$2 AND f.id=$3 AND ${sc.sql}`,
-          [this.cfg.tenantId, run.id, b.flagId, ...sc.args],
+          `SELECT f.id, f.case_key, f.element_code FROM preapproval_flags f WHERE f.agency_id=$1 AND f.run_id=$2 AND f.id=$3 AND ${sc.sql}`,
+          [this.cfg.agencyId, run.id, b.flagId, ...sc.args],
         )
       : null;
     if (!flag)
@@ -558,10 +558,10 @@ export class PreApprovalService {
       );
     const done = await this.db.transaction(async (tx) => {
       await tx.query(
-        "INSERT INTO preapproval_responses (id, tenant_id, flag_id, case_key, element_code, outcome, reason, responded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+        "INSERT INTO preapproval_responses (id, agency_id, flag_id, case_key, element_code, outcome, reason, responded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
         [
           randomUUID(),
-          this.cfg.tenantId,
+          this.cfg.agencyId,
           flag.id,
           flag.case_key,
           flag.element_code,

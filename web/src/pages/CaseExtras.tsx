@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Parts of the case page: stage and assignment history, the Regional Office outcome panel, and the dialog that asks for a reason when a case is reassigned.
+ * @file Parts of the case page: one case history that merges stage and assignment moves with the work log, the Regional Office outcome panel, and the dialog that asks for a reason when a case is reassigned.
  * @module pages/CaseExtras
  * @remarks
- * Data handled: Reviewer names, change reasons and Regional Office notes and letter dates; no household identifiers.
+ * Data handled: Reviewer names, change reasons, work log lines, and Regional Office notes and letter dates; no household identifiers.
  * Access: History: whoever can open the case. Recording an outcome needs regional:record on a released case. The reassign dialog is gated by its caller (case:assign on the Cases page).
  */
 import { useState } from "react";
@@ -15,25 +15,39 @@ import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
+import { Actions, AreaField, ErrorSummary, Form, PickField, TextField, useCheck } from "@/components/app/form";
 import { Chip, Empty, Panel } from "@/components/app/bits";
 
 const HOW: Record<string, string> = { normal: "", skip: "Skipped ahead", return: "Returned", system: "Automatic" };
-const when = (s: string) => s.slice(0, 16).replace("T", " ");
+/** A date and time in the reader's time zone, for example "Oct 16, 2026, 1:07 pm EDT". */
+export const fmtWhen = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).replace(/\s?([AP])M/, (_m, x: string) => ` ${x.toLowerCase()}m`);
 
-/** Case history: every stage move and every assignment, with who, when and why. */
-export function CaseHistory({ id }: { id: string }) {
+type Entry = { at: string; text: string; how?: string; by?: string; reason?: string };
+
+/** Case history: every stage move and assignment (who, when, why), with the work log entries that have no matching move, in one dated list. */
+export function CaseHistory({ id, log = [] }: { id: string; log?: { at: string; text: string }[] }) {
   const { data, error, loading } = useApi<any[]>(`/api/cases/${id}/events`);
+  const events: Entry[] = (data ?? []).map((e) => {
+    const from = e.from_value ?? e.from; const to = e.to_value ?? e.to;
+    const text = e.kind === "stage"
+      ? (from ? `Moved from ${from} to ${to}` : `Started at ${to}`)
+      : (from ? `Reviewer changed from ${from} to ${to}` : `Assigned to ${to}`);
+    return { at: e.at, text, how: e.how, by: e.how === "system" ? undefined : (e.by_user || e.by ? e.byName ?? "a former user" : undefined), reason: e.reason ?? undefined };
+  });
+  // A stage move or assignment also writes a work log line at the same moment; keep only the move, which has the reason.
+  const near = (a: string) => events.some((e) => Math.abs(+new Date(e.at) - +new Date(a)) < 5000);
+  const all: Entry[] = [...events, ...log.filter((h) => !near(h.at)).map((h) => ({ at: h.at, text: h.text }))].sort((x, y) => +new Date(y.at) - +new Date(x.at));
   return (
-    <Panel title="Stage and assignment history" hint="Entries cannot be edited or removed.">
-      {loading ? <Empty>Loading…</Empty> : error ? <Empty>{error.message}</Empty> : !data?.length ? <Empty>No stage moves or assignments have been recorded for this case.</Empty> : (
+    <Panel title="Case history" hint="Newest first. Entries cannot be edited or removed.">
+      {loading ? <Empty>Loading…</Empty> : error ? <Empty>The history did not load. {error.message} Reload the page to try again.</Empty> : !all.length ? <Empty>Nothing has been recorded on this case yet.</Empty> : (
         <ol className="space-y-2">
-          {data.slice().reverse().map((e, i) => (
-            <li key={i} className="text-sm">
-              <span className="mono text-xs text-muted-foreground">{when(e.at)}</span>{" "}
-              <b>{e.kind === "stage" ? "Stage" : "Reviewer"}</b>: {e.from_value ?? e.from ?? "—"} to {e.to_value ?? e.to}
-              {HOW[e.how] ? <> <Chip tone={e.how === "return" ? "warn" : "info"}>{HOW[e.how]}</Chip></> : null}
-              {e.by_user || e.by ? <span className="text-muted-foreground"> · by {e.byName ?? "a former user"}</span> : null}
+          {all.map((e, i) => (
+            <li key={i} className="text-base">
+              <span className="text-sm text-muted-foreground">{fmtWhen(e.at)}</span>{" "}
+              {e.text}
+              {e.how && HOW[e.how] ? <> <Chip tone={e.how === "return" ? "warn" : "info"}>{HOW[e.how]}</Chip></> : null}
+              {e.by ? <span className="text-muted-foreground"> · by {e.by}</span> : null}
               {e.reason && <div className="ml-4 text-muted-foreground">Reason: {e.reason}</div>}
             </li>
           ))}
@@ -96,6 +110,7 @@ export function RegionalPanel({ id, released }: { id: string; released: boolean 
 /** Asks why before a case is moved from one reviewer to another. */
 export function ReassignDialog({ caseNo, toName, onCancel, onSubmit }: { caseNo: string; toName: string; onCancel: () => void; onSubmit: (reason: string) => void }) {
   const [r, setR] = useState("");
+  const chk = useCheck([["why", r.trim().length >= 5, "Write at least 5 characters"]]);
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
       <DialogContent>
@@ -103,9 +118,10 @@ export function ReassignDialog({ caseNo, toName, onCancel, onSubmit }: { caseNo:
           <DialogTitle>Reassign {caseNo} to {toName}</DialogTitle>
           <DialogDescription>The case already has a reviewer. Your reason is saved in the case history.</DialogDescription>
         </DialogHeader>
-        <AreaField label="Reason" hint="Write at least 5 characters." rows={3} value={r} onChange={(e) => setR(e.target.value)} />
+        <ErrorSummary errors={chk.errors} />
+        <AreaField label="Reason" id={chk.id("why")} error={chk.err("why")} hint="Write at least 5 characters." rows={3} value={r} onChange={(e) => setR(e.target.value)} />
         <DialogFooter>
-          <Button disabled={r.trim().length < 5} onClick={() => onSubmit(r.trim())}>Reassign</Button>
+          <Button onClick={chk.submit(() => onSubmit(r.trim()))}>Reassign</Button>
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
         </DialogFooter>
       </DialogContent>

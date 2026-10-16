@@ -64,7 +64,7 @@ export function ChangeForm({ base, mode, onClose, onDone }: { base: any; mode: "
     ["unit", f.unit.trim().length > 0, "Enter the unit, for example dollars or days"],
     [isParam ? "value" : "expr", (isParam ? f.value : f.expr).trim().length > 0, isParam ? "Enter the value" : "Enter the expression"],
     ["cite", f.citation.trim().length > 0, "Enter the citation, for example 7 CFR 273.9"],
-    ["snip", tier > 1 || f.snippet.trim().length > 0, "Paste the quoted passage. Tier 0 and 1 rules need one"],
+    ["snip", tier > 1 || f.snippet.trim().length > 0, "Paste the quoted passage. A rule checked against a primary or secondary source needs one"],
     ["by", tier > 1 || f.verifiedBy.trim().length > 0, "Enter who checked it"],
     ["at", tier > 1 || /^\d{4}-\d{2}-\d{2}$/.test(f.verifiedAt), "Enter the date it was checked"],
     ["why", f.why.trim().length >= 5, "Write at least 5 characters"],
@@ -94,7 +94,7 @@ export function ChangeForm({ base, mode, onClose, onDone }: { base: any; mode: "
             </>}
           <Group legend="Evidence">
             <div className="grid gap-6">
-              <PickField label="How far has it been checked?" value={f.tier} onChange={(v) => setF({ ...f, tier: v })} options={[0, 1, 2, 3].map((t) => ({ value: String(t), label: `${TIER[t].short}: ${TIER[t].long}` }))} />
+              <PickField label="How far has it been checked?" value={f.tier} onChange={(v) => setF({ ...f, tier: v })} options={[0, 1, 2, 3].map((t) => ({ value: String(t), label: TIER[t].long }))} />
               <TextField label="Citation" id={chk.id("citation")} error={chk.err("citation")} value={f.citation} onChange={text("citation")} />
               <TextField optional label="Link to the source" type="url" value={f.url} onChange={text("url")} />
               <AreaField optional={tier > 1} label="Quoted passage" id={chk.id("snip")} error={chk.err("snip")} hint={tier <= 1 ? "Required for tier 0 and 1." : undefined} rows={3} value={f.snippet} onChange={text("snippet")} />

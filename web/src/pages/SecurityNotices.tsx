@@ -58,22 +58,19 @@ export default function SecurityNotices() {
     <>
       <PageHead
         title="Security notices"
-        sub="Account changes and unusual use of privileged accounts. Each notice reaches the security manager in the app, and by email when the State has email set up."
+        sub="Account changes and unusual use of admin accounts."
       />
+      <p className="usa-hint mb-3">Each notice goes to the security manager in the app, and by email once the State sets up email.</p>
       {!has("access:review") && <Banner tone="info">You can read these notices. Only the security manager can mark them as looked at.</Banner>}
-      <div className="mb-3 flex gap-2" role="group" aria-label="Which notices to show">
-        <Button variant={open ? "default" : "outline"} size="sm" aria-pressed={open} onClick={() => setOpen(true)}>
-          Not yet looked at
-        </Button>
-        <Button variant={!open ? "default" : "outline"} size="sm" aria-pressed={!open} onClick={() => setOpen(false)}>
-          All notices
-        </Button>
-      </div>
-      <Panel title={open ? "Not yet looked at" : "All notices"}>
+      <ul className="usa-button-group usa-button-group--segmented mb-3" aria-label="Which notices to show">
+        <li className="usa-button-group__item"><button type="button" className={`usa-button ${open ? "" : "usa-button--outline"}`} aria-pressed={open} onClick={() => setOpen(true)}>Not yet looked at</button></li>
+        <li className="usa-button-group__item"><button type="button" className={`usa-button ${!open ? "" : "usa-button--outline"}`} aria-pressed={!open} onClick={() => setOpen(false)}>All notices</button></li>
+      </ul>
+      <Panel>
         {!data?.length ? (
           <Empty>{open ? "Nothing new. Every notice has been looked at." : "No notices yet."}</Empty>
         ) : (
-          <Table>
+          <Table aria-label={open ? "Notices not yet looked at" : "All security notices"}>
             <TableHeader>
               <TableRow>
                 <TableHead>What</TableHead>

@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './cases.js';
@@ -40,21 +40,21 @@ const date = (v: unknown, what: string) => { try { parseYmd(String(v)); return S
 
 export class DisputeService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private qc: QcRules) { this.policy = new Policy(cfg); }
 
   private can(p: Principal) { return this.policy.has(p, 'dispute:respond') || this.policy.has(p, 'dispute:decide'); }
   private async deny(p: Principal, action: string, id: string | undefined, reason: string, step = false): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'dispute', resourceId: id, outcome: 'deny', detail: { reason } });
     throw new DomainError(step ? 'step_up_required' : 'forbidden', reason, step ? 401 : 403);
   }
-  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM disputes WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]); if (!r) throw new DomainError('not_found', 'Dispute not found', 404); return r; }
+  private async row(id: string) { const r = await one<any>(this.db, 'SELECT * FROM disputes WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]); if (!r) throw new DomainError('not_found', 'Dispute not found', 404); return r; }
 
   /** The period and the holidays come from the rules in force for the case's sample month. */
   private clock(sampleMonth: string, letterReceived: string, late: number) {
     return arbitrationDeadline({ received: letterReceived, daysLateDisposition: late, stateHolidays: this.cfg.workflow.stateHolidays, ...this.qc.arbitration(sampleMonth) });
   }
   private async sampleMonthOf(caseId: string): Promise<string> {
-    const c = await one<any>(this.db, 'SELECT sample_month FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
+    const c = await one<any>(this.db, 'SELECT sample_month FROM cases WHERE id=$1 AND agency_id=$2', [caseId, this.cfg.agencyId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     return c.sample_month;
   }
@@ -76,7 +76,7 @@ export class DisputeService {
   /** Record a regional findings letter that disagrees with the State's finding. */
   async open(p: Principal, caseId: string, b: { letterReceived: string; finding: string; disposedOn?: string }) {
     if (!this.can(p)) return this.deny(p, 'dispute.open', caseId, 'no dispute permission');
-    const c = await one<any>(this.db, 'SELECT * FROM cases WHERE id=$1 AND tenant_id=$2', [caseId, this.cfg.tenantId]);
+    const c = await one<any>(this.db, 'SELECT * FROM cases WHERE id=$1 AND agency_id=$2', [caseId, this.cfg.agencyId]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     if (c.stage < stageMarks(this.cfg).cleared) throw new DomainError('not_disposed', 'The review has not been cleared yet, so there can be no regional finding to dispute', 409);
     if ((await q(this.db, "SELECT 1 FROM disputes WHERE case_id=$1 AND status IN ('Informal resolution','Arbitration requested')", [caseId])).length) throw new DomainError('already_open', 'This case already has an open dispute', 409);
@@ -88,8 +88,8 @@ export class DisputeService {
     const k = this.clock(c.sample_month, received, late);
     const id = randomUUID();
     const letters = [{ received, finding: text(b.finding, 5, 'Describe what the regional finding disagrees with'), recordedBy: p.id, recordedAt: new Date().toISOString() }];
-    await this.db.query('INSERT INTO disputes (id, tenant_id, case_id, letter_received, finding, disposed_on, days_late, last_day, window_open, extended_from, letters, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
-      [id, this.cfg.tenantId, caseId, received, letters[0].finding, disposed, late, k.lastDay, k.windowOpen, k.extendedFrom, JSON.stringify(letters), p.id]);
+    await this.db.query('INSERT INTO disputes (id, agency_id, case_id, letter_received, finding, disposed_on, days_late, last_day, window_open, extended_from, letters, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+      [id, this.cfg.agencyId, caseId, received, letters[0].finding, disposed, late, k.lastDay, k.windowOpen, k.extendedFrom, JSON.stringify(letters), p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'dispute.open', resourceType: 'dispute', resourceId: id, outcome: 'success', detail: { caseId, lastDay: k.lastDay, daysLate: late } });
     return id;
   }
@@ -161,7 +161,7 @@ export class DisputeService {
 
   async list(p: Principal, now = today()) {
     if (!this.can(p)) return this.deny(p, 'dispute.list', undefined, 'no dispute permission');
-    const rows = await q<any>(this.db, 'SELECT d.*, c.review_no, c.case_number, c.office FROM disputes d JOIN cases c ON c.id=d.case_id WHERE d.tenant_id=$1 ORDER BY d.last_day ASC', [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT d.*, c.review_no, c.case_number, c.office FROM disputes d JOIN cases c ON c.id=d.case_id WHERE d.agency_id=$1 ORDER BY d.last_day ASC', [this.cfg.agencyId]);
     return rows.map((r) => ({ ...this.shape(r, now), reviewNo: r.review_no, caseNumber: r.case_number, office: r.office }));
   }
   async get(p: Principal, id: string, now = today()) {

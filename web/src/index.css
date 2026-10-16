@@ -13,12 +13,12 @@
     --uswds-base-dark: #565c65;            /* form field border, 6.7:1 on white */
     --uswds-base-lightest: #f0f0f0;
     --uswds-base-lighter: #dfe1e2;
-    --uswds-border: #cbcdce;               /* between base-lighter and base-light; decoration only */
+    --uswds-border: #c6cace;               /* gray-cool-20; decoration only. Control edges use --uswds-base-dark */
     --uswds-primary: #005ea2;
     --uswds-primary-dark: #1a4480;
     --uswds-primary-darker: #162e51;
     --uswds-primary-lighter: #d9e8f6;
-    --uswds-focus: #2491ff;
+    --uswds-focus: #2672de;               /* blue-50v; USWDS lets a theme pick its focus color. 3.5:1 or more on every light surface, where the default #2491ff is 2.4 to 3.2:1 */
     --uswds-error: #b50909;      --uswds-error-bg: #f4e3db;
     --uswds-warning: #5c4809;    --uswds-warning-bg: #faf3d1;     /* gold-vivid-60 text on warning-lighter; #ffbe2e is the bar */
     --uswds-success: #216e1f;    --uswds-success-bg: #ecf3ec;
@@ -98,6 +98,8 @@
   .mono { font-family: "Roboto Mono Web", "Bitstream Vera Sans Mono", Consolas, Courier, monospace; }
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
   :focus-visible { outline: 0.25rem solid var(--color-focus); outline-offset: 0; }
+  /* uswds.min.css hard-codes #2491ff on its focus rules; this applies the theme focus color to the same elements. */
+  html body :is(button, input, select, textarea, [href], [tabindex], [contenteditable], iframe, .usa-focus, .usa-link):focus { outline-color: var(--color-focus); }
   /* The page body takes focus after a skip link or a page change; it is not a control, so it shows no ring. */
   #main:focus, #main:focus-visible { outline: none !important; }
   /* Page changes cross-fade only the page body for 150 ms; the side menu stays put. */

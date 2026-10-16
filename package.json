@@ -22,7 +22,9 @@
     "training:start": "QCP_STATE=training QCP_DB_DIR=data/training-pgdata QCP_ALLOW_DEV_KEY=1 tsx src/server.ts",
     "keycloak:realm": "tsx tools/dev/keycloakRealm.ts",
     "keycloak:start": "docker compose -f dev/keycloak/compose.yml up",
-    "dev:keycloak": "QCP_STATE=dev-keycloak QCP_DB_DIR=data/keycloak-pgdata QCP_ALLOW_DEV_KEY=1 KEYCLOAK_CLIENT_SECRET=example-dev-only-qc-platform-client-secret tsx src/server.ts"
+    "dev:keycloak": "QCP_STATE=dev-keycloak QCP_DB_DIR=data/keycloak-pgdata QCP_ALLOW_DEV_KEY=1 KEYCLOAK_CLIENT_SECRET=example-dev-only-qc-platform-client-secret tsx src/server.ts",
+    "db:check": "tsx scripts/db-check.ts",
+    "db:login": "tsx scripts/db-login.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
@@ -52,6 +54,7 @@
     "@types/ws": "^8.18.2",
     "oauth2-mock-server": "^9.2.0",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "typescript-api": "npm:typescript@6.0.3"
   }
 }

@@ -11,7 +11,7 @@
  */
 import type { Db } from '../db/client.js';
 import { one } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import type { Principal } from '../policy/permissions.js';
 import type { CaseService } from './cases.js';
@@ -21,7 +21,7 @@ import { CAUSE, DISC, ELNAME, FIND, NAT, OCC } from './codes.js';
 import { stageMarks } from './stages.js';
 
 export class CaseFileService {
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: Pick<CaseService, 'get'>, private docs: Pick<DocumentService, 'list'>, private now: () => Date = () => new Date()) {}
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private cases: Pick<CaseService, 'get'>, private docs: Pick<DocumentService, 'list'>, private now: () => Date = () => new Date()) {}
 
   async pdf(p: Principal, caseId: string): Promise<{ fileName: string; bytes: Buffer }> {
     const c: any = await this.cases.get(p, caseId); // the case service checks who may read it

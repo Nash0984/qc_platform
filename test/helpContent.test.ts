@@ -17,16 +17,16 @@ import type { Principal } from "../src/policy/permissions.js";
 
 async function world() {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>("SELECT tenant_id FROM cases LIMIT 1"))
-    .rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>("SELECT agency_id FROM cases LIMIT 1"))
+    .rows[0].agency_id as string;
   const mk = async (
     id: string,
     role: string,
     supervisor?: string,
   ): Promise<Principal> => {
     await e.db.query(
-      "INSERT INTO users (id, tenant_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)",
-      [id, tenant, `${id}@example.test`, `Name ${id}`, supervisor ?? null],
+      "INSERT INTO users (id, agency_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)",
+      [id, agency, `${id}@example.test`, `Name ${id}`, supervisor ?? null],
     );
     await e.db.query(
       "INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)",

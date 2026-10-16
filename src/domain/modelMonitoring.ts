@@ -11,7 +11,7 @@
  */
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -41,7 +41,7 @@ export interface MonitoringReport { listFile: string | null; statedPrecision: nu
 
 export class ModelMonitoringService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private alerts: AlertService) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private alerts: AlertService) { this.policy = new Policy(cfg); }
 
   private async deny(p: Principal, action: string, why: string): Promise<never> {
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'second_look_monitoring', outcome: 'deny', detail: { reason: why } });
@@ -50,7 +50,7 @@ export class ModelMonitoringService {
 
   /** Precision the active list's approval evidence stated, or null when the screen is off or has no evidence. */
   private async stated(): Promise<{ listFile: string; precision: number } | null> {
-    const r = await one<any>(this.db, `SELECT s.list_file, e.backtest FROM second_look_settings s LEFT JOIN second_look_evidence e ON e.id=s.evidence_id WHERE s.tenant_id=$1 AND s.status='active' AND s.enabled ORDER BY s.version DESC LIMIT 1`, [this.cfg.tenantId]);
+    const r = await one<any>(this.db, `SELECT s.list_file, e.backtest FROM second_look_settings s LEFT JOIN second_look_evidence e ON e.id=s.evidence_id WHERE s.agency_id=$1 AND s.status='active' AND s.enabled ORDER BY s.version DESC LIMIT 1`, [this.cfg.agencyId]);
     if (!r) return null;
     const bt = typeof r.backtest === 'string' ? JSON.parse(r.backtest) : r.backtest;
     const est = bt?.precision?.estimate;
@@ -62,7 +62,7 @@ export class ModelMonitoringService {
     if (!st) return { listFile: null, statedPrecision: null, months: [], latest: null, note: 'The extra check list is off, or has no approval evidence. Nothing to track.' };
     const rows = await q<any>(this.db, `
       SELECT r.sample_month AS month, (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
-      FROM second_look_worklist w JOIN second_look_runs r ON r.id=w.run_id WHERE w.tenant_id=$1 AND r.list_file=$2 AND w.arm='flagged'`, [this.cfg.tenantId, st.listFile]);
+      FROM second_look_worklist w JOIN second_look_runs r ON r.id=w.run_id WHERE w.agency_id=$1 AND r.list_file=$2 AND w.arm='flagged'`, [this.cfg.agencyId, st.listFile]);
     const by = new Map<string, { reviewed: number; corrected: number }>();
     for (const x of rows) {
       if (x.disposition !== 'reviewed_no_issue' && x.disposition !== 'reviewed_corrected') continue;

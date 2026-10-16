@@ -14,7 +14,7 @@ import { api, money, S } from "@/lib/api";
 import { Banner, Chip, Panel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
 import { Form, Actions, TextField, AreaField, useCheck } from "@/components/app/form";
-import { showValue } from "./ruleDisplay";
+import { showValue, span } from "./ruleDisplay";
 import { TierChip } from "./TierChip";
 import { parseFacts } from "./parseFacts";
 
@@ -48,7 +48,7 @@ export function TryIt({ ids }: { ids: string[] }) {
         {!out && !err && <Panel><p className="text-sm text-muted-foreground">Pick a rule, enter any facts it reads, and evaluate. A rule that needs a fact you did not give will say which one.</p></Panel>}
         {out && (
           <>
-            {out.trace.some((t: any) => t.tier >= 2) && <Banner tone="warn">Some rules used here are not checked against a primary source (tier 2 or 3). Marked below.</Banner>}
+            {out.trace.some((t: any) => t.tier >= 2) && <Banner tone="warn">Some rules used here are not checked against a primary source Marked below.</Banner>}
             <Panel title="Result">
               <ul className="divide-y">{Object.entries<any>(out.values).filter(([k]) => targets.split(",").map((t) => t.trim()).includes(k)).map(([k, v]) =>
                 <li key={k} className="flex items-baseline justify-between gap-3 py-2"><span className="mono text-sm">{k}</span><span className="serif text-xl">{showValue(v, out.trace.find((t: any) => t.id === k)?.unit)}</span></li>)}</ul>
@@ -57,9 +57,9 @@ export function TryIt({ ids }: { ids: string[] }) {
               <ol className="space-y-2">
                 {out.trace.map((t: any) => (
                   <li key={t.id} className="rounded-md border p-2 text-sm">
-                    <div className="flex flex-wrap items-center gap-2"><span className="mono">{t.id}</span><TierChip tier={t.tier} />{t.tier >= 2 && <Chip tone="warn">Not checked</Chip>}
+                    <div className="flex flex-wrap items-center gap-2"><span className="mono">{t.id}</span><TierChip tier={t.tier} />
                       {t.overrides?.length > 0 && <Chip tone="info">Overrides {t.overrides.map((o: any) => o.layer).join(", ")}</Chip>}</div>
-                    <div className="mt-1 text-muted-foreground">{t.title} · {t.layer === "federal" ? "Federal" : t.jurisdiction} · {t.effectiveFrom} to {t.effectiveTo ?? "open"}</div>
+                    <div className="mt-1 text-muted-foreground">{t.title} · {t.layer === "federal" ? "Federal" : t.jurisdiction} · {span({ from: t.effectiveFrom, to: t.effectiveTo })}</div>
                     <div className="mt-1">= <span className="mono break-all">{t.unit === "cents" && typeof t.value === "number" ? money(t.value) + ` (${t.value})` : showValue(t.value, t.unit)}</span></div>
                     <div className="mt-0.5 text-xs text-muted-foreground">{t.citation}</div>
                   </li>

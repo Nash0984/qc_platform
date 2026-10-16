@@ -11,7 +11,7 @@
 -- ===== Creates the base schema: users and their sign-in factors, sessions, the hash-chained audit log, cases, clearances, review tasks, transmittal
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
-  tenant_id     TEXT NOT NULL,
+  agency_id     TEXT NOT NULL,
   email         TEXT NOT NULL,
   display_name  TEXT NOT NULL,
   kind          TEXT NOT NULL DEFAULT 'human' CHECK (kind IN ('human','service')),
@@ -34,25 +34,25 @@ CREATE TABLE IF NOT EXISTS users (
   last_active_at TIMESTAMPTZ,                -- last signed-in use, kept to the hour (NIST 800-53 AC-2(3)(d) inactivity)
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, email),
+  UNIQUE (agency_id, email),
   CONSTRAINT users_not_own_supervisor CHECK (supervisor_id IS NULL OR supervisor_id <> id),
   CONSTRAINT users_idp_pair CHECK ((idp_issuer IS NULL) = (idp_subject IS NULL))
 );
 -- A federated identifier (issuer plus subject) belongs to one account (NIST SP 800-63C-4 sec. 3.4; OpenID Connect Core sec. 5.7).
-CREATE UNIQUE INDEX IF NOT EXISTS users_federated_id ON users (tenant_id, idp_issuer, idp_subject) WHERE idp_subject IS NOT NULL;
--- externalId is unique within a tenant (RFC 7644 sec. 6.2).
-CREATE UNIQUE INDEX IF NOT EXISTS users_scim_external_id ON users (tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS users_federated_id ON users (agency_id, idp_issuer, idp_subject) WHERE idp_subject IS NOT NULL;
+-- externalId is unique within a agency (RFC 7644 sec. 6.2).
+CREATE UNIQUE INDEX IF NOT EXISTS users_scim_external_id ON users (agency_id, scim_external_id) WHERE scim_external_id IS NOT NULL;
 
 -- Groups the State's identity provider pushes over SCIM (RFC 7643 sec. 4.2). A group gives roles only through auth.idpRoleMapping, the same map sign-in uses.
 CREATE TABLE IF NOT EXISTS scim_groups (
   id           TEXT PRIMARY KEY,
-  tenant_id    TEXT NOT NULL,
+  agency_id    TEXT NOT NULL,
   display_name TEXT NOT NULL,
   external_id  TEXT,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS scim_groups_name ON scim_groups (tenant_id, lower(display_name));
+CREATE UNIQUE INDEX IF NOT EXISTS scim_groups_name ON scim_groups (agency_id, lower(display_name));
 CREATE TABLE IF NOT EXISTS scim_group_members (
   group_id TEXT NOT NULL REFERENCES scim_groups(id) ON DELETE CASCADE,
   user_id  TEXT NOT NULL REFERENCES users(id),
@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS scim_group_members_user ON scim_group_members (user_i
 -- Notices to staff about their own account, such as a sign-in identity being linked or removed (NIST SP 800-63C-4 sec. 3.8). Shown at the next sign-in.
 CREATE TABLE IF NOT EXISTS account_notices (
   id         TEXT PRIMARY KEY,
-  tenant_id  TEXT NOT NULL,
+  agency_id  TEXT NOT NULL,
   user_id    TEXT NOT NULL REFERENCES users(id),
   kind       TEXT NOT NULL CHECK (kind IN ('identity_linked','identity_removed','account_disabled','account_enabled','inactivity_warning')),
   message    TEXT NOT NULL,
@@ -71,8 +71,8 @@ CREATE TABLE IF NOT EXISTS account_notices (
   read_at    TIMESTAMPTZ,
   dedupe_key TEXT                            -- one notice per reason (for example one warning per inactivity period and lead time)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS account_notices_once ON account_notices (tenant_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
-CREATE INDEX IF NOT EXISTS account_notices_user ON account_notices (tenant_id, user_id) WHERE read_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS account_notices_once ON account_notices (agency_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS account_notices_user ON account_notices (agency_id, user_id) WHERE read_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS user_roles (
   user_id   TEXT NOT NULL REFERENCES users(id),
@@ -136,7 +136,7 @@ CREATE INDEX IF NOT EXISTS challenges_expires ON challenges (expires_at);
 
 CREATE TABLE IF NOT EXISTS audit_log (
   seq BIGSERIAL PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   ts TIMESTAMPTZ NOT NULL DEFAULT now(),
   actor_id TEXT,
   actor_roles TEXT,
@@ -161,7 +161,7 @@ CREATE TRIGGER audit_no_update BEFORE UPDATE OR DELETE ON audit_log
 
 CREATE TABLE IF NOT EXISTS cases (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   review_no TEXT NOT NULL,
   case_number TEXT NOT NULL,
   household_id TEXT,   -- as supplied by the State, never reformatted (X-20.1)
@@ -182,7 +182,7 @@ CREATE TABLE IF NOT EXISTS cases (
   transmitted_at TIMESTAMPTZ,
   version INT NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, review_no),
+  UNIQUE (agency_id, review_no),
   stage_entered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- 'qa' marks a pre-sample QA review (X-2.1). It never counts in QC totals, exports or transmittals.
   kind TEXT NOT NULL DEFAULT 'qc' CHECK (kind IN ('qc','qa'))
@@ -190,7 +190,7 @@ CREATE TABLE IF NOT EXISTS cases (
 
 CREATE TABLE IF NOT EXISTS clearances (
   id SERIAL PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   reviewer_id TEXT,
   clearer_id TEXT NOT NULL REFERENCES users(id),
@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS clearances (
 
 CREATE TABLE IF NOT EXISTS hitl_tasks (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   gate_id TEXT NOT NULL,
   kind TEXT NOT NULL,
   case_id TEXT REFERENCES cases(id),
@@ -219,7 +219,7 @@ CREATE TABLE IF NOT EXISTS hitl_tasks (
 
 CREATE TABLE IF NOT EXISTS transmittals (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   fiscal_year INT NOT NULL,
   case_type TEXT NOT NULL,
   review_count INT NOT NULL,
@@ -235,7 +235,7 @@ CREATE TABLE IF NOT EXISTS transmittals (
 
 CREATE TABLE IF NOT EXISTS corrective_actions (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   office TEXT,
   element TEXT,
   title TEXT NOT NULL,
@@ -251,7 +251,7 @@ CREATE TABLE IF NOT EXISTS corrective_actions (
 );
 CREATE TABLE IF NOT EXISTS corrective_action_events (
   id BIGSERIAL PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   action_id TEXT NOT NULL REFERENCES corrective_actions(id),
   from_status TEXT,
   to_status TEXT NOT NULL,
@@ -273,7 +273,7 @@ CREATE TABLE IF NOT EXISTS api_keys (
 
 CREATE TABLE IF NOT EXISTS contacts (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   kind TEXT NOT NULL CONSTRAINT contacts_kind_check CHECK (kind IN ('Phone call','Letter drafted','Letter sent','Letter returned','Interpreter request','Email','Interview','Collateral contact','Data match','Household document','State system record')),
   outcome TEXT NOT NULL,
@@ -285,7 +285,7 @@ CREATE TABLE IF NOT EXISTS contacts (
 
 CREATE TABLE IF NOT EXISTS disputes (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   status TEXT NOT NULL DEFAULT 'Informal resolution' CHECK (status IN ('Informal resolution','Arbitration requested','Decided','Closed')),
   letter_received DATE NOT NULL,
@@ -355,7 +355,7 @@ CREATE INDEX IF NOT EXISTS rule_records_id ON rule_records (id);
 -- ===== Creates rule_changes, the queue of proposed rule edits; a rule changes in rule_records only when its proposal is approved (gate HG-7)
 CREATE TABLE IF NOT EXISTS rule_changes (
   id            TEXT PRIMARY KEY,
-  tenant_id     TEXT NOT NULL,
+  agency_id     TEXT NOT NULL,
   rule_key      TEXT NOT NULL,                 -- same key as rule_records.rule_key
   kind          TEXT NOT NULL CHECK (kind IN ('new','revise')),
   proposed      JSONB NOT NULL,                -- the full rule record being proposed
@@ -370,7 +370,7 @@ CREATE TABLE IF NOT EXISTS rule_changes (
   decision_note TEXT,
   proposed_digest TEXT
 );
-CREATE INDEX IF NOT EXISTS rule_changes_status ON rule_changes (tenant_id, status, proposed_at DESC);
+CREATE INDEX IF NOT EXISTS rule_changes_status ON rule_changes (agency_id, status, proposed_at DESC);
 -- One open proposal per rule version, so two people cannot queue conflicting edits.
 CREATE UNIQUE INDEX IF NOT EXISTS rule_changes_one_open ON rule_changes (rule_key) WHERE status = 'proposed';
 
@@ -381,7 +381,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS rule_changes_one_open ON rule_changes (rule_ke
 -- ===== Creates policy_documents, the register of Federal and State notices, memos and handbook changes with a reviewer's decision on whether each a
 CREATE TABLE IF NOT EXISTS policy_documents (
   id           TEXT PRIMARY KEY,
-  tenant_id    TEXT NOT NULL,
+  agency_id    TEXT NOT NULL,
   doc_type     TEXT NOT NULL CHECK (doc_type IN ('action_transmittal','information_memo','fns_memo','qc_policy_memo','regulation','handbook','other')),
   identifier   TEXT NOT NULL,                 -- the issuer's own number, such as "AT 26-05" or "QC PM 25-04"
   title        TEXT NOT NULL,
@@ -397,12 +397,12 @@ CREATE TABLE IF NOT EXISTS policy_documents (
   reviewed_at  TIMESTAMPTZ,
   review_note  TEXT,
   linked_changes JSONB NOT NULL DEFAULT '[]', -- rule_changes.id values this document led to
-  UNIQUE (tenant_id, identifier)
+  UNIQUE (agency_id, identifier)
 );
-CREATE INDEX IF NOT EXISTS policy_documents_status ON policy_documents (tenant_id, status, registered_at DESC);
+CREATE INDEX IF NOT EXISTS policy_documents_status ON policy_documents (agency_id, status, registered_at DESC);
 
 -- ===== Hardens audit_log: a unique index stops the hash chain from forking, and a statement trigger blocks TRUNCATE
-CREATE UNIQUE INDEX IF NOT EXISTS audit_log_one_successor ON audit_log (tenant_id, prev_hash);
+CREATE UNIQUE INDEX IF NOT EXISTS audit_log_one_successor ON audit_log (agency_id, prev_hash);
 -- TRUNCATE does not fire row triggers, so the append-only rule needs its own statement trigger.
 DROP TRIGGER IF EXISTS audit_no_truncate ON audit_log;
 CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON audit_log FOR EACH STATEMENT EXECUTE FUNCTION audit_log_immutable();
@@ -411,7 +411,7 @@ CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON audit_log FOR EACH STATEMENT
 CREATE TABLE IF NOT EXISTS case_results (
   case_id      text NOT NULL REFERENCES cases(id),
   round        integer NOT NULL DEFAULT 1,
-  tenant_id    text NOT NULL,
+  agency_id    text NOT NULL,
   item8        integer NOT NULL CHECK (item8 BETWEEN 1 AND 4),
   allotment_cents  bigint NOT NULL,
   error_amount_cents bigint NOT NULL CHECK (error_amount_cents >= 0),
@@ -452,14 +452,14 @@ DROP TRIGGER IF EXISTS cases_protect_findings ON cases;
 CREATE TRIGGER cases_protect_findings BEFORE UPDATE ON cases FOR EACH ROW EXECUTE FUNCTION cases_protect_findings();
 
 -- ===== Adds users.supervisor_id so each QC reviewer reports to exactly one supervisor, and blocks a user from supervising themselves
-CREATE INDEX IF NOT EXISTS users_supervisor_idx ON users (tenant_id, supervisor_id);
+CREATE INDEX IF NOT EXISTS users_supervisor_idx ON users (agency_id, supervisor_id);
 
 -- ===== Replaces rule_governing_valid() so every rule at tier 0 or 1 must name complete governing sources, with no exemption for seeded rules, and e
 
 
 -- ===== Creates client contact preferences and consent, an append-only consent history, and the delivery log of messages sent to households
 CREATE TABLE IF NOT EXISTS contact_preferences (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_ref text NOT NULL,
   channel text NOT NULL CHECK (channel IN ('sms','email','voice','mail')),
   address text NOT NULL,
@@ -473,13 +473,13 @@ CREATE TABLE IF NOT EXISTS contact_preferences (
   quiet_end text,
   address_hash text,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, case_ref, channel)
+  PRIMARY KEY (agency_id, case_ref, channel)
 );
 
 -- Append-only record of every grant and revocation.
 CREATE TABLE IF NOT EXISTS consent_events (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_ref text NOT NULL,
   channel text NOT NULL,
   event text NOT NULL CHECK (event IN ('granted','revoked')),
@@ -495,7 +495,7 @@ CREATE TRIGGER consent_events_no_change BEFORE UPDATE OR DELETE ON consent_event
 
 CREATE TABLE IF NOT EXISTS notification_messages (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_ref text NOT NULL,
   channel text NOT NULL CHECK (channel IN ('sms','email','voice','mail')),
   template text NOT NULL,
@@ -511,9 +511,9 @@ CREATE TABLE IF NOT EXISTS notification_messages (
   block_reason text,
   created_at timestamptz NOT NULL DEFAULT now(),
   sent_at timestamptz,
-  UNIQUE (tenant_id, case_ref, channel, template, milestone)
+  UNIQUE (agency_id, case_ref, channel, template, milestone)
 );
-CREATE INDEX IF NOT EXISTS notification_messages_due ON notification_messages (tenant_id, status, next_attempt_at);
+CREATE INDEX IF NOT EXISTS notification_messages_due ON notification_messages (agency_id, status, next_attempt_at);
 
 -- ===== Creates staff alert rules, alerts, snooze and escalate actions, preferences and email records, and records when a case entered its current s
 CREATE OR REPLACE FUNCTION cases_stage_entered() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -523,7 +523,7 @@ CREATE TRIGGER cases_stage_entered_trg BEFORE UPDATE ON cases FOR EACH ROW EXECU
 
 CREATE TABLE IF NOT EXISTS alert_rules (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   name text NOT NULL,
   trigger text NOT NULL CHECK (trigger IN ('days_to_deadline','days_in_stage','item_missing','federal_return','returned_mail','plan_due_soon','plan_overdue','office_case_error_rate','office_dollar_error_rate','manual_changed','hearing_decision_due','hearing_compliance_due','qa_correction_due','qa_flag_list','training_refresher','model_accuracy')),
   threshold integer,
@@ -536,12 +536,12 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   is_default boolean NOT NULL DEFAULT false,
   created_by text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, name)
+  UNIQUE (agency_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS alerts (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   rule_id uuid NOT NULL REFERENCES alert_rules(id),
   case_id text NOT NULL,
   case_ref text NOT NULL,
@@ -555,12 +555,12 @@ CREATE TABLE IF NOT EXISTS alerts (
   resolved_at timestamptz
 );
 -- One live alert per rule, case and recipient: this is the cooldown guard against duplicates.
-CREATE UNIQUE INDEX IF NOT EXISTS alerts_one_live ON alerts (tenant_id, rule_id, case_id, recipient_id) WHERE resolved_at IS NULL;
-CREATE INDEX IF NOT EXISTS alerts_recipient ON alerts (tenant_id, recipient_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS alerts_one_live ON alerts (agency_id, rule_id, case_id, recipient_id) WHERE resolved_at IS NULL;
+CREATE INDEX IF NOT EXISTS alerts_recipient ON alerts (agency_id, recipient_id, status);
 
 CREATE TABLE IF NOT EXISTS alert_actions (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   alert_id uuid NOT NULL REFERENCES alerts(id),
   action text NOT NULL CHECK (action IN ('acknowledge','snooze','escalate','resolve')),
   actor_id text NOT NULL,
@@ -569,17 +569,17 @@ CREATE TABLE IF NOT EXISTS alert_actions (
 );
 
 CREATE TABLE IF NOT EXISTS alert_preferences (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   user_id text NOT NULL,
   mode text NOT NULL CHECK (mode IN ('individual','digest')) DEFAULT 'individual',
   email_enabled boolean NOT NULL DEFAULT true,
-  PRIMARY KEY (tenant_id, user_id)
+  PRIMARY KEY (agency_id, user_id)
 );
 
 -- Emails to staff: one row per message, so a digest or a retry is visible.
 CREATE TABLE IF NOT EXISTS alert_emails (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   user_id text NOT NULL,
   kind text NOT NULL CHECK (kind IN ('individual','digest')),
   body text NOT NULL,
@@ -590,7 +590,7 @@ CREATE TABLE IF NOT EXISTS alert_emails (
 -- ===== Creates versioned letter templates, generated letters, print batches and returned-mail tracking, and widens the contact kinds to cover lette
 CREATE TABLE IF NOT EXISTS letter_templates (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   kind text NOT NULL CHECK (kind IN ('interview_request','verification_request','reminder','adverse_action')),
   language text NOT NULL,
   version integer NOT NULL,
@@ -605,7 +605,7 @@ CREATE TABLE IF NOT EXISTS letter_templates (
   translation_reviewed_by text,
   translation_reviewed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, kind, language, version)
+  UNIQUE (agency_id, kind, language, version)
 );
 -- Once approved, wording can never change: a new version is the only way to edit.
 CREATE OR REPLACE FUNCTION letter_template_frozen() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -620,7 +620,7 @@ CREATE TRIGGER letter_template_frozen_trg BEFORE UPDATE ON letter_templates FOR 
 
 -- The State's languages for letters, each with the language-assistance tagline the State supplies (fair hearing wording is in letter_legal_sections). Nothing is shipped: required wording comes from the State's approved notices.
 CREATE TABLE IF NOT EXISTS letter_languages (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   language text NOT NULL,
   label text NOT NULL,
   tagline text NOT NULL DEFAULT '',
@@ -629,11 +629,11 @@ CREATE TABLE IF NOT EXISTS letter_languages (
   rtl boolean NOT NULL DEFAULT false,
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, language)
+  PRIMARY KEY (agency_id, language)
 );
 -- Titled sections of required wording (such as fair hearing rights), each with the source the State copied it from. Nothing is shipped.
 CREATE TABLE IF NOT EXISTS letter_legal_sections (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   language text NOT NULL,
   section_key text NOT NULL,
   title text NOT NULL,
@@ -643,11 +643,11 @@ CREATE TABLE IF NOT EXISTS letter_legal_sections (
   enabled boolean NOT NULL DEFAULT true,
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, language, section_key)
+  PRIMARY KEY (agency_id, language, section_key)
 );
 -- One row per State: the reading grade letters should not go above. A letter above it is flagged, not blocked.
 CREATE TABLE IF NOT EXISTS letter_settings (
-  tenant_id text PRIMARY KEY,
+  agency_id text PRIMARY KEY,
   max_grade integer NOT NULL DEFAULT 8 CHECK (max_grade BETWEEN 3 AND 16),
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -655,7 +655,7 @@ CREATE TABLE IF NOT EXISTS letter_settings (
 
 CREATE TABLE IF NOT EXISTS letter_batches (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   created_by text NOT NULL,
   letter_count integer NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -663,7 +663,7 @@ CREATE TABLE IF NOT EXISTS letter_batches (
 
 CREATE TABLE IF NOT EXISTS letters (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text NOT NULL REFERENCES cases(id),
   template_id uuid NOT NULL REFERENCES letter_templates(id),
   kind text NOT NULL,
@@ -687,12 +687,12 @@ CREATE TABLE IF NOT EXISTS letters (
   created_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS letters_case ON letters (tenant_id, case_id);
+CREATE INDEX IF NOT EXISTS letters_case ON letters (agency_id, case_id);
 
 
 -- ===== Language access: household language choices (with where each came from), interpreter requests, the plain-language word list, and a saved check record for each letter.
 CREATE TABLE IF NOT EXISTS language_preferences (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text NOT NULL REFERENCES cases(id),
   spoken_language text,
   written_language text,
@@ -700,12 +700,12 @@ CREATE TABLE IF NOT EXISTS language_preferences (
   source text NOT NULL CHECK (source IN ('self_reported','state_system','worker_entered')),
   updated_by text NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, case_id)
+  PRIMARY KEY (agency_id, case_id)
 );
 -- A request for an interpreter. When the State names a booking service, it is called when the request is made; the answer is kept here and the request stays open if the service fails.
 CREATE TABLE IF NOT EXISTS interpreter_requests (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text REFERENCES cases(id),
   language text NOT NULL,
   service_type text NOT NULL,
@@ -723,10 +723,10 @@ CREATE TABLE IF NOT EXISTS interpreter_requests (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS interpreter_requests_tenant ON interpreter_requests (tenant_id, status, needed_on);
+CREATE INDEX IF NOT EXISTS interpreter_requests_agency ON interpreter_requests (agency_id, status, needed_on);
 -- The State's lists for interpreter requests: kinds of help, where the interpreter is used, and the steps a request moves through. The code never changes; the label, order and whether it can be picked are the State's to edit. Built-in choices go in on first use.
 CREATE TABLE IF NOT EXISTS interpreter_options (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   list_kind text NOT NULL CHECK (list_kind IN ('service_type','context','status')),
   code text NOT NULL,
   label text NOT NULL,
@@ -734,22 +734,22 @@ CREATE TABLE IF NOT EXISTS interpreter_options (
   sort_order int NOT NULL DEFAULT 0,
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, list_kind, code)
+  PRIMARY KEY (agency_id, list_kind, code)
 );
 -- Words and phrases to flag in letters, each with a plainer choice. The State enters and edits this list in the admin screen; nothing is built into the code.
 CREATE TABLE IF NOT EXISTS plain_language_terms (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   term text NOT NULL,
   plain text NOT NULL,
   enabled boolean NOT NULL DEFAULT true,
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, term)
+  PRIMARY KEY (agency_id, term)
 );
 -- What was checked when a letter was made: a fingerprint of the wording, its grade and the limit then, flagged words, and whether the translation was reviewed.
 CREATE TABLE IF NOT EXISTS letter_checks (
   letter_id uuid PRIMARY KEY REFERENCES letters(id),
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   language text NOT NULL,
   text_hash text NOT NULL,
   grade numeric,
@@ -762,7 +762,7 @@ CREATE TABLE IF NOT EXISTS letter_checks (
 
 -- ===== Notice clocks and fair hearings. One set of day counts per State (federal defaults, editable), one anchor row per adverse notice, and the hearing record that hangs off it.
 CREATE TABLE IF NOT EXISTS notice_settings (
-  tenant_id text PRIMARY KEY,
+  agency_id text PRIMARY KEY,
   appeal_window_days integer NOT NULL DEFAULT 90 CHECK (appeal_window_days BETWEEN 1 AND 365),
   aid_pending_days integer NOT NULL DEFAULT 10 CHECK (aid_pending_days BETWEEN 0 AND 90),
   advance_notice_days integer NOT NULL DEFAULT 10 CHECK (advance_notice_days BETWEEN 0 AND 90),
@@ -775,7 +775,7 @@ CREATE TABLE IF NOT EXISTS notice_settings (
 -- The notice a household received that starts the clocks: notice date, when the change takes effect, and the benefit before the change.
 CREATE TABLE IF NOT EXISTS notice_anchors (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text NOT NULL REFERENCES cases(id),
   kind text NOT NULL,
   notice_date date NOT NULL,
@@ -785,11 +785,11 @@ CREATE TABLE IF NOT EXISTS notice_anchors (
   letter_id uuid REFERENCES letters(id),
   recorded_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, case_id, kind, notice_date)
+  UNIQUE (agency_id, case_id, kind, notice_date)
 );
 CREATE TABLE IF NOT EXISTS hearings (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text NOT NULL REFERENCES cases(id),
   anchor_id uuid NOT NULL REFERENCES notice_anchors(id),
   requested_on date NOT NULL,
@@ -816,7 +816,7 @@ CREATE TABLE IF NOT EXISTS hearings (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 -- Only one open hearing per notice.
-CREATE UNIQUE INDEX IF NOT EXISTS hearings_one_open ON hearings (tenant_id, anchor_id) WHERE status <> 'withdrawn';
+CREATE UNIQUE INDEX IF NOT EXISTS hearings_one_open ON hearings (agency_id, anchor_id) WHERE status <> 'withdrawn';
 CREATE TABLE IF NOT EXISTS hearing_continuances (
   id uuid PRIMARY KEY,
   hearing_id uuid NOT NULL REFERENCES hearings(id),
@@ -830,11 +830,11 @@ CREATE TABLE IF NOT EXISTS hearing_continuances (
 
 
 -- ===== Adds the optional call-center tables: a call log keyed by a caller hash, and a callback queue, plus an address hash on contact preferences f
-CREATE INDEX IF NOT EXISTS contact_prefs_hash ON contact_preferences (tenant_id, address_hash);
+CREATE INDEX IF NOT EXISTS contact_prefs_hash ON contact_preferences (agency_id, address_hash);
 
 CREATE TABLE IF NOT EXISTS call_records (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   direction text NOT NULL CHECK (direction IN ('inbound','outbound')),
   caller_hash text NOT NULL,
   case_id text REFERENCES cases(id),
@@ -846,11 +846,11 @@ CREATE TABLE IF NOT EXISTS call_records (
   started_at timestamptz NOT NULL DEFAULT now(),
   ended_at timestamptz
 );
-CREATE INDEX IF NOT EXISTS call_records_case ON call_records (tenant_id, case_id);
+CREATE INDEX IF NOT EXISTS call_records_case ON call_records (agency_id, case_id);
 
 CREATE TABLE IF NOT EXISTS callback_requests (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text NOT NULL REFERENCES cases(id),
   language text NOT NULL,
   due_at timestamptz NOT NULL,
@@ -860,7 +860,7 @@ CREATE TABLE IF NOT EXISTS callback_requests (
   created_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS callbacks_open ON callback_requests (tenant_id, status, due_at);
+CREATE INDEX IF NOT EXISTS callbacks_open ON callback_requests (agency_id, status, due_at);
 
 -- ===== Adds users.grade, the reviewer grade chosen from the list each state sets in configuration
 
@@ -877,7 +877,7 @@ END $$;
 -- ===== Creates the training library: modules, lessons, completions, assignments and badges
 CREATE TABLE IF NOT EXISTS training_modules (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   code TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'module' CHECK (kind IN ('module','guide')),
   title TEXT NOT NULL,
@@ -900,7 +900,7 @@ CREATE TABLE IF NOT EXISTS training_modules (
   published_by TEXT,
   published_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, code)
+  UNIQUE (agency_id, code)
 );
 CREATE TABLE IF NOT EXISTS training_lessons (
   id TEXT PRIMARY KEY,
@@ -922,7 +922,7 @@ CREATE TABLE IF NOT EXISTS training_lessons (
 );
 CREATE TABLE IF NOT EXISTS training_completions (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   module_id TEXT NOT NULL REFERENCES training_modules(id),
   user_id TEXT NOT NULL REFERENCES users(id),
   status TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','passed','failed')),
@@ -935,7 +935,7 @@ CREATE TABLE IF NOT EXISTS training_completions (
 -- X-17.5: a pass issues a certificate with an expiry date. A newer pass supersedes the older one. The refresher reminder is sent once per certificate.
 CREATE TABLE IF NOT EXISTS training_certificates (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   module_id TEXT NOT NULL REFERENCES training_modules(id),
   user_id TEXT NOT NULL REFERENCES users(id),
   serial TEXT NOT NULL,
@@ -946,12 +946,12 @@ CREATE TABLE IF NOT EXISTS training_certificates (
   expires_on DATE NOT NULL,
   status TEXT NOT NULL DEFAULT 'current' CHECK (status IN ('current','superseded')),
   refresher_sent_on DATE,
-  UNIQUE (tenant_id, serial)
+  UNIQUE (agency_id, serial)
 );
-CREATE INDEX IF NOT EXISTS training_certificates_user ON training_certificates (tenant_id, user_id, status);
+CREATE INDEX IF NOT EXISTS training_certificates_user ON training_certificates (agency_id, user_id, status);
 CREATE TABLE IF NOT EXISTS training_assignments (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   module_id TEXT NOT NULL REFERENCES training_modules(id),
   user_id TEXT NOT NULL REFERENCES users(id),
   assigned_by TEXT NOT NULL REFERENCES users(id),
@@ -962,13 +962,13 @@ CREATE TABLE IF NOT EXISTS training_assignments (
 );
 CREATE TABLE IF NOT EXISTS training_badges (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   code TEXT NOT NULL,
   title TEXT NOT NULL,
   module_id TEXT REFERENCES training_modules(id),
   modules_needed INTEGER CHECK (modules_needed IS NULL OR modules_needed >= 1),
   CHECK ((module_id IS NOT NULL) <> (modules_needed IS NOT NULL)),
-  UNIQUE (tenant_id, code)
+  UNIQUE (agency_id, code)
 );
 CREATE TABLE IF NOT EXISTS training_badge_awards (
   badge_id TEXT NOT NULL REFERENCES training_badges(id),
@@ -991,12 +991,12 @@ CREATE TRIGGER training_lessons_frozen BEFORE UPDATE OR DELETE ON training_lesso
 CREATE TABLE IF NOT EXISTS deployment_marker (
   singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
   environment TEXT NOT NULL CHECK (environment IN ('production','test','training')),
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS ops_evidence (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('dependency_scan','code_scan','pen_test','restore_test','incident_drill','tls_scan','encryption_check','backup_run')),
   performed_on DATE NOT NULL,
   performed_by TEXT NOT NULL,
@@ -1012,7 +1012,7 @@ CREATE TABLE IF NOT EXISTS ops_evidence (
 );
 CREATE TABLE IF NOT EXISTS ops_releases (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   action TEXT NOT NULL CHECK (action IN ('release','rollback')),
   version TEXT NOT NULL,
   from_environment TEXT CHECK (from_environment IN ('test','training')),
@@ -1025,7 +1025,7 @@ CREATE TABLE IF NOT EXISTS ops_releases (
 );
 CREATE TABLE IF NOT EXISTS ops_targets (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   name TEXT NOT NULL CHECK (name IN ('availability_pct','backup_interval_hours','rpo_minutes','rto_minutes','restore_test_interval_days','scan_fix_days_critical','scan_fix_days_high','scan_fix_days_moderate','scan_fix_days_low','pen_test_interval_days','incident_notify_hours','incident_drill_interval_days')),
   value NUMERIC NOT NULL CHECK (value > 0),
   agreement_ref TEXT NOT NULL,
@@ -1035,7 +1035,7 @@ CREATE TABLE IF NOT EXISTS ops_targets (
 );
 CREATE TABLE IF NOT EXISTS ops_incidents (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   detected_at TIMESTAMPTZ NOT NULL,
   severity TEXT NOT NULL CHECK (severity IN ('low','moderate','high','critical')),
   involves_client_data BOOLEAN NOT NULL,
@@ -1045,7 +1045,7 @@ CREATE TABLE IF NOT EXISTS ops_incidents (
 );
 CREATE TABLE IF NOT EXISTS ops_incident_updates (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   incident_id TEXT NOT NULL REFERENCES ops_incidents(id),
   kind TEXT NOT NULL CHECK (kind IN ('state_notified','note','closed')),
   at TIMESTAMPTZ NOT NULL,
@@ -1066,7 +1066,7 @@ END $$;
 -- ===== Creates case_events, the permanent history of every stage change and assignment change with who, when and why
 CREATE TABLE IF NOT EXISTS case_events (
   id BIGSERIAL PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   kind TEXT NOT NULL CHECK (kind IN ('stage','assignment')),
   from_value TEXT,
@@ -1085,7 +1085,7 @@ CREATE TRIGGER case_events_no_change BEFORE UPDATE OR DELETE ON case_events FOR 
 -- ===== Records the Regional Office's outcome on a released case, adds a round number to case_results so a return starts a new frozen round, and let
 CREATE TABLE IF NOT EXISTS regional_outcomes (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   outcome TEXT NOT NULL CHECK (outcome IN ('approved','returned','disagreement')),
   letter_date DATE NOT NULL,
@@ -1108,7 +1108,7 @@ CREATE TRIGGER regional_outcomes_append_only BEFORE UPDATE OR DELETE ON regional
 -- ===== Creates break_glass_requests for the local emergency administrator account, which is off by default and enabled only after two approvals fro
 CREATE TABLE IF NOT EXISTS break_glass_requests (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   requested_by TEXT NOT NULL REFERENCES users(id),
   reason TEXT NOT NULL,
   approvals TEXT NOT NULL DEFAULT '[]',
@@ -1120,28 +1120,28 @@ CREATE TABLE IF NOT EXISTS break_glass_requests (
 
 -- ===== Replaces rule_governing_valid() so a governing source marked readOnline needs no stored digest, though a digest that is given must still be 
 
--- ===== Creates the unchangeable log of policy-chat exchanges tied to the audit chain and optionally to a case, and the per-tenant feature switches,
+-- ===== Creates the unchangeable log of policy-chat exchanges tied to the audit chain and optionally to a case, and the per-agency feature switches,
 CREATE TABLE IF NOT EXISTS feature_switches (
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   key TEXT NOT NULL,
   enabled BOOLEAN NOT NULL,
   reason TEXT,
   changed_by TEXT NOT NULL,
   changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, key)
+  PRIMARY KEY (agency_id, key)
 );
 CREATE TABLE IF NOT EXISTS policy_chat_threads (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
   case_id TEXT REFERENCES cases(id),
   title TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS policy_chat_thread_user ON policy_chat_threads (tenant_id, user_id, created_at);
+CREATE INDEX IF NOT EXISTS policy_chat_thread_user ON policy_chat_threads (agency_id, user_id, created_at);
 CREATE TABLE IF NOT EXISTS policy_chat_exchanges (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   asked_by TEXT NOT NULL,
   thread_id TEXT REFERENCES policy_chat_threads(id),
   case_id TEXT REFERENCES cases(id),
@@ -1158,7 +1158,7 @@ CREATE TABLE IF NOT EXISTS policy_chat_exchanges (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS policy_chat_case ON policy_chat_exchanges (case_id, created_at);
-CREATE INDEX IF NOT EXISTS policy_chat_user ON policy_chat_exchanges (tenant_id, asked_by, created_at);
+CREATE INDEX IF NOT EXISTS policy_chat_user ON policy_chat_exchanges (agency_id, asked_by, created_at);
 CREATE OR REPLACE FUNCTION policy_chat_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'policy chat exchanges cannot be changed or removed' USING ERRCODE = 'check_violation'; END $$;
 DROP TRIGGER IF EXISTS policy_chat_no_change ON policy_chat_exchanges;
@@ -1166,7 +1166,7 @@ CREATE TRIGGER policy_chat_no_change BEFORE UPDATE OR DELETE ON policy_chat_exch
 -- The person's decision on each answer (X-10.1). Rows are added, never changed; the latest row for a person and exchange is the current decision.
 CREATE TABLE IF NOT EXISTS policy_chat_feedback (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   exchange_id TEXT NOT NULL REFERENCES policy_chat_exchanges(id),
   user_id TEXT NOT NULL,
   decision TEXT NOT NULL CHECK (decision IN ('used','not_useful','wrong')),
@@ -1180,7 +1180,7 @@ CREATE TRIGGER policy_chat_feedback_no_change BEFORE UPDATE OR DELETE ON policy_
 -- ===== Creates case document storage: content-hashed versions, a data-driven requirement catalog, a verification checklist, electronic verification
 CREATE TABLE IF NOT EXISTS document_requirements (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   code text NOT NULL,                       -- e.g. EXEMPT.DIS
   kind text NOT NULL CHECK (kind IN ('exemption','income','identity','residence','expense','resource','other')),
   title text NOT NULL,
@@ -1197,12 +1197,12 @@ CREATE TABLE IF NOT EXISTS document_requirements (
   approved_by text,
   approved_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, code)
+  UNIQUE (agency_id, code)
 );
 
 -- Electronic verification sources: governed readiness decides what is live. Nothing is live without a governed record.
 CREATE TABLE IF NOT EXISTS verification_sources (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   source_id text NOT NULL,
   display_name text NOT NULL,
   regulatory_basis text NOT NULL,
@@ -1214,13 +1214,13 @@ CREATE TABLE IF NOT EXISTS verification_sources (
   changed_at timestamptz,
   basis_source_id text,                     -- set only when the quote was found verbatim in a stored source
   basis_quote text,
-  PRIMARY KEY (tenant_id, source_id)
+  PRIMARY KEY (agency_id, source_id)
 );
 
 -- A document filed to a case. The row is the folder; versions hold the content.
 CREATE TABLE IF NOT EXISTS case_documents (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text NOT NULL REFERENCES cases(id),
   doc_type text NOT NULL,                   -- subtype, e.g. PAYSTUB
   category text NOT NULL,
@@ -1236,12 +1236,12 @@ CREATE TABLE IF NOT EXISTS case_documents (
   uploaded_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS case_documents_case_idx ON case_documents (tenant_id, case_id);
+CREATE INDEX IF NOT EXISTS case_documents_case_idx ON case_documents (agency_id, case_id);
 
 CREATE TABLE IF NOT EXISTS case_document_versions (
   id uuid PRIMARY KEY,
   document_id uuid NOT NULL REFERENCES case_documents(id),
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   version integer NOT NULL,
   file_name text NOT NULL,
   media_type text NOT NULL,
@@ -1256,7 +1256,7 @@ CREATE TABLE IF NOT EXISTS case_document_versions (
 -- Human verification of a document against a requirement. Never recorded by the system on its own.
 CREATE TABLE IF NOT EXISTS document_verifications (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   case_id text NOT NULL REFERENCES cases(id),
   requirement_code text NOT NULL,
   document_id uuid NOT NULL REFERENCES case_documents(id),
@@ -1266,12 +1266,12 @@ CREATE TABLE IF NOT EXISTS document_verifications (
   verified_by text NOT NULL,
   verified_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS document_verifications_case_idx ON document_verifications (tenant_id, case_id);
+CREATE INDEX IF NOT EXISTS document_verifications_case_idx ON document_verifications (agency_id, case_id);
 
 -- Disposal: proposed by one person, approved by another; the log is permanent and never holds content.
 CREATE TABLE IF NOT EXISTS document_disposals (
   id uuid PRIMARY KEY,
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   document_id uuid NOT NULL REFERENCES case_documents(id),
   proposed_by text NOT NULL,
   proposed_at timestamptz NOT NULL DEFAULT now(),
@@ -1307,7 +1307,7 @@ CREATE OR REPLACE FUNCTION case_document_guard() RETURNS trigger LANGUAGE plpgsq
 BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'case documents cannot be deleted; dispose through the approved process'; END IF;
   IF OLD.state = 'disposed' AND NEW.state <> 'disposed' THEN RAISE EXCEPTION 'a disposed document cannot be restored'; END IF;
-  IF NEW.case_id IS DISTINCT FROM OLD.case_id OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN RAISE EXCEPTION 'a document cannot move between cases'; END IF;
+  IF NEW.case_id IS DISTINCT FROM OLD.case_id OR NEW.agency_id IS DISTINCT FROM OLD.agency_id THEN RAISE EXCEPTION 'a document cannot move between cases'; END IF;
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS case_document_guard_trg ON case_documents;
@@ -1324,17 +1324,17 @@ CREATE TRIGGER document_disposal_guard_trg BEFORE UPDATE OR DELETE ON document_d
 
 -- ===== Creates the monthly sample frame, the annual sample plan and the list of drawn cases, so intake can refuse a record that was not selected
 CREATE TABLE IF NOT EXISTS sample_frames (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   sample_month text NOT NULL CHECK (sample_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   case_type text NOT NULL CHECK (case_type IN ('Active','Negative')),
   universe_size integer NOT NULL CHECK (universe_size >= 0),
   set_by text NOT NULL,
   set_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, sample_month, case_type)
+  PRIMARY KEY (agency_id, sample_month, case_type)
 );
 
 CREATE TABLE IF NOT EXISTS sample_plans (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   fiscal_year integer NOT NULL CHECK (fiscal_year BETWEEN 2000 AND 2100),
   case_type text NOT NULL CHECK (case_type IN ('Active','Negative')),
   avg_monthly_caseload integer NOT NULL CHECK (avg_monthly_caseload >= 0),
@@ -1345,11 +1345,11 @@ CREATE TABLE IF NOT EXISTS sample_plans (
   reliability_statement boolean NOT NULL DEFAULT false,   -- the sampling-plan statement 275.11(a)(2)(iii)/(iv) that the reduced formulas require
   set_by text NOT NULL,
   set_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, fiscal_year, case_type)
+  PRIMARY KEY (agency_id, fiscal_year, case_type)
 );
 
 CREATE TABLE IF NOT EXISTS sample_list (
-  tenant_id text NOT NULL,
+  agency_id text NOT NULL,
   sample_month text NOT NULL,
   case_type text NOT NULL CHECK (case_type IN ('Active','Negative')),
   review_no text NOT NULL,
@@ -1359,9 +1359,9 @@ CREATE TABLE IF NOT EXISTS sample_list (
   loaded_by text NOT NULL,
   loaded_at timestamptz NOT NULL DEFAULT now(),
   case_id text REFERENCES cases(id),
-  PRIMARY KEY (tenant_id, review_no)
+  PRIMARY KEY (agency_id, review_no)
 );
-CREATE INDEX IF NOT EXISTS sample_list_month_idx ON sample_list (tenant_id, sample_month, case_type);
+CREATE INDEX IF NOT EXISTS sample_list_month_idx ON sample_list (agency_id, sample_month, case_type);
 
 -- A frame or plan that has been used is corrected by writing a new value, never by deleting history: changes are kept in the audit chain.
 -- The list is append-only apart from linking the case that was created from a row.
@@ -1380,7 +1380,7 @@ CREATE TRIGGER sample_list_guard_trg BEFORE UPDATE OR DELETE ON sample_list FOR 
 -- ===== Household members and the person index number: member records, the person-number counter, and the link history
 CREATE TABLE IF NOT EXISTS household_members (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   relationship TEXT NOT NULL,
   given_enc TEXT NOT NULL,
@@ -1394,19 +1394,19 @@ CREATE TABLE IF NOT EXISTS household_members (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS household_members_case_idx ON household_members (case_id);
-CREATE INDEX IF NOT EXISTS household_members_dob_idx ON household_members (tenant_id, dob_hash) WHERE dob_hash IS NOT NULL;
+CREATE INDEX IF NOT EXISTS household_members_dob_idx ON household_members (agency_id, dob_hash) WHERE dob_hash IS NOT NULL;
 
 -- Person numbers are issued once and never reused. One number is one person within one State, never across States.
 CREATE TABLE IF NOT EXISTS person_index (
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   person_no INTEGER NOT NULL CHECK (person_no > 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, person_no)
+  PRIMARY KEY (agency_id, person_no)
 );
 
 -- One atomic counter per State issues the numbers. A statement that reads the maximum and adds one can hand the same number to two requests at once; this cannot.
 CREATE TABLE IF NOT EXISTS person_counters (
-  tenant_id TEXT PRIMARY KEY,
+  agency_id TEXT PRIMARY KEY,
   last_no INTEGER NOT NULL CHECK (last_no >= 0)
 );
 CREATE OR REPLACE FUNCTION person_counter_guard() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -1421,7 +1421,7 @@ CREATE TRIGGER person_counters_guard_trg BEFORE UPDATE OR DELETE ON person_count
 -- Who each member is. The current link is the latest event for the member.
 CREATE TABLE IF NOT EXISTS person_links (
   seq BIGSERIAL PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   member_id TEXT NOT NULL REFERENCES household_members(id),
   event TEXT NOT NULL CHECK (event IN ('link','unlink')),
   person_no INTEGER,
@@ -1429,11 +1429,11 @@ CREATE TABLE IF NOT EXISTS person_links (
   actor_id TEXT NOT NULL,
   reason TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  FOREIGN KEY (tenant_id, person_no) REFERENCES person_index (tenant_id, person_no),
+  FOREIGN KEY (agency_id, person_no) REFERENCES person_index (agency_id, person_no),
   CHECK ((event = 'link' AND person_no IS NOT NULL) OR (event = 'unlink' AND person_no IS NULL))
 );
 CREATE INDEX IF NOT EXISTS person_links_member_idx ON person_links (member_id, seq DESC);
-CREATE INDEX IF NOT EXISTS person_links_person_idx ON person_links (tenant_id, person_no);
+CREATE INDEX IF NOT EXISTS person_links_person_idx ON person_links (agency_id, person_no);
 
 DO $$ DECLARE t TEXT; BEGIN
   FOREACH t IN ARRAY ARRAY['household_members','person_index','person_links'] LOOP
@@ -1463,7 +1463,7 @@ CREATE INDEX IF NOT EXISTS webauthn_credentials_user ON webauthn_credentials (us
 -- ===== Creates access_changes: State-made changes to what a role may do, each versioned, effective-dated, with a reason, a legal or operational bas
 CREATE TABLE IF NOT EXISTS access_changes (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   -- Assigned when the change becomes active; a rollback is a new change with a later version.
   version INTEGER,
   changes TEXT NOT NULL,
@@ -1484,8 +1484,8 @@ CREATE TABLE IF NOT EXISTS access_changes (
   decision_note TEXT,
   activated_at TIMESTAMPTZ
 );
-CREATE UNIQUE INDEX IF NOT EXISTS access_changes_version ON access_changes (tenant_id, version) WHERE version IS NOT NULL;
-CREATE INDEX IF NOT EXISTS access_changes_status ON access_changes (tenant_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS access_changes_version ON access_changes (agency_id, version) WHERE version IS NOT NULL;
+CREATE INDEX IF NOT EXISTS access_changes_status ON access_changes (agency_id, status);
 CREATE INDEX IF NOT EXISTS access_changes_proposed_by ON access_changes (proposed_by);
 CREATE INDEX IF NOT EXISTS access_changes_approved_by ON access_changes (approved_by) WHERE approved_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS access_changes_concurred_by ON access_changes (concurred_by) WHERE concurred_by IS NOT NULL;
@@ -1495,7 +1495,7 @@ CREATE INDEX IF NOT EXISTS access_changes_rollback_of ON access_changes (rollbac
 -- ===== Creates second_look_predictions: one append-only row for every time the second-look list looked at a case, with the model, list digest, resu
 CREATE TABLE IF NOT EXISTS second_look_predictions (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT REFERENCES cases(id),
   -- Which kind of look this was: a case already drawn for the QC sample, or a pass over the whole monthly file.
   run_kind TEXT NOT NULL CHECK (run_kind IN ('sampled_case','file_run')),
@@ -1517,8 +1517,8 @@ CREATE TABLE IF NOT EXISTS second_look_predictions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK ((result = 'unavailable') = (unavailable_reason IS NOT NULL))
 );
-CREATE INDEX IF NOT EXISTS second_look_predictions_case ON second_look_predictions (tenant_id, case_id, created_at);
-CREATE INDEX IF NOT EXISTS second_look_predictions_month ON second_look_predictions (tenant_id, sample_month, result);
+CREATE INDEX IF NOT EXISTS second_look_predictions_case ON second_look_predictions (agency_id, case_id, created_at);
+CREATE INDEX IF NOT EXISTS second_look_predictions_month ON second_look_predictions (agency_id, sample_month, result);
 
 CREATE OR REPLACE FUNCTION second_look_predictions_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -1532,7 +1532,7 @@ CREATE TRIGGER second_look_predictions_no_truncate BEFORE TRUNCATE ON second_loo
 -- ===== Creates the whole-file second-look tables: second_look_runs (one row per pass over a month's file), second_look_worklist (the supervisor's l
 CREATE TABLE IF NOT EXISTS second_look_runs (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   sample_month TEXT NOT NULL CHECK (sample_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   model_id TEXT NOT NULL,
   model_version TEXT NOT NULL,
@@ -1552,12 +1552,12 @@ CREATE TABLE IF NOT EXISTS second_look_runs (
   settings_version INTEGER,
   CHECK (n_flagged + n_not_flagged + n_unavailable = n_cases)
 );
-CREATE INDEX IF NOT EXISTS second_look_runs_month ON second_look_runs (tenant_id, sample_month, created_at);
+CREATE INDEX IF NOT EXISTS second_look_runs_month ON second_look_runs (agency_id, sample_month, created_at);
 
 CREATE TABLE IF NOT EXISTS second_look_worklist (
   run_id TEXT NOT NULL REFERENCES second_look_runs(id),
   prediction_id TEXT NOT NULL REFERENCES second_look_predictions(id),
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   -- Where the case sits on the supervisor's list. Position says nothing about risk: the list is in a seeded random order.
   position INT NOT NULL CHECK (position >= 1),
@@ -1566,12 +1566,12 @@ CREATE TABLE IF NOT EXISTS second_look_worklist (
   PRIMARY KEY (run_id, prediction_id),
   UNIQUE (run_id, position)
 );
-CREATE INDEX IF NOT EXISTS second_look_worklist_case ON second_look_worklist (tenant_id, case_id);
+CREATE INDEX IF NOT EXISTS second_look_worklist_case ON second_look_worklist (agency_id, case_id);
 CREATE INDEX IF NOT EXISTS second_look_worklist_prediction ON second_look_worklist (prediction_id);
 
 CREATE TABLE IF NOT EXISTS second_look_dispositions (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   run_id TEXT NOT NULL,
   prediction_id TEXT NOT NULL,
   disposition TEXT NOT NULL CHECK (disposition IN ('reviewed_no_issue','reviewed_corrected','not_reviewed')),
@@ -1604,7 +1604,7 @@ CREATE TRIGGER second_look_dispositions_no_truncate BEFORE TRUNCATE ON second_lo
 -- ===== Creates second_look_assignments: who a supervisor gave each case on a second-look work list to
 CREATE TABLE IF NOT EXISTS second_look_assignments (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   run_id TEXT NOT NULL,
   prediction_id TEXT NOT NULL,
   assigned_to TEXT NOT NULL REFERENCES users(id),
@@ -1622,7 +1622,7 @@ CREATE TRIGGER second_look_assignments_no_truncate BEFORE TRUNCATE ON second_loo
 -- ===== Creates second_look_settings (versioned, governed settings for the second-look list: on or off, which delivered rule list, which rule roles)
 CREATE TABLE IF NOT EXISTS second_look_evidence (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   list_file TEXT NOT NULL CHECK (list_file ~ '^([A-Za-z0-9_.-]+budget(05|10)|learned_[a-z0-9_]+)\.csv$'),
   roles TEXT NOT NULL CHECK (roles IN ('core','core,buffer')),
   -- Digest of the labelled cases that were scored, so the same file can be recognised later without keeping it here.
@@ -1637,7 +1637,7 @@ CREATE TABLE IF NOT EXISTS second_look_evidence (
   prepared_by TEXT NOT NULL REFERENCES users(id),
   prepared_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS second_look_evidence_list ON second_look_evidence (tenant_id, list_file, prepared_at DESC);
+CREATE INDEX IF NOT EXISTS second_look_evidence_list ON second_look_evidence (agency_id, list_file, prepared_at DESC);
 CREATE INDEX IF NOT EXISTS second_look_evidence_prepared_by ON second_look_evidence (prepared_by);
 
 CREATE OR REPLACE FUNCTION second_look_evidence_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -1649,7 +1649,7 @@ CREATE TRIGGER second_look_evidence_no_truncate BEFORE TRUNCATE ON second_look_e
 
 CREATE TABLE IF NOT EXISTS second_look_settings (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   -- Assigned when the change is approved; the active settings are the row with the highest version. Rolling back is a new proposal.
   version INTEGER,
   -- The version that was active when this was proposed (0 when nothing was). Approval is refused if that has moved.
@@ -1671,15 +1671,15 @@ CREATE TABLE IF NOT EXISTS second_look_settings (
   CHECK (status <> 'active' OR version IS NOT NULL),
   CONSTRAINT second_look_settings_emergency_off_only CHECK (NOT emergency OR enabled = false)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS second_look_settings_version ON second_look_settings (tenant_id, version) WHERE version IS NOT NULL;
-CREATE INDEX IF NOT EXISTS second_look_settings_status ON second_look_settings (tenant_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS second_look_settings_version ON second_look_settings (agency_id, version) WHERE version IS NOT NULL;
+CREATE INDEX IF NOT EXISTS second_look_settings_status ON second_look_settings (agency_id, status);
 CREATE INDEX IF NOT EXISTS second_look_settings_proposed_by ON second_look_settings (proposed_by);
 CREATE INDEX IF NOT EXISTS second_look_settings_decided_by ON second_look_settings (decided_by) WHERE decided_by IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION second_look_settings_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'second_look_settings is append-only: propose a new change instead'; END IF;
-  IF NEW.id <> OLD.id OR NEW.tenant_id <> OLD.tenant_id OR NEW.base_version <> OLD.base_version OR NEW.enabled <> OLD.enabled OR NEW.list_file <> OLD.list_file
+  IF NEW.id <> OLD.id OR NEW.agency_id <> OLD.agency_id OR NEW.base_version <> OLD.base_version OR NEW.enabled <> OLD.enabled OR NEW.list_file <> OLD.list_file
      OR NEW.roles <> OLD.roles OR NEW.reason <> OLD.reason OR NEW.proposed_by <> OLD.proposed_by OR NEW.proposed_at <> OLD.proposed_at
      OR NEW.evidence_id IS DISTINCT FROM OLD.evidence_id THEN
     RAISE EXCEPTION 'second_look_settings is append-only: the settings of a proposal cannot be edited';
@@ -1698,7 +1698,7 @@ CREATE TRIGGER second_look_settings_no_truncate BEFORE TRUNCATE ON second_look_s
 -- ===== Creates the append-only store for extracts read from a State's eligibility system (IEE): one row per loaded extract with file digests and ma
 CREATE TABLE IF NOT EXISTS iee_extracts (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   source_label TEXT NOT NULL CHECK (length(btrim(source_label)) > 0),
   mapping_id TEXT NOT NULL,
   mapping_version INTEGER NOT NULL CHECK (mapping_version > 0),
@@ -1708,14 +1708,14 @@ CREATE TABLE IF NOT EXISTS iee_extracts (
   n_rejects INTEGER NOT NULL CHECK (n_rejects >= 0),
   loaded_by TEXT NOT NULL REFERENCES users(id),
   loaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, source_label, files_sha256)
+  UNIQUE (agency_id, source_label, files_sha256)
 );
 CREATE INDEX IF NOT EXISTS iee_extracts_loaded_by ON iee_extracts (loaded_by);
 
 -- X-4.4: a scheduled pull of the two extract files from a configured folder or https source. Whoever turns it on is not the person who made it. Failures are retried a few times a day, then wait for the next day or a manual run.
 CREATE TABLE IF NOT EXISTS iee_schedules (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2}$'),
   label TEXT NOT NULL CHECK (length(btrim(label)) > 0),
   kind TEXT NOT NULL CHECK (kind IN ('path','http')),
@@ -1732,7 +1732,7 @@ CREATE TABLE IF NOT EXISTS iee_schedules (
   last_message TEXT,
   last_extract_id TEXT,
   last_run_at TIMESTAMPTZ,
-  UNIQUE (tenant_id, label)
+  UNIQUE (agency_id, label)
 );
 
 CREATE TABLE IF NOT EXISTS iee_rejects (
@@ -1747,12 +1747,12 @@ CREATE INDEX IF NOT EXISTS iee_rejects_extract ON iee_rejects (extract_id);
 CREATE TABLE IF NOT EXISTS iee_cases (
   id TEXT PRIMARY KEY,
   extract_id TEXT NOT NULL REFERENCES iee_extracts(id),
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_key TEXT NOT NULL,
   canonical TEXT NOT NULL,
   UNIQUE (extract_id, case_key)
 );
-CREATE INDEX IF NOT EXISTS iee_cases_key ON iee_cases (tenant_id, case_key);
+CREATE INDEX IF NOT EXISTS iee_cases_key ON iee_cases (agency_id, case_key);
 
 CREATE OR REPLACE FUNCTION iee_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -1774,7 +1774,7 @@ CREATE TRIGGER iee_cases_no_truncate BEFORE TRUNCATE ON iee_cases FOR EACH STATE
 -- ===== Creates iee_mappings: the governed, versioned mapping from one State's eligibility-system extract layout to the platform's case model
 CREATE TABLE IF NOT EXISTS iee_mappings (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   -- Two-letter State code; a test-only mapping uses the code of the composite example.
   state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2,10}$'),
   -- Assigned when approved; the active mapping for a State is its row with the highest version. Rolling back is a new proposal.
@@ -1792,15 +1792,15 @@ CREATE TABLE IF NOT EXISTS iee_mappings (
   decision_note TEXT,
   CHECK (status <> 'active' OR version IS NOT NULL)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS iee_mappings_version ON iee_mappings (tenant_id, state_code, version) WHERE version IS NOT NULL;
-CREATE INDEX IF NOT EXISTS iee_mappings_status ON iee_mappings (tenant_id, state_code, status);
+CREATE UNIQUE INDEX IF NOT EXISTS iee_mappings_version ON iee_mappings (agency_id, state_code, version) WHERE version IS NOT NULL;
+CREATE INDEX IF NOT EXISTS iee_mappings_status ON iee_mappings (agency_id, state_code, status);
 CREATE INDEX IF NOT EXISTS iee_mappings_proposed_by ON iee_mappings (proposed_by);
 CREATE INDEX IF NOT EXISTS iee_mappings_decided_by ON iee_mappings (decided_by) WHERE decided_by IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION iee_mappings_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'iee_mappings is append-only: propose a new mapping instead'; END IF;
-  IF NEW.id <> OLD.id OR NEW.tenant_id <> OLD.tenant_id OR NEW.state_code <> OLD.state_code OR NEW.base_version <> OLD.base_version OR NEW.mapping <> OLD.mapping
+  IF NEW.id <> OLD.id OR NEW.agency_id <> OLD.agency_id OR NEW.state_code <> OLD.state_code OR NEW.base_version <> OLD.base_version OR NEW.mapping <> OLD.mapping
      OR NEW.mapping_sha256 <> OLD.mapping_sha256 OR NEW.test_only <> OLD.test_only OR NEW.reason <> OLD.reason OR NEW.proposed_by <> OLD.proposed_by OR NEW.proposed_at <> OLD.proposed_at THEN
     RAISE EXCEPTION 'iee_mappings is append-only: a proposed mapping cannot be edited';
   END IF;
@@ -1817,7 +1817,7 @@ CREATE TRIGGER iee_mappings_no_truncate BEFORE TRUNCATE ON iee_mappings FOR EACH
 -- ===== Creates the append-only record of the platform's independent recompute of every case in a loaded extract: one run row per run and one result
 CREATE TABLE IF NOT EXISTS iee_recompute_runs (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   extract_id TEXT NOT NULL REFERENCES iee_extracts(id),
   state_code TEXT NOT NULL CHECK (state_code ~ '^[A-Z]{2,10}$'),
   sample_month TEXT NOT NULL CHECK (sample_month ~ '^[0-9]{4}-[0-9]{2}$'),
@@ -1872,16 +1872,16 @@ CREATE INDEX IF NOT EXISTS second_look_settings_evidence ON second_look_settings
 -- ===== Creates the living policy manual: split profiles (how a kind of document is cut into pages), books, pages, retrieval passages and page flags
 CREATE TABLE IF NOT EXISTS manual_profiles (
   id          TEXT PRIMARY KEY,
-  tenant_id   TEXT NOT NULL,
+  agency_id   TEXT NOT NULL,
   name        TEXT NOT NULL,
   profile     JSONB NOT NULL,
   updated_by  TEXT NOT NULL,
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, name)
+  UNIQUE (agency_id, name)
 );
 CREATE TABLE IF NOT EXISTS manual_books (
   id          TEXT PRIMARY KEY,
-  tenant_id   TEXT NOT NULL,
+  agency_id   TEXT NOT NULL,
   title       TEXT NOT NULL,
   family      TEXT NOT NULL,                  -- the manual this is an edition of, such as "SNAP QC Handbook"
   edition     TEXT NOT NULL,
@@ -1892,11 +1892,11 @@ CREATE TABLE IF NOT EXISTS manual_books (
   status      TEXT NOT NULL DEFAULT 'current' CHECK (status IN ('current','superseded')),
   loaded_by   TEXT NOT NULL,
   loaded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, family, edition)
+  UNIQUE (agency_id, family, edition)
 );
 CREATE TABLE IF NOT EXISTS manual_pages (
   id        TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   book_id   TEXT NOT NULL REFERENCES manual_books(id),
   section   TEXT NOT NULL,
   title     TEXT NOT NULL,
@@ -1908,7 +1908,7 @@ CREATE TABLE IF NOT EXISTS manual_pages (
 CREATE INDEX IF NOT EXISTS manual_pages_book ON manual_pages (book_id, ordinal);
 CREATE TABLE IF NOT EXISTS manual_passages (
   id        TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   page_id   TEXT NOT NULL REFERENCES manual_pages(id),
   ordinal   INTEGER NOT NULL,
   body      TEXT NOT NULL
@@ -1916,7 +1916,7 @@ CREATE TABLE IF NOT EXISTS manual_passages (
 CREATE INDEX IF NOT EXISTS manual_passages_page ON manual_passages (page_id, ordinal);
 CREATE TABLE IF NOT EXISTS manual_flags (
   id          TEXT PRIMARY KEY,
-  tenant_id   TEXT NOT NULL,
+  agency_id   TEXT NOT NULL,
   page_id     TEXT NOT NULL REFERENCES manual_pages(id),
   kind        TEXT NOT NULL CHECK (kind IN ('unclear_or_wrong','edition_change')),
   note        TEXT NOT NULL CHECK (length(btrim(note)) >= 5),
@@ -1929,13 +1929,13 @@ CREATE TABLE IF NOT EXISTS manual_flags (
   decided_at  TIMESTAMPTZ,
   decision_note TEXT
 );
-CREATE INDEX IF NOT EXISTS manual_flags_open ON manual_flags (tenant_id, status, raised_at DESC);
+CREATE INDEX IF NOT EXISTS manual_flags_open ON manual_flags (agency_id, status, raised_at DESC);
 CREATE INDEX IF NOT EXISTS manual_flags_page ON manual_flags (page_id);
 
 -- ===== Facts proposed from the case chat and confirmed or rejected by the reviewer who works the case; a decided row cannot change
 CREATE TABLE IF NOT EXISTS case_chat_facts (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   exchange_id TEXT,
   kind TEXT NOT NULL CHECK (kind IN ('note','contact','household','member')),
@@ -1963,7 +1963,7 @@ CREATE TRIGGER case_chat_facts_guard_trg BEFORE UPDATE OR DELETE ON case_chat_fa
 -- ===== Tests and screens built from a manual section. Keyed by manual family and section number so a link survives a new edition.
 CREATE TABLE IF NOT EXISTS manual_links (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   family TEXT NOT NULL,
   section TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('test','screen')),
@@ -1971,30 +1971,30 @@ CREATE TABLE IF NOT EXISTS manual_links (
   label TEXT NOT NULL,
   created_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, family, section, kind, ref)
+  UNIQUE (agency_id, family, section, kind, ref)
 );
 
 -- ===== Pre-sample QA (X-2.1, X-2.2). QA reviews live in their own tables, so QC counts and exports can never read them.
 CREATE TABLE IF NOT EXISTS qa_settings (
-  tenant_id TEXT PRIMARY KEY,
+  agency_id TEXT PRIMARY KEY,
   per_worker_count INT NOT NULL CHECK (per_worker_count BETWEEN 0 AND 50),   -- QA reviews drawn for each eligibility worker each month
   updated_by TEXT NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS qa_pool_rows (       -- a list a QA lead uploads for one month
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   period TEXT NOT NULL CHECK (period ~ '^\d{4}-\d{2}$'),
   case_number TEXT NOT NULL,
   worker_ref TEXT,
   office TEXT,
   loaded_by TEXT NOT NULL,
   loaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, period, case_number)
+  UNIQUE (agency_id, period, case_number)
 );
 CREATE TABLE IF NOT EXISTS qa_draws (           -- one draw for one month and one source; the seed and the count used are kept so it can be repeated
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   period TEXT NOT NULL CHECK (period ~ '^\d{4}-\d{2}$'),
   source TEXT NOT NULL CHECK (source IN ('extract','upload')),
   extract_id TEXT,
@@ -2004,11 +2004,11 @@ CREATE TABLE IF NOT EXISTS qa_draws (           -- one draw for one month and on
   excluded_qc INT NOT NULL,
   drawn_by TEXT NOT NULL,
   drawn_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, period, source)
+  UNIQUE (agency_id, period, source)
 );
 CREATE TABLE IF NOT EXISTS qa_reviews (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   draw_id TEXT NOT NULL REFERENCES qa_draws(id),
   period TEXT NOT NULL,
   case_ref TEXT NOT NULL,                       -- the keyed case digest for an extract case, the case number for an uploaded one
@@ -2018,9 +2018,9 @@ CREATE TABLE IF NOT EXISTS qa_reviews (
   reviewer_id TEXT REFERENCES users(id),
   case_id TEXT REFERENCES cases(id),            -- set when a supervisor starts the review
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, period, case_ref)
+  UNIQUE (agency_id, period, case_ref)
 );
-CREATE INDEX IF NOT EXISTS qa_reviews_period ON qa_reviews (tenant_id, period, worker_ref);
+CREATE INDEX IF NOT EXISTS qa_reviews_period ON qa_reviews (agency_id, period, worker_ref);
 
 -- A QA review is never sent to the Federal office and never joins the sample list.
 CREATE OR REPLACE FUNCTION cases_qa_guard() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -2034,15 +2034,15 @@ CREATE TRIGGER cases_qa_guard_trg BEFORE INSERT OR UPDATE ON cases FOR EACH ROW 
 -- ===== X-2.3 to X-2.7: what QA finds, who must fix it, and which cases to look at first.
 CREATE TABLE IF NOT EXISTS qa_causes (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   name TEXT NOT NULL CHECK (length(btrim(name)) > 0),
   active BOOLEAN NOT NULL DEFAULT true,
   sort INTEGER NOT NULL DEFAULT 0,
-  UNIQUE (tenant_id, name)
+  UNIQUE (agency_id, name)
 );
 CREATE TABLE IF NOT EXISTS qa_errors (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   review_id TEXT NOT NULL REFERENCES qa_reviews(id),
   case_id TEXT NOT NULL REFERENCES cases(id),
   finding_index INTEGER NOT NULL CHECK (finding_index >= 0),
@@ -2064,10 +2064,10 @@ CREATE TABLE IF NOT EXISTS qa_errors (
   UNIQUE (review_id, finding_index),
   CHECK (status = 'open' OR (correction IS NOT NULL AND corrected_at IS NOT NULL))
 );
-CREATE INDEX IF NOT EXISTS qa_errors_open ON qa_errors (tenant_id, status, due);
+CREATE INDEX IF NOT EXISTS qa_errors_open ON qa_errors (agency_id, status, due);
 CREATE TABLE IF NOT EXISTS qa_flag_rules (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   name TEXT NOT NULL CHECK (length(btrim(name)) > 0),
   field TEXT NOT NULL CHECK (field IN ('householdSize','earnedCents','unearnedCents','medicalCents','dependentCareCents','childSupportCents','rentCents','utilityCents','monthsSinceCert','recomputeDifferenceCents')),
   op TEXT NOT NULL CHECK (op IN ('gt','lt','eq')),
@@ -2075,16 +2075,16 @@ CREATE TABLE IF NOT EXISTS qa_flag_rules (
   enabled BOOLEAN NOT NULL DEFAULT true,
   created_by TEXT NOT NULL REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (tenant_id, name)
+  UNIQUE (agency_id, name)
 );
 CREATE TABLE IF NOT EXISTS qa_flag_lists (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   list_date DATE NOT NULL,
   extract_id TEXT NOT NULL REFERENCES iee_extracts(id),
   generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   n_items INTEGER NOT NULL DEFAULT 0,
-  UNIQUE (tenant_id, list_date)
+  UNIQUE (agency_id, list_date)
 );
 CREATE TABLE IF NOT EXISTS qa_flag_items (
   id TEXT PRIMARY KEY,
@@ -2097,16 +2097,16 @@ CREATE TABLE IF NOT EXISTS qa_flag_items (
 
 -- Post-QA audits (X-14.2) and reviewer feedback (X-14.3). A finished QC review is audited after the fact by a State QA lead, an independent vendor, a federal reviewer (entered by a QA lead) or a peer.
 CREATE TABLE IF NOT EXISTS qa_audit_settings (
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   auditor_type TEXT NOT NULL CHECK (auditor_type IN ('state','vendor','federal','peer')),
   percent INT NOT NULL CHECK (percent BETWEEN 0 AND 100),
   updated_by TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, auditor_type)
+  PRIMARY KEY (agency_id, auditor_type)
 );
 CREATE TABLE IF NOT EXISTS qa_audits (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   period TEXT NOT NULL,
   auditor_type TEXT NOT NULL CHECK (auditor_type IN ('state','vendor','federal','peer')),
@@ -2122,12 +2122,12 @@ CREATE TABLE IF NOT EXISTS qa_audits (
   drawn_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   recorded_by TEXT,
   done_at TIMESTAMPTZ,
-  UNIQUE (tenant_id, case_id, auditor_type),
+  UNIQUE (agency_id, case_id, auditor_type),
   CHECK (status = 'drawn' OR (score IS NOT NULL AND result IS NOT NULL AND done_at IS NOT NULL))
 );
 CREATE TABLE IF NOT EXISTS qa_feedback (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   reviewer_id TEXT NOT NULL REFERENCES users(id),
   audit_id TEXT REFERENCES qa_audits(id),
   score INT NOT NULL CHECK (score BETWEEN 0 AND 100),
@@ -2140,7 +2140,7 @@ CREATE TABLE IF NOT EXISTS qa_feedback (
 -- Document screening (X-5.1, X-5.2, X-5.4). Flags are advice. A person confirms or dismisses each one, and the choice is kept.
 CREATE TABLE IF NOT EXISTS document_screenings (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   document_id uuid NOT NULL REFERENCES case_documents(id),
   version INT NOT NULL,
@@ -2158,7 +2158,7 @@ CREATE TABLE IF NOT EXISTS document_screenings (
 );
 CREATE TABLE IF NOT EXISTS screening_measurements (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   run_by TEXT NOT NULL,
   run_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   sample_size INT NOT NULL CHECK (sample_size > 0),
@@ -2169,7 +2169,7 @@ CREATE TABLE IF NOT EXISTS screening_measurements (
 -- Income lines on a case and how each was verified (X-6.1, X-6.2). A line is reviewer-entered or read from the eligibility extract.
 CREATE TABLE IF NOT EXISTS income_sources (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   label TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('earned','unearned')),
@@ -2182,7 +2182,7 @@ CREATE TABLE IF NOT EXISTS income_sources (
 );
 CREATE TABLE IF NOT EXISTS income_verifications (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   income_id TEXT NOT NULL REFERENCES income_sources(id),
   method TEXT NOT NULL CHECK (method IN ('document','employer_payroll','data_match','collateral_contact','client_statement')),
   verified_on DATE NOT NULL,
@@ -2196,7 +2196,7 @@ CREATE TABLE IF NOT EXISTS income_verifications (
   CHECK (method <> 'document' OR document_id IS NOT NULL)
 );
 CREATE TABLE IF NOT EXISTS income_settings (
-  tenant_id TEXT PRIMARY KEY,
+  agency_id TEXT PRIMARY KEY,
   self_attestation_allowed BOOLEAN NOT NULL DEFAULT true,
   default_window_days INT CHECK (default_window_days IS NULL OR default_window_days > 0),
   conflict_tolerance_cents INT NOT NULL DEFAULT 0 CHECK (conflict_tolerance_cents >= 0),
@@ -2215,7 +2215,7 @@ CREATE TABLE IF NOT EXISTS income_settings (
 );
 CREATE TABLE IF NOT EXISTS income_consents (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   person_name TEXT NOT NULL,
   method TEXT NOT NULL CHECK (method IN ('written','verbal','electronic')),
@@ -2230,7 +2230,7 @@ CREATE TABLE IF NOT EXISTS income_consents (
 );
 CREATE TABLE IF NOT EXISTS employer_requests (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   income_id TEXT NOT NULL REFERENCES income_sources(id),
   consent_id TEXT NOT NULL REFERENCES income_consents(id),
@@ -2249,7 +2249,7 @@ CREATE TABLE IF NOT EXISTS employer_requests (
 -- Wage data the State supplies (X-6.4): one row per case, employer and month. A later load for the same month replaces the amount.
 CREATE TABLE IF NOT EXISTS wage_records (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   case_id TEXT NOT NULL REFERENCES cases(id),
   employer TEXT NOT NULL,
   period_month TEXT NOT NULL CHECK (period_month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
@@ -2263,7 +2263,7 @@ CREATE TABLE IF NOT EXISTS wage_records (
 );
 CREATE TABLE IF NOT EXISTS wage_batches (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   load_route TEXT NOT NULL,
   rows_received INT NOT NULL,
   rows_loaded INT NOT NULL,
@@ -2275,7 +2275,7 @@ CREATE TABLE IF NOT EXISTS wage_batches (
 -- ===== Creates the extra-checks-before-approval tables: preapproval_runs (one pass over the extract of cases waiting for approval), preapproval_flags (one row per case and FNS 380-1 element a list flagged), preapproval_responses (what staff did about a flag). All three are append-only. They hold keyed case digests, worker references, offices and element codes, never figures, and nothing here refers to the QC sample, case due dates or document requests.
 CREATE TABLE IF NOT EXISTS preapproval_runs (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   extract_id TEXT NOT NULL REFERENCES iee_extracts(id),
   -- One digest over the digests of every element list used, so the same extract checked with the same lists is recognised and not repeated.
   lists_sha256 TEXT NOT NULL CHECK (lists_sha256 ~ '^[0-9a-f]{64}$'),
@@ -2290,11 +2290,11 @@ CREATE TABLE IF NOT EXISTS preapproval_runs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (extract_id, lists_sha256)
 );
-CREATE INDEX IF NOT EXISTS preapproval_runs_tenant ON preapproval_runs (tenant_id, created_at);
+CREATE INDEX IF NOT EXISTS preapproval_runs_agency ON preapproval_runs (agency_id, created_at);
 
 CREATE TABLE IF NOT EXISTS preapproval_flags (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   run_id TEXT NOT NULL REFERENCES preapproval_runs(id),
   case_key TEXT NOT NULL,
   worker_ref TEXT,
@@ -2307,13 +2307,13 @@ CREATE TABLE IF NOT EXISTS preapproval_flags (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (run_id, case_key, element_code)
 );
-CREATE INDEX IF NOT EXISTS preapproval_flags_case ON preapproval_flags (tenant_id, case_key, element_code);
-CREATE INDEX IF NOT EXISTS preapproval_flags_worker ON preapproval_flags (tenant_id, run_id, worker_ref);
-CREATE INDEX IF NOT EXISTS preapproval_flags_office ON preapproval_flags (tenant_id, run_id, office);
+CREATE INDEX IF NOT EXISTS preapproval_flags_case ON preapproval_flags (agency_id, case_key, element_code);
+CREATE INDEX IF NOT EXISTS preapproval_flags_worker ON preapproval_flags (agency_id, run_id, worker_ref);
+CREATE INDEX IF NOT EXISTS preapproval_flags_office ON preapproval_flags (agency_id, run_id, office);
 
 CREATE TABLE IF NOT EXISTS preapproval_responses (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   flag_id TEXT NOT NULL REFERENCES preapproval_flags(id),
   -- Copied from the flag when the response is saved, so a later run's flag for the same case and element shows the same answer.
   case_key TEXT NOT NULL,
@@ -2325,7 +2325,7 @@ CREATE TABLE IF NOT EXISTS preapproval_responses (
   -- Only dismissing a flag needs a reason.
   CHECK (outcome <> 'not_needed' OR (reason IS NOT NULL AND length(btrim(reason)) >= 10))
 );
-CREATE INDEX IF NOT EXISTS preapproval_responses_case ON preapproval_responses (tenant_id, case_key, element_code, responded_at);
+CREATE INDEX IF NOT EXISTS preapproval_responses_case ON preapproval_responses (agency_id, case_key, element_code, responded_at);
 
 CREATE OR REPLACE FUNCTION preapproval_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -2347,7 +2347,7 @@ CREATE TRIGGER preapproval_responses_no_truncate BEFORE TRUNCATE ON preapproval_
 -- ===== Creates model_sources, the register of where each model or rule list comes from and the license or written permission to use it (X-3.5); a row is never edited, only ended
 CREATE TABLE IF NOT EXISTS model_sources (
   id            TEXT PRIMARY KEY,
-  tenant_id     TEXT NOT NULL,
+  agency_id     TEXT NOT NULL,
   name          TEXT NOT NULL,
   basis         TEXT NOT NULL CHECK (basis IN ('open_license','written_permission','own_work')),
   license_id    TEXT,                          -- an SPDX identifier when basis is open_license
@@ -2358,7 +2358,7 @@ CREATE TABLE IF NOT EXISTS model_sources (
   recorded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   ended_by      TEXT,
   ended_at      TIMESTAMPTZ,
-  UNIQUE (tenant_id, name),
+  UNIQUE (agency_id, name),
   CHECK (basis <> 'open_license' OR (license_id IS NOT NULL AND terms_url IS NOT NULL)),
   CHECK (basis <> 'written_permission' OR evidence_sha256 IS NOT NULL)
 );
@@ -2377,7 +2377,7 @@ CREATE TRIGGER model_sources_guard_trg BEFORE UPDATE OR DELETE ON model_sources 
 
 -- ===== Creates data_dictionary, each State's list of case identifiers with their format and the State system field each comes from (X-20.7); a change is a new value, and the audit chain keeps the old one
 CREATE TABLE IF NOT EXISTS data_dictionary (
-  tenant_id   TEXT NOT NULL,
+  agency_id   TEXT NOT NULL,
   identifier  TEXT NOT NULL CHECK (identifier IN ('case_number','household_id','client_id')),
   charset     TEXT NOT NULL CHECK (charset IN ('digits','letters_digits','letters_digits_dash')),
   min_length  INT NOT NULL CHECK (min_length BETWEEN 1 AND 40),
@@ -2387,14 +2387,14 @@ CREATE TABLE IF NOT EXISTS data_dictionary (
   description TEXT,
   set_by      TEXT NOT NULL,
   set_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, identifier),
+  PRIMARY KEY (agency_id, identifier),
   CHECK (min_length <= max_length)
 );
 
 -- ===== Creates help_content: versioned help contacts and per-role help, proposed by one person and approved by a State QC Director (gate HG-12)
 CREATE TABLE IF NOT EXISTS help_content (
   id TEXT PRIMARY KEY,
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   version INTEGER,
   base_version INTEGER NOT NULL DEFAULT 0,
   body JSONB NOT NULL,
@@ -2405,15 +2405,15 @@ CREATE TABLE IF NOT EXISTS help_content (
   decided_by TEXT REFERENCES users(id),
   decided_at TIMESTAMPTZ,
   decision_note TEXT,
-  UNIQUE (tenant_id, version)
+  UNIQUE (agency_id, version)
 );
-CREATE INDEX IF NOT EXISTS help_content_status ON help_content (tenant_id, status);
+CREATE INDEX IF NOT EXISTS help_content_status ON help_content (agency_id, status);
 
 -- ===== Account management (NIST 800-53 AC-2 with FedRAMP Moderate values): notices to the security role, unusual-use baselines, access reviews.
 -- Notices to the security role (ISSO): account changes within 8 hours (AC-2(h)), unusual use of privileged accounts (AC-2(12)), inactivity and review events.
 CREATE TABLE IF NOT EXISTS security_notices (
   id              UUID PRIMARY KEY,
-  tenant_id       TEXT NOT NULL,
+  agency_id       TEXT NOT NULL,
   kind            TEXT NOT NULL CHECK (kind IN ('account_change','unusual_use','inactivity','access_review')),
   signal          TEXT NOT NULL,
   subject_user_id TEXT REFERENCES users(id),
@@ -2424,11 +2424,11 @@ CREATE TABLE IF NOT EXISTS security_notices (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   acknowledged_at TIMESTAMPTZ,
   acknowledged_by TEXT REFERENCES users(id),
-  UNIQUE (tenant_id, dedupe_key),
+  UNIQUE (agency_id, dedupe_key),
   -- Nobody closes a notice about themselves.
   CONSTRAINT security_notices_not_self CHECK (acknowledged_by IS NULL OR subject_user_id IS NULL OR acknowledged_by <> subject_user_id)
 );
-CREATE INDEX IF NOT EXISTS security_notices_open ON security_notices (tenant_id, created_at DESC) WHERE acknowledged_at IS NULL;
+CREATE INDEX IF NOT EXISTS security_notices_open ON security_notices (agency_id, created_at DESC) WHERE acknowledged_at IS NULL;
 -- Who was told and when: the evidence for the 8-hour limit.
 CREATE TABLE IF NOT EXISTS security_notice_recipients (
   notice_id   UUID NOT NULL REFERENCES security_notices(id),
@@ -2439,26 +2439,26 @@ CREATE TABLE IF NOT EXISTS security_notice_recipients (
 );
 -- Networks and browsers a privileged person has signed in from, as keyed hashes only (AC-2(12); privacy: no address or browser string is kept).
 CREATE TABLE IF NOT EXISTS sign_in_profiles (
-  tenant_id  TEXT NOT NULL,
+  agency_id  TEXT NOT NULL,
   user_id    TEXT NOT NULL REFERENCES users(id),
   kind       TEXT NOT NULL CHECK (kind IN ('network','device')),
   value_hash TEXT NOT NULL,
   first_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_seen  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, user_id, kind, value_hash)
+  PRIMARY KEY (agency_id, user_id, kind, value_hash)
 );
 -- Access reviews (AC-2(j)): privileged accounts every 3 months, the rest every 12. Each item is one account as it stood when the review opened.
 CREATE TABLE IF NOT EXISTS access_reviews (
   id           UUID PRIMARY KEY,
-  tenant_id    TEXT NOT NULL,
+  agency_id    TEXT NOT NULL,
   scope        TEXT NOT NULL CHECK (scope IN ('privileged','standard')),
   opened_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   due_at       TIMESTAMPTZ NOT NULL,
   completed_at TIMESTAMPTZ
 );
-CREATE INDEX IF NOT EXISTS access_reviews_scope ON access_reviews (tenant_id, scope, opened_at DESC);
+CREATE INDEX IF NOT EXISTS access_reviews_scope ON access_reviews (agency_id, scope, opened_at DESC);
 -- Indexes for the account watch's reads of the audit log and sessions.
-CREATE INDEX IF NOT EXISTS audit_log_actor_ts ON audit_log (tenant_id, actor_id, ts);
+CREATE INDEX IF NOT EXISTS audit_log_actor_ts ON audit_log (agency_id, actor_id, ts);
 CREATE INDEX IF NOT EXISTS sessions_mfa_at ON sessions (mfa_at);
 CREATE TABLE IF NOT EXISTS access_review_items (
   review_id  UUID NOT NULL REFERENCES access_reviews(id),
@@ -2477,8 +2477,76 @@ CREATE TABLE IF NOT EXISTS access_review_items (
 );
 -- Where the account watch has read up to in the audit log and the sessions table.
 CREATE TABLE IF NOT EXISTS job_state (
-  tenant_id TEXT NOT NULL,
+  agency_id TEXT NOT NULL,
   name      TEXT NOT NULL,
   value     TEXT NOT NULL,
-  PRIMARY KEY (tenant_id, name)
+  PRIMARY KEY (agency_id, name)
 );
+
+-- ===== Agency separation (NIST SP 800-53 AC-3, AC-6; CMS ARC-AMPE AC-03; IRS Pub 1075 3.3.1).
+-- Each administering agency (the "State agency" of 7 CFR 271.2) has its own database. Inside it, every row
+-- names its agency, and row-level security limits each database login to its own agency's rows.
+-- The agency comes from the login itself (session_user), which only the database owner can map and which
+-- the application cannot change (SET ROLE changes current_user only; SET SESSION AUTHORIZATION needs a superuser).
+CREATE TABLE IF NOT EXISTS db_login_agency (
+  role_name  TEXT PRIMARY KEY,
+  agency_id  TEXT NOT NULL,
+  purpose    TEXT NOT NULL CHECK (purpose IN ('owner','app','reporting','audit_read')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- SECURITY DEFINER with a fixed search_path: a login cannot shadow the map with a temporary table of the same name,
+-- and logins need no read access to the map (which lists every login).
+CREATE OR REPLACE FUNCTION qcp_current_agency() RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
+  $$ SELECT agency_id FROM public.db_login_agency WHERE role_name = session_user $$;
+REVOKE ALL ON FUNCTION qcp_current_agency() FROM PUBLIC;
+DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()); END $$;
+
+-- The 18 tables that had no agency column get one, filled from the login.
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['scim_group_members','user_roles','totp_secrets','recovery_codes','webauthn_credentials','sessions','challenges',
+    'api_keys','rule_records','hearing_continuances','training_lessons','training_badge_awards','iee_rejects','iee_recompute_results',
+    'rule_start_corrections','qa_flag_items','security_notice_recipients','access_review_items'] LOOP
+    EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS agency_id TEXT NOT NULL DEFAULT qcp_current_agency()', t);
+  END LOOP;
+END $$;
+
+-- One group role per purpose. Logins are created per agency outside this file and made members of one group.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_app') THEN CREATE ROLE qcp_app NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_reporting') THEN CREATE ROLE qcp_reporting NOLOGIN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qcp_audit_read') THEN CREATE ROLE qcp_audit_read NOLOGIN; END IF;
+END $$;
+GRANT USAGE ON SCHEMA public TO qcp_app, qcp_reporting, qcp_audit_read;
+GRANT EXECUTE ON FUNCTION qcp_current_agency() TO qcp_app, qcp_reporting, qcp_audit_read;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO qcp_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO qcp_app;
+REVOKE INSERT, UPDATE, DELETE ON db_login_agency, schema_migrations FROM qcp_app;
+-- The audit log only grows (AU-9). Its triggers already refuse changes; the app login is not granted them either.
+REVOKE UPDATE, DELETE ON audit_log FROM qcp_app;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO qcp_reporting;
+-- Reporting reads case and workload data, never sign-in secrets or the login map.
+REVOKE SELECT ON db_login_agency, totp_secrets, recovery_codes, webauthn_credentials, sessions, challenges, api_keys FROM qcp_reporting;
+REVOKE SELECT ON users FROM qcp_reporting;
+DO $$ BEGIN
+  EXECUTE (SELECT format('GRANT SELECT (%s) ON users TO qcp_reporting', string_agg(quote_ident(column_name), ', '))
+           FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name <> 'password_hash');
+END $$;
+-- Tables added by later migrations get the same grants (row rules are added by each migration).
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO qcp_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO qcp_app;
+GRANT SELECT ON audit_log TO qcp_audit_read;
+
+-- Row rules on every table that names an agency. The owner (migrations) is not subject to them.
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOR t IN SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables x USING (table_schema, table_name)
+           WHERE c.table_schema = 'public' AND c.column_name = 'agency_id' AND x.table_type = 'BASE TABLE' AND c.table_name <> 'db_login_agency' LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS own_agency ON %I', t);
+    EXECUTE format('CREATE POLICY own_agency ON %I TO qcp_app, qcp_reporting, qcp_audit_read USING (agency_id = (SELECT qcp_current_agency())) WITH CHECK (agency_id = (SELECT qcp_current_agency()))', t);
+  END LOOP;
+END $$;

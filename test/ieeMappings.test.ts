@@ -25,9 +25,9 @@ const forState = (state: string, v = 1) => ({ ...base, id: `${state.toLowerCase(
 
 async function world() {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
   const mk = async (id: string, role: string, fresh = true): Promise<Principal> => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, tenant, `${id}@example.test`, id]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, agency, `${id}@example.test`, id]);
     await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
     return { id, kind: 'human', roles: [role], aal: 2, office: null, ...(fresh ? { mfaAt: new Date() } : {}) } as Principal;
   };

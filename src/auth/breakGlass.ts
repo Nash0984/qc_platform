@@ -7,13 +7,13 @@
  * @see DE-7.7 (docs/TEST_MAP.md)
  * @remarks
  * Data handled: The break-glass account's email, requester and approver ids, and the reason text; the password is hashed by `AuthService` and never returned. Audit entries are hash-chained.
- * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing needs approve or request; listing also allows audit:read. Humans only.
+ * Access: user:admin to provision, breakglass:request to request, breakglass:approve to approve; closing needs approve or request; listing and the set-up state also allow audit:read. Humans only.
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from '../domain/errors.js';
@@ -22,7 +22,7 @@ import type { AuthService } from './service.js';
 /** Local break-glass administrator: exists but is disabled; two other people approve a time-limited enablement; every sign-in is logged. */
 export class BreakGlassService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private auth: AuthService) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private auth: AuthService) { this.policy = new Policy(cfg); }
 
   private settings() {
     if (!this.cfg.breakGlass) throw new DomainError('BREAKGLASS_NOT_CONFIGURED', 'This state has not configured a break-glass account (email and the longest time it may stay enabled).', 503);
@@ -36,7 +36,7 @@ export class BreakGlassService {
     return this.audit.append({ actorId: p?.id ?? null, actorRoles: p?.roles, action, resourceType: 'break_glass', resourceId: id, outcome: 'success', detail });
   }
   private async account() {
-    return one<any>(this.db, 'SELECT id, status FROM users WHERE tenant_id=$1 AND email=$2', [this.cfg.tenantId, this.settings().email.toLowerCase()]);
+    return one<any>(this.db, 'SELECT id, status FROM users WHERE agency_id=$1 AND email=$2', [this.cfg.agencyId, this.settings().email.toLowerCase()]);
   }
 
   /** Create the account, disabled. Needs a strong password that is then kept sealed by the state (it is never shown again). */
@@ -54,9 +54,9 @@ export class BreakGlassService {
     if (p.kind !== 'human' || !this.policy.has(p, 'breakglass:request')) return this.deny(p, 'breakglass.request', 'no permission to request break-glass access');
     const why = z.string().trim().min(10).max(1000).parse(reason);
     if (!(await this.account())) throw new DomainError('no_account', 'The break-glass account has not been created', 409);
-    if (await one(this.db, `SELECT 1 FROM break_glass_requests WHERE tenant_id=$1 AND status IN ('pending','enabled')`, [this.cfg.tenantId])) throw new DomainError('already_open', 'A break-glass request is already open', 409);
+    if (await one(this.db, `SELECT 1 FROM break_glass_requests WHERE agency_id=$1 AND status IN ('pending','enabled')`, [this.cfg.agencyId])) throw new DomainError('already_open', 'A break-glass request is already open', 409);
     const id = randomUUID();
-    await this.db.query('INSERT INTO break_glass_requests (id,tenant_id,requested_by,reason) VALUES ($1,$2,$3,$4)', [id, this.cfg.tenantId, p.id, why]);
+    await this.db.query('INSERT INTO break_glass_requests (id,agency_id,requested_by,reason) VALUES ($1,$2,$3,$4)', [id, this.cfg.agencyId, p.id, why]);
     await this.log(p, 'breakglass.request', id, { reason: why });
     return { id };
   }
@@ -64,7 +64,7 @@ export class BreakGlassService {
   async approve(p: Principal, id: string): Promise<{ enabled: boolean; expiresAt?: string }> {
     const s = this.settings();
     if (p.kind !== 'human' || !this.policy.has(p, 'breakglass:approve')) return this.deny(p, 'breakglass.approve', 'no permission to approve break-glass access');
-    const r = await one<any>(this.db, 'SELECT * FROM break_glass_requests WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const r = await one<any>(this.db, 'SELECT * FROM break_glass_requests WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!r) throw new DomainError('not_found', 'Request not found', 404);
     if (r.status !== 'pending') throw new DomainError('wrong_state', 'This request is not waiting for approval', 409);
     if (r.requested_by === p.id) return this.deny(p, 'breakglass.approve', 'the requester cannot approve their own request');
@@ -88,7 +88,7 @@ export class BreakGlassService {
   async close(p: Principal, id: string): Promise<void> {
     this.settings();
     if (p.kind !== 'human' || !(this.policy.has(p, 'breakglass:approve') || this.policy.has(p, 'breakglass:request'))) return this.deny(p, 'breakglass.close', 'no permission');
-    const r = await one<any>(this.db, 'SELECT status FROM break_glass_requests WHERE id=$1 AND tenant_id=$2', [id, this.cfg.tenantId]);
+    const r = await one<any>(this.db, 'SELECT status FROM break_glass_requests WHERE id=$1 AND agency_id=$2', [id, this.cfg.agencyId]);
     if (!r) throw new DomainError('not_found', 'Request not found', 404);
     if (!['pending', 'enabled'].includes(r.status)) throw new DomainError('wrong_state', 'Already closed', 409);
     await this.db.query(`UPDATE break_glass_requests SET status=$2 WHERE id=$1`, [id, r.status === 'pending' ? 'cancelled' : 'closed']);
@@ -104,15 +104,21 @@ export class BreakGlassService {
   /** Run on a schedule and before each sign-in: an enablement past its time limit is switched off. */
   async sweep(): Promise<void> {
     if (!this.cfg.breakGlass) return;
-    const due = await q<any>(this.db, `SELECT id FROM break_glass_requests WHERE tenant_id=$1 AND status='enabled' AND expires_at < now()`, [this.cfg.tenantId]);
+    const due = await q<any>(this.db, `SELECT id FROM break_glass_requests WHERE agency_id=$1 AND status='enabled' AND expires_at < now()`, [this.cfg.agencyId]);
     for (const r of due) { await this.db.query(`UPDATE break_glass_requests SET status='expired' WHERE id=$1`, [r.id]); await this.disableAccount(); await this.log(null, 'breakglass.expire', r.id); }
   }
   /** Every sign-in by the account is recorded as a use of break-glass access. */
   async recordUse(email: string, ip?: string): Promise<void> {
     if (this.cfg.breakGlass && email.trim().toLowerCase() === this.cfg.breakGlass.email.toLowerCase()) await this.log(null, 'breakglass.use', undefined, { ip: ip ?? null });
   }
+  /** Whether the State has set up emergency access and created the account, and how long it may stay on. Same readers as the request list. */
+  async state(p: Principal) {
+    if (p.kind !== 'human' || !(this.policy.has(p, 'breakglass:approve') || this.policy.has(p, 'breakglass:request') || this.policy.has(p, 'audit:read'))) return this.deny(p, 'breakglass.list', 'no permission');
+    if (!this.cfg.breakGlass) return { configured: false, accountExists: false, maxHours: null };
+    return { configured: true, accountExists: !!(await this.account()), maxHours: this.cfg.breakGlass.maxHours };
+  }
   async list(p: Principal) {
     if (p.kind !== 'human' || !(this.policy.has(p, 'breakglass:approve') || this.policy.has(p, 'breakglass:request') || this.policy.has(p, 'audit:read'))) return this.deny(p, 'breakglass.list', 'no permission');
-    return q(this.db, `SELECT id, requested_by AS "requestedBy", reason, status, jsonb_array_length(approvals::jsonb) AS approvals, enabled_at AS "enabledAt", expires_at AS "expiresAt", created_at AS "createdAt" FROM break_glass_requests WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 100`, [this.cfg.tenantId]);
+    return q(this.db, `SELECT id, requested_by AS "requestedBy", reason, status, jsonb_array_length(approvals::jsonb) AS approvals, enabled_at AS "enabledAt", expires_at AS "expiresAt", created_at AS "createdAt" FROM break_glass_requests WHERE agency_id=$1 ORDER BY created_at DESC LIMIT 100`, [this.cfg.agencyId]);
   }
 }

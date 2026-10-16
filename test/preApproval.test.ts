@@ -69,13 +69,13 @@ async function world(opts: { on?: boolean } = {}) {
     c.brand.stateCode = "DE";
     c.preApproval = { enabled: opts.on ?? true, sourceLabel: "pending" };
   });
-  const tenant = e.cfg.tenantId;
+  const agency = e.cfg.agencyId;
   const dir = mkdtempSync(join(tmpdir(), "preapproval-"));
   const model = learnElementRules({ train: labelled(M1, 600, 1), validation: labelled(M2, 600, 2), provenance: "seeded" });
   // Only the wages list is published, so the expected flags are the same in every test.
   publishElementLists(dir, { ...model, trained: { "311": model.trained["311"]! } });
   const user = async (id: string, role: string, o: { ref?: string; boss?: string; office?: string | null } = {}): Promise<Principal> => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status, office, staff_ref, staff_manager_ref) VALUES ($1,$2,$3,$4,'human','active',$5,$6,$7)", [id, tenant, `${id}@example.test`, id, o.office ?? null, o.ref ?? null, o.boss ?? null]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status, office, staff_ref, staff_manager_ref) VALUES ($1,$2,$3,$4,'human','active',$5,$6,$7)", [id, agency, `${id}@example.test`, id, o.office ?? null, o.ref ?? null, o.boss ?? null]);
     await e.db.query("INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)", [id, role]);
     return { id, kind: "human", roles: [role], aal: 2, office: o.office ?? null, staffRef: o.ref ?? null, mfaAt: new Date() } as Principal;
   };
@@ -90,8 +90,8 @@ async function world(opts: { on?: boolean } = {}) {
   const qdir = await user("qd", "qc_director");
   const extract = async (cases: CanonicalCase[], at: string) => {
     const id = randomUUID();
-    await e.db.query("INSERT INTO iee_extracts (id, tenant_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by, loaded_at) VALUES ($1,$2,'pending','m',1,$3,$4,0,$5,$6)", [id, tenant, createHash("sha256").update(id).digest("hex"), cases.length, qdir.id, at]);
-    for (const c of cases) await e.db.query("INSERT INTO iee_cases (id, extract_id, tenant_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)", [randomUUID(), id, tenant, c.caseKey, JSON.stringify(c)]);
+    await e.db.query("INSERT INTO iee_extracts (id, agency_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by, loaded_at) VALUES ($1,$2,'pending','m',1,$3,$4,0,$5,$6)", [id, agency, createHash("sha256").update(id).digest("hex"), cases.length, qdir.id, at]);
+    for (const c of cases) await e.db.query("INSERT INTO iee_cases (id, extract_id, agency_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)", [randomUUID(), id, agency, c.caseKey, JSON.stringify(c)]);
     return id;
   };
   const svc = new PreApprovalService(e.db, e.cfg, e.audit, () => KEY, dir);

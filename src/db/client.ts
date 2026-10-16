@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres, runs the numbered SQL migrations under an advisory lock, and gives the rest of the product one query and transaction interface.
+ * @file Opens the database, either embedded PGlite or hosted Postgres over TCP, runs the numbered SQL migrations under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
@@ -13,6 +13,7 @@ import pg from 'pg';
 import { Pool as NeonPool, neonConfig } from '@neondatabase/serverless';
 import ws from 'ws';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 /** What every query runner offers: the database itself and the transaction handed to a `transaction()` callback. */
 export interface Queryable {
@@ -26,18 +27,47 @@ export interface Db extends Queryable {
   close(): Promise<void>;
 }
 
-/** The schema files, in order. The first is the whole schema as it stood before the first release; later changes go in new numbered files. */
+/** The schema files, in order. Before launch the first file is the whole schema and is edited in place; every database is then rebuilt from it. After launch, changes go in new numbered files and an applied file is never edited. */
 const MIGRATIONS = ['001_baseline.sql'];
 const migrationSql = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
-const TRACKING = 'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())';
-/** Runs each schema file that has not run yet and records it, so a file runs once. Files are also safe to run again, so a database made before this record existed starts cleanly. */
-async function migrate(c: { exec(sql: string): Promise<unknown>; query(sql: string, params?: any[]): Promise<{ rows: any[] }> }): Promise<void> {
+/** SHA-256 of a migration file's text, recorded when the file runs. */
+export const migrationChecksum = (sql: string) => createHash('sha256').update(sql).digest('hex');
+const TRACKING = [
+  'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
+  'ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT',
+].join(';\n');
+
+/** Thrown when a migration file differs from the copy this database applied. The database and the code no longer describe the same schema. */
+export class MigrationChangedError extends Error {
+  constructor(readonly file: string) {
+    super(`The schema file ${file} has changed since this database ran it, so the database and the code no longer match. `
+      + 'Before launch: rebuild this database from the current file (docs/DATABASE.md, "Rebuild a database"). '
+      + 'After launch: put the change back in the old file and add it as a new numbered file instead.');
+    this.name = 'MigrationChangedError';
+  }
+}
+
+type MigrationRunner = { exec(sql: string): Promise<unknown>; query(sql: string, params?: any[]): Promise<{ rows: any[] }> };
+/**
+ * Runs each schema file that has not run yet and records it with its checksum, so a file runs once.
+ * A file already run must still match its recorded checksum; if it does not, the database is out of date and start-up stops.
+ * A row recorded before checksums existed gets the current file's checksum, with a warning, because its original text is unknown.
+ */
+async function migrate(c: MigrationRunner): Promise<void> {
   await c.exec(TRACKING);
-  const done = new Set((await c.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name as string));
+  const done = new Map((await c.query('SELECT name, checksum FROM schema_migrations')).rows.map((r) => [r.name as string, r.checksum as string | null]));
   for (const f of MIGRATIONS) {
-    if (done.has(f)) continue;
-    await c.exec(migrationSql(f));
-    await c.query('INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [f]);
+    const sql = migrationSql(f), sum = migrationChecksum(sql);
+    if (done.has(f)) {
+      const recorded = done.get(f);
+      if (recorded == null) {
+        console.warn(`database: ${f} was recorded before checksums existed; assuming it matches the current file.`);
+        await c.query('UPDATE schema_migrations SET checksum = $2 WHERE name = $1', [f, sum]);
+      } else if (recorded !== sum) throw new MigrationChangedError(f);
+      continue;
+    }
+    await c.exec(sql);
+    await c.query('INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET checksum = EXCLUDED.checksum', [f, sum]);
   }
 }
 /** Held for the whole migration run so two servers starting together cannot both change the schema. */
@@ -101,13 +131,24 @@ export type PgOptions = {
   migrationUrl?: string;
   /** Largest number of connections this server keeps open. */
   max?: number;
+  /** TCP unless the network allows only HTTPS out. */
+  transport?: Transport;
 };
 
-/** Neon hosts use Neon's own driver (WebSocket transport); any other Postgres uses the standard driver. */
-const isNeon = (url: string) => /\.neon\.tech(:|\/|$)/.test(new URL(url).host);
-const newPool = (url: string, max: number): pg.Pool => {
-  if (isNeon(url)) neonConfig.webSocketConstructor = ws;
-  const Pool = (isNeon(url) ? NeonPool : pg.Pool) as typeof pg.Pool;
+/**
+ * How the server reaches hosted Postgres. `tcp` (the default) is node-postgres over TCP port 5432, which Neon's connection guide
+ * recommends for a long-running server (https://neon.com/docs/connect/choose-connection). `websocket` is Neon's driver over port 443,
+ * for a network that allows only HTTPS out; it works only with Neon.
+ */
+export type Transport = 'tcp' | 'websocket';
+export function transportFrom(value: string | undefined): Transport {
+  if (value === undefined || value === '' || value === 'tcp') return 'tcp';
+  if (value === 'websocket') return 'websocket';
+  throw new Error(`DATABASE_TRANSPORT is "${value}". Use tcp (the default) or websocket.`);
+}
+const newPool = (url: string, max: number, transport: Transport): pg.Pool => {
+  if (transport === 'websocket') neonConfig.webSocketConstructor = ws;
+  const Pool = (transport === 'websocket' ? NeonPool : pg.Pool) as typeof pg.Pool;
   const pool = new Pool({ connectionString: url, max, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, query_timeout: 60_000, types });
   // An idle connection dropped by the host must not crash the server; the pool replaces it.
   pool.on('error', (e) => console.error('database pool: idle connection error:', e.message));
@@ -116,22 +157,24 @@ const newPool = (url: string, max: number): pg.Pool => {
 
 /** Opens a hosted Postgres (Neon, Aurora, RDS) and brings its schema up to date under an advisory lock. */
 export async function openPgDb(o: PgOptions): Promise<Db> {
-  const migrator = newPool(o.migrationUrl ?? o.url, 1);
+  const transport = o.transport ?? 'tcp';
+  const migrator = newPool(o.migrationUrl ?? o.url, 1, transport);
   const c = await migrator.connect();
   try {
     await c.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
     try { await migrate({ exec: (sql) => c.query(sql), query: (sql, params) => c.query(sql, params) }); }
     finally { await c.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]); }
   } finally { c.release(); await migrator.end(); }
-  return new PgDb(newPool(o.url, o.max ?? 10));
+  return new PgDb(newPool(o.url, o.max ?? 10, transport));
 }
 
 /**
  * Chooses the database from the environment. DATABASE_URL (pooled on Neon) selects hosted Postgres,
- * DATABASE_URL_DIRECT (direct on Neon) is used for migrations, and with neither set the embedded database in QCP_DB_DIR is used.
+ * DATABASE_URL_DIRECT (direct on Neon) is used for migrations, DATABASE_TRANSPORT picks tcp (default) or websocket,
+ * and with no DATABASE_URL the embedded database in QCP_DB_DIR is used.
  */
 export async function openDbFromEnv(env: NodeJS.ProcessEnv = process.env): Promise<Db> {
-  if (env.DATABASE_URL) return openPgDb({ url: env.DATABASE_URL, migrationUrl: env.DATABASE_URL_DIRECT, max: env.DATABASE_POOL_MAX ? Number(env.DATABASE_POOL_MAX) : undefined });
+  if (env.DATABASE_URL) return openPgDb({ url: env.DATABASE_URL, migrationUrl: env.DATABASE_URL_DIRECT, max: env.DATABASE_POOL_MAX ? Number(env.DATABASE_POOL_MAX) : undefined, transport: transportFrom(env.DATABASE_TRANSPORT) });
   return openLocalDb(env.QCP_DB_DIR ?? 'data/pgdata');
 }
 

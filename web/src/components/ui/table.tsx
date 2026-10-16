@@ -11,11 +11,30 @@ const Table = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const panel = React.useContext(TableLabel)
   const label = props["aria-label"] ?? panel
+  const own = React.useRef<HTMLTableElement | null>(null)
+  // On a phone each row stacks into a block (USWDS usa-table--stacked). Every cell needs its column name as data-label,
+  // copied here from the header row after each render so no page has to repeat it.
+  React.useLayoutEffect(() => {
+    const t = own.current
+    if (!t) return
+    const heads = [...t.querySelectorAll("thead tr:last-child th")].map((h) => (h.textContent ?? "").trim())
+    if (!heads.length) return
+    t.querySelectorAll("tbody tr").forEach((tr) => {
+      ;[...tr.children].forEach((c, i) => {
+        if (heads[i] && c.getAttribute("data-label") !== heads[i]) c.setAttribute("data-label", heads[i])
+      })
+    })
+  })
+  const setRef = (el: HTMLTableElement | null) => {
+    own.current = el
+    if (typeof ref === "function") ref(el)
+    else if (ref) ref.current = el
+  }
   return (
     <div tabIndex={0} {...(label ? { role: "region", "aria-label": label } : {})} className="relative w-full overflow-auto">
       <table
-        ref={ref}
-        className={cn("usa-table usa-table--borderless margin-y-0 w-full", className)}
+        ref={setRef}
+        className={cn("usa-table usa-table--borderless usa-table--stacked margin-y-0 w-full", className)}
         {...props}
         aria-label={label}
       />

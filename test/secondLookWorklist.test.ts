@@ -40,8 +40,8 @@ async function world(n = 50, negatives = 2) {
   const base = JSON.parse(t.data);
   for (let i = 0; i < n + negatives; i++) {
     const data = { ...base, ew: { ...base.ew, hh: 1 + (i % 5) } };
-    await e.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
-      [randomUUID(), t.tenant_id, `WL-${i}`, `WL${1000 + i}`, i >= n ? 'Negative' : 'Active', MONTH, t.office, t.reviewer_id, t.due_date, JSON.stringify(data)]);
+    await e.db.query('INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
+      [randomUUID(), t.agency_id, `WL-${i}`, `WL${1000 + i}`, i >= n ? 'Negative' : 'Active', MONTH, t.office, t.reviewer_id, t.due_date, JSON.stringify(data)]);
   }
   return { e, svc, supervisor: human('sup-1', 'qc_supervisor'), director: human('dir-1', 'qc_director'), reviewer: human('rev-1', 'qc_reviewer') };
 }
@@ -122,7 +122,7 @@ test('decisions: a case not reviewed needs a reason, a reviewer cannot decide, t
   for (const sql of ['UPDATE second_look_dispositions SET reason=$1', 'DELETE FROM second_look_dispositions WHERE $1::text IS NOT NULL', 'UPDATE second_look_worklist SET position=position WHERE $1::text IS NOT NULL', 'DELETE FROM second_look_runs WHERE $1::text IS NOT NULL', 'TRUNCATE second_look_worklist'])
     await assert.rejects(() => e.db.query(sql, sql.includes('$1') ? ['x'] : []), /append-only|cannot truncate/);
   const denied = (await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='second_look.disposition' AND outcome='deny'")).rows[0].n; assert.equal(denied, 1, 'the refusal is on the audit trail');
-  await assert.rejects(() => e.db.query("INSERT INTO second_look_dispositions (id, tenant_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ('d1', 't', $1, $2, 'not_reviewed', NULL, 'x')", [run.id, item.predictionId]), /check|violates/i);
+  await assert.rejects(() => e.db.query("INSERT INTO second_look_dispositions (id, agency_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ('d1', 't', $1, $2, 'not_reviewed', NULL, 'x')", [run.id, item.predictionId]), /check|violates/i);
 });
 
 test('the run report compares how many cases in each group were found to need correction, and only state analytics may read it', async () => {
@@ -146,9 +146,9 @@ test('the run report compares how many cases in each group were found to need co
 
 async function withReviewers(w: Awaited<ReturnType<typeof world>>) {
   const { e } = w;
-  const t = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id;
+  const t = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id;
   const mkUser = async (id: string, supervisor: string | null, role = 'qc_reviewer') => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)", [id, t, `${id}@example.test`, id, supervisor]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)", [id, t, `${id}@example.test`, id, supervisor]);
     await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
   };
   await mkUser('sup-1', null, 'qc_supervisor'); await mkUser('sup-2', null, 'qc_supervisor');

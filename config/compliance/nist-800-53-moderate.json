@@ -109,7 +109,7 @@
       "family": "AC",
       "title": "Least privilege",
       "status": "implemented",
-      "how": "Roles are tenant configuration with minimum permissions; service accounts get only adapter permissions.",
+      "how": "Roles are agency configuration with minimum permissions; service accounts get only adapter permissions.",
       "evidence": [
         {
           "type": "doc",
@@ -387,7 +387,7 @@
       "family": "CM",
       "title": "Baseline configuration",
       "status": "implemented",
-      "how": "A State is two files under version control; the environment and tenant are checked at start.",
+      "how": "A State is two files under version control; the environment and agency are checked at start.",
       "evidence": [
         {
           "type": "code",

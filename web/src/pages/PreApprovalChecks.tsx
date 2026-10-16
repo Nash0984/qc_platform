@@ -19,8 +19,9 @@ import {
   Actions,
   AreaField,
   Form,
+  Field,
   Group,
-  TextField,
+  useCheck,
 } from "@/components/app/form";
 import {
   Banner,
@@ -31,7 +32,6 @@ import {
   Loading,
   PageHead,
   Panel,
-  SummaryBox,
 } from "@/components/app/bits";
 import {
   Table,
@@ -83,8 +83,11 @@ function Answer({ flag, onDone }: { flag: Flag; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const needReason = outcome === "not_needed";
-  const short = needReason && reason.trim().length < 10;
-  const save = async () => {
+  const chk = useCheck([
+    ["outcome", !!outcome, "Choose what you did"],
+    ["reason", !needReason || reason.trim().length >= 10, "Write at least 10 characters on why it is not needed"],
+  ]);
+  const save = chk.submit(async () => {
     setBusy(true);
     try {
       await api("POST", "/api/pre-approval/respond", {
@@ -99,10 +102,14 @@ function Answer({ flag, onDone }: { flag: Flag; onDone: () => void }) {
     } finally {
       setBusy(false);
     }
-  };
+  });
   return (
-    <Form onSubmit={save} className="mt-2">
-      <Group legend={`What did you do about ${flag.element.name}?`}>
+    <Form onSubmit={save} className="mt-2" check={chk}>
+      <Group
+        id={chk.id("outcome")}
+        error={chk.err("outcome")}
+        legend={`What did you do about ${flag.element.name}?`}
+      >
         <RadioGroup value={outcome} onValueChange={setOutcome}>
           {OUTCOMES.map(([k, l]) => (
             <label
@@ -117,17 +124,18 @@ function Answer({ flag, onDone }: { flag: Flag; onDone: () => void }) {
       </Group>
       {needReason && (
         <AreaField
+          id={chk.id("reason")}
+          error={chk.err("reason")}
           label="Why is it not needed?"
-          hint="Write at least 10 characters. Your supervisor can read this."
+          hint={`Write at least 10 characters. Your supervisor can read this. ${reason.trim().length} typed.`}
           rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          error={reason && short ? "Write at least 10 characters." : undefined}
         />
       )}
       <Actions>
-        <Button type="submit" disabled={!outcome || short || busy}>
-          Save
+        <Button type="submit" disabled={busy}>
+          Save the answer
         </Button>
       </Actions>
     </Form>
@@ -226,6 +234,7 @@ function Lookup({
   const [num, setNum] = useState("");
   const [found, setFound] = useState<View | null>(null);
   const [busy, setBusy] = useState(false);
+  const [missing, setMissing] = useState(false);
   const look = async () => {
     setBusy(true);
     try {
@@ -241,27 +250,51 @@ function Lookup({
     }
   };
   return (
-    <Panel
-      title="Look up a case"
-      hint="Type the case number from the eligibility system. The number is not saved."
-    >
-      <Form onSubmit={look}>
-        <TextField
+    <section aria-labelledby="lookup-h" className="mb-6">
+      <h2 id="lookup-h" className="mb-2 text-xl font-bold">
+        Look up a case
+      </h2>
+      <form
+        role="search"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!num.trim()) {
+            setMissing(true);
+            return;
+          }
+          setMissing(false);
+          void look();
+        }}
+      >
+        <Field
+          id="lookup-case"
           label="Case number"
-          value={num}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => {
-            setNum(e.target.value);
-            setFound(null);
-          }}
-        />
-        <Actions>
-          <Button type="submit" disabled={num.trim().length < 3 || busy}>
-            Look up the case
-          </Button>
-        </Actions>
-      </Form>
+          hint="The number from the eligibility system. It is not saved."
+          error={missing ? "Enter the case number" : undefined}
+        >
+          {(a) => (
+            <div className="usa-search">
+              <input
+                {...a}
+                className={`usa-input${missing ? " usa-input--error" : ""}`}
+                type="search"
+                name="case-number"
+                autoComplete="off"
+                spellCheck={false}
+                value={num}
+                onChange={(e) => {
+                  setNum(e.target.value);
+                  setFound(null);
+                }}
+              />
+              <button className="usa-button" type="submit" disabled={busy}>
+                <span className="usa-search__submit-text">Look up the case</span>
+              </button>
+            </div>
+          )}
+        </Field>
+      </form>
       <div aria-live="polite" className="mt-3">
         {found &&
           (found.items.length ? (
@@ -283,7 +316,7 @@ function Lookup({
             </Empty>
           ))}
       </div>
-    </Panel>
+    </section>
   );
 }
 
@@ -301,14 +334,16 @@ export default function PreApprovalChecks() {
     <div>
       <PageHead
         title="Extra checks before approval"
-        sub="Cases where a pattern from past reviews suggests a second look at one element before you approve."
+        sub="Cases that may need a second look at one part, such as wages or shelter costs, before you approve."
       />
-      <SummaryBox title="Advice only">
-        <p>
-          An extra check never holds up an approval. It never changes the {S.ref.processingDays}-day
-          processing clock. Approve on time, and use the check if it helps you.
-        </p>
-      </SummaryBox>
+      <div className="usa-alert usa-alert--info usa-alert--slim mb-4">
+        <div className="usa-alert__body">
+          <p className="usa-alert__text">
+            <b>Advice only.</b> A check never delays approval or the{" "}
+            {S.ref.processingDays}-day clock.
+          </p>
+        </div>
+      </div>
       {v.practiceData && (
         <Banner tone="warn">
           These checks use practice data. Do not rely on them for real cases.
@@ -320,11 +355,6 @@ export default function PreApprovalChecks() {
           that is not listed here was not necessarily clear.
         </Banner>
       )}
-      <p className="mb-4 text-sm text-muted-foreground">
-        {v.checkedAt
-          ? `Last checked ${when(v.checkedAt)}.`
-          : "No check has run yet."}
-      </p>
 
       <Lookup canRecord={canRecord} onDone={view.reload} />
 
@@ -365,13 +395,23 @@ export default function PreApprovalChecks() {
       )}
 
       <section aria-label="Cases with extra checks" className="mt-6">
-        <h2 className="mb-3 text-xl font-bold">
+        <h2 className="mb-1 text-xl font-bold">
           Cases with extra checks{open ? ` (${open} not answered)` : ""}
         </h2>
+        {v.checkedAt && (
+          <p className="mb-3 text-sm text-muted-foreground">
+            Last checked {when(v.checkedAt)}.
+          </p>
+        )}
         {!v.items.length ? (
-          <Empty>
-            No cases are listed. Cases appear here after the next check runs.
-          </Empty>
+          <Panel>
+            <Empty>
+              {v.checkedAt
+                ? `No cases are listed. The last check ran ${when(v.checkedAt)}. Checks run on the schedule your State sets.`
+                : "No check has run yet. Checks run on the schedule your State sets."}{" "}
+              To check one case now, use <a className="usa-link" href="#lookup-case">Look up a case</a> above.
+            </Empty>
+          </Panel>
         ) : (
           v.items.map((i) => (
             <CaseCard

@@ -25,24 +25,24 @@ const status = (n: number) => (x: any) => x.status === n;
 
 async function world() {
   const e = await apiEnv();
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
-    await e.db.query("INSERT INTO users (id, tenant_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, tenant, `${id}@example.test`, id]);
+    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')", [id, agency, `${id}@example.test`, id]);
     await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
     return { id, kind: 'human', roles: [role], aal: 2, office: null, mfaAt: new Date() };
   };
   const admin = await mk('adm-1', 'system_admin'), director = await mk('dir-1', 'qc_director'), director2 = await mk('dir-2', 'qc_director');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit), svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const t = (await e.db.query<any>('SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1')).rows[0];
-  for (let i = 0; i < 6; i++) await e.db.query('INSERT INTO cases (id, tenant_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
-    [randomUUID(), t.tenant_id, `ST-${i}`, `ST${1000 + i}`, 'Active', MONTH, t.office, t.reviewer_id, t.due_date, t.data]);
-  const evidence = (listFile = FILE, roles: 'core' | 'core,buffer' = 'core', o = {}) => insertEvidence(e.db, tenant, listFile, roles, admin.id, o);
+  for (let i = 0; i < 6; i++) await e.db.query('INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
+    [randomUUID(), t.agency_id, `ST-${i}`, `ST${1000 + i}`, 'Active', MONTH, t.office, t.reviewer_id, t.due_date, t.data]);
+  const evidence = (listFile = FILE, roles: 'core' | 'core,buffer' = 'core', o = {}) => insertEvidence(e.db, agency, listFile, roles, admin.id, o);
   const activate = async (enabled: boolean, listFile = FILE, roles = 'core') => {
     const evidenceId = enabled ? await evidence(listFile, roles as 'core' | 'core,buffer') : undefined;
     const { id } = await settings.propose(admin, { enabled, listFile, roles, reason: 'Turn the screen on for the pilot', evidenceId });
     return settings.decide(director, id, { approve: true, note: 'Approved for the pilot' });
   };
-  return { e, tenant, admin, director, director2, settings, svc, activate, mk, evidence };
+  return { e, agency, admin, director, director2, settings, svc, activate, mk, evidence };
 }
 
 test('with nothing approved the screen is off, and neither a person nor the job can run it', async () => {

@@ -12,7 +12,7 @@
 import { createHmac, hkdfSync, randomUUID } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import type { TenantConfig } from "../config.js";
+import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import type { AuthService } from "../auth/service.js";
 import type { Principal } from "../policy/permissions.js";
@@ -133,7 +133,7 @@ export class AccountWatch {
   private key: Buffer;
   constructor(
     private db: Db,
-    private cfg: TenantConfig,
+    private cfg: AgencyConfig,
     private audit: Audit,
     private auth: AuthService,
     dataKey: Buffer,
@@ -176,9 +176,9 @@ export class AccountWatch {
     const until = new Date(now.getTime() + 15 * 60_000).toISOString();
     const r = await one<{ value: string }>(
       this.db,
-      `INSERT INTO job_state (tenant_id, name, value) VALUES ($1,'account_watch_lease',$2)
-       ON CONFLICT (tenant_id, name) DO UPDATE SET value=EXCLUDED.value WHERE job_state.value < $3 RETURNING value`,
-      [this.cfg.tenantId, until, now.toISOString()],
+      `INSERT INTO job_state (agency_id, name, value) VALUES ($1,'account_watch_lease',$2)
+       ON CONFLICT (agency_id, name) DO UPDATE SET value=EXCLUDED.value WHERE job_state.value < $3 RETURNING value`,
+      [this.cfg.agencyId, until, now.toISOString()],
     );
     return !!r;
   }
@@ -187,16 +187,16 @@ export class AccountWatch {
       (
         await one<{ value: string }>(
           this.db,
-          "SELECT value FROM job_state WHERE tenant_id=$1 AND name=$2",
-          [this.cfg.tenantId, name],
+          "SELECT value FROM job_state WHERE agency_id=$1 AND name=$2",
+          [this.cfg.agencyId, name],
         )
       )?.value ?? null
     );
   }
   private async setState(name: string, value: string) {
     await this.db.query(
-      "INSERT INTO job_state (tenant_id, name, value) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, name) DO UPDATE SET value=EXCLUDED.value",
-      [this.cfg.tenantId, name, value],
+      "INSERT INTO job_state (agency_id, name, value) VALUES ($1,$2,$3) ON CONFLICT (agency_id, name) DO UPDATE SET value=EXCLUDED.value",
+      [this.cfg.agencyId, name, value],
     );
   }
 
@@ -207,9 +207,9 @@ export class AccountWatch {
     const rows = await q<{ id: string }>(
       this.db,
       `SELECT DISTINCT u.id FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id
-        WHERE u.tenant_id=$1 AND (ur.role_id = ANY($2) OR u.kind='service' OR lower(u.email)=lower($3))`,
+        WHERE u.agency_id=$1 AND (ur.role_id = ANY($2) OR u.kind='service' OR lower(u.email)=lower($3))`,
       [
-        this.cfg.tenantId,
+        this.cfg.agencyId,
         this.am.privilegedRoles,
         this.cfg.breakGlass?.email ?? "",
       ],
@@ -243,8 +243,8 @@ export class AccountWatch {
     const rows = await q<{ id: string }>(
       this.db,
       `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id
-        WHERE u.tenant_id=$1 AND u.status='active' AND u.kind='human' AND ur.role_id = ANY($2) AND u.id <> $3`,
-      [this.cfg.tenantId, roles, except ?? ""],
+        WHERE u.agency_id=$1 AND u.status='active' AND u.kind='human' AND ur.role_id = ANY($2) AND u.id <> $3`,
+      [this.cfg.agencyId, roles, except ?? ""],
     );
     return rows.map((r) => r.id);
   }
@@ -271,11 +271,11 @@ export class AccountWatch {
     const notify = await this.db.transaction(async (tx) => {
       const made = await one<{ id: string }>(
         tx,
-        `INSERT INTO security_notices (id, tenant_id, kind, signal, subject_user_id, message, detail, dedupe_key, happened_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (tenant_id, dedupe_key) DO NOTHING RETURNING id`,
+        `INSERT INTO security_notices (id, agency_id, kind, signal, subject_user_id, message, detail, dedupe_key, happened_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (agency_id, dedupe_key) DO NOTHING RETURNING id`,
         [
           id,
-          this.cfg.tenantId,
+          this.cfg.agencyId,
           n.kind,
           n.signal,
           n.subject,
@@ -373,8 +373,8 @@ export class AccountWatch {
     const rows = await q<any>(
       this.db,
       `SELECT id, email, COALESCE(last_active_at, created_at) AS since FROM users
-        WHERE tenant_id=$1 AND status='active' AND kind='human' AND lower(email) <> lower($2)`,
-      [this.cfg.tenantId, this.cfg.breakGlass?.email ?? ""],
+        WHERE agency_id=$1 AND status='active' AND kind='human' AND lower(email) <> lower($2)`,
+      [this.cfg.agencyId, this.cfg.breakGlass?.email ?? ""],
     );
     let warned = 0,
       disabled = 0;
@@ -403,11 +403,11 @@ export class AccountWatch {
         const left = limit - idle;
         const message = `Your account has not been used for ${idle} days. Sign in within ${left} day${left === 1 ? "" : "s"} or it will be switched off.`;
         const r = await this.db.query(
-          `INSERT INTO account_notices (id, tenant_id, user_id, kind, message, dedupe_key) VALUES ($1,$2,$3,'inactivity_warning',$4,$5)
-           ON CONFLICT (tenant_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING id`,
+          `INSERT INTO account_notices (id, agency_id, user_id, kind, message, dedupe_key) VALUES ($1,$2,$3,'inactivity_warning',$4,$5)
+           ON CONFLICT (agency_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING id`,
           [
             randomUUID(),
-            this.cfg.tenantId,
+            this.cfg.agencyId,
             u.id,
             message,
             `inactivity:${u.id}:${since.toISOString()}:${before}`,
@@ -438,8 +438,8 @@ export class AccountWatch {
     const keys = await q<any>(
       this.db,
       `SELECT k.id, k.user_id, k.label, COALESCE(k.last_used_at, k.created_at) AS since FROM api_keys k JOIN users u ON u.id=k.user_id
-        WHERE u.tenant_id=$1 AND k.revoked_at IS NULL`,
-      [this.cfg.tenantId],
+        WHERE u.agency_id=$1 AND k.revoked_at IS NULL`,
+      [this.cfg.agencyId],
     );
     let n = 0;
     for (const k of keys) {
@@ -485,7 +485,7 @@ export class AccountWatch {
 
   private keyed(kind: string, value: string) {
     return createHmac("sha256", this.key)
-      .update(`${this.cfg.tenantId}|${kind}|${value}`)
+      .update(`${this.cfg.agencyId}|${kind}|${value}`)
       .digest("hex")
       .slice(0, 40);
   }
@@ -504,9 +504,9 @@ export class AccountWatch {
     const rows = await q<any>(
       this.db,
       `SELECT s.user_id, s.ip, s.ua, s.mfa_at FROM sessions s JOIN users u ON u.id=s.user_id
-        WHERE u.tenant_id=$1 AND s.stage='full' AND s.mfa_at > $2 AND s.mfa_at <= $3 ORDER BY s.mfa_at LIMIT 5000`,
+        WHERE u.agency_id=$1 AND s.stage='full' AND s.mfa_at > $2 AND s.mfa_at <= $3 ORDER BY s.mfa_at LIMIT 5000`,
       [
-        this.cfg.tenantId,
+        this.cfg.agencyId,
         new Date(new Date(from).getTime() - 15 * 60_000).toISOString(),
         now.toISOString(),
       ],
@@ -524,8 +524,8 @@ export class AccountWatch {
         const hash = this.keyed(kind, value);
         const known = await q<any>(
           this.db,
-          "SELECT value_hash, last_seen FROM sign_in_profiles WHERE tenant_id=$1 AND user_id=$2 AND kind=$3",
-          [this.cfg.tenantId, s.user_id, kind],
+          "SELECT value_hash, last_seen FROM sign_in_profiles WHERE agency_id=$1 AND user_id=$2 AND kind=$3",
+          [this.cfg.agencyId, s.user_id, kind],
         );
         const seen = known.find((k) => k.value_hash === hash);
         const recent =
@@ -547,9 +547,9 @@ export class AccountWatch {
             detail: kind === "device" ? { device: value } : {},
           });
         await this.db.query(
-          `INSERT INTO sign_in_profiles (tenant_id, user_id, kind, value_hash, first_seen, last_seen) VALUES ($1,$2,$3,$4,$5,$5)
-           ON CONFLICT (tenant_id, user_id, kind, value_hash) DO UPDATE SET last_seen=GREATEST(sign_in_profiles.last_seen, EXCLUDED.last_seen)`,
-          [this.cfg.tenantId, s.user_id, kind, hash, at],
+          `INSERT INTO sign_in_profiles (agency_id, user_id, kind, value_hash, first_seen, last_seen) VALUES ($1,$2,$3,$4,$5,$5)
+           ON CONFLICT (agency_id, user_id, kind, value_hash) DO UPDATE SET last_seen=GREATEST(sign_in_profiles.last_seen, EXCLUDED.last_seen)`,
+          [this.cfg.agencyId, s.user_id, kind, hash, at],
         );
       }
       if (!this.inHours(at)) await this.offHours(s.user_id, at);
@@ -580,8 +580,8 @@ export class AccountWatch {
       // First run: look back 8 hours, the AC-2(h) window, rather than through all history.
       const r = await one<{ seq: string }>(
         this.db,
-        "SELECT COALESCE(MIN(seq)-1, (SELECT COALESCE(MAX(seq),0) FROM audit_log WHERE tenant_id=$1)) AS seq FROM audit_log WHERE tenant_id=$1 AND ts > $2",
-        [this.cfg.tenantId, new Date(now.getTime() - 8 * 3600_000)],
+        "SELECT COALESCE(MIN(seq)-1, (SELECT COALESCE(MAX(seq),0) FROM audit_log WHERE agency_id=$1)) AS seq FROM audit_log WHERE agency_id=$1 AND ts > $2",
+        [this.cfg.agencyId, new Date(now.getTime() - 8 * 3600_000)],
       );
       cursor = String(r?.seq ?? 0);
     }
@@ -591,8 +591,8 @@ export class AccountWatch {
     for (let batch = 0; batch < 50; batch++) {
       const rows: any[] = await q<any>(
         this.db,
-        "SELECT seq, ts, actor_id, action, resource_id, outcome, detail FROM audit_log WHERE tenant_id=$1 AND seq > $2 ORDER BY seq LIMIT 5000",
-        [this.cfg.tenantId, cursor],
+        "SELECT seq, ts, actor_id, action, resource_id, outcome, detail FROM audit_log WHERE agency_id=$1 AND seq > $2 ORDER BY seq LIMIT 5000",
+        [this.cfg.agencyId, cursor],
       );
       if (!rows.length) break;
       await this.auditBatch(rows, privileged);
@@ -602,8 +602,8 @@ export class AccountWatch {
     await this.setState("audit_cursor", cursor);
     const behind = await one<{ ts: string | null }>(
       this.db,
-      "SELECT min(ts) AS ts FROM audit_log WHERE tenant_id=$1 AND seq > $2",
-      [this.cfg.tenantId, cursor],
+      "SELECT min(ts) AS ts FROM audit_log WHERE agency_id=$1 AND seq > $2",
+      [this.cfg.agencyId, cursor],
     );
     if (behind?.ts && now.getTime() - new Date(behind.ts).getTime() > 3600_000)
       await this.audit.append({
@@ -713,8 +713,8 @@ export class AccountWatch {
       if (r.action === "breakglass.use") {
         const bg = await one<{ id: string }>(
           this.db,
-          "SELECT id FROM users WHERE tenant_id=$1 AND lower(email)=lower($2)",
-          [this.cfg.tenantId, this.cfg.breakGlass?.email ?? ""],
+          "SELECT id FROM users WHERE agency_id=$1 AND lower(email)=lower($2)",
+          [this.cfg.agencyId, this.cfg.breakGlass?.email ?? ""],
         );
         await this.tell({
           kind: "unusual_use",
@@ -769,8 +769,8 @@ export class AccountWatch {
         if (counted.has(`${actor}:${bucket}`)) continue;
         const n = await one<{ n: number }>(
           this.db,
-          "SELECT count(*)::int AS n FROM audit_log WHERE tenant_id=$1 AND actor_id=$2 AND outcome IN ('deny','failure') AND ts > $3 AND ts <= $4",
-          [this.cfg.tenantId, actor, new Date(at.getTime() - win), at],
+          "SELECT count(*)::int AS n FROM audit_log WHERE agency_id=$1 AND actor_id=$2 AND outcome IN ('deny','failure') AND ts > $3 AND ts <= $4",
+          [this.cfg.agencyId, actor, new Date(at.getTime() - win), at],
         );
         if ((n?.n ?? 0) >= this.am.refusals.count) {
           counted.add(`${actor}:${bucket}`);
@@ -806,9 +806,9 @@ export class AccountWatch {
     if (!ids.length) return;
     const rows = await q<any>(
       this.db,
-      "SELECT actor_id, ts FROM audit_log WHERE tenant_id=$1 AND actor_id = ANY($2) AND outcome='success' AND ts > $3 AND action ~ $4",
+      "SELECT actor_id, ts FROM audit_log WHERE agency_id=$1 AND actor_id = ANY($2) AND outcome='success' AND ts > $3 AND action ~ $4",
       [
-        this.cfg.tenantId,
+        this.cfg.agencyId,
         ids,
         new Date(now.getTime() - (baselineDays + 2) * DAY),
         READ_ACTION.source,
@@ -856,8 +856,8 @@ export class AccountWatch {
     ] as const) {
       const last = await one<any>(
         this.db,
-        "SELECT * FROM access_reviews WHERE tenant_id=$1 AND scope=$2 ORDER BY opened_at DESC LIMIT 1",
-        [this.cfg.tenantId, scope],
+        "SELECT * FROM access_reviews WHERE agency_id=$1 AND scope=$2 ORDER BY opened_at DESC LIMIT 1",
+        [this.cfg.agencyId, scope],
       );
       const next = last
         ? new Date(
@@ -872,16 +872,16 @@ export class AccountWatch {
       const accounts = await q<any>(
         this.db,
         `SELECT u.id, u.last_active_at, COALESCE((SELECT string_agg(role_id, ',' ORDER BY role_id) FROM user_roles WHERE user_id=u.id), '') AS roles
-           FROM users u WHERE u.tenant_id=$1 AND u.status='active'`,
-        [this.cfg.tenantId],
+           FROM users u WHERE u.agency_id=$1 AND u.status='active'`,
+        [this.cfg.agencyId],
       );
       const items = accounts.filter(
         (a) => privileged.has(a.id) === (scope === "privileged"),
       );
       const notify = await this.db.transaction(async (tx) => {
         await tx.query(
-          "INSERT INTO access_reviews (id, tenant_id, scope, opened_at, due_at, completed_at) VALUES ($1,$2,$3,$4,$5,$6)",
-          [id, this.cfg.tenantId, scope, now, due, items.length ? null : now],
+          "INSERT INTO access_reviews (id, agency_id, scope, opened_at, due_at, completed_at) VALUES ($1,$2,$3,$4,$5,$6)",
+          [id, this.cfg.agencyId, scope, now, due, items.length ? null : now],
         );
         for (const a of items)
           await tx.query(
@@ -911,8 +911,8 @@ export class AccountWatch {
     }
     const late = await q<any>(
       this.db,
-      "SELECT id, scope, due_at FROM access_reviews WHERE tenant_id=$1 AND completed_at IS NULL AND due_at < $2",
-      [this.cfg.tenantId, now],
+      "SELECT id, scope, due_at FROM access_reviews WHERE agency_id=$1 AND completed_at IS NULL AND due_at < $2",
+      [this.cfg.agencyId, now],
     );
     for (const r of late)
       await this.tell({
@@ -955,9 +955,9 @@ export class AccountWatch {
               a.display_name AS "acknowledgedBy", s.display_name AS "subject",
               (SELECT count(*)::int FROM security_notice_recipients r WHERE r.notice_id=n.id) AS "told"
          FROM security_notices n LEFT JOIN users a ON a.id=n.acknowledged_by LEFT JOIN users s ON s.id=n.subject_user_id
-        WHERE n.tenant_id=$1 AND (n.subject_user_id IS NULL OR n.subject_user_id <> $2) AND ($3::boolean = false OR n.acknowledged_at IS NULL)
+        WHERE n.agency_id=$1 AND (n.subject_user_id IS NULL OR n.subject_user_id <> $2) AND ($3::boolean = false OR n.acknowledged_at IS NULL)
         ORDER BY n.created_at DESC LIMIT 500`,
-      [this.cfg.tenantId, p.id, open],
+      [this.cfg.agencyId, p.id, open],
     );
   }
   async acknowledge(p: Principal, id: string) {
@@ -965,8 +965,8 @@ export class AccountWatch {
       return this.deny(p, "security.notice.acknowledge");
     const n = await one<any>(
       this.db,
-      "SELECT subject_user_id FROM security_notices WHERE id=$1 AND tenant_id=$2",
-      [id, this.cfg.tenantId],
+      "SELECT subject_user_id FROM security_notices WHERE id=$1 AND agency_id=$2",
+      [id, this.cfg.agencyId],
     );
     if (!n) throw new DomainError("not_found", "Notice not found", 404);
     if (n.subject_user_id === p.id)
@@ -998,8 +998,8 @@ export class AccountWatch {
               (SELECT count(*)::int FROM access_review_items i WHERE i.review_id=r.id) AS "accounts",
               (SELECT count(*)::int FROM access_review_items i WHERE i.review_id=r.id AND i.decision IS NOT NULL) AS "decided",
               (SELECT count(*)::int FROM access_review_items i WHERE i.review_id=r.id AND i.decision='remove') AS "removed"
-         FROM access_reviews r WHERE r.tenant_id=$1 ORDER BY r.opened_at DESC LIMIT 40`,
-      [this.cfg.tenantId],
+         FROM access_reviews r WHERE r.agency_id=$1 ORDER BY r.opened_at DESC LIMIT 40`,
+      [this.cfg.agencyId],
     );
   }
   async reviewItems(p: Principal, reviewId: string) {
@@ -1007,8 +1007,8 @@ export class AccountWatch {
       return this.deny(p, "access_review.read");
     const r = await one<any>(
       this.db,
-      "SELECT id FROM access_reviews WHERE id=$1 AND tenant_id=$2",
-      [reviewId, this.cfg.tenantId],
+      "SELECT id FROM access_reviews WHERE id=$1 AND agency_id=$2",
+      [reviewId, this.cfg.agencyId],
     );
     if (!r) throw new DomainError("not_found", "Review not found", 404);
     return q<any>(
@@ -1090,8 +1090,8 @@ export class AccountWatch {
     }
     const r = await one<any>(
       this.db,
-      "SELECT completed_at FROM access_reviews WHERE id=$1 AND tenant_id=$2",
-      [reviewId, this.cfg.tenantId],
+      "SELECT completed_at FROM access_reviews WHERE id=$1 AND agency_id=$2",
+      [reviewId, this.cfg.agencyId],
     );
     if (!r) throw new DomainError("not_found", "Review not found", 404);
     if (r.completed_at)

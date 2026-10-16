@@ -6,7 +6,7 @@
  * @module secondLookRoutes.test
  * @see docs/SECOND_LOOK_DESIGN.md (slice 8)
  * @remarks
- * Data handled: demo-tenant cases and synthetic labelled cases; no real data.
+ * Data handled: demo-agency cases and synthetic labelled cases; no real data.
  * Access: none - drives the API as the demo administrator, director and reviewer.
  */
 import { test } from 'node:test';
@@ -33,8 +33,8 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
   assert.equal((await e.call(admin, 'POST', '/api/second-look/settings/changes', { ...base, evidenceId: up.json.id })).json.error, 'evidence_failing');
 
   const adminId = (await e.db.query<any>("SELECT id FROM users WHERE email='admin@demo.example'")).rows[0].id as string;
-  const tenant = (await e.db.query<any>('SELECT tenant_id FROM cases LIMIT 1')).rows[0].tenant_id as string;
-  const good = await insertEvidence(e.db, tenant, FILE, 'core', adminId);
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id as string;
+  const good = await insertEvidence(e.db, agency, FILE, 'core', adminId);
   const prop = await e.call(admin, 'POST', '/api/second-look/settings/changes', { ...base, evidenceId: good }); assert.equal(prop.status, 200);
   assert.equal((await e.call(admin, 'POST', `/api/second-look/settings/changes/${prop.json.id}/decision`, { approve: true, note: 'Approving my own proposal' })).status, 403);
   const ok = await e.call(dir, 'POST', `/api/second-look/settings/changes/${prop.json.id}/decision`, { approve: true, note: 'Approved for the pilot' });

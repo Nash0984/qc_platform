@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { api, has, fmtD } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Actions, AreaField, Form, PickField, TextField } from "@/components/app/form";
@@ -23,12 +23,13 @@ const err = (e: unknown) => toast.error((e as Error).message);
 
 /** The case the person came from, when they opened the manual from a case page; it travels with questions and flags. */
 export default function Manual({ caseId }: { go?: (to: string) => void; caseId?: string }) {
+  const [tab, setTab] = useState("read");
   return (
     <>
-      <PageHead title="Policy manual" sub="Read each policy document as a book. Under every section you see the rules built from it. Ask a question about a section, or flag it when it is unclear or wrong." />
-      <Tabs defaultValue="read">
+      <PageHead title="Policy manual" sub="Read the policy manual and the rules built from each section." />
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4"><TabsTrigger value="read">Read</TabsTrigger><TabsTrigger value="flags">Flags and changes</TabsTrigger>{has("param:propose") && <TabsTrigger value="setup">Set up</TabsTrigger>}</TabsList>
-        <TabsContent value="read"><Reader caseId={caseId} /></TabsContent>
+        <TabsContent value="read"><Reader caseId={caseId} toSetup={() => setTab("setup")} /></TabsContent>
         <TabsContent value="flags"><Flags /></TabsContent>
         {has("param:propose") && <TabsContent value="setup"><ManualSetup /></TabsContent>}
       </Tabs>
@@ -36,11 +37,13 @@ export default function Manual({ caseId }: { go?: (to: string) => void; caseId?:
   );
 }
 
-function Reader({ caseId }: { caseId?: string }) {
+function Reader({ caseId, toSetup }: { caseId?: string; toSetup: () => void }) {
   const books = useApi<any[]>("/api/manual/books");
   const [id, setId] = useState("");
   if (books.loading) return <Loading />; if (books.error) return <ErrorBox e={books.error} />;
-  if (!books.data?.length) return <Empty>No manual is loaded yet. A person who can set up the manual loads one on the Set up tab.</Empty>;
+  if (!books.data?.length) return has("param:propose")
+    ? <Empty>No manual is loaded yet.<div className="mt-3"><Button onClick={toSetup}>Load a manual</Button></div></Empty>
+    : <Empty>No manual is loaded yet. Policy staff or the State QC director can load one. Ask them, or use Help and contacts at the bottom of the menu.</Empty>;
   const cur = id || books.data.find((b) => b.status === "current")?.id || books.data[0].id;
   return (<>
     <div className="mb-4 max-w-md"><PickField label="Manual" value={cur} onChange={(v: string) => setId(v)} options={books.data.map((b) => ({ value: b.id, label: `${b.family} · ${b.edition}${b.status === "superseded" ? " (older edition)" : ""}` }))} /></div>
@@ -57,9 +60,9 @@ function Book({ id, caseId }: { id: string; caseId?: string }) {
         <ul>{data.pages.map((p: any) => <li key={p.id}><a className="block py-0.5 underline-offset-2 hover:underline" href={`#s-${p.section}`}>{p.section} {p.title}</a></li>)}</ul>
       </nav>
       <div className="space-y-6">
-        <p className="text-sm text-muted-foreground">{data.title} · {data.edition}{data.effectiveOn ? ` · in effect from ${String(data.effectiveOn).slice(0, 10)}` : ""} · {data.pages.length} sections</p>
+        <p className="text-sm text-muted-foreground">{data.title} · {data.edition}{data.effectiveOn ? ` · in effect from ${fmtD(String(data.effectiveOn).slice(0, 10))}` : ""} · {data.pages.length} sections</p>
         {data.pages.map((p: any) => <Section key={p.id} p={p} reload={reload} caseId={caseId} />)}
-        {data.notPlaced.length > 0 && <Panel title="Rules not placed in any manual" hint="No loaded manual names a section for these rules yet."><ul className="list-disc pl-5 text-sm">{data.notPlaced.slice(0, 200).map((r: any) => <li key={r.id}>{r.title} <span className="mono text-xs text-muted-foreground">{r.id}</span></li>)}</ul></Panel>}
+        {data.notPlaced.length > 0 && <Panel title="Rules not placed in any manual" hint="No loaded manual names a section for these rules yet."><ul className="list-disc pl-5 text-sm">{data.notPlaced.slice(0, 200).map((r: any) => <li key={r.id}>{r.title}</li>)}</ul></Panel>}
       </div>
     </div>
   );
@@ -72,8 +75,8 @@ function Section({ p, reload, caseId }: { p: any; reload: () => void; caseId?: s
       <h2 className="text-xl font-bold">{p.section} {p.title} {p.openFlags > 0 && <Chip tone="warn">{p.openFlags} flagged</Chip>}</h2>
       <div className="mt-2 max-w-prose whitespace-pre-line text-base">{p.text}</div>
       {p.rules.length > 0 && <div className="mt-3 rounded border bg-muted/40 p-3"><h3 className="mb-1 text-sm font-bold">Rules built from this section</h3>
-        {p.rules.map((r: any) => <div key={r.id} className="mb-2 text-sm"><b>{r.title}</b> <Chip>{r.kind}</Chip> <span className="text-muted-foreground">from {String(r.effective.from).slice(0, 10)}{r.effective.to ? ` to ${String(r.effective.to).slice(0, 10)}` : ""} · evidence level {r.tier}</span>
-          <pre className="mono mt-1 overflow-x-auto rounded bg-background p-2 text-xs">{r.kind === "parameter" ? `${r.id} = ${JSON.stringify(r.value)} (${r.unit})` : `${r.id} = ${JSON.stringify(r.expr)}`}</pre></div>)}</div>}
+        {p.rules.map((r: any) => <div key={r.id} className="mb-2 text-sm"><b>{r.title}</b> <Chip>{r.kind === "parameter" ? "Value" : "Formula"}</Chip> <span className="text-muted-foreground">from {fmtD(String(r.effective.from).slice(0, 10))}{r.effective.to ? ` to ${fmtD(String(r.effective.to).slice(0, 10))}` : ""} · evidence level {r.tier}</span>
+          {r.kind === "parameter" && (typeof r.value === "number" || typeof r.value === "string") && <div className="mt-1">Value: {String(r.value)}{r.unit ? ` ${r.unit}` : ""}</div>}</div>)}</div>}
       <Links p={p} reload={reload} />
       <Actions><Button variant="outline" size="sm" onClick={() => setAsk(!ask)}>Ask about this section</Button><Button variant="outline" size="sm" onClick={() => setFlag(!flag)}>Flag as unclear or wrong</Button></Actions>
       {ask && <AskBox p={p} caseId={caseId} />}
@@ -89,7 +92,7 @@ function Links({ p, reload }: { p: any; reload: () => void }) {
   const del = async (id: string) => { try { await api("DELETE", `/api/manual/links/${id}`); reload(); } catch (e) { err(e); } };
   return (<div className="mt-3 text-sm">
     {p.links.length > 0 && <div className="rounded border p-3"><h3 className="mb-1 text-sm font-bold">Tests and screens built from this section</h3><ul className="list-disc pl-5">
-      {p.links.map((l: any) => <li key={l.id}>{l.kind === "screen" ? <a className="underline" href={l.ref}>{l.label}</a> : <>{l.label} <span className="mono text-xs text-muted-foreground">{l.ref}</span></>} <Chip>{l.kind === "screen" ? "Screen" : "Test"}</Chip>{can && <Button variant="link" size="sm" onClick={() => del(l.id)}>Remove<span className="sr-only"> link {l.label}</span></Button>}</li>)}</ul></div>}
+      {p.links.map((l: any) => <li key={l.id}>{l.kind === "screen" ? <a className="underline" href={l.ref}>{l.label}</a> : <>{l.label}</>} <Chip>{l.kind === "screen" ? "Screen" : "Test"}</Chip>{can && <Button variant="link" size="sm" onClick={() => del(l.id)}>Remove<span className="sr-only"> link {l.label}</span></Button>}</li>)}</ul></div>}
     {can && <><Button variant="outline" size="sm" className="mt-2" onClick={() => setOpen(!open)}>Link a test or screen</Button>
       {open && <Form className="mt-2" onSubmit={add}><PickField label="What are you linking?" value={kind} onChange={setKind} options={[{ value: "screen", label: "A screen" }, { value: "test", label: "A test" }]} />
         <TextField label={kind === "screen" ? "Screen address" : "Test file"} hint={kind === "screen" ? "For example #/payment-error-rate" : "For example test/costshare.test.ts"} value={ref} onChange={(e) => setRef(e.target.value)} />
@@ -121,7 +124,7 @@ function Flags() {
     <Banner tone="info">A director decides each item. The person who raised it cannot decide it.</Banner>
     <TextField className="max-w-xl" label="Reason for the decision" value={note} onChange={(e) => setNote(e.target.value)} />
     {data.map((f) => <Panel key={f.id} title={`${f.book} ${f.edition} · ${f.section} ${f.pageTitle}`} className="text-sm">
-      <p>{f.kind === "edition_change" ? <Chip tone="warn">Newer edition changed this</Chip> : <Chip>Flagged by staff</Chip>} {f.raisedBy ?? ""} · {String(f.raisedAt).slice(0, 10)}{f.caseId ? ` · case ${f.caseId}` : ""}{f.ruleId ? ` · rule ${f.ruleId}` : ""}</p>
+      <p>{f.kind === "edition_change" ? <Chip tone="warn">Newer edition changed this</Chip> : <Chip>Flagged by staff</Chip>} {f.raisedBy ?? ""} · {fmtD(String(f.raisedAt).slice(0, 10))}{f.caseId ? " · raised from a case" : ""}{f.ruleId ? " · about a rule built from this section" : ""}</p>
       <p className="mt-1">{f.note}</p>
       {f.canDecide ? <Actions><Button size="sm" disabled={note.trim().length < 5} onClick={() => decide(f.id, true)}>Accept</Button><Button size="sm" variant="outline" disabled={note.trim().length < 5} onClick={() => decide(f.id, false)}>Dismiss</Button></Actions> : <p className="mt-1 text-muted-foreground">{f.blockedBy}</p>}
     </Panel>)}

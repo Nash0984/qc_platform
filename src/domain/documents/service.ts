@@ -13,7 +13,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../../db/client.js';
 import { one, q } from '../../db/client.js';
-import type { TenantConfig } from '../../config.js';
+import type { AgencyConfig } from '../../config.js';
 import type { Audit } from '../../audit/chain.js';
 import { Policy, type Principal } from '../../policy/permissions.js';
 import { loadSourceManifest, documentText } from '../../rules/sources.js';
@@ -58,8 +58,8 @@ export class DocumentService {
   readonly policy: Policy; private seeded = false;
   /** Set by the app: runs after each upload (document screening, X-5.1) and returns what it found. */
   afterUpload?: (p: Principal, documentId: string, requirementCode: string) => Promise<{ measured: boolean; flags: { code: string; reason: string }[] }>;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private today: () => string) { this.policy = new Policy(cfg); }
-  private get t() { return this.cfg.tenantId; }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private today: () => string) { this.policy = new Policy(cfg); }
+  private get t() { return this.cfg.agencyId; }
   private maxBytes() { return this.cfg.documents?.maxUploadBytes ?? 10_000_000; }
 
   private async deny(p: Principal, action: string, why: string, rid?: string): Promise<never> {
@@ -75,24 +75,24 @@ export class DocumentService {
   async ensureSeeded(): Promise<void> {
     if (this.seeded) return;
     for (const r of REQUIREMENT_SEEDS) {
-      await this.db.query(`INSERT INTO document_requirements (id,tenant_id,code,kind,title,plain_language,accepted_types,max_age_days,status,origin,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'candidate','recovered','system:recovered') ON CONFLICT (tenant_id,code) DO NOTHING`,
+      await this.db.query(`INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,status,origin,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'candidate','recovered','system:recovered') ON CONFLICT (agency_id,code) DO NOTHING`,
         [randomUUID(), this.t, r.code, r.kind, r.title, r.plain, r.types, r.maxAgeDays]);
     }
     for (const s of SOURCE_SEEDS) {
-      await this.db.query(`INSERT INTO verification_sources (tenant_id,source_id,display_name,regulatory_basis,degradation,activation_path) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id,source_id) DO NOTHING`, [this.t, s.id, s.name, s.basis, s.degradation, s.activation]);
+      await this.db.query(`INSERT INTO verification_sources (agency_id,source_id,display_name,regulatory_basis,degradation,activation_path) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (agency_id,source_id) DO NOTHING`, [this.t, s.id, s.name, s.basis, s.degradation, s.activation]);
     }
     this.seeded = true;
   }
 
   async caseFor(p: Principal, caseId: string, action: string): Promise<CaseRow> {
-    const c = await one<CaseRow>(this.db, `SELECT c.id,c.reviewer_id,c.office,c.stage,c.cleared_by,u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.tenant_id=$2`, [caseId, this.t]);
+    const c = await one<CaseRow>(this.db, `SELECT c.id,c.reviewer_id,c.office,c.stage,c.cleared_by,u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.agency_id=$2`, [caseId, this.t]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const d = this.policy.canReadCase(p, c);
     if (!d.allow) return this.deny(p, action, d.reason, caseId);
     return c;
   }
   async docFor(p: Principal, docId: string, action: string) {
-    const d = await one<any>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND tenant_id=$2', [docId, this.t]);
+    const d = await one<any>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2', [docId, this.t]);
     if (!d) throw new DomainError('not_found', 'Document not found', 404);
     await this.caseFor(p, d.case_id, action);
     return d;
@@ -111,13 +111,13 @@ export class DocumentService {
     if (bytes.length === 0) throw new DomainError('bad_content', 'The file is empty', 400);
     if (bytes.length > this.maxBytes()) throw new DomainError('too_large', `File is larger than the ${this.maxBytes()} byte limit`, 413);
     if (!SIGNATURES[b.mediaType](bytes)) throw new DomainError('type_mismatch', 'The file contents do not match the declared type', 415);
-    if (b.requirementCode && !(await one(this.db, `SELECT 1 FROM document_requirements WHERE tenant_id=$1 AND code=$2 AND status='approved'`, [this.t, b.requirementCode]))) throw new DomainError('not_found', 'No approved requirement with that code', 404);
+    if (b.requirementCode && !(await one(this.db, `SELECT 1 FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved'`, [this.t, b.requirementCode]))) throw new DomainError('not_found', 'No approved requirement with that code', 404);
     const hash = sha(bytes);
     const retention = this.cfg.documents?.retentionDays;
     const out = await this.db.transaction(async (tx) => {
       let docId = b.documentId; let version = 1;
       if (docId) {
-        const d = await one<any>(tx, 'SELECT * FROM case_documents WHERE id=$1 AND tenant_id=$2 AND case_id=$3 FOR UPDATE', [docId, this.t, caseId]);
+        const d = await one<any>(tx, 'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 FOR UPDATE', [docId, this.t, caseId]);
         if (!d) throw new DomainError('not_found', 'Document not found on this case', 404);
         if (d.state === 'disposed') throw new DomainError('wrong_state', 'A disposed document cannot take a new version', 409);
         if (d.scheduled_for_disposal) throw new DomainError('wrong_state', 'This document is scheduled for disposal', 409);
@@ -125,11 +125,11 @@ export class DocumentService {
         await tx.query(`UPDATE case_documents SET state='received', period_start=COALESCE($2,period_start), period_end=COALESCE($3,period_end) WHERE id=$1`, [docId, b.periodStart ?? null, b.periodEnd ?? null]);
       } else {
         docId = randomUUID();
-        await tx.query(`INSERT INTO case_documents (id,tenant_id,case_id,doc_type,category,title,period_start,period_end,retention_until,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        await tx.query(`INSERT INTO case_documents (id,agency_id,case_id,doc_type,category,title,period_start,period_end,retention_until,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [docId, this.t, caseId, b.docType, CATEGORY[b.docType!], b.title, b.periodStart ?? null, b.periodEnd ?? null, retention ? new Date(Date.parse(this.today() + 'T00:00:00Z') + retention * 86_400_000).toISOString().slice(0, 10) : null, p.id]);
       }
       const vid = randomUUID();
-      await tx.query(`INSERT INTO case_document_versions (id,document_id,tenant_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [vid, docId, this.t, version, b.fileName, b.mediaType, bytes.length, hash, bytes, p.id]);
+      await tx.query(`INSERT INTO case_document_versions (id,document_id,agency_id,version,file_name,media_type,size_bytes,content_hash,content,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [vid, docId, this.t, version, b.fileName, b.mediaType, bytes.length, hash, bytes, p.id]);
       return { documentId: docId!, version };
     });
     await this.log(p, 'document.upload', out.documentId, { caseId, version: out.version, contentHash: hash, sizeBytes: bytes.length, mediaType: b.mediaType });
@@ -140,7 +140,7 @@ export class DocumentService {
   async list(p: Principal, caseId: string) {
     await this.caseFor(p, caseId, 'document.list');
     const rows = await q<any>(this.db, `SELECT d.*, (SELECT json_agg(json_build_object('version',v.version,'fileName',v.file_name,'mediaType',v.media_type,'sizeBytes',v.size_bytes,'contentHash',v.content_hash,'uploadedBy',v.uploaded_by,'createdAt',v.created_at,'disposed',v.content IS NULL) ORDER BY v.version) FROM case_document_versions v WHERE v.document_id=d.id) AS versions
-      FROM case_documents d WHERE d.tenant_id=$1 AND d.case_id=$2 ORDER BY d.created_at`, [this.t, caseId]);
+      FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2 ORDER BY d.created_at`, [this.t, caseId]);
     return rows.map((d) => ({ id: d.id, docType: d.doc_type, category: d.category, title: d.title, state: d.state, periodStart: ymd(d.period_start), periodEnd: ymd(d.period_end), retentionUntil: ymd(d.retention_until), retentionCategory: d.retention_category ?? null, legalHold: d.legal_hold, legalHoldReason: d.legal_hold_reason ?? null, scheduledForDisposal: d.scheduled_for_disposal, versions: d.versions ?? [] }));
   }
 
@@ -160,15 +160,15 @@ export class DocumentService {
   async listRequirements(p: Principal) {
     if (p.kind !== 'human') return this.deny(p, 'document.requirement.list', 'people only');
     await this.ensureSeeded();
-    const rows = await q<any>(this.db, 'SELECT * FROM document_requirements WHERE tenant_id=$1 ORDER BY code', [this.t]);
+    const rows = await q<any>(this.db, 'SELECT * FROM document_requirements WHERE agency_id=$1 ORDER BY code', [this.t]);
     return rows.map((r) => ({ id: r.id, code: r.code, kind: r.kind, title: r.title, plainLanguage: r.plain_language, acceptedTypes: r.accepted_types, maxAgeDays: r.max_age_days, status: r.status, origin: r.origin, basisSourceId: r.basis_source_id, basisQuote: r.basis_quote, approvedBy: r.approved_by }));
   }
   async createRequirement(p: Principal, input: unknown) {
     await this.human(p, 'doc:requirements:edit', 'document.requirement.create');
     const b = RequirementSchema.parse(input);
-    if (await one(this.db, 'SELECT 1 FROM document_requirements WHERE tenant_id=$1 AND code=$2', [this.t, b.code])) throw new DomainError('exists', 'A requirement with that code exists', 409);
+    if (await one(this.db, 'SELECT 1 FROM document_requirements WHERE agency_id=$1 AND code=$2', [this.t, b.code])) throw new DomainError('exists', 'A requirement with that code exists', 409);
     const id = randomUUID();
-    await this.db.query(`INSERT INTO document_requirements (id,tenant_id,code,kind,title,plain_language,accepted_types,max_age_days,rule_id,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, this.t, b.code, b.kind, b.title, b.plainLanguage, b.acceptedTypes, b.maxAgeDays, b.ruleId ?? null, p.id]);
+    await this.db.query(`INSERT INTO document_requirements (id,agency_id,code,kind,title,plain_language,accepted_types,max_age_days,rule_id,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, this.t, b.code, b.kind, b.title, b.plainLanguage, b.acceptedTypes, b.maxAgeDays, b.ruleId ?? null, p.id]);
     await this.log(p, 'document.requirement.create', id, { code: b.code });
     return { id };
   }
@@ -182,7 +182,7 @@ export class DocumentService {
   async approveRequirement(p: Principal, id: string, input: unknown) {
     await this.human(p, 'doc:requirements:approve', 'document.requirement.approve');
     const b = z.object({ basis: z.string().trim().min(3).max(200), sourceId: z.string().min(1).max(120), quote: z.string().min(1).max(2000) }).strict().parse(input);
-    const r = await one<any>(this.db, 'SELECT * FROM document_requirements WHERE id=$1 AND tenant_id=$2', [id, this.t]);
+    const r = await one<any>(this.db, 'SELECT * FROM document_requirements WHERE id=$1 AND agency_id=$2', [id, this.t]);
     if (!r) throw new DomainError('not_found', 'Requirement not found', 404);
     if (r.status === 'approved') throw new DomainError('wrong_state', 'Already approved', 409);
     if (r.authored_by === p.id) return this.deny(p, 'document.requirement.approve', 'the author cannot approve their own requirement', id);
@@ -193,7 +193,7 @@ export class DocumentService {
   async retireRequirement(p: Principal, id: string, reason: string) {
     await this.human(p, 'doc:requirements:approve', 'document.requirement.retire');
     if (reason.trim().length < 5) throw new DomainError('reason_required', 'Give a reason', 400);
-    const r = await one<any>(this.db, 'SELECT code FROM document_requirements WHERE id=$1 AND tenant_id=$2', [id, this.t]);
+    const r = await one<any>(this.db, 'SELECT code FROM document_requirements WHERE id=$1 AND agency_id=$2', [id, this.t]);
     if (!r) throw new DomainError('not_found', 'Requirement not found', 404);
     await this.db.query(`UPDATE document_requirements SET status='retired' WHERE id=$1`, [id]);
     await this.log(p, 'document.requirement.retire', id, { code: r.code, reason: reason.trim() });
@@ -204,9 +204,9 @@ export class DocumentService {
     await this.human(p, 'doc:verify', 'document.verify');
     await this.caseFor(p, caseId, 'document.verify');
     const b = z.object({ requirementCode: z.string().max(60), documentId: z.string().uuid(), outcome: z.enum(['verified', 'not_acceptable']), note: z.string().max(500).optional() }).strict().parse(input);
-    const req = await one<any>(this.db, `SELECT * FROM document_requirements WHERE tenant_id=$1 AND code=$2 AND status='approved'`, [this.t, b.requirementCode]);
+    const req = await one<any>(this.db, `SELECT * FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved'`, [this.t, b.requirementCode]);
     if (!req) throw new DomainError('not_found', 'No approved requirement with that code', 404);
-    const d = await one<any>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND tenant_id=$2 AND case_id=$3', [b.documentId, this.t, caseId]);
+    const d = await one<any>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3', [b.documentId, this.t, caseId]);
     if (!d) throw new DomainError('not_found', 'Document not found on this case', 404);
     if (d.state === 'disposed') throw new DomainError('wrong_state', 'Disposed', 409);
     if (!req.accepted_types.includes(d.doc_type)) throw new DomainError('wrong_type', 'This kind of document does not satisfy that requirement', 422);
@@ -215,7 +215,7 @@ export class DocumentService {
     if (b.outcome === 'not_acceptable' && !b.note?.trim()) throw new DomainError('note_required', 'Say why the document is not acceptable', 400);
     const id = randomUUID();
     await this.db.transaction(async (tx) => {
-      await tx.query(`INSERT INTO document_verifications (id,tenant_id,case_id,requirement_code,document_id,version,outcome,note,verified_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, this.t, caseId, b.requirementCode, d.id, v.version, b.outcome, b.note ?? null, p.id]);
+      await tx.query(`INSERT INTO document_verifications (id,agency_id,case_id,requirement_code,document_id,version,outcome,note,verified_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [id, this.t, caseId, b.requirementCode, d.id, v.version, b.outcome, b.note ?? null, p.id]);
       await tx.query(`UPDATE case_documents SET state=$2 WHERE id=$1 AND ($2::text='accepted' OR state<>'accepted')`, [d.id, b.outcome === 'verified' ? 'accepted' : 'rejected']);
     });
     await this.log(p, 'document.verify', d.id, { caseId, requirement: b.requirementCode, version: v.version, outcome: b.outcome });
@@ -227,12 +227,12 @@ export class DocumentService {
     await this.ensureSeeded();
     await this.caseFor(p, caseId, 'document.checklist');
     const asOf = opts.asOf ? DATE.parse(opts.asOf) : this.today();
-    const all = await q<any>(this.db, 'SELECT * FROM document_requirements WHERE tenant_id=$1 AND status IN (\'approved\',\'candidate\') ORDER BY code', [this.t]);
+    const all = await q<any>(this.db, 'SELECT * FROM document_requirements WHERE agency_id=$1 AND status IN (\'approved\',\'candidate\') ORDER BY code', [this.t]);
     const want = (r: any) => !opts.codes || opts.codes.includes(r.code);
     const reqs: ReqRow[] = all.filter((r) => r.status === 'approved' && want(r));
-    const docs = (await q<any>(this.db, `SELECT d.id,d.doc_type,d.state,d.period_end,(SELECT max(version) FROM case_document_versions WHERE document_id=d.id) AS latest_version FROM case_documents d WHERE d.tenant_id=$1 AND d.case_id=$2`, [this.t, caseId]))
+    const docs = (await q<any>(this.db, `SELECT d.id,d.doc_type,d.state,d.period_end,(SELECT max(version) FROM case_document_versions WHERE document_id=d.id) AS latest_version FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2`, [this.t, caseId]))
       .map((d): DocRow => ({ id: d.id, doc_type: d.doc_type, state: d.state, period_end: ymd(d.period_end), latest_version: Number(d.latest_version) }));
-    const vers = (await q<any>(this.db, 'SELECT requirement_code,document_id,version,outcome,verified_at FROM document_verifications WHERE tenant_id=$1 AND case_id=$2', [this.t, caseId]))
+    const vers = (await q<any>(this.db, 'SELECT requirement_code,document_id,version,outcome,verified_at FROM document_verifications WHERE agency_id=$1 AND case_id=$2', [this.t, caseId]))
       .map((v): VerRow => ({ requirement_code: v.requirement_code, document_id: v.document_id, version: Number(v.version), outcome: v.outcome, verified_at: v.verified_at instanceof Date ? v.verified_at.toISOString() : String(v.verified_at) }));
     return { asOf, items: checklist(reqs, docs, vers, asOf), notInForce: all.filter((r) => r.status === 'candidate' && want(r)).map((r) => ({ code: r.code, title: r.title })) };
   }
@@ -241,16 +241,16 @@ export class DocumentService {
   async listSources(p: Principal) {
     if (p.kind !== 'human') return this.deny(p, 'document.source.list', 'people only');
     await this.ensureSeeded();
-    const rows = await q<any>(this.db, 'SELECT * FROM verification_sources WHERE tenant_id=$1 ORDER BY source_id', [this.t]);
+    const rows = await q<any>(this.db, 'SELECT * FROM verification_sources WHERE agency_id=$1 ORDER BY source_id', [this.t]);
     return rows.map((r) => ({ sourceId: r.source_id, displayName: r.display_name, regulatoryBasis: r.regulatory_basis, degradation: r.degradation, activationPath: r.activation_path, readiness: r.readiness, readinessReason: r.readiness_reason, basisChecked: !!r.basis_source_id }));
   }
   async checkSourceBasis(p: Principal, sourceId: string, input: unknown) {
     await this.human(p, 'doc:requirements:approve', 'document.source.basis');
     const b = z.object({ storedSourceId: z.string().min(1).max(120), quote: z.string().min(1).max(2000) }).strict().parse(input);
     await this.ensureSeeded();
-    if (!(await one(this.db, 'SELECT 1 FROM verification_sources WHERE tenant_id=$1 AND source_id=$2', [this.t, sourceId]))) throw new DomainError('not_found', 'Unknown verification source', 404);
+    if (!(await one(this.db, 'SELECT 1 FROM verification_sources WHERE agency_id=$1 AND source_id=$2', [this.t, sourceId]))) throw new DomainError('not_found', 'Unknown verification source', 404);
     await this.quoteInSource(b.storedSourceId, b.quote);
-    await this.db.query('UPDATE verification_sources SET basis_source_id=$3, basis_quote=$4 WHERE tenant_id=$1 AND source_id=$2', [this.t, sourceId, b.storedSourceId, b.quote.trim()]);
+    await this.db.query('UPDATE verification_sources SET basis_source_id=$3, basis_quote=$4 WHERE agency_id=$1 AND source_id=$2', [this.t, sourceId, b.storedSourceId, b.quote.trim()]);
     await this.log(p, 'document.source.basis', sourceId, { storedSourceId: b.storedSourceId });
   }
   /** Nothing goes live without a checked basis. Readiness is a governed decision with a reason, never an environment variable. */
@@ -258,10 +258,10 @@ export class DocumentService {
     await this.human(p, 'config:admin', 'document.source.readiness');
     const b = z.object({ readiness: z.enum(['unconfigured', 'sandbox', 'live']), reason: z.string().trim().min(5).max(300) }).strict().parse(input);
     await this.ensureSeeded();
-    const s = await one<any>(this.db, 'SELECT * FROM verification_sources WHERE tenant_id=$1 AND source_id=$2', [this.t, sourceId]);
+    const s = await one<any>(this.db, 'SELECT * FROM verification_sources WHERE agency_id=$1 AND source_id=$2', [this.t, sourceId]);
     if (!s) throw new DomainError('not_found', 'Unknown verification source', 404);
     if (b.readiness === 'live' && !s.basis_source_id) throw new DomainError('basis_unchecked', 'A source cannot go live until its legal basis is checked against a stored source text', 409);
-    await this.db.query('UPDATE verification_sources SET readiness=$3, readiness_reason=$4, changed_by=$5, changed_at=now() WHERE tenant_id=$1 AND source_id=$2', [this.t, sourceId, b.readiness, b.reason, p.id]);
+    await this.db.query('UPDATE verification_sources SET readiness=$3, readiness_reason=$4, changed_by=$5, changed_at=now() WHERE agency_id=$1 AND source_id=$2', [this.t, sourceId, b.readiness, b.reason, p.id]);
     await this.log(p, 'document.source.readiness', sourceId, { readiness: b.readiness, reason: b.reason });
   }
 
@@ -297,7 +297,7 @@ export class DocumentService {
   /** Marks, never deletes. Held, disposed and no-date documents are left alone. */
   async sweep(p: Principal) {
     await this.human(p, 'doc:retention:manage', 'document.sweep');
-    const rows = await q<{ id: string }>(this.db, `UPDATE case_documents SET scheduled_for_disposal=true WHERE tenant_id=$1 AND retention_until IS NOT NULL AND retention_until < $2::date AND legal_hold=false AND state<>'disposed' AND scheduled_for_disposal=false RETURNING id`, [this.t, this.today()]);
+    const rows = await q<{ id: string }>(this.db, `UPDATE case_documents SET scheduled_for_disposal=true WHERE agency_id=$1 AND retention_until IS NOT NULL AND retention_until < $2::date AND legal_hold=false AND state<>'disposed' AND scheduled_for_disposal=false RETURNING id`, [this.t, this.today()]);
     await this.log(p, 'document.sweep', undefined, { asOf: this.today(), marked: rows.map((r) => r.id) });
     return { marked: rows.map((r) => r.id) };
   }
@@ -310,14 +310,14 @@ export class DocumentService {
     if (!d.scheduled_for_disposal) throw new DomainError('not_due', 'Only a document past its retention date and marked by the sweep can be proposed', 409);
     if (await one(this.db, `SELECT 1 FROM document_disposals WHERE document_id=$1 AND status IN ('proposed','approved')`, [docId])) throw new DomainError('exists', 'A disposal is already open for this document', 409);
     const id = randomUUID();
-    await this.db.query('INSERT INTO document_disposals (id,tenant_id,document_id,proposed_by,reason) VALUES ($1,$2,$3,$4,$5)', [id, this.t, docId, p.id, reason.trim()]);
+    await this.db.query('INSERT INTO document_disposals (id,agency_id,document_id,proposed_by,reason) VALUES ($1,$2,$3,$4,$5)', [id, this.t, docId, p.id, reason.trim()]);
     await this.log(p, 'document.disposal.propose', docId, { disposalId: id, reason: reason.trim() });
     return { id };
   }
   /** A second person approves; approval executes. Content is removed, the hashes and the log stay. */
   async decideDisposal(p: Principal, id: string, approve: boolean, note?: string) {
     await this.human(p, 'doc:dispose:approve', 'document.disposal.decide');
-    const x = await one<any>(this.db, 'SELECT * FROM document_disposals WHERE id=$1 AND tenant_id=$2', [id, this.t]);
+    const x = await one<any>(this.db, 'SELECT * FROM document_disposals WHERE id=$1 AND agency_id=$2', [id, this.t]);
     if (!x) throw new DomainError('not_found', 'Disposal not found', 404);
     if (x.status !== 'proposed') throw new DomainError('wrong_state', 'Not open for a decision', 409);
     if (x.proposed_by === p.id) return this.deny(p, 'document.disposal.decide', 'the person who proposed a disposal cannot approve it', id);
@@ -340,6 +340,6 @@ export class DocumentService {
   }
   async disposalLog(p: Principal) {
     await this.human(p, 'doc:retention:manage', 'document.disposal.log');
-    return q(this.db, `SELECT id, document_id AS "documentId", proposed_by AS "proposedBy", proposed_at AS "proposedAt", reason, status, decided_by AS "decidedBy", decided_at AS "decidedAt", executed_at AS "executedAt", hashes FROM document_disposals WHERE tenant_id=$1 ORDER BY proposed_at DESC`, [this.t]);
+    return q(this.db, `SELECT id, document_id AS "documentId", proposed_by AS "proposedBy", proposed_at AS "proposedAt", reason, status, decided_by AS "decidedBy", decided_at AS "decidedAt", executed_at AS "executedAt", hashes FROM document_disposals WHERE agency_id=$1 ORDER BY proposed_at DESC`, [this.t]);
   }
 }

@@ -13,7 +13,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../../db/client.js';
 import { one, q } from '../../db/client.js';
-import type { TenantConfig } from '../../config.js';
+import type { AgencyConfig } from '../../config.js';
 import type { Audit } from '../../audit/chain.js';
 import { Policy, type Principal } from '../../policy/permissions.js';
 import { loadRuleRecords, type RuleRecord } from '../../rules/index.js';
@@ -66,25 +66,25 @@ export class PolicyChatService {
     return this.ruleCache.rules;
   }
 
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: CaseReader, private today: () => string, providers: Record<string, () => ModelProvider> = {}, private manual?: Pick<ManualService, 'chunksFor'>) {
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private cases: CaseReader, private today: () => string, providers: Record<string, () => ModelProvider> = {}, private manual?: Pick<ManualService, 'chunksFor'>) {
     this.policy = new Policy(cfg); this.provider = providerFor(cfg.policyChat?.provider ?? 'placeholder', { ...hostedProviders(cfg.policyChat), ...providers });
   }
 
   async status() {
-    const row = await one<any>(this.db, 'SELECT enabled, reason, changed_at FROM feature_switches WHERE tenant_id=$1 AND key=$2', [this.cfg.tenantId, SWITCH_KEY]);
+    const row = await one<any>(this.db, 'SELECT enabled, reason, changed_at FROM feature_switches WHERE agency_id=$1 AND key=$2', [this.cfg.agencyId, SWITCH_KEY]);
     const configOn = this.cfg.policyChat?.enabled !== false;
     return { enabled: configOn && row?.enabled !== false, configEnabled: configOn, switchedOffReason: row && !row.enabled ? row.reason : null, provider: this.provider.id, modelConfigured: this.provider.configured(), available: Object.entries(hostedProviders(this.cfg.policyChat)).map(([name, make]) => ({ name, keyPresent: make().configured() })) };
   }
 
-  /** X-10.5: the tenant administrator can turn the chat off and on. A reason is required either way, and the change is audited. */
+  /** X-10.5: the agency administrator can turn the chat off and on. A reason is required either way, and the change is audited. */
   async setSwitch(p: Principal, enabled: boolean, reason: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'config:admin')) {
       await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_chat.switch', resourceType: 'policy_chat', outcome: 'deny', detail: { reason: 'no permission' } });
       throw new DomainError('forbidden', 'Only a system administrator can turn the policy chat on or off', 403);
     }
     if (reason.trim().length < 5) throw new DomainError('reason_required', 'Give a reason for the change', 400);
-    await this.db.query(`INSERT INTO feature_switches (tenant_id,key,enabled,reason,changed_by) VALUES ($1,$2,$3,$4,$5)
-      ON CONFLICT (tenant_id,key) DO UPDATE SET enabled=$3, reason=$4, changed_by=$5, changed_at=now()`, [this.cfg.tenantId, SWITCH_KEY, enabled, reason.trim(), p.id]);
+    await this.db.query(`INSERT INTO feature_switches (agency_id,key,enabled,reason,changed_by) VALUES ($1,$2,$3,$4,$5)
+      ON CONFLICT (agency_id,key) DO UPDATE SET enabled=$3, reason=$4, changed_by=$5, changed_at=now()`, [this.cfg.agencyId, SWITCH_KEY, enabled, reason.trim(), p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_chat.switch', resourceType: 'policy_chat', outcome: 'success', detail: { enabled, reason: reason.trim() } });
     return this.status();
   }
@@ -100,7 +100,7 @@ export class PolicyChatService {
     const question = b.question.replace(SSN, '[number removed]');
     let caseId = b.caseId; let earlier: string[] = [];
     if (b.threadId) {
-      const t = await one<any>(this.db, 'SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND tenant_id=$2', [b.threadId, this.cfg.tenantId]);
+      const t = await one<any>(this.db, 'SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2', [b.threadId, this.cfg.agencyId]);
       if (!t || t.user_id !== p.id) throw new DomainError('not_found', 'Conversation not found', 404);
       caseId = t.case_id ?? caseId;
       earlier = (await q<any>(this.db, 'SELECT question FROM policy_chat_exchanges WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 4', [b.threadId])).map((r) => r.question).reverse();
@@ -150,12 +150,12 @@ export class PolicyChatService {
 
     const id = randomUUID();
     const threadId = b.threadId ?? randomUUID();
-    if (!b.threadId) await this.db.query('INSERT INTO policy_chat_threads (id,tenant_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)', [threadId, this.cfg.tenantId, p.id, caseId ?? null, question.slice(0, 80)]);
-    const head = (await one<{ hash: string }>(this.db, 'SELECT hash FROM audit_log WHERE tenant_id=$1 ORDER BY seq DESC LIMIT 1', [this.cfg.tenantId]))?.hash ?? '0'.repeat(64);
+    if (!b.threadId) await this.db.query('INSERT INTO policy_chat_threads (id,agency_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)', [threadId, this.cfg.agencyId, p.id, caseId ?? null, question.slice(0, 80)]);
+    const head = (await one<{ hash: string }>(this.db, 'SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1', [this.cfg.agencyId]))?.hash ?? '0'.repeat(64);
     const computedJson = JSON.stringify(computed);
-    await this.db.query(`INSERT INTO policy_chat_exchanges (id,tenant_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id)
+    await this.db.query(`INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-      [id, this.cfg.tenantId, p.id, caseId ?? null, asOf, question, answer, mode, this.provider.id, modelRejected ?? null, JSON.stringify(passages.map((x) => ({ id: x.id, label: x.label }))), computedJson, sha(computedJson), head, threadId]);
+      [id, this.cfg.agencyId, p.id, caseId ?? null, asOf, question, answer, mode, this.provider.id, modelRejected ?? null, JSON.stringify(passages.map((x) => ({ id: x.id, label: x.label }))), computedJson, sha(computedJson), head, threadId]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_chat.ask', resourceType: caseId ? 'case' : 'policy_chat', resourceId: caseId ?? id, outcome: 'success',
       detail: { exchangeId: id, threadId, mode, provider: this.provider.id, passageIds: passages.map((x) => x.id), computedHash: sha(computedJson), modelRejected: modelRejected ?? null } });
     const result: ChatAnswer = { id, threadId, mode, answer, passages: shown, computed, auditHead: head, provider: this.provider.id, modelRejected };
@@ -166,10 +166,10 @@ export class PolicyChatService {
   /** X-10.1: the person's decision on an answer. Added, never changed; the newest decision is the current one. Only the person who asked can decide. */
   async decide(p: Principal, exchangeId: string, decision: unknown, note?: string) {
     const d = z.enum(['used', 'not_useful', 'wrong']).parse(decision);
-    const ex = await one<any>(this.db, 'SELECT id, asked_by FROM policy_chat_exchanges WHERE id=$1 AND tenant_id=$2', [exchangeId, this.cfg.tenantId]);
+    const ex = await one<any>(this.db, 'SELECT id, asked_by FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2', [exchangeId, this.cfg.agencyId]);
     if (!ex || ex.asked_by !== p.id) throw new DomainError('not_found', 'Answer not found', 404);
     const id = randomUUID();
-    await this.db.query('INSERT INTO policy_chat_feedback (id,tenant_id,exchange_id,user_id,decision,note) VALUES ($1,$2,$3,$4,$5,$6)', [id, this.cfg.tenantId, exchangeId, p.id, d, note?.slice(0, 500) ?? null]);
+    await this.db.query('INSERT INTO policy_chat_feedback (id,agency_id,exchange_id,user_id,decision,note) VALUES ($1,$2,$3,$4,$5,$6)', [id, this.cfg.agencyId, exchangeId, p.id, d, note?.slice(0, 500) ?? null]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'policy_chat.decision', resourceType: 'policy_chat', resourceId: exchangeId, outcome: 'success', detail: { exchangeId, decision: d } });
     return { id, exchangeId, decision: d };
   }
@@ -177,12 +177,12 @@ export class PolicyChatService {
   /** Your conversations, newest first. */
   async threads(p: Principal) {
     return q(this.db, `SELECT t.id, t.title, t.case_id AS "caseId", t.created_at AS "startedAt", (SELECT max(e.created_at) FROM policy_chat_exchanges e WHERE e.thread_id=t.id) AS "lastAt"
-      FROM policy_chat_threads t WHERE t.tenant_id=$1 AND t.user_id=$2 ORDER BY 5 DESC NULLS LAST LIMIT 100`, [this.cfg.tenantId, p.id]);
+      FROM policy_chat_threads t WHERE t.agency_id=$1 AND t.user_id=$2 ORDER BY 5 DESC NULLS LAST LIMIT 100`, [this.cfg.agencyId, p.id]);
   }
 
   /** One conversation with each answer's sources (as stored: id and label) and your current decision on it. */
   async thread(p: Principal, threadId: string) {
-    const t = await one<any>(this.db, 'SELECT id, title, case_id FROM policy_chat_threads WHERE id=$1 AND tenant_id=$2 AND user_id=$3', [threadId, this.cfg.tenantId, p.id]);
+    const t = await one<any>(this.db, 'SELECT id, title, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2 AND user_id=$3', [threadId, this.cfg.agencyId, p.id]);
     if (!t) throw new DomainError('not_found', 'Conversation not found', 404);
     const rows = await q<any>(this.db, `SELECT e.id, e.question, e.as_of AS "asOf", e.answer, e.mode, e.provider, e.passages, e.computed, e.audit_head AS "auditHead", e.created_at AS "at",
       (SELECT f.decision FROM policy_chat_feedback f WHERE f.exchange_id=e.id AND f.user_id=$2 ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS decision
@@ -196,6 +196,6 @@ export class PolicyChatService {
   async list(p: Principal, caseId?: string) {
     const all = this.policy.has(p, 'audit:read');
     return q(this.db, `SELECT id, asked_by AS "askedBy", case_id AS "caseId", as_of AS "asOf", question, answer, mode, provider, model_rejected_reason AS "modelRejected", computed_hash AS "computedHash", audit_head AS "auditHead", created_at AS "at"
-      FROM policy_chat_exchanges WHERE tenant_id=$1 AND ($2::boolean OR asked_by=$3) AND ($4::text IS NULL OR case_id=$4) ORDER BY created_at DESC LIMIT 200`, [this.cfg.tenantId, all, p.id, caseId ?? null]);
+      FROM policy_chat_exchanges WHERE agency_id=$1 AND ($2::boolean OR asked_by=$3) AND ($4::text IS NULL OR case_id=$4) ORDER BY created_at DESC LIMIT 200`, [this.cfg.agencyId, all, p.id, caseId ?? null]);
   }
 }

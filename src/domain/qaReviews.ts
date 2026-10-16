@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { caseKeyOf } from '../iee/mapping.js';
@@ -33,7 +33,7 @@ const Start = z.object({
 
 export class QaReviewService {
   private policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit, private cases: CaseService, private caseKey: () => string) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private cases: CaseService, private caseKey: () => string) { this.policy = new Policy(cfg); }
 
   /** Start a drawn review. The case number must be the drawn case, so a supervisor cannot swap in a different one. */
   async start(p: Principal, reviewId: string, input: unknown): Promise<{ caseId: string }> {
@@ -42,7 +42,7 @@ export class QaReviewService {
       throw new DomainError('forbidden', 'Only supervisors can start a QA review', 403);
     }
     const b = Start.parse(input);
-    const r = await one<any>(this.db, 'SELECT * FROM qa_reviews WHERE id=$1 AND tenant_id=$2', [reviewId, this.cfg.tenantId]);
+    const r = await one<any>(this.db, 'SELECT * FROM qa_reviews WHERE id=$1 AND agency_id=$2', [reviewId, this.cfg.agencyId]);
     if (!r) throw new DomainError('not_found', 'QA review not found', 404);
     if (r.case_id) throw new DomainError('already_started', 'This QA review has already been started', 409);
     const draw = await one<any>(this.db, 'SELECT source FROM qa_draws WHERE id=$1', [r.draw_id]);

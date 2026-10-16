@@ -18,7 +18,7 @@ import { loadStateConfig, mergeConfig } from '../src/config.js';
 
 test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
   const de = loadStateConfig('de'), demo = loadStateConfig('demo');
-  assert.equal(de.brand.stateCode, 'DE'); assert.equal(de.brand.stateFips, '10'); assert.equal(de.tenantId, 'delaware');
+  assert.equal(de.brand.stateCode, 'DE'); assert.equal(de.brand.stateFips, '10'); assert.equal(de.agencyId, 'delaware');
   assert.deepEqual(de.roles, demo.roles, 'the shared starting roles');
   assert.equal(de.workflow.returnedReopensAt, undefined, 'Delaware has not chosen where a Regional Office return reopens, so none is set');
   assert.equal(de.documents?.retentionDays, undefined, 'no retention period until Delaware sets one, so nothing is ever scheduled for disposal');
@@ -33,7 +33,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
   assert.throws(() => loadStateConfig(d), /loop/);
   const e = mkdtempSync(join(tmpdir(), 'st-'));
   writeFileSync(join(e, 'policy.json'), JSON.stringify({ extends: join(process.cwd(), 'config/policy/base.json') }));
-  writeFileSync(join(e, 'deployment.json'), JSON.stringify({ tenantId: 'x', environment: 'test', brand: { product: 'p', agency: 'a', stateFips: '10', stateName: 'S', stateCode: 'DE', federalOnly: true, accent: '#000' } }));
+  writeFileSync(join(e, 'deployment.json'), JSON.stringify({ agencyId: 'x', environment: 'test', brand: { product: 'p', agency: 'a', stateFips: '10', stateName: 'S', stateCode: 'DE', federalOnly: true, accent: '#1b1b1b' } }));
   assert.throws(() => loadStateConfig(e), /federalOnly/);
 });
 

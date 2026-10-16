@@ -11,7 +11,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Principal } from '../policy/permissions.js';
 import type { Db } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import type { AuthService } from '../auth/service.js';
 import type { Federation } from '../auth/federation.js';
@@ -24,7 +24,7 @@ import type { AccessSettingsService } from '../domain/accessSettings.js';
 
 declare module 'fastify' { interface FastifyRequest { sess?: Awaited<ReturnType<AuthService['getSession']>>; } }
 
-export interface Deps { db: Db; cfg: TenantConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[]; }
+export interface Deps { db: Db; cfg: AgencyConfig; key: Buffer; baseUrl: string; secureCookies?: boolean; rpId?: string; /** IP/CIDR list of the reverse proxies to trust for X-Forwarded-*; unset = trust none (req.ip is the socket peer). */ trustedProxies?: string[]; }
 
 export const todayYmd = () => new Date().toISOString().slice(0, 10);
 

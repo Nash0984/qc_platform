@@ -13,10 +13,10 @@ import type { Principal } from '../policy/permissions.js';
 import { type OpsService, scanForProductionIdentifiers } from '../domain/ops.js';
 import { renderReviewMarkdown, type SecurityReviewService } from '../domain/securityReview.js';
 import type { Db } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 
 /** Operating-requirement records: agreed targets, scan and test evidence, drills, releases and rollbacks. */
-export function registerOpsRoutes(app: FastifyInstance, d: { svc: OpsService; review: SecurityReviewService; db: Db; cfg: TenantConfig; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
+export function registerOpsRoutes(app: FastifyInstance, d: { svc: OpsService; review: SecurityReviewService; db: Db; cfg: AgencyConfig; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
   // S-19: the evidence package for the State's biennial security review (7 CFR 277.18(m)). JSON by default; ?format=md for a document.
   app.get('/api/ops/security-review', async (req, reply) => {
     const r = await d.review.build(await d.principalOf(req));

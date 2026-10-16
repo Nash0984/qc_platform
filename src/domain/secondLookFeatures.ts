@@ -26,6 +26,28 @@ export const FEATURE_NAMES = [
   'percent_abawd', 'count_divisible_by_100',
 ] as const;
 export type FeatureName = (typeof FEATURE_NAMES)[number];
+/** Plain names shown to reviewers on screen. The code names above stay in files and the audit record. */
+export const FEATURE_LABELS: Record<FeatureName, string> = {
+  HH_size_n: 'household size',
+  earned_by_hh_size: 'earned income per person',
+  unearned_by_hh_size: 'unearned income per person',
+  gross_by_hh_size: 'gross income per person',
+  total_deductions_by_hh_size: 'total deductions per person',
+  shelter_expenses_by_hh_size: 'rent and utilities per person',
+  medical_deductions: 'medical deduction',
+  rawben_rel_max: 'certified benefit compared with the maximum',
+  unc_rawben_rel_max: 'recomputed benefit compared with the maximum',
+  utilities_sua: 'utility allowance',
+  bbce_state_i: 'broad-based categorical eligibility',
+  elderly_disabled_i: 'elderly or disabled member',
+  children_i: 'children in the household',
+  married: 'married couple in the household',
+  homeless: 'homeless household',
+  expedited_i: 'expedited service',
+  months_since_cert_n: 'months since certification',
+  percent_abawd: 'share of members who are ABAWDs',
+  count_divisible_by_100: 'amounts that are round hundreds',
+};
 export type FeatureSet = Record<FeatureName, Feature>;
 
 /** Facts the certified case record carries that calc() does not. Each is optional; an absent one makes only its own features unavailable. */

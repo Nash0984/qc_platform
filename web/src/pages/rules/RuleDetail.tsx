@@ -12,7 +12,7 @@
 import { useApi } from "@/lib/hooks";
 import { Banner, Chip, ErrorBox, Loading } from "@/components/app/bits";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { has } from "@/lib/api";
+import { fmtD, has } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { HASH, TIER, place, showValue, span } from "./ruleDisplay";
 import { TierChip } from "./TierChip";
@@ -26,7 +26,7 @@ function Version({ v, onPropose }: { v: any; onPropose?: (mode: "revise" | "new"
         {v.status !== "active" ? <Chip>{v.status}</Chip> : v.inForce ? <Chip tone="ok">In force</Chip> : <Chip>Not in force today</Chip>}
         <TierChip tier={v.source.tier} />
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{TIER[v.source.tier].long}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{TIER[v.source.tier].long}</p>
 
       <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
         <dt className="text-muted-foreground">{v.kind === "parameter" ? "Value" : "Computes"}</dt>
@@ -35,12 +35,12 @@ function Version({ v, onPropose }: { v: any; onPropose?: (mode: "revise" | "new"
         {v.inputs?.length > 0 && <><dt className="text-muted-foreground">Reads</dt><dd className="mono break-all text-xs">{v.inputs.join(", ")}</dd></>}
         <dt className="text-muted-foreground">Citation</dt><dd>{v.source.url ? <a className="underline" href={v.source.url} target="_blank" rel="noreferrer">{v.source.citation}</a> : v.source.citation}</dd>
         {v.source.snippet && <><dt className="text-muted-foreground">Quoted</dt><dd><blockquote className="border-l-2 pl-2 text-sm italic">{v.source.snippet}</blockquote><Chip tone={h.tone} className="mt-1">{h.label}</Chip></dd></>}
-        {v.source.verifiedBy && <><dt className="text-muted-foreground">Checked by</dt><dd>{v.source.verifiedBy}{v.source.verifiedAt ? `, ${v.source.verifiedAt}` : ""}</dd></>}
+        {v.source.verifiedBy && <><dt className="text-muted-foreground">Checked by</dt><dd>{v.source.verifiedBy}{v.source.verifiedAt ? `, ${fmtD(v.source.verifiedAt)}` : ""}</dd></>}
         {v.notes && <><dt className="text-muted-foreground">Notes</dt><dd>{v.notes}</dd></>}
-        {v.changedBy && <><dt className="text-muted-foreground">Last change</dt><dd>{v.changedBy}{v.changedAt ? `, ${v.changedAt}` : ""}{v.reason ? ` — ${v.reason}` : ""}</dd></>}
+        {v.changedBy && <><dt className="text-muted-foreground">Last change</dt><dd>{v.changedBy}{v.changedAt ? `, ${fmtD(v.changedAt)}` : ""}{v.reason ? `. ${v.reason}` : ""}</dd></>}
       </dl>
       {onPropose && <div className="mt-3 flex gap-2"><Button size="sm" variant="outline" onClick={() => onPropose("revise", v)}>Propose a change</Button><Button size="sm" variant="ghost" onClick={() => onPropose("new", v)}>New version from this</Button></div>}
-      {v.problems.length > 0 && <ul className="mt-3 list-disc space-y-0.5 rounded-sm bg-bad-soft p-2 pl-6 text-sm text-bad" aria-label="Lint problems">{v.problems.map((p: string) => <li key={p}>{p}</li>)}</ul>}
+      {v.problems.length > 0 && <ul className="mt-3 list-disc space-y-0.5 rounded-sm bg-bad-soft p-2 pl-6 text-sm text-bad" aria-label="Problems with this rule">{v.problems.map((p: string) => <li key={p}>{p}</li>)}</ul>}
     </section>
   );
 }
@@ -51,8 +51,9 @@ export function RuleDetail({ id, onClose, onPropose }: { id: string | null; onCl
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-        <SheetHeader><SheetTitle className="serif mono text-base">{id}</SheetTitle>
-          <SheetDescription>Every version of this rule. When several apply on a date, office beats state beats federal; within a layer the latest start wins.</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle className="text-xl">{data?.versions?.[0]?.title ?? "Rule"}</SheetTitle>
+          <SheetDescription>Every version of this rule. When several apply on a date, the office version is used first, then State, then Federal. Within one level the latest start date wins.</SheetDescription>
+          {id && <p className="text-sm text-muted-foreground">Rule id: <span className="mono break-all">{id}</span></p>}</SheetHeader>
         <div className="space-y-3 px-4 pb-6">
           {loading && <Loading />}{error && <ErrorBox e={error} />}
           {data && (data.versions.some((v: any) => v.source.tier >= 2 && v.inForce) && <Banner tone="warn">A version in force is not checked against a primary source. Do not rely on it for a finding.</Banner>)}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the SCIM 2.0 server and the shared account model against Okta's documented requests (create, match by userName, deactivate by PATCH and by PUT, group push) and RFC 7644 rules (paging, filters, errors, uniqueness), plus role rules, separation of duties, tenant isolation and how a provisioned account meets its first sign-in.
+ * @file Tests the SCIM 2.0 server and the shared account model against Okta's documented requests (create, match by userName, deactivate by PATCH and by PUT, group push) and RFC 7644 rules (paging, filters, errors, uniqueness), plus role rules, separation of duties, agency isolation and how a provisioned account meets its first sign-in.
  * @module scim.test
  * @see DE-7.2; DE-7.4; RFC 7644; Okta SCIM 2.0 reference; NIST SP 800-63C-4 sec. 3.8 and 4.6
  * @remarks
@@ -401,7 +401,7 @@ test("a group change that would give a person two roles the State keeps apart is
   );
 });
 
-test("the break-glass administrator, service accounts and other tenants' people are invisible", async () => {
+test("the break-glass administrator, service accounts and other agencies' people are invisible", async () => {
   const { e, call } = await world();
   await e.auth.createUser({
     email: "breakglass@demo.example",
@@ -420,7 +420,7 @@ test("the break-glass administrator, service accounts and other tenants' people 
   assert.equal((await call("GET", `/scim/v2/Users/${svcId}`)).status, 404);
   const other = randomUUID();
   await e.db.query(
-    "INSERT INTO users (id, tenant_id, email, display_name) VALUES ($1,'another-state','x@other.example','Other')",
+    "INSERT INTO users (id, agency_id, email, display_name) VALUES ($1,'another-state','x@other.example','Other')",
     [other],
   );
   assert.equal((await call("GET", `/scim/v2/Users/${other}`)).status, 404);

@@ -27,3 +27,10 @@ No count or ranking is kept per worker. A lookup returns the same empty result f
 
 ## Screen
 Page `/pre-approval`. Parts: SummaryBox "Advice only", Banner for practice data and unchecked cases, lookup form, a card per case, a Disclosure for why, and a three-choice answer form. See `DESIGN_TOKENS.md` for the parts.
+
+## Not built yet
+
+Pulled in from earlier design and planning artifacts on 2026-10-16 (spec, Open work tracker, items A22).
+
+- Each flag kind (wages, shelter, household, time limits) carries three questions a supervisor asks the worker.
+- Each flag shows the days left before the case must be finalized.

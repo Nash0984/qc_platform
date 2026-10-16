@@ -12,11 +12,12 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/hooks";
+import { fmtM } from "@/lib/api";
 import { Banner, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
 import { TextField } from "@/components/app/form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-const pc = (v: number | null) => (v === null ? "n/a" : `${v.toFixed(2)}%`);
+const pc = (v: number | null) => (v === null ? "No data" : `${v.toFixed(2)}%`);
 const ym = /^\d{4}-\d{2}$/;
 
 /** The agreement report panel. */
@@ -33,15 +34,15 @@ export function FederalAgreement() {
     <Banner tone="info">A case agrees when the Regional Office approved it. It differs when the Regional Office returned it or disagreed. For an element, a case counts when the State found that element or the Regional Office named it. Cases with no Regional Office result are not counted as agreeing. They are listed below the table.</Banner>
     <p role="status" className="sr-only">{!bad && !loading && !error && data?.rows ? `${data.rows.length} rows shown` : ""}</p>
     <div className="my-3 flex flex-wrap items-end gap-3">
-      <TextField label="From month" type="month" hint="For example 2026-01" error={from && !ym.test(from) ? "Write the month as year, dash, month, like 2026-01." : undefined} value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />
-      <TextField label="To month" type="month" hint="For example 2026-06" error={to && !ym.test(to) ? "Write the month as year, dash, month, like 2026-06." : undefined} value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
+      <TextField label="From month" optional inputMode="numeric" autoComplete="off" hint="Year and month, for example 2026-01" error={from && !ym.test(from) ? "Enter the month as year and month, for example 2026-01" : undefined} value={from} onChange={(e) => setFrom(e.target.value.trim())} className="w-52" />
+      <TextField label="To month" optional inputMode="numeric" autoComplete="off" hint="Year and month, for example 2026-06" error={to && !ym.test(to) ? "Enter the month as year and month, for example 2026-06" : undefined} value={to} onChange={(e) => setTo(e.target.value.trim())} className="w-52" />
     </div>
     {bad ? <Empty>Fix the month above to see the report.</Empty> : loading ? <Loading /> : error ? <ErrorBox e={error} /> : (<>
       {!data.rows.length ? <Empty>No Regional Office results are on file for this period yet.</Empty> : (
         <Table aria-label="Agreement between State findings and Regional Office results"><TableHeader><TableRow><TableHead>Sample month</TableHead><TableHead>Element</TableHead><TableHead className="text-right">Compared</TableHead><TableHead className="text-right">Agreed</TableHead><TableHead className="text-right">Differed</TableHead><TableHead className="text-right">Agreement</TableHead><TableHead className="text-right">State upheld</TableHead><TableHead className="text-right">Regional upheld</TableHead><TableHead className="text-right">Alternate finding</TableHead><TableHead className="text-right">Arbitration not decided</TableHead><TableHead className="text-right">Returned, no arbitration</TableHead></TableRow></TableHeader>
           <TableBody>{[...data.rows, data.total].map((r: any, i: number, all: any[]) => (
-            <TableRow key={`${r.month}|${r.element}`} className={i === all.length - 1 ? "font-semibold" : r.element == null ? "font-medium" : ""}><TableHead scope="row">{r.month}</TableHead><TableCell>{r.element == null ? r.elementName : `${r.element} ${r.elementName}`}</TableCell><TableCell className="text-right">{r.compared}</TableCell><TableCell className="text-right">{r.agreed}</TableCell><TableCell className="text-right">{r.differed}</TableCell><TableCell className="text-right">{pc(r.agreementPct)}</TableCell><TableCell className="text-right">{r.stateUpheld}</TableCell><TableCell className="text-right">{r.regionalUpheld}</TableCell><TableCell className="text-right">{r.alternate}</TableCell><TableCell className="text-right">{r.undecided}</TableCell><TableCell className="text-right">{r.returned}</TableCell></TableRow>))}</TableBody></Table>)}
-      {data.notCompared.length > 0 && <p className="mt-2 text-sm text-muted-foreground">Released with no Regional Office result yet: {data.notCompared.map((n: any) => `${n.month} (${n.cases})`).join(", ")}.</p>}
+            <TableRow key={`${r.month}|${r.element}`} className={i === all.length - 1 ? "font-semibold" : r.element == null ? "font-medium" : ""}><TableHead scope="row">{fmtM(r.month)}</TableHead><TableCell>{r.element == null ? r.elementName : `${r.element} ${r.elementName}`}</TableCell><TableCell className="text-right">{r.compared}</TableCell><TableCell className="text-right">{r.agreed}</TableCell><TableCell className="text-right">{r.differed}</TableCell><TableCell className="text-right">{pc(r.agreementPct)}</TableCell><TableCell className="text-right">{r.stateUpheld}</TableCell><TableCell className="text-right">{r.regionalUpheld}</TableCell><TableCell className="text-right">{r.alternate}</TableCell><TableCell className="text-right">{r.undecided}</TableCell><TableCell className="text-right">{r.returned}</TableCell></TableRow>))}</TableBody></Table>)}
+      {data.notCompared.length > 0 && <p className="mt-2 text-sm text-muted-foreground">Released with no Regional Office result yet: {data.notCompared.map((n: any) => `${fmtM(n.month)} (${n.cases})`).join(", ")}.</p>}
     </>)}
   </Panel>);
 }

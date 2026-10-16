@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Fairness report and promotion gates for the extra check list, as pure evaluators: flag rate, error rate, precision, recall and review burden per group the State names (aggregate only, with a minimum group size and an insufficient_data state), a two-proportion test of each group against the rest, and the gate check a rule list must pass before it goes live (sample size, accuracy floor, availability, hold-out, fairness evidence, health on labelled results, and an approver who is not the preparer).
+ * @file Fairness report and promotion gates for the extra check list, as pure evaluators. The report, per group the State names (aggregate only, minimum group size, insufficient_data state): the false-flag rate first (error-free households pulled for extra review), then recall, precision and the unavailable rate, each tested against the rest with Fisher's exact test, corrected with Holm over every test run, and counted only when the difference is at least 5 points. Cases with no group value are shown and never compared. Then the gate check a rule list must pass before it goes live (sample size, accuracy floor, availability, hold-out, health on labelled results, and an approver who is not the preparer). The fairness report is shown to the approver and never blocks.
  * @module domain/secondLookFairness
  * @see docs/SECOND_LOOK_DESIGN.md (Fairness and regulatory guardrails; Labels, validation and promotion; slice 7); X-16.3; X-16.4
  * @remarks
@@ -14,59 +14,106 @@ import { wilson } from './secondLookBacktest.js';
 import { secondLookIndexed, type RuleIndex } from './secondLookRules.js';
 
 export const MIN_GROUP_DEFAULT = 30;
-/** Minimum errors in a group before its recall is compared. */
+/** Minimum errors (or flags) on each side before recall (or precision) is compared. */
 export const MIN_GROUP_ERRORS = 10;
 
-/** Standard normal CDF (Abramowitz and Stegun 7.1.26 on erf; absolute error under 1.5e-7). */
-export function normalCdf(z: number): number {
-  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(z * z) / 2);
-  return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y);
+/** Log of the gamma function (Lanczos, g = 7), used for log binomial coefficients. */
+function lgamma(x: number): number {
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+  x -= 1;
+  let a = c[0]!;
+  const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += c[i]! / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
 }
-/** Two-sided p-value for a two-proportion z test with a pooled estimate. Null when either side is empty or the pooled rate is 0 or 1 (nothing to test). */
-export function twoProportionP(k1: number, n1: number, k2: number, n2: number): number | null {
+const logChoose = (n: number, k: number) => lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
+/** Two-sided Fisher exact test on the 2x2 table [[k1, n1 - k1], [k2, n2 - k2]]: the sum of the probabilities of every table at least as unlikely as the observed one. Exact at any count, so it replaces the z test for small groups. Null when either side is empty or the pooled rate is 0 or 1. */
+export function fisherP(k1: number, n1: number, k2: number, n2: number): number | null {
   if (n1 === 0 || n2 === 0) return null;
-  const p = (k1 + k2) / (n1 + n2);
-  if (p === 0 || p === 1) return null;
-  const se = Math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2));
-  const z = (k1 / n1 - k2 / n2) / se;
-  return 2 * (1 - normalCdf(Math.abs(z)));
+  const K = k1 + k2, N = n1 + n2;
+  if (K === 0 || K === N) return null;
+  const lo = Math.max(0, K - n2), hi = Math.min(K, n1);
+  const denom = logChoose(N, K);
+  const logP = (x: number) => logChoose(n1, x) + logChoose(n2, K - x) - denom;
+  const observed = logP(k1);
+  let p = 0;
+  for (let x = lo; x <= hi; x++) { const l = logP(x); if (l <= observed + 1e-9) p += Math.exp(l); }
+  return Math.min(1, p);
+}
+/** Holm step-down correction: each p-value is adjusted for the number of tests actually run, so the chance of any false alarm across the whole report stays at alpha. Null entries are left null and not counted. */
+export function holmAdjust(ps: (number | null)[]): (number | null)[] {
+  const order = ps.map((p, i) => ({ p, i })).filter((x): x is { p: number; i: number } => x.p !== null).sort((a, b) => a.p - b.p);
+  const m = order.length;
+  const out: (number | null)[] = ps.map(() => null);
+  let running = 0;
+  order.forEach((x, rank) => { running = Math.max(running, Math.min(1, (m - rank) * x.p)); out[x.i] = running; });
+  return out;
 }
 
 export interface GroupRow {
   group: string; n: number; nScored: number; nUnavailable: number; nFlagged: number;
   flagRate: Interval; errorRate: Interval; precision: Interval; recall: Interval;
+  /** Share of this group's error-free cases that the list flags: the extra review carried by households with nothing wrong. The first measure, because that is the harm. */
+  falseFlagRate: Interval;
   /** This group's share of all flags: the review burden it carries. */
   burdenShare: number | null;
   status: 'ok' | 'insufficient_data';
 }
+export interface MeasureComparison {
+  /** Difference between this group and all other scored cases, as a fraction (0.05 = 5 percentage points). Null when a side has too few cases to measure. */
+  difference: number | null;
+  /** Fisher exact two-sided p, before correction. */
+  p: number | null;
+  /** The same p after the Holm correction over every test in the report. */
+  pAdjusted: number | null;
+  /** True when the adjusted p is below 0.05 and the difference is at least the minimum that matters. */
+  flagged: boolean;
+}
 export interface GroupComparison {
   group: string;
-  /** Flag-rate difference against all other scored cases (percentage points as a fraction), and its two-sided p. */
-  flagRateDifference: number | null; flagRateP: number | null;
-  /** Recall difference against all others, when both sides have enough errors. */
-  recallDifference: number | null; recallP: number | null;
-  /** Unavailable-rate difference: a group the screen cannot score is also treated differently. */
-  unavailableRateDifference: number | null; unavailableP: number | null;
-  /** Significant after correcting for the number of groups compared (Bonferroni, 0.05). */
+  /** Error-free cases flagged, this group against the rest. The measure that carries the burden. */
+  falseFlag: MeasureComparison;
+  /** Errors caught, this group against the rest. Lower means the list misses this group's errors. */
+  recall: MeasureComparison;
+  /** Share of flags that are errors, this group against the rest. Lower means the list is less accurate for this group. */
+  precision: MeasureComparison;
+  /** Cases the list cannot score, this group against the rest. A group the screen cannot score is also treated differently. */
+  unavailable: MeasureComparison;
+  /** Any of the four measures is flagged. */
   flagged: boolean;
 }
 export interface FairnessReport {
-  groupName: string; minGroup: number; nCases: number; rows: GroupRow[]; comparisons: GroupComparison[];
+  groupName: string; minGroup: number; minErrors: number;
+  /** Smallest difference, in percentage points as a fraction, that counts as a finding. Significance alone is not size. */
+  minDifference: number;
+  nCases: number; rows: GroupRow[]; comparisons: GroupComparison[];
+  /** Cases with no value for the group, reported but never compared. */
+  nUngrouped: number;
   /** Plain-language findings, aggregate only. */
   findings: string[];
   /** True when at least two groups had enough data to compare. */
   comparable: boolean;
 }
 
-export function fairnessReport(cases: readonly LabelledCase[], idx: RuleIndex, groupName: string, opts: { minGroup?: number } = {}): FairnessReport {
+/** Smallest difference that counts: 5 percentage points. */
+export const MIN_DIFFERENCE_DEFAULT = 0.05;
+const UNGROUPED = '(no group recorded)';
+
+export function fairnessReport(cases: readonly LabelledCase[], idx: RuleIndex, groupName: string, opts: { minGroup?: number; minDifference?: number } = {}): FairnessReport {
   const minGroup = opts.minGroup ?? MIN_GROUP_DEFAULT;
+  const minDifference = opts.minDifference ?? MIN_DIFFERENCE_DEFAULT;
   if (!Number.isInteger(minGroup) || minGroup < 1) throw new RangeError('minimum group size must be a whole number of at least 1');
+  if (!(minDifference >= 0 && minDifference < 1)) throw new RangeError('minimum difference must be a fraction from 0 up to 1');
   type Acc = { n: number; scored: number; unavail: number; flagged: number; errors: number; flaggedErrors: number };
+  const empty = (): Acc => ({ n: 0, scored: 0, unavail: 0, flagged: 0, errors: 0, flaggedErrors: 0 });
   const acc = new Map<string, Acc>();
+  let nUngrouped = 0;
   for (const c of cases) {
-    const g = c.groups?.[groupName] ?? 'unknown';
-    const a = acc.get(g) ?? { n: 0, scored: 0, unavail: 0, flagged: 0, errors: 0, flaggedErrors: 0 };
+    const raw = c.groups?.[groupName];
+    if (raw === undefined || raw === null || raw === '') nUngrouped += 1;
+    const g = raw === undefined || raw === null || raw === '' ? UNGROUPED : raw;
+    const a = acc.get(g) ?? empty();
     a.n += 1;
     const s = secondLookIndexed(idx, c.features);
     if (s.status === 'unavailable') a.unavail += 1;
@@ -77,32 +124,49 @@ export function fairnessReport(cases: readonly LabelledCase[], idx: RuleIndex, g
   const names = [...acc.keys()].sort();
   const rows: GroupRow[] = names.map((g) => {
     const a = acc.get(g)!;
+    const clean = a.scored - a.errors, falseFlags = a.flagged - a.flaggedErrors;
     return { group: g, n: a.n, nScored: a.scored, nUnavailable: a.unavail, nFlagged: a.flagged, flagRate: wilson(a.flagged, a.scored), errorRate: wilson(a.errors, a.scored),
-      precision: wilson(a.flaggedErrors, a.flagged), recall: wilson(a.flaggedErrors, a.errors), burdenShare: totalFlags ? a.flagged / totalFlags : null,
-      status: a.n >= minGroup ? 'ok' : 'insufficient_data' };
+      precision: wilson(a.flaggedErrors, a.flagged), recall: wilson(a.flaggedErrors, a.errors), falseFlagRate: wilson(falseFlags, clean), burdenShare: totalFlags ? a.flagged / totalFlags : null,
+      status: g !== UNGROUPED && a.n >= minGroup ? 'ok' : 'insufficient_data' };
   });
-  const okNames = names.filter((g) => acc.get(g)!.n >= minGroup);
-  const total = [...acc.values()].reduce((t, a) => ({ n: t.n + a.n, scored: t.scored + a.scored, unavail: t.unavail + a.unavail, flagged: t.flagged + a.flagged, errors: t.errors + a.errors, flaggedErrors: t.flaggedErrors + a.flaggedErrors }),
-    { n: 0, scored: 0, unavail: 0, flagged: 0, errors: 0, flaggedErrors: 0 });
-  const alpha = 0.05 / Math.max(1, okNames.length);
-  const comparisons: GroupComparison[] = okNames.map((g) => {
+  // Only real groups of at least minGroup cases are compared. Cases with no group are shown, never compared: they are not a group.
+  const okNames = names.filter((g) => g !== UNGROUPED && acc.get(g)!.n >= minGroup);
+  const total = [...acc.entries()].filter(([g]) => g !== UNGROUPED).map(([, a]) => a).reduce((t, a) => ({ n: t.n + a.n, scored: t.scored + a.scored, unavail: t.unavail + a.unavail, flagged: t.flagged + a.flagged, errors: t.errors + a.errors, flaggedErrors: t.flaggedErrors + a.flaggedErrors }), empty());
+  const rate = (k: number, n: number) => (n ? k / n : null);
+  const sub = (x: number | null, y: number | null) => (x === null || y === null ? null : x - y);
+  // Every test is built first, then corrected together, so the correction divides by the true number of tests run.
+  type Raw = { difference: number | null; p: number | null };
+  const raw = okNames.map((g) => {
     const a = acc.get(g)!;
-    const rest = { scored: total.scored - a.scored, flagged: total.flagged - a.flagged, errors: total.errors - a.errors, flaggedErrors: total.flaggedErrors - a.flaggedErrors, n: total.n - a.n, unavail: total.unavail - a.unavail };
-    const rate = (k: number, n: number) => (n ? k / n : null);
-    const sub = (x: number | null, y: number | null) => (x === null || y === null ? null : x - y);
-    const flagP = twoProportionP(a.flagged, a.scored, rest.flagged, rest.scored);
-    const enough = a.errors >= MIN_GROUP_ERRORS && rest.errors >= MIN_GROUP_ERRORS;
-    const recP = enough ? twoProportionP(a.flaggedErrors, a.errors, rest.flaggedErrors, rest.errors) : null;
-    const unP = twoProportionP(a.unavail, a.n, rest.unavail, rest.n);
-    return { group: g, flagRateDifference: sub(rate(a.flagged, a.scored), rate(rest.flagged, rest.scored)), flagRateP: flagP,
-      recallDifference: enough ? sub(rate(a.flaggedErrors, a.errors), rate(rest.flaggedErrors, rest.errors)) : null, recallP: recP,
-      unavailableRateDifference: sub(rate(a.unavail, a.n), rate(rest.unavail, rest.n)), unavailableP: unP,
-      flagged: [flagP, recP, unP].some((p) => p !== null && p < alpha) };
+    const r = { n: total.n - a.n, scored: total.scored - a.scored, unavail: total.unavail - a.unavail, flagged: total.flagged - a.flagged, errors: total.errors - a.errors, flaggedErrors: total.flaggedErrors - a.flaggedErrors };
+    const aClean = a.scored - a.errors, rClean = r.scored - r.errors;
+    const aFalse = a.flagged - a.flaggedErrors, rFalse = r.flagged - r.flaggedErrors;
+    const enoughErrors = a.errors >= MIN_GROUP_ERRORS && r.errors >= MIN_GROUP_ERRORS;
+    const enoughFlags = a.flagged >= MIN_GROUP_ERRORS && r.flagged >= MIN_GROUP_ERRORS;
+    const falseFlag: Raw = aClean && rClean ? { difference: sub(rate(aFalse, aClean), rate(rFalse, rClean)), p: fisherP(aFalse, aClean, rFalse, rClean) } : { difference: null, p: null };
+    const recall: Raw = enoughErrors ? { difference: sub(rate(a.flaggedErrors, a.errors), rate(r.flaggedErrors, r.errors)), p: fisherP(a.flaggedErrors, a.errors, r.flaggedErrors, r.errors) } : { difference: null, p: null };
+    const precision: Raw = enoughFlags ? { difference: sub(rate(a.flaggedErrors, a.flagged), rate(r.flaggedErrors, r.flagged)), p: fisherP(a.flaggedErrors, a.flagged, r.flaggedErrors, r.flagged) } : { difference: null, p: null };
+    const unavailable: Raw = { difference: sub(rate(a.unavail, a.n), rate(r.unavail, r.n)), p: fisherP(a.unavail, a.n, r.unavail, r.n) };
+    return { g, falseFlag, recall, precision, unavailable };
   });
+  const adjusted = holmAdjust(raw.flatMap((x) => [x.falseFlag.p, x.recall.p, x.precision.p, x.unavailable.p]));
+  const finish = (x: Raw, pAdj: number | null): MeasureComparison => ({ difference: x.difference, p: x.p, pAdjusted: pAdj, flagged: pAdj !== null && pAdj < 0.05 && x.difference !== null && Math.abs(x.difference) >= minDifference });
+  const comparisons: GroupComparison[] = raw.map((x, i) => {
+    const c = { group: x.g, falseFlag: finish(x.falseFlag, adjusted[4 * i]!), recall: finish(x.recall, adjusted[4 * i + 1]!), precision: finish(x.precision, adjusted[4 * i + 2]!), unavailable: finish(x.unavailable, adjusted[4 * i + 3]!), flagged: false };
+    c.flagged = c.falseFlag.flagged || c.recall.flagged || c.precision.flagged || c.unavailable.flagged;
+    return c;
+  });
+  const pts = (d: number | null) => `${Math.abs((d ?? 0) * 100).toFixed(0)} points`;
   const findings: string[] = [];
-  for (const r of rows) if (r.status === 'insufficient_data') findings.push(`${r.group}: only ${r.n} cases, below the minimum of ${minGroup}; not compared`);
-  for (const c of comparisons) if (c.flagged) findings.push(`${c.group}: differs from the other groups on flag rate, recall or unavailable rate (p below ${alpha.toFixed(4)})`);
-  return { groupName, minGroup, nCases: cases.length, rows, comparisons, findings, comparable: okNames.length >= 2 };
+  if (nUngrouped) findings.push(`${nUngrouped} ${nUngrouped === 1 ? 'case has' : 'cases have'} no ${groupName} recorded. They are shown and not compared.`);
+  for (const r of rows) if (r.group !== UNGROUPED && r.status === 'insufficient_data') findings.push(`${r.group}: only ${r.n} cases, below the minimum of ${minGroup}; not compared.`);
+  for (const c of comparisons) {
+    if (c.falseFlag.flagged) findings.push(`${c.group}: households with no error are flagged ${pts(c.falseFlag.difference)} ${c.falseFlag.difference! > 0 ? 'more' : 'less'} often than other groups. They carry ${c.falseFlag.difference! > 0 ? 'more' : 'less'} of the extra review.`);
+    if (c.recall.flagged) findings.push(`${c.group}: the list finds ${pts(c.recall.difference)} ${c.recall.difference! > 0 ? 'more' : 'fewer'} of this group's errors than of other groups' errors.`);
+    if (c.precision.flagged) findings.push(`${c.group}: a flag in this group is ${pts(c.precision.difference)} ${c.precision.difference! > 0 ? 'more' : 'less'} often a real error than in other groups.`);
+    if (c.unavailable.flagged) findings.push(`${c.group}: ${pts(c.unavailable.difference)} ${c.unavailable.difference! > 0 ? 'more' : 'fewer'} of this group's cases cannot be scored than in other groups.`);
+  }
+  return { groupName, minGroup, minErrors: MIN_GROUP_ERRORS, minDifference, nCases: cases.length, rows, comparisons, nUngrouped, findings, comparable: okNames.length >= 2 };
 }
 
 /** Flagged cases needed to show that precision beats the base error rate by the given factor (one-sided, normal approximation). Recorded in the promotion policy so the minimum sample has a stated basis. */
@@ -122,8 +186,6 @@ export interface PromotionPolicy {
   minLiftLow: number;
   /** Largest share of cases the list may be unable to score. */
   maxUnavailableShare: number;
-  /** Fairness evidence is required. */
-  requireFairness: boolean;
   /** True when replacing a list already live: labelled production results must show it is healthy. */
   requireHealth: boolean;
   /** Largest drop of rolling precision below the back-test precision that still counts as green. */
@@ -138,7 +200,7 @@ export interface PromotionEvidence {
   preparedBy: string;
   approverId: string;
 }
-export interface Gate { id: 'sample' | 'accuracy' | 'availability' | 'holdout' | 'fairness' | 'health' | 'separation'; pass: boolean; detail: string }
+export interface Gate { id: 'sample' | 'accuracy' | 'availability' | 'holdout' | 'health' | 'separation'; pass: boolean; detail: string }
 
 /** Every gate is reported, so a person sees all that failed, not only the first. A missing piece of evidence fails its gate. */
 export function evaluatePromotion(ev: PromotionEvidence, policy: PromotionPolicy): { pass: boolean; gates: Gate[] } {
@@ -152,8 +214,6 @@ export function evaluatePromotion(ev: PromotionEvidence, policy: PromotionPolicy
   const unShare = b.nCases ? b.nUnavailable / b.nCases : 1;
   gates.push({ id: 'availability', pass: b.nCases > 0 && unShare <= policy.maxUnavailableShare, detail: `${pct(unShare)} of cases could not be scored (limit ${pct(policy.maxUnavailableShare)})` });
   gates.push({ id: 'holdout', pass: ev.holdout !== null, detail: ev.holdout ? `evaluated on a held-out year (${ev.holdout.nCases} cases)` : 'no held-out year: the back-test was run on the data the list was judged on' });
-  const fOk = !policy.requireFairness || (ev.fairness !== null && ev.fairness.comparable && !ev.fairness.comparisons.some((c) => c.flagged));
-  gates.push({ id: 'fairness', pass: fOk, detail: !policy.requireFairness ? 'not required' : ev.fairness === null ? 'no fairness report' : !ev.fairness.comparable ? 'fewer than two groups had enough data to compare' : ev.fairness.comparisons.some((c) => c.flagged) ? ev.fairness.findings.join('; ') : 'no group differs after correction' });
   let hOk = true; let hDetail = 'not required (first activation)';
   if (policy.requireHealth) {
     const h = ev.health; const base = ev.backtest.precision.estimate;

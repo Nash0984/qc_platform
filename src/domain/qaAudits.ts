@@ -13,7 +13,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { one, q } from '../db/client.js';
-import type { TenantConfig } from '../config.js';
+import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
@@ -29,7 +29,7 @@ const Feedback = z.object({ reviewerId: z.string().min(1).max(80), score: Score,
 
 export class QaAuditService {
   private policy: Policy;
-  constructor(private db: Db, private cfg: TenantConfig, private audit: Audit) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
 
   private isLead(p: Principal): boolean { return p.kind === 'human' && this.policy.has(p, 'sample:manage'); }
   private async needLead(p: Principal, action: string): Promise<void> {
@@ -41,13 +41,13 @@ export class QaAuditService {
   // ---------- shares ----------
   async settings(p: Principal) {
     await this.needLead(p, 'qa.audit.settings.read');
-    const rows = await q<any>(this.db, 'SELECT auditor_type AS t, percent FROM qa_audit_settings WHERE tenant_id=$1', [this.cfg.tenantId]);
+    const rows = await q<any>(this.db, 'SELECT auditor_type AS t, percent FROM qa_audit_settings WHERE agency_id=$1', [this.cfg.agencyId]);
     return AUDITOR_TYPES.map((t) => ({ auditorType: t, percent: rows.find((r) => r.t === t)?.percent ?? 0 }));
   }
   async setPercent(p: Principal, auditorType: unknown, percent: unknown): Promise<void> {
     await this.needLead(p, 'qa.audit.settings.write');
     const t = z.enum(AUDITOR_TYPES).parse(auditorType); const pc = z.number().int().min(0).max(100).parse(percent);
-    await this.db.query(`INSERT INTO qa_audit_settings (tenant_id,auditor_type,percent,updated_by) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id,auditor_type) DO UPDATE SET percent=$3, updated_by=$4, updated_at=now()`, [this.cfg.tenantId, t, pc, p.id]);
+    await this.db.query(`INSERT INTO qa_audit_settings (agency_id,auditor_type,percent,updated_by) VALUES ($1,$2,$3,$4) ON CONFLICT (agency_id,auditor_type) DO UPDATE SET percent=$3, updated_by=$4, updated_at=now()`, [this.cfg.agencyId, t, pc, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'qa.audit.settings.write', resourceType: 'qa_audit_settings', outcome: 'success', detail: { auditorType: t, percent: pc } });
   }
 
@@ -57,16 +57,16 @@ export class QaAuditService {
     await this.needLead(p, 'qa.audit.draw');
     const period = Period.parse(periodIn);
     const cleared = stageMarks(this.cfg).cleared;
-    const pool = await q<{ id: string }>(this.db, `SELECT id FROM cases WHERE tenant_id=$1 AND kind='qc' AND stage>=$2 AND to_char(cleared_at,'YYYY-MM')=$3 ORDER BY id`, [this.cfg.tenantId, cleared, period]);
+    const pool = await q<{ id: string }>(this.db, `SELECT id FROM cases WHERE agency_id=$1 AND kind='qc' AND stage>=$2 AND to_char(cleared_at,'YYYY-MM')=$3 ORDER BY id`, [this.cfg.agencyId, cleared, period]);
     const shares = await this.settings(p); const out: { auditorType: AuditorType; drawn: number; target: number }[] = [];
     for (const s of shares) {
       if (s.percent <= 0) continue;
-      const have = await q<{ case_id: string }>(this.db, 'SELECT case_id FROM qa_audits WHERE tenant_id=$1 AND auditor_type=$2 AND period=$3', [this.cfg.tenantId, s.auditorType, period]);
+      const have = await q<{ case_id: string }>(this.db, 'SELECT case_id FROM qa_audits WHERE agency_id=$1 AND auditor_type=$2 AND period=$3', [this.cfg.agencyId, s.auditorType, period]);
       const target = Math.ceil((pool.length * s.percent) / 100); const need = target - have.length;
-      const taken = new Set((await q<{ case_id: string }>(this.db, 'SELECT case_id FROM qa_audits WHERE tenant_id=$1 AND auditor_type=$2', [this.cfg.tenantId, s.auditorType])).map((r) => r.case_id));
+      const taken = new Set((await q<{ case_id: string }>(this.db, 'SELECT case_id FROM qa_audits WHERE agency_id=$1 AND auditor_type=$2', [this.cfg.agencyId, s.auditorType])).map((r) => r.case_id));
       const seed = randomBytes(16).toString('hex'); let drawn = 0;
       if (need > 0) for (const c of pick(pool.filter((c) => !taken.has(c.id)), need, seed)) {
-        await this.db.query('INSERT INTO qa_audits (id,tenant_id,case_id,period,auditor_type,seed,drawn_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [randomUUID(), this.cfg.tenantId, c.id, period, s.auditorType, seed, p.id]); drawn++;
+        await this.db.query('INSERT INTO qa_audits (id,agency_id,case_id,period,auditor_type,seed,drawn_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [randomUUID(), this.cfg.agencyId, c.id, period, s.auditorType, seed, p.id]); drawn++;
       }
       out.push({ auditorType: s.auditorType, drawn, target });
     }
@@ -80,7 +80,7 @@ export class QaAuditService {
     await this.needLead(p, 'qa.audit.auditors');
     const roleIds = Object.entries(this.cfg.roles).filter(([, r]) => r.permissions.includes('audit:work:assigned') || r.permissions.includes('sample:manage')).map(([id]) => id);
     if (!roleIds.length) return [];
-    return q(this.db, `SELECT DISTINCT u.id, u.display_name AS name FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.tenant_id=$1 AND u.status='active' AND ur.role_id = ANY($2) ORDER BY u.display_name`, [this.cfg.tenantId, roleIds]);
+    return q(this.db, `SELECT DISTINCT u.id, u.display_name AS name FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.agency_id=$1 AND u.status='active' AND ur.role_id = ANY($2) ORDER BY u.display_name`, [this.cfg.agencyId, roleIds]);
   }
   /** Names who audits. A vendor audit goes to a user with the audit permission; nobody audits their own review. A federal audit needs only the reviewer's name. */
   async assign(p: Principal, id: string, b: unknown): Promise<void> {
@@ -90,14 +90,14 @@ export class QaAuditService {
     if (a.status === 'done') throw new DomainError('already_done', 'This audit already has a result', 409);
     if (userId) {
       if (userId === a.reviewer_id) throw new DomainError('own_review', 'Nobody can audit a review they did', 409);
-      const u = await one<any>(this.db, `SELECT id FROM users WHERE id=$1 AND tenant_id=$2 AND status='active'`, [userId, this.cfg.tenantId]);
+      const u = await one<any>(this.db, `SELECT id FROM users WHERE id=$1 AND agency_id=$2 AND status='active'`, [userId, this.cfg.agencyId]);
       if (!u) throw new DomainError('not_found', 'User not found', 404);
     } else if (!name) throw new DomainError('invalid', 'Choose a person or type a name', 422);
     await this.db.query('UPDATE qa_audits SET auditor_user_id=$2, auditor_name=$3 WHERE id=$1', [id, userId ?? null, name ?? null]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'qa.audit.assign', resourceType: 'qa_audit', resourceId: id, outcome: 'success', detail: { userId: userId ?? null } });
   }
   private async get(id: string) {
-    const a = await one<any>(this.db, `SELECT a.*, c.reviewer_id, c.review_no, c.office FROM qa_audits a JOIN cases c ON c.id=a.case_id WHERE a.id=$1 AND a.tenant_id=$2`, [id, this.cfg.tenantId]);
+    const a = await one<any>(this.db, `SELECT a.*, c.reviewer_id, c.review_no, c.office FROM qa_audits a JOIN cases c ON c.id=a.case_id WHERE a.id=$1 AND a.agency_id=$2`, [id, this.cfg.agencyId]);
     if (!a) throw new DomainError('not_found', 'Audit not found', 404);
     return a;
   }
@@ -110,7 +110,7 @@ export class QaAuditService {
     const period = periodIn ? Period.parse(periodIn) : null;
     const rows = await q<any>(this.db, `SELECT a.id, a.period, a.auditor_type, a.auditor_user_id, a.auditor_name, a.status, a.score, a.result, a.escalate, a.escalation_note, a.done_at, c.review_no, c.office, c.reviewer_id, ru.display_name AS reviewer_name, au.display_name AS auditor_user_name
       FROM qa_audits a JOIN cases c ON c.id=a.case_id LEFT JOIN users ru ON ru.id=c.reviewer_id LEFT JOIN users au ON au.id=a.auditor_user_id
-      WHERE a.tenant_id=$1 AND ($2::text IS NULL OR a.period=$2) AND ($3::boolean OR a.auditor_user_id=$4) ORDER BY a.period DESC, c.review_no`, [this.cfg.tenantId, period, lead, p.id]);
+      WHERE a.agency_id=$1 AND ($2::text IS NULL OR a.period=$2) AND ($3::boolean OR a.auditor_user_id=$4) ORDER BY a.period DESC, c.review_no`, [this.cfg.agencyId, period, lead, p.id]);
     return rows.map((r) => ({ id: r.id, period: r.period, auditorType: r.auditor_type, auditor: r.auditor_user_name ?? r.auditor_name ?? null, auditorUserId: r.auditor_user_id, status: r.status, score: r.score, result: r.result, escalate: r.escalate, escalationNote: r.escalation_note, doneAt: r.done_at, reviewNo: r.review_no, office: r.office, reviewer: lead ? r.reviewer_name : null }));
   }
   async record(p: Principal, id: string, b: unknown): Promise<void> {
@@ -135,9 +135,9 @@ export class QaAuditService {
     await this.needLead(p, 'qa.feedback.write');
     const f = Feedback.parse(b);
     if (f.auditId) { const a = await this.get(f.auditId); if (a.reviewer_id !== f.reviewerId) throw new DomainError('invalid', 'That audit is for a different reviewer', 422); }
-    const u = await one<any>(this.db, 'SELECT id FROM users WHERE id=$1 AND tenant_id=$2', [f.reviewerId, this.cfg.tenantId]);
+    const u = await one<any>(this.db, 'SELECT id FROM users WHERE id=$1 AND agency_id=$2', [f.reviewerId, this.cfg.agencyId]);
     if (!u) throw new DomainError('not_found', 'Reviewer not found', 404);
-    await this.db.query('INSERT INTO qa_feedback (id,tenant_id,reviewer_id,audit_id,score,escalate,note,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [randomUUID(), this.cfg.tenantId, f.reviewerId, f.auditId ?? null, f.score, f.escalate, f.note ?? null, p.id]);
+    await this.db.query('INSERT INTO qa_feedback (id,agency_id,reviewer_id,audit_id,score,escalate,note,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [randomUUID(), this.cfg.agencyId, f.reviewerId, f.auditId ?? null, f.score, f.escalate, f.note ?? null, p.id]);
     await this.audit.append({ actorId: p.id, actorRoles: p.roles, action: 'qa.feedback.write', resourceType: 'qa_feedback', outcome: 'success', detail: { reviewerId: f.reviewerId, score: f.score, escalate: f.escalate, auditId: f.auditId ?? null } });
   }
   /** Feedback by reviewer and month: how many, average score and how many were escalated. The rows are listed beside the totals so each total can be checked. */
@@ -145,7 +145,7 @@ export class QaAuditService {
     await this.needLead(p, 'qa.feedback.read');
     const r = z.object({ from: Period.optional(), to: Period.optional() }).parse(q_ ?? {});
     const rows = await q<any>(this.db, `SELECT f.id, f.reviewer_id, u.display_name AS reviewer, to_char(f.created_at,'YYYY-MM') AS month, f.score, f.escalate, f.note, f.audit_id
-      FROM qa_feedback f JOIN users u ON u.id=f.reviewer_id WHERE f.tenant_id=$1 AND ($2::text IS NULL OR to_char(f.created_at,'YYYY-MM')>=$2) AND ($3::text IS NULL OR to_char(f.created_at,'YYYY-MM')<=$3) ORDER BY month, u.display_name`, [this.cfg.tenantId, r.from ?? null, r.to ?? null]);
+      FROM qa_feedback f JOIN users u ON u.id=f.reviewer_id WHERE f.agency_id=$1 AND ($2::text IS NULL OR to_char(f.created_at,'YYYY-MM')>=$2) AND ($3::text IS NULL OR to_char(f.created_at,'YYYY-MM')<=$3) ORDER BY month, u.display_name`, [this.cfg.agencyId, r.from ?? null, r.to ?? null]);
     const by = new Map<string, { reviewerId: string; reviewer: string; month: string; count: number; total: number; escalated: number }>();
     for (const x of rows) { const k = `${x.reviewer_id}|${x.month}`; const e = by.get(k) ?? { reviewerId: x.reviewer_id, reviewer: x.reviewer, month: x.month, count: 0, total: 0, escalated: 0 }; e.count++; e.total += x.score; if (x.escalate) e.escalated++; by.set(k, e); }
     return { groups: [...by.values()].map((e) => ({ reviewerId: e.reviewerId, reviewer: e.reviewer, month: e.month, count: e.count, averageScore: Math.round((e.total / e.count) * 10) / 10, escalated: e.escalated })),
