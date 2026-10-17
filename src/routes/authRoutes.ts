@@ -153,7 +153,7 @@ export function registerAuthRoutes(h: Hub): void {
     await auth.markNoticeRead(s.userId, (req.params as {id: string}).id);
     return {ok: true};
   });
-  app.post('/api/auth/logout', async (req, reply) => {
+  app.post('/api/auth/logout', async req => {
     if (req.sess) await auth.logout(req.sess.idHash, req.sess.userId);
     return {ok: true};
   });

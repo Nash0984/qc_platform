@@ -16,7 +16,7 @@ import {seedDemo, synthCase} from '../tools/demo/seed.js';
 import type {Principal} from '../src/policy/permissions.js';
 
 async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
+  const {cfg, db, auth, svc} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 2);
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());

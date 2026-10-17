@@ -36,7 +36,6 @@ import {
   secondLookIndexed,
   secondLookCase,
 } from '../src/domain/secondLookRules.js';
-import {secondLookFeatures} from '../src/domain/secondLookFeatures.js';
 import type {Principal} from '../src/policy/permissions.js';
 
 const HEAD =

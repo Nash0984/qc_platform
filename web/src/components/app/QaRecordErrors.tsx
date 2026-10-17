@@ -51,7 +51,7 @@ export default function QaRecordErrors({
           ? 'Error recorded and sent to the worker and supervisor'
           : 'Error recorded. No staff record matched the worker, so only the supervisor was named.',
       );
-      findings.reload();
+      void findings.reload();
     } catch (e) {
       toast.error((e as Error).message);
     }

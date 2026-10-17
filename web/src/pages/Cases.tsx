@@ -63,7 +63,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
       });
       toast.success('Case assigned');
       setRe(null);
-      reload();
+      void reload();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -259,7 +259,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
                           onValueChange={v => {
                             if (c.reviewerId && c.reviewerId !== v)
                               setRe({c, v});
-                            else assignTo(c, v);
+                            else void assignTo(c, v);
                           }}
                         >
                           <SelectTrigger className="w-40" aria-label="Reviewer">

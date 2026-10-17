@@ -89,7 +89,7 @@ function Workload() {
       setSaved(
         g ? `Grade for ${name} saved as ${g}.` : `Grade for ${name} cleared.`,
       );
-      reload();
+      void reload();
     } catch (e) {
       setSaved('');
       err(e);

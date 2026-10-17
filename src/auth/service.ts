@@ -783,7 +783,7 @@ export class AuthService {
     return {secret: secretBase32, uri, qr: await qrDataUrl(uri)};
   }
 
-  async confirmTotpEnroll(s: SessionInfo, code: string, ctx: Ctx) {
+  async confirmTotpEnroll(s: SessionInfo, code: string, _ctx: Ctx) {
     await this.refuseIfKeyOnly(s.userId, 'authenticator app');
     const row = await one<any>(
       this.db,

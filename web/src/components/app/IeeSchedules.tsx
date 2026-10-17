@@ -78,7 +78,7 @@ export function IeeSchedules({states}: {states: string[]}) {
       });
       toast.success('Schedule saved. A different person turns it on.');
       setF({...f, label: '', casesSource: '', membersSource: ''});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -86,7 +86,7 @@ export function IeeSchedules({states}: {states: string[]}) {
   const turn = async (s: Sched, enabled: boolean) => {
     try {
       await api('POST', `/api/iee/schedules/${s.id}/enable`, {enabled});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -97,8 +97,9 @@ export function IeeSchedules({states}: {states: string[]}) {
         'POST',
         `/api/iee/schedules/${s.id}/run`,
       );
-      r.status === 'failed' ? toast.error(r.message) : toast.success(r.message);
-      reload();
+      if (r.status === 'failed') toast.error(r.message);
+      else toast.success(r.message);
+      void reload();
     } catch (e) {
       err(e);
     }

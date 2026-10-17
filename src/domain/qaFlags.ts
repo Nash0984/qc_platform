@@ -32,7 +32,6 @@ export const FIELDS = [
   'monthsSinceCert',
   'recomputeDifferenceCents',
 ] as const;
-const OPS = {gt: '>', lt: '<', eq: '='} as const;
 const Rule = z
   .object({
     name: z.string().trim().min(3).max(100),
@@ -44,7 +43,7 @@ const Rule = z
 
 /** Does a rule hold for a value? A fact that is unavailable never matches: a gap is not a flag. */
 export function matches(
-  op: keyof typeof OPS,
+  op: 'gt' | 'lt' | 'eq',
   actual: number | null | undefined,
   value: number,
 ): boolean {

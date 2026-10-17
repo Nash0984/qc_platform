@@ -118,7 +118,7 @@ export default function App() {
     setReady(true);
   }, []);
   useEffect(() => {
-    boot();
+    void boot();
     const h = () => {
       const next = hashPath();
       // Within 10 minutes of the hourly sign-in check, a page change is the moment to take it: nothing is half typed.
@@ -166,7 +166,7 @@ export default function App() {
           e={{message: `${bootErr} Check your network.`}}
           retry={() => {
             setReady(false);
-            boot();
+            void boot();
           }}
         />
       </div>

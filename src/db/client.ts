@@ -79,7 +79,7 @@ async function migrate(c: MigrationRunner): Promise<void> {
       sum = migrationChecksum(sql);
     if (done.has(f)) {
       const recorded = done.get(f);
-      if (recorded == null) {
+      if (recorded === null || recorded === undefined) {
         console.warn(
           `database: ${f} was recorded before checksums existed; assuming it matches the current file.`,
         );

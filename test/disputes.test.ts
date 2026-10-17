@@ -11,14 +11,8 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
 import {q} from '../src/db/client.js';
 import {bootWorld} from './support.js';
-import {loadStateConfig} from '../src/config.js';
-import {Audit} from '../src/audit/chain.js';
-import {AuthService} from '../src/auth/service.js';
-import {CaseService} from '../src/domain/cases.js';
-import {DisputeService} from '../src/domain/disputes.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../src/policy/permissions.js';
 

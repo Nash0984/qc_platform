@@ -59,10 +59,9 @@ export function useApi<T>(url: string | null, deps: unknown[] = []) {
       if (alive.current && mine === seq.current) setLoading(false);
     }
   }, [url]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setLoading(true);
-    load();
+    void load();
   }, [load, ...deps]);
   return {data, error, loading, reload: load, setData};
 }

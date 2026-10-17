@@ -144,7 +144,7 @@ export default function CorrectiveActions() {
                   description: '',
                 });
                 toast.success('Plan added as a draft');
-                reload();
+                void reload();
               } catch (e) {
                 toast.error((e as Error).message);
               }
@@ -274,7 +274,7 @@ export default function CorrectiveActions() {
           p={moving}
           onClose={done => {
             setMoving(null);
-            if (done) reload();
+            if (done) void reload();
           }}
         />
       )}

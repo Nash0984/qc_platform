@@ -13,12 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, testParams, variance} from './support.js';
 import {workCase as workCaseFor} from './caseWorkFixture.js';
-import {randomBytes} from 'node:crypto';
-import {loadStateConfig} from '../src/config.js';
-import {Audit} from '../src/audit/chain.js';
-import {AuthService} from '../src/auth/service.js';
-import {CaseService} from '../src/domain/cases.js';
-import {DEMO_PASSWORD, seedDemo, DEMO_USERS} from '../tools/demo/seed.js';
+import {seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../src/policy/permissions.js';
 
 async function world() {
@@ -43,7 +38,7 @@ async function workCase(
 
 test('full review: reviewer completes, supervisor clears (second-party), director transmits; SoD and step-up enforced', async () => {
   const w = await world();
-  const {svc, db} = w;
+  const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
     rev2 = await w.P('reviewer2@demo.example');
   const sup = await w.P('supervisor@demo.example'),
@@ -264,7 +259,7 @@ test('service adapter can deliver cases but can never decide; system admin has n
 });
 
 test('calc matches the workbench and thresholds are respected', async () => {
-  const w = await world();
+  await world();
   const P = testParams();
   const base = {
     hh: 2,

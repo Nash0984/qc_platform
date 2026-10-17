@@ -191,7 +191,7 @@ export default function AccessSettings() {
       setReason('');
       setBasis('');
       setWhen('');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -214,7 +214,7 @@ export default function AccessSettings() {
             : 'Agreed',
       );
       setNotes({...notes, [id]: ''});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -238,7 +238,7 @@ export default function AccessSettings() {
           : 'Rollback proposed. It needs the same approvals.',
       );
       setNotes({...notes, [id]: ''});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -504,7 +504,7 @@ export default function AccessSettings() {
               <Chip tone={TONE[c.status] ?? 'neutral'}>
                 {WORDS[c.status] ?? c.status}
               </Chip>
-              {c.version != null && (
+              {c.version !== null && c.version !== undefined && (
                 <span className="ml-2 text-xs">Version {c.version}</span>
               )}
               {c.rollback_of && <span className="ml-2 text-xs">Rollback</span>}
@@ -590,7 +590,7 @@ export default function AccessSettings() {
                         );
                         return;
                       }
-                      simple(c.id, 'rollback');
+                      void simple(c.id, 'rollback');
                     }}
                   >
                     Propose rollback

@@ -191,7 +191,7 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
       toast.success('Outcome recorded');
       setF({outcome: '', letterDate: '', note: ''});
       setEls([]);
-      reload();
+      void reload();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -241,7 +241,7 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
               A dispute was opened for this disagreement.
             </p>
           )}
-          {o.reopenedTo != null && (
+          {o.reopenedTo !== null && o.reopenedTo !== undefined && (
             <p className="text-xs">The case was reopened for further review.</p>
           )}
         </div>

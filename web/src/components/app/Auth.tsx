@@ -86,8 +86,10 @@ export function Auth({onDone}: {onDone: () => void}) {
   const go = (st: string, ko = false) => {
     setKeyOnly(ko);
     if (st === 'full') onDone();
-    else if (st === 'enroll') ko ? setStage('enroll') : startEnroll();
-    else setStage('verify');
+    else if (st === 'enroll') {
+      if (ko) setStage('enroll');
+      else void startEnroll();
+    } else setStage('verify');
   };
   const wrap = async (f: () => Promise<void>) => {
     setErr('');

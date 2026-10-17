@@ -806,7 +806,7 @@ export class TrainingService {
     m: any,
     score: number | null,
   ): Promise<void> {
-    if (m.valid_months == null) return;
+    if (m.valid_months === null || m.valid_months === undefined) return;
     const today = toYmd(new Date());
     const live = await one<any>(
       this.db,

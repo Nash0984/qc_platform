@@ -108,7 +108,10 @@ export class Policy {
         if (
           role?.postTransmissionOnly &&
           role.permissions.includes('case:read:transmitted') &&
-          (!role.officeScoped || (p.office != null && c.office === p.office))
+          (!role.officeScoped ||
+            (p.office !== null &&
+              p.office !== undefined &&
+              c.office === p.office))
         )
           return {
             allow: true,

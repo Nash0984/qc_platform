@@ -10,10 +10,8 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
 import {bootWorld} from './support.js';
 import {loadStateConfig} from '../src/config.js';
-import {buildApp} from '../src/app.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
 import {currentCode} from '../src/auth/totp.js';
 

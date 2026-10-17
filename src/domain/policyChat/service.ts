@@ -342,7 +342,6 @@ export class PolicyChatService {
     emit?.({type: 'sources', passages: shown, computed});
     let answer: string | null = null;
     let mode: ChatAnswer['mode'] = 'retrieval_only';
-    let cites = passages.map(x => x.id);
     let modelRejected: string | undefined;
 
     if (this.provider.configured() && passages.length + computed.length > 0) {
@@ -361,7 +360,6 @@ export class PolicyChatService {
         else {
           answer = out.text;
           mode = 'model';
-          cites = out.cites;
         }
       } catch (e: any) {
         // X-19.12: an engine error is a refusal. The sources alone are a weaker answer, so none are shown in its place.

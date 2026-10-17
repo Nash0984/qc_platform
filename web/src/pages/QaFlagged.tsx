@@ -103,7 +103,7 @@ function Rules() {
       toast.success('Rule added');
       setF({...f, name: '', value: ''});
       setOpen(false);
-      rules.reload();
+      void rules.reload();
     } catch (e) {
       err(e);
     }
@@ -111,7 +111,7 @@ function Rules() {
   const flip = async (r: any) => {
     try {
       await api('PUT', `/api/qa/flag-rules/${r.id}`, {enabled: !r.enabled});
-      rules.reload();
+      void rules.reload();
     } catch (e) {
       err(e);
     }
@@ -265,7 +265,7 @@ export default function QaFlagged() {
     try {
       const r = await api('POST', '/api/qa/flag-lists', {});
       toast.success(`${r.items} case(s) flagged`);
-      lists.reload();
+      void lists.reload();
       setShown(r.listId);
     } catch (e) {
       err(e);

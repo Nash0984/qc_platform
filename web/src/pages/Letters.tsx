@@ -579,7 +579,7 @@ function Templates() {
       );
       (r.warnings ?? []).forEach((w: string) => toast.warning(w));
       setF({...f, title: '', summary: '', body: ''});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -587,7 +587,7 @@ function Templates() {
   const approve = async (id: string) => {
     try {
       await api('POST', `/api/letter-templates/${id}/approve`, {});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -596,7 +596,7 @@ function Templates() {
     try {
       await api('POST', `/api/letter-templates/${id}/review`, {});
       toast.success('Translation reviewed');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }

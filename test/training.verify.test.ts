@@ -11,7 +11,6 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {apiEnv} from './support.js';
 import {TrainingService} from '../src/domain/training.js';
 import {AlertService} from '../src/domain/alerts.js';

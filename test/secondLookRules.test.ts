@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, writeFileSync, mkdirSync} from 'node:fs';
+import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -244,9 +244,12 @@ test('numbers are plain and in range: no hex, exponent, padding, or out-of-range
   assert.throws(
     () =>
       load(
-        [HEAD, row(9007199254740993, '1'), row(2, '2-3'), row(3, '4+')].join(
-          '\n',
-        ),
+        [
+          HEAD,
+          row(Number.MAX_SAFE_INTEGER + 2, '1'),
+          row(2, '2-3'),
+          row(3, '4+'),
+        ].join('\n'),
       ),
     /whole number/,
   );

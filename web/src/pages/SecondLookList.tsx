@@ -408,7 +408,7 @@ function WorkTab() {
       await api('POST', '/api/second-look/runs', {sampleMonth: month.trim()});
       toast.success('Run finished');
       setRunId('');
-      runs.reload();
+      void runs.reload();
     } catch (e) {
       err(e);
     }
@@ -426,8 +426,8 @@ function WorkTab() {
         {disposition, reason: why},
       );
       toast.success('Decision recorded');
-      work.reload();
-      report.reload();
+      void work.reload();
+      void report.reload();
     } catch (e) {
       err(e);
     }
@@ -445,7 +445,7 @@ function WorkTab() {
         {assigneeId: to},
       );
       toast.success('Case assigned');
-      work.reload();
+      void work.reload();
     } catch (e) {
       err(e);
     }
@@ -791,7 +791,7 @@ function SettingsTab() {
       });
       toast.success('Proposed. The State QC director approves next.');
       setReason('');
-      view.reload();
+      void view.reload();
     } catch (e) {
       err(e);
     }
@@ -811,7 +811,7 @@ function SettingsTab() {
       );
       toast.success(approve ? 'Approved' : 'Rejected');
       setNotes({...notes, [c.id]: ''});
-      view.reload();
+      void view.reload();
     } catch (e) {
       err(e);
     }
@@ -828,7 +828,7 @@ function SettingsTab() {
       );
       toast.success('The extra check list is off');
       setOffReason('');
-      view.reload();
+      void view.reload();
     } catch (e) {
       err(e);
     }
@@ -837,7 +837,7 @@ function SettingsTab() {
     try {
       await api('POST', `/api/second-look/settings/changes/${c.id}/withdraw`);
       toast.success('Withdrawn');
-      view.reload();
+      void view.reload();
     } catch (e) {
       err(e);
     }
@@ -867,7 +867,7 @@ function SettingsTab() {
           ? 'Evidence prepared. It passes every check.'
           : 'Evidence prepared, but it does not pass every check.',
       );
-      ev.reload();
+      void ev.reload();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -1124,7 +1124,7 @@ function SettingsTab() {
                 <Chip tone={TONE[c.status] ?? 'neutral'}>
                   {WORDS[c.status] ?? c.status}
                 </Chip>
-                {c.version != null && (
+                {c.version !== null && c.version !== undefined && (
                   <span className="ml-2 text-xs">Version {c.version}</span>
                 )}
                 <div className="mt-1 [overflow-wrap:anywhere]">

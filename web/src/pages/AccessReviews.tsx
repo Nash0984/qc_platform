@@ -186,7 +186,7 @@ function ReviewAccounts({
       );
       setRemoving(null);
       setNote('');
-      reload();
+      void reload();
       onChange();
     } catch (e) {
       toast.error((e as Error).message);

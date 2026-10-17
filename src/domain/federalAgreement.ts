@@ -45,7 +45,7 @@ const out = (month: string, element: number | null, a: Acc): AgreementRow => ({
   month,
   element,
   elementName:
-    element == null
+    element === null || element === undefined
       ? 'All elements'
       : (ELNAME[String(element)] ?? String(element)),
   ...a,
@@ -172,7 +172,7 @@ export async function federalAgreement(
 }
 
 const cell = (v: unknown) => {
-  const s = v == null ? '' : String(v);
+  const s = v === null || v === undefined ? '' : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** The spreadsheet file: the all-elements line and one line per element for each month, then the total. */
@@ -195,7 +195,9 @@ export function federalAgreementCsv(
   const line = (x: AgreementRow) =>
     [
       x.month,
-      x.element == null ? x.elementName : `${x.element} ${x.elementName}`,
+      x.element === null || x.element === undefined
+        ? x.elementName
+        : `${x.element} ${x.elementName}`,
       x.compared,
       x.agreed,
       x.differed,

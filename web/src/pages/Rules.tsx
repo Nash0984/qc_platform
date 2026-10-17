@@ -71,8 +71,8 @@ export default function Rules() {
           <TabsContent value="changes">
             <ChangesTab
               onChanged={() => {
-                reload();
-                pending.reload();
+                void reload();
+                void pending.reload();
               }}
             />
           </TabsContent>
@@ -103,7 +103,7 @@ export default function Rules() {
           onDone={() => {
             setForm(null);
             setTab('changes');
-            pending.reload();
+            void pending.reload();
           }}
         />
       )}

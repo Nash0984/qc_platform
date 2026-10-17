@@ -174,7 +174,8 @@ export class DocumentScreeningService {
         'This document has no content to check',
         409,
       );
-    const measured = (await this.latestMeasurement()) != null;
+    const latest = await this.latestMeasurement();
+    const measured = latest !== null && latest !== undefined;
     const flags = screenFile(
       Buffer.from(v.content),
       v.media_type,

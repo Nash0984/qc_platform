@@ -15,7 +15,6 @@ import {inflateSync} from 'node:zlib';
 import {q} from '../src/db/client.js';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {stageMarks} from '../src/domain/stages.js';
 import {CaseFileService} from '../src/domain/caseFile.js';
 import {DocumentService} from '../src/domain/documents/service.js';
 import type {Principal} from '../src/policy/permissions.js';

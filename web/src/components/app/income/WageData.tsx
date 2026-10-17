@@ -78,7 +78,7 @@ export function WageData({caseId}: {caseId: string}) {
       });
       setF({...f, employer: '', amount: ''});
       toast.success('Wage amount saved');
-      w.reload();
+      void w.reload();
     } catch (e) {
       toast.error(errText(e));
     }

@@ -154,7 +154,7 @@ function Inbox() {
   const act = async (id: string, what: string, body: object = {}) => {
     try {
       await api('POST', `/api/alerts/${id}/${what}`, body);
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -368,7 +368,7 @@ function Rules() {
       });
       toast.success('Rule added');
       setF({...f, name: '', threshold: ''});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -376,7 +376,7 @@ function Rules() {
   const patch = async (id: string, b: object) => {
     try {
       await api('PATCH', `/api/alert-rules/${id}`, b);
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -408,7 +408,7 @@ function Rules() {
               onClick={async () => {
                 try {
                   await api('POST', '/api/alert-rules/defaults', {});
-                  reload();
+                  void reload();
                 } catch (e) {
                   err(e);
                 }

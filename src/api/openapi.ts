@@ -97,22 +97,16 @@ export const TAGS = [
 ] as const;
 
 /** The reply the gate and the routes send for a refused or failed request. `error` is a stable code; `message` is for people. Registered as the "Error" component. */
-const ErrorReply = z
-  .object({
-    error: z
-      .string()
-      .describe(
-        'Stable machine code, such as unauthenticated or invalid_input.',
-      ),
-    message: z
-      .string()
-      .describe('Plain-language reason, safe to show a person.'),
-    detail: z
-      .unknown()
-      .optional()
-      .describe('Extra structured detail some errors carry.'),
-  })
-  .meta({id: 'Error'});
+z.object({
+  error: z
+    .string()
+    .describe('Stable machine code, such as unauthenticated or invalid_input.'),
+  message: z.string().describe('Plain-language reason, safe to show a person.'),
+  detail: z
+    .unknown()
+    .optional()
+    .describe('Extra structured detail some errors carry.'),
+}).meta({id: 'Error'});
 
 const errorResponse = (description: string, code: string) => ({
   description,

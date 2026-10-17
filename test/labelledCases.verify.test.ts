@@ -12,14 +12,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, qcFor, testParams, calc} from './support.js';
-import {labelReview, type ClosedReview} from '../src/domain/labelledCases.js';
-import type {QcRules} from '../src/domain/qcRules.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {loadLabelledCases} from '../src/domain/labelledCases.js';
-import {
-  secondLookFeatures,
-  FEATURE_NAMES,
-} from '../src/domain/secondLookFeatures.js';
+import {secondLookFeatures} from '../src/domain/secondLookFeatures.js';
 
 test('X-16.40: training labels come from the random QC sample only: a QA review and a negative case are left out', async () => {
   const {cfg, db, auth, svc} = await bootWorld();

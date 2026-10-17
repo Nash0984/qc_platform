@@ -197,7 +197,7 @@ async function world() {
     const cb = new URL(atIdp.headers.get('location')!);
     return req(carry ?? b, 'GET', cb.pathname + cb.search);
   };
-  const sessionRow = async (b: Browser) =>
+  const sessionRow = async (_b: Browser) =>
     (
       await e.db.query<any>(
         'SELECT * FROM sessions WHERE user_id=$1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1',
