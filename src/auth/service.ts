@@ -182,7 +182,7 @@ export class AuthService {
   ): Promise<Principal> {
     const u = await one<any>(
       this.db,
-      "SELECT id, kind, office, staff_ref FROM users WHERE id=$1",
+      "SELECT id, kind, office, staff_ref, grade, supervisor_id FROM users WHERE id=$1",
       [userId],
     );
     const roles = (
@@ -198,6 +198,8 @@ export class AuthService {
       roles,
       office: u!.office,
       staffRef: u!.staff_ref ?? null,
+      grade: u!.grade ?? null,
+      supervisorId: u!.supervisor_id ?? null,
       aal,
       mfaAt,
     };
@@ -759,7 +761,7 @@ export class AuthService {
     if (s.stage === "pending")
       throw new AuthError(
         "mfa_required",
-        "Verify your existing second factor first",
+        "Confirm your current second sign-in step first",
         403,
       );
     const { secretBase32, uri } = newTotp(this.cfg.brand.product, email);

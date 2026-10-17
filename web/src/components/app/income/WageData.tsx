@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { api, has, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,7 +80,7 @@ export function WageData({ caseId }: { caseId: string }) {
       toast.success("Wage amount saved");
       w.reload();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
+      toast.error(errText(e));
     }
   };
   return (
@@ -104,9 +104,11 @@ export function WageData({ caseId }: { caseId: string }) {
         ))}
       {w.data.hiddenRestrictedRows > 0 && (
         <p className="mb-2 text-sm text-muted-foreground">
-          {w.data.hiddenRestrictedRows} wage row(s) from the IRS or SSA are
+          {w.data.hiddenRestrictedRows === 1
+            ? "1 wage row from the IRS or SSA is"
+            : `${w.data.hiddenRestrictedRows} wage rows from the IRS or SSA are`}{" "}
           hidden and left out of the comparison while your State has that data
-          switched off.
+          turned off.
         </p>
       )}
       {!w.data.records.length ? (

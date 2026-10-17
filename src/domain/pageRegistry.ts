@@ -64,7 +64,7 @@ export const PAGES: readonly Page[] = [
   },
   {
     key: "review",
-    label: "Second-party review",
+    label: "Clearance",
     group: "My work",
     rule: any("case:clear"),
   },
@@ -126,7 +126,7 @@ export const PAGES: readonly Page[] = [
   },
   {
     key: "transmittal",
-    label: "Send to Federal office",
+    label: "Federal upload file",
     group: "Send and respond",
     rule: any("transmit:create"),
   },
@@ -182,7 +182,7 @@ export const PAGES: readonly Page[] = [
   },
   {
     key: "results",
-    label: "Results",
+    label: "Error results",
     group: "Results",
     rule: any(
       "analytics:read:state",
@@ -297,7 +297,8 @@ export const PAGES: readonly Page[] = [
     group: "Administration",
     rule: any("ops:read", "ops:manage"),
   },
-  { key: "account", label: "My account", group: "Administration", rule: OPEN },
+  // Every user's own page: linked beside their name and Sign out, not under Administration.
+  { key: "account", label: "My account", rule: OPEN },
 ];
 
 /** What the browser needs to know about one page the user may open. */

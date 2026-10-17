@@ -85,6 +85,15 @@ export function openDecisions(cfg: AgencyConfig): OpenDecision[] {
       TECH,
       false,
     );
+  if (cfg.policyChat?.retentionDays === undefined)
+    add(
+      "chat_retention",
+      "How long policy chat records are kept",
+      "With no period set, no policy chat question or answer is ever removed.",
+      "State records officer",
+      TECH,
+      false,
+    );
   if (!cfg.workflow.stateHolidays.length)
     add(
       "holidays",

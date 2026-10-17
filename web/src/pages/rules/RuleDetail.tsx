@@ -20,7 +20,16 @@ import {
 } from "@/components/ui/sheet";
 import { fmtD, has } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { HASH, TIER, place, showValue, span } from "./ruleDisplay";
+import {
+  HASH,
+  KIND_WORDS,
+  STATUS_WORDS,
+  TIER,
+  UNIT_WORDS,
+  place,
+  showValue,
+  span,
+} from "./ruleDisplay";
 import { TierChip } from "./TierChip";
 
 function Version({
@@ -42,7 +51,7 @@ function Version({
           {span(v.effective)}
         </span>
         {v.status !== "active" ? (
-          <Chip>{v.status}</Chip>
+          <Chip>{STATUS_WORDS[v.status] ?? v.status}</Chip>
         ) : v.inForce ? (
           <Chip tone="ok">In force</Chip>
         ) : (
@@ -62,19 +71,24 @@ function Version({
           {v.kind === "parameter" ? (
             <span className="mono break-all">{showValue(v.value, v.unit)}</span>
           ) : (
-            <pre
-              tabIndex={0}
-              aria-label="Scrollable text"
-              className="mono max-h-56 overflow-auto rounded-sm bg-secondary p-2 text-xs"
-            >
-              {JSON.stringify(v.expr, null, 2)}
-            </pre>
+            <details>
+              <summary className="cursor-pointer">
+                {v.title ? `${v.title}. ` : ""}Show formula code
+              </summary>
+              <pre
+                tabIndex={0}
+                aria-label="Formula code"
+                className="mono max-h-56 overflow-auto rounded-sm bg-secondary p-2 text-xs"
+              >
+                {JSON.stringify(v.expr, null, 2)}
+              </pre>
+            </details>
           )}
         </dd>
         <dt className="text-muted-foreground">Unit</dt>
-        <dd>
-          {v.unit} · {v.kind}
-        </dd>
+        <dd>{UNIT_WORDS[v.unit] ?? v.unit}</dd>
+        <dt className="text-muted-foreground">Type</dt>
+        <dd>{KIND_WORDS[v.kind] ?? v.kind}</dd>
         {v.inputs?.length > 0 && (
           <>
             <dt className="text-muted-foreground">Reads</dt>

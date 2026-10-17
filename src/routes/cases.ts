@@ -107,13 +107,14 @@ export function registerCaseRoutes(h: Hub): void {
   );
   app.get("/api/cases", async (req) => svc.list(await principalOf(req)));
   app.get("/api/cases/:id", async (req) =>
-    svc.get(await principalOf(req), (req.params as any).id),
+    svc.get(await principalOf(req), (req.params as any).id, { review: true }),
   );
   // The State's utility standard for this case's QC finding, from the rules, next to the amount the reviewer entered. A difference is a flag: the household may use actual costs.
   app.get("/api/cases/:id/utility-check", async (req) => {
     const c: any = await svc.get(
       await principalOf(req),
       (req.params as any).id,
+      { review: true },
     );
     const sq = c.data.sq as Inputs;
     const state = d.cfg.brand.stateCode;

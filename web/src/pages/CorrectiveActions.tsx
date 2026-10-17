@@ -47,6 +47,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { daysText } from "@/lib/terms";
 
 type Plan = {
   id: string;
@@ -178,6 +179,7 @@ export default function CorrectiveActions() {
               className="max-w-md"
               label="Owner"
               optional
+              hint="You can add it later. A plan needs one before you submit it for approval."
               value={f.owner}
               onChange={set("owner")}
             />
@@ -226,14 +228,14 @@ export default function CorrectiveActions() {
                   <TableCell>{p.title}</TableCell>
                   <TableCell>{p.office}</TableCell>
                   <TableCell>{elName(p.element)}</TableCell>
-                  <TableCell>{p.owner}</TableCell>
+                  <TableCell>{p.owner || "No owner named"}</TableCell>
                   <TableCell>
                     {p.due ? fmtD(p.due) : ""}{" "}
                     {p.flag === "overdue" && (
-                      <Chip tone="bad">{-(p.daysLeft ?? 0)} days over</Chip>
+                      <Chip tone="bad">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
                     {p.flag === "due_soon" && (
-                      <Chip tone="warn">{p.daysLeft} days left</Chip>
+                      <Chip tone="warn">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
                   </TableCell>
                   <TableCell>
@@ -295,9 +297,13 @@ function MovePlan({
   const [err, setErr] = useState("");
   const need = NEEDS_NOTE.includes(to);
   const askDue = to === "submitted";
+  // A plan needs an owner before it goes for approval (X-2.7).
+  const askOwner = askDue && !p.owner;
+  const [owner, setOwner] = useState("");
   const chk = useCheck([
     ["note", !need || note.trim().length >= 5, "Write at least 5 characters"],
     ["due", !askDue || due !== "", "Enter a due date"],
+    ["owner", !askOwner || owner.trim() !== "", "Enter who owns the plan"],
   ]);
   const go = async () => {
     setBusy(true);
@@ -306,6 +312,7 @@ function MovePlan({
         to,
         note: note.trim() || undefined,
         due: askDue ? due : undefined,
+        owner: askOwner ? owner.trim() : undefined,
       });
       toast.success(`${p.title}: ${STATUS[to].toLowerCase()}`);
       onClose(true);
@@ -337,6 +344,16 @@ function MovePlan({
             value={due}
             onChange={(e) => setDue(e.target.value)}
             error={chk.err("due")}
+          />
+        )}
+        {askOwner && (
+          <TextField
+            id={chk.id("owner")}
+            label="Owner"
+            hint="The person who answers for this plan."
+            value={owner}
+            onChange={(e) => setOwner(e.target.value)}
+            error={chk.err("owner")}
           />
         )}
         <AreaField

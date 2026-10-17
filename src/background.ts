@@ -52,6 +52,7 @@ export function startBackground(
     const stop = startSecurityExport(audit, {
       url: process.env.SIEM_URL,
       token: process.env.SIEM_TOKEN,
+      outboundHosts: cfg.outboundHosts,
     });
     app.addHook("onClose", async () => {
       stop();

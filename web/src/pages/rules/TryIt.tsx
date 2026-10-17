@@ -167,7 +167,12 @@ export function TryIt({ ids }: { ids: string[] }) {
                       key={k}
                       className="flex items-baseline justify-between gap-3 py-2"
                     >
-                      <span className="mono text-sm">{k}</span>
+                      <span className="text-sm">
+                        {out.trace.find((t: any) => t.id === k)?.title ?? k}
+                        <span className="mono block text-xs text-muted-foreground">
+                          {k}
+                        </span>
+                      </span>
                       <span className="serif text-xl">
                         {showValue(
                           v,
@@ -186,7 +191,10 @@ export function TryIt({ ids }: { ids: string[] }) {
                 {out.trace.map((t: any) => (
                   <li key={t.id} className="rounded-md border p-2 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="mono">{t.id}</span>
+                      <span className="font-medium">{t.title}</span>
+                      <span className="mono text-xs text-muted-foreground">
+                        {t.id}
+                      </span>
                       <TierChip tier={t.tier} />
                       {t.overrides?.length > 0 && (
                         <Chip tone="info">
@@ -196,7 +204,6 @@ export function TryIt({ ids }: { ids: string[] }) {
                       )}
                     </div>
                     <div className="mt-1 text-muted-foreground">
-                      {t.title} ·{" "}
                       {t.layer === "federal" ? "Federal" : t.jurisdiction} ·{" "}
                       {span({ from: t.effectiveFrom, to: t.effectiveTo })}
                     </div>

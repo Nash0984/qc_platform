@@ -70,6 +70,14 @@ import { PeoplePanel } from "@/pages/People";
 import { SecondLookCasePanel } from "@/pages/SecondLookCasePanel";
 import { CaseDocuments } from "@/components/app/CaseDocuments";
 import { toast } from "sonner";
+import {
+  TERMS,
+  clearanceStage,
+  fmtDateTime,
+  fmtLong,
+  inSentence,
+  plural,
+} from "@/lib/terms";
 
 const utilityFacts = (): [string, string, string][] => [
   [
@@ -89,6 +97,21 @@ const utilityFacts = (): [string, string, string][] => [
   ],
   ["phone", "Pays for a telephone", "Gives the telephone standard."],
 ];
+/** Clearance decisions as the history shows them. */
+const DECISION: Record<string, string> = {
+  cleared: "Cleared",
+  returned: "Returned to the reviewer",
+};
+/** The parts of the record a supervisor can change during clearance. */
+const AMEND: Record<string, string> = {
+  narrE: "Case narrative",
+  narrF: "Worksheet narrative",
+};
+const BASIS: Record<string, string> = {
+  heating_cooling: "State heating and cooling standard",
+  non_heating: "State limited utility standard",
+  phone_only: "State telephone standard",
+};
 /** The State's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
 function UtilityCheck({
   id,
@@ -130,10 +153,12 @@ function UtilityCheck({
       : r.status === "resolved"
         ? r.basis === "none"
           ? "No qualifying utility cost, so no standard applies."
-          : `State ${String(r.basis).replace("_", "/")} standard: ${money(r.amount)}.`
-        : r.status === "needs_rule" || r.status === "no_rule"
-          ? `No State standard can be shown: ${r.reason}.`
-          : r.reason;
+          : `${BASIS[r.basis] ?? "State utility standard"}: ${money(r.amount)}.`
+        : r.status === "needs_rule"
+          ? "The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources."
+          : r.status === "no_rule"
+            ? `No ${(BASIS[r.basis] ?? "State utility standard").replace(/^State /, "")} is in force for this date. See Rules and sources.`
+            : "The check could not be run. Reload the page to try again.";
   return (
     <Panel title="Utility standard">
       <div className="space-y-2">
@@ -235,7 +260,7 @@ function Waterfall({ V }: { V: any }) {
       viewBox={`0 0 ${W} ${H}`}
       width="100%"
       role="img"
-      aria-label="Income waterfall from gross income to net income, certified versus QC"
+      aria-label="Income waterfall from gross income to net income, State figure and QC figure"
     >
       {[0, 1, 2, 3, 4].map((g) => {
         const v = (mx * g) / 4;
@@ -395,6 +420,7 @@ export default function CasePage({
     }
   });
   const [addF, setAddF] = useState(false);
+  const [savedAt, setSavedAt] = useState<Record<string, string>>({});
   const [comment, setComment] = useState("");
   const [am, setAm] = useState({ field: "", text: "", reason: "" });
   const [letter, setLetter] = useState<string | null>(null);
@@ -438,24 +464,33 @@ export default function CasePage({
     s.reviewerId === S.me.user.id &&
     s.stage < marks().clearance;
   const canClear = has("case:clear") && s.stage === marks().clearance;
-  const patch = async (p: object) => {
+  const clearedOn: string | undefined = [...(C.clearances ?? [])]
+    .reverse()
+    .find((c: any) => c.decision === "cleared")?.at;
+  /** Saves a change; true when it was saved. */
+  const patchOk = async (p: object): Promise<boolean> => {
     try {
       await api("PATCH", `/api/cases/${id}`, { version: s.version, patch: p });
       await reload();
+      return true;
     } catch (e: any) {
       toast.error(e.message);
       if (e.status === 409) reload();
+      return false;
     }
+  };
+  const patch = async (p: object) => {
+    await patchOk(p);
   };
   const advance = async () => {
     try {
       await api("POST", `/api/cases/${id}/advance`, { version: s.version });
       await reload();
-      toast.success("Moved to the next stage");
+      toast.success(`Moved to ${stages[s.stage + 1] ?? "the next stage"}`);
     } catch (e: any) {
       toast.error(
         e.code === "gate_open"
-          ? "Finish the open items first, then move the case on."
+          ? "Finish the items marked To do, then move the case on."
           : e.message,
       );
       reload();
@@ -483,7 +518,9 @@ export default function CasePage({
         }),
       );
       toast.success(
-        decision === "cleared" ? "Cleared" : "Returned to reviewer",
+        decision === "cleared"
+          ? `Case cleared. It is ready for the ${TERMS.uploadFile}.`
+          : "Case returned to the reviewer",
       );
       go("/review");
     } catch (e) {
@@ -496,7 +533,7 @@ export default function CasePage({
     "Begin review",
     "Complete field work",
     "Complete determination",
-    "Submit for second-party review",
+    `Send to ${inSentence(clearanceStage())}`,
   ][s.stage];
   const wc = (t: string) =>
     (t || "").trim().split(/\s+/).filter(Boolean).length;
@@ -533,7 +570,7 @@ export default function CasePage({
               Print case file (PDF)
             </Button>
             <span className="text-base">
-              Due {fmtD(s.due)}, {S.ref.dispositionDays}-day limit
+              Due {fmtLong(s.due)}, {S.ref.dispositionDays}-day limit
             </span>
             <DueChip due={s.due} stage={s.stage} />
           </>
@@ -591,10 +628,17 @@ export default function CasePage({
             : "No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page."}
         </Banner>
       )}
-      {s.stage >= marks().clearance && has("case:work:assigned") && (
+      {s.stage === marks().clearance && has("case:work:assigned") && (
         <Banner>
-          Submitted for second-party review. The case is locked until it is
-          cleared or returned.
+          Sent to {inSentence(clearanceStage())}. The case is locked until a
+          supervisor clears it or returns it.
+        </Banner>
+      )}
+      {s.stage > marks().clearance && (
+        <Banner>
+          {clearedOn
+            ? `Cleared on ${fmtLong(clearedOn)}. The case is closed for changes.`
+            : "Cleared. The case is closed for changes."}
         </Banner>
       )}
       {(C.flags ?? []).map((f: any) => (
@@ -622,7 +666,7 @@ export default function CasePage({
             s.stage < marks().clearance
               ? "To finish this step"
               : s.stage === marks().clearance
-                ? "Second-party review"
+                ? clearanceStage()
                 : "Status"
           }
           actions={
@@ -632,7 +676,7 @@ export default function CasePage({
                   C.gate.ok
                     ? advance()
                     : toast.error(
-                        "Finish the items marked To do first, then move the case on.",
+                        "Finish the items marked To do, then move the case on.",
                       )
                 }
               >
@@ -657,24 +701,25 @@ export default function CasePage({
       {(canClear || C.clearances.length > 0) && (
         <Panel
           className="mb-4"
-          title="Second-party review and clearance"
-          hint="FNS-380 Section A: supervisor, date cleared"
+          title={clearanceStage()}
+          hint="A supervisor's second-party review. FNS-380-1 Section A records the supervisor and the date cleared."
         >
           {C.clearances.map((c: any, i: number) => (
             <div key={i} className="text-xs text-muted-foreground">
-              {fmtD(c.at)} · <b>{c.decision}</b>
+              {fmtD(c.at)} · <b>{DECISION[c.decision] ?? c.decision}</b>
               {c.comment ? `: ${c.comment}` : ""}
               {c.amendments.length
-                ? ` · ${c.amendments.length} amendment(s): ${c.amendments.map((a: any) => `${a.field} (${a.reason})`).join("; ")}`
+                ? ` · ${plural(c.amendments.length, "amendment")}: ${c.amendments.map((a: any) => `${AMEND[a.field] ?? "Record text"} (${a.reason})`).join(", ")}`
                 : ""}
             </div>
           ))}
           {canClear && (
             <div className="mt-3 space-y-3">
               <Banner tone="warn">
-                Review every case, whether or not it has an error. You must have
-                signed in with a second step recently to decide. You cannot
-                clear a case you reviewed yourself.
+                Review every case, whether or not it has an error. When you
+                decide, the app asks for your {TERMS.secondStep}: your
+                authenticator code or security key. You cannot clear a case you
+                reviewed yourself.
               </Banner>
               <AreaField
                 label="Comment (required if returning)"
@@ -687,19 +732,22 @@ export default function CasePage({
                   review record)
                 </summary>
                 <div className="mt-2 space-y-2">
+                  <Label htmlFor={`am-field-${id}`}>
+                    Part of the record you changed
+                  </Label>
                   <Select
                     value={am.field || "none"}
                     onValueChange={(v) =>
                       setAm({ ...am, field: v === "none" ? "" : v })
                     }
                   >
-                    <SelectTrigger className="w-60" aria-label="Field">
+                    <SelectTrigger id={`am-field-${id}`} className="w-60">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">None</SelectItem>
-                      <SelectItem value="narrE">Case narrative</SelectItem>
-                      <SelectItem value="narrF">Worksheet narrative</SelectItem>
+                      <SelectItem value="narrE">{AMEND.narrE}</SelectItem>
+                      <SelectItem value="narrF">{AMEND.narrF}</SelectItem>
                     </SelectContent>
                   </Select>
                   <AreaField
@@ -723,7 +771,7 @@ export default function CasePage({
                   disabled={busy}
                   onClick={amChk.submit(() => decide("cleared"))}
                 >
-                  Clear for statistical processing
+                  Clear the case
                 </Button>
                 <Button
                   variant="outline"
@@ -784,22 +832,22 @@ export default function CasePage({
                       : "No error above the threshold"}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Authorized{" "}
+                    {TERMS.stateFigure}{" "}
                     {V.authorizedCents == null
                       ? "not recorded yet"
-                      : money(V.authorizedCents)}{" "}
-                    vs QC {money(V.b.allot)} · threshold{" "}
+                      : money(V.authorizedCents)}
+                    . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{" "}
                     {C.toleranceCents == null
-                      ? "not yet published by FNA"
-                      : money(C.toleranceCents)}{" "}
-                    · see Rules and sources for its status
+                      ? "not yet published by the Food and Nutrition Administration (FNA, formerly FNS)"
+                      : money(C.toleranceCents)}
+                    . See Rules and sources for its status.
                   </div>
                 </>
               ) : (
                 "—"
               )}
             </Panel>
-            <Panel title="Case face">
+            <Panel title="Case details">
               <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
                 <dt className="text-muted-foreground">Case type</dt>
                 <dd>{s.type}</dd>
@@ -884,7 +932,7 @@ export default function CasePage({
                           <SelectContent>
                             {["Open", "Scheduled", "Done", "N/A"].map((o) => (
                               <SelectItem key={o} value={o}>
-                                {o}
+                                {o === "N/A" ? "Not needed" : o}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -1010,15 +1058,15 @@ export default function CasePage({
                 <TableBody>
                   {C.contacts.map((c: any) => (
                     <TableRow key={c.id}>
-                      <TableCell className="mono text-xs">
-                        {String(c.at).slice(0, 16).replace("T", " ")}
+                      <TableCell className="text-xs">
+                        {fmtDateTime(c.at)}
                       </TableCell>
                       <TableCell>{c.kind}</TableCell>
                       <TableCell>{c.by}</TableCell>
                       <TableCell>{c.outcome}</TableCell>
                       <TableCell>{c.source ?? ""}</TableCell>
                       <TableCell>
-                        {c.infoDate ? String(c.infoDate).slice(0, 10) : ""}
+                        {c.infoDate ? fmtD(c.infoDate) : ""}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1026,12 +1074,13 @@ export default function CasePage({
               </Table>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No contacts logged yet.
+                No contacts recorded yet. Use Record contact to add a call,
+                letter or visit.
               </p>
             )}
             <p className="mt-2 text-xs text-muted-foreground">
-              Letters are drafted here but not sent. No mail, email or text
-              delivery exists.
+              Letters drafted here are not sent. To print and mail letters, use
+              the Letters page.
             </p>
           </Panel>
           <CaseChatFacts
@@ -1151,10 +1200,15 @@ export default function CasePage({
                   <TableHeader>
                     <TableRow>
                       <TableHead>Item</TableHead>
-                      <TableHead className="text-right">
-                        Certified (EW)
+                      <TableHead
+                        className="text-right"
+                        title="What the eligibility worker authorized"
+                      >
+                        {TERMS.stateFigure}
                       </TableHead>
-                      <TableHead className="text-right">QC finding</TableHead>
+                      <TableHead className="text-right">
+                        {TERMS.qcFigure}
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1258,7 +1312,7 @@ export default function CasePage({
                         aria-hidden="true"
                         className="inline-block h-3 w-3 border-2 border-foreground"
                       />
-                      Certified
+                      {TERMS.stateFigure}
                     </span>
                     <span className="inline-flex items-center gap-1 text-primary">
                       <span
@@ -1281,21 +1335,21 @@ export default function CasePage({
               </Panel>
               <Panel title="What that does to the allotment">
                 {[
-                  ["Certified", V.a],
-                  ["QC", V.b],
+                  [TERMS.stateFigure, V.a],
+                  [TERMS.qcFigure, V.b],
                 ].map(([n, r]: any) => {
                   const mx = Math.max(V.a.L[32], V.b.L[32], 1);
                   return (
                     <div
                       key={n}
-                      className="mb-2 grid grid-cols-[80px_1fr_70px] items-center gap-3 text-sm"
+                      className="mb-2 grid grid-cols-[96px_1fr_70px] items-center gap-3 text-sm"
                     >
                       <span>{n}</span>
                       <div className="h-2 rounded-sm bg-secondary">
                         <div
                           className={cn(
                             "h-full rounded-sm",
-                            n === "QC"
+                            n === TERMS.qcFigure
                               ? "bg-primary"
                               : "bg-muted-foreground/50",
                           )}
@@ -1317,8 +1371,8 @@ export default function CasePage({
                 )}
                 {V.over && V.code !== 4 && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    <b>Comparison II</b> is required when the difference exceeds
-                    the threshold. Not built yet.
+                    The difference is over the threshold. Complete the{" "}
+                    <b>Comparison II</b> panel on this tab.
                   </p>
                 )}
               </Panel>
@@ -1332,8 +1386,15 @@ export default function CasePage({
                       <TableRow>
                         <TableHead>Line</TableHead>
                         <TableHead>Description</TableHead>
-                        <TableHead className="text-right">EW</TableHead>
-                        <TableHead className="text-right">QC</TableHead>
+                        <TableHead
+                          className="text-right"
+                          title="What the eligibility worker authorized"
+                        >
+                          {TERMS.stateFigure}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {TERMS.qcFigure}
+                        </TableHead>
                         <TableHead className="text-right">Difference</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1393,15 +1454,20 @@ export default function CasePage({
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() =>
-                      patch({
-                        findings: C.data.findings.filter(
-                          (_: any, j: number) => j !== i,
-                        ),
-                      })
-                    }
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Remove finding ${i + 1}, element ${f.elem}? This cannot be undone.`,
+                        )
+                      )
+                        patch({
+                          findings: C.data.findings.filter(
+                            (_: any, j: number) => j !== i,
+                          ),
+                        });
+                    }}
                   >
-                    Remove
+                    Remove finding {i + 1}
                   </Button>
                 ) : undefined
               }
@@ -1411,9 +1477,13 @@ export default function CasePage({
                 <br />
                 Cause {f.cause}: {R.CAUSE[f.cause]}
                 <br />
-                {R.FIND[f.finding]} · {money(f.amount)} · discovery{" "}
-                {f.discovery} · verified {f.verified} · occurrence{" "}
-                {f.occurrence}
+                {R.FIND[f.finding]} · {money(f.amount)}
+                <br />
+                Discovery (item 17) {f.discovery}: {R.DISC[f.discovery]}
+                <br />
+                Verified (item 18) {f.verified}: {R.DISC[f.verified]}
+                <br />
+                Occurrence (item 19) {f.occurrence}: {R.OCC[f.occurrence]}
                 {f.note && (
                   <>
                     <br />
@@ -1463,13 +1533,23 @@ export default function CasePage({
                 defaultValue={C.data[k]}
                 readOnly={!editable}
                 className="min-h-40"
-                onBlur={(e) => {
-                  if (editable && e.target.value !== C.data[k])
-                    patch({ [k]: e.target.value });
+                onBlur={async (e) => {
+                  if (editable && e.target.value !== C.data[k]) {
+                    if (await patchOk({ [k]: e.target.value }))
+                      setSavedAt((x) => ({
+                        ...x,
+                        [k]: new Date().toISOString(),
+                      }));
+                  }
                 }}
               />
-              <p className="mt-1 text-xs text-muted-foreground">
-                {wc(C.data[k])} words
+              <p
+                className="mt-1 text-xs text-muted-foreground"
+                aria-live="polite"
+              >
+                {plural(wc(C.data[k]), "word")}
+                {editable && " · Saves when you leave the box."}
+                {savedAt[k] && ` Saved ${fmtDateTime(savedAt[k])}.`}
               </p>
             </Panel>
           ))}
@@ -1531,7 +1611,7 @@ function FindingDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="serif">Add finding</DialogTitle>
+          <DialogTitle className="serif">Add a finding</DialogTitle>
           <DialogDescription>
             Record the element, nature, cause and dollar effect.
           </DialogDescription>
@@ -1613,7 +1693,7 @@ function AuthorizedPanel({
     patch({ authorized: { cents, restoredCents, source: "reviewer" } });
   };
   return (
-    <Panel title="Allotment the State authorized">
+    <Panel title={`${TERMS.stateFigure}: the allotment the State authorized`}>
       <p className="text-sm text-muted-foreground">
         Enter the full amount the State authorized for the sample month, from
         the issuance record. Use the amount before any recoupment or claim
@@ -1699,10 +1779,9 @@ function ComparisonTwoPanel({
       className="overflow-x-auto"
     >
       <p className="text-sm text-muted-foreground">
-        The QC finding is more than the threshold away from the authorized
-        amount. Enter the verified budget month figures, leaving out the
-        differences policy tells you to exclude. The smaller of the two errors
-        is used.
+        The QC figure is more than the threshold away from the State figure.
+        Enter the verified budget month figures, leaving out the differences
+        policy tells you to exclude. The smaller of the two errors is used.
       </p>
       {!c2 ? (
         editable ? (

@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has, fmtD, fmtM } from "@/lib/api";
+import { api, has, fmtD, fmtM, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,8 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const pct = (r: number | null) =>
   r == null ? "No finished reviews" : `${(r * 100).toFixed(1)}%`;
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -281,7 +280,7 @@ function Accountability() {
               {a.data.plans.map((x: any) => (
                 <TableRow key={x.id}>
                   <TableCell>{x.title}</TableCell>
-                  <TableCell>{x.owner ?? "No owner"}</TableCell>
+                  <TableCell>{x.owner ?? "No owner named"}</TableCell>
                   <TableCell>{x.status}</TableCell>
                   <TableCell>
                     {x.due ? fmtD(x.due) : "None"}{" "}

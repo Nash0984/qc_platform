@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has, fmtM } from "@/lib/api";
+import { api, has, fmtM, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,8 +42,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const TYPES: Record<string, string> = {
   state: "State QA lead",
   vendor: "Independent vendor",

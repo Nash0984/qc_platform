@@ -23,7 +23,10 @@ import {
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ChangeReview } from "./ChangeReview";
-import { CHANGE_TONE } from "./ruleDisplay";
+import { CHANGE_TONE, STATUS_WORDS } from "./ruleDisplay";
+
+/** "waiting for a decision", "approved": the status inside a sentence. */
+const inSentenceStatus = (s: string) => (STATUS_WORDS[s] ?? s).toLowerCase();
 
 /** Proposed, approved, rejected and withdrawn rule changes. */
 export function ChangesTab({
@@ -50,7 +53,7 @@ export function ChangesTab({
         >
           {["proposed", "approved", "rejected", "withdrawn"].map((s) => (
             <ToggleGroupItem key={s} value={s}>
-              {s[0].toUpperCase() + s.slice(1)}
+              {STATUS_WORDS[s]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -62,7 +65,10 @@ export function ChangesTab({
       ) : (
         <Panel className="[&>div]:p-0">
           {!data?.length ? (
-            <Empty>No {status} changes.</Empty>
+            <Empty>
+              No rule changes are {inSentenceStatus(status)}. Proposed changes
+              appear here when someone suggests a new figure or rule.
+            </Empty>
           ) : (
             <Table aria-label="Proposed rule changes">
               <TableHeader>
@@ -110,7 +116,9 @@ export function ChangesTab({
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Chip tone={CHANGE_TONE[c.status]}>{c.status}</Chip>
+                      <Chip tone={CHANGE_TONE[c.status]}>
+                        {STATUS_WORDS[c.status] ?? c.status}
+                      </Chip>
                     </TableCell>
                   </TableRow>
                 ))}

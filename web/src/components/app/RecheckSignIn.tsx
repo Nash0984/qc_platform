@@ -21,11 +21,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+/** "2:30 pm EDT": the viewer's time with its zone named. */
 const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  new Date(iso)
+    .toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    })
+    .replace(" AM", " am")
+    .replace(" PM", " pm");
 
 /**
  * The hourly check with the State's sign-in (DE-7.4).
@@ -84,12 +89,13 @@ export function RecheckSignIn() {
             <DialogDescription>
               Once an hour, {r.label} checks that your account is still active.
               Changes you have not saved on this page will be lost, so copy
-              anything you need first. You will come back to this page.
+              anything you need first. Until the check is done, you can read and
+              copy on this page but not save. You will come back to this page.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setBlocked(false)}>
-              Stay on this page
+              Stay to copy my work
             </Button>
             <Button onClick={() => recheckTrip()}>Continue to {r.label}</Button>
           </DialogFooter>

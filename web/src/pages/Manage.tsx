@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Management screens: unit workload, transmittal of cleared reviews to FNA, results for the person's area (state, office, unit or own) with a cost-share calculator.
+ * @file Management screens: unit workload, the Federal upload file of cleared reviews (made and approved here, sent to SNAP-QCS by staff), results for the person's area (state, office, unit or own) with a cost-share calculator.
  * @module pages/Manage
  * @see QC Policy Memo 16-02
  * @see Handbook 623 and 1240
@@ -14,7 +14,7 @@
  */
 import { Form, PickField, TextField, useCheck } from "@/components/app/form";
 import { useState } from "react";
-import { S, api, money, cite, fmtM } from "@/lib/api";
+import { S, api, money, cite, fmtM, marks } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import {
   PageHead,
@@ -123,8 +123,8 @@ const thisFy = () => {
   return d.getUTCFullYear() + (d.getUTCMonth() >= 9 ? 1 : 0);
 };
 const STATUS: Record<string, string> = {
-  drafted: "Drafted",
-  released: "Released",
+  drafted: "Waiting for approval",
+  released: "Approved",
 };
 
 export function Transmit() {
@@ -140,7 +140,7 @@ export function Transmit() {
     setFail("");
     try {
       await api("POST", "/api/transmittals", { fiscalYear: +fy });
-      toast.success("Upload drafted");
+      toast.success("Upload file made. Check it, then approve it.");
       reload();
     } catch (e) {
       setFail((e as Error).message);
@@ -149,6 +149,7 @@ export function Transmit() {
   };
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const stages: string[] = S.ref.stages;
   const years = [thisFy(), thisFy() - 1, thisFy() - 2].map((y) => ({
     value: String(y),
     label: `FY${y}`,
@@ -156,27 +157,32 @@ export function Transmit() {
   return (
     <>
       <PageHead
-        title="Send to Federal office"
-        sub="Cleared reviews go to the Federal office in one upload file for the SNAP Quality Control System (SNAP-QCS). You approve each upload. You cannot approve an upload that holds a case you cleared yourself."
+        title="Federal upload file"
+        sub="This page makes one upload file of cleared cases for the SNAP Quality Control System (SNAP-QCS), the Federal office's system. You approve each file. You cannot approve a file that holds a case you cleared yourself."
       />
       <div className="usa-alert usa-alert--warning usa-alert--slim mb-4">
         <div className="usa-alert__body">
           <p className="usa-alert__text">
-            File format not yet tested with SNAP-QCS. This page makes the file.
-            It does not send it to SNAP-QCS.
+            This page does not send anything. After you approve a file, send it
+            to SNAP-QCS yourself. The file format has not yet been tested with
+            SNAP-QCS.
           </p>
         </div>
       </div>
-      <Panel title="How sending works" className="mb-4">
+      <Panel title="How it works" className="mb-4">
         <ol className="usa-list text-base">
-          <li>Draft the upload from the cleared cases for a fiscal year.</li>
+          <li>Make an upload file from the cleared cases for a fiscal year.</li>
           <li>Check the file with View file.</li>
-          <li>Approve and release it. You confirm your sign-in again first.</li>
+          <li>
+            Approve the file. You confirm your sign-in again first. Its cases
+            move to the {stages[marks().released] ?? "last"} stage.
+          </li>
+          <li>Send the approved file to SNAP-QCS yourself.</li>
         </ol>
       </Panel>
       {fail && (
         <Banner tone="bad">
-          <b>The upload was not drafted.</b> {fail} Check that the fiscal year
+          <b>The upload file was not made.</b> {fail} Check that the fiscal year
           has cleared cases, then try again. If it keeps happening, tell your
           supervisor.
         </Banner>
@@ -194,7 +200,7 @@ export function Transmit() {
               options={years}
             />
             <Button type="submit" disabled={busy}>
-              Draft an upload from cleared cases
+              Make an upload file from cleared cases
             </Button>
           </div>
         </Form>
@@ -233,14 +239,16 @@ export function Transmit() {
                       await stepUp(() =>
                         api("POST", `/api/transmittals/${t.id}/approve`, {}),
                       );
-                      toast.success("Upload approved and released");
+                      toast.success(
+                        "Upload file approved. Send it to SNAP-QCS yourself.",
+                      );
                       reload();
                     } catch (e) {
                       toast.error((e as Error).message);
                     }
                   }}
                 >
-                  Approve and release
+                  Approve the upload file
                 </Button>
               )}
             </div>
@@ -248,17 +256,17 @@ export function Transmit() {
         ))}
         {!data?.length && (
           <Empty>
-            No uploads have been drafted. Choose a fiscal year above, then
-            select “Draft an upload from cleared cases”.
+            No upload files yet. Choose a fiscal year above, then select “Make
+            an upload file from cleared cases”.
           </Empty>
         )}
       </div>
       <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="serif">Upload file</DialogTitle>
+            <DialogTitle className="serif">Federal upload file</DialogTitle>
             <DialogDescription>
-              Check the rows before you approve the upload.
+              Check the rows before you approve the file.
             </DialogDescription>
           </DialogHeader>
           <div className="mono text-xs text-muted-foreground">
@@ -317,7 +325,7 @@ function CostShare() {
   };
   return (
     <Panel
-      title="State cost share of benefits (H.R.1 section 10105)"
+      title="State cost share of benefits (H.R.1, the 2025 budget law, section 10105)"
       hint="Starts FY2028"
       className="mb-4"
     >
@@ -423,10 +431,10 @@ export function Insights() {
   return (
     <>
       <PageHead
-        title="Results"
+        title="Error results"
         sub={
           a.postTransmissionOnly
-            ? `Shows only reviews already transmitted to FNA. Results are not shared with the agency before transmission (${cite("post_transmission_results")}).`
+            ? `Shows only reviews already sent to the Federal office (FNA). Results are not shared with the agency before then (${cite("post_transmission_results")}).`
             : (SCOPE[a.scope] ?? "Results you can see")
         }
       />

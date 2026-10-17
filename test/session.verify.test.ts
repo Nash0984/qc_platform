@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Verification tests that the idle timeout and the longest session length are State settings: a shorter setting ends a session sooner, and use keeps an idle session alive.
+ * @file Verification tests that the idle timeout and the longest session length are State settings: a shorter setting ends a session sooner, use keeps an idle session alive, and values outside 1 to 60 minutes idle or 1 to 24 hours overall do not load.
  * @module session.verify.test
- * @see DE-7.6
+ * @see DE-7.6; NIST SP 800-63B-4 sec. 2.2.3
  * @remarks
  * Data handled: synthetic test data only (demo users and their test sessions); session ages are set in the test database.
  * Access: enforced by the sign-in service under test; the tests sign in as the supervisor demo user.
@@ -12,7 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apiEnv } from "./support.js";
-import { loadStateConfig } from "../src/config.js";
+import { AgencyConfigSchema, loadStateConfig } from "../src/config.js";
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 const MIN = 60_000;
@@ -104,4 +104,20 @@ test("DE-7.6: the longest session length comes from the setting and ends a busy 
     );
     assert.equal(await s.status(), 401);
   }
+});
+
+test("DE-7.6: idle and session limits must be whole numbers inside the NIST SP 800-63B-4 AAL2 limits (1 hour idle, 24 hours overall)", () => {
+  const load = (k: "idleMinutes" | "absoluteHours", v: number) => {
+    const c = structuredClone(loadStateConfig()) as any;
+    c.auth.session[k] = v;
+    return AgencyConfigSchema.safeParse(c).success;
+  };
+  for (const v of [0, -5, 61, 9999, 7.5])
+    assert.equal(load("idleMinutes", v), false, `idleMinutes ${v}`);
+  for (const v of [1, 15, 60])
+    assert.equal(load("idleMinutes", v), true, `idleMinutes ${v}`);
+  for (const v of [0, -1, 25, 9999, 2.5])
+    assert.equal(load("absoluteHours", v), false, `absoluteHours ${v}`);
+  for (const v of [1, 8, 24])
+    assert.equal(load("absoluteHours", v), true, `absoluteHours ${v}`);
 });

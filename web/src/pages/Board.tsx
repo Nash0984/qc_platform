@@ -35,6 +35,7 @@ import {
   Loading,
   ErrorBox,
 } from "@/components/app/bits";
+import { daysText, plural } from "@/lib/terms";
 
 type BCase = {
   id: string;
@@ -112,7 +113,7 @@ export default function Board({ go }: { go: (to: string) => void }) {
           tone={pastDue ? "bad" : "ok"}
         />
         <Stat
-          label={`Due in ${dueSoonDays()} days`}
+          label={`Due within ${plural(dueSoonDays(), "day")}`}
           value={soon}
           tone={soon ? "warn" : "ok"}
         />
@@ -200,16 +201,14 @@ export default function Board({ go }: { go: (to: string) => void }) {
                                       : "neutral"
                                 }
                               >
-                                {c.daysLeft < 0
-                                  ? `${-c.daysLeft} days late`
-                                  : `${c.daysLeft} days left`}
+                                {daysText(c.daysLeft)}
                               </Chip>
                             )
                           )}
                         </div>
                         {days >= STUCK_DAYS && (
                           <div className="mt-1 text-sm">
-                            In this stage {days} days
+                            In this stage {plural(days, "day")}
                           </div>
                         )}
                         {has("case:move_stage") && (

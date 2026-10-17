@@ -28,6 +28,7 @@ import {
   Chip,
   Disclosure,
 } from "@/components/app/bits";
+import { daysText, plural } from "@/lib/terms";
 
 export function Timeliness({ go }: { go: (t: string) => void }) {
   const { data, error, loading } = useApi<Case[]>("/api/cases");
@@ -69,9 +70,7 @@ export function Timeliness({ go }: { go: (t: string) => void }) {
                   {mixed ? ` · ${c.stageName}` : ""}
                 </div>
               </div>
-              <Chip tone={tone}>
-                {d < 0 ? `${-d} days late` : `${d} days left`}
-              </Chip>
+              <Chip tone={tone}>{daysText(d)}</Chip>
             </li>
           );
         })}
@@ -108,7 +107,7 @@ export function Timeliness({ go }: { go: (t: string) => void }) {
             <b>{b.late.length}</b> past due
           </li>
           <li>
-            <b>{b.soon.length}</b> due within {dueSoonDays()} days
+            <b>{b.soon.length}</b> due within {plural(dueSoonDays(), "day")}
           </li>
           <li>
             <b>{b.ok.length}</b> on track
@@ -122,17 +121,19 @@ export function Timeliness({ go }: { go: (t: string) => void }) {
         empty="No open case is past due."
       />
       <Group
-        t={`Due within ${dueSoonDays()} days`}
+        t={`Due within ${plural(dueSoonDays(), "day")}`}
         rows={b.soon}
         tone="warn"
-        empty={`No open case is due in the next ${dueSoonDays()} days.`}
+        empty={`No open case is due in the next ${plural(dueSoonDays(), "day")}.`}
       />
       <Panel title={`On track (${b.ok.length})`} className="mb-4">
         {b.ok.length === 0 ? (
-          <Empty>No open case has more than {dueSoonDays()} days left.</Empty>
+          <Empty>
+            No open case has more than {plural(dueSoonDays(), "day")} left.
+          </Empty>
         ) : (
           <Disclosure
-            summary={`Show the ${b.ok.length} cases with more than ${dueSoonDays()} days left`}
+            summary={`Show the ${plural(b.ok.length, "case")} with more than ${plural(dueSoonDays(), "day")} left`}
           >
             {rowsOf(b.ok, "ok")}
           </Disclosure>

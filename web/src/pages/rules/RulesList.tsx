@@ -25,7 +25,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { fmtD } from "@/lib/api";
-import { TIER, place, span, type Health, type RuleRow } from "./ruleDisplay";
+import {
+  STATUS_WORDS,
+  TIER,
+  place,
+  span,
+  type Health,
+  type RuleRow,
+} from "./ruleDisplay";
 import { TierChip } from "./TierChip";
 
 const PAGE = 25;
@@ -68,7 +75,9 @@ function Filter({
 /** Tags only for what needs attention, so a clean row stays plain. */
 function Status({ r }: { r: RuleRow }) {
   const tags = [
-    r.status !== "active" && <Chip key="s">{r.status}</Chip>,
+    r.status !== "active" && (
+      <Chip key="s">{STATUS_WORDS[r.status] ?? r.status}</Chip>
+    ),
     r.status === "active" && !r.inForce && <Chip key="f">Not in force</Chip>,
     r.problems > 0 && (
       <Chip key="p" tone="bad">

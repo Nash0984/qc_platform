@@ -38,6 +38,10 @@ const CASE_READ: Record<string, string> = {
   qc_director: "case:read:state",
   fns_reviewer: "case:read:all",
 };
+/** DQ-1: a reviewer may also read, by grade, the cases of lower grades in the same unit (docs/ROLE_MODEL.md, "Reviewer grades"). No other extra scope. */
+const EXTRA_READ: Record<string, string[]> = {
+  qc_reviewer: ["case:read:grade"],
+};
 const NO_CASES = [
   "policy_staff",
   "county_staff",
@@ -63,7 +67,9 @@ for (const state of STATES)
         );
         if (role === "qc_reviewer" || role === "qc_supervisor")
           assert.deepEqual(
-            held.filter((p) => p !== perm),
+            held.filter(
+              (p) => p !== perm && !(EXTRA_READ[role] ?? []).includes(p),
+            ),
             [],
             `${role} reads only its own scope`,
           );

@@ -384,18 +384,15 @@ test("X-2.7: management sees each open correction and plan by owner with its age
   );
 });
 
-// Defect: a plan can be made with no owner (correctiveActions.ts Create schema), and the view then shows owner null.
-test(
-  "X-2.7: every open plan in the view names an owner",
-  { todo: "plans can be created with no owner; backlogged" },
-  async () => {
-    const w = await world();
-    await w.db.query(
-      "INSERT INTO corrective_actions (id,agency_id,title,status,created_at) VALUES ('p9',$1,'Fix the income screen','approved','2026-08-31T12:00:00Z')",
-      [w.cfg.agencyId],
-    );
-    const v = await w.errors.accountability(w.sup, "2026-09-20");
-    assert.equal(v.plans.length, 1);
-    assert.ok(v.plans[0].owner, "owner is named");
-  },
-);
+// A plan made before owners were required has none; the view says so in words instead of a blank.
+test("X-2.7: every open plan in the view names an owner", async () => {
+  const w = await world();
+  await w.db.query(
+    "INSERT INTO corrective_actions (id,agency_id,title,status,created_at) VALUES ('p9',$1,'Fix the income screen','approved','2026-08-31T12:00:00Z')",
+    [w.cfg.agencyId],
+  );
+  const v = await w.errors.accountability(w.sup, "2026-09-20");
+  assert.equal(v.plans.length, 1);
+  assert.ok(v.plans[0].owner, "owner is named");
+  assert.equal(v.plans[0].owner, "No owner named");
+});

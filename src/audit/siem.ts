@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Forwards security events to the state's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap.
+ * @file Forwards security events to the state's logging collector as JSON lines over HTTPS, retrying failed batches up to a cap. The collector must be on the deployment's outboundHosts list (X-21.1).
  * @module audit/siem
- * @see DE-6.6 (named in this file)
+ * @see DE-6.6 (named in this file); X-21.1
  * @remarks
  * Data handled: Sends actor, roles, action, resource type and id, outcome and time; never the detail field, which can hold case content. Protection: HTTPS only, optional bearer token.
  * Access: none - started by the server; no user calls it.
  */
 import type { Audit } from "./chain.js";
+import { checkOutbound } from "../outbound.js";
 
 const SECURITY =
   /^(auth\.|user\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;
@@ -27,12 +28,15 @@ export function startSecurityExport(
     intervalMs?: number;
     maxBuffer?: number;
     fetchFn?: typeof fetch;
+    /** X-21.1: the deployment's outboundHosts; the collector must be on it. */
+    outboundHosts: readonly string[];
   },
 ): () => void {
   if (!/^https:\/\//.test(opts.url))
     throw new Error(
       "The security event collector address must start with https://",
     );
+  checkOutbound(opts.url, opts.outboundHosts);
   const buf: object[] = [];
   const cap = opts.maxBuffer ?? 10_000;
   audit.subscribe((r) => {
@@ -58,6 +62,7 @@ export function startSecurityExport(
     if (!buf.length) return;
     const batch = buf.splice(0, 200);
     try {
+      checkOutbound(opts.url, opts.outboundHosts);
       const res = await f(opts.url, {
         method: "POST",
         headers: {

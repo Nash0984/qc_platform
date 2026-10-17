@@ -1,3 +1,12 @@
+## 2026-10-17 Outbound host list and release package manifest (X-21.1, X-21.3)
+
+- X-21.1: new `outboundHosts` in `deployment.json` (`src/config.ts`), a list of host names or host:port. The default is empty, so nothing leaves a deployment until the State lists a host. Entries with a scheme, path or wildcard are refused.
+- Start-up refuses a configuration whose sign-in provider issuer or hosted AI provider (`policyChat.provider`) is not on the list. The mail server, text gateway and security log collector are checked when they start.
+- One shared check, `src/outbound.ts` (`checkOutbound`, `guardFetch`), sits in front of every outbound call: AI providers, the open-source mail and text provider, the security log export, OIDC discovery, token and signing-key calls (openid-client and jose `customFetch`), extract loads, and interpreter booking (a provider now receives a guarded `fetch`). A refused call returns `OUTBOUND_HOST_BLOCKED`.
+- `config/states/dev-keycloak` lists `localhost:8080`, its Keycloak.
+- X-21.3: `npm run release:manifest` (`scripts/release-manifest.ts`, `src/domain/releasePackage.ts`) writes the release package manifest: app version, commit, change notes hash, each rule file hash, and every rule edition in `config/rules` with its effective dates, source hash and record hash. 971 editions in 19 files at this commit. The system has no self-update path; the State applies a package on its own schedule.
+- Checked: `test/notYetBuilt.verify.test.ts` X-21.1 (full review cycle through release with every host blocked except the State's list) and X-21.3 now pass.
+
 ## 2026-10-14 Extra checks before approval (task 246)
 
 - New advice-only note on a case: when a learned pattern for one element (FNS 380-1 code) matches a pending case, the worker and supervisor see it before approval. It never blocks an approval and never touches the 30-day clock (7 CFR 273.2). Service `src/domain/preApproval.ts`, routes `GET /api/pre-approval`, `POST /api/pre-approval/lookup`, `POST /api/pre-approval/respond`, hourly job when the scheduler runs.

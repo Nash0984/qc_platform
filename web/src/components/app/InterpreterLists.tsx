@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { api, errText } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Actions, CheckRow, Form, TextField } from "@/components/app/form";
 import { Panel } from "@/components/app/bits";
@@ -21,8 +21,7 @@ const LISTS: [string, string, string][] = [
   ["contexts", "context", "Places an interpreter is used"],
   ["statuses", "status", "Steps a request moves through"],
 ];
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 
 function Row({
   kind,

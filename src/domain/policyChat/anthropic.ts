@@ -2,21 +2,40 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Hosted model providers for the policy chat: Anthropic, OpenAI, Google Gemini, and any OpenAI-compatible service (Azure OpenAI, OpenRouter, Together, Groq, a State's own server). Each is registered but stays off until the State names it in config (policyChat.provider) and its API key is in the environment. A provider only words the supplied passages; the service checks its output before anyone sees it.
+ * @file Hosted model providers for the policy chat: Anthropic, OpenAI, Google Gemini, and any OpenAI-compatible service (Azure OpenAI, OpenRouter, Together, Groq, a State's own server). Each is registered but stays off until the State names it in config (policyChat.provider) and its API key is in the environment. A provider only words the supplied passages; the service checks its output before anyone sees it. A provider calls only a host on the deployment's outboundHosts list (X-21.1).
  * @module domain/policyChat/anthropic
- * @see X-10; S-15
+ * @see X-10; S-15; X-21.1
  * @remarks
  * Data handled: sends the question, earlier questions in the thread, cited rule and source passages, and case figures (dollar amounts and codes, no names) to the chosen service. The State must approve that data flow before it names a provider.
  * Access: none - pure computation; the caller enforces access. API keys are read from the environment and never stored or logged.
  */
 import type { ComposeInput, ComposeOutput, ModelProvider } from "./provider.js";
 import { SYSTEM, materialFor, readModelJson } from "./modelPrompt.js";
+import { checkOutbound } from "../../outbound.js";
+
+/** Where each hosted provider is reached when the State gives no baseUrl. */
+const DEFAULT_BASE: Record<string, string> = {
+  anthropic: "https://api.anthropic.com",
+  openai: "https://api.openai.com/v1",
+  gemini: "https://generativelanguage.googleapis.com",
+};
+
+/** X-21.1: the address a named provider calls, or undefined for a provider that runs in-process (such as "placeholder"). Read by the start-up check that the host is on outboundHosts. */
+export function hostedProviderUrl(
+  provider: string,
+  baseUrl?: string,
+): string | undefined {
+  if (provider === "openai-compatible") return baseUrl;
+  return DEFAULT_BASE[provider];
+}
 
 export interface HostedOptions {
   model?: string;
   apiKey?: string | undefined;
   fetchFn?: typeof fetch;
   baseUrl?: string;
+  /** X-21.1: the deployment's outboundHosts. With none given, every call is refused. */
+  outboundHosts?: readonly string[];
 }
 
 /** Shared plumbing: one JSON POST with a timeout, and a clear error that never includes the key. */
@@ -35,6 +54,7 @@ abstract class Hosted implements ModelProvider {
     headers: Record<string, string>,
     body: unknown,
   ): Promise<any> {
+    checkOutbound(url, this.opts.outboundHosts ?? []);
     const res = await (this.opts.fetchFn ?? fetch)(url, {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
@@ -62,7 +82,7 @@ export class AnthropicProvider extends Hosted {
   }
   async compose(input: ComposeInput): Promise<ComposeOutput> {
     const b = await this.post(
-      `${this.opts.baseUrl ?? "https://api.anthropic.com"}/v1/messages`,
+      `${this.opts.baseUrl ?? DEFAULT_BASE.anthropic}/v1/messages`,
       { "x-api-key": this.need(), "anthropic-version": "2023-06-01" },
       {
         model: this.opts.model ?? DEFAULT_MODEL,
@@ -100,7 +120,7 @@ export class OpenAiProvider extends Hosted {
   private model: string;
   async compose(input: ComposeInput): Promise<ComposeOutput> {
     const b = await this.post(
-      `${this.opts.baseUrl ?? "https://api.openai.com/v1"}/chat/completions`,
+      `${this.opts.baseUrl ?? DEFAULT_BASE.openai}/chat/completions`,
       { authorization: `Bearer ${this.need()}` },
       {
         model: this.model,
@@ -126,7 +146,7 @@ export class GeminiProvider extends Hosted {
   async compose(input: ComposeInput): Promise<ComposeOutput> {
     const model = this.opts.model ?? "gemini-2.5-pro";
     const b = await this.post(
-      `${this.opts.baseUrl ?? "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      `${this.opts.baseUrl ?? DEFAULT_BASE.gemini}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       { "x-goog-api-key": this.need() },
       {
         systemInstruction: { parts: [{ text: SYSTEM }] },
@@ -145,14 +165,16 @@ export class GeminiProvider extends Hosted {
 /** Every hosted provider by the name a State uses in config. "openai-compatible" needs policyChat.baseUrl and reads OPENAI_COMPATIBLE_API_KEY. */
 export function hostedProviders(
   cfg: { model?: string | undefined; baseUrl?: string | undefined } = {},
+  outboundHosts: readonly string[] = [],
 ): Record<string, () => ModelProvider> {
   return {
-    anthropic: () => new AnthropicProvider({ model: cfg.model }),
-    openai: () => new OpenAiProvider({ model: cfg.model }),
-    gemini: () => new GeminiProvider({ model: cfg.model }),
+    anthropic: () => new AnthropicProvider({ model: cfg.model, outboundHosts }),
+    openai: () => new OpenAiProvider({ model: cfg.model, outboundHosts }),
+    gemini: () => new GeminiProvider({ model: cfg.model, outboundHosts }),
     "openai-compatible": () =>
       new OpenAiProvider({
         model: cfg.model,
+        outboundHosts,
         baseUrl: cfg.baseUrl,
         label: "openai-compatible",
         keyName: "OPENAI_COMPATIBLE_API_KEY",

@@ -195,7 +195,7 @@ export function installGate(
     if (req.sess.stage !== "full" && !url.startsWith("/api/auth/"))
       return reply.status(403).send({
         error: "mfa_required",
-        message: "Complete multi-factor authentication first",
+        message: "Finish your second sign-in step first",
         stage: req.sess.stage,
       });
   });

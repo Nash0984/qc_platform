@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Policy chat screen: a threaded conversation with follow-up questions, the sources appearing first and the answer after, numbered citations that open the quoted source beside the chat, an optional case in view, and a recorded decision on each answer.
+ * @file Policy chat screen: a threaded conversation with follow-up questions, the sources appearing first and the answer after, numbered citations that open the quoted source beside the chat, an optional case in view, the parts of a question no source covers, a refusal with nothing shown when the answer service fails, and a recorded decision on each answer.
  * @module pages/PolicyChat
  * @remarks
  * Data handled: Free-text questions and the answers to them; the page warns not to enter a Social Security number and says it is removed before the question is stored. When a case is chosen, only dollar amounts and codes for that case are shown.
@@ -38,6 +38,8 @@ type Turn = {
   mode?: string;
   provider?: string;
   modelRejected?: string;
+  /** Parts of the question no rule, source or manual passage covers (X-19.12). */
+  uncovered?: string[];
   passages?: Passage[];
   computed?: Computed[];
   auditHead?: string;
@@ -78,7 +80,9 @@ async function askStream(
     } catch {
       /* empty */
     }
-    throw new Error(j?.message || res.statusText);
+    throw new Error(
+      j?.message || "The policy chat did not answer. Try again in a minute.",
+    );
   }
   const reader = res.body.getReader();
   const dec = new TextDecoder();
@@ -185,7 +189,14 @@ function Message({
                 {t.answer}
               </p>
             )}
+            {t.state === "done" && t.mode === "refused" && (
+              <p className="mb-3 text-base">
+                The answer service failed, so no answer is shown. Try again
+                later, or ask your supervisor.
+              </p>
+            )}
             {t.state === "done" &&
+              t.mode !== "refused" &&
               !t.answer &&
               !hasSources &&
               !t.computed?.length && (
@@ -200,9 +211,16 @@ function Message({
                 <p className="mb-3 text-base">
                   {t.modelRejected
                     ? "The drafted answer did not pass the checks, so only the sources are shown."
-                    : "Here is what the rules and sources say. No model wrote a summary."}
+                    : "Here is what the rules and sources say. No summary was written."}
                 </p>
               )}
+            {t.state === "done" && !!t.uncovered?.length && (
+              <p className="mb-3 text-base">
+                No stored rule or source covers this part of your question:{" "}
+                {(t.uncovered ?? []).map((u) => `"${u}"`).join(", ")}. Ask your
+                supervisor about it.
+              </p>
+            )}
             {hasSources && (
               <div className="mb-3 flex flex-wrap gap-2" aria-label="Sources">
                 {t.passages!.map((p, i) => (
@@ -214,8 +232,10 @@ function Message({
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Chip tone={t.mode === "model" ? "info" : "neutral"}>
                   {t.mode === "model"
-                    ? `Written by ${t.provider}`
-                    : "Sources only"}
+                    ? "Drafted by the policy assistant. Check the sources."
+                    : t.mode === "refused"
+                      ? "No answer"
+                      : "Sources only"}
                 </Chip>
                 <span className="text-muted-foreground">Was this right?</span>
                 {DECISIONS.map((d) => (
@@ -235,9 +255,10 @@ function Message({
               </div>
             )}
             {t.state === "done" && t.auditHead && (
-              <p className="mono mt-2 text-xs text-muted-foreground">
-                Recorded at {t.auditHead.slice(0, 12)}. Advice only: a person
-                decides.
+              <p className="mt-2 text-xs text-muted-foreground">
+                Saved in the audit log (entry{" "}
+                <span className="mono">{t.auditHead.slice(0, 12)}</span>).
+                Advice only: a person decides.
               </p>
             )}
           </>
@@ -247,7 +268,7 @@ function Message({
   );
 }
 
-/** Ask about policy. A conversation, not a form: follow-ups are read in context, every answer shows its sources, and the rules engine does the calculating. */
+/** Ask about policy. A conversation, not a form: follow-ups are read in context, every answer shows its sources, and the eligibility rules do the calculating. */
 export default function PolicyChat() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [threadId, setThreadId] = useState<string | undefined>();
@@ -308,6 +329,7 @@ export default function PolicyChat() {
               mode: d.mode,
               provider: d.provider,
               modelRejected: d.modelRejected,
+              uncovered: d.uncovered,
               passages: d.passages,
               computed: d.computed,
               auditHead: d.auditHead,
@@ -372,6 +394,7 @@ export default function PolicyChat() {
           answer: x.answer,
           mode: x.mode,
           provider: x.provider,
+          uncovered: x.uncovered,
           passages: x.passages,
           computed: x.computed,
           auditHead: x.auditHead,
@@ -389,7 +412,7 @@ export default function PolicyChat() {
     <>
       <PageHead
         title="Policy chat"
-        sub="Ask what the rules say. Every answer shows the sources it came from, and the rules engine does all the calculating."
+        sub="Ask what the rules say. Every answer shows the sources it came from, and the eligibility rules do all the calculating."
       />
       {off && (
         <div className="mb-4">
@@ -544,7 +567,7 @@ export default function PolicyChat() {
               a Social Security number; it is removed before the question is
               stored. Answers are advice only and never change a case.
               {status.data && !status.data.modelConfigured
-                ? " No model is connected, so answers show sources only."
+                ? " Answers show sources only. No summary is written."
                 : ""}
             </p>
           </form>

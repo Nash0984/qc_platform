@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ApiError, api, has, fmtD, S, roleName } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
+import { permissionGroupLabel, permissionLabel } from "@/lib/permissionLabels";
 import { Button } from "@/components/ui/button";
 import {
   Actions,
@@ -41,6 +42,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
+/** Permissions as plain words. The permission name stays in the tooltip for administrators. */
+const Perms = ({
+  list,
+  none = "nothing",
+}: {
+  list: string[];
+  none?: string;
+}) =>
+  list.length === 0 ? (
+    <>{none}</>
+  ) : (
+    <>
+      {list.map((p, i) => (
+        <span key={p} title={p}>
+          {i > 0 ? ", " : ""}
+          {permissionLabel(p)}
+        </span>
+      ))}
+    </>
+  );
 
 type Role = {
   permissions: string[];
@@ -274,7 +296,8 @@ export default function AccessSettings() {
                     <div className="font-semibold">{roleName(r)}</div>
                     {data.effective[r].postTransmissionOnly && (
                       <div className="mt-1 text-sm">
-                        Sees results only after they are sent to FNA
+                        Sees cases only after their Federal upload file is
+                        approved
                       </div>
                     )}
                   </TableCell>
@@ -283,7 +306,9 @@ export default function AccessSettings() {
                       summary={n === 1 ? "1 permission" : `${n} permissions`}
                     >
                       <p className="break-words text-sm">
-                        {[...data.effective[r].permissions].sort().join(", ")}
+                        <Perms
+                          list={[...data.effective[r].permissions].sort()}
+                        />
                       </p>
                     </Disclosure>
                   </TableCell>
@@ -294,10 +319,14 @@ export default function AccessSettings() {
                       <>
                         <Chip tone="info">Changed</Chip>
                         {c.add.length > 0 && (
-                          <div className="mt-1">Added: {c.add.join(", ")}</div>
+                          <div className="mt-1">
+                            Added: <Perms list={c.add} />
+                          </div>
                         )}
                         {c.remove.length > 0 && (
-                          <div>Removed: {c.remove.join(", ")}</div>
+                          <div>
+                            Removed: <Perms list={c.remove} />
+                          </div>
                         )}
                       </>
                     )}
@@ -359,8 +388,8 @@ export default function AccessSettings() {
                       open={edited}
                       className="rounded border p-2"
                     >
-                      <summary className="min-h-11 cursor-pointer py-2 font-semibold capitalize">
-                        {g.replace(/_/g, " ")}{" "}
+                      <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                        {permissionGroupLabel(g)}{" "}
                         <span className="font-normal text-muted-foreground">
                           ({held} of {perms.length} held
                           {edited ? ", changed" : ""})
@@ -377,13 +406,14 @@ export default function AccessSettings() {
                               <span className="sr-only">
                                 Locked, cannot be changed here:{" "}
                               </span>
-                              {p}
+                              <span title={p}>{permissionLabel(p)}</span>
                               {current.has(p) ? " (held)" : ""}
                             </span>
                           ) : (
                             <CheckRow
                               key={p}
-                              label={p}
+                              label={permissionLabel(p)}
+                              title={p}
                               checked={!!want[p]}
                               onChange={(v) => setWant({ ...want, [p]: v })}
                             />
@@ -402,8 +432,8 @@ export default function AccessSettings() {
                 "You have not changed anything yet."
               ) : (
                 <>
-                  Adds: {diff.add.join(", ") || "nothing"}. Removes:{" "}
-                  {diff.remove.join(", ") || "nothing"}.
+                  Adds: <Perms list={diff.add} />. Removes:{" "}
+                  <Perms list={diff.remove} />.
                 </>
               )}
             </p>
@@ -489,8 +519,18 @@ export default function AccessSettings() {
               {c.changes.map((x) => (
                 <div key={x.role} className="mt-1">
                   <b>{roleName(x.role)}</b>
-                  {x.add.length > 0 && <> adds {x.add.join(", ")}</>}
-                  {x.remove.length > 0 && <> · removes {x.remove.join(", ")}</>}
+                  {x.add.length > 0 && (
+                    <>
+                      {" "}
+                      adds <Perms list={x.add} />
+                    </>
+                  )}
+                  {x.remove.length > 0 && (
+                    <>
+                      {" "}
+                      · removes <Perms list={x.remove} />
+                    </>
+                  )}
                 </div>
               ))}
               <div className="mt-1">{c.reason}</div>
@@ -585,7 +625,8 @@ export default function AccessSettings() {
           <li>Federal reviewers' access cannot be taken away.</li>
           <li>The administrator cannot see cases.</li>
           <li>
-            Review committees see results only after they are sent to FNA.
+            Review committees see cases only after their Federal upload file is
+            approved.
           </li>
           <li>A reviewer cannot clear their own case.</li>
         </ul>

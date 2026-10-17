@@ -22,7 +22,6 @@ import {
   FileField,
   Form,
   PickField,
-  TextField,
   useCheck,
 } from "@/components/app/form";
 import {
@@ -36,6 +35,7 @@ import {
   Stat,
 } from "@/components/app/bits";
 import { listLabel } from "@/pages/SecondLookCasePanel";
+import { MonthField } from "@/components/app/MonthField";
 
 type Interval = {
   estimate: number | null;
@@ -158,7 +158,7 @@ const pct = (x: number | null | undefined, d = 1) =>
 const ci = (i: Interval) =>
   i.estimate === null
     ? "No data"
-    : `${pct(i.estimate)} (${pct(i.low)} to ${pct(i.high)})`;
+    : `${pct(i.estimate)} (probably between ${pct(i.low)} and ${pct(i.high)})`;
 const WORDS: Record<string, string> = {
   proposed: "Waiting for director approval",
   active: "In force",
@@ -174,9 +174,9 @@ const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = {
   withdrawn: "neutral",
 };
 const DISP: Record<string, string> = {
-  reviewed_no_issue: "Reviewed, no issue",
-  reviewed_corrected: "Reviewed and corrected",
-  not_reviewed: "Not reviewed",
+  reviewed_no_issue: "Checked, no change needed",
+  reviewed_corrected: "Checked and fixed",
+  not_reviewed: "Not checked",
 };
 const err = (e: unknown) => toast.error((e as ApiError).message);
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -263,23 +263,23 @@ function Backtest({ b, label }: { b: Back; label: string }) {
           <dd>{b.nFlagged}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt>Error rate, all scored</dt>
+          <dt>How often a scored case had an error</dt>
           <dd>{ci(b.baseRate)}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt>Error rate, flagged (precision)</dt>
+          <dt>How often a flagged case had an error</dt>
           <dd>{ci(b.precision)}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt>Share of errors caught (recall)</dt>
+          <dt>Share of all errors that were flagged</dt>
           <dd>{ci(b.recall)}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt>Lift (low end)</dt>
+          <dt>How much more often flagged cases had errors</dt>
           <dd>
             {b.lift === null
               ? "No data"
-              : `${b.lift.toFixed(2)} (${b.liftLow === null ? "No data" : b.liftLow.toFixed(2)})`}
+              : `${b.lift.toFixed(1)} times as often as all scored cases${b.liftLow === null ? "" : ` (probably at least ${b.liftLow.toFixed(1)} times)`}`}
           </dd>
         </div>
         <div className="flex justify-between gap-3">
@@ -398,7 +398,7 @@ function WorkTab() {
     [
       "month",
       MONTH.test(month.trim()),
-      "Enter the sample month as year and month, for example 2026-09",
+      "Choose the sample month and enter its 4-digit year",
     ],
   ]);
   if (runs.loading) return <Loading />;
@@ -467,14 +467,13 @@ function WorkTab() {
           className="mb-4"
         >
           <Form onSubmit={start} check={rchk}>
-            <TextField
+            <MonthField
               id={rchk.id("month")}
               error={rchk.err("month")}
-              label="Sample month"
-              hint="Year and month, for example 2026-09."
-              className="max-w-xs"
+              legend="Sample month"
+              hint="For example, September 2026."
               value={month}
-              onChange={(e) => setMonth(e.target.value)}
+              onChange={setMonth}
             />
             <Actions>
               <Button type="submit">Start the run</Button>
@@ -779,7 +778,7 @@ function SettingsTab() {
       );
     } catch {
       setFileErr(
-        "That file could not be read as JSON. Download the sample file to see the format",
+        "This file is not in the right format. Download the sample file to see the format",
       );
     }
   };
@@ -951,7 +950,7 @@ function SettingsTab() {
                 <FileField
                   id={echk.id("file")}
                   error={echk.err("file")}
-                  label="Past cases file (JSON)"
+                  label="Past cases file"
                   hint={
                     <>
                       Past cases with their final QC result.{" "}
@@ -1225,7 +1224,7 @@ export default function SecondLookList() {
     <>
       <PageHead
         title="Extra check list"
-        sub="A starting list of sampled cases to look at again, and the controls and evidence behind it."
+        sub="A starting list of sampled QC cases to look at again, and the controls and evidence behind it. This is not Extra checks before approval, which workers see before they approve a case."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
