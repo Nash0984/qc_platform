@@ -1,3 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Builds one table from the USDA SNAP QC public-use files for FY2020 to FY2023 and profiles it with the ml-pipeline guard (step 1 of the QC prediction work).
+# @module ml_pipeline/build_public_qc
+# @remarks
+# Data handled: USDA public-use QC records, which USDA publishes with identifiers removed; no State case data.
+# Access: run by a developer with npm run ml:build-public; reads the downloaded files and writes to the output folder given.
 """
 Step 1 (data inspection) for the QC prediction work.
 

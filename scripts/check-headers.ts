@@ -9,26 +9,71 @@
  * Data handled: reads source files only; no personal data. It holds the words SSN, date of birth, address, name and income only as labels to look for in code.
  * Access: run by a developer, the commit hook, the test suite or CI from the repository root; needs read access (write access with --fix) and no credentials.
  */
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import ts from "typescript-api";
 
-export const ROOTS = ["src/", "test/", "web/src/", "scripts/", "tools/"];
-const SKIP = ["web/src/components/ui/"]; // third-party shadcn/ui code keeps its own license
-const COMMENT: Record<string, string> = {
-  ts: "//",
-  tsx: "//",
-  mts: "//",
-  js: "//",
-  mjs: "//",
-  sql: "--",
-  py: "#",
-  sh: "#",
+/** How a file type writes a comment: a line prefix, or an opening and closing mark around a block. */
+type Syntax = { line: string } | { open: string; close: string };
+const SLASH: Syntax = { line: "//" };
+const HASH: Syntax = { line: "#" };
+const COMMENT: Record<string, Syntax> = {
+  ts: SLASH,
+  tsx: SLASH,
+  mts: SLASH,
+  cts: SLASH,
+  js: SLASH,
+  mjs: SLASH,
+  cjs: SLASH,
+  sql: { line: "--" },
+  py: HASH,
+  sh: HASH,
+  css: { open: "/*", close: "*/" },
+  html: { open: "<!--", close: "-->" },
 };
 // Built from parts so the REUSE tool does not mistake these constants for this file's own license tags.
 const TAG = "SPDX-";
+const OWN_LICENSE = `LicenseRef-${"Proprietary"}`;
 const COPYRIGHT = `${TAG}FileCopyrightText: 2026 Applied Policy Systems LLC`;
-const LICENSE = `${TAG}License-Identifier: LicenseRef-${"Proprietary"}`;
+const LICENSE = `${TAG}License-Identifier: ${OWN_LICENSE}`;
+
+/** The comment syntax of a file: by extension, or "#" for a file with no extension that starts with a shebang (a git hook, say). */
+export function syntaxOf(file: string, text?: string): Syntax | undefined {
+  const name = file.split("/").pop()!;
+  if (name.includes(".")) return COMMENT[name.split(".").pop()!];
+  const first = (text ?? readFileSync(file, "utf8")).split("\n", 1)[0]!;
+  return first.startsWith("#!") ? HASH : undefined;
+}
+
+type Licensing = { value: string; source_type: string };
+type ReuseFile = { path: string; spdx_expressions: Licensing[] };
+let reuseCache: Map<string, Licensing[]> | undefined;
+/**
+ * Each file's license expressions and where each was found (its own header or REUSE.toml), from `reuse lint --json`.
+ * The REUSE tool reads REUSE.toml with the spec's own path rules, so this script never re-implements them.
+ */
+export function licensing(): Map<string, Licensing[]> {
+  if (reuseCache) return reuseCache;
+  // reuse lint exits 1 when a file lacks license lines; the JSON report is complete either way.
+  const run = spawnSync("reuse", ["lint", "--json"], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (run.error || !run.stdout)
+    throw new Error(
+      `reuse lint did not run (${run.error?.message ?? run.stderr}). Install it: pipx install reuse`,
+    );
+  reuseCache ??= new Map(
+    (JSON.parse(run.stdout) as { files: ReuseFile[] }).files.map((f) => [
+      f.path,
+      f.spdx_expressions,
+    ]),
+  );
+  return reuseCache;
+}
+/** Third-party: REUSE gives the file a license other than this project's. Such files keep their own top matter, if any. */
+const thirdParty = (lic: Licensing[] | undefined) =>
+  !!lic?.length && !lic.some((l) => l.value === OWN_LICENSE);
 
 export type Problem = { file: string; message: string };
 
@@ -128,17 +173,30 @@ export function expectedModule(file: string): string {
   return p;
 }
 
+/** Every source file git tracks (or would track), except third-party files, which keep their own license (REUSE.toml). */
 export function sourceFiles(): string[] {
+  const lic = licensing();
   return execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
     .split("\n")
-    .filter(
-      (f) =>
-        f &&
-        ROOTS.some((r) => f.startsWith(r)) &&
-        !SKIP.some((s) => f.startsWith(s)) &&
-        f.split(".").pop()! in COMMENT &&
-        !f.includes("__pycache__"),
-    );
+    .filter((f) => f && syntaxOf(f) && !thirdParty(lic.get(f)));
+}
+
+/** REUSE.toml carries license lines only for files that are not source code. A source file it also covers has two places to keep current. */
+export function reuseOverlaps(files = sourceFiles()): Problem[] {
+  const lic = licensing();
+  return files
+    .filter((f) =>
+      lic
+        .get(f)
+        ?.some(
+          (l) => l.value === OWN_LICENSE && l.source_type === "reuse-toml",
+        ),
+    )
+    .map((file) => ({
+      file,
+      message:
+        "is source code, so it carries its own license lines; take it out of the REUSE.toml annotation",
+    }));
 }
 
 /** Permission ids the platform defines (config/policy/base.json), used to catch an Access line that no longer matches the code. */
@@ -155,24 +213,29 @@ function knownPermissions(): Set<string> {
 }
 
 /** The leading comment region: everything after any shebang up to the first line of code. */
-function leading(text: string, c: string): string {
-  const lines = text.split("\n");
+function leading(text: string, c: Syntax): string {
+  const open = "line" in c ? "/**" : c.open;
+  const close = "line" in c ? "*/" : c.close;
   const out: string[] = [];
   let inBlock = false;
-  for (const l of lines) {
+  for (const l of text.split("\n")) {
     const t = l.trim();
     if (inBlock) {
       out.push(l);
-      if (t.includes("*/")) inBlock = false;
+      if (t.includes(close)) inBlock = false;
       continue;
     }
-    if (t === "" || t.startsWith(c) || t.startsWith("#!")) {
+    if (
+      t === "" ||
+      t.startsWith("#!") ||
+      ("line" in c && t.startsWith(c.line))
+    ) {
       out.push(l);
       continue;
     }
-    if (c === "//" && t.startsWith("/**")) {
+    if ((!("line" in c) || c.line === "//") && t.startsWith(open)) {
       out.push(l);
-      if (!t.includes("*/")) inBlock = true;
+      if (!t.slice(open.length).includes(close)) inBlock = true;
       continue;
     }
     break;
@@ -186,14 +249,14 @@ export function checkFile(
   refs = knownReferences(),
 ): Problem[] {
   const text = readFileSync(file, "utf8");
-  const c = COMMENT[file.split(".").pop()!];
+  const c = syntaxOf(file, text)!;
   const head = leading(text, c);
   const bad = (message: string): Problem => ({ file, message });
   const out: Problem[] = [];
   const tag = (name: string) =>
     new RegExp(`^[ \\t]*(?:\\*|//|--|#)?[ \\t]*@${name}\\b[ \\t]*(.*)`, "m")
       .exec(head)?.[1]
-      ?.replace(/\*\/\s*$/, "")
+      ?.replace(/(\*\/|-->)\s*$/, "")
       .trim();
   const f = tag("file");
   if (!f || /^TODO/i.test(f)) out.push(bad("@file is missing or still a TODO"));
@@ -265,33 +328,37 @@ export function checkHeaders(files = sourceFiles()): Problem[] {
 
 /** Adds what can be added mechanically. Anything that needs a person's judgment is left as a TODO that fails the check. */
 function fix(file: string): void {
-  const c = COMMENT[file.split(".").pop()!];
   let text = readFileSync(file, "utf8");
+  const c = syntaxOf(file, text)!;
   const sb = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + 1) : "";
   text = text.slice(sb.length);
-  if (!text.includes(`${c} ${LICENSE}`))
-    text = `${c} ${COPYRIGHT}\n${c} ${LICENSE}\n\n${text}`;
-  if (!/@file\b/.test(leading(text, c))) {
-    const cut = text.indexOf("\n\n") + 2,
-      a = text.slice(0, cut),
-      b = text.slice(cut); // the block goes right after the license lines
-    const lines = [
-      "@file TODO: one or two plain-language sentences on what this file is for.",
-      `@module ${expectedModule(file)}`,
-      "@remarks",
-      'Data handled: TODO: personal data touched and how it is protected, or "none".',
-      'Access: TODO: the permission or role required, or "none - pure computation".',
-    ];
-    const block =
-      c === "//"
-        ? `/**\n${lines.map((l) => ` * ${l}`).join("\n")}\n */\n`
-        : `${lines.map((l) => `${c} ${l}`).join("\n")}\n`;
-    text = a + block + b;
-  } else
-    text = text.replace(
-      /^([ \t]*(?:\/\/|#|\*)[ \t]*)@module\b[ \t]*\S*/m,
-      `$1@module ${expectedModule(file)}`,
-    ); // only the tag line, never the word inside prose
+  const lines = [
+    "@file TODO: one or two plain-language sentences on what this file is for.",
+    `@module ${expectedModule(file)}`,
+    "@remarks",
+    'Data handled: TODO: personal data touched and how it is protected, or "none".',
+    'Access: TODO: the permission or role required, or "none - pure computation".',
+  ];
+  if ("line" in c) {
+    if (!text.includes(`${c.line} ${LICENSE}`))
+      text = `${c.line} ${COPYRIGHT}\n${c.line} ${LICENSE}\n\n${text}`;
+    if (!/@file\b/.test(leading(text, c))) {
+      const cut = text.indexOf("\n\n") + 2; // the block goes right after the license lines
+      const block =
+        c.line === "//"
+          ? `/**\n${lines.map((l) => ` * ${l}`).join("\n")}\n */\n`
+          : `${lines.map((l) => `${c.line} ${l}`).join("\n")}\n`;
+      text = text.slice(0, cut) + block + text.slice(cut);
+    }
+  } else if (!/@file\b/.test(leading(text, c))) {
+    // A block-comment file (CSS, HTML) carries the license lines and the top matter in one block.
+    const body = [COPYRIGHT, LICENSE, "", ...lines];
+    text = `${c.open}\n${body.map((l) => (l ? ` * ${l}` : " *")).join("\n")}\n ${c.close}\n${text}`;
+  }
+  text = text.replace(
+    /^([ \t]*(?:\/\/|#|--|\*)[ \t]*)@module\b[ \t]*\S*/m,
+    `$1@module ${expectedModule(file)}`,
+  ); // only the tag line, never the word inside prose
   writeFileSync(file, sb + text);
 }
 
@@ -299,7 +366,10 @@ if (process.argv[1]?.endsWith("check-headers.ts")) {
   const files = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const list = files.length ? files : sourceFiles();
   if (process.argv.includes("--fix")) for (const f of list) fix(f);
-  const problems = checkHeaders(list);
+  const problems = [
+    ...checkHeaders(list),
+    ...(files.length ? [] : reuseOverlaps(list)),
+  ];
   for (const p of problems) console.error(`${p.file}: ${p.message}`);
   console.log(
     problems.length

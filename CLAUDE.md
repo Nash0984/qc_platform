@@ -5,12 +5,14 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 ## How to work
 
 - Before starting, search the repo, `.handoff/` and open branches for the same work. Extend what exists. Never build a second copy.
-- Use what the framework or a maintained library already provides before writing code. Examples in this repo: Fastify route `config`, the zod global registry, `@fastify/swagger`, PGlite `clone()`. Name the library and its version in the commit message.
+- Before starting, check the skills, plugins and connectors available to the session, and use the ones that fit the task.
+- Use what the framework, or a maintained, widely used open-source tool, already provides before writing code. Write custom code only for what no such tool does, and say why in the commit message. Examples in this repo: Fastify route `config`, the zod global registry, `@fastify/swagger`, PGlite `clone()`. Name the library and its version in the commit message.
 - Keep one source of truth for each kind of thing, and read from it everywhere else:
   - Scripts: `package.json`, checked by `scripts/check-scripts.ts`.
   - API contract: the route schemas, which `npm run api:spec` turns into `openapi.json`. `npm run check:api` fails when the two differ.
   - Per-State settings: `src/config.ts` (`docs/CONVENTIONS.md`, "State settings").
   - Code conventions: `docs/CONVENTIONS.md`.
+- No hard coding. Machine paths, hosts and ports come from settings, environment variables or command arguments in `package.json` scripts. A value that has a source of truth (copyright holder, license, product name, route list, permission id, version) is read from it, in tests too. Tests keep fixed expected results of behavior.
 - Look up current versions and standards online, give the date, and cite the primary source. Training memory is not a source.
 - Every per-State behavior is a setting in `src/config.ts` with a default that meets FNS rules.
 - Find a defect in a file you are already changing? Fix it in the same change. Defects anywhere else go in `.handoff/backlog.md` with the file and line.

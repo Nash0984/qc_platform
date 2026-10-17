@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "QCP_ALLOW_DEV_KEY=1 tsx src/server.ts",
     "start": "tsx src/server.ts",
+    "build": "pnpm --dir web run build",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "verify": "bash scripts/verify.sh",
@@ -38,7 +39,7 @@
     "perf:load": "tsx scripts/load-test.ts",
     "e2e:browser": "python3 scripts/browser-check.py",
     "e2e:roles": "python3 scripts/role-sweep.py",
-    "design:login-plate": "python3 design/make.py",
+    "design:login-plate": "python3 -I design/make.py --font node_modules/@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff --out web/public/login-plate.png",
     "ml:build-public": "python3 -I ml_pipeline/build_public_qc.py",
     "format": "prettier --write . && ruff format . && shfmt -w scripts/*.sh .githooks/pre-commit",
     "format:check": "prettier --check .",
@@ -69,6 +70,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@fontsource/dm-mono": "5.3.0",
     "@redocly/cli": "2.64.1",
     "@types/node": "^26.6.4",
     "@types/nodemailer": "^6.4.24",

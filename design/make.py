@@ -1,7 +1,20 @@
-import glob
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Draws the sign-in page's background image with Pillow from a fixed random seed, so every run gives the same picture. The font and the output file come from the command line (npm run design:login-plate passes them).
+# @module design/make
+# @remarks
+# Data handled: none; it draws shapes and one line of text.
+# Access: run by a developer with npm run design:login-plate; writes the one file given with --out.
+import argparse
 import random
 
 from PIL import Image, ImageDraw, ImageFont
+
+args = argparse.ArgumentParser(description=__doc__)
+args.add_argument("--font", required=True, help="DM Mono font file")
+args.add_argument("--out", required=True, help="PNG file to write")
+opt = args.parse_args()
 
 random.seed(412)
 W, H = 1120, 1600
@@ -36,10 +49,7 @@ for r in range(rows):
             fill=col,
             width=S * 1,
         )
-fp = glob.glob(
-    "/root/.claude/skills/synced/*/canvas-design/canvas-fonts/DMMono-Regular.ttf"
-)[0]
-f = ImageFont.truetype(fp, 11 * S)
+f = ImageFont.truetype(opt.font, 11 * S)
 d.text(
     (mx * S, (H - 96) * S),
     "PLATE 04 — EW / QC — OFFSET IN UNITS, n = 968",
@@ -53,4 +63,4 @@ d.text(
     fill=(120, 150, 156),
 )
 im = im.resize((W, H), Image.LANCZOS)
-im.save("/home/claude/qc-platform/web/public/login-plate.png", optimize=True)
+im.save(opt.out, optimize=True)

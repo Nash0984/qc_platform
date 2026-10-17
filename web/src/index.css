@@ -1,3 +1,13 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * @file The web app's global styles: Tailwind's layers and the USWDS color tokens every screen uses (docs/DESIGN_TOKENS.md).
+ * @module index
+ * @remarks
+ * Data handled: none.
+ * Access: none - styles only.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

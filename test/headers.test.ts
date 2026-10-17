@@ -20,7 +20,10 @@ import {
   codeWords,
   expectedModule,
   knownReferences,
+  reuseOverlaps,
+  sourceFiles,
   specIdExists,
+  syntaxOf,
 } from "../scripts/check-headers.js";
 
 test("every source file carries current top matter", () => {
@@ -30,6 +33,31 @@ test("every source file carries current top matter", () => {
     [],
     "fix the header, or run: npm run headers:fix -- <file>",
   );
+});
+test("every tracked source file is checked, and REUSE.toml covers none of them", () => {
+  const files = sourceFiles();
+  for (const f of [
+    ".githooks/pre-commit",
+    "web/vite.config.ts",
+    "web/index.html",
+    "web/src/index.css",
+    "design/make.py",
+  ])
+    assert.ok(files.includes(f), `${f} is checked`);
+  assert.ok(
+    !files.some((f) => f.startsWith("web/src/components/ui/")),
+    "third-party shadcn/ui files are skipped",
+  );
+  assert.deepEqual(
+    reuseOverlaps(files).map((p) => `${p.file}: ${p.message}`),
+    [],
+  );
+});
+test("comment syntax comes from the extension, or from a shebang on a file with none", () => {
+  assert.deepEqual(syntaxOf("a.css", ""), { open: "/*", close: "*/" });
+  assert.deepEqual(syntaxOf("a.html", ""), { open: "<!--", close: "-->" });
+  assert.deepEqual(syntaxOf("hook", "#!/bin/sh\n"), { line: "#" });
+  assert.equal(syntaxOf("NOTICE", "plain text\n"), undefined);
 });
 test("@module is the path below the source root, without extension", () => {
   assert.equal(expectedModule("src/domain/identity.ts"), "domain/identity");
@@ -115,5 +143,22 @@ test("personal data in code must be named; words in comments, JSX text and sente
       words.has("unearned") &&
       !words.has("ssn") &&
       !words.has("address"),
+  );
+});
+
+test("a CSS or HTML file carries its top matter in one block comment", () => {
+  const body = (open: string, close: string) =>
+    `${open}\n * SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n * SPDX-License-Identifier: LicenseRef-Proprietary\n *\n * @file Sample.\n * @module sample\n * @remarks\n * Data handled: none.\n * Access: none - styles only.\n ${close}\n`;
+  assert.deepEqual(
+    problems("a.css", `${body("/*", "*/")}a { color: red; }\n`),
+    [],
+  );
+  assert.deepEqual(
+    problems("a.html", `${body("<!--", "-->")}<!doctype html>\n`),
+    [],
+  );
+  assert.ok(
+    problems("b.css", "a { color: red; }\n").some((m) => m.startsWith("@file")),
+    "a CSS file with no block fails",
   );
 });

@@ -10,3 +10,6 @@ qcp-secrets.env
 
 # Agent worktrees made by Claude Code sessions; never part of the repo.
 .claude/worktrees/
+
+# The built web app (npm run build writes it from web/); never committed.
+/public/
