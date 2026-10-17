@@ -91,6 +91,16 @@ export function installGate(
           .map((i) => `${i.path.join(".")}: ${i.message}`)
           .join("; "),
       });
+    // A route schema refused the request: same code as a zod check inside a route.
+    if (err.validation)
+      return reply.status(400).send({
+        error: "invalid_input",
+        message: err.message,
+      });
+    if (err.statusCode === 429)
+      return reply
+        .status(429)
+        .send({ error: "rate_limited", message: err.message });
     if (err.statusCode && err.statusCode < 500)
       return reply
         .status(err.statusCode)
@@ -132,18 +142,10 @@ export function installGate(
       }
     }
     if (!url.startsWith("/api/")) return;
+    // A route opts out of sign-in with `config: { public: true }`; the API contract reads the same flag (api/openapi.ts).
     const pub =
-      [
-        "/api/auth/login",
-        "/api/auth/me",
-        "/api/auth/providers",
-        "/api/health",
-        "/api/config/public",
-        "/api/notifications/inbound",
-      ].includes(url) ||
-      url.startsWith("/scim/v2/") ||
-      url.startsWith("/api/auth/oidc/") ||
-      url.startsWith("/api/auth/saml/");
+      (req.routeOptions?.config as { public?: boolean } | undefined)?.public ===
+        true || url.startsWith("/scim/v2/");
     // Service principals use API keys: no cookies, no CSRF, no MFA stage. The key must still be valid here, so a route that
     // forgets to check who is calling cannot be opened by sending any header that merely starts with "Bearer qcp_".
     // The sign-in routes under /api/auth/ are session-only, so a key is not accepted there.

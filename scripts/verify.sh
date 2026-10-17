@@ -33,6 +33,7 @@ step "format" 120 npm run --silent format:check
 step "lint-python" 120 npm run --silent lint:py
 step "lint-shell" 60 npm run --silent lint:sh
 step "dead-code" 300 npm run --silent lint:dead
+step "api-lint" 120 npm run --silent lint:api
 command -v reuse >/dev/null 2>&1 || {
   echo "FAIL  reuse-lint: the reuse tool is not installed (pipx install reuse)"
   exit 1

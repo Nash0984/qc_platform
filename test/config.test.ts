@@ -14,7 +14,11 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadStateConfig, mergeConfig } from "../src/config.js";
+import {
+  AgencyConfigSchema,
+  loadStateConfig,
+  mergeConfig,
+} from "../src/config.js";
 
 test("Delaware starts from its own files: its identity, the shared roles, and no invented choices", () => {
   const de = loadStateConfig("de"),
@@ -99,5 +103,16 @@ test("open decisions are read from the configuration: Delaware lists what it has
   assert.ok(!openDecisions(de).some((d) => d.key === "returned_reopens_at"));
   assert.ok(
     openDecisions(de).find((d) => d.key === "identity_provider")!.blocksGoLive,
+  );
+});
+
+test("the API contract is public by default, a State can turn it off, and a non-yes-or-no value is refused", () => {
+  assert.equal(loadStateConfig("demo").apiDocs.public, true);
+  assert.equal(
+    AgencyConfigSchema.shape.apiDocs.parse({ public: false }).public,
+    false,
+  );
+  assert.throws(() =>
+    AgencyConfigSchema.shape.apiDocs.parse({ public: "yes" }),
   );
 });
