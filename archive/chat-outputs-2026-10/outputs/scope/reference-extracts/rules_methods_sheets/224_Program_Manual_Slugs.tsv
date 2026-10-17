@@ -1,7 +1,0 @@
-slug	source_file	evidence_tier
-snap	programManual.ts	DIRECT tier (real source file read; evidence_tier column added retroactively during 2026-09-11 QC pass — this sheet predates the project's practice of including it inline)
-medicaid	programManual.ts	DIRECT tier (real source file read; evidence_tier column added retroactively during 2026-09-11 QC pass — this sheet predates the project's practice of including it inline)
-tanf	programManual.ts	DIRECT tier (real source file read; evidence_tier column added retroactively during 2026-09-11 QC pass — this sheet predates the project's practice of including it inline)
-liheap	programManual.ts	DIRECT tier (real source file read; evidence_tier column added retroactively during 2026-09-11 QC pass — this sheet predates the project's practice of including it inline)
-ssi	programManual.ts	DIRECT tier (real source file read; evidence_tier column added retroactively during 2026-09-11 QC pass — this sheet predates the project's practice of including it inline)
-tax-credits	programManual.ts	DIRECT tier (real source file read; evidence_tier column added retroactively during 2026-09-11 QC pass — this sheet predates the project's practice of including it inline)

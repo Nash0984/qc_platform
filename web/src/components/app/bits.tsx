@@ -62,19 +62,20 @@ export const PageHead = ({
 }) => {
   // The browser tab names the page with the same words as its heading, so each page has one name.
   useEffect(() => {
-    const brand = document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
+    const brand =
+      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
     document.title = `${title} · ${brand}`;
   }, [title]);
   return (
-  <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b pb-4">
-    <div className="min-w-0 max-w-3xl">
-      <h1 className="text-3xl font-bold">{title}</h1>
-      {sub && <p className="mt-1 text-base text-muted-foreground">{sub}</p>}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b pb-4">
+      <div className="min-w-0 max-w-3xl">
+        <h1 className="text-3xl font-bold">{title}</h1>
+        {sub && <p className="mt-1 text-base text-muted-foreground">{sub}</p>}
+      </div>
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
     </div>
-    {actions && (
-      <div className="flex flex-wrap items-center gap-2">{actions}</div>
-    )}
-  </div>
   );
 };
 
@@ -276,7 +277,5 @@ export const ErrorBox = ({
   </div>
 );
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="px-2 py-6 text-center text-muted-foreground">
-    {children}
-  </div>
+  <div className="px-2 py-6 text-center text-muted-foreground">{children}</div>
 );

@@ -16,7 +16,10 @@ import { labelReview, type ClosedReview } from "../src/domain/labelledCases.js";
 import type { QcRules } from "../src/domain/qcRules.js";
 
 // The tolerance here is a test value; the real one comes from the FNS table for each fiscal year.
-const qc = { context: () => testParams("2026-10"), toleranceCentsOrNull: () => 5700 } as unknown as QcRules;
+const qc = {
+  context: () => testParams("2026-10"),
+  toleranceCentsOrNull: () => 5700,
+} as unknown as QcRules;
 const ew = {
   hh: 2,
   ed: false,
@@ -110,14 +113,27 @@ test("a variance at or under the month's tolerance is not an error under the FNS
   const over = labelReview(review({ item8: 3, errorAmountCents: tol + 1 }), qc);
   assert.ok(typeof over !== "string");
   assert.equal(over.error, true);
-  const strict = labelReview(review({ item8: 2, errorAmountCents: tol }), qc, "any_variance");
+  const strict = labelReview(
+    review({ item8: 2, errorAmountCents: tol }),
+    qc,
+    "any_variance",
+  );
   assert.ok(typeof strict !== "string");
   assert.equal(strict.error, true);
 });
 
 test("without a published tolerance, a variance is left out under the FNS rule and counted", () => {
-  const noTol = { context: () => testParams("2026-10"), toleranceCentsOrNull: () => null } as unknown as QcRules;
-  assert.equal(labelReview(review({ item8: 2, errorAmountCents: 9000 }), noTol), "no_tolerance");
+  const noTol = {
+    context: () => testParams("2026-10"),
+    toleranceCentsOrNull: () => null,
+  } as unknown as QcRules;
+  assert.equal(
+    labelReview(review({ item8: 2, errorAmountCents: 9000 }), noTol),
+    "no_tolerance",
+  );
   const ok = labelReview(review({ item8: 4, errorAmountCents: 9000 }), noTol);
-  assert.ok(typeof ok !== "string" && ok.error === true, "an ineligible case needs no tolerance");
+  assert.ok(
+    typeof ok !== "string" && ok.error === true,
+    "an ineligible case needs no tolerance",
+  );
 });

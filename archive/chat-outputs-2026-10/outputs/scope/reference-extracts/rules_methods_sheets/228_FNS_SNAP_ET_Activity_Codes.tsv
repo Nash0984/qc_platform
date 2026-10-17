@@ -1,8 +1,0 @@
-code	label	description	cfrCitation	source_file	evidence_tier
-JSS	Job Search and Job Search Training	Supervised job search activities and training in job-search techniques,	7 CFR 273.7(d)(1)(i)	fnsEtActivityCodes.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-EDU	Education	Basic literacy, remedial education, English as a second language (ESL),	7 CFR 273.7(d)(1)(ii)	fnsEtActivityCodes.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-WEX	Work Experience	Unpaid work experience placements at public or private non-profit organizations	7 CFR 273.7(d)(1)(iii)	fnsEtActivityCodes.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-OJT	On-the-Job Training	Training provided by an employer while the participant performs a job,	7 CFR 273.7(d)(1)(iv)	fnsEtActivityCodes.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-VTR	Vocational Training and Job Skills Training	Occupational skills training directly related to employment,	7 CFR 273.7(d)(1)(v)	fnsEtActivityCodes.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-WKF	Workfare	Work assignments with public or private non-profit agencies in exchange	7 CFR 273.7(d)(1)(vi)	fnsEtActivityCodes.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-CSR	Community Service	Volunteer work at public or private non-profit community organizations	7 CFR 273.7(d)(1)(vii)	fnsEtActivityCodes.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

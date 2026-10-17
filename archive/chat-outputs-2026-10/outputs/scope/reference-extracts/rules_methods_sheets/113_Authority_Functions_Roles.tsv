@@ -1,7 +1,0 @@
-item_type	name	requirement	source_file	evidence_tier
-security_definer_function	jawn_case_transition	must be SECURITY DEFINER, owned by jawn_lifecycle_authority, PUBLIC EXECUTE revoked	applyTriggers.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-security_definer_function	jawn_purge_audit_logs	must be SECURITY DEFINER, owned by jawn_lifecycle_authority, PUBLIC EXECUTE revoked	applyTriggers.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-security_definer_function	jawn_purge_case_transitions	must be SECURITY DEFINER, owned by jawn_lifecycle_authority, PUBLIC EXECUTE revoked	applyTriggers.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-role	jawn_lifecycle_authority	must exist and be NOLOGIN (cannot be impersonated via connection)	applyTriggers.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-role	jawn_lifecycle_invoker	must exist and be NOLOGIN	applyTriggers.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-reference_table_check	case_transition_rules / case_status_machine_map / case_machine_status_map	all three must be non-empty for machine-semantics validation to function	applyTriggers.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

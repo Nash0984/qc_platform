@@ -1,6 +1,24 @@
 #!/bin/sh
-# Refuses a commit when a source file has missing or stale top matter (see docs/CONVENTIONS.md), when a file lacks its license lines (reuse lint), or when the secrets scan finds a key or password in the tree.
+# Refuses a commit when a check tool is missing, when a source file has missing or stale top matter (see docs/CONVENTIONS.md), when a script file is not listed in package.json, when a file does not match the formatters, when Ruff, ShellCheck or shfmt finds a problem, when a file lacks its license lines (reuse lint), or when the secrets scan finds a key or password in the tree.
+missing=""
+for tool in ruff shellcheck shfmt reuse; do
+  command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+done
+if [ -n "$missing" ]; then
+  echo "commit refused: missing check tools:$missing"
+  echo "install them with: pipx install ruff shellcheck-py shfmt-py reuse"
+  exit 1
+fi
 npx tsx scripts/check-headers.ts || exit 1
-if command -v reuse >/dev/null 2>&1; then reuse lint -q || { echo "reuse lint: a file is missing its license lines; run reuse lint for the list"; exit 1; }
-else echo "note: the reuse tool is not installed, so license lines were not checked (pipx install reuse)"; fi
+npx tsx scripts/check-scripts.ts || exit 1
+npx prettier --check . >/dev/null || {
+  echo "prettier: files are not formatted; run npm run format"
+  exit 1
+}
+npm run --silent lint:py || exit 1
+npm run --silent lint:sh || exit 1
+reuse lint -q || {
+  echo "reuse lint: a file is missing its license lines; run reuse lint for the list"
+  exit 1
+}
 exec npm run --silent scan:secrets

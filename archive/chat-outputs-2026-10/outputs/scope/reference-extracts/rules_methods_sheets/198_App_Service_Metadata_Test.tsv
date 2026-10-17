@@ -1,2 +1,0 @@
-test_name	result	source_file	evidence_tier
-root probe returns public jawn_api liveness metadata	confirms serviceMetadata() returns exactly {service:"jawn_api", status:"healthy"} at HTTP 200 -- verified topology-free, matches the app.ts comment about not leaking internals on the root probe	app_serviceMetadata_test.ts	DIRECT tier (real source file read; evidence_tier column added retroactively during 2026-09-11 QC pass — this sheet predates the project's practice of including it inline)

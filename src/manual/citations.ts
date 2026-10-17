@@ -13,14 +13,24 @@
 /** Section numbers named in one `@see` text: Handbook sections (`Handbook 310 s.1120, 1140`, `ss.621.3, 622`) and CFR sections (`7 CFR 273.9(d)(6)(i)` gives `273.9`). Order kept, repeats removed. */
 export function citedSections(see: string): string[] {
   const out: string[] = [];
-  const add = (s: string) => { const t = s.replace(/\.$/, ''); if (t && !out.includes(t)) out.push(t); };
-  for (const m of see.matchAll(/Handbook\s+\d{3}\s+ss?\.\s*([\d.,\s]+)/g)) for (const tok of m[1]!.split(/[,\s]+/)) if (/^\d+(\.\d+)*\.?$/.test(tok)) add(tok);
+  const add = (s: string) => {
+    const t = s.replace(/\.$/, "");
+    if (t && !out.includes(t)) out.push(t);
+  };
+  for (const m of see.matchAll(/Handbook\s+\d{3}\s+ss?\.\s*([\d.,\s]+)/g))
+    for (const tok of m[1]!.split(/[,\s]+/))
+      if (/^\d+(\.\d+)*\.?$/.test(tok)) add(tok);
   for (const m of see.matchAll(/\bCFR\s+(\d{3}\.\d+)/g)) add(m[1]!);
   return out;
 }
 
 /** Every `@see` line of a file header, joined. */
 export function seeText(source: string): string {
-  const head = source.slice(0, source.indexOf('*/') > 0 ? source.indexOf('*/') : 4000);
-  return [...head.matchAll(/^\s*\*\s*@see\s+(.+)$/gm)].map((m) => m[1]!).join('; ');
+  const head = source.slice(
+    0,
+    source.indexOf("*/") > 0 ? source.indexOf("*/") : 4000,
+  );
+  return [...head.matchAll(/^\s*\*\s*@see\s+(.+)$/gm)]
+    .map((m) => m[1]!)
+    .join("; ");
 }

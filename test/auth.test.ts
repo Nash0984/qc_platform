@@ -8,87 +8,166 @@
  * Data handled: synthetic test data only (demo users, throwaway passwords and TOTP secrets).
  * Access: none - exercises the auth service directly.
  */
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { bootWorld } from './support.js';
-import { loadAgencyConfig } from '../src/config.js';
-import { Audit } from '../src/audit/chain.js';
-import { AuthService, AuthError } from '../src/auth/service.js';
-import { currentCode } from '../src/auth/totp.js';
-import { randomBytes } from 'node:crypto';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bootWorld } from "./support.js";
+import { loadStateConfig } from "../src/config.js";
+import { Audit } from "../src/audit/chain.js";
+import { AuthService, AuthError } from "../src/auth/service.js";
+import { currentCode } from "../src/auth/totp.js";
+import { randomBytes } from "node:crypto";
 
 async function setup() {
   const { cfg, db, audit, auth } = await bootWorld();
   return { cfg, db, audit, auth };
 }
-const PW = 'correct horse battery staple 77';
+const PW = "correct horse battery staple 77";
 
-test('password policy and role conflicts are enforced', async () => {
+test("password policy and role conflicts are enforced", async () => {
   const { auth } = await setup();
-  await assert.rejects(() => auth.createUser({ email: 'a@x.gov', name: 'A', password: 'short', roles: ['qc_reviewer'] }), (e: any) => e.code === 'weak_password');
-  await assert.rejects(() => auth.createUser({ email: 'a@x.gov', name: 'A', password: PW, roles: ['system_admin', 'qc_reviewer'] }), (e: any) => e.code === 'role_conflict');
-  await assert.rejects(() => auth.createUser({ email: 'svc@x.gov', name: 'S', roles: ['qc_reviewer'], kind: 'service' }), (e: any) => e.code === 'role_kind');
+  await assert.rejects(
+    () =>
+      auth.createUser({
+        email: "a@x.gov",
+        name: "A",
+        password: "short",
+        roles: ["qc_reviewer"],
+      }),
+    (e: any) => e.code === "weak_password",
+  );
+  await assert.rejects(
+    () =>
+      auth.createUser({
+        email: "a@x.gov",
+        name: "A",
+        password: PW,
+        roles: ["system_admin", "qc_reviewer"],
+      }),
+    (e: any) => e.code === "role_conflict",
+  );
+  await assert.rejects(
+    () =>
+      auth.createUser({
+        email: "svc@x.gov",
+        name: "S",
+        roles: ["qc_reviewer"],
+        kind: "service",
+      }),
+    (e: any) => e.code === "role_kind",
+  );
 });
 
-test('login requires MFA enrolment, then TOTP; replay is rejected; audit chain verifies', async () => {
+test("login requires MFA enrolment, then TOTP; replay is rejected; audit chain verifies", async () => {
   const { auth, audit } = await setup();
-  await auth.createUser({ email: 'rev@x.gov', name: 'Rev', password: PW, roles: ['qc_reviewer'] });
-  await assert.rejects(() => auth.login('rev@x.gov', 'wrong wrong wrong wrong', {}), (e: any) => e.code === 'invalid_credentials');
-  const s = await auth.login('rev@x.gov', PW, {});
-  assert.equal(s.stage, 'enroll');
+  await auth.createUser({
+    email: "rev@x.gov",
+    name: "Rev",
+    password: PW,
+    roles: ["qc_reviewer"],
+  });
+  await assert.rejects(
+    () => auth.login("rev@x.gov", "wrong wrong wrong wrong", {}),
+    (e: any) => e.code === "invalid_credentials",
+  );
+  const s = await auth.login("rev@x.gov", PW, {});
+  assert.equal(s.stage, "enroll");
   let sess = (await auth.getSession(s.token))!;
-  assert.equal(sess.principal.aal, 1, 'password alone is AAL1');
-  const en = await auth.startTotpEnroll(sess, 'rev@x.gov');
-  await assert.rejects(() => auth.confirmTotpEnroll(sess, '000000', {}), (e: any) => e.code === 'bad_code');
+  assert.equal(sess.principal.aal, 1, "password alone is AAL1");
+  const en = await auth.startTotpEnroll(sess, "rev@x.gov");
+  await assert.rejects(
+    () => auth.confirmTotpEnroll(sess, "000000", {}),
+    (e: any) => e.code === "bad_code",
+  );
   const rc = await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
   assert.equal(rc.recoveryCodes.length, 10);
   sess = (await auth.getSession(s.token))!;
-  assert.equal(sess.stage, 'full'); assert.equal(sess.principal.aal, 2);
+  assert.equal(sess.stage, "full");
+  assert.equal(sess.principal.aal, 2);
 
   // second login: pending until TOTP verified; a replayed code is refused
-  const s2 = await auth.login('rev@x.gov', PW, {});
-  assert.equal(s2.stage, 'pending');
+  const s2 = await auth.login("rev@x.gov", PW, {});
+  assert.equal(s2.stage, "pending");
   let p2 = (await auth.getSession(s2.token))!;
   assert.equal(p2.principal.aal, 1);
-  await assert.rejects(() => auth.verifyTotp(p2, currentCode(en.secret), 'login'), (e: any) => e.code === 'code_reused');
+  await assert.rejects(
+    () => auth.verifyTotp(p2, currentCode(en.secret), "login"),
+    (e: any) => e.code === "code_reused",
+  );
   const later = Date.now() + 30_000;
-  const realNow = Date.now; Date.now = () => later;
-  try { await auth.verifyTotp(p2, currentCode(en.secret, later), 'login'); } finally { Date.now = realNow; }
+  const realNow = Date.now;
+  Date.now = () => later;
+  try {
+    await auth.verifyTotp(p2, currentCode(en.secret, later), "login");
+  } finally {
+    Date.now = realNow;
+  }
   p2 = (await auth.getSession(s2.token))!;
-  assert.equal(p2.stage, 'full');
+  assert.equal(p2.stage, "full");
 
   // recovery code works once
-  const s3 = await auth.login('rev@x.gov', PW, {});
+  const s3 = await auth.login("rev@x.gov", PW, {});
   const p3 = (await auth.getSession(s3.token))!;
   await auth.verifyRecovery(p3, rc.recoveryCodes[0]);
-  const s4 = await auth.login('rev@x.gov', PW, {});
-  await assert.rejects(async () => auth.verifyRecovery((await auth.getSession(s4.token))!, rc.recoveryCodes[0]), (e: any) => e.code === 'bad_code');
+  const s4 = await auth.login("rev@x.gov", PW, {});
+  await assert.rejects(
+    async () =>
+      auth.verifyRecovery(
+        (await auth.getSession(s4.token))!,
+        rc.recoveryCodes[0],
+      ),
+    (e: any) => e.code === "bad_code",
+  );
 
   const v = await audit.verify();
-  assert.equal(v.ok, true); assert.ok(v.checked > 5);
+  assert.equal(v.ok, true);
+  assert.ok(v.checked > 5);
 });
 
-test('lockout after repeated failures; unknown user looks the same as bad password', async () => {
+test("lockout after repeated failures; unknown user looks the same as bad password", async () => {
   const { auth } = await setup();
-  await auth.createUser({ email: 'l@x.gov', name: 'L', password: PW, roles: ['qc_reviewer'] });
-  for (let i = 0; i < 5; i++) await assert.rejects(() => auth.login('l@x.gov', 'nope nope nope nope nope', {}), (e: any) => e.code === 'invalid_credentials');
-  await assert.rejects(() => auth.login('l@x.gov', PW, {}), (e: any) => e.code === 'locked');
-  await assert.rejects(() => auth.login('ghost@x.gov', 'whatever whatever', {}), (e: any) => e.code === 'invalid_credentials' && e.message === 'Email or password is incorrect');
+  await auth.createUser({
+    email: "l@x.gov",
+    name: "L",
+    password: PW,
+    roles: ["qc_reviewer"],
+  });
+  for (let i = 0; i < 5; i++)
+    await assert.rejects(
+      () => auth.login("l@x.gov", "nope nope nope nope nope", {}),
+      (e: any) => e.code === "invalid_credentials",
+    );
+  await assert.rejects(
+    () => auth.login("l@x.gov", PW, {}),
+    (e: any) => e.code === "locked",
+  );
+  await assert.rejects(
+    () => auth.login("ghost@x.gov", "whatever whatever", {}),
+    (e: any) =>
+      e.code === "invalid_credentials" &&
+      e.message === "Email or password is incorrect",
+  );
 });
 
-test('audit log is append-only and tampering is detected', async () => {
+test("audit log is append-only and tampering is detected", async () => {
   const { db, audit } = await setup();
-  await audit.append({ action: 'a', outcome: 'success' }); await audit.append({ action: 'b', outcome: 'success' });
-  await assert.rejects(() => db.query("UPDATE audit_log SET action='x'"), /append-only/);
-  await assert.rejects(() => db.query('DELETE FROM audit_log'), /append-only/);
+  await audit.append({ action: "a", outcome: "success" });
+  await audit.append({ action: "b", outcome: "success" });
+  await assert.rejects(
+    () => db.query("UPDATE audit_log SET action='x'"),
+    /append-only/,
+  );
+  await assert.rejects(() => db.query("DELETE FROM audit_log"), /append-only/);
   assert.equal((await audit.verify()).ok, true);
 });
 
-test('config invariants: a service account may never hold decision permissions', async () => {
-  const { validateInvariants } = await import('../src/config.js');
-  const cfg = loadAgencyConfig();
-  cfg.roles.service_adapter.permissions.push('case:clear');
-  assert.ok(validateInvariants(cfg).some((e) => e.includes('service role')));
-  const cfg2 = loadAgencyConfig(); cfg2.humanGates[0].systemMayDecide = true;
-  assert.ok(validateInvariants(cfg2).some((e) => e.includes('systemMayDecide')));
+test("config invariants: a service account may never hold decision permissions", async () => {
+  const { validateInvariants } = await import("../src/config.js");
+  const cfg = loadStateConfig();
+  cfg.roles.service_adapter.permissions.push("case:clear");
+  assert.ok(validateInvariants(cfg).some((e) => e.includes("service role")));
+  const cfg2 = loadStateConfig();
+  cfg2.humanGates[0].systemMayDecide = true;
+  assert.ok(
+    validateInvariants(cfg2).some((e) => e.includes("systemMayDecide")),
+  );
 });

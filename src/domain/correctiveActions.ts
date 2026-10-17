@@ -9,119 +9,310 @@
  * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans. Nobody approves a plan they wrote.
  */
-import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
-import type { Db } from '../db/client.js';
-import { one, q } from '../db/client.js';
-import type { AgencyConfig } from '../config.js';
-import type { Audit } from '../audit/chain.js';
-import { Policy, type Principal } from '../policy/permissions.js';
-import { DomainError } from './errors.js';
-import { diffDays } from './deadlines.js';
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import { one, q } from "../db/client.js";
+import type { AgencyConfig } from "../config.js";
+import type { Audit } from "../audit/chain.js";
+import { Policy, type Principal } from "../policy/permissions.js";
+import { DomainError } from "./errors.js";
+import { diffDays } from "./deadlines.js";
 
-export const PLAN_STATUSES = ['draft', 'submitted', 'approved', 'in_progress', 'closed', 'withdrawn'] as const;
-export type PlanStatus = typeof PLAN_STATUSES[number];
+export const PLAN_STATUSES = [
+  "draft",
+  "submitted",
+  "approved",
+  "in_progress",
+  "closed",
+  "withdrawn",
+] as const;
+export type PlanStatus = (typeof PLAN_STATUSES)[number];
 
 /** The only moves a plan may make. Returning a submitted plan to draft needs a note. */
 export const PLAN_MOVES: Record<PlanStatus, PlanStatus[]> = {
-  draft: ['submitted', 'withdrawn'],
-  submitted: ['approved', 'draft', 'withdrawn'],
-  approved: ['in_progress', 'withdrawn'],
-  in_progress: ['closed', 'withdrawn'],
+  draft: ["submitted", "withdrawn"],
+  submitted: ["approved", "draft", "withdrawn"],
+  approved: ["in_progress", "withdrawn"],
+  in_progress: ["closed", "withdrawn"],
   closed: [],
   withdrawn: [],
 };
-const NOTE_REQUIRED: PlanStatus[] = ['draft', 'withdrawn'];
+const NOTE_REQUIRED: PlanStatus[] = ["draft", "withdrawn"];
 export const DUE_SOON_DAYS = 7;
 
-const Create = z.object({
-  title: z.string().trim().min(3).max(200), description: z.string().trim().max(2000).optional(),
-  office: z.string().trim().max(100).optional(), element: z.string().trim().max(10).optional(),
-  owner: z.string().trim().max(120).optional(), ownerUserId: z.string().trim().max(60).optional(),
-  due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), trainingModuleId: z.string().trim().max(60).optional(),
-}).strict();
+const Create = z
+  .object({
+    title: z.string().trim().min(3).max(200),
+    description: z.string().trim().max(2000).optional(),
+    office: z.string().trim().max(100).optional(),
+    element: z.string().trim().max(10).optional(),
+    owner: z.string().trim().max(120).optional(),
+    ownerUserId: z.string().trim().max(60).optional(),
+    due: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    trainingModuleId: z.string().trim().max(60).optional(),
+  })
+  .strict();
 
 export class CorrectiveActionService {
   readonly policy: Policy;
-  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit) { this.policy = new Policy(cfg); }
-
-  private async deny(p: Principal, action: string, id: string | undefined, why: string): Promise<never> {
-    await this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'corrective_action', resourceId: id, outcome: 'deny', detail: { reason: why } });
-    throw new DomainError('forbidden', why, 403);
+  constructor(
+    private db: Db,
+    private cfg: AgencyConfig,
+    private audit: Audit,
+  ) {
+    this.policy = new Policy(cfg);
   }
-  private log(p: Principal, action: string, id: string, detail: Record<string, unknown>) {
-    return this.audit.append({ actorId: p.id, actorRoles: p.roles, action, resourceType: 'corrective_action', resourceId: id, outcome: 'success', detail });
+
+  private async deny(
+    p: Principal,
+    action: string,
+    id: string | undefined,
+    why: string,
+  ): Promise<never> {
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action,
+      resourceType: "corrective_action",
+      resourceId: id,
+      outcome: "deny",
+      detail: { reason: why },
+    });
+    throw new DomainError("forbidden", why, 403);
+  }
+  private log(
+    p: Principal,
+    action: string,
+    id: string,
+    detail: Record<string, unknown>,
+  ) {
+    return this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action,
+      resourceType: "corrective_action",
+      resourceId: id,
+      outcome: "success",
+      detail,
+    });
   }
 
   /** Whether a plan is late, using the plan's own due date and today's date. Closed and withdrawn plans are never flagged. */
-  static dueState(status: string, due: string | null, today: string, soonDays = DUE_SOON_DAYS): { daysLeft: number | null; flag: 'overdue' | 'due_soon' | null } {
-    if (!due || status === 'closed' || status === 'withdrawn') return { daysLeft: null, flag: null };
+  static dueState(
+    status: string,
+    due: string | null,
+    today: string,
+    soonDays = DUE_SOON_DAYS,
+  ): { daysLeft: number | null; flag: "overdue" | "due_soon" | null } {
+    if (!due || status === "closed" || status === "withdrawn")
+      return { daysLeft: null, flag: null };
     const daysLeft = diffDays(due, today);
-    return { daysLeft, flag: daysLeft < 0 ? 'overdue' : daysLeft <= soonDays ? 'due_soon' : null };
+    return {
+      daysLeft,
+      flag: daysLeft < 0 ? "overdue" : daysLeft <= soonDays ? "due_soon" : null,
+    };
   }
 
   async list(p: Principal, today = new Date().toISOString().slice(0, 10)) {
-    if (p.kind !== 'human' || !this.policy.has(p, 'ca:read')) return this.deny(p, 'ca.list', undefined, 'no permission to read corrective actions');
-    const all = this.policy.has(p, 'ca:write');
+    if (p.kind !== "human" || !this.policy.has(p, "ca:read"))
+      return this.deny(
+        p,
+        "ca.list",
+        undefined,
+        "no permission to read corrective actions",
+      );
+    const all = this.policy.has(p, "ca:write");
     // The "due soon" window is the State's number: the widest switched-on plan-due-soon rule, else 7 days.
-    const soon = (await one<any>(this.db, `SELECT max(threshold) AS d FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='plan_due_soon' AND threshold IS NOT NULL`, [this.cfg.agencyId]))?.d ?? DUE_SOON_DAYS;
-    const rows = await q<any>(this.db, `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id
-      WHERE c.agency_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`, all ? [this.cfg.agencyId] : [this.cfg.agencyId, p.office]);
+    const soon =
+      (
+        await one<any>(
+          this.db,
+          `SELECT max(threshold) AS d FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='plan_due_soon' AND threshold IS NOT NULL`,
+          [this.cfg.agencyId],
+        )
+      )?.d ?? DUE_SOON_DAYS;
+    const rows = await q<any>(
+      this.db,
+      `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id
+      WHERE c.agency_id=$1${all ? "" : " AND c.office=$2"} ORDER BY c.created_at DESC`,
+      all ? [this.cfg.agencyId] : [this.cfg.agencyId, p.office],
+    );
     return rows.map((r) => ({
-      id: r.id, title: r.title, description: r.description, office: r.office, element: r.element, owner: r.owner_name ?? r.owner, ownerUserId: r.owner_user_id,
-      due: r.due_text, status: r.status, trainingModuleId: r.training_module_id, closedAt: r.closed_at, createdAt: r.created_at,
+      id: r.id,
+      title: r.title,
+      description: r.description,
+      office: r.office,
+      element: r.element,
+      owner: r.owner_name ?? r.owner,
+      ownerUserId: r.owner_user_id,
+      due: r.due_text,
+      status: r.status,
+      trainingModuleId: r.training_module_id,
+      closedAt: r.closed_at,
+      createdAt: r.created_at,
       ...CorrectiveActionService.dueState(r.status, r.due_text, today, soon),
-      moves: this.policy.has(p, 'ca:write') ? PLAN_MOVES[r.status as PlanStatus] : [],
+      moves: this.policy.has(p, "ca:write")
+        ? PLAN_MOVES[r.status as PlanStatus]
+        : [],
     }));
   }
 
   async history(p: Principal, id: string) {
-    if (p.kind !== 'human' || !this.policy.has(p, 'ca:read')) return this.deny(p, 'ca.history', id, 'no permission to read corrective actions');
-    return q(this.db, `SELECT e.from_status AS "from", e.to_status AS "to", e.note, e.by_user AS "by", u.display_name AS "byName", e.at FROM corrective_action_events e LEFT JOIN users u ON u.id=e.by_user WHERE e.action_id=$1 AND e.agency_id=$2 ORDER BY e.id`, [id, this.cfg.agencyId]);
+    if (p.kind !== "human" || !this.policy.has(p, "ca:read"))
+      return this.deny(
+        p,
+        "ca.history",
+        id,
+        "no permission to read corrective actions",
+      );
+    return q(
+      this.db,
+      `SELECT e.from_status AS "from", e.to_status AS "to", e.note, e.by_user AS "by", u.display_name AS "byName", e.at FROM corrective_action_events e LEFT JOIN users u ON u.id=e.by_user WHERE e.action_id=$1 AND e.agency_id=$2 ORDER BY e.id`,
+      [id, this.cfg.agencyId],
+    );
   }
 
   async create(p: Principal, input: unknown): Promise<{ id: string }> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'ca:write')) return this.deny(p, 'ca.create', undefined, 'no permission to write corrective actions');
+    if (p.kind !== "human" || !this.policy.has(p, "ca:write"))
+      return this.deny(
+        p,
+        "ca.create",
+        undefined,
+        "no permission to write corrective actions",
+      );
     const b = Create.parse(input);
     if (b.trainingModuleId) await this.moduleExists(b.trainingModuleId);
     const id = randomUUID();
     await this.db.transaction(async (tx) => {
-      await tx.query(`INSERT INTO corrective_actions (id,agency_id,office,element,title,description,owner,owner_user_id,due,training_module_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [id, this.cfg.agencyId, b.office ?? null, b.element ?? null, b.title, b.description ?? null, b.owner ?? null, b.ownerUserId ?? null, b.due ?? null, b.trainingModuleId ?? null, p.id]);
-      await tx.query('INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,by_user) VALUES ($1,$2,NULL,$3,$4)', [this.cfg.agencyId, id, 'draft', p.id]);
+      await tx.query(
+        `INSERT INTO corrective_actions (id,agency_id,office,element,title,description,owner,owner_user_id,due,training_module_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [
+          id,
+          this.cfg.agencyId,
+          b.office ?? null,
+          b.element ?? null,
+          b.title,
+          b.description ?? null,
+          b.owner ?? null,
+          b.ownerUserId ?? null,
+          b.due ?? null,
+          b.trainingModuleId ?? null,
+          p.id,
+        ],
+      );
+      await tx.query(
+        "INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,by_user) VALUES ($1,$2,NULL,$3,$4)",
+        [this.cfg.agencyId, id, "draft", p.id],
+      );
     });
-    await this.log(p, 'ca.create', id, { office: b.office, element: b.element });
+    await this.log(p, "ca.create", id, {
+      office: b.office,
+      element: b.element,
+    });
     return { id };
   }
 
   private async moduleExists(moduleId: string) {
-    const m = await one<any>(this.db, `SELECT id FROM training_modules WHERE id=$1 AND agency_id=$2`, [moduleId, this.cfg.agencyId]);
-    if (!m) throw new DomainError('bad_module', 'That training module does not exist. Pick one from the training library.', 400);
+    const m = await one<any>(
+      this.db,
+      `SELECT id FROM training_modules WHERE id=$1 AND agency_id=$2`,
+      [moduleId, this.cfg.agencyId],
+    );
+    if (!m)
+      throw new DomainError(
+        "bad_module",
+        "That training module does not exist. Pick one from the training library.",
+        400,
+      );
   }
 
   /** Moves a plan one step. Each rule here has its own plain error so the person knows what to fix. */
-  async move(p: Principal, id: string, to: PlanStatus, note?: string, due?: string): Promise<{ status: PlanStatus }> {
-    if (p.kind !== 'human' || !this.policy.has(p, 'ca:write')) return this.deny(p, 'ca.move', id, 'no permission to write corrective actions');
-    const a = await one<any>(this.db, `SELECT *, due::text AS due_text FROM corrective_actions WHERE id=$1 AND agency_id=$2`, [id, this.cfg.agencyId]);
-    if (!a) throw new DomainError('not_found', 'Corrective action not found', 404);
+  async move(
+    p: Principal,
+    id: string,
+    to: PlanStatus,
+    note?: string,
+    due?: string,
+  ): Promise<{ status: PlanStatus }> {
+    if (p.kind !== "human" || !this.policy.has(p, "ca:write"))
+      return this.deny(
+        p,
+        "ca.move",
+        id,
+        "no permission to write corrective actions",
+      );
+    const a = await one<any>(
+      this.db,
+      `SELECT *, due::text AS due_text FROM corrective_actions WHERE id=$1 AND agency_id=$2`,
+      [id, this.cfg.agencyId],
+    );
+    if (!a)
+      throw new DomainError("not_found", "Corrective action not found", 404);
     const from = a.status as PlanStatus;
-    if (!PLAN_MOVES[from].includes(to)) throw new DomainError('wrong_state', `A plan that is ${from.replace('_', ' ')} cannot move to ${to.replace('_', ' ')}.`, 409);
-    const n = note?.trim() ?? '';
-    if (NOTE_REQUIRED.includes(to) && n.length < 5) throw new DomainError('note_required', 'Say why, in at least 5 characters.', 400);
-    if (due !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new DomainError('bad_due', 'Enter the due date as a date.', 400);
-    if (due && (to === 'submitted' || to === 'draft')) a.due_text = due; // a due date can be set or changed while the plan is not yet approved
-    if (to === 'submitted' && !a.due_text) throw new DomainError('due_required', 'Set a due date before you submit the plan.', 400);
-    if (to === 'approved' && a.created_by === p.id) return this.deny(p, 'ca.move', id, 'You wrote this plan, so someone else must approve it');
-    if (to === 'closed' && a.training_module_id) {
-      const done = a.owner_user_id ? await one<any>(this.db, `SELECT 1 FROM training_completions WHERE module_id=$1 AND user_id=$2 AND status='passed'`, [a.training_module_id, a.owner_user_id]) : null;
-      if (!done) throw new DomainError('training_required', 'This plan needs its training module passed by the owner before it can close.', 409);
+    if (!PLAN_MOVES[from].includes(to))
+      throw new DomainError(
+        "wrong_state",
+        `A plan that is ${from.replace("_", " ")} cannot move to ${to.replace("_", " ")}.`,
+        409,
+      );
+    const n = note?.trim() ?? "";
+    if (NOTE_REQUIRED.includes(to) && n.length < 5)
+      throw new DomainError(
+        "note_required",
+        "Say why, in at least 5 characters.",
+        400,
+      );
+    if (due !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(due))
+      throw new DomainError("bad_due", "Enter the due date as a date.", 400);
+    if (due && (to === "submitted" || to === "draft")) a.due_text = due; // a due date can be set or changed while the plan is not yet approved
+    if (to === "submitted" && !a.due_text)
+      throw new DomainError(
+        "due_required",
+        "Set a due date before you submit the plan.",
+        400,
+      );
+    if (to === "approved" && a.created_by === p.id)
+      return this.deny(
+        p,
+        "ca.move",
+        id,
+        "You wrote this plan, so someone else must approve it",
+      );
+    if (to === "closed" && a.training_module_id) {
+      const done = a.owner_user_id
+        ? await one<any>(
+            this.db,
+            `SELECT 1 FROM training_completions WHERE module_id=$1 AND user_id=$2 AND status='passed'`,
+            [a.training_module_id, a.owner_user_id],
+          )
+        : null;
+      if (!done)
+        throw new DomainError(
+          "training_required",
+          "This plan needs its training module passed by the owner before it can close.",
+          409,
+        );
     }
     await this.db.transaction(async (tx) => {
-      if (due && (to === 'submitted' || to === 'draft')) await tx.query('UPDATE corrective_actions SET due=$2 WHERE id=$1', [id, due]);
-      await tx.query(`UPDATE corrective_actions SET status=$2, closed_at=CASE WHEN $2 IN ('closed','withdrawn') THEN now() ELSE closed_at END WHERE id=$1`, [id, to]);
-      await tx.query('INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,note,by_user) VALUES ($1,$2,$3,$4,$5,$6)', [this.cfg.agencyId, id, from, to, n || null, p.id]);
+      if (due && (to === "submitted" || to === "draft"))
+        await tx.query("UPDATE corrective_actions SET due=$2 WHERE id=$1", [
+          id,
+          due,
+        ]);
+      await tx.query(
+        `UPDATE corrective_actions SET status=$2, closed_at=CASE WHEN $2 IN ('closed','withdrawn') THEN now() ELSE closed_at END WHERE id=$1`,
+        [id, to],
+      );
+      await tx.query(
+        "INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,note,by_user) VALUES ($1,$2,$3,$4,$5,$6)",
+        [this.cfg.agencyId, id, from, to, n || null, p.id],
+      );
     });
-    await this.log(p, 'ca.move', id, { from, to });
+    await this.log(p, "ca.move", id, { from, to });
     return { status: to };
   }
 }

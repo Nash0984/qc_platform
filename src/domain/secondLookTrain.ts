@@ -177,7 +177,11 @@ export function learnRules(o: TrainOptions): TrainResult {
       const hit = left.filter((c) => conds.every((k) => holds(c, k)));
       const tp = wilson(hit.filter((c) => c.error).length, hit.length);
       const vh = val.filter((c) => conds.every((k) => holds(c, k)));
-      const vp = wilson(vh.filter((c) => c.error).length, vh.length, o.z ?? RULE_Z);
+      const vp = wilson(
+        vh.filter((c) => c.error).length,
+        vh.length,
+        o.z ?? RULE_Z,
+      );
       const valBase = rate(val);
       const kept =
         vh.length >= TRAIN_LIMITS.minValidation &&

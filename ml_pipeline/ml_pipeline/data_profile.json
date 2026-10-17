@@ -231,9 +231,7 @@
     "count_divisible_by_100"
   ],
   "high_cardinality_categoricals": [],
-  "datetime_columns": [
-    "month_date"
-  ],
+  "datetime_columns": ["month_date"],
   "time_col": "month_date",
   "group_col": null,
   "entity_candidates": [],

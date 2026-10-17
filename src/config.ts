@@ -17,7 +17,17 @@ import { stageProblems } from "./domain/stages.js";
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
 const USWDS_COLORS = new Set<string>(
-  (JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../config/design/uswds-system-colors.json"), "utf8")) as { colors: string[] }).colors,
+  (
+    JSON.parse(
+      readFileSync(
+        resolve(
+          dirname(fileURLToPath(import.meta.url)),
+          "../config/design/uswds-system-colors.json",
+        ),
+        "utf8",
+      ),
+    ) as { colors: string[] }
+  ).colors,
 );
 const Duty = z.object({ text: z.string(), source: z.string() });
 const Role = z.object({
@@ -80,7 +90,10 @@ export const AgencyConfigSchema = z.object({
     accent: z
       .string()
       .regex(/^#[0-9a-f]{6}$/i, "Use a six-digit hex color")
-      .refine((v) => USWDS_COLORS.has(v.toLowerCase()), "Use a USWDS system color; see config/design/uswds-system-colors.json"),
+      .refine(
+        (v) => USWDS_COLORS.has(v.toLowerCase()),
+        "Use a USWDS system color; see config/design/uswds-system-colors.json",
+      ),
     /** Where the State's logo is served from: a path on this site that starts with one slash, because the page security policy blocks images from other hosts. Screens show the agency name as text when it is empty. */
     logoUrl: z
       .string()
@@ -349,11 +362,16 @@ export const AgencyConfigSchema = z.object({
       inactivity: z
         .object({
           disableAfterDays: z.number().int().min(1).max(90).default(90),
-          warnDaysBefore: z.array(z.number().int().min(1).max(60)).default([14, 3]),
+          warnDaysBefore: z
+            .array(z.number().int().min(1).max(60))
+            .default([14, 3]),
         })
         .prefault({}),
       /** Roles whose holders are privileged. The break-glass account and service accounts are always privileged too. */
-      privilegedRoles: z.array(z.string()).min(1).default(["system_admin", "security_manager", "security_auditor"]),
+      privilegedRoles: z
+        .array(z.string())
+        .min(1)
+        .default(["system_admin", "security_manager", "security_auditor"]),
       /** Who is told about account changes and unusual use (the ISSO role). Nobody is told about themselves; with nobody left, fallbackRoles are told. */
       notifyRoles: z.array(z.string()).min(1).default(["security_manager"]),
       fallbackRoles: z.array(z.string()).default(["security_auditor"]),
@@ -368,9 +386,17 @@ export const AgencyConfigSchema = z.object({
       workHours: z
         .object({
           timeZone: z.string().default("America/New_York"),
-          days: z.array(z.number().int().min(1).max(7)).default([1, 2, 3, 4, 5]),
-          start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("06:00"),
-          end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("20:00"),
+          days: z
+            .array(z.number().int().min(1).max(7))
+            .default([1, 2, 3, 4, 5]),
+          start: z
+            .string()
+            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+            .default("06:00"),
+          end: z
+            .string()
+            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+            .default("20:00"),
         })
         .prefault({}),
       /** A day of reads or exports is "bulk" at factor times the person's median day over baselineDays, and never below minimum. */
@@ -401,24 +427,46 @@ export function validateInvariants(c: AgencyConfig): string[] {
 
   {
     const am = c.accountManagement;
-    for (const r of [...am.privilegedRoles, ...am.notifyRoles, ...am.fallbackRoles])
-      if (!c.roles[r]) errs.push(`accountManagement names a role that does not exist: ${r}`);
+    for (const r of [
+      ...am.privilegedRoles,
+      ...am.notifyRoles,
+      ...am.fallbackRoles,
+    ])
+      if (!c.roles[r])
+        errs.push(`accountManagement names a role that does not exist: ${r}`);
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: am.workHours.timeZone });
     } catch {
-      errs.push(`accountManagement.workHours.timeZone is not a time zone: ${am.workHours.timeZone}`);
+      errs.push(
+        `accountManagement.workHours.timeZone is not a time zone: ${am.workHours.timeZone}`,
+      );
     }
-    if (am.workHours.start >= am.workHours.end) errs.push("accountManagement.workHours.start must be before end");
-    if (am.inactivity.warnDaysBefore.some((d) => d >= am.inactivity.disableAfterDays))
-      errs.push("accountManagement.inactivity.warnDaysBefore must be fewer days than disableAfterDays");
+    if (am.workHours.start >= am.workHours.end)
+      errs.push("accountManagement.workHours.start must be before end");
+    if (
+      am.inactivity.warnDaysBefore.some(
+        (d) => d >= am.inactivity.disableAfterDays,
+      )
+    )
+      errs.push(
+        "accountManagement.inactivity.warnDaysBefore must be fewer days than disableAfterDays",
+      );
   }
   if (c.auth.localSignIn === "demo" && c.environment === "production")
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
     );
-  for (const p of [...(c.auth.oidc.providers as any[]), ...(c.auth.saml.providers as any[])])
-    if (p.accountResolution !== undefined && !["subject", "verified_email"].includes(p.accountResolution))
-      errs.push(`auth provider ${p.id}: accountResolution must be "subject" or "verified_email"`);
+  for (const p of [
+    ...(c.auth.oidc.providers as any[]),
+    ...(c.auth.saml.providers as any[]),
+  ])
+    if (
+      p.accountResolution !== undefined &&
+      !["subject", "verified_email"].includes(p.accountResolution)
+    )
+      errs.push(
+        `auth provider ${p.id}: accountResolution must be "subject" or "verified_email"`,
+      );
   if (c.auth.scim) {
     const all = [
       ...(c.auth.oidc.providers as { id?: string; jitProvision?: boolean }[]),
@@ -573,5 +621,3 @@ export function loadStateConfig(
     throw new Error("Invalid agency configuration:\n - " + errs.join("\n - "));
   return c;
 }
-/** Kept for callers that want the default State (QCP_STATE, else the demonstration State). */
-export const loadAgencyConfig = loadStateConfig;

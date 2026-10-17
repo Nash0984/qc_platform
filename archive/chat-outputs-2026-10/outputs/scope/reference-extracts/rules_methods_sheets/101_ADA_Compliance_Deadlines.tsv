@@ -1,4 +1,0 @@
-regulation_name	population_threshold	deadline_date	wcag_version	target_level	enforcement_agency	status	notes	source_file	evidence_tier
-ADA Title II Web Accessibility Rule -- Large Entities	>=50,000	2026-04-24	2.1	AA	U.S. Department of Justice	pending	Maryland DHS serves a population exceeding 50,000. Compliance with WCAG 2.1 Level AA required by this date.	seedAdaDemoData.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-ADA Title II Web Accessibility Rule -- Small Entities	<50,000	2027-04-26	2.1	AA	U.S. Department of Justice	pending	Applicable to county-level offices serving populations under 50,000.	seedAdaDemoData.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-Section 508 Refresh -- WCAG 2.0 Level AA		2018-01-18	2.0	AA	U.S. Access Board	completed	Federal Section 508 refresh effective January 2018. Applies to federal contractors and grantees receiving federal funding.	seedAdaDemoData.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

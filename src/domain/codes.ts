@@ -9,7 +9,7 @@
  * Data handled: none - reference code tables only.
  * Access: none - pure lookup.
  */
-import raw from './codes.json' with { type: 'json' };
+import raw from "./codes.json" with { type: "json" };
 
 export const ELEMS = raw.ELEMS as [string, [number, string][]][];
 export const ELNAT = raw.ELNAT as Record<string, number[]>;

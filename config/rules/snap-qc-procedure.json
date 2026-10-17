@@ -84,26 +84,11 @@
       "unit": "json",
       "value": {
         "fixed": [
-          [
-            1,
-            1
-          ],
-          [
-            6,
-            19
-          ],
-          [
-            7,
-            4
-          ],
-          [
-            11,
-            11
-          ],
-          [
-            12,
-            25
-          ]
+          [1, 1],
+          [6, 19],
+          [7, 4],
+          [11, 11],
+          [12, 25]
         ],
         "nth": [
           {
@@ -173,11 +158,7 @@
       "kind": "parameter",
       "title": "Nature codes valid with any element",
       "unit": "json",
-      "value": [
-        97,
-        98,
-        99
-      ],
+      "value": [97, 98, 99],
       "effective": {
         "from": "2000-01-01"
       },
@@ -339,9 +320,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:qc.avg_monthly_active_caseload"
-      ],
+      "inputs": ["fact:qc.avg_monthly_active_caseload"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -427,9 +406,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:qc.avg_monthly_active_caseload"
-      ],
+      "inputs": ["fact:qc.avg_monthly_active_caseload"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -515,9 +492,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:qc.avg_monthly_negative_caseload"
-      ],
+      "inputs": ["fact:qc.avg_monthly_negative_caseload"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -603,9 +578,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:qc.avg_monthly_negative_caseload"
-      ],
+      "inputs": ["fact:qc.avg_monthly_negative_caseload"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -2570,9 +2543,7 @@
       "expr": {
         "fact": "v.reported_via_snapqcs"
       },
-      "inputs": [
-        "fact:v.reported_via_snapqcs"
-      ],
+      "inputs": ["fact:v.reported_via_snapqcs"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -2619,10 +2590,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:v.cases_selected",
-        "fact:v.cases_reported"
-      ],
+      "inputs": ["fact:v.cases_selected", "fact:v.cases_reported"],
       "effective": {
         "from": "2016-12-22"
       },

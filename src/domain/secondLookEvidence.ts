@@ -29,7 +29,12 @@ import {
   type PromotionEvidence,
   type PromotionPolicy,
 } from "./secondLookFairness.js";
-import { FEATURE_NAMES, FEATURE_LABELS, type FeatureName, type FeatureSet } from "./secondLookFeatures.js";
+import {
+  FEATURE_NAMES,
+  FEATURE_LABELS,
+  type FeatureName,
+  type FeatureSet,
+} from "./secondLookFeatures.js";
 import { isElementCode } from "./secondLookElements.js";
 import {
   indexRules,
@@ -219,7 +224,8 @@ export function leakageFindings(
   const inputs: { name: string; pct: number }[] = [];
   for (const n of FEATURE_NAMES) {
     const a = featureAuc(cases, n);
-    if (a !== null && (a >= 0.98 || a <= 0.02)) inputs.push({ name: n, pct: Math.max(a, 1 - a) * 100 });
+    if (a !== null && (a >= 0.98 || a <= 0.02))
+      inputs.push({ name: n, pct: Math.max(a, 1 - a) * 100 });
   }
   return { nearPerfect, inputs };
 }
@@ -251,11 +257,17 @@ export function warningSummary(
 ): string[] {
   const out: string[] = [];
   if (f.inputs.length)
-    out.push(`Check that ${f.inputs.length === 1 ? "this input was" : "these inputs were"} not filled in after the QC review: ${f.inputs.map((i) => FEATURE_LABELS[i.name as FeatureName] ?? i.name).join(", ")}.`);
+    out.push(
+      `Check that ${f.inputs.length === 1 ? "this input was" : "these inputs were"} not filled in after the QC review: ${f.inputs.map((i) => FEATURE_LABELS[i.name as FeatureName] ?? i.name).join(", ")}.`,
+    );
   else if (f.nearPerfect)
-    out.push("The result is almost perfect. Check that no input was filled in after the QC review.");
+    out.push(
+      "The result is almost perfect. Check that no input was filled in after the QC review.",
+    );
   if (reusedLists > 0)
-    out.push(`These cases already scored ${reusedLists} other rule ${reusedLists === 1 ? "list" : "lists"}. Confirm with newer cases.`);
+    out.push(
+      `These cases already scored ${reusedLists} other rule ${reusedLists === 1 ? "list" : "lists"}. Confirm with newer cases.`,
+    );
   return out;
 }
 
@@ -327,7 +339,13 @@ export class SecondLookEvidenceService {
       requireHealth?: boolean;
       attestRandomSample: boolean;
     },
-  ): Promise<{ id: string; gates: Gate[]; pass: boolean; warnings: string[]; summary: string[] }> {
+  ): Promise<{
+    id: string;
+    gates: Gate[];
+    pass: boolean;
+    warnings: string[];
+    summary: string[];
+  }> {
     if (p.kind !== "human" || !this.policy.has(p, "second_look:configure"))
       return this.deny(
         p,
@@ -414,7 +432,10 @@ export class SecondLookEvidenceService {
       [this.cfg.agencyId, sha, input.listFile],
     );
     const warnings = leakageWarnings(cases, ev.backtest);
-    const summary = warningSummary(leakageFindings(cases, ev.backtest), others.length);
+    const summary = warningSummary(
+      leakageFindings(cases, ev.backtest),
+      others.length,
+    );
     if (others.length)
       warnings.push(
         `This same set of cases has already been used to score ${others.length} other rule list(s). Picking the best of several lists on one file can overstate how well the winner will do. Use newer labelled cases to confirm.`,

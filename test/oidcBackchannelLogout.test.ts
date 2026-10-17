@@ -76,8 +76,12 @@ async function world() {
   await e.auth.newSession(uid, "full", {});
   await e.auth.newSession(uid, "full", {});
   const sessions = async () =>
-    (await e.db.query<any>("SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL", [uid]))
-      .rows.length;
+    (
+      await e.db.query<any>(
+        "SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL",
+        [uid],
+      )
+    ).rows.length;
   const post = (t: string) =>
     e.app.inject({
       method: "POST",
@@ -116,7 +120,8 @@ test("a valid logout token ends every session of that person, with no cookie or 
       `SELECT detail FROM audit_log WHERE action='auth.backchannel_logout' AND outcome='success'`,
     )
   ).rows;
-  const detail = typeof a[0].detail === "string" ? JSON.parse(a[0].detail) : a[0].detail;
+  const detail =
+    typeof a[0].detail === "string" ? JSON.parse(a[0].detail) : a[0].detail;
   assert.equal(detail.ended, 2);
 });
 

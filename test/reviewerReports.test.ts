@@ -9,66 +9,154 @@
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor and director.
  */
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { bootWorld } from './support.js';
-import { seedDemo } from '../tools/demo/seed.js';
-import { ReviewerReportService } from '../src/domain/reviewerReports.js';
-import { q } from '../src/db/client.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bootWorld } from "./support.js";
+import { seedDemo } from "../tools/demo/seed.js";
+import { ReviewerReportService } from "../src/domain/reviewerReports.js";
+import { q } from "../src/db/client.js";
 
 async function world() {
   const { cfg, db, audit, auth, svc } = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
-  const P = (email: string) => auth.principalOf(seeded.ids[email], 2, new Date());
-  const S = cfg.workflow.stages, k = cfg.workflow.stageKinds;
-  const reports = new ReviewerReportService(db, cfg, audit, () => '2026-06-30');
-  const r1 = seeded.ids['reviewer1@demo.example'];
+  const P = (email: string) =>
+    auth.principalOf(seeded.ids[email], 2, new Date());
+  const S = cfg.workflow.stages,
+    k = cfg.workflow.stageKinds;
+  const reports = new ReviewerReportService(db, cfg, audit, () => "2026-06-30");
+  const r1 = seeded.ids["reviewer1@demo.example"];
   // Two of reviewer1's cases get a known history: one submitted on time, then returned once and resubmitted; one still open and overdue.
-  const mine = (await q<any>(db, `SELECT id FROM cases WHERE reviewer_id=$1 AND agency_id=$2 ORDER BY id LIMIT 2`, [r1, cfg.agencyId])).map((r) => r.id);
+  const mine = (
+    await q<any>(
+      db,
+      `SELECT id FROM cases WHERE reviewer_id=$1 AND agency_id=$2 ORDER BY id LIMIT 2`,
+      [r1, cfg.agencyId],
+    )
+  ).map((r) => r.id);
   assert.equal(mine.length, 2);
-  await db.query(`UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=0 WHERE id=$1`, [mine[1]]);
-  await db.query(`UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=$2 WHERE id=$1`, [mine[0], S.indexOf(k.clearance)]);
+  await db.query(
+    `UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=0 WHERE id=$1`,
+    [mine[1]],
+  );
+  await db.query(
+    `UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=$2 WHERE id=$1`,
+    [mine[0], S.indexOf(k.clearance)],
+  );
   await db.query(`DELETE FROM case_events WHERE false`).catch(() => {});
-  const ev = (c: string, from: string | null, to: string, how: string, at: string) => db.query(`INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,$5,$6,$7)`, [cfg.agencyId, c, from, to, how, r1, at]);
-  await ev(mine[0], S[0], k.field_work, 'normal', '2026-05-03T00:00:00Z');
-  await ev(mine[0], k.field_work, k.clearance, 'normal', '2026-05-11T00:00:00Z');
-  await ev(mine[0], k.clearance, k.field_work, 'return', '2026-05-12T00:00:00Z');
-  await ev(mine[0], k.field_work, k.clearance, 'normal', '2026-05-25T00:00:00Z'); // after the due date
+  const ev = (
+    c: string,
+    from: string | null,
+    to: string,
+    how: string,
+    at: string,
+  ) =>
+    db.query(
+      `INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,by_user,at) VALUES ($1,$2,'stage',$3,$4,$5,$6,$7)`,
+      [cfg.agencyId, c, from, to, how, r1, at],
+    );
+  await ev(mine[0], S[0], k.field_work, "normal", "2026-05-03T00:00:00Z");
+  await ev(
+    mine[0],
+    k.field_work,
+    k.clearance,
+    "normal",
+    "2026-05-11T00:00:00Z",
+  );
+  await ev(
+    mine[0],
+    k.clearance,
+    k.field_work,
+    "return",
+    "2026-05-12T00:00:00Z",
+  );
+  await ev(
+    mine[0],
+    k.field_work,
+    k.clearance,
+    "normal",
+    "2026-05-25T00:00:00Z",
+  ); // after the due date
   return { cfg, db, audit, reports, P, k, S, mine, r1 };
 }
 
-test('activity: counts, cycle time, time in stage, returns and overdue come from the history', async () => {
-  const w = await world(); const sup = await w.P('supervisor@demo.example');
-  const r = await w.reports.activity(sup, '2026-05-01', '2026-05-31');
+test("activity: counts, cycle time, time in stage, returns and overdue come from the history", async () => {
+  const w = await world();
+  const sup = await w.P("supervisor@demo.example");
+  const r = await w.reports.activity(sup, "2026-05-01", "2026-05-31");
   const me = r.reviewers.find((x) => x.reviewerId === w.r1)!;
-  assert.equal(me.submitted, 1, 'the case is counted once for the period it reached clearance in the first time found');
+  assert.equal(
+    me.submitted,
+    1,
+    "the case is counted once for the period it reached clearance in the first time found",
+  );
   assert.equal(me.returnedForRework, 1);
-  assert.equal(me.submittedLate, 0, 'the first submission, 11 May, was before the 20 May due date');
+  assert.equal(
+    me.submittedLate,
+    0,
+    "the first submission, 11 May, was before the 20 May due date",
+  );
   assert.equal(me.avgCycleDays, 10); // 1 May to the first entry to clearance in the period, 11 May
   assert.equal(me.avgHoursInStage[w.S[0]], 48);
   assert.equal(me.overdueOpen, 1);
   assert.ok(r.reviewers.length >= 1);
 });
-test('activity: a reviewer sees nothing here; the period must be valid; the read is audited', async () => {
+test("activity: a reviewer sees nothing here; the period must be valid; the read is audited", async () => {
   const w = await world();
-  await assert.rejects(w.reports.activity(await w.P('reviewer1@demo.example'), '2026-05-01', '2026-05-31'), (e: any) => e.status === 403);
-  await assert.rejects(w.reports.activity(await w.P('supervisor@demo.example'), '2026-06-01', '2026-05-01'), (e: any) => e.code === 'bad_period');
+  await assert.rejects(
+    w.reports.activity(
+      await w.P("reviewer1@demo.example"),
+      "2026-05-01",
+      "2026-05-31",
+    ),
+    (e: any) => e.status === 403,
+  );
+  await assert.rejects(
+    w.reports.activity(
+      await w.P("supervisor@demo.example"),
+      "2026-06-01",
+      "2026-05-01",
+    ),
+    (e: any) => e.code === "bad_period",
+  );
 });
-test('monthly: submitted, returned and the returned rate, and a CSV for export', async () => {
-  const w = await world(); const dir = await w.P('director@demo.example');
-  const m = await w.reports.monthly(dir, '2026-05-01', '2026-05-31');
-  const may = m.months.find((x) => x.month === '2026-05')!;
-  assert.equal(may.returned, 1); assert.ok(may.submitted >= 1);
-  assert.match(ReviewerReportService_csv(m), /^month,submitted,returned,avg_review_days,returned_rate\n2026-05,/);
-});
-test('error types: only the reviewer’s own supervisor, labelled for training; the director and reviewers are refused', async () => {
+test("monthly: submitted, returned and the returned rate, and a CSV for export", async () => {
   const w = await world();
-  const r = await w.reports.errorTypes(await w.P('supervisor@demo.example'), '2026-05-01', '2026-05-31');
+  const dir = await w.P("director@demo.example");
+  const m = await w.reports.monthly(dir, "2026-05-01", "2026-05-31");
+  const may = m.months.find((x) => x.month === "2026-05")!;
+  assert.equal(may.returned, 1);
+  assert.ok(may.submitted >= 1);
+  assert.match(
+    ReviewerReportService_csv(m),
+    /^month,submitted,returned,avg_review_days,returned_rate\n2026-05,/,
+  );
+});
+test("error types: only the reviewer’s own supervisor, labelled for training; the director and reviewers are refused", async () => {
+  const w = await world();
+  const r = await w.reports.errorTypes(
+    await w.P("supervisor@demo.example"),
+    "2026-05-01",
+    "2026-05-31",
+  );
   assert.match(r.notice, /Not for ranking/);
-  assert.ok(r.reviewers.every((x) => typeof x.reviews === 'number'));
-  await assert.rejects(w.reports.errorTypes(await w.P('director@demo.example'), '2026-05-01', '2026-05-31'), (e: any) => e.status === 403);
-  await assert.rejects(w.reports.errorTypes(await w.P('reviewer1@demo.example'), '2026-05-01', '2026-05-31'), (e: any) => e.status === 403);
+  assert.ok(r.reviewers.every((x) => typeof x.reviews === "number"));
+  await assert.rejects(
+    w.reports.errorTypes(
+      await w.P("director@demo.example"),
+      "2026-05-01",
+      "2026-05-31",
+    ),
+    (e: any) => e.status === 403,
+  );
+  await assert.rejects(
+    w.reports.errorTypes(
+      await w.P("reviewer1@demo.example"),
+      "2026-05-01",
+      "2026-05-31",
+    ),
+    (e: any) => e.status === 403,
+  );
   assert.equal((await w.audit.verify()).ok, true);
 });
-import { ReviewerReportService as R } from '../src/domain/reviewerReports.js';
+import { ReviewerReportService as R } from "../src/domain/reviewerReports.js";
 const ReviewerReportService_csv = R.monthlyCsv;

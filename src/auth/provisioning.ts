@@ -172,7 +172,8 @@ export class Provisioning {
     const to = active ? "active" : "disabled";
     if (u.status === to) return;
     const p = active ? this.scimProvider() : undefined;
-    const rebind = active && p && p.accountResolution === "subject" && u.scim_external_id;
+    const rebind =
+      active && p && p.accountResolution === "subject" && u.scim_external_id;
     // The change and its audit entry commit together, so the account watch never misses it (NIST 800-53 AC-2(h)).
     const notify = await this.db.transaction(async (tx) => {
       if (!active)

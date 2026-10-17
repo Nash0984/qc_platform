@@ -1,9 +1,0 @@
-method_name	signature	purpose	source_file	evidence_tier
-findFiltered	filters:{fiscalYear?,reportType?,errorCategory?,jurisdictionCode?}	Tenant-scoped list of FNS error report rows with optional filters, ordered by fiscal year desc then error code asc, capped at 500 rows	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-getSummary	fiscalYear, jurisdictionCode	Tenant-scoped summary aggregate: total errors, total cases, total dollar impact, avg error rate, FNS-310-eligible count, pending/in-progress/completed corrective action counts, plus a breakdown by error category	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-getDistinctFiscalYears	(none)	Tenant-scoped list of distinct fiscal years present in the error-report table	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-createReport	reportData, userId?	Insert one FNS error report row, tenant-scoped via context	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-bulkInsert	reports[], jurisdictionCode, fiscalYear, reportType, userId?	Chunked bulk insert (CHUNK_SIZE=500) of FNS error report rows	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-insertFromCsv	(csv import variant)	CSV-sourced single-row insert. Notable hardcoded rule: fns_310_eligible is auto-set true when dollarAmount >= 58 (a specific dollar threshold baked directly into the insert, not read from a config table).	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10) -- hardcoded dollar threshold, worth knowing
-findXmlSubmissions	filters:{fiscalYear?,jurisdictionCode?}	Find XML-format FNS submission records	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-updateReport	id, updateData	Update an existing FNS error report row	fnsReporting_repository.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

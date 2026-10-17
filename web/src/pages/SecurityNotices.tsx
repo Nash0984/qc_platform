@@ -14,8 +14,23 @@ import { toast } from "sonner";
 import { api, has } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
-import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Banner,
+  Chip,
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHead,
+  Panel,
+} from "@/components/app/bits";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 /** Plain names for each kind of notice. */
 const SIGNAL: Record<string, string> = {
@@ -37,12 +52,23 @@ const SIGNAL: Record<string, string> = {
   review_opened: "Access review opened",
   review_overdue: "Access review late",
 };
-const TONE: Record<string, "warn" | "bad" | "neutral"> = { account_change: "neutral", unusual_use: "bad", inactivity: "neutral", access_review: "warn" };
-const when = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+const TONE: Record<string, "warn" | "bad" | "neutral"> = {
+  account_change: "neutral",
+  unusual_use: "bad",
+  inactivity: "neutral",
+  access_review: "warn",
+};
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
 export default function SecurityNotices() {
   const [open, setOpen] = useState(true);
-  const { data, error, loading, reload } = useApi<any[]>(`/api/security/notices${open ? "?open=1" : ""}`);
+  const { data, error, loading, reload } = useApi<any[]>(
+    `/api/security/notices${open ? "?open=1" : ""}`,
+  );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const done = async (id: string) => {
@@ -60,17 +86,54 @@ export default function SecurityNotices() {
         title="Security notices"
         sub="Account changes and unusual use of admin accounts."
       />
-      <p className="usa-hint mb-3">Each notice goes to the security manager in the app, and by email once the State sets up email.</p>
-      {!has("access:review") && <Banner tone="info">You can read these notices. Only the security manager can mark them as looked at.</Banner>}
-      <ul className="usa-button-group usa-button-group--segmented mb-3" aria-label="Which notices to show">
-        <li className="usa-button-group__item"><button type="button" className={`usa-button ${open ? "" : "usa-button--outline"}`} aria-pressed={open} onClick={() => setOpen(true)}>Not yet looked at</button></li>
-        <li className="usa-button-group__item"><button type="button" className={`usa-button ${!open ? "" : "usa-button--outline"}`} aria-pressed={!open} onClick={() => setOpen(false)}>All notices</button></li>
+      <p className="usa-hint mb-3">
+        Each notice goes to the security manager in the app, and by email once
+        the State sets up email.
+      </p>
+      {!has("access:review") && (
+        <Banner tone="info">
+          You can read these notices. Only the security manager can mark them as
+          looked at.
+        </Banner>
+      )}
+      <ul
+        className="usa-button-group usa-button-group--segmented mb-3"
+        aria-label="Which notices to show"
+      >
+        <li className="usa-button-group__item">
+          <button
+            type="button"
+            className={`usa-button ${open ? "" : "usa-button--outline"}`}
+            aria-pressed={open}
+            onClick={() => setOpen(true)}
+          >
+            Not yet looked at
+          </button>
+        </li>
+        <li className="usa-button-group__item">
+          <button
+            type="button"
+            className={`usa-button ${!open ? "" : "usa-button--outline"}`}
+            aria-pressed={!open}
+            onClick={() => setOpen(false)}
+          >
+            All notices
+          </button>
+        </li>
       </ul>
       <Panel>
         {!data?.length ? (
-          <Empty>{open ? "Nothing new. Every notice has been looked at." : "No notices yet."}</Empty>
+          <Empty>
+            {open
+              ? "Nothing new. Every notice has been looked at."
+              : "No notices yet."}
+          </Empty>
         ) : (
-          <Table aria-label={open ? "Notices not yet looked at" : "All security notices"}>
+          <Table
+            aria-label={
+              open ? "Notices not yet looked at" : "All security notices"
+            }
+          >
             <TableHeader>
               <TableRow>
                 <TableHead>What</TableHead>
@@ -83,15 +146,26 @@ export default function SecurityNotices() {
               {data.map((n) => (
                 <TableRow key={n.id}>
                   <TableCell>
-                    <Chip tone={TONE[n.kind] ?? "neutral"}>{SIGNAL[n.signal] ?? n.signal}</Chip>
+                    <Chip tone={TONE[n.kind] ?? "neutral"}>
+                      {SIGNAL[n.signal] ?? n.signal}
+                    </Chip>
                   </TableCell>
-                  <TableCell className="min-w-64 whitespace-normal">{n.message}</TableCell>
-                  <TableCell className="whitespace-nowrap">{when(n.happenedAt)}</TableCell>
+                  <TableCell className="min-w-64 whitespace-normal">
+                    {n.message}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {when(n.happenedAt)}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {n.acknowledgedAt ? (
                       `${n.acknowledgedBy}, ${when(n.acknowledgedAt)}`
                     ) : has("access:review") ? (
-                      <Button variant="outline" size="sm" onClick={() => done(n.id)} aria-label={`Mark as looked at: ${n.message}`}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => done(n.id)}
+                        aria-label={`Mark as looked at: ${n.message}`}
+                      >
                         Mark as looked at
                       </Button>
                     ) : (

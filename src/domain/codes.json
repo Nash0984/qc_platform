@@ -1,650 +1,234 @@
 {
- "ELEMS": [
-  [
-   "Basic program requirements",
-   [
+  "ELEMS": [
     [
-     110,
-     "Age"
+      "Basic program requirements",
+      [
+        [110, "Age"],
+        [111, "Student status"],
+        [130, "Citizenship / non-citizen status"],
+        [140, "Residency"],
+        [150, "Household composition"],
+        [151, "Recipient disqualification"],
+        [160, "Employment & training"],
+        [161, "Time-limited participation"],
+        [162, "Work registration"],
+        [163, "Voluntary quit / reduced work effort"],
+        [164, "Workfare"],
+        [165, "Employment status / job availability"],
+        [166, "Acceptance of employment"],
+        [170, "Social Security number"]
+      ]
     ],
     [
-     111,
-     "Student status"
+      "Resources",
+      [
+        [211, "Bank accounts or cash on hand"],
+        [212, "Nonrecurring lump-sum payments"],
+        [213, "Other liquid assets"],
+        [214, "Substantial lottery/gambling winnings (proposed)"],
+        [221, "Real property"],
+        [222, "Vehicles"],
+        [224, "Other non-liquid resources"],
+        [225, "Combined resources"]
+      ]
     ],
     [
-     130,
-     "Citizenship / non-citizen status"
+      "Income",
+      [
+        [311, "Wages and salaries"],
+        [312, "Self-employment"],
+        [314, "Other earned income"],
+        [321, "Earned income deductions"],
+        [323, "Dependent care deduction"],
+        [331, "RSDI benefits"],
+        [332, "Veterans benefits"],
+        [333, "SSI / state supplement"],
+        [334, "Unemployment compensation"],
+        [335, "Worker's compensation"],
+        [336, "Other government benefits"],
+        [342, "Contributions"],
+        [343, "Deemed income"],
+        [344, "TANF, PA or GA"],
+        [345, "Educational grants / scholarships / loans"],
+        [346, "Other unearned income"],
+        [350, "Child support received"]
+      ]
     ],
     [
-     140,
-     "Residency"
+      "Deductions & income tests",
+      [
+        [361, "Standard deduction"],
+        [362, "Homeless shelter deduction (proposed)"],
+        [363, "Shelter deduction"],
+        [364, "Standard utility allowance"],
+        [365, "Medical deductions"],
+        [366, "Child support payment deduction"],
+        [371, "Combined gross income"],
+        [372, "Combined net income"]
+      ]
     ],
     [
-     150,
-     "Household composition"
-    ],
-    [
-     151,
-     "Recipient disqualification"
-    ],
-    [
-     160,
-     "Employment & training"
-    ],
-    [
-     161,
-     "Time-limited participation"
-    ],
-    [
-     162,
-     "Work registration"
-    ],
-    [
-     163,
-     "Voluntary quit / reduced work effort"
-    ],
-    [
-     164,
-     "Workfare"
-    ],
-    [
-     165,
-     "Employment status / job availability"
-    ],
-    [
-     166,
-     "Acceptance of employment"
-    ],
-    [
-     170,
-     "Social Security number"
+      "Other",
+      [
+        [520, "Arithmetic computation"],
+        [530, "Transitional benefits"],
+        [540, "Missing reports (proposed)"],
+        [542, "Expired certification period (proposed)"],
+        [560, "Reporting systems"],
+        [810, "SNAP simplification project"],
+        [820, "Demonstration projects"]
+      ]
     ]
-   ]
   ],
-  [
-   "Resources",
-   [
-    [
-     211,
-     "Bank accounts or cash on hand"
-    ],
-    [
-     212,
-     "Nonrecurring lump-sum payments"
-    ],
-    [
-     213,
-     "Other liquid assets"
-    ],
-    [
-     214,
-     "Substantial lottery/gambling winnings (proposed)"
-    ],
-    [
-     221,
-     "Real property"
-    ],
-    [
-     222,
-     "Vehicles"
-    ],
-    [
-     224,
-     "Other non-liquid resources"
-    ],
-    [
-     225,
-     "Combined resources"
-    ]
-   ]
-  ],
-  [
-   "Income",
-   [
-    [
-     311,
-     "Wages and salaries"
-    ],
-    [
-     312,
-     "Self-employment"
-    ],
-    [
-     314,
-     "Other earned income"
-    ],
-    [
-     321,
-     "Earned income deductions"
-    ],
-    [
-     323,
-     "Dependent care deduction"
-    ],
-    [
-     331,
-     "RSDI benefits"
-    ],
-    [
-     332,
-     "Veterans benefits"
-    ],
-    [
-     333,
-     "SSI / state supplement"
-    ],
-    [
-     334,
-     "Unemployment compensation"
-    ],
-    [
-     335,
-     "Worker's compensation"
-    ],
-    [
-     336,
-     "Other government benefits"
-    ],
-    [
-     342,
-     "Contributions"
-    ],
-    [
-     343,
-     "Deemed income"
-    ],
-    [
-     344,
-     "TANF, PA or GA"
-    ],
-    [
-     345,
-     "Educational grants / scholarships / loans"
-    ],
-    [
-     346,
-     "Other unearned income"
-    ],
-    [
-     350,
-     "Child support received"
-    ]
-   ]
-  ],
-  [
-   "Deductions & income tests",
-   [
-    [
-     361,
-     "Standard deduction"
-    ],
-    [
-     362,
-     "Homeless shelter deduction (proposed)"
-    ],
-    [
-     363,
-     "Shelter deduction"
-    ],
-    [
-     364,
-     "Standard utility allowance"
-    ],
-    [
-     365,
-     "Medical deductions"
-    ],
-    [
-     366,
-     "Child support payment deduction"
-    ],
-    [
-     371,
-     "Combined gross income"
-    ],
-    [
-     372,
-     "Combined net income"
-    ]
-   ]
-  ],
-  [
-   "Other",
-   [
-    [
-     520,
-     "Arithmetic computation"
-    ],
-    [
-     530,
-     "Transitional benefits"
-    ],
-    [
-     540,
-     "Missing reports (proposed)"
-    ],
-    [
-     542,
-     "Expired certification period (proposed)"
-    ],
-    [
-     560,
-     "Reporting systems"
-    ],
-    [
-     810,
-     "SNAP simplification project"
-    ],
-    [
-     820,
-     "Demonstration projects"
-    ]
-   ]
-  ]
- ],
- "ELNAT": {
-  "111": [
-   6,
-   7
-  ],
-  "130": [
-   6,
-   7,
-   200,
-   201,
-   124
-  ],
-  "140": [
-   99
-  ],
-  "150": [
-   7,
-   12,
-   13,
-   14,
-   15,
-   16
-  ],
-  "151": [
-   6,
-   7
-  ],
-  "160": [
-   6,
-   7
-  ],
-  "161": [
-   6,
-   7
-  ],
-  "162": [
-   6,
-   7
-  ],
-  "163": [
-   6,
-   7
-  ],
-  "164": [
-   6,
-   7
-  ],
-  "165": [
-   6,
-   7
-  ],
-  "166": [
-   6,
-   7
-  ],
-  "170": [
-   6,
-   7
-  ],
-  "211": [
-   24,
-   30
-  ],
-  "212": [
-   24,
-   30
-  ],
-  "213": [
-   24,
-   30
-  ],
-  "221": [
-   24,
-   30
-  ],
-  "222": [
-   24,
-   30
-  ],
-  "224": [
-   24,
-   30
-  ],
-  "225": [
-   20,
-   29
-  ],
-  "311": [
-   32,
-   35,
-   36,
-   38,
-   39,
-   40,
-   41,
-   42,
-   43,
-   44,
-   46,
-   123
-  ],
-  "312": [
-   32,
-   35,
-   36,
-   38,
-   39,
-   40,
-   41,
-   42,
-   43,
-   44,
-   45
-  ],
-  "314": [
-   32,
-   35,
-   36,
-   38,
-   39,
-   40,
-   41,
-   42,
-   43,
-   44,
-   45
-  ],
-  "321": [
-   52,
-   53
-  ],
-  "323": [
-   52,
-   53
-  ],
-  "331": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "332": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "333": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "334": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "335": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "336": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "342": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "343": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "344": [
-   35,
-   37,
-   38,
-   44,
-   120,
-   124
-  ],
-  "345": [
-   35,
-   37,
-   38,
-   44,
-   124
-  ],
-  "346": [
-   35,
-   37,
-   38,
-   44,
-   120,
-   124
-  ],
-  "350": [
-   35,
-   37,
-   38,
-   44,
-   111,
-   112,
-   124,
-   127
-  ],
-  "361": [
-   52,
-   53,
-   65
-  ],
-  "363": [
-   52,
-   53,
-   64,
-   123
-  ],
-  "364": [
-   52,
-   53,
-   54,
-   64,
-   123
-  ],
-  "365": [
-   52,
-   53
-  ],
-  "366": [
-   52,
-   53
-  ],
-  "371": [
-   28,
-   29
-  ],
-  "372": [
-   28,
-   29
-  ],
-  "520": [
-   75,
-   79,
-   80
-  ],
-  "530": [
-   75,
-   77,
-   99
-  ],
-  "560": [
-   301,
-   302,
-   303,
-   304,
-   305,
-   306,
-   307,
-   308,
-   309
-  ],
-  "810": [
-   98,
-   99
-  ],
-  "820": [
-   98,
-   99
-  ]
- },
- "NAT": {
-  "6": "Eligible person(s) excluded",
-  "7": "Ineligible person(s) included",
-  "12": "Eligible person, no income/resources/expenses, excluded",
-  "13": "Eligible person with income excluded",
-  "14": "Eligible person with resources excluded",
-  "15": "Eligible person with deductible expenses excluded",
-  "16": "Newborn improperly excluded",
-  "20": "Incorrect resource limit applied",
-  "24": "Resource should have been excluded",
-  "28": "Incorrect income limit applied",
-  "29": "Exceeds prescribed limit",
-  "30": "Resource should have been included",
-  "32": "Income of ineligible member not/incorrectly considered",
-  "35": "Unreported source of income",
-  "36": "Rounding used/not used or incorrect",
-  "37": "All income from source known but not included",
-  "38": "More income received than budgeted",
-  "39": "Changed from unemployed to employed",
-  "40": "Changed from employed to unemployed",
-  "41": "Change only in amount of earnings",
-  "42": "Conversion to monthly not used/incorrect",
-  "43": "Averaging not used/incorrect",
-  "44": "Less income received than budgeted",
-  "45": "Cost of doing business not used/incorrect",
-  "46": "Failed to anticipate extra pay date",
-  "52": "Deduction that should have been included was not",
-  "53": "Deduction included that should not have been",
-  "54": "Incorrect standard used (not household size/move)",
-  "64": "Incorrect amount after change of residence",
-  "65": "Incorrect standard after household-size change",
-  "75": "Benefit/allotment incorrectly computed",
-  "77": "Household not entitled to transitional benefits",
-  "79": "Incorrect use of allotment tables",
-  "80": "Improper proration of initial month",
-  "97": "Below error threshold — not required to be acted on",
-  "98": "Transcription or computation errors",
-  "99": "Other",
-  "111": "Child support not considered (initial months)",
-  "112": "Retained child support not considered",
-  "120": "Noncompliance with other means-tested program",
-  "123": "Income/expense incorrectly prorated",
-  "124": "Variance from automatic Federal data exchange",
-  "127": "Pass-through not considered",
-  "200": "Eligible non-citizen excluded",
-  "201": "Ineligible non-citizen included",
-  "301": "Household improperly participating under reporting system 301",
-  "302": "Household improperly participating under reporting system 302",
-  "303": "Household improperly participating under reporting system 303",
-  "304": "Household improperly participating under reporting system 304",
-  "305": "Household improperly participating under reporting system 305",
-  "306": "Household improperly participating under reporting system 306",
-  "307": "Household improperly participating under reporting system 307",
-  "308": "Household improperly participating under reporting system 308",
-  "309": "Household improperly participating under reporting system 309"
- },
- "CAUSE": {
-  "1": "Information not reported (client)",
-  "2": "Incomplete/incorrect info provided (client)",
-  "3": "Information withheld by client (IPV referral)",
-  "4": "Incorrect info provided by client (IPV referral)",
-  "7": "Collateral contact info inaccurate",
-  "8": "Acted on incorrect Federal match (excluded from error determination)",
-  "10": "Policy incorrectly applied",
-  "12": "Reported information disregarded/not applied",
-  "14": "Agency failed to follow up on inconsistent/incomplete info",
-  "15": "Agency failed to follow up on impending changes",
-  "16": "Agency failed to verify required information",
-  "17": "Computer programming error",
-  "18": "Data entry / coding error",
-  "19": "Mass change",
-  "20": "Arithmetic computation",
-  "21": "Computer user error",
-  "99": "Other agency cause"
- },
- "CLIENT_C": [
-  1,
-  2,
-  3,
-  4
- ],
- "AGENCY_C": [
-  10,
-  12,
-  14,
-  15,
-  16,
-  17,
-  18,
-  19,
-  20,
-  21,
-  99
- ],
- "DISC": {
-  "1": "Case record (not automated match)",
-  "2": "Case record (automated match)",
-  "3": "Recipient interview",
-  "4": "Employer",
-  "5": "Financial institution / business",
-  "6": "Landlord",
-  "7": "Govt agency/public records (not match)",
-  "8": "Govt agency/public records (match)",
-  "9": "Other"
- },
- "OCC": {
-  "1": "Before most recent agency action",
-  "2": "At time of most recent action",
-  "3": "After most recent action",
-  "9": "Cannot be determined"
- },
- "FIND": {
-  "1": "1 Amount correct",
-  "2": "2 Overissuance",
-  "3": "3 Underissuance",
-  "4": "4 Ineligible"
- }
+  "ELNAT": {
+    "111": [6, 7],
+    "130": [6, 7, 200, 201, 124],
+    "140": [99],
+    "150": [7, 12, 13, 14, 15, 16],
+    "151": [6, 7],
+    "160": [6, 7],
+    "161": [6, 7],
+    "162": [6, 7],
+    "163": [6, 7],
+    "164": [6, 7],
+    "165": [6, 7],
+    "166": [6, 7],
+    "170": [6, 7],
+    "211": [24, 30],
+    "212": [24, 30],
+    "213": [24, 30],
+    "221": [24, 30],
+    "222": [24, 30],
+    "224": [24, 30],
+    "225": [20, 29],
+    "311": [32, 35, 36, 38, 39, 40, 41, 42, 43, 44, 46, 123],
+    "312": [32, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45],
+    "314": [32, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45],
+    "321": [52, 53],
+    "323": [52, 53],
+    "331": [35, 37, 38, 44, 124],
+    "332": [35, 37, 38, 44, 124],
+    "333": [35, 37, 38, 44, 124],
+    "334": [35, 37, 38, 44, 124],
+    "335": [35, 37, 38, 44, 124],
+    "336": [35, 37, 38, 44, 124],
+    "342": [35, 37, 38, 44, 124],
+    "343": [35, 37, 38, 44, 124],
+    "344": [35, 37, 38, 44, 120, 124],
+    "345": [35, 37, 38, 44, 124],
+    "346": [35, 37, 38, 44, 120, 124],
+    "350": [35, 37, 38, 44, 111, 112, 124, 127],
+    "361": [52, 53, 65],
+    "363": [52, 53, 64, 123],
+    "364": [52, 53, 54, 64, 123],
+    "365": [52, 53],
+    "366": [52, 53],
+    "371": [28, 29],
+    "372": [28, 29],
+    "520": [75, 79, 80],
+    "530": [75, 77, 99],
+    "560": [301, 302, 303, 304, 305, 306, 307, 308, 309],
+    "810": [98, 99],
+    "820": [98, 99]
+  },
+  "NAT": {
+    "6": "Eligible person(s) excluded",
+    "7": "Ineligible person(s) included",
+    "12": "Eligible person, no income/resources/expenses, excluded",
+    "13": "Eligible person with income excluded",
+    "14": "Eligible person with resources excluded",
+    "15": "Eligible person with deductible expenses excluded",
+    "16": "Newborn improperly excluded",
+    "20": "Incorrect resource limit applied",
+    "24": "Resource should have been excluded",
+    "28": "Incorrect income limit applied",
+    "29": "Exceeds prescribed limit",
+    "30": "Resource should have been included",
+    "32": "Income of ineligible member not/incorrectly considered",
+    "35": "Unreported source of income",
+    "36": "Rounding used/not used or incorrect",
+    "37": "All income from source known but not included",
+    "38": "More income received than budgeted",
+    "39": "Changed from unemployed to employed",
+    "40": "Changed from employed to unemployed",
+    "41": "Change only in amount of earnings",
+    "42": "Conversion to monthly not used/incorrect",
+    "43": "Averaging not used/incorrect",
+    "44": "Less income received than budgeted",
+    "45": "Cost of doing business not used/incorrect",
+    "46": "Failed to anticipate extra pay date",
+    "52": "Deduction that should have been included was not",
+    "53": "Deduction included that should not have been",
+    "54": "Incorrect standard used (not household size/move)",
+    "64": "Incorrect amount after change of residence",
+    "65": "Incorrect standard after household-size change",
+    "75": "Benefit/allotment incorrectly computed",
+    "77": "Household not entitled to transitional benefits",
+    "79": "Incorrect use of allotment tables",
+    "80": "Improper proration of initial month",
+    "97": "Below error threshold — not required to be acted on",
+    "98": "Transcription or computation errors",
+    "99": "Other",
+    "111": "Child support not considered (initial months)",
+    "112": "Retained child support not considered",
+    "120": "Noncompliance with other means-tested program",
+    "123": "Income/expense incorrectly prorated",
+    "124": "Variance from automatic Federal data exchange",
+    "127": "Pass-through not considered",
+    "200": "Eligible non-citizen excluded",
+    "201": "Ineligible non-citizen included",
+    "301": "Household improperly participating under reporting system 301",
+    "302": "Household improperly participating under reporting system 302",
+    "303": "Household improperly participating under reporting system 303",
+    "304": "Household improperly participating under reporting system 304",
+    "305": "Household improperly participating under reporting system 305",
+    "306": "Household improperly participating under reporting system 306",
+    "307": "Household improperly participating under reporting system 307",
+    "308": "Household improperly participating under reporting system 308",
+    "309": "Household improperly participating under reporting system 309"
+  },
+  "CAUSE": {
+    "1": "Information not reported (client)",
+    "2": "Incomplete/incorrect info provided (client)",
+    "3": "Information withheld by client (IPV referral)",
+    "4": "Incorrect info provided by client (IPV referral)",
+    "7": "Collateral contact info inaccurate",
+    "8": "Acted on incorrect Federal match (excluded from error determination)",
+    "10": "Policy incorrectly applied",
+    "12": "Reported information disregarded/not applied",
+    "14": "Agency failed to follow up on inconsistent/incomplete info",
+    "15": "Agency failed to follow up on impending changes",
+    "16": "Agency failed to verify required information",
+    "17": "Computer programming error",
+    "18": "Data entry / coding error",
+    "19": "Mass change",
+    "20": "Arithmetic computation",
+    "21": "Computer user error",
+    "99": "Other agency cause"
+  },
+  "CLIENT_C": [1, 2, 3, 4],
+  "AGENCY_C": [10, 12, 14, 15, 16, 17, 18, 19, 20, 21, 99],
+  "DISC": {
+    "1": "Case record (not automated match)",
+    "2": "Case record (automated match)",
+    "3": "Recipient interview",
+    "4": "Employer",
+    "5": "Financial institution / business",
+    "6": "Landlord",
+    "7": "Govt agency/public records (not match)",
+    "8": "Govt agency/public records (match)",
+    "9": "Other"
+  },
+  "OCC": {
+    "1": "Before most recent agency action",
+    "2": "At time of most recent action",
+    "3": "After most recent action",
+    "9": "Cannot be determined"
+  },
+  "FIND": {
+    "1": "1 Amount correct",
+    "2": "2 Overissuance",
+    "3": "3 Underissuance",
+    "4": "4 Ineligible"
+  }
 }

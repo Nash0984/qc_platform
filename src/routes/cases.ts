@@ -8,12 +8,12 @@
  * Data handled: Case data including household income amounts, client contact details including the mailing address, and findings; every route passes through the case service, which decides who sees what. Batch load takes up to 5,000 records at a time.
  * Access: case permissions are checked in the case service; these routes need a signed-in session or a valid service key.
  */
-import type { Hub } from './hub.js';
-import { z } from 'zod';
-import { RuleSet, RuleError, loadRuleRecords } from '../rules/index.js';
-import { eligibilitySchema } from '../domain/eligibility.js';
-import { utilityStandard } from '../domain/utility.js';
-import { asOfSampleMonth, type Inputs } from '../domain/calc.js';
+import type { Hub } from "./hub.js";
+import { z } from "zod";
+import { RuleSet, RuleError, loadRuleRecords } from "../rules/index.js";
+import { eligibilitySchema } from "../domain/eligibility.js";
+import { utilityStandard } from "../domain/utility.js";
+import { asOfSampleMonth, type Inputs } from "../domain/calc.js";
 
 export function registerCaseRoutes(h: Hub): void {
   const { app, d, svc, principalOf } = h;
@@ -21,63 +21,267 @@ export function registerCaseRoutes(h: Hub): void {
   const cents = z.number().int().min(0);
   // ---------- cases ----------
   const parseIntake = (body: unknown) => {
-    const Inp = z.object({ hh: z.number().int().min(1).max(30), ed: z.boolean(), cat: z.boolean(), earned: cents, unearned: cents, medical: cents, depcare: cents, child: cents, rent: cents, util: cents, homeless: z.boolean(), homelessActual: z.boolean().optional(), initial: z.boolean().optional(), elig: eligibilitySchema.optional() });
-    return z.object({ reviewNo: z.string(), caseNumber: z.string().min(1).max(10), type: z.enum(['Active', 'Negative']), sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), office: z.string(), ewRef: z.string().max(60).nullish(), face: z.object({ head: z.string(), hh: z.number(), program: z.string(), participation: z.string(), address: z.string().optional(), ebtLastUsed: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), decisionFrozen: z.boolean().optional(), frozenNote: z.string().max(200).optional() }), ew: Inp, authorized: z.object({ cents, restoredCents: cents.optional() }).strict().optional() }).parse(body)
+    const Inp = z.object({
+      hh: z.number().int().min(1).max(30),
+      ed: z.boolean(),
+      cat: z.boolean(),
+      earned: cents,
+      unearned: cents,
+      medical: cents,
+      depcare: cents,
+      child: cents,
+      rent: cents,
+      util: cents,
+      homeless: z.boolean(),
+      homelessActual: z.boolean().optional(),
+      initial: z.boolean().optional(),
+      elig: eligibilitySchema.optional(),
+    });
+    return z
+      .object({
+        reviewNo: z.string(),
+        caseNumber: z.string().min(1).max(10),
+        type: z.enum(["Active", "Negative"]),
+        sampleMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+        office: z.string(),
+        ewRef: z.string().max(60).nullish(),
+        face: z.object({
+          head: z.string(),
+          hh: z.number(),
+          program: z.string(),
+          participation: z.string(),
+          address: z.string().optional(),
+          ebtLastUsed: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
+          decisionFrozen: z.boolean().optional(),
+          frozenNote: z.string().max(200).optional(),
+        }),
+        ew: Inp,
+        authorized: z
+          .object({ cents, restoredCents: cents.optional() })
+          .strict()
+          .optional(),
+      })
+      .parse(body);
   };
-  app.post('/api/intake', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req) => {
-    const p = await principalOf(req);
-    const b = parseIntake(req.body);
-    return { id: await svc.intake(p, b) };
-  });
-  app.post('/api/intake/batch', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
-    const p = await principalOf(req);
-    const rows = z.object({ records: z.array(z.any()).min(1).max(5000) }).parse(req.body).records;
-    const created: string[] = [], rejected: { index: number; reason: string }[] = [];
-    for (let k = 0; k < rows.length; k++) {
-      try { created.push(await svc.intake(p, parseIntake(rows[k]))); }
-      catch (e: any) { if (e?.status === 403) throw e; rejected.push({ index: k, reason: e?.code === 'duplicate' ? 'already loaded' : String(e?.message ?? 'invalid').slice(0, 200) }); }
-    }
-    return { created: created.length, rejected };
-  });
-  app.get('/api/findings/mine', async (req) => svc.staffFindings(await principalOf(req)));
-  app.get('/api/cases', async (req) => svc.list(await principalOf(req)));
-  app.get('/api/cases/:id', async (req) => svc.get(await principalOf(req), (req.params as any).id));
+  app.post(
+    "/api/intake",
+    { config: { rateLimit: { max: 600, timeWindow: "1 minute" } } },
+    async (req) => {
+      const p = await principalOf(req);
+      const b = parseIntake(req.body);
+      return { id: await svc.intake(p, b) };
+    },
+  );
+  app.post(
+    "/api/intake/batch",
+    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (req) => {
+      const p = await principalOf(req);
+      const rows = z
+        .object({ records: z.array(z.any()).min(1).max(5000) })
+        .parse(req.body).records;
+      const created: string[] = [],
+        rejected: { index: number; reason: string }[] = [];
+      for (let k = 0; k < rows.length; k++) {
+        try {
+          created.push(await svc.intake(p, parseIntake(rows[k])));
+        } catch (e: any) {
+          if (e?.status === 403) throw e;
+          rejected.push({
+            index: k,
+            reason:
+              e?.code === "duplicate"
+                ? "already loaded"
+                : String(e?.message ?? "invalid").slice(0, 200),
+          });
+        }
+      }
+      return { created: created.length, rejected };
+    },
+  );
+  app.get("/api/findings/mine", async (req) =>
+    svc.staffFindings(await principalOf(req)),
+  );
+  app.get("/api/cases", async (req) => svc.list(await principalOf(req)));
+  app.get("/api/cases/:id", async (req) =>
+    svc.get(await principalOf(req), (req.params as any).id),
+  );
   // The State's utility standard for this case's QC finding, from the rules, next to the amount the reviewer entered. A difference is a flag: the household may use actual costs.
-  app.get('/api/cases/:id/utility-check', async (req) => {
-    const c: any = await svc.get(await principalOf(req), (req.params as any).id);
-    const sq = c.data.sq as Inputs; const state = d.cfg.brand.stateCode;
-    if (!state) return { status: 'no_state', reason: 'The State is not configured' };
-    if (!sq.uf) return { status: 'facts_missing', reason: 'Record the utility facts first' };
+  app.get("/api/cases/:id/utility-check", async (req) => {
+    const c: any = await svc.get(
+      await principalOf(req),
+      (req.params as any).id,
+    );
+    const sq = c.data.sq as Inputs;
+    const state = d.cfg.brand.stateCode;
+    if (!state)
+      return { status: "no_state", reason: "The State is not configured" };
+    if (!sq.uf)
+      return {
+        status: "facts_missing",
+        reason: "Record the utility facts first",
+      };
     const asOf = asOfSampleMonth(c.summary.sampleMonth);
     try {
-      const r = utilityStandard({ hh: sq.hh, ed: sq.ed, ...sq.uf }, { rules: new RuleSet(await loadRuleRecords(d.db)), scope: { asOf, state } });
-      return { ...r, asOf, entered: sq.util, relation: r.amount === null ? 'unknown' : r.amount === sq.util ? 'equals' : 'differs' };
-    } catch (e: any) { if (e instanceof RuleError) return { status: 'error', reason: e.message }; throw e; }
+      const r = utilityStandard(
+        { hh: sq.hh, ed: sq.ed, ...sq.uf },
+        {
+          rules: new RuleSet(await loadRuleRecords(d.db)),
+          scope: { asOf, state },
+        },
+      );
+      return {
+        ...r,
+        asOf,
+        entered: sq.util,
+        relation:
+          r.amount === null
+            ? "unknown"
+            : r.amount === sq.util
+              ? "equals"
+              : "differs",
+      };
+    } catch (e: any) {
+      if (e instanceof RuleError) return { status: "error", reason: e.message };
+      throw e;
+    }
   });
-  app.post('/api/cases/:id/assign', async (req) => { const b = z.object({ reviewerId: z.string(), reason: z.string().optional() }).parse(req.body); await svc.assign(await principalOf(req), (req.params as any).id, b.reviewerId, b.reason); return { ok: true }; });
-  app.patch('/api/cases/:id', async (req) => {
-    const b = z.object({ version: z.number().int().nonnegative(), patch: z.record(z.string(), z.any()) }).parse(req.body);
-    await svc.update(await principalOf(req), (req.params as any).id, b.patch as any, b.version); return { ok: true };
+  app.post("/api/cases/:id/assign", async (req) => {
+    const b = z
+      .object({ reviewerId: z.string(), reason: z.string().optional() })
+      .parse(req.body);
+    await svc.assign(
+      await principalOf(req),
+      (req.params as any).id,
+      b.reviewerId,
+      b.reason,
+    );
+    return { ok: true };
   });
-  app.get('/api/board', async (req) => svc.board(await principalOf(req)));
-  app.get('/api/board/stream', async (req, reply) => {
+  app.patch("/api/cases/:id", async (req) => {
+    const b = z
+      .object({
+        version: z.number().int().nonnegative(),
+        patch: z.record(z.string(), z.any()),
+      })
+      .parse(req.body);
+    await svc.update(
+      await principalOf(req),
+      (req.params as any).id,
+      b.patch as any,
+      b.version,
+    );
+    return { ok: true };
+  });
+  app.get("/api/board", async (req) => svc.board(await principalOf(req)));
+  app.get("/api/board/stream", async (req, reply) => {
     const p = await principalOf(req);
     await h.openStream(req, reply, (send) => svc.subscribe(p, send));
   });
-  app.get('/api/cases/:id/events', async (req) => svc.events(await principalOf(req), (req.params as any).id));
-  app.post('/api/cases/:id/move-stage', async (req) => { const b = z.object({ toStage: z.number().int(), reason: z.string(), version: z.number().int().nonnegative() }).parse(req.body); await svc.moveStage(await principalOf(req), (req.params as any).id, b.toStage, b.reason, b.version); return { ok: true }; });
-  app.post('/api/cases/:id/advance', async (req) => { const b = z.object({ version: z.number().int().nonnegative() }).parse(req.body); await svc.advance(await principalOf(req), (req.params as any).id, b.version); return { ok: true }; });
-  app.post('/api/cases/:id/clearance', async (req) => {
-    const b = z.object({ decision: z.enum(['cleared', 'returned']), comment: z.string().optional(), amendments: z.array(z.object({ field: z.string(), from: z.any(), to: z.any(), reason: z.string() })).optional() }).parse(req.body);
-    await svc.clearance(await principalOf(req), (req.params as any).id, b); return { ok: true };
+  app.get("/api/cases/:id/events", async (req) =>
+    svc.events(await principalOf(req), (req.params as any).id),
+  );
+  app.post("/api/cases/:id/move-stage", async (req) => {
+    const b = z
+      .object({
+        toStage: z.number().int(),
+        reason: z.string(),
+        version: z.number().int().nonnegative(),
+      })
+      .parse(req.body);
+    await svc.moveStage(
+      await principalOf(req),
+      (req.params as any).id,
+      b.toStage,
+      b.reason,
+      b.version,
+    );
+    return { ok: true };
+  });
+  app.post("/api/cases/:id/advance", async (req) => {
+    const b = z
+      .object({ version: z.number().int().nonnegative() })
+      .parse(req.body);
+    await svc.advance(
+      await principalOf(req),
+      (req.params as any).id,
+      b.version,
+    );
+    return { ok: true };
+  });
+  app.post("/api/cases/:id/clearance", async (req) => {
+    const b = z
+      .object({
+        decision: z.enum(["cleared", "returned"]),
+        comment: z.string().optional(),
+        amendments: z
+          .array(
+            z.object({
+              field: z.string(),
+              from: z.any(),
+              to: z.any(),
+              reason: z.string(),
+            }),
+          )
+          .optional(),
+      })
+      .parse(req.body);
+    await svc.clearance(await principalOf(req), (req.params as any).id, b);
+    return { ok: true };
   });
 
-  app.post('/api/cases/:id/contacts', async (req) => { const b = z.object({ kind: z.string(), outcome: z.string(), source: z.string().max(200).optional(), infoDate: z.string().max(10).optional() }).parse(req.body); return { id: await svc.addContact(await principalOf(req), (req.params as any).id, b.kind, b.outcome, { source: b.source, infoDate: b.infoDate }) }; });
-  app.get('/api/cases/:id/proof', async (req) => svc.proof(await principalOf(req), (req.params as any).id, (req.query as any).side === 'state' ? 'state' : 'reviewer'));
-  app.get('/api/cases/:id/record', async (req) => svc.recordPreview(await principalOf(req), (req.params as any).id));
-  app.get('/api/cases/:id/letters/:task', async (req) => svc.draftLetter(await principalOf(req), (req.params as any).id, (req.params as any).task));
+  app.post("/api/cases/:id/contacts", async (req) => {
+    const b = z
+      .object({
+        kind: z.string(),
+        outcome: z.string(),
+        source: z.string().max(200).optional(),
+        infoDate: z.string().max(10).optional(),
+      })
+      .parse(req.body);
+    return {
+      id: await svc.addContact(
+        await principalOf(req),
+        (req.params as any).id,
+        b.kind,
+        b.outcome,
+        { source: b.source, infoDate: b.infoDate },
+      ),
+    };
+  });
+  app.get("/api/cases/:id/proof", async (req) =>
+    svc.proof(
+      await principalOf(req),
+      (req.params as any).id,
+      (req.query as any).side === "state" ? "state" : "reviewer",
+    ),
+  );
+  app.get("/api/cases/:id/record", async (req) =>
+    svc.recordPreview(await principalOf(req), (req.params as any).id),
+  );
+  app.get("/api/cases/:id/letters/:task", async (req) =>
+    svc.draftLetter(
+      await principalOf(req),
+      (req.params as any).id,
+      (req.params as any).task,
+    ),
+  );
 
   // ---------- human-in-the-loop queue ----------
-  app.get('/api/hitl', async (req) => svc.hitlQueue(await principalOf(req)));
-  app.post('/api/hitl/:id/decide', async (req) => { const b = z.object({ accept: z.boolean(), reason: z.string().default('') }).parse(req.body); await svc.decideSuggestion(await principalOf(req), (req.params as any).id, b.accept, b.reason); return { ok: true }; });
+  app.get("/api/hitl", async (req) => svc.hitlQueue(await principalOf(req)));
+  app.post("/api/hitl/:id/decide", async (req) => {
+    const b = z
+      .object({ accept: z.boolean(), reason: z.string().default("") })
+      .parse(req.body);
+    await svc.decideSuggestion(
+      await principalOf(req),
+      (req.params as any).id,
+      b.accept,
+      b.reason,
+    );
+    return { ok: true };
+  });
 }

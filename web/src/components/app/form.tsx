@@ -15,52 +15,226 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 /** One label-above-control field with optional hint and error, in U.S. Web Design System markup (usa-form-group, usa-label, usa-hint, usa-error-message). Every form on every page uses these, so spacing, label weight and error wording stay the same. The hint stays visible when there is an error, and both are tied to the control with aria-describedby. */
-export function Field({ id: given, label, hint, error, optional, className, children }: { id?: string; label: string; hint?: ReactNode; error?: string; optional?: boolean; className?: string; children: (a: { id: string; "aria-describedby"?: string; "aria-invalid"?: boolean }) => ReactNode }) {
-  const auto = useId(); const id = given || auto;
-  const hid = hint ? `${id}-h` : undefined; const eid = error ? `${id}-e` : undefined;
+export function Field({
+  id: given,
+  label,
+  hint,
+  error,
+  optional,
+  className,
+  children,
+}: {
+  id?: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  optional?: boolean;
+  className?: string;
+  children: (a: {
+    id: string;
+    "aria-describedby"?: string;
+    "aria-invalid"?: boolean;
+  }) => ReactNode;
+}) {
+  const auto = useId();
+  const id = given || auto;
+  const hid = hint ? `${id}-h` : undefined;
+  const eid = error ? `${id}-e` : undefined;
   const d = [hid, eid].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={cn("usa-form-group margin-top-0 min-w-0", error && "usa-form-group--error", className)}>
-      <label htmlFor={id} className={cn("usa-label margin-top-0", error && "usa-label--error")}>{label}{optional && <span className="text-base-dark text-normal"> (optional)</span>}</label>
-      {hint && <div id={hid} className="usa-hint">{hint}</div>}
-      {error && <span id={eid} className="usa-error-message">Error: {error}</span>}
-      {children({ id, "aria-describedby": d, "aria-invalid": error ? true : undefined })}
+    <div
+      className={cn(
+        "usa-form-group margin-top-0 min-w-0",
+        error && "usa-form-group--error",
+        className,
+      )}
+    >
+      <label
+        htmlFor={id}
+        className={cn("usa-label margin-top-0", error && "usa-label--error")}
+      >
+        {label}
+        {optional && (
+          <span className="text-base-dark text-normal"> (optional)</span>
+        )}
+      </label>
+      {hint && (
+        <div id={hid} className="usa-hint">
+          {hint}
+        </div>
+      )}
+      {error && (
+        <span id={eid} className="usa-error-message">
+          Error: {error}
+        </span>
+      )}
+      {children({
+        id,
+        "aria-describedby": d,
+        "aria-invalid": error ? true : undefined,
+      })}
     </div>
   );
 }
 /** The error summary: shown at the top of a form after a failed submit, takes focus, and links each line to its field. Give each Field the same id you pass here. */
-export function ErrorSummary({ errors }: { errors: { id: string; message: string }[] }) {
+export function ErrorSummary({
+  errors,
+}: {
+  errors: { id: string; message: string }[];
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (errors.length) ref.current?.focus(); }, [errors.length]);
+  useEffect(() => {
+    if (errors.length) ref.current?.focus();
+  }, [errors.length]);
   if (!errors.length) return null;
   return (
-    <div ref={ref} tabIndex={-1} role="alert" className="usa-alert usa-alert--error margin-bottom-3">
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="alert"
+      className="usa-alert usa-alert--error margin-bottom-3"
+    >
       <div className="usa-alert__body">
-        <h2 className="usa-alert__heading">There {errors.length === 1 ? "is 1 problem" : `are ${errors.length} problems`} with this form</h2>
-        <ul className="usa-list">{errors.map((e) => <li key={e.id}><a className="usa-link" href={`#${e.id}`} onClick={(ev) => { ev.preventDefault(); const el = document.getElementById(e.id); el?.focus(); el?.scrollIntoView({ block: "center" }); }}>{e.message}</a></li>)}</ul>
+        <h2 className="usa-alert__heading">
+          There{" "}
+          {errors.length === 1
+            ? "is 1 problem"
+            : `are ${errors.length} problems`}{" "}
+          with this form
+        </h2>
+        <ul className="usa-list">
+          {errors.map((e) => (
+            <li key={e.id}>
+              <a
+                className="usa-link"
+                href={`#${e.id}`}
+                onClick={(ev) => {
+                  ev.preventDefault();
+                  const el = document.getElementById(e.id);
+                  el?.focus();
+                  el?.scrollIntoView({ block: "center" });
+                }}
+              >
+                {e.message}
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
 }
-type C = { id?: string; label: string; hint?: ReactNode; error?: string; optional?: boolean; className?: string };
-export const TextField = ({ id, label, hint, error, optional, className, ...p }: C & Omit<React.ComponentProps<"input">, "className" | "id">) => (
-  <Field {...{ id, label, hint, error, optional, className }}>{(a) => <Input {...a} {...p} />}</Field>
+type C = {
+  id?: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  optional?: boolean;
+  className?: string;
+};
+export const TextField = ({
+  id,
+  label,
+  hint,
+  error,
+  optional,
+  className,
+  ...p
+}: C & Omit<React.ComponentProps<"input">, "className" | "id">) => (
+  <Field {...{ id, label, hint, error, optional, className }}>
+    {(a) => <Input {...a} {...p} />}
+  </Field>
 );
-export const AreaField = ({ id, label, hint, error, optional, className, rows = 4, ...p }: C & Omit<React.ComponentProps<"textarea">, "className" | "id">) => (
-  <Field {...{ id, label, hint, error, optional, className }}>{(a) => <Textarea rows={rows} {...a} {...p} />}</Field>
+export const AreaField = ({
+  id,
+  label,
+  hint,
+  error,
+  optional,
+  className,
+  rows = 4,
+  ...p
+}: C & Omit<React.ComponentProps<"textarea">, "className" | "id">) => (
+  <Field {...{ id, label, hint, error, optional, className }}>
+    {(a) => <Textarea rows={rows} {...a} {...p} />}
+  </Field>
 );
 /** A file chooser in the same label, hint and error markup as every other field, with the design system's file-input styling. `multiple` hands back every chosen file; otherwise `onFile` gets the one file or null. */
-export const FileField = ({ id, label, hint, error, optional, className, accept, multiple, onFile, onFiles }: C & { accept?: string; multiple?: boolean; onFile?: (f: File | null) => void; onFiles?: (f: File[]) => void }) => (
-  <Field {...{ id, label, hint, error, optional, className: cn("max-w-md", className) }}>{(a) => <input {...a} type="file" accept={accept} multiple={multiple} className="usa-file-input" onChange={(e) => { onFile?.(e.target.files?.[0] ?? null); onFiles?.(Array.from(e.target.files ?? [])); }} />}</Field>
+export const FileField = ({
+  id,
+  label,
+  hint,
+  error,
+  optional,
+  className,
+  accept,
+  multiple,
+  onFile,
+  onFiles,
+}: C & {
+  accept?: string;
+  multiple?: boolean;
+  onFile?: (f: File | null) => void;
+  onFiles?: (f: File[]) => void;
+}) => (
+  <Field
+    {...{
+      id,
+      label,
+      hint,
+      error,
+      optional,
+      className: cn("max-w-md", className),
+    }}
+  >
+    {(a) => (
+      <input
+        {...a}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        className="usa-file-input"
+        onChange={(e) => {
+          onFile?.(e.target.files?.[0] ?? null);
+          onFiles?.(Array.from(e.target.files ?? []));
+        }}
+      />
+    )}
+  </Field>
 );
 export type Opt = { value: string; label: string };
 /** Dropdown: the native select (usa-select), so it works with every keyboard, phone and screen reader. An empty value shows the placeholder first. */
-export const PickField = ({ id, label, hint, error, optional, className, value, onChange, options, placeholder = "Choose one" }: C & { value: string; onChange: (v: string) => void; options: Opt[]; placeholder?: string }) => (
+export const PickField = ({
+  id,
+  label,
+  hint,
+  error,
+  optional,
+  className,
+  value,
+  onChange,
+  options,
+  placeholder = "Choose one",
+}: C & {
+  value: string;
+  onChange: (v: string) => void;
+  options: Opt[];
+  placeholder?: string;
+}) => (
   <Field {...{ id, label, hint, error, optional, className }}>
     {(a) => (
-      <select {...a} className={cn("usa-select", error && "usa-input--error")} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select
+        {...a}
+        className={cn("usa-select", error && "usa-input--error")}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
         <option value="">- {placeholder} -</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
       </select>
     )}
   </Field>
@@ -71,22 +245,93 @@ export const PickField = ({ id, label, hint, error, optional, className, value, 
  * Give each field id={chk.id(key)} error={chk.err(key)}; pass the result to <Form check={chk}>.
  */
 export function useCheck(rules: [string, unknown, string][]) {
-  const p = useId(); const [tried, setTried] = useState(false);
+  const p = useId();
+  const [tried, setTried] = useState(false);
   const id = (k: string) => `${p}-${k}`;
   const bad = rules.filter((r) => !r[1]);
-  const errors = tried ? bad.map(([k, , m]) => ({ id: id(k), message: m })) : [];
-  return { errors, id, err: (k: string) => errors.find((e) => e.id === id(k))?.message, submit: (fn: () => void) => () => { if (bad.length) { setTried(true); return; } setTried(false); fn(); } };
+  const errors = tried
+    ? bad.map(([k, , m]) => ({ id: id(k), message: m }))
+    : [];
+  return {
+    errors,
+    id,
+    err: (k: string) => errors.find((e) => e.id === id(k))?.message,
+    submit: (fn: () => void) => () => {
+      if (bad.length) {
+        setTried(true);
+        return;
+      }
+      setTried(false);
+      fn();
+    },
+  };
 }
 /** Stacks fields with the standard gap. */
-export const Form = ({ children, onSubmit, className, check }: { children: ReactNode; onSubmit?: () => void; className?: string; check?: { errors: { id: string; message: string }[] } }) => (
-  <form noValidate onSubmit={(e) => { e.preventDefault(); onSubmit?.(); }} className={cn("grid gap-6", className)}>{check && <ErrorSummary errors={check.errors} />}{children}</form>
+export const Form = ({
+  children,
+  onSubmit,
+  className,
+  check,
+}: {
+  children: ReactNode;
+  onSubmit?: () => void;
+  className?: string;
+  check?: { errors: { id: string; message: string }[] };
+}) => (
+  <form
+    noValidate
+    onSubmit={(e) => {
+      e.preventDefault();
+      onSubmit?.();
+    }}
+    className={cn("grid gap-6", className)}
+  >
+    {check && <ErrorSummary errors={check.errors} />}
+    {children}
+  </form>
 );
-export const Actions = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap items-center gap-3 pt-1">{children}</div>;
+export const Actions = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-3 pt-1">{children}</div>
+);
 import { Checkbox } from "@/components/ui/checkbox";
 /** A checkbox with its label; the whole row is the click target (44px tall). */
-export const CheckRow = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) => (
-  <label className="flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} />{label}</label>
+export const CheckRow = ({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) => (
+  <label className="flex min-h-11 cursor-pointer items-center gap-3">
+    <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} />
+    {label}
+  </label>
 );
-export const Group = ({ legend, children, id, error }: { legend: string; children: ReactNode; id?: string; error?: string }) => (
-  <fieldset id={id} tabIndex={error ? -1 : undefined} aria-describedby={error && id ? `${id}-e` : undefined} className={cn("usa-fieldset", error && "border-l-4 border-bad pl-3")}><legend className="usa-legend margin-top-0">{legend}</legend>{error && <span id={id ? `${id}-e` : undefined} className="usa-error-message">Error: {error}</span>}{children}</fieldset>
+export const Group = ({
+  legend,
+  children,
+  id,
+  error,
+}: {
+  legend: string;
+  children: ReactNode;
+  id?: string;
+  error?: string;
+}) => (
+  <fieldset
+    id={id}
+    tabIndex={error ? -1 : undefined}
+    aria-describedby={error && id ? `${id}-e` : undefined}
+    className={cn("usa-fieldset", error && "border-l-4 border-bad pl-3")}
+  >
+    <legend className="usa-legend margin-top-0">{legend}</legend>
+    {error && (
+      <span id={id ? `${id}-e` : undefined} className="usa-error-message">
+        Error: {error}
+      </span>
+    )}
+    {children}
+  </fieldset>
 );

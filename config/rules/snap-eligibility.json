@@ -12,9 +12,7 @@
       "expr": {
         "fact": "hh.lives_in_state"
       },
-      "inputs": [
-        "fact:hh.lives_in_state"
-      ],
+      "inputs": ["fact:hh.lives_in_state"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -58,9 +56,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:m.in_other_household_same_month"
-      ],
+      "inputs": ["fact:m.in_other_household_same_month"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -158,9 +154,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:m.commercial_boarding_house_resident"
-      ],
+      "inputs": ["fact:m.commercial_boarding_house_resident"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -199,9 +193,7 @@
       "expr": {
         "fact": "m.us_resident"
       },
-      "inputs": [
-        "fact:m.us_resident"
-      ],
+      "inputs": ["fact:m.us_resident"],
       "effective": {
         "from": "2025-07-04"
       },
@@ -1158,9 +1150,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:m.serving_ipv_disqualification"
-      ],
+      "inputs": ["fact:m.serving_ipv_disqualification"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -1281,9 +1271,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:hh.refuses_to_cooperate"
-      ],
+      "inputs": ["fact:hh.refuses_to_cooperate"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -1363,9 +1351,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:hh.in_asset_transfer_period"
-      ],
+      "inputs": ["fact:hh.in_asset_transfer_period"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -2756,9 +2742,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:hh.substantial_winnings_bar_active"
-      ],
+      "inputs": ["fact:hh.substantial_winnings_bar_active"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -2833,9 +2817,7 @@
       "expr": {
         "fact": "hh.categorically_eligible"
       },
-      "inputs": [
-        "fact:hh.categorically_eligible"
-      ],
+      "inputs": ["fact:hh.categorically_eligible"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -2965,9 +2947,7 @@
       "expr": {
         "fact": "res.is_home_and_adjoining_property"
       },
-      "inputs": [
-        "fact:res.is_home_and_adjoining_property"
-      ],
+      "inputs": ["fact:res.is_home_and_adjoining_property"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -3006,9 +2986,7 @@
       "expr": {
         "fact": "res.is_retirement_pension_or_able_account"
       },
-      "inputs": [
-        "fact:res.is_retirement_pension_or_able_account"
-      ],
+      "inputs": ["fact:res.is_retirement_pension_or_able_account"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -3047,9 +3025,7 @@
       "expr": {
         "fact": "res.is_529_or_coverdell_education_account"
       },
-      "inputs": [
-        "fact:res.is_529_or_coverdell_education_account"
-      ],
+      "inputs": ["fact:res.is_529_or_coverdell_education_account"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -3088,9 +3064,7 @@
       "expr": {
         "fact": "res.produces_income_consistent_with_fmv"
       },
-      "inputs": [
-        "fact:res.produces_income_consistent_with_fmv"
-      ],
+      "inputs": ["fact:res.produces_income_consistent_with_fmv"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -3129,9 +3103,7 @@
       "expr": {
         "fact": "res.essential_to_employment"
       },
-      "inputs": [
-        "fact:res.essential_to_employment"
-      ],
+      "inputs": ["fact:res.essential_to_employment"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -3170,9 +3142,7 @@
       "expr": {
         "fact": "res.cash_value_inaccessible"
       },
-      "inputs": [
-        "fact:res.cash_value_inaccessible"
-      ],
+      "inputs": ["fact:res.cash_value_inaccessible"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -3296,10 +3266,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:m.receives_ssi_or_pa",
-        "fact:m.medicaid_only"
-      ],
+      "inputs": ["fact:m.receives_ssi_or_pa", "fact:m.medicaid_only"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -4482,11 +4449,7 @@
       "kind": "parameter",
       "title": "NCIC Uniform Offense Classification Codes accepted under the alternative fleeing-felon test",
       "unit": "json",
-      "value": [
-        "4901",
-        "4902",
-        "4999"
-      ],
+      "value": ["4901", "4902", "4999"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5236,10 +5199,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:m.eligible_sponsored_alien",
-        "fact:m.deeming_exempt"
-      ],
+      "inputs": ["fact:m.eligible_sponsored_alien", "fact:m.deeming_exempt"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5283,9 +5243,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:daa_children_living_with_resident"
-      ],
+      "inputs": ["fact:daa_children_living_with_resident"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5374,9 +5332,7 @@
       "expr": {
         "fact": "gla_applies_through_gla_representative"
       },
-      "inputs": [
-        "fact:gla_applies_through_gla_representative"
-      ],
+      "inputs": ["fact:gla_applies_through_gla_representative"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5629,9 +5585,7 @@
           2
         ]
       },
-      "inputs": [
-        "fact:controlled_substance_sale_findings"
-      ],
+      "inputs": ["fact:controlled_substance_sale_findings"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5670,9 +5624,7 @@
       "expr": {
         "fact": "has_ipv_before_1983_04_01"
       },
-      "inputs": [
-        "fact:has_ipv_before_1983_04_01"
-      ],
+      "inputs": ["fact:has_ipv_before_1983_04_01"],
       "effective": {
         "from": "2016-12-22"
       },
