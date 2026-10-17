@@ -25,13 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { fmtD } from "@/lib/api";
-import {
-  TIER,
-  place,
-  span,
-  type Health,
-  type RuleRow,
-} from "./ruleDisplay";
+import { TIER, place, span, type Health, type RuleRow } from "./ruleDisplay";
 import { TierChip } from "./TierChip";
 
 const PAGE = 25;
@@ -299,4 +293,3 @@ export function RulesList({
     </>
   );
 }
-

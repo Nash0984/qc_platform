@@ -1098,9 +1098,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:hh"
-      ],
+      "inputs": ["fact:hh"],
       "description": "Household size, at least 1",
       "effective": {
         "from": "2000-01-01"
@@ -1123,9 +1121,7 @@
       "expr": {
         "fact": "earned"
       },
-      "inputs": [
-        "fact:earned"
-      ],
+      "inputs": ["fact:earned"],
       "description": "Total gross monthly earned income",
       "effective": {
         "from": "2000-01-01"
@@ -1172,10 +1168,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:earned",
-        "fact:unearned"
-      ],
+      "inputs": ["fact:earned", "fact:unearned"],
       "description": "Earned plus unearned income",
       "effective": {
         "from": "2000-01-01"
@@ -1220,11 +1213,7 @@
         },
         "from": 8
       },
-      "inputs": [
-        "snap.param.gross_limit",
-        "snap.param.gross_addl",
-        "snap.hh"
-      ],
+      "inputs": ["snap.param.gross_limit", "snap.param.gross_addl", "snap.hh"],
       "description": "Gross limit for the household size",
       "effective": {
         "from": "2000-01-01"
@@ -1292,12 +1281,7 @@
           }
         ]
       },
-      "inputs": [
-        "snap.l9",
-        "snap.l10",
-        "fact:ed",
-        "fact:cat"
-      ],
+      "inputs": ["snap.l9", "snap.l10", "fact:ed", "fact:cat"],
       "description": "Gross income exceeds the limit and the household is neither elderly/disabled nor categorically eligible",
       "effective": {
         "from": "2000-01-01"
@@ -1344,10 +1328,7 @@
         "mode": "half-up",
         "step": 100
       },
-      "inputs": [
-        "snap.l1",
-        "snap.param.earned_ded_pct"
-      ],
+      "inputs": ["snap.l1", "snap.param.earned_ded_pct"],
       "description": "Earned income deduction, rounded to the nearest whole dollar",
       "notes": "Rounded half-up to a whole dollar, as the previous implementation did. Confirm against Handbook 310 before treating as verified.",
       "effective": {
@@ -1395,10 +1376,7 @@
           }
         ]
       },
-      "inputs": [
-        "snap.l9",
-        "snap.l11"
-      ],
+      "inputs": ["snap.l9", "snap.l11"],
       "description": "Line 9 minus line 11",
       "effective": {
         "from": "2000-01-01"
@@ -1442,10 +1420,7 @@
         },
         "clamp": 6
       },
-      "inputs": [
-        "snap.param.std_ded",
-        "snap.hh"
-      ],
+      "inputs": ["snap.param.std_ded", "snap.hh"],
       "description": "Standard deduction for the household size (6 or more share one amount)",
       "effective": {
         "from": "2000-01-01"
@@ -1484,9 +1459,7 @@
       "expr": {
         "fact": "medical"
       },
-      "inputs": [
-        "fact:medical"
-      ],
+      "inputs": ["fact:medical"],
       "description": "Reported medical expenses, before the threshold is subtracted; the FNS-380 shows the amount over the limit on line 15",
       "effective": {
         "from": "2000-01-01"
@@ -1548,11 +1521,7 @@
           0
         ]
       },
-      "inputs": [
-        "fact:ed",
-        "snap.l14",
-        "snap.param.medical_threshold"
-      ],
+      "inputs": ["fact:ed", "snap.l14", "snap.param.medical_threshold"],
       "description": "Medical expenses over the threshold, elderly or disabled members only",
       "effective": {
         "from": "2000-01-01"
@@ -1591,9 +1560,7 @@
       "expr": {
         "fact": "depcare"
       },
-      "inputs": [
-        "fact:depcare"
-      ],
+      "inputs": ["fact:depcare"],
       "description": "Allowable dependent care",
       "effective": {
         "from": "2000-01-01"
@@ -1632,9 +1599,7 @@
       "expr": {
         "fact": "child"
       },
-      "inputs": [
-        "fact:child"
-      ],
+      "inputs": ["fact:child"],
       "description": "Legally obligated child support paid",
       "effective": {
         "from": "2000-01-01"
@@ -1907,11 +1872,7 @@
           0
         ]
       },
-      "inputs": [
-        "snap.l24",
-        "snap.l22",
-        "snap.param.shelter_threshold_pct"
-      ],
+      "inputs": ["snap.l24", "snap.l22", "snap.param.shelter_threshold_pct"],
       "description": "Share of line 22 that shelter costs must exceed",
       "notes": "Rounded half-up to the cent. The previous implementation kept an exact half-dollar; the two differ only when line 22 has an odd number of cents.",
       "effective": {
@@ -1951,9 +1912,7 @@
       "expr": {
         "ref": "snap.l23"
       },
-      "inputs": [
-        "snap.l23"
-      ],
+      "inputs": ["snap.l23"],
       "description": "Same as line 23",
       "effective": {
         "from": "2000-01-01"
@@ -2006,10 +1965,7 @@
           }
         ]
       },
-      "inputs": [
-        "snap.l24",
-        "snap.l25"
-      ],
+      "inputs": ["snap.l24", "snap.l25"],
       "description": "Line 24 minus line 25, not below zero",
       "effective": {
         "from": "2000-01-01"
@@ -2048,9 +2004,7 @@
       "expr": {
         "ref": "snap.param.shelter_cap"
       },
-      "inputs": [
-        "snap.param.shelter_cap"
-      ],
+      "inputs": ["snap.param.shelter_cap"],
       "description": "Maximum excess shelter deduction",
       "effective": {
         "from": "2000-01-01"
@@ -2108,11 +2062,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:ed",
-        "snap.l26",
-        "snap.l27"
-      ],
+      "inputs": ["fact:ed", "snap.l26", "snap.l27"],
       "description": "Excess shelter, capped unless the household has an elderly or disabled member",
       "effective": {
         "from": "2000-01-01"
@@ -2232,11 +2182,7 @@
           }
         ]
       },
-      "inputs": [
-        "snap.l22",
-        "snap.l29",
-        "snap.opt.round_income_to_dollar"
-      ],
+      "inputs": ["snap.l22", "snap.l29", "snap.opt.round_income_to_dollar"],
       "description": "Line 22 minus line 29, not below zero",
       "effective": {
         "from": "2000-01-01"
@@ -2292,11 +2238,7 @@
         },
         "from": 8
       },
-      "inputs": [
-        "snap.param.net_limit",
-        "snap.param.net_addl",
-        "snap.hh"
-      ],
+      "inputs": ["snap.param.net_limit", "snap.param.net_addl", "snap.hh"],
       "description": "Net limit for the household size",
       "effective": {
         "from": "2000-01-01"
@@ -2356,11 +2298,7 @@
           }
         ]
       },
-      "inputs": [
-        "snap.l30",
-        "snap.l31",
-        "fact:cat"
-      ],
+      "inputs": ["snap.l30", "snap.l31", "fact:cat"],
       "description": "Net income exceeds the limit and the household is not categorically eligible",
       "effective": {
         "from": "2000-01-01"
@@ -2405,11 +2343,7 @@
         },
         "from": 8
       },
-      "inputs": [
-        "snap.param.tfp",
-        "snap.param.tfp_addl",
-        "snap.hh"
-      ],
+      "inputs": ["snap.param.tfp", "snap.param.tfp_addl", "snap.hh"],
       "description": "Thrifty Food Plan maximum for the household size",
       "effective": {
         "from": "2000-01-01"
@@ -2456,10 +2390,7 @@
         "mode": "ceil",
         "step": 100
       },
-      "inputs": [
-        "snap.l30",
-        "snap.param.net_income_pct"
-      ],
+      "inputs": ["snap.l30", "snap.param.net_income_pct"],
       "description": "Share of net income, rounded up to the next whole dollar",
       "effective": {
         "from": "2000-01-01"
@@ -2512,10 +2443,7 @@
           }
         ]
       },
-      "inputs": [
-        "snap.l32",
-        "snap.l33"
-      ],
+      "inputs": ["snap.l32", "snap.l33"],
       "description": "Maximum allotment minus contribution, not below zero",
       "effective": {
         "from": "2000-01-01"
@@ -2829,10 +2757,7 @@
           0
         ]
       },
-      "inputs": [
-        "snap.eligible",
-        "snap.l34"
-      ],
+      "inputs": ["snap.eligible", "snap.l34"],
       "description": "Allotment, or 0 when ineligible",
       "effective": {
         "from": "2000-01-01"
@@ -2885,11 +2810,7 @@
           }
         ]
       },
-      "inputs": [
-        "snap.gross_fail",
-        "snap.net_fail",
-        "snap.eligible"
-      ],
+      "inputs": ["snap.gross_fail", "snap.net_fail", "snap.eligible"],
       "description": "First failing test, in order",
       "effective": {
         "from": "2000-01-01"
@@ -2988,12 +2909,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:a_elig",
-        "fact:b_elig",
-        "fact:a_allot",
-        "fact:b_allot"
-      ],
+      "inputs": ["fact:a_elig", "fact:b_elig", "fact:a_allot", "fact:b_allot"],
       "description": "1 correct, 2 overissuance, 3 underissuance, 4 ineligible",
       "effective": {
         "from": "2000-01-01"
@@ -3104,12 +3020,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:a_elig",
-        "fact:b_elig",
-        "fact:a_allot",
-        "fact:b_allot"
-      ],
+      "inputs": ["fact:a_elig", "fact:b_elig", "fact:a_allot", "fact:b_allot"],
       "description": "Absolute difference, or the full allotment when one side is ineligible",
       "effective": {
         "from": "2000-01-01"
@@ -3170,11 +3081,7 @@
           }
         ]
       },
-      "inputs": [
-        "qc.item8",
-        "qc.amount",
-        "snap.param.tolerance"
-      ],
+      "inputs": ["qc.item8", "qc.amount", "snap.param.tolerance"],
       "description": "Ineligible always counts; otherwise only when strictly above the tolerance threshold",
       "effective": {
         "from": "2000-01-01"
@@ -3240,10 +3147,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:a_allot",
-        "fact:b_allot"
-      ],
+      "inputs": ["fact:a_allot", "fact:b_allot"],
       "description": "Absolute difference between the allotment authorized and the allotment computed from verified sample-month circumstances",
       "source": {
         "citation": "FNA Handbook 310, Section 621 (stored copy; see governing sources)",
@@ -3306,10 +3210,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:a_allot",
-        "fact:c_allot"
-      ],
+      "inputs": ["fact:a_allot", "fact:c_allot"],
       "description": "Absolute difference between the allotment authorized and the allotment computed from verified budget-month circumstances, excluding variances as appropriate",
       "source": {
         "citation": "FNA Handbook 310, Section 622.2 (stored copy; see governing sources)",
@@ -3367,12 +3268,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:b_elig",
-        "fact:tol_known",
-        "qc.cmp1_diff",
-        "fact:tol"
-      ],
+      "inputs": ["fact:b_elig", "fact:tol_known", "qc.cmp1_diff", "fact:tol"],
       "description": "An eligible case needs Comparison II only when the Comparison I difference is greater than the error threshold. False when the threshold is not published (the answer is then unknown, not no).",
       "source": {
         "citation": "FNA Handbook 310, Section 621.4 (stored copy; see governing sources)",
@@ -3578,11 +3474,7 @@
           }
         ]
       },
-      "inputs": [
-        "qc.item71",
-        "fact:c_elig",
-        "fact:b_elig"
-      ],
+      "inputs": ["qc.item71", "fact:c_elig", "fact:b_elig"],
       "description": "Comparison II figures when Item 71 is 3; otherwise Comparison I figures",
       "source": {
         "citation": "FNA Handbook 310, Section 622.4 (stored copy; see governing sources)",
@@ -3638,11 +3530,7 @@
           }
         ]
       },
-      "inputs": [
-        "qc.item71",
-        "fact:c_allot",
-        "fact:b_allot"
-      ],
+      "inputs": ["qc.item71", "fact:c_allot", "fact:b_allot"],
       "description": "Comparison II allotment when Item 71 is 3; otherwise the Comparison I allotment",
       "source": {
         "citation": "FNA Handbook 310, Section 1220 (stored copy; see governing sources)",
@@ -3686,10 +3574,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:a_allot",
-        "fact:b_allot"
-      ],
+      "inputs": ["fact:a_allot", "fact:b_allot"],
       "description": "Reviewer-computed minus state-computed allotment",
       "effective": {
         "from": "2000-01-01"
@@ -5065,9 +4950,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:care.provider_in_same_snap_household"
-      ],
+      "inputs": ["fact:care.provider_in_same_snap_household"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5449,9 +5332,7 @@
       "expr": {
         "fact": "inc.is_loan"
       },
-      "inputs": [
-        "fact:inc.is_loan"
-      ],
+      "inputs": ["fact:inc.is_loan"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5598,9 +5479,7 @@
       "expr": {
         "fact": "inc.is_nonrecurring_lump_sum"
       },
-      "inputs": [
-        "fact:inc.is_nonrecurring_lump_sum"
-      ],
+      "inputs": ["fact:inc.is_nonrecurring_lump_sum"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5739,9 +5618,7 @@
       "expr": {
         "fact": "inc.is_eitc"
       },
-      "inputs": [
-        "fact:inc.is_eitc"
-      ],
+      "inputs": ["fact:inc.is_eitc"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5793,10 +5670,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:inc.is_federal_energy_assistance",
-        "fact:inc.is_tanf"
-      ],
+      "inputs": ["fact:inc.is_federal_energy_assistance", "fact:inc.is_tanf"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5890,9 +5764,7 @@
       "expr": {
         "fact": "inc.hud_vendor_payment"
       },
-      "inputs": [
-        "fact:inc.hud_vendor_payment"
-      ],
+      "inputs": ["fact:inc.hud_vendor_payment"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -6210,9 +6082,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:inc.amount_or_timing_uncertain"
-      ],
+      "inputs": ["fact:inc.amount_or_timing_uncertain"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -6306,9 +6176,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:exp.covered_by_excluded_payment"
-      ],
+      "inputs": ["fact:exp.covered_by_excluded_payment"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -7111,10 +6979,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:training_allowance_under_wia",
-        "fact:is_ojt_earnings"
-      ],
+      "inputs": ["fact:training_allowance_under_wia", "fact:is_ojt_earnings"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -7208,9 +7073,7 @@
       "expr": {
         "fact": "work_study_funded_under_heas"
       },
-      "inputs": [
-        "fact:work_study_funded_under_heas"
-      ],
+      "inputs": ["fact:work_study_funded_under_heas"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -7404,9 +7267,7 @@
       "expr": {
         "fact": "household_has_sponsored_alien"
       },
-      "inputs": [
-        "fact:household_has_sponsored_alien"
-      ],
+      "inputs": ["fact:household_has_sponsored_alien"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -7509,9 +7370,7 @@
       "expr": {
         "fact": "tanf_child_support_must_transfer"
       },
-      "inputs": [
-        "fact:tanf_child_support_must_transfer"
-      ],
+      "inputs": ["fact:tanf_child_support_must_transfer"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -7555,9 +7414,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:payable_in_money_directly_to_household"
-      ],
+      "inputs": ["fact:payable_in_money_directly_to_household"],
       "effective": {
         "from": "2016-12-22"
       },

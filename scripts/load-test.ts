@@ -94,7 +94,12 @@ const caseIds: string[] = ((await w.svc.list(sup)) as any[]).map((c) => c.id);
 const mine: string[][] = userIds.map(() => []);
 for (let i = 0; i < caseIds.length; i++) {
   const u = i % userIds.length;
-  await w.svc.assign(sup, caseIds[i], userIds[u], "Load test: spread the cases across the test reviewers");
+  await w.svc.assign(
+    sup,
+    caseIds[i],
+    userIds[u],
+    "Load test: spread the cases across the test reviewers",
+  );
   mine[u].push(caseIds[i]);
 }
 

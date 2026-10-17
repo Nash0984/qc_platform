@@ -14,30 +14,60 @@ import { readFileSync } from "node:fs";
 import { PAGES, MENU_GROUPS, pagesFor } from "../src/domain/pageRegistry.js";
 import { apiEnv } from "./support.js";
 
-const app = readFileSync(new URL("../web/src/App.tsx", import.meta.url), "utf8");
-const block = app.slice(app.indexOf("const P: Record<string, ComponentType<any>> = {"));
-const screens = new Set([...block.slice(0, block.indexOf("\n  };")).matchAll(/^ {4}("[^"]*"|[a-z-]+): [A-Za-z]+,/gm)].map((m) => m[1].replace(/"/g, "")));
+const app = readFileSync(
+  new URL("../web/src/App.tsx", import.meta.url),
+  "utf8",
+);
+const block = app.slice(
+  app.indexOf("const P: Record<string, ComponentType<any>> = {"),
+);
+const screens = new Set(
+  [
+    ...block
+      .slice(0, block.indexOf("\n  };"))
+      .matchAll(/^ {4}("[^"]*"|[a-z-]+): [A-Za-z]+,/gm),
+  ].map((m) => m[1].replace(/"/g, "")),
+);
 screens.add("case");
 
 test("every page in the registry has a screen, and every screen has a page", () => {
   const keys = new Set(PAGES.map((p) => p.key));
   assert.equal(keys.size, PAGES.length, "page keys are unique");
   for (const k of keys) assert.ok(screens.has(k), `no screen for page "${k}"`);
-  for (const k of screens) assert.ok(keys.has(k), `screen "${k}" is not in the registry`);
+  for (const k of screens)
+    assert.ok(keys.has(k), `screen "${k}" is not in the registry`);
 });
 
 test("menu groups are known and every rule names at least one ability or is open", () => {
   for (const p of PAGES) {
-    if (p.group) assert.ok((MENU_GROUPS as readonly string[]).includes(p.group), p.key);
+    if (p.group)
+      assert.ok((MENU_GROUPS as readonly string[]).includes(p.group), p.key);
     assert.ok("open" in p.rule || p.rule.any.length > 0, p.key);
   }
 });
 
 test("a user sees only the pages their abilities unlock, and the calls page also needs its switch", () => {
   const none = pagesFor([], { callCenter: true }).map((p) => p.key);
-  assert.deepEqual(none, ["", "notifications", "training", "chat", "rules", "how-it-works", "configuration", "account"]);
-  assert.ok(pagesFor(["call:handle"], { callCenter: true }).some((p) => p.key === "calls"));
-  assert.ok(!pagesFor(["call:handle"], { callCenter: false }).some((p) => p.key === "calls"));
+  assert.deepEqual(none, [
+    "",
+    "notifications",
+    "training",
+    "chat",
+    "rules",
+    "how-it-works",
+    "configuration",
+    "account",
+  ]);
+  assert.ok(
+    pagesFor(["call:handle"], { callCenter: true }).some(
+      (p) => p.key === "calls",
+    ),
+  );
+  assert.ok(
+    !pagesFor(["call:handle"], { callCenter: false }).some(
+      (p) => p.key === "calls",
+    ),
+  );
 });
 
 test("the sign-in session returns the page list for the signed-in role", async () => {

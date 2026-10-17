@@ -15,7 +15,7 @@ import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { apiEnv } from "./support.js";
-import { loadAgencyConfig, AgencyConfigSchema } from "../src/config.js";
+import { loadStateConfig, AgencyConfigSchema } from "../src/config.js";
 
 const CLIENT = "qc-platform-test";
 const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -426,11 +426,15 @@ test("sessions without a State sign-in are never sent back, and the check cannot
   const me = await w.e.call(jar, "GET", "/api/auth/me");
   assert.equal(me.json.recheck, null);
   assert.equal((await w.e.call(jar, "GET", "/api/cases")).status, 200);
-  const cfg: any = loadAgencyConfig("demo");
+  const cfg: any = loadStateConfig("demo");
   assert.equal(cfg.auth.session.idpRecheckMinutes, 60);
   const over = structuredClone(cfg);
   over.auth.session.idpRecheckMinutes = 61;
-  assert.equal(AgencyConfigSchema.safeParse(over).success, false, "FedRAMP Moderate AC-2(13): at most one hour");
+  assert.equal(
+    AgencyConfigSchema.safeParse(over).success,
+    false,
+    "FedRAMP Moderate AC-2(13): at most one hour",
+  );
 });
 
 test("a session whose provider was removed from the configuration ends when its check is due", async () => {
@@ -457,10 +461,18 @@ test("an escaped address is checked like the plain one, and open event streams s
   const hash = (await w.sessionRow(b)).id_hash as string;
   assert.equal(await w.e.auth.sessionStillValid(hash), true);
   await w.age(61);
-  assert.equal(await w.e.auth.sessionStillValid(hash), false, "the stream helper ends the stream on its next 25-second check");
+  assert.equal(
+    await w.e.auth.sessionStillValid(hash),
+    false,
+    "the stream helper ends the stream on its next 25-second check",
+  );
   const esc = await w.req(b, "GET", "/%61pi/cases");
   assert.equal(esc.status, 401);
   assert.equal(esc.json.error, "reauth_required");
   const enroll = await w.req(b, "POST", "/%61pi/auth/mfa/totp/enroll/start");
-  assert.equal(enroll.status, 403, "CSRF and the check apply on escaped addresses too");
+  assert.equal(
+    enroll.status,
+    403,
+    "CSRF and the check apply on escaped addresses too",
+  );
 });

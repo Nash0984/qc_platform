@@ -153,7 +153,7 @@ import { randomBytes } from "node:crypto";
 import { openLocalDb, type Db as DbApi } from "../src/db/client.js";
 import type { PGlite } from "@electric-sql/pglite";
 type TestDb = PGlite & DbApi;
-import { loadAgencyConfig } from "../src/config.js";
+import { loadStateConfig } from "../src/config.js";
 import { buildApp } from "../src/app.js";
 import { DEMO_PASSWORD, seedDemo } from "../tools/demo/seed.js";
 import { currentCode } from "../src/auth/totp.js";
@@ -209,14 +209,16 @@ export async function openTestDb(): Promise<TestDb> {
   }
   current.push(d);
   // The test login owns the tables; map it to the demo agency so new rows get an agency (bootWorld re-maps it to the configured one).
-  await d.query(`INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'owner') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'`);
+  await d.query(
+    `INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'owner') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'`,
+  );
   return d;
 }
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */
 export async function bootWorld(
-  mut?: (c: ReturnType<typeof loadAgencyConfig>) => void,
+  mut?: (c: ReturnType<typeof loadStateConfig>) => void,
 ) {
-  const cfg = loadAgencyConfig();
+  const cfg = loadStateConfig();
   cfg.auth.password.pbkdf2Iterations = 1000;
   mut?.(cfg);
   const db = await openTestDb();
@@ -229,7 +231,7 @@ export async function bootWorld(
   return { cfg, db, ...built };
 }
 export async function apiEnv(
-  mut?: (c: ReturnType<typeof loadAgencyConfig>) => void,
+  mut?: (c: ReturnType<typeof loadStateConfig>) => void,
 ) {
   const { cfg, db, ...built } = await bootWorld(mut);
   await seedDemo(db, cfg, built.auth, built.svc, 4);

@@ -1,9 +1,0 @@
-fpl_lower_bound_pct	fpl_upper_bound_pct	applicable_pct	citation	source_file	evidence_tier
-0	100	0	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
-100	133	0.02	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
-133	150	0.03	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
-150	200	0.04	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
-200	250	0.06	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
-250	300	0.08	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
-300	400	0.085	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)
-400	Infinity (no cliff -- ARP/IRA extension through 2025)	0.085	IRS Rev. Proc. 2024-35; 26 CFR § 1.36B-3(g); P.L. 117-2 (ARP) §9661; P.L. 117-169 (IRA) §12001	acaPolicyConstants.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10, batch 20)

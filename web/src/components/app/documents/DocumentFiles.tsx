@@ -16,36 +16,156 @@ import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Actions, TextField } from "@/components/app/form";
 import { Chip, Empty } from "@/components/app/bits";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
-const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong");
-const nice = (c: string) => c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, " ");
-const STATE: Record<string, string> = { received: "Received", accepted: "Accepted", rejected: "Not accepted", disposed: "Disposed of" };
+const err = (e: unknown) =>
+  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const nice = (c: string) =>
+  c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, " ");
+const STATE: Record<string, string> = {
+  received: "Received",
+  accepted: "Accepted",
+  rejected: "Not accepted",
+  disposed: "Disposed of",
+};
 
 async function save(docId: string, version: number) {
   try {
-    const r = await api<any>("GET", `/api/documents/${docId}/content?version=${version}`);
-    const bytes = Uint8Array.from(atob(r.contentBase64), (c) => c.charCodeAt(0));
-    const a = document.createElement("a"); const url = URL.createObjectURL(new Blob([bytes], { type: r.mediaType }));
-    a.href = url; a.download = r.fileName; a.click(); URL.revokeObjectURL(url);
-  } catch (e) { err(e); }
+    const r = await api<any>(
+      "GET",
+      `/api/documents/${docId}/content?version=${version}`,
+    );
+    const bytes = Uint8Array.from(atob(r.contentBase64), (c) =>
+      c.charCodeAt(0),
+    );
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([bytes], { type: r.mediaType }));
+    a.href = url;
+    a.download = r.fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    err(e);
+  }
 }
 
 function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
-  const [reason, setReason] = useState(""); const [until, setUntil] = useState(d.retentionUntil ?? ""); const [cat, setCat] = useState(d.retentionCategory ?? ""); const [tryR, setTryR] = useState(false); const [tryH, setTryH] = useState(false);
-  const act = async (path: string, body: object, ok: string) => { try { await api("POST", `/api/documents/${d.id}/${path}`, body); toast.success(ok); setReason(""); reload(); } catch (e) { err(e); } };
-  const manage = has("doc:retention:manage"), hold = has("doc:legalhold");
+  const [reason, setReason] = useState("");
+  const [until, setUntil] = useState(d.retentionUntil ?? "");
+  const [cat, setCat] = useState(d.retentionCategory ?? "");
+  const [tryR, setTryR] = useState(false);
+  const [tryH, setTryH] = useState(false);
+  const act = async (path: string, body: object, ok: string) => {
+    try {
+      await api("POST", `/api/documents/${d.id}/${path}`, body);
+      toast.success(ok);
+      setReason("");
+      reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  const manage = has("doc:retention:manage"),
+    hold = has("doc:legalhold");
   if (d.state === "disposed" || (!manage && !hold)) return null;
   const r5 = reason.trim().length >= 5;
-  return (<div className="mt-2 space-y-2">
-    {manage && <div className="flex flex-wrap items-end gap-2"><TextField label="Keep until" hint="For example 2029-10-14" error={tryR && !/^\d{4}-\d{2}-\d{2}$/.test(until) ? "Write the date like 2029-10-14." : undefined} value={until} onChange={(e) => setUntil(e.target.value)} /><TextField label="Retention category" error={tryR && cat.trim().length < 2 ? "Write the category." : undefined} value={cat} onChange={(e) => setCat(e.target.value)} /><Button size="sm" variant="outline" onClick={() => /^\d{4}-\d{2}-\d{2}$/.test(until) && cat.trim().length >= 2 ? act("retention", { category: cat.trim(), until }, "Retention date saved") : setTryR(true)}>Save the retention date</Button></div>}
-    <TextField label="Reason (at least 5 characters, for a hold or a disposal)" error={tryH && !r5 ? "Write at least 5 characters." : undefined} value={reason} onChange={(e) => setReason(e.target.value)} />
-    <Actions>
-      {hold && !d.legalHold && <Button size="sm" variant="outline" onClick={() => r5 ? act("hold", { reason }, "Legal hold placed") : setTryH(true)}>Place a legal hold</Button>}
-      {hold && d.legalHold && <Button size="sm" variant="outline" onClick={() => r5 ? act("hold/release", { reason }, "Legal hold released") : setTryH(true)}>Release the legal hold</Button>}
-      {manage && d.scheduledForDisposal && !d.legalHold && <Button size="sm" onClick={() => r5 ? act("dispose", { reason }, "Disposal proposed. A second person must approve it.") : setTryH(true)}>Propose disposal</Button>}
-    </Actions>
-  </div>);
+  return (
+    <div className="mt-2 space-y-2">
+      {manage && (
+        <div className="flex flex-wrap items-end gap-2">
+          <TextField
+            label="Keep until"
+            hint="For example 2029-10-14"
+            error={
+              tryR && !/^\d{4}-\d{2}-\d{2}$/.test(until)
+                ? "Write the date like 2029-10-14."
+                : undefined
+            }
+            value={until}
+            onChange={(e) => setUntil(e.target.value)}
+          />
+          <TextField
+            label="Retention category"
+            error={
+              tryR && cat.trim().length < 2 ? "Write the category." : undefined
+            }
+            value={cat}
+            onChange={(e) => setCat(e.target.value)}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              /^\d{4}-\d{2}-\d{2}$/.test(until) && cat.trim().length >= 2
+                ? act(
+                    "retention",
+                    { category: cat.trim(), until },
+                    "Retention date saved",
+                  )
+                : setTryR(true)
+            }
+          >
+            Save the retention date
+          </Button>
+        </div>
+      )}
+      <TextField
+        label="Reason (at least 5 characters, for a hold or a disposal)"
+        error={tryH && !r5 ? "Write at least 5 characters." : undefined}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <Actions>
+        {hold && !d.legalHold && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              r5 ? act("hold", { reason }, "Legal hold placed") : setTryH(true)
+            }
+          >
+            Place a legal hold
+          </Button>
+        )}
+        {hold && d.legalHold && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              r5
+                ? act("hold/release", { reason }, "Legal hold released")
+                : setTryH(true)
+            }
+          >
+            Release the legal hold
+          </Button>
+        )}
+        {manage && d.scheduledForDisposal && !d.legalHold && (
+          <Button
+            size="sm"
+            onClick={() =>
+              r5
+                ? act(
+                    "dispose",
+                    { reason },
+                    "Disposal proposed. A second person must approve it.",
+                  )
+                : setTryH(true)
+            }
+          >
+            Propose disposal
+          </Button>
+        )}
+      </Actions>
+    </div>
+  );
 }
 
 function Disposals({ reload }: { reload: () => void }) {
@@ -53,24 +173,153 @@ function Disposals({ reload }: { reload: () => void }) {
   const approve = has("doc:dispose:approve");
   if (log.loading || log.error) return null;
   const open = (log.data ?? []).filter((x) => x.status === "proposed");
-  const decide = async (id: string, yes: boolean) => { try { await api("POST", `/api/document-disposals/${id}/decide`, { approve: yes }); toast.success(yes ? "Disposed of. The file is removed; its fingerprints and the log stay." : "Disposal rejected"); log.reload(); reload(); } catch (e) { err(e); } };
+  const decide = async (id: string, yes: boolean) => {
+    try {
+      await api("POST", `/api/document-disposals/${id}/decide`, {
+        approve: yes,
+      });
+      toast.success(
+        yes
+          ? "Disposed of. The file is removed; its fingerprints and the log stay."
+          : "Disposal rejected",
+      );
+      log.reload();
+      reload();
+    } catch (e) {
+      err(e);
+    }
+  };
   if (!open.length) return null;
-  return (<div className="mt-3"><h3 className="font-semibold">Disposals waiting for a second person</h3><ul className="mt-1 space-y-1">{open.map((x) => <li key={x.id} className="text-sm">Proposed {String(x.proposedAt).slice(0, 10)}: {x.reason} {approve && <span className="ml-2"><Button size="sm" onClick={() => decide(x.id, true)}>Approve the disposal</Button> <Button size="sm" variant="outline" onClick={() => decide(x.id, false)}>Reject it</Button></span>}</li>)}</ul></div>);
+  return (
+    <div className="mt-3">
+      <h3 className="font-semibold">Disposals waiting for a second person</h3>
+      <ul className="mt-1 space-y-1">
+        {open.map((x) => (
+          <li key={x.id} className="text-sm">
+            Proposed {String(x.proposedAt).slice(0, 10)}: {x.reason}{" "}
+            {approve && (
+              <span className="ml-2">
+                <Button size="sm" onClick={() => decide(x.id, true)}>
+                  Approve the disposal
+                </Button>{" "}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => decide(x.id, false)}
+                >
+                  Reject it
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 /** The case's documents, each with its versions and lifecycle controls. */
-export function DocumentFiles({ docs, reload }: { docs: any[]; reload: () => void }) {
-  const sweep = async () => { try { const r = await api<any>("POST", "/api/document-retention/sweep", {}); toast.success(r.marked.length ? `${r.marked.length} document(s) are past their date and can be proposed for disposal` : "No document is past its date"); reload(); } catch (e) { err(e); } };
-  if (!docs.length) return <Empty>No documents on this case yet. Use the form above to add one.</Empty>;
-  return (<div>
-    <div className="overflow-x-auto"><Table aria-label="Documents on this case"><TableHeader><TableRow><TableHead>Document</TableHead><TableHead>Period</TableHead><TableHead>Status</TableHead><TableHead>Keep until</TableHead><TableHead>Versions</TableHead></TableRow></TableHeader><TableBody>
-      {docs.map((d) => (<TableRow key={d.id}><TableCell>{d.title}<div className="text-sm text-muted-foreground">{nice(d.docType)}</div><Lifecycle d={d} reload={reload} /></TableCell>
-        <TableCell>{d.periodStart || d.periodEnd ? `${d.periodStart ?? "?"} to ${d.periodEnd ?? "?"}` : "Not given"}</TableCell>
-        <TableCell>{STATE[d.state] ?? d.state}{d.legalHold && <div><Chip tone="bad">Legal hold</Chip><div className="text-sm">{d.legalHoldReason}</div></div>}{d.scheduledForDisposal && <div><Chip tone="warn">Past its retention date</Chip></div>}</TableCell>
-        <TableCell>{d.retentionUntil ?? "Not set"}</TableCell>
-        <TableCell>{d.versions.map((v: any) => <div key={v.version} className="text-sm">Version {v.version}: {v.fileName} {v.disposed ? "(file disposed of)" : <Button variant="link" size="sm" aria-label={`Download version ${v.version} of ${d.title}`} onClick={() => save(d.id, v.version)}>Download</Button>}</div>)}</TableCell></TableRow>))}
-    </TableBody></Table></div>
-    {has("doc:retention:manage") && <Actions><Button variant="outline" size="sm" onClick={sweep}>Find documents past their retention date</Button></Actions>}
-    <Disposals reload={reload} />
-  </div>);
+export function DocumentFiles({
+  docs,
+  reload,
+}: {
+  docs: any[];
+  reload: () => void;
+}) {
+  const sweep = async () => {
+    try {
+      const r = await api<any>("POST", "/api/document-retention/sweep", {});
+      toast.success(
+        r.marked.length
+          ? `${r.marked.length} document(s) are past their date and can be proposed for disposal`
+          : "No document is past its date",
+      );
+      reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  if (!docs.length)
+    return (
+      <Empty>
+        No documents on this case yet. Use the form above to add one.
+      </Empty>
+    );
+  return (
+    <div>
+      <div className="overflow-x-auto">
+        <Table aria-label="Documents on this case">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Document</TableHead>
+              <TableHead>Period</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Keep until</TableHead>
+              <TableHead>Versions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {docs.map((d) => (
+              <TableRow key={d.id}>
+                <TableCell>
+                  {d.title}
+                  <div className="text-sm text-muted-foreground">
+                    {nice(d.docType)}
+                  </div>
+                  <Lifecycle d={d} reload={reload} />
+                </TableCell>
+                <TableCell>
+                  {d.periodStart || d.periodEnd
+                    ? `${d.periodStart ?? "?"} to ${d.periodEnd ?? "?"}`
+                    : "Not given"}
+                </TableCell>
+                <TableCell>
+                  {STATE[d.state] ?? d.state}
+                  {d.legalHold && (
+                    <div>
+                      <Chip tone="bad">Legal hold</Chip>
+                      <div className="text-sm">{d.legalHoldReason}</div>
+                    </div>
+                  )}
+                  {d.scheduledForDisposal && (
+                    <div>
+                      <Chip tone="warn">Past its retention date</Chip>
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell>{d.retentionUntil ?? "Not set"}</TableCell>
+                <TableCell>
+                  {d.versions.map((v: any) => (
+                    <div key={v.version} className="text-sm">
+                      Version {v.version}: {v.fileName}{" "}
+                      {v.disposed ? (
+                        "(file disposed of)"
+                      ) : (
+                        <Button
+                          variant="link"
+                          size="sm"
+                          aria-label={`Download version ${v.version} of ${d.title}`}
+                          onClick={() => save(d.id, v.version)}
+                        >
+                          Download
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {has("doc:retention:manage") && (
+        <Actions>
+          <Button variant="outline" size="sm" onClick={sweep}>
+            Find documents past their retention date
+          </Button>
+        </Actions>
+      )}
+      <Disposals reload={reload} />
+    </div>
+  );
 }

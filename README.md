@@ -5,6 +5,7 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 **Status: working prototype with synthetic data. Not for production use.** Rule values (thresholds, benefit tables) are unverified placeholders and flagged as such in the UI. Open work is tracked in the Open work tracker tab of the SNAP QC Platform Requirements Specification.
 
 ## Run it
+
 ```
 npm install
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
@@ -13,11 +14,13 @@ npm run demo:seed -- <new folder>   # optional: a training copy with synthetic c
 npm test                         # 13 tests: auth, workflow, API
 npm run typecheck
 ```
+
 Demo logins: `reviewer1@`, `supervisor@`, `director@`, `county@`, `policy@`, `corrective@`, `fns@`, `admin@`, `auditor@demo.example`; password `Demo-Passphrase-2026!`. First login forces authenticator enrolment (scan the QR, or type the key into any TOTP app) and shows 10 one-time recovery codes. Seeding is refused when `NODE_ENV=production`.
 
 Data lives in an embedded Postgres (PGlite) under `./data`. No hosting or external database is assumed; the SQL is plain Postgres so any server can replace it later.
 
 ## Docs
+
 - `docs/ARCHITECTURE.md` modules, data model, request path
 - `docs/AUTH_DESIGN.md` authentication, MFA, sessions, federation, threat notes
 - `docs/SUPERVISOR_DUTIES.md` sourced duty set and how to reconfigure it

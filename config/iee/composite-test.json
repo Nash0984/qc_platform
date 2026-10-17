@@ -57,23 +57,15 @@
     "homeless": {
       "col": "HOMELESS",
       "as": "bool",
-      "trueValues": [
-        "Y"
-      ],
-      "falseValues": [
-        "N"
-      ],
+      "trueValues": ["Y"],
+      "falseValues": ["N"],
       "prov": "R"
     },
     "categorical": {
       "col": "CAT_ELIG",
       "as": "bool",
-      "trueValues": [
-        "Y"
-      ],
-      "falseValues": [
-        "N"
-      ],
+      "trueValues": ["Y"],
+      "falseValues": ["N"],
       "prov": "J"
     },
     "agencyAllotmentCents": {
@@ -92,23 +84,15 @@
     "disabled": {
       "col": "disabled",
       "as": "bool",
-      "trueValues": [
-        "1"
-      ],
-      "falseValues": [
-        "0"
-      ],
+      "trueValues": ["1"],
+      "falseValues": ["0"],
       "prov": "J"
     },
     "abawd": {
       "col": "abawd",
       "as": "bool",
-      "trueValues": [
-        "1"
-      ],
-      "falseValues": [
-        "0"
-      ],
+      "trueValues": ["1"],
+      "falseValues": ["0"],
       "prov": "S"
     }
   },
@@ -133,13 +117,7 @@
     },
     "members": {
       "format": "jsonl",
-      "columns": [
-        "case_no",
-        "seq",
-        "age",
-        "disabled",
-        "abawd"
-      ]
+      "columns": ["case_no", "seq", "age", "disabled", "abawd"]
     }
   }
 }

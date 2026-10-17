@@ -1,11 +1,9 @@
 /** @type {import('tailwindcss').Config} */
-const c = (v) => `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
+const c = (v) =>
+  `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
 module.exports = {
   darkMode: ["class"],
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       // Nothing on screen is smaller than 14px (USWDS minimum for supporting text).
@@ -72,4 +70,4 @@ module.exports = {
     },
   },
   plugins: [require("tailwindcss-animate")],
-}
+};

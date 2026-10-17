@@ -8,16 +8,41 @@
  * Data handled: The user's first name and household head names in the due-next list.
  * Access: Any signed-in user; the case widgets show only with a case read permission, and the review count only with case:clear. Start-here links show only pages the server lists for this person.
  */
-import { dueSoonDays, S, has, hasAny, fmtD, daysLeft, isOpen, isLate, isDueSoon, marks, type Case } from "@/lib/api";
+import {
+  dueSoonDays,
+  S,
+  has,
+  hasAny,
+  fmtD,
+  daysLeft,
+  isOpen,
+  isLate,
+  isDueSoon,
+  marks,
+  type Case,
+} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/hooks";
-import { PageHead, Panel, Stat, Loading, ErrorBox, DueChip, Empty, CaseRow } from "@/components/app/bits";
+import {
+  PageHead,
+  Panel,
+  Stat,
+  Loading,
+  ErrorBox,
+  DueChip,
+  Empty,
+  CaseRow,
+} from "@/components/app/bits";
 import { canCases } from "@/components/app/Shell";
 
 export default function Home({ go }: { go: (t: string) => void }) {
-  const { data, error, loading } = useApi<Case[]>(canCases() ? "/api/cases" : null);
+  const { data, error, loading } = useApi<Case[]>(
+    canCases() ? "/api/cases" : null,
+  );
   const canRules = hasAny("config:read", "param:propose");
-  const changes = useApi<unknown[]>(canRules ? "/api/rule-changes?status=proposed" : null);
+  const changes = useApi<unknown[]>(
+    canRules ? "/api/rule-changes?status=proposed" : null,
+  );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const open = (data ?? []).filter(isOpen);
@@ -25,18 +50,60 @@ export default function Home({ go }: { go: (t: string) => void }) {
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
   const waiting = open.filter((c) => c.stage === marks().clearance).length;
-  const mine = open.filter((c) => c.reviewerId === S.me.user.id).sort((a, b) => a.due.localeCompare(b.due));
+  const mine = open
+    .filter((c) => c.reviewerId === S.me.user.id)
+    .sort((a, b) => a.due.localeCompare(b.due));
   const step = nextStep();
-  function nextStep(): { text: string; why: string; label: string; to: string } | null {
+  function nextStep(): {
+    text: string;
+    why: string;
+    label: string;
+    to: string;
+  } | null {
     if (has("case:work:assigned") && mine[0]) {
       const d = daysLeft(mine[0].due);
-      return { text: `Continue ${mine[0].head}`, why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${d < 0 ? `It is ${-d} days past the limit.` : `It is due in ${d} days.`}`, label: "Open the case", to: `/case/${mine[0].id}` };
+      return {
+        text: `Continue ${mine[0].head}`,
+        why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${d < 0 ? `It is ${-d} days past the limit.` : `It is due in ${d} days.`}`,
+        label: "Open the case",
+        to: `/case/${mine[0].id}`,
+      };
     }
-    if (has("case:clear") && waiting) return { text: `${waiting} ${waiting === 1 ? "case is" : "cases are"} waiting for your review`, why: "A second reviewer must clear each case before it can be released.", label: "Start second-party review", to: "/review" };
-    if (late) return { text: `${late} ${late === 1 ? "case is" : "cases are"} past the ${S.ref.dispositionDays}-day limit`, why: "Late cases are counted against timeliness.", label: "See late cases", to: "/timeliness" };
-    if (hasAny("sample:manage")) return { text: "Check the QA reviews", why: "QA reviews show which cases need a second look.", label: "Open QA reviews", to: "/qa-reviews" };
-    if (canRules && changes.data?.length) return { text: `${changes.data.length} rule ${changes.data.length === 1 ? "change is" : "changes are"} waiting for a decision`, why: "Each change needs a reason and a source before it takes effect.", label: "Open rule changes", to: "/rules" };
-    if (canCases() && soon) return { text: `${soon} ${soon === 1 ? "case is" : "cases are"} due in ${dueSoonDays()} days`, why: "Start with the earliest due date.", label: "See open cases", to: "/cases" };
+    if (has("case:clear") && waiting)
+      return {
+        text: `${waiting} ${waiting === 1 ? "case is" : "cases are"} waiting for your review`,
+        why: "A second reviewer must clear each case before it can be released.",
+        label: "Start second-party review",
+        to: "/review",
+      };
+    if (late)
+      return {
+        text: `${late} ${late === 1 ? "case is" : "cases are"} past the ${S.ref.dispositionDays}-day limit`,
+        why: "Late cases are counted against timeliness.",
+        label: "See late cases",
+        to: "/timeliness",
+      };
+    if (hasAny("sample:manage"))
+      return {
+        text: "Check the QA reviews",
+        why: "QA reviews show which cases need a second look.",
+        label: "Open QA reviews",
+        to: "/qa-reviews",
+      };
+    if (canRules && changes.data?.length)
+      return {
+        text: `${changes.data.length} rule ${changes.data.length === 1 ? "change is" : "changes are"} waiting for a decision`,
+        why: "Each change needs a reason and a source before it takes effect.",
+        label: "Open rule changes",
+        to: "/rules",
+      };
+    if (canCases() && soon)
+      return {
+        text: `${soon} ${soon === 1 ? "case is" : "cases are"} due in ${dueSoonDays()} days`,
+        why: "Start with the earliest due date.",
+        label: "See open cases",
+        to: "/cases",
+      };
     return null;
   }
   /** Pages to start from when nothing is waiting: the first three this person can open, with the page's own menu name. */
@@ -54,33 +121,58 @@ export default function Home({ go }: { go: (t: string) => void }) {
       ["rules", "The rules the platform uses, with their sources."],
       ["chat", "Ask a policy question."],
     ];
-    return what.flatMap(([k, w]) => { const pg = pages.find((x) => x.key === k); return pg ? [{ to: `/${k}`, label: pg.label, what: w }] : []; }).slice(0, 3);
+    return what
+      .flatMap(([k, w]) => {
+        const pg = pages.find((x) => x.key === k);
+        return pg ? [{ to: `/${k}`, label: pg.label, what: w }] : [];
+      })
+      .slice(0, 3);
   }
   return (
     <>
-      <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`}  />
+      <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`} />
       {step ? (
         <section aria-labelledby="next-step" className="usa-summary-box mb-6">
           <div className="usa-summary-box__body">
-            <h2 id="next-step" className="usa-summary-box__heading">Your next step</h2>
+            <h2 id="next-step" className="usa-summary-box__heading">
+              Your next step
+            </h2>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0"><p className="m-0 font-medium">{step.text}</p><p className="m-0 text-sm text-muted-foreground">{step.why}</p></div>
+              <div className="min-w-0">
+                <p className="m-0 font-medium">{step.text}</p>
+                <p className="m-0 text-sm text-muted-foreground">{step.why}</p>
+              </div>
               <Button onClick={() => go(step.to)}>{step.label}</Button>
             </div>
           </div>
         </section>
       ) : (
         <>
-          <p className="mb-4 text-base">Nothing needs you right now. New work appears here when it arrives.</p>
+          <p className="mb-4 text-base">
+            Nothing needs you right now. New work appears here when it arrives.
+          </p>
           {shortcuts().length > 0 && (
             <section aria-labelledby="start-here" className="mb-6">
-              <h2 id="start-here" className="mb-3 text-xl font-bold">Start here</h2>
+              <h2 id="start-here" className="mb-3 text-xl font-bold">
+                Start here
+              </h2>
               <ul className="grid gap-3 sm:grid-cols-3">
                 {shortcuts().map((x) => (
-                  <li key={x.to} className="flex flex-col border-2 border-border bg-card p-4">
+                  <li
+                    key={x.to}
+                    className="flex flex-col border-2 border-border bg-card p-4"
+                  >
                     <h3 className="text-lg font-bold">{x.label}</h3>
-                    <p className="mb-3 mt-1 flex-1 text-base text-muted-foreground">{x.what}</p>
-                    <Button variant="outline" className="self-start" onClick={() => go(x.to)}>Open {x.label.charAt(0).toLowerCase() + x.label.slice(1)}</Button>
+                    <p className="mb-3 mt-1 flex-1 text-base text-muted-foreground">
+                      {x.what}
+                    </p>
+                    <Button
+                      variant="outline"
+                      className="self-start"
+                      onClick={() => go(x.to)}
+                    >
+                      Open {x.label.charAt(0).toLowerCase() + x.label.slice(1)}
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -91,21 +183,49 @@ export default function Home({ go }: { go: (t: string) => void }) {
       {canCases() && (
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
-          <Stat label={`Due in ${dueSoonDays()} days`} value={soon} tone={soon ? "warn" : undefined} />
-          <Stat label={`Past the ${S.ref.dispositionDays}-day limit`} value={late} tone={late ? "bad" : undefined} />
-          {has("case:clear") && <Stat label="Awaiting your review" value={waiting} />}
+          <Stat
+            label={`Due in ${dueSoonDays()} days`}
+            value={soon}
+            tone={soon ? "warn" : undefined}
+          />
+          <Stat
+            label={`Past the ${S.ref.dispositionDays}-day limit`}
+            value={late}
+            tone={late ? "bad" : undefined}
+          />
+          {has("case:clear") && (
+            <Stat label="Awaiting your review" value={waiting} />
+          )}
         </div>
       )}
       <div className="grid gap-4">
         {canCases() && (
-          <Panel title="Due next" hint={`Cases with the earliest due dates first. The limit for a final decision is ${S.ref.dispositionDays} days.`}>
-            {next.length === 0 ? <Empty>No open cases right now. Cases appear here when they are open and due.</Empty> : (
+          <Panel
+            title="Due next"
+            hint={`Cases with the earliest due dates first. The limit for a final decision is ${S.ref.dispositionDays} days.`}
+          >
+            {next.length === 0 ? (
+              <Empty>
+                No open cases right now. Cases appear here when they are open
+                and due.
+              </Empty>
+            ) : (
               <ul className="divide-y">
                 {next.map((c) => (
-                  <li key={c.id}><CaseRow onOpen={() => go(`/case/${c.id}`)}>
-                    <div className="min-w-0 flex-1"><div className="truncate font-medium">{c.head}</div><div className="mono text-xs text-muted-foreground">{c.reviewNo} · {c.office} · {c.stageName} · <span className="whitespace-nowrap">due {fmtD(c.due)}</span></div></div>
-                    <DueChip due={c.due} stage={c.stage} />
-                  </CaseRow></li>
+                  <li key={c.id}>
+                    <CaseRow onOpen={() => go(`/case/${c.id}`)}>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{c.head}</div>
+                        <div className="mono text-xs text-muted-foreground">
+                          {c.reviewNo} · {c.office} · {c.stageName} ·{" "}
+                          <span className="whitespace-nowrap">
+                            due {fmtD(c.due)}
+                          </span>
+                        </div>
+                      </div>
+                      <DueChip due={c.due} stage={c.stage} />
+                    </CaseRow>
+                  </li>
                 ))}
               </ul>
             )}

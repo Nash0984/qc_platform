@@ -219,7 +219,20 @@ export class AccountWatch {
   /** Roles as the State names them ("QC Director"), the same names the screens use. */
   private roleNames(roles: string[]): string {
     return roles
-      .map((r) => this.cfg.vocabulary[r] ?? r.split("_").map((w, i) => (["qc", "qa", "fns", "iee"].includes(w) ? w.toUpperCase() : i ? w : w[0].toUpperCase() + w.slice(1))).join(" "))
+      .map(
+        (r) =>
+          this.cfg.vocabulary[r] ??
+          r
+            .split("_")
+            .map((w, i) =>
+              ["qc", "qa", "fns", "iee"].includes(w)
+                ? w.toUpperCase()
+                : i
+                  ? w
+                  : w[0].toUpperCase() + w.slice(1),
+            )
+            .join(" "),
+      )
       .join(", ");
   }
   private async nameOf(id: string | null): Promise<string> {
@@ -559,7 +572,16 @@ export class AccountWatch {
   }
   private async offHours(userId: string, at: Date) {
     // Service accounts run on schedules at any hour, so work hours apply to people only.
-    if ((await one<{ kind: string }>(this.db, "SELECT kind FROM users WHERE id=$1", [userId]))?.kind !== "human") return;
+    if (
+      (
+        await one<{ kind: string }>(
+          this.db,
+          "SELECT kind FROM users WHERE id=$1",
+          [userId],
+        )
+      )?.kind !== "human"
+    )
+      return;
     const w = this.am.workHours;
     const p = localParts(at, w.timeZone);
     await this.tell({

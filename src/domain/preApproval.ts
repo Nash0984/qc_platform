@@ -221,9 +221,15 @@ export class PreApprovalService {
     const flaggedCases = new Set<string>();
     // Cases in the QC sample are never checked, so no flag points staff at them (domain/sampleWall).
     const wall = this.cfg.qcSafeguards?.sampleWallMonths;
-    const sampled = await sampledCaseKeys(this.db, this.cfg.agencyId, this.caseKey(), wall, now);
+    const sampled = await sampledCaseKeys(
+      this.db,
+      this.cfg.agencyId,
+      this.caseKey(),
+      wall,
+      now,
+    );
     let skippedSampled = 0;
-    for (let last = ""; ; ) {
+    for (let last = ""; ;) {
       const page = await q<any>(
         this.db,
         "SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 AND case_key > $3 ORDER BY case_key LIMIT 500",

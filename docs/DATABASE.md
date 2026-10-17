@@ -4,13 +4,13 @@ The product runs on Postgres 18. Development and tests use an embedded copy (PGl
 
 ## Connecting
 
-| Setting | Value |
-| --- | --- |
-| `DATABASE_URL` | The agency's **app login**, at Neon's pooled address (host ends in `-pooler`). The running server uses it. |
-| `DATABASE_URL_DIRECT` | The **owner login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the owner, and the migration lock needs one fixed connection. |
-| `DATABASE_TRANSPORT` | `tcp` (default): node-postgres over port 5432, Neon's advice for a long-running server ([Neon, choosing a connection method](https://neon.com/docs/connect/choose-connection)). `websocket`: Neon's driver over port 443, for a network that allows only HTTPS out. |
-| `DATABASE_POOL_MAX` | Connections this server keeps open. Default 10. |
-| `QCP_DATA_KEY` | 64 hex characters. Encrypts TOTP seeds and other secrets at rest. Every server for one database must use the same key. |
+| Setting               | Value                                                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | The agency's **app login**, at Neon's pooled address (host ends in `-pooler`). The running server uses it.                                                                                                                                                          |
+| `DATABASE_URL_DIRECT` | The **owner login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the owner, and the migration lock needs one fixed connection.                                                                                                  |
+| `DATABASE_TRANSPORT`  | `tcp` (default): node-postgres over port 5432, Neon's advice for a long-running server ([Neon, choosing a connection method](https://neon.com/docs/connect/choose-connection)). `websocket`: Neon's driver over port 443, for a network that allows only HTTPS out. |
+| `DATABASE_POOL_MAX`   | Connections this server keeps open. Default 10.                                                                                                                                                                                                                     |
+| `QCP_DATA_KEY`        | 64 hex characters. Encrypts TOTP seeds and other secrets at rest. Every server for one database must use the same key.                                                                                                                                              |
 
 With no `DATABASE_URL`, the server uses the embedded database in `QCP_DB_DIR` (default `data/pgdata`).
 
@@ -25,17 +25,18 @@ The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr
 - The agency comes from the login (`session_user`), through the owner-only table `db_login_agency`. The app cannot change it: `SET ROLE` changes `current_user` only, and switching the session login needs a superuser.
 - Group roles, one per purpose (NIST SP 800-53 AC-6):
 
-| Group | Can do |
-| --- | --- |
-| `qcp_app` | Read and write its agency's rows. Cannot change or delete the audit log (AU-9) or the login map. |
-| `qcp_reporting` | Read its agency's rows. No writes. |
-| `qcp_audit_read` | Read its agency's audit log. Nothing else. |
-| owner | Runs migrations. Not subject to row rules. The server refuses to run as the owner in production. |
+| Group            | Can do                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `qcp_app`        | Read and write its agency's rows. Cannot change or delete the audit log (AU-9) or the login map. |
+| `qcp_reporting`  | Read its agency's rows. No writes.                                                               |
+| `qcp_audit_read` | Read its agency's audit log. Nothing else.                                                       |
+| owner            | Runs migrations. Not subject to row rules. The server refuses to run as the owner in production. |
 
 - At start the server checks its login belongs to its configured agency (`src/db/agency.ts`) and stops otherwise.
 - `test/agencySeparation.test.ts` proves each rule with real logins (8 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
 
 Known limits, from the 2026-10-16 review:
+
 - Foreign keys are checked without row rules, so an app login could learn whether another agency's user id exists from an insert error. With one database per agency, the other agency's rows are not in the database.
 - The baseline adds `agency_id` to 18 tables with no backfill, so it runs only on an empty database. That holds before launch. After launch, a numbered migration must backfill from the parent row.
 - Reporting logins read every table except sign-in secrets (`totp_secrets`, `recovery_codes`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys`, `users.password_hash`) and the login map.
@@ -80,12 +81,12 @@ IRS data may reach household records (for example unearned income from the IEVS 
 
 ## Needs a paid Neon plan
 
-| Item | Plan | Source |
-| --- | --- | --- |
-| pgAudit database log (installed, not loaded on free) | Scale, HIPAA mode | NIST AU-2, AU-12; Neon HIPAA docs |
-| 30-day history, snapshot schedules | Scale (schedules from Launch) | NIST CP-9, CP-10 |
-| IP allow list, private networking | Scale | 7 CFR 272.1(c)(2) "adequately protect" |
-| Protected main branch | Launch (2), Scale (5); free slot already used by another project | NIST CM-3 |
+| Item                                                 | Plan                                                             | Source                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------- |
+| pgAudit database log (installed, not loaded on free) | Scale, HIPAA mode                                                | NIST AU-2, AU-12; Neon HIPAA docs      |
+| 30-day history, snapshot schedules                   | Scale (schedules from Launch)                                    | NIST CP-9, CP-10                       |
+| IP allow list, private networking                    | Scale                                                            | 7 CFR 272.1(c)(2) "adequately protect" |
+| Protected main branch                                | Launch (2), Scale (5); free slot already used by another project | NIST CM-3                              |
 
 ## History
 

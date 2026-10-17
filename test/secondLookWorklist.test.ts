@@ -9,233 +9,752 @@
  * Data handled: synthetic test cases only; no real household data.
  * Access: none - runs in an in-memory test database with test principals standing in for supervisor, director and reviewer.
  */
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, writeFileSync, copyFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { apiEnv, foreignKeysFrom } from './support.js';
-import { SecondLookService, MODEL_ID, SECOND_LOOK_DIR, seededShuffle, type SecondLookModel } from '../src/domain/secondLookService.js';
-import { loadRuleList, loadDeliveredList, indexRules, secondLookIndexed, secondLookCase } from '../src/domain/secondLookRules.js';
-import { secondLookFeatures } from '../src/domain/secondLookFeatures.js';
-import type { Principal } from '../src/policy/permissions.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  mkdtempSync,
+  writeFileSync,
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { apiEnv, foreignKeysFrom } from "./support.js";
+import {
+  SecondLookService,
+  MODEL_ID,
+  SECOND_LOOK_DIR,
+  seededShuffle,
+  type SecondLookModel,
+} from "../src/domain/secondLookService.js";
+import {
+  loadRuleList,
+  loadDeliveredList,
+  indexRules,
+  secondLookIndexed,
+  secondLookCase,
+} from "../src/domain/secondLookRules.js";
+import { secondLookFeatures } from "../src/domain/secondLookFeatures.js";
+import type { Principal } from "../src/policy/permissions.js";
 
-const HEAD = 'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
-function modelFromRules(rules: Record<'1' | '2-3' | '4+', string>): SecondLookModel {
-  const text = [HEAD, ...(['1', '2-3', '4+'] as const).map((s, i) => `${i + 1},core,"${rules[s]}",${s},national,0.6,0.5,100,10`)].join('\n') + '\n';
-  const f = join(mkdtempSync(join(tmpdir(), 'wl-')), 'l.csv'); writeFileSync(f, text);
-  return { id: MODEL_ID, version: 'test', listFile: 'x_budget05.csv', budget: '05', roles: ['core'], list: loadRuleList(f, createHash('sha256').update(text).digest('hex')) };
+const HEAD =
+  "rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state";
+function modelFromRules(
+  rules: Record<"1" | "2-3" | "4+", string>,
+): SecondLookModel {
+  const text =
+    [
+      HEAD,
+      ...(["1", "2-3", "4+"] as const).map(
+        (s, i) => `${i + 1},core,"${rules[s]}",${s},national,0.6,0.5,100,10`,
+      ),
+    ].join("\n") + "\n";
+  const f = join(mkdtempSync(join(tmpdir(), "wl-")), "l.csv");
+  writeFileSync(f, text);
+  return {
+    id: MODEL_ID,
+    version: "test",
+    listFile: "x_budget05.csv",
+    budget: "05",
+    roles: ["core"],
+    list: loadRuleList(f, createHash("sha256").update(text).digest("hex")),
+  };
 }
 /** Flags only households of 5 or more. */
-const bigOnly = () => modelFromRules({ '1': 'HH_size_n >= 99', '2-3': 'HH_size_n >= 99', '4+': 'HH_size_n >= 5' });
-const everyone = () => modelFromRules({ '1': 'HH_size_n >= 1', '2-3': 'HH_size_n >= 1', '4+': 'HH_size_n >= 1' });
-const MONTH = '2026-09';
-const human = (id: string, ...roles: string[]): Principal => ({ id, kind: 'human', roles, aal: 2, office: null });
+const bigOnly = () =>
+  modelFromRules({
+    "1": "HH_size_n >= 99",
+    "2-3": "HH_size_n >= 99",
+    "4+": "HH_size_n >= 5",
+  });
+const everyone = () =>
+  modelFromRules({
+    "1": "HH_size_n >= 1",
+    "2-3": "HH_size_n >= 1",
+    "4+": "HH_size_n >= 1",
+  });
+const MONTH = "2026-09";
+const human = (id: string, ...roles: string[]): Principal => ({
+  id,
+  kind: "human",
+  roles,
+  aal: 2,
+  office: null,
+});
 
 async function world(n = 50, negatives = 2) {
   const e = await apiEnv();
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
-  const t = (await e.db.query<any>('SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1')).rows[0];
+  const t = (
+    await e.db.query<any>(
+      "SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1",
+    )
+  ).rows[0];
   const base = JSON.parse(t.data);
   for (let i = 0; i < n + negatives; i++) {
     const data = { ...base, ew: { ...base.ew, hh: 1 + (i % 5) } };
-    await e.db.query('INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
-      [randomUUID(), t.agency_id, `WL-${i}`, `WL${1000 + i}`, i >= n ? 'Negative' : 'Active', MONTH, t.office, t.reviewer_id, t.due_date, JSON.stringify(data)]);
+    await e.db.query(
+      "INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)",
+      [
+        randomUUID(),
+        t.agency_id,
+        `WL-${i}`,
+        `WL${1000 + i}`,
+        i >= n ? "Negative" : "Active",
+        MONTH,
+        t.office,
+        t.reviewer_id,
+        t.due_date,
+        JSON.stringify(data),
+      ],
+    );
   }
-  return { e, svc, supervisor: human('sup-1', 'qc_supervisor'), director: human('dir-1', 'qc_director'), reviewer: human('rev-1', 'qc_reviewer') };
+  return {
+    e,
+    svc,
+    supervisor: human("sup-1", "qc_supervisor"),
+    director: human("dir-1", "qc_director"),
+    reviewer: human("rev-1", "qc_reviewer"),
+  };
 }
 const snapshot = async (e: any) => {
   const out: Record<string, string> = {};
-  for (const t of ['sample_frames', 'sample_plans', 'sample_list']) out[t] = createHash('sha256').update(JSON.stringify((await e.db.query(`SELECT * FROM ${t} ORDER BY 1,2,3`)).rows)).digest('hex');
-  out.cases = createHash('sha256').update(JSON.stringify((await e.db.query('SELECT id, case_type, sample_month, stage, reviewer_id FROM cases ORDER BY id')).rows)).digest('hex');
+  for (const t of ["sample_frames", "sample_plans", "sample_list"])
+    out[t] = createHash("sha256")
+      .update(
+        JSON.stringify(
+          (await e.db.query(`SELECT * FROM ${t} ORDER BY 1,2,3`)).rows,
+        ),
+      )
+      .digest("hex");
+  out.cases = createHash("sha256")
+    .update(
+      JSON.stringify(
+        (
+          await e.db.query(
+            "SELECT id, case_type, sample_month, stage, reviewer_id FROM cases ORDER BY id",
+          )
+        ).rows,
+      ),
+    )
+    .digest("hex");
   return out;
 };
 
-test('scoring a month records one prediction per case, and unavailable cases never reach the list', async () => {
+test("scoring a month records one prediction per case, and unavailable cases never reach the list", async () => {
   const { e, svc } = await world();
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
-  assert.equal(run.nCases, 52); assert.equal(run.nFlagged, 10, 'households of five'); assert.equal(run.nNotFlagged, 40); assert.equal(run.nUnavailable, 2, 'the two negative cases are not modelled');
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
+  assert.equal(run.nCases, 52);
+  assert.equal(run.nFlagged, 10, "households of five");
+  assert.equal(run.nNotFlagged, 40);
+  assert.equal(run.nUnavailable, 2, "the two negative cases are not modelled");
   assert.equal(run.nFlagged + run.nNotFlagged + run.nUnavailable, run.nCases);
-  const preds = (await e.db.query<any>("SELECT result, run_kind, provenance FROM second_look_predictions WHERE sample_month=$1", [MONTH])).rows;
-  assert.equal(preds.length, 52); assert.ok(preds.every((p) => p.run_kind === 'file_run' && p.provenance === 'unvalidated_prior'));
-  const listed = (await e.db.query<any>("SELECT pr.result, w.arm FROM second_look_worklist w JOIN second_look_predictions pr ON pr.id=w.prediction_id WHERE w.run_id=$1", [run.id])).rows;
-  assert.ok(listed.every((x) => x.result !== 'unavailable'), 'an unavailable case is not a flag and is not sent for review');
-  assert.equal((await e.db.query<any>("SELECT count(*)::int n FROM hitl_tasks WHERE kind='second-look'")).rows[0].n, 0, 'a file run opens no per-case HG-2 tasks');
+  const preds = (
+    await e.db.query<any>(
+      "SELECT result, run_kind, provenance FROM second_look_predictions WHERE sample_month=$1",
+      [MONTH],
+    )
+  ).rows;
+  assert.equal(preds.length, 52);
+  assert.ok(
+    preds.every(
+      (p) => p.run_kind === "file_run" && p.provenance === "unvalidated_prior",
+    ),
+  );
+  const listed = (
+    await e.db.query<any>(
+      "SELECT pr.result, w.arm FROM second_look_worklist w JOIN second_look_predictions pr ON pr.id=w.prediction_id WHERE w.run_id=$1",
+      [run.id],
+    )
+  ).rows;
+  assert.ok(
+    listed.every((x) => x.result !== "unavailable"),
+    "an unavailable case is not a flag and is not sent for review",
+  );
+  assert.equal(
+    (
+      await e.db.query<any>(
+        "SELECT count(*)::int n FROM hitl_tasks WHERE kind='second-look'",
+      )
+    ).rows[0].n,
+    0,
+    "a file run opens no per-case HG-2 tasks",
+  );
 });
 
-test('the list is every flagged case plus an equal number of random unflagged cases, in an order that says nothing about risk', async () => {
+test("the list is every flagged case plus an equal number of random unflagged cases, in an order that says nothing about risk", async () => {
   const { e, svc } = await world();
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
-  const rows = (await e.db.query<any>("SELECT w.position, w.arm, pr.result FROM second_look_worklist w JOIN second_look_predictions pr ON pr.id=w.prediction_id WHERE w.run_id=$1 ORDER BY w.position", [run.id])).rows;
-  assert.equal(rows.length, 20); assert.deepEqual(rows.map((r) => r.position), Array.from({ length: 20 }, (_, i) => i + 1));
-  assert.equal(rows.filter((r) => r.arm === 'flagged').length, 10); assert.equal(rows.filter((r) => r.arm === 'comparison').length, 10); assert.equal(run.nComparison, 10);
-  assert.ok(rows.filter((r) => r.arm === 'flagged').every((r) => r.result === 'flagged')); assert.ok(rows.filter((r) => r.arm === 'comparison').every((r) => r.result === 'not_flagged'));
-  const firstHalf = rows.slice(0, 10).filter((r) => r.arm === 'flagged').length;
-  assert.notEqual(firstHalf, 10, 'flagged cases are not simply listed first');
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
+  const rows = (
+    await e.db.query<any>(
+      "SELECT w.position, w.arm, pr.result FROM second_look_worklist w JOIN second_look_predictions pr ON pr.id=w.prediction_id WHERE w.run_id=$1 ORDER BY w.position",
+      [run.id],
+    )
+  ).rows;
+  assert.equal(rows.length, 20);
+  assert.deepEqual(
+    rows.map((r) => r.position),
+    Array.from({ length: 20 }, (_, i) => i + 1),
+  );
+  assert.equal(rows.filter((r) => r.arm === "flagged").length, 10);
+  assert.equal(rows.filter((r) => r.arm === "comparison").length, 10);
+  assert.equal(run.nComparison, 10);
+  assert.ok(
+    rows
+      .filter((r) => r.arm === "flagged")
+      .every((r) => r.result === "flagged"),
+  );
+  assert.ok(
+    rows
+      .filter((r) => r.arm === "comparison")
+      .every((r) => r.result === "not_flagged"),
+  );
+  const firstHalf = rows.slice(0, 10).filter((r) => r.arm === "flagged").length;
+  assert.notEqual(firstHalf, 10, "flagged cases are not simply listed first");
 });
 
-test('when fewer cases are unflagged than flagged, the comparison group is whatever there is, and the shortfall is visible in the counts', async () => {
+test("when fewer cases are unflagged than flagged, the comparison group is whatever there is, and the shortfall is visible in the counts", async () => {
   const { svc } = await world(10, 0);
-  const run = await svc.scoreFile(MONTH, everyone(), 'job:second_look');
-  assert.equal(run.nFlagged, 10); assert.equal(run.nNotFlagged, 0); assert.equal(run.nComparison, 0);
+  const run = await svc.scoreFile(MONTH, everyone(), "job:second_look");
+  assert.equal(run.nFlagged, 10);
+  assert.equal(run.nNotFlagged, 0);
+  assert.equal(run.nComparison, 0);
 });
 
-test('the comparison draw is reproducible from the stored seed, and a different seed gives a different draw', async () => {
+test("the comparison draw is reproducible from the stored seed, and a different seed gives a different draw", async () => {
   const { e, svc } = await world();
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
-  const notFlagged = (await e.db.query<any>("SELECT case_id FROM second_look_predictions WHERE sample_month=$1 AND result='not_flagged' ORDER BY case_id", [MONTH])).rows.map((r) => r.case_id);
-  const stored = new Set((await e.db.query<any>("SELECT case_id FROM second_look_worklist WHERE run_id=$1 AND arm='comparison'", [run.id])).rows.map((r) => r.case_id));
-  assert.deepEqual(new Set(seededShuffle(notFlagged, `${run.comparisonSeed}:draw`).slice(0, 10)), stored);
-  assert.notDeepEqual(seededShuffle(notFlagged, 'a'), seededShuffle(notFlagged, 'b'));
-  assert.deepEqual(seededShuffle(notFlagged, 'a'), seededShuffle(notFlagged, 'a'));
-  assert.equal(seededShuffle([], 'a').length, 0);
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
+  const notFlagged = (
+    await e.db.query<any>(
+      "SELECT case_id FROM second_look_predictions WHERE sample_month=$1 AND result='not_flagged' ORDER BY case_id",
+      [MONTH],
+    )
+  ).rows.map((r) => r.case_id);
+  const stored = new Set(
+    (
+      await e.db.query<any>(
+        "SELECT case_id FROM second_look_worklist WHERE run_id=$1 AND arm='comparison'",
+        [run.id],
+      )
+    ).rows.map((r) => r.case_id),
+  );
+  assert.deepEqual(
+    new Set(
+      seededShuffle(notFlagged, `${run.comparisonSeed}:draw`).slice(0, 10),
+    ),
+    stored,
+  );
+  assert.notDeepEqual(
+    seededShuffle(notFlagged, "a"),
+    seededShuffle(notFlagged, "b"),
+  );
+  assert.deepEqual(
+    seededShuffle(notFlagged, "a"),
+    seededShuffle(notFlagged, "a"),
+  );
+  assert.equal(seededShuffle([], "a").length, 0);
 });
 
-test('the person working the list cannot see why a case is listed until they record a decision; state analytics see it at once', async () => {
+test("the person working the list cannot see why a case is listed until they record a decision; state analytics see it at once", async () => {
   const { svc, supervisor, director } = await world();
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
   const blind = await svc.workList(supervisor, run.id);
-  assert.equal(blind.length, 20); assert.ok(blind.every((x) => x.arm === undefined && x.firedRanks === undefined && x.disposition === null), 'no arm, no rule numbers, nothing decided');
+  assert.equal(blind.length, 20);
+  assert.ok(
+    blind.every(
+      (x) =>
+        x.arm === undefined &&
+        x.firedRanks === undefined &&
+        x.disposition === null,
+    ),
+    "no arm, no rule numbers, nothing decided",
+  );
   const open = await svc.workList(director, run.id);
-  assert.equal(open.filter((x) => x.arm === 'flagged').length, 10); assert.ok(open.filter((x) => x.arm === 'flagged').every((x) => x.firedRanks!.length === 1));
+  assert.equal(open.filter((x) => x.arm === "flagged").length, 10);
+  assert.ok(
+    open
+      .filter((x) => x.arm === "flagged")
+      .every((x) => x.firedRanks!.length === 1),
+  );
   const target = blind[0];
-  const after = await svc.recordDisposition(supervisor, run.id, target.predictionId, 'reviewed_no_issue');
-  assert.ok(after.arm, 'after deciding, the supervisor is shown why'); assert.equal(after.disposition, 'reviewed_no_issue');
+  const after = await svc.recordDisposition(
+    supervisor,
+    run.id,
+    target.predictionId,
+    "reviewed_no_issue",
+  );
+  assert.ok(after.arm, "after deciding, the supervisor is shown why");
+  assert.equal(after.disposition, "reviewed_no_issue");
   const again = await svc.workList(supervisor, run.id);
-  assert.equal(again.filter((x) => x.arm !== undefined).length, 1, 'only the decided case is revealed');
+  assert.equal(
+    again.filter((x) => x.arm !== undefined).length,
+    1,
+    "only the decided case is revealed",
+  );
 });
 
-test('decisions: a case not reviewed needs a reason, a reviewer cannot decide, the newest decision counts, and none can be edited or deleted', async () => {
+test("decisions: a case not reviewed needs a reason, a reviewer cannot decide, the newest decision counts, and none can be edited or deleted", async () => {
   const { e, svc, supervisor, reviewer } = await world();
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
   const item = (await svc.workList(supervisor, run.id))[0];
-  await assert.rejects(() => svc.recordDisposition(supervisor, run.id, item.predictionId, 'not_reviewed'), /Say why/i);
-  await assert.rejects(() => svc.recordDisposition(supervisor, run.id, item.predictionId, 'not_reviewed', 'too short'), /Say why/i);
-  await assert.rejects(() => svc.recordDisposition(reviewer, run.id, item.predictionId, 'reviewed_no_issue'), (x: any) => x.status === 403);
-  await assert.rejects(() => svc.recordDisposition(supervisor, run.id, item.predictionId, 'bogus' as any), /Choose/);
-  await assert.rejects(() => svc.recordDisposition(supervisor, run.id, randomUUID(), 'reviewed_no_issue'), (x: any) => x.status === 404);
-  await svc.recordDisposition(supervisor, run.id, item.predictionId, 'not_reviewed', 'Case closed before the file arrived');
-  const last = await svc.recordDisposition(supervisor, run.id, item.predictionId, 'reviewed_corrected');
-  assert.equal(last.disposition, 'reviewed_corrected', 'a later decision replaces the earlier one in the list');
-  assert.equal((await e.db.query<any>('SELECT count(*)::int n FROM second_look_dispositions WHERE prediction_id=$1', [item.predictionId])).rows[0].n, 2, 'but the earlier one is kept');
-  for (const sql of ['UPDATE second_look_dispositions SET reason=$1', 'DELETE FROM second_look_dispositions WHERE $1::text IS NOT NULL', 'UPDATE second_look_worklist SET position=position WHERE $1::text IS NOT NULL', 'DELETE FROM second_look_runs WHERE $1::text IS NOT NULL', 'TRUNCATE second_look_worklist'])
-    await assert.rejects(() => e.db.query(sql, sql.includes('$1') ? ['x'] : []), /append-only|cannot truncate/);
-  const denied = (await e.db.query<any>("SELECT count(*)::int n FROM audit_log WHERE action='second_look.disposition' AND outcome='deny'")).rows[0].n; assert.equal(denied, 1, 'the refusal is on the audit trail');
-  await assert.rejects(() => e.db.query("INSERT INTO second_look_dispositions (id, agency_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ('d1', 't', $1, $2, 'not_reviewed', NULL, 'x')", [run.id, item.predictionId]), /check|violates/i);
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        supervisor,
+        run.id,
+        item.predictionId,
+        "not_reviewed",
+      ),
+    /Say why/i,
+  );
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        supervisor,
+        run.id,
+        item.predictionId,
+        "not_reviewed",
+        "too short",
+      ),
+    /Say why/i,
+  );
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        reviewer,
+        run.id,
+        item.predictionId,
+        "reviewed_no_issue",
+      ),
+    (x: any) => x.status === 403,
+  );
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        supervisor,
+        run.id,
+        item.predictionId,
+        "bogus" as any,
+      ),
+    /Choose/,
+  );
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        supervisor,
+        run.id,
+        randomUUID(),
+        "reviewed_no_issue",
+      ),
+    (x: any) => x.status === 404,
+  );
+  await svc.recordDisposition(
+    supervisor,
+    run.id,
+    item.predictionId,
+    "not_reviewed",
+    "Case closed before the file arrived",
+  );
+  const last = await svc.recordDisposition(
+    supervisor,
+    run.id,
+    item.predictionId,
+    "reviewed_corrected",
+  );
+  assert.equal(
+    last.disposition,
+    "reviewed_corrected",
+    "a later decision replaces the earlier one in the list",
+  );
+  assert.equal(
+    (
+      await e.db.query<any>(
+        "SELECT count(*)::int n FROM second_look_dispositions WHERE prediction_id=$1",
+        [item.predictionId],
+      )
+    ).rows[0].n,
+    2,
+    "but the earlier one is kept",
+  );
+  for (const sql of [
+    "UPDATE second_look_dispositions SET reason=$1",
+    "DELETE FROM second_look_dispositions WHERE $1::text IS NOT NULL",
+    "UPDATE second_look_worklist SET position=position WHERE $1::text IS NOT NULL",
+    "DELETE FROM second_look_runs WHERE $1::text IS NOT NULL",
+    "TRUNCATE second_look_worklist",
+  ])
+    await assert.rejects(
+      () => e.db.query(sql, sql.includes("$1") ? ["x"] : []),
+      /append-only|cannot truncate/,
+    );
+  const denied = (
+    await e.db.query<any>(
+      "SELECT count(*)::int n FROM audit_log WHERE action='second_look.disposition' AND outcome='deny'",
+    )
+  ).rows[0].n;
+  assert.equal(denied, 1, "the refusal is on the audit trail");
+  await assert.rejects(
+    () =>
+      e.db.query(
+        "INSERT INTO second_look_dispositions (id, agency_id, run_id, prediction_id, disposition, reason, decided_by) VALUES ('d1', 't', $1, $2, 'not_reviewed', NULL, 'x')",
+        [run.id, item.predictionId],
+      ),
+    /check|violates/i,
+  );
 });
 
-test('the run report compares how many cases in each group were found to need correction, and only state analytics may read it', async () => {
+test("the run report compares how many cases in each group were found to need correction, and only state analytics may read it", async () => {
   const { svc, supervisor, director } = await world();
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
   const items = await svc.workList(director, run.id);
-  const flagged = items.filter((x) => x.arm === 'flagged'), comp = items.filter((x) => x.arm === 'comparison');
-  for (const f of flagged.slice(0, 4)) await svc.recordDisposition(supervisor, run.id, f.predictionId, 'reviewed_corrected');
-  await svc.recordDisposition(supervisor, run.id, flagged[4].predictionId, 'reviewed_no_issue');
-  await svc.recordDisposition(supervisor, run.id, flagged[5].predictionId, 'not_reviewed', 'Reviewer on leave this week');
-  for (const c of comp.slice(0, 5)) await svc.recordDisposition(supervisor, run.id, c.predictionId, 'reviewed_no_issue');
-  await svc.recordDisposition(supervisor, run.id, comp[5].predictionId, 'reviewed_corrected');
+  const flagged = items.filter((x) => x.arm === "flagged"),
+    comp = items.filter((x) => x.arm === "comparison");
+  for (const f of flagged.slice(0, 4))
+    await svc.recordDisposition(
+      supervisor,
+      run.id,
+      f.predictionId,
+      "reviewed_corrected",
+    );
+  await svc.recordDisposition(
+    supervisor,
+    run.id,
+    flagged[4].predictionId,
+    "reviewed_no_issue",
+  );
+  await svc.recordDisposition(
+    supervisor,
+    run.id,
+    flagged[5].predictionId,
+    "not_reviewed",
+    "Reviewer on leave this week",
+  );
+  for (const c of comp.slice(0, 5))
+    await svc.recordDisposition(
+      supervisor,
+      run.id,
+      c.predictionId,
+      "reviewed_no_issue",
+    );
+  await svc.recordDisposition(
+    supervisor,
+    run.id,
+    comp[5].predictionId,
+    "reviewed_corrected",
+  );
   const r = await svc.runReport(director, run.id);
-  assert.deepEqual(r.flagged, { onList: 10, decided: 6, notReviewed: 1, reviewed: 5, corrected: 4 });
-  assert.deepEqual(r.comparison, { onList: 10, decided: 6, notReviewed: 0, reviewed: 6, corrected: 1 });
-  assert.equal(r.provenance, 'unvalidated_prior'); assert.equal(r.nCases, 52);
-  await assert.rejects(() => svc.runReport(supervisor, run.id), (x: any) => x.status === 403);
-  await assert.rejects(() => svc.workList(human('x', 'county_staff'), run.id), (x: any) => x.status === 403);
-  assert.deepEqual(await svc.workList(human('x', 'qc_reviewer'), run.id), [], 'a reviewer sees only what was given to them, which is nothing yet');
+  assert.deepEqual(r.flagged, {
+    onList: 10,
+    decided: 6,
+    notReviewed: 1,
+    reviewed: 5,
+    corrected: 4,
+  });
+  assert.deepEqual(r.comparison, {
+    onList: 10,
+    decided: 6,
+    notReviewed: 0,
+    reviewed: 6,
+    corrected: 1,
+  });
+  assert.equal(r.provenance, "unvalidated_prior");
+  assert.equal(r.nCases, 52);
+  await assert.rejects(
+    () => svc.runReport(supervisor, run.id),
+    (x: any) => x.status === 403,
+  );
+  await assert.rejects(
+    () => svc.workList(human("x", "county_staff"), run.id),
+    (x: any) => x.status === 403,
+  );
+  assert.deepEqual(
+    await svc.workList(human("x", "qc_reviewer"), run.id),
+    [],
+    "a reviewer sees only what was given to them, which is nothing yet",
+  );
 });
 
 async function withReviewers(w: Awaited<ReturnType<typeof world>>) {
   const { e } = w;
-  const t = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1')).rows[0].agency_id;
-  const mkUser = async (id: string, supervisor: string | null, role = 'qc_reviewer') => {
-    await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)", [id, t, `${id}@example.test`, id, supervisor]);
-    await e.db.query('INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)', [id, role]);
+  const t = (await e.db.query<any>("SELECT agency_id FROM cases LIMIT 1"))
+    .rows[0].agency_id;
+  const mkUser = async (
+    id: string,
+    supervisor: string | null,
+    role = "qc_reviewer",
+  ) => {
+    await e.db.query(
+      "INSERT INTO users (id, agency_id, email, display_name, kind, status, supervisor_id) VALUES ($1,$2,$3,$4,'human','active',$5)",
+      [id, t, `${id}@example.test`, id, supervisor],
+    );
+    await e.db.query(
+      "INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)",
+      [id, role],
+    );
   };
-  await mkUser('sup-1', null, 'qc_supervisor'); await mkUser('sup-2', null, 'qc_supervisor');
-  await mkUser('rev-a', 'sup-1'); await mkUser('rev-b', 'sup-1'); await mkUser('rev-c', 'sup-2');
-  return { revA: human('rev-a', 'qc_reviewer'), revB: human('rev-b', 'qc_reviewer') };
+  await mkUser("sup-1", null, "qc_supervisor");
+  await mkUser("sup-2", null, "qc_supervisor");
+  await mkUser("rev-a", "sup-1");
+  await mkUser("rev-b", "sup-1");
+  await mkUser("rev-c", "sup-2");
+  return {
+    revA: human("rev-a", "qc_reviewer"),
+    revB: human("rev-b", "qc_reviewer"),
+  };
 }
 
-test('delegation: a supervisor gives a case to their own reviewer, who then sees and decides only that case; the arm stays hidden until they decide', async () => {
-  const w = await world(); const { e, svc, supervisor } = w; const { revA, revB } = await withReviewers(w);
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
+test("delegation: a supervisor gives a case to their own reviewer, who then sees and decides only that case; the arm stays hidden until they decide", async () => {
+  const w = await world();
+  const { e, svc, supervisor } = w;
+  const { revA, revB } = await withReviewers(w);
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
   const [first, second] = await svc.workList(supervisor, run.id);
-  const given = await svc.assign(supervisor, run.id, first.predictionId, 'rev-a');
-  assert.equal(given.assignedTo, 'rev-a');
+  const given = await svc.assign(
+    supervisor,
+    run.id,
+    first.predictionId,
+    "rev-a",
+  );
+  assert.equal(given.assignedTo, "rev-a");
   const mine = await svc.workList(revA, run.id);
-  assert.deepEqual(mine.map((x) => x.predictionId), [first.predictionId]); assert.equal(mine[0].arm, undefined, 'a reviewer is not told why the case is on the list');
-  assert.deepEqual(await svc.workList(revB, run.id), [], 'another reviewer sees nothing');
-  await assert.rejects(() => svc.recordDisposition(revB, run.id, first.predictionId, 'reviewed_no_issue'), (x: any) => x.status === 403);
-  await assert.rejects(() => svc.recordDisposition(revA, run.id, second.predictionId, 'reviewed_no_issue'), (x: any) => x.status === 403, 'an unassigned case cannot be decided');
-  const done = await svc.recordDisposition(revA, run.id, first.predictionId, 'reviewed_corrected');
-  assert.ok(done.arm, 'after deciding, the reviewer is shown why'); assert.equal(done.disposition, 'reviewed_corrected');
-  await svc.assign(supervisor, run.id, first.predictionId, 'rev-b');
-  assert.deepEqual(await svc.workList(revA, run.id), [], 'a later assignment replaces the earlier one');
-  assert.equal((await e.db.query<any>('SELECT count(*)::int n FROM second_look_assignments WHERE prediction_id=$1', [first.predictionId])).rows[0].n, 2, 'both assignments are kept');
-  await assert.rejects(() => e.db.query('UPDATE second_look_assignments SET assigned_to=$1', ['rev-a']), /append-only/);
+  assert.deepEqual(
+    mine.map((x) => x.predictionId),
+    [first.predictionId],
+  );
+  assert.equal(
+    mine[0].arm,
+    undefined,
+    "a reviewer is not told why the case is on the list",
+  );
+  assert.deepEqual(
+    await svc.workList(revB, run.id),
+    [],
+    "another reviewer sees nothing",
+  );
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        revB,
+        run.id,
+        first.predictionId,
+        "reviewed_no_issue",
+      ),
+    (x: any) => x.status === 403,
+  );
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        revA,
+        run.id,
+        second.predictionId,
+        "reviewed_no_issue",
+      ),
+    (x: any) => x.status === 403,
+    "an unassigned case cannot be decided",
+  );
+  const done = await svc.recordDisposition(
+    revA,
+    run.id,
+    first.predictionId,
+    "reviewed_corrected",
+  );
+  assert.ok(done.arm, "after deciding, the reviewer is shown why");
+  assert.equal(done.disposition, "reviewed_corrected");
+  await svc.assign(supervisor, run.id, first.predictionId, "rev-b");
+  assert.deepEqual(
+    await svc.workList(revA, run.id),
+    [],
+    "a later assignment replaces the earlier one",
+  );
+  assert.equal(
+    (
+      await e.db.query<any>(
+        "SELECT count(*)::int n FROM second_look_assignments WHERE prediction_id=$1",
+        [first.predictionId],
+      )
+    ).rows[0].n,
+    2,
+    "both assignments are kept",
+  );
+  await assert.rejects(
+    () =>
+      e.db.query("UPDATE second_look_assignments SET assigned_to=$1", [
+        "rev-a",
+      ]),
+    /append-only/,
+  );
 });
 
-test('delegation: only a supervisor assigns, only to an active reviewer who reports to them, and the screen reader roles cannot assign or decide', async () => {
-  const w = await world(); const { svc, supervisor, director } = w; const { revA } = await withReviewers(w);
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
+test("delegation: only a supervisor assigns, only to an active reviewer who reports to them, and the screen reader roles cannot assign or decide", async () => {
+  const w = await world();
+  const { svc, supervisor, director } = w;
+  const { revA } = await withReviewers(w);
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
   const item = (await svc.workList(supervisor, run.id))[0];
-  await assert.rejects(() => svc.assign(revA, run.id, item.predictionId, 'rev-a'), (x: any) => x.status === 403);
-  await assert.rejects(() => svc.assign(director, run.id, item.predictionId, 'rev-a'), (x: any) => x.status === 403);
-  await assert.rejects(() => svc.recordDisposition(director, run.id, item.predictionId, 'reviewed_no_issue'), (x: any) => x.status === 403);
-  await assert.rejects(() => svc.assign(supervisor, run.id, item.predictionId, 'rev-c'), (x: any) => x.status === 400, 'rev-c reports to another supervisor');
-  await assert.rejects(() => svc.assign(supervisor, run.id, item.predictionId, 'sup-2'), (x: any) => x.status === 400, 'the assignee must be a reviewer');
-  await assert.rejects(() => svc.assign(supervisor, run.id, randomUUID(), 'rev-a'), (x: any) => x.status === 404);
+  await assert.rejects(
+    () => svc.assign(revA, run.id, item.predictionId, "rev-a"),
+    (x: any) => x.status === 403,
+  );
+  await assert.rejects(
+    () => svc.assign(director, run.id, item.predictionId, "rev-a"),
+    (x: any) => x.status === 403,
+  );
+  await assert.rejects(
+    () =>
+      svc.recordDisposition(
+        director,
+        run.id,
+        item.predictionId,
+        "reviewed_no_issue",
+      ),
+    (x: any) => x.status === 403,
+  );
+  await assert.rejects(
+    () => svc.assign(supervisor, run.id, item.predictionId, "rev-c"),
+    (x: any) => x.status === 400,
+    "rev-c reports to another supervisor",
+  );
+  await assert.rejects(
+    () => svc.assign(supervisor, run.id, item.predictionId, "sup-2"),
+    (x: any) => x.status === 400,
+    "the assignee must be a reviewer",
+  );
+  await assert.rejects(
+    () => svc.assign(supervisor, run.id, randomUUID(), "rev-a"),
+    (x: any) => x.status === 404,
+  );
 });
 
-
-test('an empty month is a 404 and a malformed month a 400, and nothing is written', async () => {
+test("an empty month is a 404 and a malformed month a 400, and nothing is written", async () => {
   const { e, svc } = await world(5, 0);
-  await assert.rejects(() => svc.scoreFile('2030-01', everyone(), 'job:second_look'), (x: any) => x.status === 404);
-  await assert.rejects(() => svc.scoreFile('2026-13', everyone(), 'job:second_look'), (x: any) => x.status === 400);
-  await assert.rejects(() => svc.scoreFile("2026-09'; DROP TABLE cases;--", everyone(), 'job:second_look'), (x: any) => x.status === 400);
-  assert.equal((await e.db.query<any>('SELECT count(*)::int n FROM second_look_runs')).rows[0].n, 0);
+  await assert.rejects(
+    () => svc.scoreFile("2030-01", everyone(), "job:second_look"),
+    (x: any) => x.status === 404,
+  );
+  await assert.rejects(
+    () => svc.scoreFile("2026-13", everyone(), "job:second_look"),
+    (x: any) => x.status === 400,
+  );
+  await assert.rejects(
+    () =>
+      svc.scoreFile(
+        "2026-09'; DROP TABLE cases;--",
+        everyone(),
+        "job:second_look",
+      ),
+    (x: any) => x.status === 400,
+  );
+  assert.equal(
+    (await e.db.query<any>("SELECT count(*)::int n FROM second_look_runs"))
+      .rows[0].n,
+    0,
+  );
 });
 
-test('the file run is audited with counts and the list digest but no case figures', async () => {
-  const { e, svc } = await world(); const model = bigOnly();
-  const run = await svc.scoreFile(MONTH, model, 'job:second_look');
-  const a = (await e.db.query<any>("SELECT detail, actor_id FROM audit_log WHERE action='second_look.file_run' AND resource_id=$1", [run.id])).rows[0];
-  const d = typeof a.detail === 'string' ? JSON.parse(a.detail) : a.detail;
-  assert.equal(a.actor_id, 'job:second_look'); assert.equal(d.cases, 52); assert.equal(d.sha256, model.list.fileSha256); assert.doesNotMatch(JSON.stringify(d), /income|rent|wage|earned/i);
+test("the file run is audited with counts and the list digest but no case figures", async () => {
+  const { e, svc } = await world();
+  const model = bigOnly();
+  const run = await svc.scoreFile(MONTH, model, "job:second_look");
+  const a = (
+    await e.db.query<any>(
+      "SELECT detail, actor_id FROM audit_log WHERE action='second_look.file_run' AND resource_id=$1",
+      [run.id],
+    )
+  ).rows[0];
+  const d = typeof a.detail === "string" ? JSON.parse(a.detail) : a.detail;
+  assert.equal(a.actor_id, "job:second_look");
+  assert.equal(d.cases, 52);
+  assert.equal(d.sha256, model.list.fileSha256);
+  assert.doesNotMatch(JSON.stringify(d), /income|rent|wage|earned/i);
 });
 
-test('indexing the rules once gives exactly the answer of screening case by case, on the real Delaware list', async () => {
-  const { loadSecondLookModel } = await import('../src/domain/secondLookService.js');
-  const model = loadSecondLookModel('blended_delivery_Delaware_2022_2024_budget05.csv', SECOND_LOOK_DIR, ['core', 'buffer']);
-  const idx = indexRules(model.list, ['core', 'buffer']);
-  const f: any = new Proxy({}, { get: (_t, k) => (k === 'HH_size_n' ? { ok: true, value: 3 } : { ok: true, value: 0 }) });
-  assert.deepEqual(secondLookIndexed(idx, f), secondLookCase(model.list, f, { roles: ['core', 'buffer'] }));
+test("indexing the rules once gives exactly the answer of screening case by case, on the real Delaware list", async () => {
+  const { loadSecondLookModel } =
+    await import("../src/domain/secondLookService.js");
+  const model = loadSecondLookModel(
+    "blended_delivery_Delaware_2022_2024_budget05.csv",
+    SECOND_LOOK_DIR,
+    ["core", "buffer"],
+  );
+  const idx = indexRules(model.list, ["core", "buffer"]);
+  const f: any = new Proxy(
+    {},
+    {
+      get: (_t, k) =>
+        k === "HH_size_n" ? { ok: true, value: 3 } : { ok: true, value: 0 },
+    },
+  );
+  assert.deepEqual(
+    secondLookIndexed(idx, f),
+    secondLookCase(model.list, f, { roles: ["core", "buffer"] }),
+  );
   assert.throws(() => indexRules(model.list, []), /no rule roles/);
 });
 
-test('a list already loaded is reused only while its file and manifest are unchanged; any change is checked against the digest again', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cache-')); mkdirSync(join(dir, 'lists'));
-  const file = 'blended_delivery_Delaware_2022_2024_budget05.csv';
-  copyFileSync(join(SECOND_LOOK_DIR, 'lists', file), join(dir, 'lists', file)); copyFileSync(join(SECOND_LOOK_DIR, 'MANIFEST.json'), join(dir, 'MANIFEST.json'));
-  const a = loadDeliveredList(dir, file), b = loadDeliveredList(dir, file);
-  assert.equal(a, b, 'the second load is the same checked object, not a second read');
-  writeFileSync(join(dir, 'lists', file), readFileSync(join(dir, 'lists', file), 'utf8') + '\n999,core,"HH_size_n >= 1",1,national,0.5,0.4,1,1\n');
-  assert.throws(() => loadDeliveredList(dir, file), /manifest digest/, 'a changed file is refused, never served from the cache');
+test("a list already loaded is reused only while its file and manifest are unchanged; any change is checked against the digest again", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cache-"));
+  mkdirSync(join(dir, "lists"));
+  const file = "blended_delivery_Delaware_2022_2024_budget05.csv";
+  copyFileSync(join(SECOND_LOOK_DIR, "lists", file), join(dir, "lists", file));
+  copyFileSync(
+    join(SECOND_LOOK_DIR, "MANIFEST.json"),
+    join(dir, "MANIFEST.json"),
+  );
+  const a = loadDeliveredList(dir, file),
+    b = loadDeliveredList(dir, file);
+  assert.equal(
+    a,
+    b,
+    "the second load is the same checked object, not a second read",
+  );
+  writeFileSync(
+    join(dir, "lists", file),
+    readFileSync(join(dir, "lists", file), "utf8") +
+      '\n999,core,"HH_size_n >= 1",1,national,0.5,0.4,1,1\n',
+  );
+  assert.throws(
+    () => loadDeliveredList(dir, file),
+    /manifest digest/,
+    "a changed file is refused, never served from the cache",
+  );
 });
 
-test('PROOF 1 (by reading the code and the schema): the file run never names the sample tables or the sampling code, and its tables never point at them', async () => {
-  for (const f of ['src/domain/secondLookService.ts', 'src/domain/secondLookRules.ts']) {
-    const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '');
-    assert.doesNotMatch(src, /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i, f);
+test("PROOF 1 (by reading the code and the schema): the file run never names the sample tables or the sampling code, and its tables never point at them", async () => {
+  for (const f of [
+    "src/domain/secondLookService.ts",
+    "src/domain/secondLookRules.ts",
+  ]) {
+    const src = readFileSync(f, "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*(\/\/|--).*$/gm, "");
+    assert.doesNotMatch(
+      src,
+      /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i,
+      f,
+    );
   }
-  assert.deepEqual((await foreignKeysFrom(['second_look_'])).filter((x) => /-> sample_/.test(x)), [], 'second-look tables must not point at the sample tables');
+  assert.deepEqual(
+    (await foreignKeysFrom(["second_look_"])).filter((x) =>
+      /-> sample_/.test(x),
+    ),
+    [],
+    "second-look tables must not point at the sample tables",
+  );
 });
 
-test('PROOF 2 (by running it): scoring a whole month and working its list leaves the sample frames, plans, drawn list and the cases exactly as they were', async () => {
+test("PROOF 2 (by running it): scoring a whole month and working its list leaves the sample frames, plans, drawn list and the cases exactly as they were", async () => {
   const { e, svc, supervisor } = await world();
   const before = await snapshot(e);
-  const run = await svc.scoreFile(MONTH, bigOnly(), 'job:second_look');
-  for (const x of (await svc.workList(supervisor, run.id)).slice(0, 5)) await svc.recordDisposition(supervisor, run.id, x.predictionId, 'reviewed_corrected');
-  await svc.scoreFile(MONTH, everyone(), 'job:second_look');
+  const run = await svc.scoreFile(MONTH, bigOnly(), "job:second_look");
+  for (const x of (await svc.workList(supervisor, run.id)).slice(0, 5))
+    await svc.recordDisposition(
+      supervisor,
+      run.id,
+      x.predictionId,
+      "reviewed_corrected",
+    );
+  await svc.scoreFile(MONTH, everyone(), "job:second_look");
   assert.deepEqual(await snapshot(e), before);
 });

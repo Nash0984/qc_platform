@@ -31,9 +31,9 @@ Keycloak's SCIM feature only receives users; it cannot send them to the platform
 
 Checked in a browser on 2026-10-15 against Keycloak 26.8.0:
 
-| Action in Keycloak                                                                    | Platform sessions                                                                 |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Administrator signs the user out (Users, Sessions, Sign out; or the admin API logout) | Ended within 2 seconds                                                            |
+| Action in Keycloak                                                                    | Platform sessions                                                                                  |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Administrator signs the user out (Users, Sessions, Sign out; or the admin API logout) | Ended within 2 seconds                                                                             |
 | Administrator disables the user                                                       | Refused at the next hourly provider check, so within one hour (64 seconds with a one-minute check) |
 
 Disabling sends no signal, so the hourly provider check (docs/AUTH_DESIGN.md) is what ends access: at the check Keycloak shows its sign-in page and the platform keeps refusing the session. To end access at once, a Keycloak administrator disables the person and also signs them out. Okta sends SCIM deactivation, which ends sessions on its own (`src/routes/scim.ts`).

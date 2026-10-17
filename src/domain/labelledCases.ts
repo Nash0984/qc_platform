@@ -13,7 +13,7 @@ import type { Db } from "../db/client.js";
 import { q } from "../db/client.js";
 import { calc, type Inputs } from "./calc.js";
 import type { QcRules } from "./qcRules.js";
-import { authorizedNet, type CaseData } from './cases.js';
+import { authorizedNet, type CaseData } from "./cases.js";
 import { secondLookFeatures, type CertFacts } from "./secondLookFeatures.js";
 import type { LabelledCase } from "./secondLookBacktest.js";
 import { caseSchema } from "../iee/canonical.js";
@@ -90,12 +90,19 @@ export function labelReview(
     cert: certFactsOf(r.data),
   });
   const tol = qc.toleranceCentsOrNull(r.sampleMonth);
-  if (rule === "fns" && r.item8 !== 1 && r.item8 !== 4 && tol === null) return "no_tolerance";
-  const error = rule === "any_variance"
-    ? r.item8 !== 1
-    : r.item8 === 4 || (r.item8 !== 1 && Math.abs(r.errorAmountCents) > (tol as number));
+  if (rule === "fns" && r.item8 !== 1 && r.item8 !== 4 && tol === null)
+    return "no_tolerance";
+  const error =
+    rule === "any_variance"
+      ? r.item8 !== 1
+      : r.item8 === 4 ||
+        (r.item8 !== 1 && Math.abs(r.errorAmountCents) > (tol as number));
   const elements = error
-    ? [...new Set((r.data.findings ?? []).map((f: { elem: number }) => String(f.elem)))]
+    ? [
+        ...new Set(
+          (r.data.findings ?? []).map((f: { elem: number }) => String(f.elem)),
+        ),
+      ]
     : undefined;
   return {
     key: r.id,
@@ -111,12 +118,17 @@ export function labelReview(
 /**
  * Every cleared, random-sample, active SNAP QC case of the agency with a frozen result, labelled. QA reviews (kind 'qa') and negative
  * cases are left out: only the random QC sample gives labels that measure the whole caseload (7 CFR 275.11).
+ * @public The training job is to call this (plan Phase 1); no caller yet.
  */
 export async function loadLabelledCases(
   db: Db,
   agencyId: string,
   qc: QcRules,
-  opts: { fromMonth?: string; toMonth?: string; errorLabel?: ErrorLabelRule } = {},
+  opts: {
+    fromMonth?: string;
+    toMonth?: string;
+    errorLabel?: ErrorLabelRule;
+  } = {},
 ): Promise<LabelledSet> {
   const rows = await q<any>(
     db,

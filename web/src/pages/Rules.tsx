@@ -24,27 +24,89 @@ import type { Health, RuleRow } from "./rules/ruleDisplay";
 
 /** Rules workspace: what is in force, how well each rule is sourced, a what-if evaluator, and the reviewer code lists. */
 export default function Rules() {
-  const { data, error, loading, reload } = useApi<{ rows: RuleRow[]; health: Health }>("/api/rules");
+  const { data, error, loading, reload } = useApi<{
+    rows: RuleRow[];
+    health: Health;
+  }>("/api/rules");
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState("rules"); const [form, setForm] = useState<{ mode: "revise" | "new"; base: any } | null>(null);
+  const [tab, setTab] = useState("rules");
+  const [form, setForm] = useState<{
+    mode: "revise" | "new";
+    base: any;
+  } | null>(null);
   const canSee = hasAny("config:read", "param:propose");
-  const pending = useApi<any[]>(canSee ? "/api/rule-changes?status=proposed" : null);
+  const pending = useApi<any[]>(
+    canSee ? "/api/rule-changes?status=proposed" : null,
+  );
   void has;
-  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />; if (!data) return null;
+  if (loading) return <Loading />;
+  if (error) return <ErrorBox e={error} />;
+  if (!data) return null;
   return (
     <>
-      <PageHead title="Rules and sources" sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Federal, State and office versions are kept side by side with their effective dates." />
+      <PageHead
+        title="Rules and sources"
+        sub="Every rule the review uses, where it comes from, and how far it has been checked against that source. Federal, State and office versions are kept side by side with their effective dates."
+      />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="rules">Rules ({data.health.inForce})</TabsTrigger><TabsTrigger value="try">Try it</TabsTrigger>{canSee && <TabsTrigger value="changes">Changes{pending.data?.length ? ` (${pending.data.length})` : ""}</TabsTrigger>}<TabsTrigger value="el">Elements</TabsTrigger><TabsTrigger value="na">Nature of error</TabsTrigger><TabsTrigger value="ca">Cause of error</TabsTrigger></TabsList>
-        <TabsContent value="rules"><RulesList rows={data.rows} health={data.health} onOpen={setOpen} /></TabsContent>
-        <TabsContent value="try"><TryIt ids={[...new Set(data.rows.map((r) => r.id))].sort()} /></TabsContent>
-        {canSee && <TabsContent value="changes"><ChangesTab onChanged={() => { reload(); pending.reload(); }} /></TabsContent>}
-        <TabsContent value="el"><Codes kind="el" /></TabsContent>
-        <TabsContent value="na"><Codes kind="na" /></TabsContent>
-        <TabsContent value="ca"><Codes kind="ca" /></TabsContent>
+        <TabsList className="mb-4 h-auto max-w-full flex-wrap justify-start">
+          <TabsTrigger value="rules">Rules ({data.health.inForce})</TabsTrigger>
+          <TabsTrigger value="try">Try it</TabsTrigger>
+          {canSee && (
+            <TabsTrigger value="changes">
+              Changes{pending.data?.length ? ` (${pending.data.length})` : ""}
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="el">Elements</TabsTrigger>
+          <TabsTrigger value="na">Nature of error</TabsTrigger>
+          <TabsTrigger value="ca">Cause of error</TabsTrigger>
+        </TabsList>
+        <TabsContent value="rules">
+          <RulesList rows={data.rows} health={data.health} onOpen={setOpen} />
+        </TabsContent>
+        <TabsContent value="try">
+          <TryIt ids={[...new Set(data.rows.map((r) => r.id))].sort()} />
+        </TabsContent>
+        {canSee && (
+          <TabsContent value="changes">
+            <ChangesTab
+              onChanged={() => {
+                reload();
+                pending.reload();
+              }}
+            />
+          </TabsContent>
+        )}
+        <TabsContent value="el">
+          <Codes kind="el" />
+        </TabsContent>
+        <TabsContent value="na">
+          <Codes kind="na" />
+        </TabsContent>
+        <TabsContent value="ca">
+          <Codes kind="ca" />
+        </TabsContent>
       </Tabs>
-      <RuleDetail id={open} onClose={() => setOpen(null)} onPropose={(mode, base) => { setOpen(null); setForm({ mode, base }); }} />
-      {form && <ChangeForm base={form.base} mode={form.mode} onClose={() => setForm(null)} onDone={() => { setForm(null); setTab("changes"); pending.reload(); }} />}
+      <RuleDetail
+        id={open}
+        onClose={() => setOpen(null)}
+        onPropose={(mode, base) => {
+          setOpen(null);
+          setForm({ mode, base });
+        }}
+      />
+      {form && (
+        <ChangeForm
+          base={form.base}
+          mode={form.mode}
+          onClose={() => setForm(null)}
+          onDone={() => {
+            setForm(null);
+            setTab("changes");
+            pending.reload();
+          }}
+        />
+      )}
     </>
   );
 }

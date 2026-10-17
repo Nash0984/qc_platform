@@ -1,9 +1,0 @@
-jurisdiction_code	jurisdiction_layer	evidentiary_tier_note	snap_bbce_percent	_factcheck_note	source_file
-MD	state				jawn_ALL_wic_adjunct_8.csv
-PA	state		200	CORRECTED 2026-09-06: was None%, verified against official USDA FNA BBCE chart (fna.usda.gov/snap/broad-based-categorical-eligibility, page updated 2026-06-29) = 200%. NOTE: secondary sources are genuinely split between 160% and 200% for PA even when claiming to cite USDA directly - the official USDA chart itself says 200%, used here as controlling, but this contested pattern is worth a second human check given how many secondary sources disagree.	jawn_ALL_wic_adjunct_8.csv
-DC	state				jawn_ALL_wic_adjunct_8.csv
-NM	state		200	CORRECTED 2026-09-06: was None%, verified against official USDA FNA BBCE chart (fna.usda.gov/snap/broad-based-categorical-eligibility, page updated 2026-06-29) = 200%.	jawn_ALL_wic_adjunct_8.csv
-VA	state				jawn_ALL_wic_adjunct_8.csv
-IN	state				jawn_ALL_wic_adjunct_8.csv
-UT	state				jawn_ALL_wic_adjunct_8.csv
-MI	state		200	CORRECTED 2026-09-06: was None%, verified against official USDA FNA BBCE chart (fna.usda.gov/snap/broad-based-categorical-eligibility, page updated 2026-06-29) = 200%.	jawn_ALL_wic_adjunct_8.csv

@@ -13,63 +13,226 @@ import { toast } from "sonner";
 import { api, has, fmtD } from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
-import { Actions, AreaField, Form, TextField, useCheck } from "@/components/app/form";
-import { Banner, Chip, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
+import {
+  Actions,
+  AreaField,
+  Form,
+  TextField,
+  useCheck,
+} from "@/components/app/form";
+import {
+  Banner,
+  Chip,
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHead,
+  Panel,
+} from "@/components/app/bits";
 
 const err = (e: unknown) => toast.error((e as Error).message);
-const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = { pending: "warn", enabled: "bad", closed: "neutral", expired: "neutral" };
+const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = {
+  pending: "warn",
+  enabled: "bad",
+  closed: "neutral",
+  expired: "neutral",
+};
 
-const WORD: Record<string, string> = { pending: "Waiting for approval", enabled: "On now", closed: "Switched off", expired: "Ran out" };
+const WORD: Record<string, string> = {
+  pending: "Waiting for approval",
+  enabled: "On now",
+  closed: "Switched off",
+  expired: "Ran out",
+};
 
 /** Emergency account: two different people must approve before it switches on, and it switches off by itself. */
 export default function BreakGlass() {
   const { data, error, loading, reload } = useApi<any[]>("/api/break-glass");
-  const st = useApi<{ configured: boolean; accountExists: boolean; maxHours: number | null }>("/api/break-glass/state");
-  const stepUp = useStepUp(); const [why, setWhy] = useState(""); const [pw, setPw] = useState("");
-  const ask = useCheck([["why", why.trim().length >= 10, "Write at least 10 characters on what the emergency is"]]);
-  const mk = useCheck([["pw", pw.length >= 14, "Enter a password of at least 14 characters"]]);
-  if (loading || st.loading) return <Loading />; if (error) return <ErrorBox e={error} />;
-  const send = async () => { try { await api("POST", "/api/break-glass/requests", { reason: why.trim() }); toast.success("Request sent for approval"); setWhy(""); reload(); } catch (e) { err(e); } };
-  const approve = async (id: string) => { try { await stepUp(() => api("POST", `/api/break-glass/requests/${id}/approve`, {})); toast.success("Approved"); reload(); } catch (e) { err(e); } };
-  const close = async (id: string) => { try { await api("POST", `/api/break-glass/requests/${id}/close`, {}); toast.success("Account switched off"); reload(); } catch (e) { err(e); } };
-  const setup = async () => { try { await stepUp(() => api("POST", "/api/break-glass/provision", { password: pw })); toast.success("Emergency account created. It stays switched off."); setPw(""); st.reload(); } catch (e) { err(e); } };
-  const s = st.data; const ready = !s || s.accountExists; const hours = s?.maxHours;
+  const st = useApi<{
+    configured: boolean;
+    accountExists: boolean;
+    maxHours: number | null;
+  }>("/api/break-glass/state");
+  const stepUp = useStepUp();
+  const [why, setWhy] = useState("");
+  const [pw, setPw] = useState("");
+  const ask = useCheck([
+    [
+      "why",
+      why.trim().length >= 10,
+      "Write at least 10 characters on what the emergency is",
+    ],
+  ]);
+  const mk = useCheck([
+    ["pw", pw.length >= 14, "Enter a password of at least 14 characters"],
+  ]);
+  if (loading || st.loading) return <Loading />;
+  if (error) return <ErrorBox e={error} />;
+  const send = async () => {
+    try {
+      await api("POST", "/api/break-glass/requests", { reason: why.trim() });
+      toast.success("Request sent for approval");
+      setWhy("");
+      reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  const approve = async (id: string) => {
+    try {
+      await stepUp(() =>
+        api("POST", `/api/break-glass/requests/${id}/approve`, {}),
+      );
+      toast.success("Approved");
+      reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  const close = async (id: string) => {
+    try {
+      await api("POST", `/api/break-glass/requests/${id}/close`, {});
+      toast.success("Account switched off");
+      reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  const setup = async () => {
+    try {
+      await stepUp(() =>
+        api("POST", "/api/break-glass/provision", { password: pw }),
+      );
+      toast.success("Emergency account created. It stays switched off.");
+      setPw("");
+      st.reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  const s = st.data;
+  const ready = !s || s.accountExists;
+  const hours = s?.maxHours;
   const limit = hours ? `for up to ${hours} hours` : "for a limited time";
 
   const setupPanel = has("user:admin") && s?.configured && !s.accountExists && (
-    <Panel title="Step 1: Set up the emergency account" hint="Do this once. The account is created switched off. Nobody can ask for emergency access until it exists." className="mb-4">
+    <Panel
+      title="Step 1: Set up the emergency account"
+      hint="Do this once. The account is created switched off. Nobody can ask for emergency access until it exists."
+      className="mb-4"
+    >
       <Form check={mk} onSubmit={mk.submit(setup)}>
-        <TextField id={mk.id("pw")} error={mk.err("pw")} label="Password for the emergency account" hint="At least 14 characters. Store it in a sealed place, not in this system." type="password" autoComplete="new-password" className="max-w-sm" value={pw} onChange={(e) => setPw(e.target.value)} />
-        <Actions><Button type="submit">Create the emergency account</Button></Actions>
+        <TextField
+          id={mk.id("pw")}
+          error={mk.err("pw")}
+          label="Password for the emergency account"
+          hint="At least 14 characters. Store it in a sealed place, not in this system."
+          type="password"
+          autoComplete="new-password"
+          className="max-w-sm"
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+        />
+        <Actions>
+          <Button type="submit">Create the emergency account</Button>
+        </Actions>
       </Form>
-    </Panel>);
+    </Panel>
+  );
 
   return (
     <>
-      <PageHead title="Emergency access" sub="Use only when normal sign-in is not possible. Every sign-in with this account is recorded." />
-      <Banner tone="warn">Two people other than the requester must approve. The account then turns on {limit} and switches itself off.</Banner>
-      {s && !s.configured && <Banner tone="info">Emergency access is not set up for this State yet. Your technical team sets the emergency account email and time limit first. See State configuration.</Banner>}
-      {!has("breakglass:request") && !has("breakglass:approve") && <Banner tone="info">You can read these requests. You cannot ask for, approve or switch off emergency access.</Banner>}
+      <PageHead
+        title="Emergency access"
+        sub="Use only when normal sign-in is not possible. Every sign-in with this account is recorded."
+      />
+      <Banner tone="warn">
+        Two people other than the requester must approve. The account then turns
+        on {limit} and switches itself off.
+      </Banner>
+      {s && !s.configured && (
+        <Banner tone="info">
+          Emergency access is not set up for this State yet. Your technical team
+          sets the emergency account email and time limit first. See State
+          configuration.
+        </Banner>
+      )}
+      {!has("breakglass:request") && !has("breakglass:approve") && (
+        <Banner tone="info">
+          You can read these requests. You cannot ask for, approve or switch off
+          emergency access.
+        </Banner>
+      )}
       {setupPanel}
-      {s?.configured && !ready && !has("user:admin") && <Banner tone="info">The emergency account has not been created yet. An administrator creates it on this page first.</Banner>}
+      {s?.configured && !ready && !has("user:admin") && (
+        <Banner tone="info">
+          The emergency account has not been created yet. An administrator
+          creates it on this page first.
+        </Banner>
+      )}
       {has("breakglass:request") && ready && s?.configured !== false && (
         <Panel title="Ask for emergency access" className="mb-4">
           <Form check={ask} onSubmit={ask.submit(send)}>
-            <AreaField id={ask.id("why")} error={ask.err("why")} label="What is the emergency?" hint="Write at least 10 characters." rows={3} value={why} onChange={(e) => setWhy(e.target.value)} />
-            <Actions><Button type="submit">Send request</Button></Actions>
+            <AreaField
+              id={ask.id("why")}
+              error={ask.err("why")}
+              label="What is the emergency?"
+              hint="Write at least 10 characters."
+              rows={3}
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+            />
+            <Actions>
+              <Button type="submit">Send request</Button>
+            </Actions>
           </Form>
-        </Panel>)}
+        </Panel>
+      )}
       <Panel title="Requests" className="mb-4">
-        {!data?.length ? <Empty>No one has asked for emergency access. A request needs approval from two people with the right to approve, other than the person asking. The account then stays on {limit}.</Empty> : (
-          <ul className="divide-y">{data.map((r) => (
-            <li key={r.id} className="py-3">
-              <Chip tone={TONE[r.status] ?? "neutral"}>{WORD[r.status] ?? r.status}</Chip> <span className="ml-1">{r.reason}</span>
-              <div className="text-sm text-muted-foreground">Asked {fmtD(r.createdAt)} · {r.approvals} of 2 approvals{r.expiresAt ? ` · switches off ${fmtD(r.expiresAt)}` : ""}</div>
-              <div className="mt-2 flex gap-2">
-                {r.status === "pending" && has("breakglass:approve") && <Button variant="outline" size="sm" onClick={() => approve(r.id)}>Approve</Button>}
-                {r.status === "enabled" && (has("breakglass:approve") || has("breakglass:request")) && <Button variant="outline" size="sm" onClick={() => close(r.id)}>Switch off now</Button>}
-              </div>
-            </li>))}</ul>)}
+        {!data?.length ? (
+          <Empty>
+            No one has asked for emergency access. A request needs approval from
+            two people with the right to approve, other than the person asking.
+            The account then stays on {limit}.
+          </Empty>
+        ) : (
+          <ul className="divide-y">
+            {data.map((r) => (
+              <li key={r.id} className="py-3">
+                <Chip tone={TONE[r.status] ?? "neutral"}>
+                  {WORD[r.status] ?? r.status}
+                </Chip>{" "}
+                <span className="ml-1">{r.reason}</span>
+                <div className="text-sm text-muted-foreground">
+                  Asked {fmtD(r.createdAt)} · {r.approvals} of 2 approvals
+                  {r.expiresAt ? ` · switches off ${fmtD(r.expiresAt)}` : ""}
+                </div>
+                <div className="mt-2 flex gap-2">
+                  {r.status === "pending" && has("breakglass:approve") && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => approve(r.id)}
+                    >
+                      Approve
+                    </Button>
+                  )}
+                  {r.status === "enabled" &&
+                    (has("breakglass:approve") ||
+                      has("breakglass:request")) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => close(r.id)}
+                      >
+                        Switch off now
+                      </Button>
+                    )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Panel>
     </>
   );

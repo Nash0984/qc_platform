@@ -531,12 +531,7 @@ export class ScimService {
   /** With "subject" resolution the external id is the provider's subject, so the account is bound when provisioned (NIST SP 800-63C-4 sec. 4.6.3). */
   private async bindIfSubject(id: string, externalId: string | null) {
     const p = this.prov.scimProvider();
-    if (
-      !p ||
-      p.accountResolution !== "subject" ||
-      !externalId
-    )
-      return;
+    if (!p || p.accountResolution !== "subject" || !externalId) return;
     try {
       await this.prov.bind(id, p.issuer, externalId);
     } catch (e) {

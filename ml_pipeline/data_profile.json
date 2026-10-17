@@ -9263,12 +9263,8 @@
     "WRKREG16",
     "YRSED16"
   ],
-  "high_cardinality_categoricals": [
-    "STATENAME"
-  ],
-  "datetime_columns": [
-    "SAMPLE_MONTH"
-  ],
+  "high_cardinality_categoricals": ["STATENAME"],
+  "datetime_columns": ["SAMPLE_MONTH"],
   "time_col": "SAMPLE_MONTH",
   "group_col": "STATE",
   "entity_candidates": [],
@@ -9282,8 +9278,6 @@
     "has_groups": true,
     "small_data": false,
     "imbalanced": false,
-    "high_card_categoricals": [
-      "STATENAME"
-    ]
+    "high_card_categoricals": ["STATENAME"]
   }
 }
