@@ -412,7 +412,7 @@ export class CaseService {
     );
     await this.notify(caseId);
   }
-  /** Case history: stage changes, assignments and Regional Office outcomes (kind "regional", to = the outcome), each with from, to, how, reason, who and when. */
+  /** Case history: stage changes, assignments and Regional Office outcomes (kind "regional_office", to = the outcome), each with from, to, how, reason, who and when. */
   async events(p: Principal, id: string) {
     const r = await this.row(id);
     const dec = this.policy.canReadCase(p, this.ref(r), REVIEW);

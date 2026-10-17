@@ -382,11 +382,11 @@ export class SampleService {
     const state = this.cfg.brand.stateCode;
     const published = state ? this.official.forState(state, fiscalYear) : null;
     const national = this.official.forNation(fiscalYear);
-    const asOf = `${fiscalYear}-09-30`;
+    const rulesInForceOn = `${fiscalYear}-09-30`;
     const tierOf = (rate: number | null) => {
       if (rate === null) return null;
       try {
-        const c = costShare(rate, 0, this.qc.costShareTiers(asOf));
+        const c = costShare(rate, 0, this.qc.costShareTiers(rulesInForceOn));
         return { inForce: true as const, sharePct: c.sharePct, tier: c.tier };
       } catch (e) {
         if (e instanceof DomainError && e.code === "cost_share_not_in_effect")

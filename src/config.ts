@@ -303,14 +303,15 @@ export const AgencyConfigSchema = z.object({
       maxPassages: z.number().int().min(1).max(12).default(6),
       /** X-19.14: days a filed chat exchange is kept, counted from the day it was asked. The State's own records schedule sets it (dashboard open item O-10).
        *  No default: with none set, an exchange gets no retention date and the sweep never removes it. 7 CFR 272.1(f) (config/sources/ecfr-7cfr-272.txt) keeps Program records
-       *  "for no less than 3 years from the month of origin", so a period below 1,096 days is refused. A period never overrides a legal hold or an open case, appeal or audit (S-11). */
-      retentionDays: z.number().int().min(1096).max(36_525).optional(),
+       *  "for no less than 3 years from the month of origin", so a period below 1,096 days is refused. A period never overrides a hold or an open case, appeal or audit (S-11). */
+      keepDays: z.number().int().min(1096).max(36_525).optional(),
     })
     .optional(),
-  /** Case documents. `retentionDays` is the state's own record-retention period; with none set, no document is ever scheduled for disposal. */
+  /** Case documents. `keepDays` is the state's own record-retention period; with none set, no document is ever scheduled for disposal.
+   *  7 CFR 272.1(f) (config/sources/ecfr-7cfr-272.txt) keeps Program records "for no less than 3 years from the month of origin", so a period below 1,096 days is refused, as for policyChat.keepDays. */
   documents: z
     .object({
-      retentionDays: z.number().int().min(1).optional(),
+      keepDays: z.number().int().min(1096).max(36_525).optional(),
       maxUploadBytes: z
         .number()
         .int()

@@ -31,7 +31,8 @@ export function registerIncomeRoutes(
     d.svc.list(
       await P(req),
       id(req),
-      z.object({ asOf: z.string().optional() }).parse(req.query).asOf,
+      z.object({ rulesInForceOn: z.string().optional() }).parse(req.query)
+        .rulesInForceOn,
     ),
   );
   app.post("/api/cases/:id/income", async (req) =>

@@ -22,12 +22,12 @@ export interface ComputedFact {
 /** `earlier` holds the person's previous questions in the same conversation, oldest first; it carries no answers, so a model never builds on its own earlier wording. */
 export interface ComposeInput {
   question: string;
-  asOf: string;
+  rulesInForceOn: string;
   passages: Passage[];
   computed: ComputedFact[];
   earlier?: string[];
   /** X-19.12: parts of the question no supplied passage covers. The answer must say so and must not answer them. */
-  uncovered?: string[];
+  notCoveredBySources?: string[];
 }
 export interface ComposeOutput {
   text: string;
@@ -86,7 +86,7 @@ export function checkModelOutput(
     ...input.passages.map((p) => p.text),
     ...input.computed.map((c) => `${c.label} ${c.value}`),
     input.question,
-    input.asOf,
+    input.rulesInForceOn,
   ].join(" ");
   const known = new Set((material.match(NUM) ?? []).map(norm));
   const stray = (out.text.match(NUM) ?? [])

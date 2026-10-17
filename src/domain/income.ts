@@ -378,10 +378,12 @@ export class IncomeService {
     return { id };
   }
 
-  /** Each line with its latest verification, the standard it meets and its flags. `asOf` lets a test day be chosen. */
-  async list(p: Principal, caseId: string, asOfIn?: string) {
+  /** Each line with its latest verification, the standard it meets and its flags. `rulesInForceOn` lets a test day be chosen. */
+  async list(p: Principal, caseId: string, rulesInForceOnInput?: string) {
     await this.docs.caseFor(p, caseId, "income.read");
-    const asOf = asOfIn ? Ymd.parse(asOfIn) : this.today();
+    const rulesInForceOn = rulesInForceOnInput
+      ? Ymd.parse(rulesInForceOnInput)
+      : this.today();
     const s = await one<any>(
       this.db,
       "SELECT * FROM income_settings WHERE agency_id=$1",
@@ -411,7 +413,7 @@ export class IncomeService {
         });
       else {
         const window = last.max_age_days ?? defWindow;
-        const age = days(ymd(last.verified_on), asOf);
+        const age = days(ymd(last.verified_on), rulesInForceOn);
         if (window && age > window)
           flags.push({
             code: "out_of_date",
@@ -461,6 +463,6 @@ export class IncomeService {
         flags,
       });
     }
-    return { asOf, lines: out };
+    return { rulesInForceOn, lines: out };
   }
 }

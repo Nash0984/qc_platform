@@ -26,7 +26,10 @@ const F = (x: Partial<UtilityFacts> = {}): UtilityFacts => ({
   phone: false,
   ...x,
 });
-const at = (state: string, asOf: string) => ({ rules, scope: { asOf, state } });
+const at = (state: string, rulesInForceOn: string) => ({
+  rules,
+  scope: { rulesInForceOn, state },
+});
 
 test("California FFY2027 heating/cooling, limited and phone-only standards come from the State rules", () => {
   assert.deepEqual(
@@ -160,7 +163,7 @@ test("stale State energy-assistance wording ends 2025-07-03 and is never used af
     assert.equal(v.length, 1, id);
     assert.equal(v[0]!.effective.to, "2025-07-03", id);
     assert.throws(
-      () => rules.resolve(id, { asOf: "2026-10-01", state: st }),
+      () => rules.resolve(id, { rulesInForceOn: "2026-10-01", state: st }),
       /no_rule|No rule/i,
       id,
     );
@@ -169,10 +172,12 @@ test("stale State energy-assistance wording ends 2025-07-03 and is never used af
 test("Virginia restates the elderly or disabled limit from 2025-11-01 (active), and not before", () => {
   const id = "snap.state.va.liheap_requires_elderly_disabled";
   assert.equal(
-    rules.resolve(id, { asOf: "2025-11-01", state: "VA" }).rule.id,
+    rules.resolve(id, { rulesInForceOn: "2025-11-01", state: "VA" }).rule.id,
     id,
   );
-  assert.throws(() => rules.resolve(id, { asOf: "2025-10-31", state: "VA" }));
+  assert.throws(() =>
+    rules.resolve(id, { rulesInForceOn: "2025-10-31", state: "VA" }),
+  );
 });
 test("lint: a State rule that reuses a Federal id must carry an overriding authority", () => {
   const fed = rules.versions("snap.sua.liheap_prorated_over_season")[0];

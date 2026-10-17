@@ -71,7 +71,7 @@ export interface EvalOptions {
   enforceTier?: boolean;
 }
 
-/** Evaluates `targets` (and only what they depend on) against `facts` under the rules in force at `scope.asOf`. Pure and deterministic. */
+/** Evaluates `targets` (and only what they depend on) against `facts` under the rules in force at `scope.rulesInForceOn`. Pure and deterministic. */
 export function evaluate(
   rules: RuleSet,
   facts: Facts,

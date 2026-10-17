@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests case documents end to end: hashed and versioned storage, requirements as reviewed data, human verification, period-based staleness, and the retention lifecycle with legal hold and two-person disposal.
+ * @file Tests case documents end to end: hashed and versioned storage, requirements as reviewed data, human verification, period-based staleness, and the retention lifecycle with hold and two-person disposal.
  * @module documents.test
  * @remarks
  * Data handled: synthetic test data only (fabricated document bytes); checks content hashes detect altered bytes.
@@ -14,9 +14,18 @@ import { bootWorld } from "./support.js";
 import { seedDemo } from "../tools/demo/seed.js";
 import { DocumentService } from "../src/domain/documents/service.js";
 import type { Principal } from "../src/policy/permissions.js";
+import { AgencyConfigSchema, loadStateConfig } from "../src/config.js";
 
 const PDF = (s = "a") => Buffer.from(`%PDF-1.4 ${s}`).toString("base64");
 const QUOTE = "dependent child for purposes of this paragraph";
+
+/** The demo jurisdiction's document keep period, read from its settings, and the date it ends for a file uploaded on the default test day. */
+const KEEP_DAYS = loadStateConfig("demo").documents!.keepDays!;
+const plusDays = (ymd: string, n: number) =>
+  new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+const KEEP_ENDS = plusDays("2026-10-14", KEEP_DAYS);
 
 async function world(today = "2026-10-14") {
   const { cfg, db, audit, auth, svc } = await bootWorld();
@@ -259,9 +268,13 @@ test("verification: a person other than the uploader decides; staleness runs fro
   const caseId = mine[0];
   await approveWork(w);
   const up = await upload(w, r1, caseId, { periodEnd: "2026-09-20" });
-  const status = async (asOf?: string) =>
-    (await w.docs.checklist(r1, caseId, { codes: ["EXEMPT.WRK"], asOf }))
-      .items[0];
+  const status = async (rulesInForceOn?: string) =>
+    (
+      await w.docs.checklist(r1, caseId, {
+        codes: ["EXEMPT.WRK"],
+        rulesInForceOn,
+      })
+    ).items[0];
 
   assert.equal(
     (await status()).status,
@@ -351,8 +364,8 @@ test("lifecycle: retention marks only what is due, a hold stops disposal, a seco
   });
   const rows = await w.docs.list(r1, mine[0]);
   assert.equal(
-    rows[0].retentionUntil,
-    "2026-11-13",
+    rows[0].keepUntil,
+    KEEP_ENDS,
     "the state's configured period sets the date",
   );
 
@@ -363,11 +376,11 @@ test("lifecycle: retention marks only what is due, a hold stops disposal, a seco
     /past its retention date/,
   );
 
-  w.setToday("2026-12-01");
+  w.setToday(plusDays(KEEP_ENDS, 18));
   await w.docs.placeHold(dir, b.documentId, "Open fiscal review of this case");
   await assert.rejects(
     w.docs.placeHold(sup, a.documentId, "not my call here"),
-    /requires doc:legalhold/,
+    /requires doc:hold/,
   );
   assert.deepEqual(
     (await w.docs.sweep(sup)).marked,
@@ -376,7 +389,7 @@ test("lifecycle: retention marks only what is due, a hold stops disposal, a seco
   );
   await assert.rejects(
     w.docs.proposeDisposal(sup, b.documentId, "trying to dispose a held file"),
-    /legal hold|past its retention/,
+    /A document on hold cannot be disposed of/,
   );
 
   const prop = await w.docs.proposeDisposal(
@@ -442,7 +455,7 @@ test("lifecycle: the proposer cannot approve their own disposal", async () => {
     sup = await w.P("supervisor@demo.example");
   const mine = (await w.svc.list(r1)).map((c: any) => c.id);
   const a = await upload(w, r1, mine[0]);
-  w.setToday("2027-01-01");
+  w.setToday(plusDays(KEEP_ENDS, 79));
   await w.docs.sweep(sup);
   const prop = await w.docs.proposeDisposal(
     sup,
@@ -527,4 +540,21 @@ test("sources: nothing goes live without a checked legal basis, and readiness is
   );
   assert.equal(after.filter((s) => s.readiness === "live").length, 1);
   assert.equal((await w.audit.verify()).ok, true);
+});
+
+test("documents.keepDays below 1,096 days is refused (7 CFR 272.1(f): at least 3 years)", () => {
+  const base = loadStateConfig("demo");
+  const withDays = (keepDays: number) =>
+    AgencyConfigSchema.safeParse({
+      ...base,
+      documents: { ...base.documents, keepDays },
+    });
+  assert.equal(
+    withDays(30).success,
+    false,
+    "30 days is below the 3-year floor",
+  );
+  assert.equal(withDays(1095).success, false, "one day short of the floor");
+  const ok = withDays(1096);
+  assert.equal(ok.success && ok.data.documents?.keepDays, 1096);
 });

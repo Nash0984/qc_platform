@@ -117,7 +117,7 @@ export function utilityStandard(
         status: "needs_rule",
         basis: "none",
         amount: null,
-        reason: `The household's only route to the heating/cooling allowance is energy assistance, and "${ENERGY_ASSISTANCE_RULE}" is not in force on ${scope.asOf}`,
+        reason: `The household's only route to the heating/cooling allowance is energy assistance, and "${ENERGY_ASSISTANCE_RULE}" is not in force on ${scope.rulesInForceOn}`,
         trace: [],
       };
     }
@@ -151,7 +151,7 @@ export function utilityStandard(
       status: "no_rule",
       basis,
       amount: null,
-      reason: `No ${basis.replace("_", "/")} utility standard rule is in force for ${scope.state} on ${scope.asOf}`,
+      reason: `No ${basis.replace("_", "/")} utility standard rule is in force for ${scope.state} on ${scope.rulesInForceOn}`,
       trace: [],
     };
   const ev = evaluate(rules, {}, scope, [id], opts);
@@ -160,7 +160,7 @@ export function utilityStandard(
     basis,
     amount: ev.values[id] as number,
     ruleId: id,
-    reason: `${id} for ${scope.state} as of ${scope.asOf}`,
+    reason: `${id} for ${scope.state} as of ${scope.rulesInForceOn}`,
     trace: ev.trace,
   };
 }

@@ -158,7 +158,7 @@ test("DE-2.1: the history of a closed case lists every stage change in order, wi
   const last = all[all.length - 1];
   assert.deepEqual(
     [last.kind, last.to, last.byName],
-    ["regional", "approved", "Marcus Hale"],
+    ["regional_office", "approved", "Marcus Hale"],
   );
   assert.match(last.reason, /Regional letter dated 1 October/);
   assert.ok(

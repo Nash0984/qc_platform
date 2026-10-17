@@ -39,12 +39,12 @@ export function hashState(r: RuleRecord): HashState {
   return hashSnippet(snippet) === snippetHash ? "ok" : "mismatch";
 }
 
-const inForce = (r: RuleRecord, asOf: string) =>
+const inForce = (r: RuleRecord, rulesInForceOn: string) =>
   r.status === "active" &&
-  r.effective.from <= asOf &&
-  (!r.effective.to || r.effective.to >= asOf);
+  r.effective.from <= rulesInForceOn &&
+  (!r.effective.to || r.effective.to >= rulesInForceOn);
 
-export function summarize(records: RuleRecord[], asOf: string) {
+export function summarize(records: RuleRecord[], rulesInForceOn: string) {
   const set = new RuleSet(records);
   const rows = records.map((r) => ({
     id: r.id,
@@ -60,13 +60,13 @@ export function summarize(records: RuleRecord[], asOf: string) {
     from: r.effective.from,
     to: r.effective.to ?? null,
     citation: r.source.citation,
-    inForce: inForce(r, asOf),
+    inForce: inForce(r, rulesInForceOn),
     hash: hashState(r),
     problems: lintRule(r, set).length,
   }));
   const live = rows.filter((x) => x.inForce);
   const health = {
-    asOf,
+    rulesInForceOn,
     total: rows.length,
     inForce: live.length,
     byTier: [0, 1, 2, 3].map((t) => ({
@@ -84,7 +84,7 @@ export function summarize(records: RuleRecord[], asOf: string) {
   return { rows, health };
 }
 
-const asOfSchema = z
+const rulesInForceOnSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(
@@ -92,7 +92,7 @@ const asOfSchema = z
     "Not a real date",
   );
 const evalBody = z.object({
-  asOf: asOfSchema,
+  rulesInForceOn: rulesInForceOnSchema,
   state: z.string().length(2).optional(),
   office: z.string().max(80).optional(),
   facts: z
@@ -105,7 +105,7 @@ const evalBody = z.object({
 });
 
 const utilityBody = z.object({
-  asOf: asOfSchema,
+  rulesInForceOn: rulesInForceOnSchema,
   state: z.string().length(2),
   office: z.string().max(80).optional(),
   facts: z.object({
@@ -136,21 +136,26 @@ export function registerRuleRoutes(
   // DE-9.4: the State's rules beside the Federal rules they stand in for.
   app.get("/api/rules/state-comparison", async (req, reply) => {
     d.need(req);
-    const qs = req.query as { state?: string; office?: string; asOf?: string };
+    const qs = req.query as {
+      state?: string;
+      office?: string;
+      rulesInForceOn?: string;
+    };
     if (!/^[A-Z]{2}$/.test(qs.state ?? ""))
       return reply
         .status(400)
         .send({ error: "bad_state", message: "Give a 2-letter State code" });
-    const asOf = qs.asOf ?? d.today();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf))
-      return reply
-        .status(400)
-        .send({ error: "bad_date", message: "asOf must be YYYY-MM-DD" });
+    const rulesInForceOn = qs.rulesInForceOn ?? d.today();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rulesInForceOn))
+      return reply.status(400).send({
+        error: "bad_date",
+        message: "rulesInForceOn must be YYYY-MM-DD",
+      });
     return {
       state: qs.state,
-      asOf,
+      rulesInForceOn,
       rules: new RuleSet(await loadRuleRecords(d.db)).compare({
-        asOf,
+        rulesInForceOn,
         state: qs.state,
         office: qs.office,
       }),
@@ -160,11 +165,15 @@ export function registerRuleRoutes(
   app.get("/api/rules/:id/resolved", async (req, reply) => {
     d.need(req);
     const id = (req.params as { id: string }).id;
-    const qs = req.query as { state?: string; office?: string; asOf?: string };
+    const qs = req.query as {
+      state?: string;
+      office?: string;
+      rulesInForceOn?: string;
+    };
     const set = new RuleSet(await loadRuleRecords(d.db));
     try {
       const { rule, overrides } = set.resolve(id, {
-        asOf: qs.asOf ?? d.today(),
+        rulesInForceOn: qs.rulesInForceOn ?? d.today(),
         state: qs.state,
         office: qs.office,
       });
@@ -189,22 +198,25 @@ export function registerRuleRoutes(
         .send({ error: e.code ?? "no_rule", message: e.message });
     }
   });
-  // A rule's versions, each marked in force or not on asOf (YYYY-MM-DD, default today), so a check of a past or future date gives a fixed answer.
+  // A rule's versions, each marked in force or not on rulesInForceOn (YYYY-MM-DD, default today), so a check of a past or future date gives a fixed answer.
   app.get("/api/rules/:id", async (req, reply) => {
     d.need(req);
     const id = (req.params as { id: string }).id;
-    const qs = req.query as { asOf?: string };
-    if (qs.asOf !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(qs.asOf))
+    const qs = req.query as { rulesInForceOn?: string };
+    if (
+      qs.rulesInForceOn !== undefined &&
+      !/^\d{4}-\d{2}-\d{2}$/.test(qs.rulesInForceOn)
+    )
       return reply.status(400).send({
         error: "bad_date",
-        message: "Enter asOf as a date: YYYY-MM-DD.",
+        message: "Enter rulesInForceOn as a date: YYYY-MM-DD.",
       });
     const all = await loadRuleRecords(d.db);
     const set = new RuleSet(all);
-    const asOf = qs.asOf ?? d.today();
+    const rulesInForceOn = qs.rulesInForceOn ?? d.today();
     const versions = set.versions(id).map((r) => ({
       ...r,
-      inForce: inForce(r, asOf),
+      inForce: inForce(r, rulesInForceOn),
       hash: hashState(r),
       problems: lintRule(r, set),
     }));
@@ -223,7 +235,7 @@ export function registerRuleRoutes(
       return evaluate(
         set,
         b.facts,
-        { asOf: b.asOf, state: b.state, office: b.office },
+        { rulesInForceOn: b.rulesInForceOn, state: b.state, office: b.office },
         b.targets,
       );
     } catch (e) {
@@ -245,7 +257,11 @@ export function registerRuleRoutes(
     try {
       return utilityStandard(b.facts, {
         rules: set,
-        scope: { asOf: b.asOf, state: b.state, office: b.office },
+        scope: {
+          rulesInForceOn: b.rulesInForceOn,
+          state: b.state,
+          office: b.office,
+        },
       });
     } catch (e) {
       if (e instanceof RuleError)

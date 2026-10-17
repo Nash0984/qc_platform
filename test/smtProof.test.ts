@@ -97,7 +97,7 @@ test("the rule set hash changes when a rule changes", () => {
   changed.add({
     ...rec,
     value: (rec.value as number) + 100,
-    effective: { from: ctx.scope.asOf },
+    effective: { from: ctx.scope.rulesInForceOn },
   });
   const b = proveResult(changed, f, ctx.scope, TARGETS);
   assert.notEqual(a.ruleSetHash, b.ruleSetHash);

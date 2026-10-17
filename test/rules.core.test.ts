@@ -103,7 +103,12 @@ test("evaluation follows dependencies, records a trace, and reads only what the 
     ),
     C("unused", { fact: "nothere" }, ["fact:nothere"]),
   ]);
-  const r = evaluate(rs, { earned: 100_000 }, { asOf: "2026-10-01" }, ["ded"]);
+  const r = evaluate(
+    rs,
+    { earned: 100_000 },
+    { rulesInForceOn: "2026-10-01" },
+    ["ded"],
+  );
   assert.equal(r.values.ded, 20_000);
   assert.deepEqual(
     r.trace.map((t) => t.id),
@@ -119,15 +124,15 @@ test("missing facts, cycles and absent rules fail with a typed error", () => {
     C("f", { fact: "x" }, ["fact:x"]),
   ]);
   assert.throws(
-    () => evaluate(rs, {}, { asOf: "2026-01-01" }, ["a"]),
+    () => evaluate(rs, {}, { rulesInForceOn: "2026-01-01" }, ["a"]),
     (e: any) => e.code === "cycle",
   );
   assert.throws(
-    () => evaluate(rs, {}, { asOf: "2026-01-01" }, ["f"]),
+    () => evaluate(rs, {}, { rulesInForceOn: "2026-01-01" }, ["f"]),
     (e: any) => e.code === "missing_fact",
   );
   assert.throws(
-    () => evaluate(rs, {}, { asOf: "2026-01-01" }, ["zzz"]),
+    () => evaluate(rs, {}, { rulesInForceOn: "2026-01-01" }, ["zzz"]),
     (e: any) => e.code === "no_rule",
   );
 });
@@ -146,8 +151,8 @@ test("effective dates choose the version in force on the day; layers override an
       effective: { from: "2026-10-01" },
     }),
   ]);
-  const v = (asOf: string, state?: string) =>
-    evaluate(rs, {}, { asOf, state }, ["cap"]);
+  const v = (rulesInForceOn: string, state?: string) =>
+    evaluate(rs, {}, { rulesInForceOn, state }, ["cap"]);
   assert.equal(v("2026-09-30").values.cap, 74_400);
   assert.equal(v("2026-10-01").values.cap, 76_900);
   assert.equal(v("2026-10-01", "MD").values.cap, 80_000);
@@ -168,7 +173,7 @@ test("effective dates choose the version in force on the day; layers override an
 test("retired and draft rules are never used", () => {
   const rs = new RuleSet([P("x", 1, { status: "draft" })]);
   assert.throws(
-    () => evaluate(rs, {}, { asOf: "2026-01-01" }, ["x"]),
+    () => evaluate(rs, {}, { rulesInForceOn: "2026-01-01" }, ["x"]),
     (e: any) => e.code === "no_rule",
   );
 });
@@ -176,13 +181,13 @@ test("retired and draft rules are never used", () => {
 test("evidence tier: flagged by default, refused when enforced", () => {
   const rs = new RuleSet([P("w", 1, { source: src(2) })]);
   assert.equal(
-    evaluate(rs, {}, { asOf: "2026-01-01" }, ["w"], { minTier: 1 }).trace[0]
-      .belowTier,
+    evaluate(rs, {}, { rulesInForceOn: "2026-01-01" }, ["w"], { minTier: 1 })
+      .trace[0].belowTier,
     true,
   );
   assert.throws(
     () =>
-      evaluate(rs, {}, { asOf: "2026-01-01" }, ["w"], {
+      evaluate(rs, {}, { rulesInForceOn: "2026-01-01" }, ["w"], {
         minTier: 1,
         enforceTier: true,
       }),
@@ -236,7 +241,7 @@ test("flipPoint finds the smallest change in an input that changes an output", (
   const r = flipPoint(
     rs,
     { income: 120_000 },
-    { asOf: "2026-01-01" },
+    { rulesInForceOn: "2026-01-01" },
     "over",
     "income",
     { step: 100 },
@@ -257,7 +262,7 @@ test("lookupAddl extends a table past its last entry", () => {
     ),
   ]);
   const g = (n: number) =>
-    evaluate(rs, { n }, { asOf: "2026-01-01" }, ["v"]).values.v;
+    evaluate(rs, { n }, { rulesInForceOn: "2026-01-01" }, ["v"]).values.v;
   assert.equal(g(2), 200);
   assert.equal(g(8), 800);
   assert.equal(g(10), 980);

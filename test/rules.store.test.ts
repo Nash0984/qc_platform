@@ -51,7 +51,7 @@ test("an edit in the database survives a re-seed", async () => {
   await seedRules(db);
   const rs = await loadRuleSet(db);
   assert.throws(
-    () => rs.resolve("qc.disposition_days", { asOf: "2026-10-01" }),
+    () => rs.resolve("qc.disposition_days", { rulesInForceOn: "2026-10-01" }),
     /No rule/,
   );
 });

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Retention for filed policy chat exchanges: places and releases a legal hold, and runs the sweep that removes exchanges past the State's retention date, off hold, with no case, appeal or audit open, and logs each removal in the audit chain.
+ * @file Retention for filed policy chat exchanges: places and releases a hold, and runs the sweep that removes exchanges past the State's retention date, off hold, with no case, appeal or audit open, and logs each removal in the audit chain.
  * @module domain/policyChat/retention
  * @see X-19.14; S-11
  * @remarks
  * Data handled: policy chat exchanges and the decisions on them (questions and answers that may name a case id); the removal log keeps exchange ids, case ids, dates and computed-value hashes, never the question or answer text.
- * Access: `doc:legalhold` places and releases a hold; `doc:dispose:approve` runs the sweep; people only. The database trigger refuses any other change or removal.
+ * Access: `doc:hold` places and releases a hold; `doc:dispose:approve` runs the sweep; people only. The database trigger refuses any other change or removal.
  */
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
@@ -23,8 +23,8 @@ const Reason = z
   .min(5, "Give a reason of at least 5 letters")
   .max(500);
 
-/** Legal hold and the retention sweep for policy chat exchanges (X-19.14). */
-export class ChatRetentionService {
+/** Hold and the retention sweep for policy chat exchanges (X-19.14). */
+export class ChatRecordKeepingService {
   readonly policy: Policy;
   constructor(
     private db: Db,
@@ -56,7 +56,7 @@ export class ChatRetentionService {
   private async exchange(id: string) {
     const e = await one<any>(
       this.db,
-      "SELECT id, legal_hold FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2",
+      "SELECT id, hold FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
     );
     if (!e) throw new DomainError("not_found", "Answer not found", 404);
@@ -65,40 +65,32 @@ export class ChatRetentionService {
 
   /** Keeps an exchange past its retention date until the hold is released. A reason is required and the hold is audited. */
   async placeHold(p: Principal, id: string, reason: unknown) {
-    await this.need(p, "doc:legalhold", "policy_chat.hold.place", id);
+    await this.need(p, "doc:hold", "policy_chat.hold.place", id);
     const why = Reason.parse(reason);
     const e = await this.exchange(id);
-    if (e.legal_hold)
-      throw new DomainError(
-        "exists",
-        "This answer is already on legal hold",
-        409,
-      );
+    if (e.hold)
+      throw new DomainError("exists", "This answer is already on hold", 409);
     await this.db.query(
-      "UPDATE policy_chat_exchanges SET legal_hold=true, legal_hold_reason=$2, legal_hold_by=$3, legal_hold_at=now() WHERE id=$1",
+      "UPDATE policy_chat_exchanges SET hold=true, hold_reason=$2, hold_by=$3, hold_at=now() WHERE id=$1",
       [id, why, p.id],
     );
     await this.log(p, "policy_chat.hold.place", id, { reason: why });
-    return { id, legalHold: true };
+    return { id, hold: true };
   }
 
   /** Ends a hold. The exchange then follows its retention date again. */
   async releaseHold(p: Principal, id: string, reason: unknown) {
-    await this.need(p, "doc:legalhold", "policy_chat.hold.release", id);
+    await this.need(p, "doc:hold", "policy_chat.hold.release", id);
     const why = Reason.parse(reason);
     const e = await this.exchange(id);
-    if (!e.legal_hold)
-      throw new DomainError(
-        "wrong_state",
-        "This answer is not on legal hold",
-        409,
-      );
+    if (!e.hold)
+      throw new DomainError("wrong_state", "This answer is not on hold", 409);
     await this.db.query(
-      "UPDATE policy_chat_exchanges SET legal_hold=false, legal_hold_reason=NULL, legal_hold_by=NULL, legal_hold_at=NULL WHERE id=$1",
+      "UPDATE policy_chat_exchanges SET hold=false, hold_reason=NULL, hold_by=NULL, hold_at=NULL WHERE id=$1",
       [id],
     );
     await this.log(p, "policy_chat.hold.release", id, { reason: why });
-    return { id, legalHold: false };
+    return { id, hold: false };
   }
 
   /**
@@ -108,12 +100,12 @@ export class ChatRetentionService {
    */
   async sweep(p: Principal) {
     await this.need(p, "doc:dispose:approve", "policy_chat.retention.sweep");
-    const asOf = this.today();
-    const days = this.cfg.policyChat?.retentionDays ?? null;
+    const rulesInForceOn = this.today();
+    const days = this.cfg.policyChat?.keepDays ?? null;
     let removed: {
       id: string;
       caseId: string | null;
-      retentionUntil: string;
+      keepUntil: string;
       computedHash: string;
     }[] = [];
     let dated = 0;
@@ -126,23 +118,23 @@ export class ChatRetentionService {
         dated = (
           await q(
             tx,
-            "UPDATE policy_chat_exchanges SET retention_until = (created_at::date + $2::int) WHERE agency_id=$1 AND retention_until IS NULL RETURNING id",
+            "UPDATE policy_chat_exchanges SET keep_until = (created_at::date + $2::int) WHERE agency_id=$1 AND keep_until IS NULL RETURNING id",
             [this.cfg.agencyId, days],
           )
         ).length;
       // Past due on the State's date and on the database's own date, so a server clock set ahead cannot remove a record early.
-      const due = `agency_id=$1 AND retention_until IS NOT NULL AND retention_until < $2::date AND retention_until < current_date`;
+      const due = `agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND keep_until < current_date`;
       const k = await one<any>(
         tx,
-        `SELECT count(*) FILTER (WHERE legal_hold)::int AS held, count(*) FILTER (WHERE NOT legal_hold AND policy_chat_case_open(case_id))::int AS open FROM policy_chat_exchanges WHERE ${due}`,
-        [this.cfg.agencyId, asOf],
+        `SELECT count(*) FILTER (WHERE hold)::int AS held, count(*) FILTER (WHERE NOT hold AND chat_record_case_still_open(case_id))::int AS open FROM policy_chat_exchanges WHERE ${due}`,
+        [this.cfg.agencyId, rulesInForceOn],
       );
       kept = { held: k?.held ?? 0, open: k?.open ?? 0 };
       const ids = (
         await q<{ id: string }>(
           tx,
-          `SELECT id FROM policy_chat_exchanges WHERE ${due} AND NOT legal_hold AND NOT policy_chat_case_open(case_id) ORDER BY retention_until, id`,
-          [this.cfg.agencyId, asOf],
+          `SELECT id FROM policy_chat_exchanges WHERE ${due} AND NOT hold AND NOT chat_record_case_still_open(case_id) ORDER BY keep_until, id`,
+          [this.cfg.agencyId, rulesInForceOn],
         )
       ).map((r) => r.id);
       if (ids.length) {
@@ -153,7 +145,7 @@ export class ChatRetentionService {
         removed = (
           await q<any>(
             tx,
-            `DELETE FROM policy_chat_exchanges WHERE id = ANY($1::text[]) RETURNING id, case_id AS "caseId", to_char(retention_until, 'YYYY-MM-DD') AS "retentionUntil", computed_hash AS "computedHash", thread_id`,
+            `DELETE FROM policy_chat_exchanges WHERE id = ANY($1::text[]) RETURNING id, case_id AS "caseId", to_char(keep_until, 'YYYY-MM-DD') AS "keepUntil", computed_hash AS "computedHash", thread_id`,
             [ids],
           )
         ).map(({ thread_id: _t, ...r }) => r);
@@ -169,8 +161,8 @@ export class ChatRetentionService {
         resourceType: "policy_chat",
         outcome: "success",
         detail: {
-          asOf,
-          retentionDays: days,
+          rulesInForceOn,
+          keepDays: days,
           datedNow: dated,
           removed,
           keptOnHold: kept.held,
@@ -180,8 +172,8 @@ export class ChatRetentionService {
     });
     notify();
     return {
-      asOf,
-      retentionDays: days,
+      rulesInForceOn,
+      keepDays: days,
       removed: removed.map((r) => r.id),
       keptOnHold: kept.held,
       keptOpen: kept.open,

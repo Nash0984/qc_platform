@@ -126,7 +126,7 @@ Anything marked R has **no seen layout**. The example IEE fills it, labelled as 
 
 ### toEngine
 
-Pure functions: `toInputs(case, asOf, stateConfig) -> Inputs | Unavailable`, `toEligibilityBlock(...)`, `toCertFacts(...)`, `toAgencyFigures(...)`. They convert the canonical case into the exact shapes `calc()`, `evaluateEligibility()` and `secondLookFeatures()` already take. If a field the engine needs is `unavailable`, the result lists what is missing and which downstream results are therefore `unavailable`; the screen's evidence contract (missing is never low) carries through unchanged.
+Pure functions: `toInputs(case, rulesInForceOn, stateConfig) -> Inputs | Unavailable`, `toEligibilityBlock(...)`, `toCertFacts(...)`, `toAgencyFigures(...)`. They convert the canonical case into the exact shapes `calc()`, `evaluateEligibility()` and `secondLookFeatures()` already take. If a field the engine needs is `unavailable`, the result lists what is missing and which downstream results are therefore `unavailable`; the screen's evidence contract (missing is never low) carries through unchanged.
 
 ### Recompute and comparison
 
@@ -134,7 +134,7 @@ For a sampled case the QC reviewer's figures are the comparison, as today. For t
 
 ## Per-State parameters and the resolver
 
-One resolver, modelled on the Replit `terminologyAuthority` pattern: `resolve(state, key, asOf) -> available(value, provenance) | unavailable(reason)`.
+One resolver, modelled on the Replit `terminologyAuthority` pattern: `resolve(state, key, rulesInForceOn) -> available(value, provenance) | unavailable(reason)`.
 
 - A value is returned only if it is approved, in its effective period, not superseded, and unique for that scope. Two candidates, none, or a missing approver or source digest is `unavailable` with the reason named. No inheritance from another State and no fall-through to a default.
 - Provenance on every value: primary citation, source URL, source digest, effective date, expiry, approver and time, verification status (verified, unverified, contested).

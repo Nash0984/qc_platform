@@ -150,7 +150,7 @@ export function RulesList({
     <>
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
         <Stat
-          label={`In force on ${fmtD(health.asOf)}`}
+          label={`In force on ${fmtD(health.rulesInForceOn)}`}
           value={health.inForce}
           note={`${health.total} versions in all`}
         />

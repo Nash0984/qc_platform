@@ -49,7 +49,7 @@ export interface Inputs {
   /** Optional non-financial and resource facts. When present, `cat` is derived from the rules and the non-financial tests decide eligibility too. */
   elig?: EligibilityBlock;
 }
-/** Rules plus the date they are read as of. For a QC case, asOf is the first day of the sample month. */
+/** Rules plus the date they are read as of. For a QC case, rulesInForceOn is the first day of the sample month. */
 export interface RuleContext {
   rules: RuleSet;
   scope: Scope;
@@ -159,7 +159,7 @@ const opts = (c: RuleContext) => ({
 });
 
 /** First day of a sample month: the date from which the benefit tables and thresholds are read. */
-export const asOfSampleMonth = (sampleMonth: string): string =>
+export const rulesInForceOnForSampleMonth = (sampleMonth: string): string =>
   `${sampleMonth}-01`;
 
 export function calc(i: Inputs, ctx: RuleContext): CalcResult {
