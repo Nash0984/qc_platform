@@ -33,7 +33,7 @@ const money = (n: number) =>
     n,
   );
 
-/** Findings on the cases you handled, shown only after the case is sent to FNA. */
+/** Findings on the cases you handled, shown only after the case is sent to the Federal office. */
 export default function MyFindings() {
   const { data, error, loading } = useApi<any>("/api/findings/mine");
   if (loading) return <Loading />;
@@ -51,17 +51,19 @@ export default function MyFindings() {
         }
       />
       <Banner>
-        You see a case here only after it has been sent to the Food and
-        Nutrition Administration (FNA, formerly FNS). This page shows cases and
-        findings. It does not rate or rank people.
+        You see a case here only after it has been sent to the Federal office,
+        the Food and Nutrition Administration (FNA, formerly FNS). This page
+        shows cases and findings. It does not rate or rank people.
       </Banner>
       <Panel
         title={`${cases.length} ${cases.length === 1 ? "case" : "cases"}, ${data?.withFindings ?? 0} with findings`}
       >
         {!cases.length ? (
-          <Empty>No cases have been sent to FNA for you yet.</Empty>
+          <Empty>
+            No cases of yours have been sent to the Federal office yet.
+          </Empty>
         ) : (
-          <Table aria-label="Cases sent to FNA and their findings">
+          <Table aria-label="Cases sent to the Federal office and their findings">
             <TableCaption className="sr-only">
               Cases and their findings
             </TableCaption>

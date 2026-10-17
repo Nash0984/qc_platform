@@ -12,7 +12,8 @@
 import { useEffect, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { TableLabel } from "@/components/ui/table";
-import { daysLeft, dueSoonDays, marks } from "@/lib/api";
+import { S, daysLeft, dueSoonDays, marks } from "@/lib/api";
+import { daysText } from "@/lib/terms";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
 const tones: Record<Tone, string> = {
@@ -42,11 +43,12 @@ export const Chip = ({
   </span>
 );
 export const DueChip = ({ due, stage }: { due: string; stage: number }) => {
-  if (stage >= marks().cleared) return <Chip tone="ok">Done</Chip>;
+  if (stage >= marks().cleared)
+    return <Chip tone="ok">{S.ref?.stages?.[stage] ?? "Cleared"}</Chip>;
   const d = daysLeft(due);
   return (
     <Chip tone={d < 0 ? "bad" : d <= dueSoonDays() ? "warn" : "neutral"}>
-      {d < 0 ? `${Math.abs(d)} days late` : `${d} days left`}
+      {daysText(d)}
     </Chip>
   );
 };
@@ -255,10 +257,13 @@ export const Loading = () => (
 export const ErrorBox = ({
   e,
   what = "page",
+  retry,
 }: {
   e: { status?: number; message: string };
   /** The part that failed: "page" for a whole screen, "section" for one panel. */
   what?: "page" | "section";
+  /** Loads the part again. Without it, Try again reloads the page. */
+  retry?: () => void;
 }) => (
   <div role="alert" className="usa-alert usa-alert--error">
     <div className="usa-alert__body">
@@ -271,8 +276,17 @@ export const ErrorBox = ({
         {e.message}
         {e.status === 403
           ? " Ask a supervisor if you need access."
-          : " Try again. If it keeps happening, tell your supervisor."}
+          : " Select Try again. If it keeps happening, tell your supervisor."}
       </p>
+      {e.status !== 403 && (
+        <button
+          type="button"
+          className="usa-button usa-button--outline mt-2"
+          onClick={() => (retry ? retry() : location.reload())}
+        >
+          Try again
+        </button>
+      )}
     </div>
   </div>
 );

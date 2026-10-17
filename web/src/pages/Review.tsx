@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Second-party review queue listing completed cases waiting for a supervisor to clear.
+ * @file Clearance queue: completed cases waiting for a supervisor's second-party review, less the cases the supervisor reviewed.
  * @module pages/Review
  * @see QC Policy Memo 16-02
  * @remarks
@@ -10,7 +10,8 @@
  * Access: case:clear. The count of cases close to review needs a case read permission.
  */
 import { useApi } from "@/lib/hooks";
-import { S, money, marks, type Case } from "@/lib/api";
+import { S, money, marks, clearanceQueue, type Case } from "@/lib/api";
+import { clearanceStage, inSentence } from "@/lib/terms";
 import { canCases } from "@/components/app/Shell";
 import {
   PageHead,
@@ -36,29 +37,41 @@ export default function Review({ go }: { go: (t: string) => void }) {
   const cs = useApi<Case[]>(canCases() ? "/api/cases" : null);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const rv = (data ?? []).filter((t) => t.gate === "HG-3");
+  const rv = clearanceQueue(data ?? [], cs.data ?? []);
+  const own = (data ?? []).filter((t) => t.gate === "HG-3").length - rv.length;
+  const title =
+    S.me?.pages?.find((x: { key: string }) => x.key === "review")?.label ??
+    clearanceStage();
   const near = cs.data
     ? cs.data.filter((c) => c.stage === marks().clearance - 1).length
     : null;
   return (
     <>
       <PageHead
-        title="Second-party review"
-        sub="Check each completed case before it is cleared, whether or not it has an error."
+        title={title}
+        sub="A supervisor checks each completed case, whether or not it has an error, then clears it or returns it."
       />
       <Disclosure summary="Rule and record for this review" className="mb-4">
         <p className="text-base">
           QC Policy Memo 16-02 asks a supervisor to look at every completed
-          case. When you clear a case, the FNS-380 records you as the
+          case. When you clear a case, form FNS-380-1 records you as the
           supervisor, with the date.
         </p>
       </Disclosure>
+      {own > 0 && (
+        <p className="mb-4 text-base">
+          {own === 1
+            ? "1 case you reviewed yourself is not listed."
+            : `${own} cases you reviewed yourself are not listed.`}{" "}
+          Another supervisor must clear {own === 1 ? "it" : "them"}.
+        </p>
+      )}
       {rv.length === 0 ? (
         <div className="usa-alert usa-alert--info usa-alert--slim">
           <div className="usa-alert__body">
             <p className="usa-alert__text">
-              Nothing is waiting for your review. A case appears here when its
-              reviewer submits it.
+              Nothing is waiting for you. A case appears here when its reviewer
+              sends it to {inSentence(clearanceStage())}.
               {near != null && (
                 <>
                   {" "}
@@ -81,9 +94,11 @@ export default function Review({ go }: { go: (t: string) => void }) {
         </div>
       ) : (
         <Panel className="overflow-x-auto p-0">
-          <Table aria-label="Cases waiting for second-party review">
+          <Table
+            aria-label={`Cases waiting for ${inSentence(clearanceStage())}`}
+          >
             <TableCaption className="sr-only">
-              Completed cases waiting for second-party review
+              Completed cases waiting for {inSentence(clearanceStage())}
             </TableCaption>
             <TableHeader>
               <TableRow>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Types and display helpers for rules: evidence tier and plain labels for the quote lock, place and date-span text, value formatting, and change-status colors.
+ * @file Types and display helpers for rules: evidence tier and plain labels for the quote lock, place and date-span text, value formatting, plain words for units, kinds and statuses, and change-status colors.
  * @module pages/rules/ruleDisplay
  * @see docs/rules-layout.md
  * @remarks
@@ -104,3 +104,38 @@ export const CHANGE_TONE: Record<
   string,
   "ok" | "warn" | "bad" | "info" | "neutral"
 > = { proposed: "info", approved: "ok", rejected: "bad", withdrawn: "neutral" };
+
+/** Plain words for a rule's unit. */
+export const UNIT_WORDS: Record<string, string> = {
+  cents: "dollars and cents",
+  percent: "percent",
+  count: "a count",
+  days: "days",
+  months: "months",
+  bool: "yes or no",
+  code: "a code",
+  text: "text",
+  date: "a date",
+  json: "a table of values",
+};
+/** Plain words for what kind of rule it is. */
+export const KIND_WORDS: Record<string, string> = {
+  parameter: "a fixed figure",
+  computation: "a calculation",
+  test: "an eligibility test",
+  validation: "a check on entered data",
+  deadline: "a deadline",
+  gate: "a step a person must approve",
+  transition: "a stage change",
+  permission: "an access rule",
+};
+/** Plain words for a rule's status and a rule change's status. */
+export const STATUS_WORDS: Record<string, string> = {
+  active: "In use",
+  draft: "Draft",
+  retired: "Retired",
+  proposed: "Waiting for a decision",
+  approved: "Approved",
+  rejected: "Rejected",
+  withdrawn: "Withdrawn",
+};

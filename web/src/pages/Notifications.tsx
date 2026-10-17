@@ -6,10 +6,20 @@
  * @module pages/Notifications
  * @remarks
  * Data handled: Household head names and review numbers inside notice text. Read marks (ids only) are kept in browser local storage per user.
- * Access: Any signed-in user; notices are built only when the user has a case read permission, and second-party review notices need case:clear.
+ * Access: Any signed-in user; notices are built only when the user has a case read permission, and clearance notices need case:clear.
  */
 import { useEffect, useMemo, useState } from "react";
-import { S, api, has, hasAny, daysLeft, fmtD, isOpen, marks } from "@/lib/api";
+import {
+  S,
+  api,
+  has,
+  hasAny,
+  daysLeft,
+  dueSoonDays,
+  isOpen,
+  marks,
+} from "@/lib/api";
+import { clearanceStage, fmtLong, inSentence, plural } from "@/lib/terms";
 import {
   PageHead,
   Panel,
@@ -28,6 +38,8 @@ export type Note = {
   body: string;
   when: string;
   to: string;
+  /** A case past its limit. Counts as action needed. */
+  late?: boolean;
 };
 const key = () => `read:${S.me?.user?.id}`;
 const readSet = (): Set<string> => {
@@ -52,16 +64,17 @@ export async function loadNotes(): Promise<Note[]> {
         id: `late:${c.id}`,
         kind: "alert",
         title: `Past the ${S.ref.dispositionDays}-day limit`,
-        body: `${c.head} (${c.reviewNo}) is ${Math.abs(d)} days over, at stage ${c.stageName}.`,
+        body: `${c.head} (${c.reviewNo}) is ${plural(-d, "day")} past the limit, at stage ${c.stageName}.`,
         when: c.due,
         to: `/case/${c.id}`,
+        late: true,
       });
-    else if (d <= 14)
+    else if (d <= dueSoonDays())
       out.push({
         id: `soon:${c.id}`,
         kind: "alert",
-        title: "Due within 14 days",
-        body: `${c.head} (${c.reviewNo}) is due ${fmtD(c.due)}, at stage ${c.stageName}.`,
+        title: `Due within ${plural(dueSoonDays(), "day")}`,
+        body: `${c.head} (${c.reviewNo}) is due ${fmtLong(c.due)}, at stage ${c.stageName}.`,
         when: c.due,
         to: `/case/${c.id}`,
       });
@@ -69,8 +82,8 @@ export async function loadNotes(): Promise<Note[]> {
       out.push({
         id: `rev:${c.id}`,
         kind: "approval",
-        title: "Waiting for second-party review",
-        body: `${c.head} (${c.reviewNo}) was submitted for your review.`,
+        title: `Waiting for ${inSentence(clearanceStage())}`,
+        body: `${c.head} (${c.reviewNo}) was sent to ${inSentence(clearanceStage())}. Open it to clear it or return it.`,
         when: c.due,
         to: `/case/${c.id}`,
       });
@@ -80,7 +93,7 @@ export async function loadNotes(): Promise<Note[]> {
       id: `task:${t.id}`,
       kind: "action",
       title: "Decision needed",
-      body: `${t.reviewNo ?? "A case"} has a model suggestion waiting for a person to accept or reject it.`,
+      body: `${t.reviewNo ?? "A case"} has a suggested change. Open the case to accept or reject it.`,
       when: t.createdAt,
       to: t.caseId ? `/case/${t.caseId}` : "/cases",
     });
@@ -122,7 +135,7 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
         (n) =>
           f === "all" ||
           (f === "unread" && !read.has(n.id)) ||
-          (f === "action" && n.kind !== "alert"),
+          (f === "action" && (n.kind !== "alert" || n.late)),
       ),
     [notes, f, read],
   );
@@ -139,7 +152,7 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
       <>
         <PageHead
           title="Notifications"
-          sub="Cases near or past their deadline, and decisions waiting for you."
+          sub="Deadlines and decisions on your cases. The Alerts page holds the alerts your State sets up."
         />
         <Panel>
           <Empty>
@@ -152,13 +165,17 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
   const FILTERS: [string, string, number][] = [
     ["all", "All", notes.length],
     ["unread", "Unread", unread],
-    ["action", "Action needed", notes.filter((n) => n.kind !== "alert").length],
+    [
+      "action",
+      "Action needed",
+      notes.filter((n) => n.kind !== "alert" || n.late).length,
+    ],
   ];
   return (
     <>
       <PageHead
         title="Notifications"
-        sub="Cases near or past their deadline, and decisions waiting for you."
+        sub="Deadlines and decisions on your cases. The Alerts page holds the alerts your State sets up."
       />
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <ul
@@ -200,14 +217,11 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
         ) : (
           <ul className="divide-y">
             {shown.map((n) => {
-              const I =
-                n.kind === "alert" && n.title.startsWith("Past")
-                  ? AlertTriangle
-                  : Icon[n.kind];
+              const I = n.late ? AlertTriangle : Icon[n.kind];
               return (
                 <li key={n.id} className="flex items-start gap-3 px-4 py-3">
                   <I
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${n.title.startsWith("Past") ? "text-bad" : "text-muted-foreground"}`}
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${n.late ? "text-bad" : "text-muted-foreground"}`}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -216,18 +230,22 @@ export default function Notifications({ go }: { go: (t: string) => void }) {
                       </b>
                       <Chip
                         tone={
-                          n.kind === "alert"
-                            ? "warn"
-                            : n.kind === "approval"
-                              ? "info"
-                              : "neutral"
+                          n.late
+                            ? "bad"
+                            : n.kind === "alert"
+                              ? "warn"
+                              : n.kind === "approval"
+                                ? "info"
+                                : "neutral"
                         }
                       >
-                        {n.kind === "alert"
-                          ? "Deadline"
-                          : n.kind === "approval"
-                            ? "Approval"
-                            : "Action needed"}
+                        {n.late
+                          ? "Past the limit"
+                          : n.kind === "alert"
+                            ? "Deadline"
+                            : n.kind === "approval"
+                              ? "Approval"
+                              : "Action needed"}
                       </Chip>
                     </div>
                     <p className="text-sm text-muted-foreground">{n.body}</p>

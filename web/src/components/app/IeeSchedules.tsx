@@ -11,7 +11,7 @@
  */
 import { toast } from "sonner";
 import { useState } from "react";
-import { api, has, fmtD } from "@/lib/api";
+import { api, has, fmtD, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,8 +23,7 @@ import {
 } from "@/components/app/form";
 import { Chip, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const KINDS = [
   { value: "path", label: "A file in the deployment's folder" },
   { value: "http", label: "An https address on the allowed list" },

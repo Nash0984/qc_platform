@@ -288,13 +288,13 @@ test("AC-2(h): switch-off, removed roles and a move reach the security manager; 
   await w.run();
   const off = await w.notices("disabled");
   const rev = off.find((n) => n.subject_user_id === w.ids.reviewer)!;
-  assert.match(rev.message, /switched off\. Reason: Left the agency/);
+  assert.match(rev.message, /turned off\. Reason: Left the agency/);
   assert.deepEqual(await w.told(rev.id), [w.ids.secmgr]);
   // The security manager's own switch-off goes to the security auditor instead.
   const own = off.find((n) => n.subject_user_id === w.ids.secmgr)!;
   assert.deepEqual(await w.told(own.id), [w.ids.auditor]);
   const removed = (await w.notices("roles_removed"))[0];
-  assert.match(removed.message, /no longer has these roles: State QC Director/);
+  assert.match(removed.message, /no longer has these roles: State QC director/);
   assert.match((await w.notices("transferred"))[0].message, /office changed/);
   // Each notice once, and within the 8-hour limit (here: the same run).
   await w.run();
@@ -589,7 +589,7 @@ test("notices: the security manager reads and closes them; the auditor reads onl
     !list.some(
       (n) =>
         n.subject === "Dana Whitfield" &&
-        /switched off\. Reason: Test/.test(n.message),
+        /turned off\. Reason: Test/.test(n.message),
     ),
     "not their own",
   );

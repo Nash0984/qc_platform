@@ -205,7 +205,7 @@ export class Provisioning {
         await this.notify(
           userId,
           "identity_removed",
-          "Your account here was switched off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.",
+          "Your account here was turned off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.",
         );
     } else if (rebind) await this.bind(userId, p!.issuer, u.scim_external_id);
   }
