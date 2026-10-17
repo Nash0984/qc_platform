@@ -15,7 +15,7 @@ export const SYSTEM = `You word answers for state SNAP quality control staff. Us
 1. Never calculate. Quote computed values exactly as given.
 2. State no number that is not in the supplied material.
 3. Cite every statement with the ids of the passages or values it rests on.
-4. If the material does not answer the question, say so plainly and cite nothing you did not use.
+4. If the material does not answer the question, say so plainly and cite nothing you did not use. Name each part listed as not covered, and do not answer it.
 5. Write plain language at about an 8th grade reading level, in short sentences.
 6. You advise only. You never decide a finding, a computation or a stage.
 Reply with one JSON object and nothing else: {"text": "<answer>", "cites": ["<id>", ...]}`;
@@ -27,6 +27,11 @@ export function materialFor(input: ComposeInput): string {
       ? [`Earlier questions in this conversation: ${input.earlier.join(" | ")}`]
       : []),
     `Question (as of ${input.asOf}): ${input.question}`,
+    ...(input.uncovered?.length
+      ? [
+          `Not covered by any stored rule, source or manual passage: ${input.uncovered.join(" | ")}`,
+        ]
+      : []),
     "Computed values:",
     ...input.computed.map((c) => `[${c.id}] ${c.label}: ${c.value}`),
     "Passages:",
@@ -34,7 +39,7 @@ export function materialFor(input: ComposeInput): string {
   ].join("\n");
 }
 
-/** Reads the model's reply. Anything that is not the asked-for JSON shape is an error, so the service falls back to sources only. */
+/** Reads the model's reply. Anything that is not the asked-for JSON shape is an engine error, so the chat refuses (X-19.12). */
 export function readModelJson(raw: string): ComposeOutput {
   const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
   let out: any;

@@ -131,6 +131,8 @@ import { registerSecondLookRoutes } from "./routes/secondLook.js";
 import { registerPreApprovalRoutes } from "./routes/preApproval.js";
 import { registerCorrectiveActionRoutes } from "./routes/correctiveActions.js";
 import { registerTrainingRoutes } from "./routes/training.js";
+import { DeskAidService } from "./domain/deskAids.js";
+import { ChatRetentionService } from "./domain/policyChat/retention.js";
 import { registerCallCenterRoutes } from "./routes/callcenter.js";
 import { registerScimRoutes } from "./routes/scim.js";
 import { ScimService } from "./auth/scim.js";
@@ -348,7 +350,12 @@ export async function buildApp(d: Deps): Promise<{
     cfg: d.cfg,
     principalOf,
   });
-  registerTrainingRoutes(app, { svc: trainingSvc, principalOf });
+  const deskAidSvc = new DeskAidService(d.db, d.cfg, audit, todayYmd);
+  registerTrainingRoutes(app, {
+    svc: trainingSvc,
+    deskAids: deskAidSvc,
+    principalOf,
+  });
   registerCallCenterRoutes(app, {
     svc: new CallCenterService(d.db, d.cfg, audit),
     principalOf,
@@ -391,6 +398,7 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerPolicyChatRoutes(app, {
+    retention: new ChatRetentionService(d.db, d.cfg, audit, todayYmd),
     svc: new PolicyChatService(
       d.db,
       d.cfg,
@@ -464,7 +472,14 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerRuleChangeRoutes(app, {
-    svc: new RuleChangeService(d.db, d.cfg, audit, qc, todayYmd),
+    svc: new RuleChangeService(
+      d.db,
+      d.cfg,
+      audit,
+      qc,
+      todayYmd,
+      (ruleId, actorId) => deskAidSvc.ruleChanged(ruleId, actorId),
+    ),
     principalOf,
   });
   registerCorrectiveActionRoutes(app, {
