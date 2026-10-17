@@ -43,12 +43,15 @@ export function registerNotificationRoutes(
     );
   });
   // Called by the provider, not a person: the provider's signature is the credential.
-  app.post("/api/notifications/inbound", async (req) =>
-    d.svc.handleInbound(
-      req.headers,
-      req.body,
-      `${req.protocol}://${req.hostname}${req.url}`,
-    ),
+  app.post(
+    "/api/notifications/inbound",
+    { config: { public: true } },
+    async (req) =>
+      d.svc.handleInbound(
+        req.headers,
+        req.body,
+        `${req.protocol}://${req.hostname}${req.url}`,
+      ),
   );
   app.post("/api/notifications", async (req) =>
     d.svc.schedule(await d.principalOf(req), req.body),

@@ -19,12 +19,9 @@ import { loadStateConfig } from "./config.js";
 import { openDbFromEnv } from "./db/client.js";
 import { seedRules } from "./rules/store.js";
 import { bindAgency } from "./db/agency.js";
-import { QcRules } from "./domain/qcRules.js";
 import { loadDataKey } from "./auth/crypto.js";
 import { syncWorkflowMarks } from "./domain/stages.js";
-import { Audit } from "./audit/chain.js";
-import { AuthService } from "./auth/service.js";
-import { CaseService } from "./domain/cases.js";
+import { webRootFromEnv } from "./routes/web.js";
 
 if (process.env.NODE_ENV === "production" && !process.env.QCP_STATE) {
   console.error(
@@ -90,6 +87,7 @@ const { app } = await buildApp({
   cfg,
   key,
   baseUrl,
+  webRoot: webRootFromEnv(),
   trustedProxies: (process.env.TRUSTED_PROXIES ?? "")
     .split(",")
     .map((x) => x.trim())

@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "QCP_ALLOW_DEV_KEY=1 tsx src/server.ts",
     "start": "tsx src/server.ts",
+    "build": "pnpm --dir web run build",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "verify": "bash scripts/verify.sh",
@@ -27,7 +28,7 @@
     "db:login": "tsx scripts/db-login.ts",
     "admin:first": "bash scripts/first-admin.sh",
     "check:scripts": "tsx scripts/check-scripts.ts",
-    "lint": "npm run --silent check:scripts && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check",
+    "lint": "npm run --silent check:scripts && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check && npm run --silent check:api && npm run --silent lint:api",
     "lint:py": "ruff check . && ruff format --check .",
     "lint:sh": "shellcheck scripts/*.sh .githooks/pre-commit && shfmt -d scripts/*.sh .githooks/pre-commit",
     "lint:dead": "knip --no-progress",
@@ -38,16 +39,22 @@
     "perf:load": "tsx scripts/load-test.ts",
     "e2e:browser": "python3 scripts/browser-check.py",
     "e2e:roles": "python3 scripts/role-sweep.py",
-    "design:login-plate": "python3 design/make.py",
+    "design:login-plate": "python3 -I design/make.py --font node_modules/@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff --out web/public/login-plate.png",
     "ml:build-public": "python3 -I ml_pipeline/build_public_qc.py",
     "format": "prettier --write . && ruff format . && shfmt -w scripts/*.sh .githooks/pre-commit",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "api:spec": "tsx scripts/api-spec.ts",
+    "check:api": "tsx scripts/api-spec.ts --check",
+    "lint:api": "redocly lint openapi.json"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
     "@fastify/cookie": "^11.1.2",
     "@fastify/rate-limit": "^11.2.0",
     "@fastify/static": "^10.1.5",
+    "@fastify/swagger": "9.9.2",
+    "@fastify/swagger-ui": "6.1.2",
+    "@fastify/type-provider-zod": "1.0.1",
     "@neondatabase/serverless": "^1.2.0",
     "@node-saml/node-saml": "^5.1.0",
     "@simplewebauthn/server": "^14.0.3",
@@ -63,6 +70,8 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@fontsource/dm-mono": "5.3.0",
+    "@redocly/cli": "2.64.1",
     "@types/node": "^26.6.4",
     "@types/nodemailer": "^6.4.24",
     "@types/pdfkit": "^0.17.6",

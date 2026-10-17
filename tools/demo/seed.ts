@@ -16,7 +16,7 @@ import { AuthService } from "../../src/auth/service.js";
 import { seedRules } from "../../src/rules/store.js";
 import { bindAgency } from "../../src/db/agency.js";
 import { QcRules } from "../../src/domain/qcRules.js";
-import { CaseService, type CaseData } from "../../src/domain/cases.js";
+import { CaseService } from "../../src/domain/cases.js";
 import { loadDataKey } from "../../src/auth/crypto.js";
 import { calc, type Inputs } from "../../src/domain/calc.js";
 import { createHash } from "node:crypto";

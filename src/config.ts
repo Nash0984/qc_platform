@@ -342,6 +342,14 @@ export const AgencyConfigSchema = z.object({
       errorLabel: z.enum(["fns", "any_variance"]).default("fns"),
     })
     .default({ ruleZ: 2.326, errorLabel: "fns" }),
+  /**
+   * The published API contract. `public`: anyone may read the OpenAPI file at /api/openapi.json and the reference page at
+   * /api/docs, as the GSA API Standards ask ("Provide Public Documentation", "Provide An OpenAPI Specification File"). The
+   * contract lists routes only; every route still needs sign-in. A State may set it to false to serve neither; both addresses then ask for sign-in like any unknown address.
+   */
+  apiDocs: z
+    .object({ public: z.boolean().default(true) })
+    .default({ public: true }),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(["production", "test", "training"]).default("production"),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */

@@ -2,7 +2,7 @@
 
 ## Top matter on every source file
 
-Every source file (`src/`, `test/`, `web/src/`, `scripts/`, `tools/`) starts with the same block. It follows the published [REUSE specification](https://reuse.software/spec/) for the license lines and [JSDoc/TSDoc](https://tsdoc.org/) tags for the rest.
+Every source file git tracks starts with the same block, wherever it sits: TypeScript, JavaScript, SQL, Python, shell (including a git hook with no extension but a shebang), CSS and HTML. It follows the published [REUSE specification](https://reuse.software/spec/) for the license lines and [JSDoc/TSDoc](https://tsdoc.org/) tags for the rest.
 
 ```ts
 // SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
@@ -18,7 +18,7 @@ Every source file (`src/`, `test/`, `web/src/`, `scripts/`, `tools/`) starts wit
  */
 ```
 
-SQL files use `-- ` lines, and Python and shell files use `# ` lines, in the same order. A shebang stays on line 1.
+SQL files use `-- ` lines, and Python and shell files use `# ` lines, in the same order. CSS uses one `/* ... */` block and HTML one `<!-- ... -->` block holding the license lines and the tags, with `*` before each line. A shebang stays on line 1.
 
 Rules:
 
@@ -27,8 +27,9 @@ Rules:
 - `Access:` must name every permission the file checks. The checker compares it with the permission ids in `config/policy/base.json` and fails if the code uses one the header does not mention.
 - Never invent an `@see`. No reference is better than a wrong one. The checker fails any `@see` spec id (prefixes DB, DE, DO, DQ, S, X) that is not a row or section in `config/spec/row-ids.json`, and any `HG-` gate id not in `config/policy/base.json`. Other codes (NIST controls such as AC-2, forms such as FNS-380) are not checked. `config/spec/row-ids.json` is a snapshot of the spec's first-cell row ids: refresh it when rows are added or renumbered.
 - `Data handled:` must name every kind of personal data the code touches. The checker reads the code's syntax tree (comments, JSX text and sentence strings do not count) and fails a file that uses SSN, date-of-birth, address, name or income fields without naming that kind. Tests use synthetic data and are not checked. Whether `@file` still describes the code can only be judged by a reader.
-- `web/src/components/ui/` is copied shadcn/ui code. It keeps its own MIT license (see `REUSE.toml`) and has no top matter.
-- Files that cannot hold a comment (JSON, Markdown, CSS) and project assets are covered by `REUSE.toml`.
+- Third-party files keep their own authors and license and get no top matter. `REUSE.toml` is the one list of them: shadcn/ui (`web/src/components/ui/`), the ml-pipeline guard (`ml_pipeline/guard.py`) and the snap_qc delivery lists (`config/screening/giannella-snap-qc/`). The checker reads that list through `reuse lint --json`, so it never keeps a copy.
+- Files that are not source code (data, documentation, images, JSON and project configuration) get their license lines from `REUSE.toml`. The checker fails a source file that `REUSE.toml` also covers, so each file has one place to keep current.
+- Build output (`public/`) is not committed. `npm run build` writes it.
 
 ## How it is enforced
 
@@ -49,14 +50,15 @@ For a new file, run `npm run headers:fix -- path/to/file`. It adds the license l
 3. A one-off job is deleted after it runs. Git history keeps it, and `docs/CHANGELOG.md` says what it did.
 4. Scripts written during analysis or a chat session stay out of the repo unless they get a `package.json` script.
 
-| Check                                                                     | Command                 | Runs in                        |
-| ------------------------------------------------------------------------- | ----------------------- | ------------------------------ |
-| Every script file is listed                                               | `npm run check:scripts` | `npm run verify`, `git commit` |
-| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML | `npm run format:check`  | `npm run verify`, `git commit` |
-| Python lint and format (Ruff, `ruff.toml`)                                | `npm run lint:py`       | `npm run verify`, `git commit` |
-| Shell lint and format (ShellCheck, shfmt)                                 | `npm run lint:sh`       | `npm run verify`, `git commit` |
-| Unused files, exports and dependencies (knip, `knip.json`)                | `npm run lint:dead`     | `npm run verify`               |
-| All of the above                                                          | `npm run lint`          | by hand                        |
+| Check                                                                       | Command                                 | Runs in                                                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Every script file is listed                                                 | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                  |
+| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML   | `npm run format:check`                  | `npm run verify`, `git commit`                                                                  |
+| Python lint and format (Ruff, `ruff.toml`)                                  | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                  |
+| Shell lint and format (ShellCheck, shfmt)                                   | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                  |
+| Unused files, exports and dependencies (knip, `knip.json`)                  | `npm run lint:dead`                     | `npm run verify`                                                                                |
+| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`) | `npm run check:api`, `npm run lint:api` | `npm test` (`test/apiContract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
+| All of the above                                                            | `npm run lint`                          | by hand                                                                                         |
 
 Ruff, ShellCheck and shfmt are Python-packaged tools, installed like `reuse`: `pipx install ruff shellcheck-py shfmt-py`. knip and Prettier are dev dependencies. The commit hook refuses a commit when any of Ruff, ShellCheck, shfmt or `reuse` is missing, so no check is skipped.
 
@@ -69,6 +71,17 @@ One formatter per language, each on its default settings, so no file carries a h
 - `.editorconfig` sets UTF-8, LF line endings, a final newline and two-space indents (four for Python) for editors and for files no formatter covers.
 - `.prettierignore` lists generated, vendored and data files that keep their own layout: lock files, `public/`, `data/`, `test/data/`, the copied upstream screening lists, `research/` and the SQL migrations.
 - Run `npm run format` to fix every file. The commit that applied the formats to the whole repo is listed in `.git-blame-ignore-revs`, so `git blame` skips it (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+
+## API contract
+
+`openapi.json` is the platform's OpenAPI 3.2.1 contract, built from the routes. The GSA API Standards ask for public documentation and an OpenAPI file; NIST SP 800-228 asks for a spec in a standard language (REC-API-2), request and reply schemas with field rules (REC-API-3, REC-API-5), and validation of every request and reply before business logic (REC-API-13).
+
+1. A route declares `schema` with zod: `params`, `querystring`, `body`, and `response` by status code. The same schemas validate the request and the reply at runtime and build the contract, so the two cannot differ.
+2. Each operation has an `operationId` named `area.action` (`cases.assign`), a one-line `summary` in plain words, and the tag of its area. A route with no `tags` gets its area's tag from its path (`src/api/openapi.ts`).
+3. Errors use the shared `Error` schema and responses in `src/api/openapi.ts`: `{error, message}`, where `error` is a stable code.
+4. Security follows the gate: the public list lives once in `isPublicPath` (`src/api/openapi.ts`), and the gate reads it.
+5. After a route change, run `npm run api:spec` and commit `openapi.json`. `npm run check:api` and `test/apiContract.test.ts` fail when the file is out of date, and `npm run lint:api` runs Redocly CLI with the rules in `redocly.yaml`.
+6. The checked-in file names no State. A deployment fills in its own name, contact and address when it serves `/api/openapi.json` and `/api/docs`. A State turns both off with `apiDocs.public: false`.
 
 ## State settings
 

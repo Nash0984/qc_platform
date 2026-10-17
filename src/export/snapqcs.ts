@@ -9,7 +9,6 @@
  * Data handled: Review number, case number, reviewer and supervisor names, dates, finding and dollar amounts; no client names, SSN, DOB or address. Protection: none; the file is plain text, and the layout is marked unverified until tested against a SNAP-QCS test upload.
  * Access: enforced by caller (transmittal approval); this file does no permission check.
  */
-import type { Db } from "../db/client.js";
 
 /**
  * SNAP-QCS "380 variable length format" upload file.

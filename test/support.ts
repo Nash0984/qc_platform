@@ -150,6 +150,9 @@ export async function qcFor(db: Db): Promise<QcRules> {
 // ---- API harness: an in-memory app with demo data and a signed-in session per demo user ----
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openLocalDb, type Db as DbApi } from "../src/db/client.js";
 import type { PGlite } from "@electric-sql/pglite";
 type TestDb = PGlite & DbApi;
@@ -159,6 +162,13 @@ import { DEMO_PASSWORD, seedDemo } from "../tools/demo/seed.js";
 import { currentCode } from "../src/auth/totp.js";
 
 export type Jar = { cookie?: string; csrf?: string };
+/** A stand-in for the built web app, one per test process, so the tests never depend on a build: it holds one app page. Removed after the file's tests. */
+export const WEB_ROOT = mkdtempSync(join(tmpdir(), "qcp-web-"));
+writeFileSync(
+  join(WEB_ROOT, "index.html"),
+  "<!doctype html><title>test</title>\n",
+);
+after(() => rmSync(WEB_ROOT, { recursive: true, force: true }));
 /** A fresh migrated in-memory database. Starting PGlite costs seconds, cloning a migrated one costs a fraction of that, so each test process migrates once and clones. */
 let template: Promise<TestDb> | undefined;
 const opened: TestDb[] = [];
@@ -227,6 +237,7 @@ export async function bootWorld(
     cfg,
     key: randomBytes(32),
     baseUrl: "http://localhost:3999",
+    webRoot: WEB_ROOT,
   });
   return { cfg, db, ...built };
 }
