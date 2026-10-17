@@ -29,6 +29,15 @@ export function registerTrainingRoutes(
   const P = (req: FastifyRequest) => d.principalOf(req);
   // X-19.13: desk aids and handouts, generated from the rule store each time they are read.
   const AidId = z.object({ id: z.string().max(80) });
+  /** Checked inside the handler, after sign-in, so a caller who is not signed in gets "sign in required" and not a 400. */
+  const DeskAidInput = z
+    .object({
+      title: z.string().max(200),
+      kind: z.enum(["desk_aid", "handout"]).optional(),
+      ruleIds: z.array(z.string().max(120)).max(40),
+      moduleId: z.string().max(80).optional(),
+    })
+    .strict();
   app.get(
     "/api/training/desk-aids",
     {
@@ -45,17 +54,10 @@ export function registerTrainingRoutes(
       schema: {
         operationId: "training.deskAidCreate",
         summary: "Make a desk aid or handout from rules in the rule store",
-        body: z
-          .object({
-            title: z.string().max(200),
-            kind: z.enum(["desk_aid", "handout"]).optional(),
-            ruleIds: z.array(z.string().max(120)).max(40),
-            moduleId: z.string().max(80).optional(),
-          })
-          .strict(),
       },
     },
-    async (req) => d.deskAids.create(await P(req), req.body),
+    async (req) =>
+      d.deskAids.create(await P(req), DeskAidInput.parse(req.body)),
   );
   app.get(
     "/api/training/desk-aids/:id",
