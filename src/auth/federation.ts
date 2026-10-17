@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0 (signed responses that must answer this platform's own request), the hourly return to the provider that keeps a session alive (DE-7.4), and OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning.
+ * @file Provider-agnostic sign-in through OIDC (authorization code with PKCE, state and nonce) and SAML 2.0 (signed responses that must answer this platform's own request), the hourly return to the provider that keeps a session alive (DE-7.4), and OpenID Connect Back-Channel Logout. Finding or creating the account and setting roles from provider groups is done by the shared account model in auth/provisioning. Every call to a provider (discovery, token, signing keys) is refused unless its host is on outboundHosts (X-21.1).
  * @module auth/federation
- * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md; RFC 9700 sec. 4.7.1; SAML 2.0 Core sec. 3.2.2
+ * @see DE-7.1 to DE-7.5 (docs/TEST_MAP.md); docs/AUTH_DESIGN.md; docs/PROVISIONING.md; RFC 9700 sec. 4.7.1; SAML 2.0 Core sec. 3.2.2; X-21.1
  * @remarks
  * Data handled: Identity-provider issuer, subject, email and whether the provider verified it, display name, group claims and staff id; logout tokens; the page to return to; a hash of the browser's round-trip cookie and of the session going back for its check. Protection: round-trip records expire in 10 minutes and are deleted as they are used; a return must come from the browser that started it; provider secrets come from the environment; logout tokens are checked against the provider's published keys and used once.
  * Access: none before sign-in; this establishes the session. The local second factor still applies unless the provider is trusted to assert MFA. The hourly check keeps only the caller's own fully signed-in session from the same provider for the same person; any failure ends that session.
@@ -15,7 +15,13 @@ import {
   ValidateInResponseTo,
   type CacheProvider,
 } from "@node-saml/node-saml";
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import {
+  createRemoteJWKSet,
+  customFetch as joseFetch,
+  jwtVerify,
+  type JWTPayload,
+} from "jose";
+import { checkOutbound, guardFetch } from "../outbound.js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
@@ -183,14 +189,19 @@ export class Federation {
       const secret =
         p.clientSecret ??
         (p.clientSecretEnv ? process.env[p.clientSecretEnv] : undefined);
+      // X-21.1: discovery and every later call to this provider (token, user info) go through the outboundHosts check.
+      checkOutbound(p.issuer, this.cfg.outboundHosts);
       c = await client.discovery(
         new URL(p.issuer),
         p.clientId,
         secret,
         undefined,
-        p.allowInsecureHttp
-          ? { execute: [client.allowInsecureRequests] }
-          : undefined,
+        {
+          [client.customFetch]: guardFetch(this.cfg.outboundHosts),
+          ...(p.allowInsecureHttp
+            ? { execute: [client.allowInsecureRequests] }
+            : {}),
+        },
       );
       this.oidcCache.set(p.id, c);
     }
@@ -326,7 +337,10 @@ export class Federation {
       );
     let keys = this.jwks.get(p.id);
     if (!keys) {
-      keys = createRemoteJWKSet(new URL(meta.jwks_uri));
+      checkOutbound(meta.jwks_uri, this.cfg.outboundHosts);
+      keys = createRemoteJWKSet(new URL(meta.jwks_uri), {
+        [joseFetch]: guardFetch(this.cfg.outboundHosts),
+      });
       this.jwks.set(p.id, keys);
     }
     let c: JWTPayload;

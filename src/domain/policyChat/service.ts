@@ -116,7 +116,7 @@ export class PolicyChatService {
   ) {
     this.policy = new Policy(cfg);
     this.provider = providerFor(cfg.policyChat?.provider ?? "placeholder", {
-      ...hostedProviders(cfg.policyChat),
+      ...hostedProviders(cfg.policyChat, cfg.outboundHosts),
       ...providers,
     });
   }

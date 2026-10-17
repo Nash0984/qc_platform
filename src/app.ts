@@ -4,7 +4,7 @@
 /**
  * @file Builds the web application: creates the services at start and hands them to the route modules, the gate in front of them, and the background work.
  * @module app
- * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md
+ * @see docs/ARCHITECTURE.md; docs/AUTH_DESIGN.md; X-21.1 (extract loads call out only to outboundHosts)
  * @remarks
  * Data handled: none directly; it wires the services that handle case data, client contact details, documents and credentials.
  * Access: none here; the gate (`routes/gate`) checks sign-in, CSRF and completed multi-factor sign-in for every /api route, and each route module or service checks its own permissions.
@@ -127,6 +127,7 @@ import { HelpContentService } from "./domain/helpContent.js";
 import { registerIeeRoutes } from "./routes/iee.js";
 import { IeeScheduleService, scheduleEnvFromProcess } from "./iee/schedule.js";
 import type { FetchLike } from "./iee/connector.js";
+import { guardFetch } from "./outbound.js";
 import { registerSecondLookRoutes } from "./routes/secondLook.js";
 import { registerPreApprovalRoutes } from "./routes/preApproval.js";
 import { registerCorrectiveActionRoutes } from "./routes/correctiveActions.js";
@@ -307,9 +308,12 @@ export async function buildApp(d: Deps): Promise<{
     ieeStore,
     () => caseKeyFrom(loadDataKey()),
     () => scheduleEnvFromProcess(),
-    // The outbound call is injected here so no file under src/iee names it.
+    // The outbound call is injected here so no file under src/iee names it. X-21.1: it refuses a host not on outboundHosts.
     ((u: string, i: unknown) =>
-      fetch(u, i as RequestInit)) as unknown as FetchLike,
+      guardFetch(d.cfg.outboundHosts)(
+        u,
+        i as RequestInit,
+      )) as unknown as FetchLike,
   );
   // X-4.4: scheduled extract loads. Like the other timers, they run only when QCP_SCHEDULER=1, never in tests.
   if (process.env.QCP_SCHEDULER === "1") {
