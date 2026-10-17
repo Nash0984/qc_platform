@@ -49,16 +49,16 @@ For a new file, run `npm run headers:fix -- path/to/file`. It adds the license l
 3. A one-off job is deleted after it runs. Git history keeps it, and `docs/CHANGELOG.md` says what it did.
 4. Scripts written during analysis or a chat session stay out of the repo unless they get a `package.json` script.
 
-| Check                                                                     | Command                 | Runs in                                                |
-| ------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------ |
-| Every script file is listed                                               | `npm run check:scripts` | `npm run verify`, `git commit`                         |
-| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML | `npm run format:check`  | `npm run verify`, `git commit`                         |
-| Python lint and format (Ruff, `ruff.toml`)                                | `npm run lint:py`       | `npm run verify`, `git commit` when Ruff is installed  |
-| Shell lint and format (ShellCheck, shfmt)                                 | `npm run lint:sh`       | `npm run verify`, `git commit` when both are installed |
-| Unused files, exports and dependencies (knip, `knip.json`)                | `npm run lint:dead`     | `npm run verify`                                       |
-| All of the above                                                          | `npm run lint`          | by hand                                                |
+| Check                                                                     | Command                 | Runs in                        |
+| ------------------------------------------------------------------------- | ----------------------- | ------------------------------ |
+| Every script file is listed                                               | `npm run check:scripts` | `npm run verify`, `git commit` |
+| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML | `npm run format:check`  | `npm run verify`, `git commit` |
+| Python lint and format (Ruff, `ruff.toml`)                                | `npm run lint:py`       | `npm run verify`, `git commit` |
+| Shell lint and format (ShellCheck, shfmt)                                 | `npm run lint:sh`       | `npm run verify`, `git commit` |
+| Unused files, exports and dependencies (knip, `knip.json`)                | `npm run lint:dead`     | `npm run verify`               |
+| All of the above                                                          | `npm run lint`          | by hand                        |
 
-Ruff, ShellCheck and shfmt are Python-packaged tools, installed like `reuse`: `pipx install ruff shellcheck-py shfmt-py`. knip and Prettier are dev dependencies.
+Ruff, ShellCheck and shfmt are Python-packaged tools, installed like `reuse`: `pipx install ruff shellcheck-py shfmt-py`. knip and Prettier are dev dependencies. The commit hook refuses a commit when any of Ruff, ShellCheck, shfmt or `reuse` is missing, so no check is skipped.
 
 ## Formatting
 
