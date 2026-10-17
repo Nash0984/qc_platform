@@ -1,0 +1,213 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests that QA reviews stay apart from the QC sample, counts and Federal export (X-2.1), and that the per-worker QA count sets the next draw (X-2.2).
+ * @module qaSampling.verify.test
+ * @see X-2.1; X-2.2
+ * @remarks
+ * Data handled: synthetic test data only (demo users, fabricated case numbers and households); nothing real.
+ * Access: the tests run as supervisor, reviewer and director through the services under test.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bootWorld } from "./support.js";
+import { workCase } from "./caseWorkFixture.js";
+import { startQaReview } from "./qaReviewFixture.js";
+import { seedDemo } from "../tools/demo/seed.js";
+import { QaSamplingService } from "../src/domain/qaSampling.js";
+import { QaReviewService } from "../src/domain/qaReviews.js";
+import { q } from "../src/db/client.js";
+import type { Principal } from "../src/policy/permissions.js";
+
+const KEY = "55".repeat(32);
+const MONTH = "2026-08";
+
+async function world() {
+  const { cfg, db, audit, auth, svc } = await bootWorld();
+  const seeded = await seedDemo(db, cfg, auth, svc, 12);
+  const P = (email: string) =>
+    auth.principalOf(seeded.ids[email], 2, new Date());
+  const qa = new QaSamplingService(db, cfg, audit, () => KEY);
+  const reviews = new QaReviewService(db, cfg, audit, svc, () => KEY);
+  return { cfg, db, svc, seeded, P, qa, reviews };
+}
+type W = Awaited<ReturnType<typeof world>>;
+const rows = (workerRef: string, ...nums: string[]) =>
+  nums.map((caseNumber) => ({ caseNumber, workerRef, office: "North" }));
+
+/** One case number in the QC sample list for a month. */
+async function seedQcSample(w: W, month: string, caseNumber: string) {
+  await w.db.query(
+    "INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,$2,'Active',$3,$4,$5)",
+    [
+      w.cfg.agencyId,
+      month,
+      `R-${caseNumber}`,
+      caseNumber,
+      w.seeded.ids["supervisor@demo.example"],
+    ],
+  );
+}
+/** The reviewer records the allotment the State authorized, which a QA case needs before it can be cleared. */
+async function recordAuthorized(w: W, rev: Principal, caseId: string) {
+  const g = await w.svc.get(rev, caseId);
+  await w.svc.update(
+    rev,
+    caseId,
+    { authorized: { cents: 30000, restoredCents: 0, source: "reviewer" } },
+    g.summary.version,
+  );
+}
+
+test("X-2.1: QA cases stay out of QC totals, the sample list and the Federal transmittal", async () => {
+  const w = await world();
+  const { svc, db } = w;
+  const sup = await w.P("supervisor@demo.example");
+  const dir = await w.P("director@demo.example");
+  const rev1 = await w.P("reviewer1@demo.example");
+  await seedQcSample(w, MONTH, "QC7001");
+
+  await w.qa.setCount(sup, 1);
+  await w.qa.loadPool(sup, {
+    period: MONTH,
+    rows: rows("W1", "QA9001"),
+  });
+  const d = await w.qa.draw(sup, { period: MONTH, source: "upload" });
+  assert.equal(d.drawn, 1);
+  const qaStart = await startQaReview(w, MONTH, "QA9001");
+
+  // The QA case is of kind qa and nothing was added to the QC sample list.
+  const kinds = await q<{ kind: string; n: number }>(
+    db,
+    "SELECT kind, count(*)::int AS n FROM cases GROUP BY kind ORDER BY kind",
+  );
+  assert.deepEqual(kinds, [
+    { kind: "qa", n: 1 },
+    { kind: "qc", n: 12 },
+  ]);
+  assert.equal(
+    (
+      await q<{ n: number }>(db, "SELECT count(*)::int AS n FROM sample_list")
+    )[0].n,
+    1,
+  );
+
+  // One QC case and the QA case both reach second-party review and are cleared.
+  const mine = (await svc.list(rev1)).filter((c) => c.reviewerId === rev1.id);
+  const qc = await workCase(svc, rev1, mine[1].id);
+  await svc.clearance(sup, qc.summary.id, { decision: "cleared" });
+  await recordAuthorized(w, rev1, qaStart.caseId);
+  const qaCase = await workCase(svc, rev1, qaStart.caseId);
+  await svc.clearance(sup, qaCase.summary.id, { decision: "cleared" });
+  assert.equal(
+    (await svc.get(sup, qaStart.caseId)).summary.stageName,
+    "Cleared",
+  );
+
+  // QC counts read one case, not two.
+  assert.equal((await svc.analytics(sup)).cases, 1);
+  // The Federal transmittal holds the QC case only.
+  const t = await svc.draftTransmittal(dir, 2026);
+  assert.equal(t.count, 1);
+  const tx = await svc.getTransmittal(dir, t.id);
+  assert.deepEqual(JSON.parse(tx.case_ids as string), [qc.summary.id]);
+  assert.equal((tx.file_text as string).includes("QA9001"), false);
+});
+
+test("X-2.1: a QA case cannot go past second-party review or be sent to the Federal office, and a QC-sample case number cannot be a QA case", async () => {
+  const w = await world();
+  const { svc, db } = w;
+  const sup = await w.P("supervisor@demo.example");
+  const dir = await w.P("director@demo.example");
+  const rev1 = await w.P("reviewer1@demo.example");
+  await w.qa.setCount(sup, 1);
+  await w.qa.loadPool(sup, { period: MONTH, rows: rows("W1", "QA9002") });
+  await w.qa.draw(sup, { period: MONTH, source: "upload" });
+  const { caseId } = await startQaReview(w, MONTH, "QA9002");
+  await recordAuthorized(w, rev1, caseId);
+  const done = await workCase(svc, rev1, caseId);
+  await svc.clearance(sup, done.summary.id, { decision: "cleared" });
+
+  // No path moves a cleared QA case on.
+  const g = await svc.get(sup, caseId);
+  await assert.rejects(
+    () => svc.advance(dir, caseId, g.summary.version),
+    (e: any) => e.status === 403,
+  );
+  assert.equal(
+    (await svc.get(sup, caseId)).summary.stageName,
+    "Cleared",
+    "stage is unchanged",
+  );
+  // The database refuses a Federal transmission stamp on a QA case.
+  await assert.rejects(
+    () =>
+      db.query("UPDATE cases SET transmitted_at = now() WHERE id=$1", [caseId]),
+    /cannot be sent to the Federal office/,
+  );
+
+  // A case number already in the QC sample for that month is refused, not dropped.
+  await seedQcSample(w, MONTH, "QC7002");
+  await assert.rejects(
+    () =>
+      w.qa.loadPool(sup, {
+        period: MONTH,
+        rows: rows("W1", "QC7002", "QA9003"),
+      }),
+    (e: any) => e.code === "in_qc_sample" && e.status === 409,
+  );
+});
+
+test("X-2.2: the per-worker count sets how many reviews each worker gets, and a changed count changes the next draw only", async () => {
+  const w = await world();
+  const sup = await w.P("supervisor@demo.example");
+  const rev1 = await w.P("reviewer1@demo.example");
+  const pool = (period: string) => ({
+    period,
+    rows: [
+      ...rows("W1", "A1", "A2", "A3", "A4"),
+      ...rows("W2", "B1", "B2", "B3", "B4"),
+    ],
+  });
+  // No count set: no draw.
+  await w.qa.loadPool(sup, pool("2026-06"));
+  await assert.rejects(
+    () => w.qa.draw(sup, { period: "2026-06", source: "upload" }),
+    (e: any) => e.code === "count_not_set",
+  );
+  // Two per worker over two workers gives four reviews, two each.
+  await w.qa.setCount(sup, 2);
+  const d1 = await w.qa.draw(sup, { period: "2026-06", source: "upload" });
+  assert.equal(d1.drawn, 4);
+  assert.equal(d1.workers, 2);
+  const r1 = await w.qa.reviews(sup, "2026-06");
+  assert.deepEqual(
+    r1.workers.map((x) => [x.workerRef, x.target, x.drawn]),
+    [
+      ["W1", 2, 2],
+      ["W2", 2, 2],
+    ],
+  );
+  // Raise it to three: the next month draws six, and June keeps the two it used.
+  await w.qa.setCount(sup, 3);
+  await w.qa.loadPool(sup, pool("2026-07"));
+  const d2 = await w.qa.draw(sup, { period: "2026-07", source: "upload" });
+  assert.equal(d2.drawn, 6);
+  const draws = await w.qa.draws(sup);
+  assert.deepEqual(
+    (draws as any[]).map((x) => [x.period, x.perWorkerCount, x.drawn]),
+    [
+      ["2026-07", 3, 6],
+      ["2026-06", 2, 4],
+    ],
+  );
+  // A count over the limit is refused and the stored count stays 3; a reviewer cannot set it.
+  await assert.rejects(() => w.qa.setCount(sup, 51));
+  assert.deepEqual(await w.qa.settings(sup), { perWorkerCount: 3 });
+  await assert.rejects(
+    () => w.qa.setCount(rev1, 1),
+    (e: any) => e.status === 403,
+  );
+  assert.deepEqual(await w.qa.settings(sup), { perWorkerCount: 3 });
+});
