@@ -251,13 +251,16 @@ export function passagesOf(p: ManualPage, size = 900): Passage[] {
   return out;
 }
 
-/** The section numbers a rule citation names, found by looking for the pages' own section numbers in the citation text. */
+/**
+ * The section numbers a rule citation names, found by looking for the pages' own section numbers in the citation text.
+ * A section must not follow a digit or a digit and a dot (so 621 is not found in 1621 or 1.621), but may follow a letter and a dot, as in Handbook 310's "s.621.3".
+ */
 export function citedPages(
   citation: string,
   pages: ManualPage[],
 ): ManualPage[] {
   return pages.filter((p) =>
-    new RegExp(`(?<![\\d.])${esc(p.section)}(?![\\d]|\\.\\d)`).test(citation),
+    new RegExp(`(?<!\\d\\.?)${esc(p.section)}(?![\\d]|\\.\\d)`).test(citation),
   );
 }
 
