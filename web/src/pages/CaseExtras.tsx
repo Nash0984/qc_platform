@@ -79,7 +79,7 @@ export function CaseHistory({
     const from = e.from_value ?? e.from;
     const to = e.to_value ?? e.to;
     const text =
-      e.kind === "regional"
+      e.kind === "regional_office"
         ? (REGIONAL[to] ?? `Regional Office: ${to}`)
         : e.kind === "stage"
           ? from

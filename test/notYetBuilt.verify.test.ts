@@ -66,7 +66,7 @@ test("X-19.12: a half-covered question names the part the rules do not cover", a
     question:
       "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
   });
-  assert.match(JSON.stringify(r.uncovered ?? ""), /bus fare/i);
+  assert.match(JSON.stringify(r.notCoveredBySources ?? ""), /bus fare/i);
 });
 
 test("X-19.12: when the model engine fails, the chat refuses and gives no weaker answer", async () => {
@@ -76,7 +76,7 @@ test("X-19.12: when the model engine fails, the chat refuses and gives no weaker
   const r: any = await w.chat.ask(w.p, {
     question: "What is the standard deduction for a household?",
   });
-  assert.equal(r.mode, "refused");
+  assert.equal(r.mode, "no_answer");
   assert.equal(r.passages.length, 0);
 });
 
@@ -85,15 +85,15 @@ test("X-19.13: desk aids come from a generator that prints the rule edition and 
   assert.equal(typeof m.generateDeskAid, "function");
 });
 
-test("X-19.14: filed chat exchanges carry a retention date and a legal hold", async () => {
+test("X-19.14: filed chat exchanges carry a retention date and a hold", async () => {
   const e = await apiEnv();
   const cols = (
     await e.db.query<{ column_name: string }>(
       "SELECT column_name FROM information_schema.columns WHERE table_name='policy_chat_exchanges'",
     )
   ).rows.map((r) => r.column_name);
-  assert.ok(cols.includes("retention_until"));
-  assert.ok(cols.includes("legal_hold"));
+  assert.ok(cols.includes("keep_until"));
+  assert.ok(cols.includes("hold"));
 });
 
 test("X-21.1: the deployment file lists the outbound hosts the deployment may call", async () => {

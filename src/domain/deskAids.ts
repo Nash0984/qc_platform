@@ -47,7 +47,7 @@ export interface DeskAidEntry {
 export interface DeskAid {
   title: string;
   kind: "desk_aid" | "handout";
-  asOf: string;
+  rulesInForceOn: string;
   /** Hash of every entry's rule edition and manual section. It changes when any rule or cited manual page changes. */
   edition: string;
   entries: DeskAidEntry[];
@@ -56,23 +56,23 @@ export interface DeskAid {
   text: string;
 }
 
-const inForce = (r: RuleRecord, asOf: string) =>
+const inForce = (r: RuleRecord, rulesInForceOn: string) =>
   r.status === "active" &&
-  r.effective.from <= asOf &&
-  (!r.effective.to || r.effective.to >= asOf);
+  r.effective.from <= rulesInForceOn &&
+  (!r.effective.to || r.effective.to >= rulesInForceOn);
 
 /** The rule in force for a State on a date: the State's own rule over the Federal one with the same id. Office rules are left out, because an aid serves the whole State. */
 function pick(
   rules: RuleRecord[],
   id: string,
-  asOf: string,
+  rulesInForceOn: string,
   state?: string,
 ): RuleRecord | undefined {
   return rules
     .filter(
       (r) =>
         r.id === id &&
-        inForce(r, asOf) &&
+        inForce(r, rulesInForceOn) &&
         (r.layer === "federal" ||
           (r.layer === "state" && r.jurisdiction === state)),
     )
@@ -126,14 +126,14 @@ export function generateDeskAid(i: {
   title: string;
   kind: "desk_aid" | "handout";
   ruleIds: string[];
-  asOf: string;
+  rulesInForceOn: string;
   state?: string;
   rules: RuleRecord[];
   manual: ManualSection[];
   module?: { id: string; code: string; title: string } | null;
 }): DeskAid {
   const entries: DeskAidEntry[] = i.ruleIds.map((id) => {
-    const r = pick(i.rules, id, i.asOf, i.state);
+    const r = pick(i.rules, id, i.rulesInForceOn, i.state);
     if (!r) return { ruleId: id, title: id, inForce: false, manual: [] };
     const cites = [
       r.source.citation,
@@ -180,7 +180,7 @@ export function generateDeskAid(i: {
   const kindName = i.kind === "handout" ? "Training handout" : "Desk aid";
   const text = [
     `${i.title}`,
-    `${kindName}. Rules in force on ${i.asOf}. Aid edition ${edition}.`,
+    `${kindName}. Rules in force on ${i.rulesInForceOn}. Aid edition ${edition}.`,
     module
       ? `Used in training module ${module.code}: ${module.title}.`
       : "Not linked to a training module.",
@@ -201,7 +201,7 @@ export function generateDeskAid(i: {
             "",
           ]
         : [
-            `${e.ruleId}: no rule with this id is in force on ${i.asOf}. Ask your policy lead before using this aid.`,
+            `${e.ruleId}: no rule with this id is in force on ${i.rulesInForceOn}. Ask your policy lead before using this aid.`,
             "",
           ],
     ),
@@ -209,7 +209,7 @@ export function generateDeskAid(i: {
   return {
     title: i.title,
     kind: i.kind,
-    asOf: i.asOf,
+    rulesInForceOn: i.rulesInForceOn,
     edition,
     entries,
     module,
@@ -303,7 +303,7 @@ export class DeskAidService {
       title: row.title,
       kind: row.kind,
       ruleIds: JSON.parse(row.rule_ids),
-      asOf: this.today(),
+      rulesInForceOn: this.today(),
       state: this.cfg.brand.stateCode,
       rules: rules ?? (await loadRuleRecords(this.db)),
       manual: await this.manual(),
@@ -411,7 +411,7 @@ export class DeskAidService {
     return q(
       this.db,
       `SELECT f.id, f.module_id AS "moduleId", m.code AS "moduleCode", m.title AS "moduleTitle", f.desk_aid_id AS "deskAidId", a.title AS "deskAidTitle", f.old_edition AS "oldEdition", f.new_edition AS "newEdition", f.rule_ids AS "ruleIds", f.status, f.raised_at AS "raisedAt"
-      FROM training_module_flags f JOIN training_modules m ON m.id=f.module_id JOIN desk_aids a ON a.id=f.desk_aid_id
+      FROM training_modules_to_review f JOIN training_modules m ON m.id=f.module_id JOIN desk_aids a ON a.id=f.desk_aid_id
       WHERE f.agency_id=$1 AND f.status='open' AND ($2::text IS NULL OR f.module_id=$2) ORDER BY f.raised_at DESC`,
       [this.cfg.agencyId, moduleId ?? null],
     ).then((rows) =>
@@ -424,7 +424,7 @@ export class DeskAidService {
     if (!this.can(p, "training:author", "training:manage", "training:verify"))
       await this.deny(p, "desk_aid.flag.review", flagId);
     const r = await this.db.query(
-      "UPDATE training_module_flags SET status='reviewed' WHERE id=$1 AND agency_id=$2 AND status='open'",
+      "UPDATE training_modules_to_review SET status='reviewed' WHERE id=$1 AND agency_id=$2 AND status='open'",
       [flagId, this.cfg.agencyId],
     );
     if (!r.affectedRows)
@@ -458,7 +458,7 @@ export class DeskAidService {
       );
       if (row.module_id)
         await tx.query(
-          "INSERT INTO training_module_flags (id,agency_id,module_id,desk_aid_id,old_edition,new_edition,rule_ids) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+          "INSERT INTO training_modules_to_review (id,agency_id,module_id,desk_aid_id,old_edition,new_edition,rule_ids) VALUES ($1,$2,$3,$4,$5,$6,$7)",
           [
             flagId,
             this.cfg.agencyId,

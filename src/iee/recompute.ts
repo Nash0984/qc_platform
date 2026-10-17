@@ -138,7 +138,7 @@ export class IeeRecompute {
     state: string,
     sampleMonth: string,
   ): Promise<void> {
-    const asOf = `${sampleMonth}-01`;
+    const rulesInForceOn = `${sampleMonth}-01`;
     const missing: string[] = [];
     const rs = await loadRuleSet(this.db);
     const probe = {
@@ -155,7 +155,11 @@ export class IeeRecompute {
       homeless: false,
     } as Inputs;
     try {
-      calc(probe, { rules: rs, scope: { asOf, state }, enforceTier: false });
+      calc(probe, {
+        rules: rs,
+        scope: { rulesInForceOn, state },
+        enforceTier: false,
+      });
     } catch (e) {
       if (!(e instanceof RuleError)) throw e;
       missing.push("federal benefit rules");
@@ -167,8 +171,8 @@ export class IeeRecompute {
           r.layer === "state" &&
           r.jurisdiction === state &&
           r.status === "active" &&
-          r.effective.from <= asOf &&
-          (!r.effective.to || asOf <= r.effective.to),
+          r.effective.from <= rulesInForceOn &&
+          (!r.effective.to || rulesInForceOn <= r.effective.to),
       );
     if (!stateRules.length) missing.push(`${state} State rules`);
     if (!missing.length) return;

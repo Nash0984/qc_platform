@@ -47,7 +47,7 @@ const AskSchema = z
     question: z.string().trim().min(3).max(1000),
     caseId: z.string().max(80).optional(),
     threadId: z.string().max(80).optional(),
-    asOf: z
+    rulesInForceOn: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
@@ -59,9 +59,9 @@ export interface ChatAnswer {
   id: string;
   /** The conversation this exchange belongs to; send it back with the next question so a follow-up is read in context. */
   threadId: string;
-  /** 'model' when a configured model worded the answer from the material below; 'retrieval_only' when no model is configured; 'refused' when the configured model engine failed,
+  /** 'model' when a configured model worded the answer from the material below; 'retrieval_only' when no model is configured; 'no_answer' when the configured model engine failed,
    *  so nothing is shown in its place (X-19.12). The service writes no sentences of its own. */
-  mode: "retrieval_only" | "model" | "refused";
+  mode: "retrieval_only" | "model" | "no_answer";
   /** Present only when a model composed it and it passed the checks. */
   answer: string | null;
   /** What the answer rests on: passages retrieved for the question and values the rules engine computed for the case. */
@@ -74,7 +74,7 @@ export interface ChatAnswer {
   }[];
   computed: ComputedFact[];
   /** X-19.12: the parts of the question that no rule, source or manual passage covers, in the words asked. Empty when every part is covered. */
-  uncovered: string[];
+  notCoveredBySources: string[];
   auditHead: string;
   provider: string;
   modelRejected?: string;
@@ -230,13 +230,13 @@ export class PolicyChatService {
         .map((r) => r.question)
         .reverse();
     }
-    let asOf = b.asOf ?? this.today();
+    let rulesInForceOn = b.rulesInForceOn ?? this.today();
     let computed: ComputedFact[] = [];
     let traceRuleIds: string[] = [];
 
     if (caseId) {
       const c = await this.cases.get(p, caseId); // enforces who may read this case, and audits the read
-      asOf = `${c.summary.sampleMonth}-01`;
+      rulesInForceOn = `${c.summary.sampleMonth}-01`;
       const V = c.variance;
       if (V) {
         const tol: number | null = c.toleranceCents;
@@ -285,7 +285,7 @@ export class PolicyChatService {
     const rules = await this.rules();
     const forced: Passage[] = ruleChunks(
       rules.filter((r) => traceRuleIds.includes(r.id)),
-      asOf,
+      rulesInForceOn,
       this.cfg.brand.stateCode,
     ).map((c) => ({
       id: c.id,
@@ -295,7 +295,7 @@ export class PolicyChatService {
     const found = retrieve(
       question,
       rules,
-      asOf,
+      rulesInForceOn,
       this.cfg.brand.stateCode,
       this.cfg.policyChat?.maxPassages ?? 6,
       earlier.slice(-1).join(" "),
@@ -328,8 +328,8 @@ export class PolicyChatService {
         : citationFor(x.id, rules)),
     }));
     const manualMax = Math.max(1, Math.ceil(max / 2));
-    const uncovered = await uncoveredParts(question, async (part) => [
-      ...ruleIndex(rules, asOf, this.cfg.brand.stateCode)
+    const notCoveredBySources = await uncoveredParts(question, async (part) => [
+      ...ruleIndex(rules, rulesInForceOn, this.cfg.brand.stateCode)
         .search(part, max)
         .map((h) => h.chunk),
       ...sources()
@@ -346,7 +346,14 @@ export class PolicyChatService {
     let modelRejected: string | undefined;
 
     if (this.provider.configured() && passages.length + computed.length > 0) {
-      const input = { question, asOf, passages, computed, earlier, uncovered };
+      const input = {
+        question,
+        rulesInForceOn,
+        passages,
+        computed,
+        earlier,
+        notCoveredBySources,
+      };
       try {
         const out = await this.provider.compose(input);
         const problem = checkModelOutput(out, input);
@@ -359,10 +366,10 @@ export class PolicyChatService {
       } catch (e: any) {
         // X-19.12: an engine error is a refusal. The sources alone are a weaker answer, so none are shown in its place.
         modelRejected = `provider error: ${String(e?.message ?? e).slice(0, 160)}`;
-        mode = "refused";
+        mode = "no_answer";
       }
     }
-    const refused = mode === "refused";
+    const refused = mode === "no_answer";
 
     const id = randomUUID();
     const threadId = b.threadId ?? randomUUID();
@@ -386,9 +393,9 @@ export class PolicyChatService {
         )
       )?.hash ?? "0".repeat(64);
     const computedJson = JSON.stringify(computed);
-    const keepDays = this.cfg.policyChat?.retentionDays;
+    const keepDays = this.cfg.policyChat?.keepDays;
     // X-19.14: the State's period, counted from the day asked. With no period set, no date, so the sweep never removes the exchange.
-    const retentionUntil =
+    const keepUntil =
       keepDays === undefined
         ? null
         : new Date(
@@ -398,14 +405,14 @@ export class PolicyChatService {
             .slice(0, 10);
     // The row keeps what reached the engine, even on a refusal, so a reviewer can rebuild the exchange.
     await this.db.query(
-      `INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id,uncovered,retention_until)
+      `INSERT INTO policy_chat_exchanges (id,agency_id,asked_by,case_id,as_of,question,answer,mode,provider,model_rejected_reason,passages,computed,computed_hash,audit_head,thread_id,not_covered_by_sources,keep_until)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [
         id,
         this.cfg.agencyId,
         p.id,
         caseId ?? null,
-        asOf,
+        rulesInForceOn,
         question,
         answer,
         mode,
@@ -416,8 +423,8 @@ export class PolicyChatService {
         sha(computedJson),
         head,
         threadId,
-        JSON.stringify(uncovered),
-        retentionUntil,
+        JSON.stringify(notCoveredBySources),
+        keepUntil,
       ],
     );
     await this.audit.append({
@@ -435,8 +442,8 @@ export class PolicyChatService {
         passageIds: passages.map((x) => x.id),
         computedHash: sha(computedJson),
         modelRejected: modelRejected ?? null,
-        uncovered,
-        retentionDays: keepDays ?? null,
+        notCoveredBySources,
+        keepDays: keepDays ?? null,
       },
     });
     const result: ChatAnswer = {
@@ -446,7 +453,7 @@ export class PolicyChatService {
       answer,
       passages: refused ? [] : shown,
       computed: refused ? [] : computed,
-      uncovered,
+      notCoveredBySources,
       auditHead: head,
       provider: this.provider.id,
       modelRejected,
@@ -507,16 +514,16 @@ export class PolicyChatService {
     if (!t) throw new DomainError("not_found", "Conversation not found", 404);
     const rows = await q<any>(
       this.db,
-      `SELECT e.id, e.question, e.as_of AS "asOf", e.answer, e.mode, e.provider, e.passages, e.computed, e.uncovered, e.audit_head AS "auditHead", e.created_at AS "at",
+      `SELECT e.id, e.question, e.as_of AS "rulesInForceOn", e.answer, e.mode, e.provider, e.passages, e.computed, e.not_covered_by_sources, e.audit_head AS "auditHead", e.created_at AS "at",
       (SELECT f.decision FROM policy_chat_feedback f WHERE f.exchange_id=e.id AND f.user_id=$2 ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS decision
       FROM policy_chat_exchanges e WHERE e.thread_id=$1 ORDER BY e.created_at, e.id`,
       [threadId, p.id],
     );
     const rules = await this.rules();
-    const textFor = (id: string, asOf: string): string | undefined =>
+    const textFor = (id: string, rulesInForceOn: string): string | undefined =>
       (id.startsWith("src:")
         ? sources().chunks
-        : ruleIndex(rules, asOf, this.cfg.brand.stateCode).chunks
+        : ruleIndex(rules, rulesInForceOn, this.cfg.brand.stateCode).chunks
       ).find((c) => c.id === id)?.text;
     return {
       id: t.id,
@@ -526,15 +533,15 @@ export class PolicyChatService {
       exchanges: rows.map((r) => ({
         ...r,
         passages:
-          r.mode === "refused"
+          r.mode === "no_answer"
             ? []
             : JSON.parse(r.passages).map((x: any) => ({
                 ...x,
                 ...citationFor(x.id, rules),
-                text: textFor(x.id, r.asOf),
+                text: textFor(x.id, r.rulesInForceOn),
               })),
-        computed: r.mode === "refused" ? [] : JSON.parse(r.computed),
-        uncovered: JSON.parse(r.uncovered),
+        computed: r.mode === "no_answer" ? [] : JSON.parse(r.computed),
+        notCoveredBySources: JSON.parse(r.not_covered_by_sources),
       })),
     };
   }
@@ -544,7 +551,7 @@ export class PolicyChatService {
     const all = this.policy.has(p, "audit:read");
     return q(
       this.db,
-      `SELECT id, asked_by AS "askedBy", case_id AS "caseId", as_of AS "asOf", question, answer, mode, provider, model_rejected_reason AS "modelRejected", uncovered, computed_hash AS "computedHash", audit_head AS "auditHead", to_char(retention_until, 'YYYY-MM-DD') AS "retentionUntil", legal_hold AS "legalHold", legal_hold_reason AS "legalHoldReason", created_at AS "at"
+      `SELECT id, asked_by AS "askedBy", case_id AS "caseId", as_of AS "rulesInForceOn", question, answer, mode, provider, model_rejected_reason AS "modelRejected", not_covered_by_sources AS "notCoveredBySources", computed_hash AS "computedHash", audit_head AS "auditHead", to_char(keep_until, 'YYYY-MM-DD') AS "keepUntil", hold AS "hold", hold_reason AS "holdReason", created_at AS "at"
       FROM policy_chat_exchanges WHERE agency_id=$1 AND ($2::boolean OR asked_by=$3) AND ($4::text IS NULL OR case_id=$4) ORDER BY created_at DESC LIMIT 200`,
       [this.cfg.agencyId, all, p.id, caseId ?? null],
     );

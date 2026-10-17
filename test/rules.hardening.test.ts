@@ -60,9 +60,8 @@ const C = (
   ...extra,
 });
 const run = (r: RuleRecord, facts = {}) =>
-  evaluate(new RuleSet([r]), facts, { asOf: "2026-10-01" }, [r.id]).values[
-    r.id
-  ];
+  evaluate(new RuleSet([r]), facts, { rulesInForceOn: "2026-10-01" }, [r.id])
+    .values[r.id];
 const code = (f: () => unknown) => {
   try {
     f();

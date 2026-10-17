@@ -121,7 +121,7 @@ test("a memo-changed rule gives the old value for old months and the new value f
     reason: "Memo changes the amount from December 2026",
   });
   const at = (m: string) =>
-    evaluate(changed, {}, { asOf: `${m}-01` }, [id]).values[id];
+    evaluate(changed, {}, { rulesInForceOn: `${m}-01` }, [id]).values[id];
   assert.equal(at("2026-10"), cur.value);
   assert.equal(at("2026-11"), cur.value);
   assert.equal(at("2026-12"), (cur.value as number) + 500);

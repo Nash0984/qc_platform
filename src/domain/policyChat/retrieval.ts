@@ -86,38 +86,39 @@ export class Bm25 {
 /** A State's own documents are shown only to that State; federal material (no jurisdiction) is shown to all. */
 export const visibleTo = (c: Chunk, state?: string): boolean =>
   !c.jurisdiction || c.jurisdiction === state;
-const inForce = (r: RuleRecord, asOf: string) =>
+const inForce = (r: RuleRecord, rulesInForceOn: string) =>
   r.status === "active" &&
-  r.effective.from <= asOf &&
-  (!r.effective.to || r.effective.to >= asOf);
+  r.effective.from <= rulesInForceOn &&
+  (!r.effective.to || r.effective.to >= rulesInForceOn);
 
 /** One BM25 index per (rule set, date, state). The rule array is the cache key by identity, so a reloaded rule set builds a fresh index and the old one is freed. */
 const ruleIndexes = new WeakMap<RuleRecord[], Map<string, Bm25>>();
 export function ruleIndex(
   rules: RuleRecord[],
-  asOf: string,
+  rulesInForceOn: string,
   state?: string,
 ): Bm25 {
   let byKey = ruleIndexes.get(rules);
   if (!byKey) ruleIndexes.set(rules, (byKey = new Map()));
-  const key = `${asOf}|${state ?? ""}`;
+  const key = `${rulesInForceOn}|${state ?? ""}`;
   let idx = byKey.get(key);
   if (!idx) {
     if (byKey.size >= 24) byKey.clear();
-    byKey.set(key, (idx = new Bm25(ruleChunks(rules, asOf, state))));
+    byKey.set(key, (idx = new Bm25(ruleChunks(rules, rulesInForceOn, state))));
   }
   return idx;
 }
 
 export function ruleChunks(
   rules: RuleRecord[],
-  asOf: string,
+  rulesInForceOn: string,
   state?: string,
 ): Chunk[] {
   return rules
     .filter(
       (r) =>
-        inForce(r, asOf) && (r.layer === "federal" || r.jurisdiction === state),
+        inForce(r, rulesInForceOn) &&
+        (r.layer === "federal" || r.jurisdiction === state),
     )
     .map((r) => ({
       id: `rule:${r.id}`,
@@ -200,13 +201,16 @@ export function setVectorIndex(v: VectorIndex): void {
 export function retrieve(
   question: string,
   rules: RuleRecord[],
-  asOf: string,
+  rulesInForceOn: string,
   state: string | undefined,
   max: number,
   extraTerms = "",
 ): Passage[] & { _meta?: never } {
   const q = `${question} ${extraTerms}`;
-  const r = ruleIndex(rules, asOf, state).search(q, Math.ceil(max / 2));
+  const r = ruleIndex(rules, rulesInForceOn, state).search(
+    q,
+    Math.ceil(max / 2),
+  );
   const s = sources()
     .search(q, max * 8)
     .filter((x) => visibleTo(x.chunk, state))
@@ -217,7 +221,7 @@ export function retrieve(
   if (vectorIndex.configured()) {
     const known = new Map(
       [
-        ...ruleIndex(rules, asOf, state).chunks,
+        ...ruleIndex(rules, rulesInForceOn, state).chunks,
         ...sources().chunks.filter((c) => visibleTo(c, state)),
       ].map((c) => [c.id, c]),
     );

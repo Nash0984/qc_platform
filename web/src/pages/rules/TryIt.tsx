@@ -26,7 +26,9 @@ import { parseFacts } from "./parseFacts";
 
 /** What-if evaluation against the live rules, with the same trace the review screens use. Read-only. */
 export function TryIt({ ids }: { ids: string[] }) {
-  const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+  const [rulesInForceOn, setRulesInForceOn] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
   const [state, setState] = useState(S.pub?.brand?.stateCode ?? "");
   const [targets, setTargets] = useState("snap.param.tolerance");
   const [facts, setFacts] = useState(
@@ -38,7 +40,11 @@ export function TryIt({ ids }: { ids: string[] }) {
   );
   const [busy, setBusy] = useState(false);
   const chk = useCheck([
-    ["asof", /^\d{4}-\d{2}-\d{2}$/.test(asOf), "Enter the date to evaluate on"],
+    [
+      "asof",
+      /^\d{4}-\d{2}-\d{2}$/.test(rulesInForceOn),
+      "Enter the date to evaluate on",
+    ],
     [
       "tg",
       targets.split(",").some((t) => t.trim()),
@@ -57,7 +63,7 @@ export function TryIt({ ids }: { ids: string[] }) {
     try {
       setOut(
         await api("POST", "/api/rules/evaluate", {
-          asOf,
+          rulesInForceOn,
           ...(state ? { state: state.toUpperCase() } : {}),
           facts: p.facts,
           targets: targets
@@ -84,8 +90,8 @@ export function TryIt({ ids }: { ids: string[] }) {
             id={chk.id("asof")}
             error={chk.err("asof")}
             type="date"
-            value={asOf}
-            onChange={(e) => setAsOf(e.target.value)}
+            value={rulesInForceOn}
+            onChange={(e) => setRulesInForceOn(e.target.value)}
           />
           <TextField
             optional

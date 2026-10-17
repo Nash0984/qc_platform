@@ -1,7 +1,7 @@
 {
   "extends": "../../policy/base.json",
   "documents": {
-    "retentionDays": 30,
+    "keepDays": 1096,
     "maxUploadBytes": 2000000
   }
 }

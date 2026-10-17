@@ -475,7 +475,7 @@ test("S-15: the Anthropic provider is off without a key, sends no names, and a b
   });
   const out = await ok.compose({
     question: "q",
-    asOf: "2026-10-01",
+    rulesInForceOn: "2026-10-01",
     passages: [{ id: "a", label: "A", text: "t" }],
     computed: [],
   });
@@ -487,7 +487,13 @@ test("S-15: the Anthropic provider is off without a key, sends no names, and a b
     fetchFn: (async () => new Response("no", { status: 500 })) as any,
   });
   await assert.rejects(
-    () => bad.compose({ question: "q", asOf: "x", passages: [], computed: [] }),
+    () =>
+      bad.compose({
+        question: "q",
+        rulesInForceOn: "x",
+        passages: [],
+        computed: [],
+      }),
     /500/,
   );
   // X-21.1: with the provider's host not on outboundHosts, nothing is sent.
@@ -501,7 +507,12 @@ test("S-15: the Anthropic provider is off without a key, sends no names, and a b
   });
   await assert.rejects(
     () =>
-      blocked.compose({ question: "q", asOf: "x", passages: [], computed: [] }),
+      blocked.compose({
+        question: "q",
+        rulesInForceOn: "x",
+        passages: [],
+        computed: [],
+      }),
     (e: any) => e.code === "OUTBOUND_HOST_BLOCKED",
   );
   assert.equal(calls, 0);
@@ -512,7 +523,7 @@ test("S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instr
     await import("../src/domain/policyChat/anthropic.js");
   const input = {
     question: "q",
-    asOf: "2026-10-01",
+    rulesInForceOn: "2026-10-01",
     passages: [{ id: "a", label: "A", text: "t" }],
     computed: [],
   };
@@ -589,19 +600,26 @@ test("X-19.12: a half-covered question names only the part nothing covers, and t
     question:
       "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
   });
-  assert.deepEqual(r.uncovered, ["what is the bus fare in Atlantis"]);
+  assert.deepEqual(r.notCoveredBySources, ["what is the bus fare in Atlantis"]);
   assert.ok(r.passages.length > 0, "the covered part still gets its sources");
   const row = (
     await w.db.query<any>(
-      "SELECT uncovered FROM policy_chat_exchanges WHERE id=$1",
+      "SELECT not_covered_by_sources FROM policy_chat_exchanges WHERE id=$1",
       [r.id],
     )
   ).rows[0];
-  assert.deepEqual(JSON.parse(row.uncovered), r.uncovered);
+  assert.deepEqual(
+    JSON.parse(row.not_covered_by_sources),
+    r.notCoveredBySources,
+  );
   const whole = await w.chat.ask(await w.P("reviewer1@demo.example"), {
     question: "What is the standard deduction for a household?",
   });
-  assert.deepEqual(whole.uncovered, [], "a covered question names no gap");
+  assert.deepEqual(
+    whole.notCoveredBySources,
+    [],
+    "a covered question names no gap",
+  );
 });
 
 test("X-19.12: the model is told which part is not covered", async () => {
@@ -614,7 +632,9 @@ test("X-19.12: the model is told which part is not covered", async () => {
     question:
       "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
   });
-  assert.deepEqual(p.seen[0].uncovered, ["what is the bus fare in Atlantis"]);
+  assert.deepEqual(p.seen[0].notCoveredBySources, [
+    "what is the bus fare in Atlantis",
+  ]);
 });
 
 test("X-19.12: an engine error is a refusal: no answer, no sources, no case values, and the thread shows none later", async () => {
@@ -630,7 +650,7 @@ test("X-19.12: an engine error is a refusal: no answer, no sources, no case valu
   const r = await w.chat.ask(who, {
     question: "What is the standard deduction for a household?",
   });
-  assert.equal(r.mode, "refused");
+  assert.equal(r.mode, "no_answer");
   assert.equal(r.answer, null);
   assert.deepEqual([r.passages.length, r.computed.length], [0, 0]);
   assert.match(r.modelRejected ?? "", /engine down/);
@@ -640,7 +660,7 @@ test("X-19.12: an engine error is a refusal: no answer, no sources, no case valu
       [r.id],
     )
   ).rows[0];
-  assert.equal(row.mode, "refused");
+  assert.equal(row.mode, "no_answer");
   assert.ok(
     JSON.parse(row.passages).length > 0,
     "the record keeps what reached the engine",

@@ -13,7 +13,7 @@ import { after, afterEach } from "node:test";
 import {
   calc as calcC,
   variance as varianceC,
-  asOfSampleMonth,
+  rulesInForceOnForSampleMonth,
   type Inputs,
   type RuleContext,
   type CalcResult,
@@ -52,19 +52,19 @@ export interface TestCtx extends RuleContext {
  *  These calculation tests do not depend on the threshold value, so a clearly labelled test-only fixture stands in. It is never loaded by the product. */
 export function testParams(sampleMonth = "2026-10"): TestCtx {
   const base = seedRuleSet();
-  const scope = { asOf: asOfSampleMonth(sampleMonth) };
+  const scope = { rulesInForceOn: rulesInForceOnForSampleMonth(sampleMonth) };
   let rules = base;
   try {
     base.resolve("snap.param.tolerance", scope);
   } catch {
     const fy26 = base.resolve("snap.param.tolerance", {
-      asOf: "2026-09-01",
+      rulesInForceOn: "2026-09-01",
     }).rule;
     rules = new RuleSet(base.all());
     rules.add({
       ...fy26,
       value: 5800,
-      effective: { from: scope.asOf },
+      effective: { from: scope.rulesInForceOn },
       source: {
         citation: "TEST FIXTURE: not a published FNS threshold",
         tier: 3,

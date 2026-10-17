@@ -177,7 +177,7 @@ test("X-9.1: a rule lookup returns its text, source passage, effective dates and
   const r = await e.call(
     jar,
     "GET",
-    "/api/rules/snap.admin.federal_share_pct?asOf=2027-03-15",
+    "/api/rules/snap.admin.federal_share_pct?rulesInForceOn=2027-03-15",
   );
   assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 300));
   assert.equal(r.json.id, "snap.admin.federal_share_pct");
@@ -208,7 +208,7 @@ test("X-9.1: a rule lookup returns its text, source passage, effective dates and
   const before = await e.call(
     jar,
     "GET",
-    "/api/rules/snap.admin.federal_share_pct?asOf=2026-09-30",
+    "/api/rules/snap.admin.federal_share_pct?rulesInForceOn=2026-09-30",
   );
   assert.equal(before.json.versions[0].inForce, false);
   assert.equal(
@@ -216,7 +216,7 @@ test("X-9.1: a rule lookup returns its text, source passage, effective dates and
       await e.call(
         jar,
         "GET",
-        "/api/rules/snap.admin.federal_share_pct?asOf=soon",
+        "/api/rules/snap.admin.federal_share_pct?rulesInForceOn=soon",
       )
     ).status,
     400,
