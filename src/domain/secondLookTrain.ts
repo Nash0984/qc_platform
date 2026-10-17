@@ -32,6 +32,9 @@ export const TRAIN_LIMITS = {
 } as const;
 export type Provenance = "real" | "seeded";
 
+/** One-sided 99 percent z for a rule's lower bound (Better Government Lab snap_qc, 99% Wilson lower bound). The default; a State sets its own in config qcSafeguards.ruleZ and the caller passes it as `z`. */
+export const RULE_Z = 2.326;
+
 export interface TrainOptions {
   /** Cases the rules are learned from (earlier months). */
   train: readonly LabelledCase[];
@@ -39,7 +42,7 @@ export interface TrainOptions {
   validation: readonly LabelledCase[];
   /** `seeded` marks labels planted in clean cases. The card then states that no accuracy claim is allowed. */
   provenance: Provenance;
-  /** Width of the interval a rule's later-case precision must clear (default 1.96, 95 percent). Many rule lists tested at once, as with one per element code, use a wider one. */
+  /** Width of the interval a rule's later-case precision must clear (default 2.326, the 99 percent one-sided lower bound used by the Better Government Lab rule lists, which held up out of time where raw precision did not). Many rule lists tested at once, as with one per element code, use a wider one. */
   z?: number;
 }
 
@@ -174,7 +177,7 @@ export function learnRules(o: TrainOptions): TrainResult {
       const hit = left.filter((c) => conds.every((k) => holds(c, k)));
       const tp = wilson(hit.filter((c) => c.error).length, hit.length);
       const vh = val.filter((c) => conds.every((k) => holds(c, k)));
-      const vp = wilson(vh.filter((c) => c.error).length, vh.length, o.z ?? 1.96);
+      const vp = wilson(vh.filter((c) => c.error).length, vh.length, o.z ?? RULE_Z);
       const valBase = rate(val);
       const kept =
         vh.length >= TRAIN_LIMITS.minValidation &&

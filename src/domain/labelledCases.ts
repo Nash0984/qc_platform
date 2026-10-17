@@ -35,7 +35,11 @@ export interface ClosedReview {
 export type SkipReason =
   | "no_authorized_allotment"
   | "calculation_failed"
-  | "not_snap";
+  | "not_snap"
+  | "no_tolerance";
+
+/** How a closed review becomes an error label: "fns" as the payment error rate counts it, "any_variance" for a State's stricter internal lists (config qcSafeguards.errorLabel). */
+export type ErrorLabelRule = "fns" | "any_variance";
 
 export interface LabelledSet {
   cases: LabelledCase[];
@@ -60,11 +64,15 @@ export function certFactsOf(data: {
 
 /**
  * Builds one labelled case from a closed review. The features come from the certified (eligibility worker) figures only, never the
- * reviewer's, so the model learns what can be seen before review. The label is the final QC result: any Item 8 other than 1 is an error.
+ * reviewer's, so the model learns what can be seen before review. The label is the final QC result counted the way the payment error rate
+ * counts it (7 CFR 275.12(f)): an error is an ineligible case (Item 8 = 4) or a variance above the tolerance for the sample month. A variance
+ * at or under the tolerance is not an error. When FNS has not published the tolerance for the month, the case is left out and counted. A State may choose
+ * "any_variance" (config qcSafeguards.errorLabel) to also count variances at or under the tolerance.
  */
 export function labelReview(
   r: ClosedReview,
   qc: QcRules,
+  rule: ErrorLabelRule = "fns",
 ): LabelledCase | SkipReason {
   if ((r.data.face?.program ?? "").trim().toUpperCase() !== "SNAP")
     return "not_snap";
@@ -81,7 +89,11 @@ export function labelReview(
     result,
     cert: certFactsOf(r.data),
   });
-  const error = r.item8 !== 1;
+  const tol = qc.toleranceCentsOrNull(r.sampleMonth);
+  if (rule === "fns" && r.item8 !== 1 && r.item8 !== 4 && tol === null) return "no_tolerance";
+  const error = rule === "any_variance"
+    ? r.item8 !== 1
+    : r.item8 === 4 || (r.item8 !== 1 && Math.abs(r.errorAmountCents) > (tol as number));
   const elements = error
     ? [...new Set((r.data.findings ?? []).map((f: { elem: number }) => String(f.elem)))]
     : undefined;
@@ -104,7 +116,7 @@ export async function loadLabelledCases(
   db: Db,
   agencyId: string,
   qc: QcRules,
-  opts: { fromMonth?: string; toMonth?: string } = {},
+  opts: { fromMonth?: string; toMonth?: string; errorLabel?: ErrorLabelRule } = {},
 ): Promise<LabelledSet> {
   const rows = await q<any>(
     db,
@@ -120,6 +132,7 @@ export async function loadLabelledCases(
     no_authorized_allotment: 0,
     calculation_failed: 0,
     not_snap: 0,
+    no_tolerance: 0,
   };
   const cases: LabelledCase[] = [];
   for (const row of rows) {
@@ -131,7 +144,7 @@ export async function loadLabelledCases(
       item8: Number(row.item8),
       errorAmountCents: Number(row.error_amount_cents ?? 0),
     };
-    const out = labelReview(r, qc);
+    const out = labelReview(r, qc, opts.errorLabel ?? "fns");
     if (typeof out === "string") skipped[out]++;
     else cases.push(out);
   }
