@@ -7,7 +7,7 @@
  * @see DE-1.2; DE-1.4; DE-8.3
  * @remarks
  * Data handled: staff names and email addresses (personnel data, not client data), stored in the clear in the users table; access report is audited.
- * Access: `user:admin` or `case:assign` to set grades (supervisors only for their own unit); `case:assign` or `case:read:state` for workload, which lists the people whose role holds `case:work:assigned`; `audit:read` or `user:admin` for the access report.
+ * Access: `user:admin` or `case:assign` to set grades (supervisors only for their own unit, nobody for themselves, because a grade can widen case reads under `gradeReads`); `case:assign` or `case:read:state` for workload, which lists the people whose role holds `case:work:assigned`; `audit:read` or `user:admin` for the access report.
  */
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
@@ -69,6 +69,9 @@ export class StaffService {
       [userId, this.cfg.agencyId],
     );
     if (!u) throw new DomainError("not_found", "User not found", 404);
+    // A grade can open other reviewers' cases (DQ-1, gradeReads), so nobody sets their own.
+    if (userId === p.id)
+      return this.deny(p, "user.grade", "you cannot set your own grade");
     // A supervisor may grade only the reviewers in their own unit; an administrator may grade anyone.
     if (!this.policy.has(p, "user:admin") && u.supervisor_id !== p.id)
       return this.deny(p, "user.grade", "this reviewer is not in your unit");
