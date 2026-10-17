@@ -11,7 +11,7 @@
  */
 import type { Db } from "../db/client.js";
 import { q } from "../db/client.js";
-import { type AgencyConfig, rolesFor, roleSql } from "../config.js";
+import { type AgencyConfig, roleSql } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { DomainError } from "./errors.js";

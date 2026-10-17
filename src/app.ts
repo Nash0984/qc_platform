@@ -12,6 +12,15 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
+import swagger from "@fastify/swagger";
+import {
+  jsonSchemaTransform,
+  jsonSchemaTransformObject,
+  serializerCompiler,
+  validatorCompiler,
+} from "@fastify/type-provider-zod";
+import { documentHead, withContractDefaults } from "./api/openapi.js";
+import { registerApiDocsRoutes } from "./routes/apiDocs.js";
 import { Audit } from "./audit/chain.js";
 import { AuthService } from "./auth/service.js";
 import { Federation } from "./auth/federation.js";
@@ -180,6 +189,15 @@ export async function buildApp(d: Deps): Promise<{
 
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+  // Route schemas are zod: they validate each request and reply and build the OpenAPI contract (NIST SP 800-228 REC-API-3, REC-API-13).
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  await app.register(swagger, {
+    openapi: documentHead(d.cfg, d.baseUrl) as any,
+    exposeHeadRoutes: false,
+    transform: withContractDefaults(jsonSchemaTransform),
+    transformObject: jsonSchemaTransformObject,
+  });
 
   const { ctxOf, setCookie, need, principalOf, openStream } = installGate(
     app,
@@ -453,6 +471,7 @@ export async function buildApp(d: Deps): Promise<{
     svc: new CorrectiveActionService(d.db, d.cfg, audit),
     principalOf,
   });
-  await registerWebRoutes(app);
+  await registerApiDocsRoutes(app, d.cfg, d.baseUrl);
+  await registerWebRoutes(app, d.webRoot);
   return { app, audit, auth, svc, qc, disputes, bg, access, watch };
 }

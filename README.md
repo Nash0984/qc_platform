@@ -8,10 +8,12 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 
 ```
 npm install
+(cd web && pnpm install)
+npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
 npm start                        # http://localhost:3000
 npm run demo:seed -- <new folder>   # optional: a training copy with synthetic cases and demo users (never production)
-npm test                         # 13 tests: auth, workflow, API
+npm test                         # every test in test/
 npm run typecheck
 ```
 

@@ -1,6 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Writes manifest.json with the path, size and SHA-256 of every uploaded research file, including each file inside an uploaded zip.
+# @module research/rules-mining/manifest
+# @remarks
+# Data handled: none read; it hashes files without parsing their contents.
+# Access: run by hand during research; reads the folders it is given and writes manifest.json in the current folder.
 """Writes manifest.json: path, size and SHA-256 of every uploaded file, and of every member inside uploaded zips.
 
-Usage: python3 -I research/rules-mining/manifest.py [ROOT ...]. With no ROOT it reads the two folders used on 2026-10-10.
+Usage: python3 -I research/rules-mining/manifest.py ROOT [ROOT ...].
 """
 
 import hashlib
@@ -10,13 +18,9 @@ import sys
 import zipfile
 from collections import Counter
 
-DEFAULT_ROOTS = {
-    "uploads": "/root/.claude/uploads",
-    "scope": "/mnt/user-data/outputs/scope",
-}
-roots = {
-    os.path.basename(r.rstrip("/")): r for r in sys.argv[1:]
-} or DEFAULT_ROOTS
+if len(sys.argv) < 2:
+    sys.exit("usage: manifest.py ROOT [ROOT ...]")
+roots = {os.path.basename(r.rstrip("/")): r for r in sys.argv[1:]}
 rows = []
 
 

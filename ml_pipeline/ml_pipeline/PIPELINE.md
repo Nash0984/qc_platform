@@ -1,5 +1,0 @@
-- Figure 01_missingness.png: 12 of 23 columns have missing values; worst is bbce_state_i at 100.0%.
-- Figure 02_target_balance.png: error=0 is 84.7% of 70,667 rows, so a majority-class dummy scores 84.7%; the minority share is 15.3%.
-- Figure 02_distributions.png: Histograms of 8 numeric features; 6 are strongly skewed (error_dollars, HH_size_n, earned_by_hh_size, unearned_by_hh_size, gross_by_hh_size), which matters for scaling and outliers.
-- Figure 02_correlations.png: Strongest correlation with error: error_dollars (0.67); anything above 0.95 is a leakage suspect.
-- Figure 02_temporal_coverage.png: month_date spans 2022-10-01 to 2025-09-01 over 36 months; a chronological split must hold out the latest period.
