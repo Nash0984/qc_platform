@@ -11,6 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apiEnv } from "./support.js";
+import { workCase } from "./caseWorkFixture.js";
 import {
   scenariosCsv,
   type ScenarioResult,
@@ -154,6 +155,68 @@ test("X-8.2: an invalid record is refused with the review and the field named", 
   assert.deepEqual(validateExport([GOOD, { ...GOOD }], 2027, "24"), [
     "Review 100001: duplicate review number",
   ]);
+});
+
+test("X-8.2: a text field longer than its SNAP-QCS field is refused with the review and the field named", () => {
+  assert.deepEqual(one({ caseNumber: "C-123456789" }), [
+    "Review 100001: case number is longer than 10 characters",
+  ]);
+  assert.deepEqual(one({ lac: "0123" }), [
+    "Review 100001: local agency code is longer than 3 characters",
+  ]);
+  assert.deepEqual(one({ reviewer: "R".repeat(51) }), [
+    "Review 100001: reviewer name is longer than 50 characters",
+  ]);
+  assert.deepEqual(one({ supervisor: "S".repeat(51) }), [
+    "Review 100001: supervisor name is longer than 50 characters",
+  ]);
+  // At the limit is fine, and a missing value is left out rather than failing.
+  assert.deepEqual(
+    one({ caseNumber: "C-12345678", lac: "012", reviewer: "R".repeat(50) }),
+    [],
+  );
+  assert.deepEqual(one({ supervisor: undefined as unknown as string }), []);
+  assert.doesNotThrow(() =>
+    buildUpload([{ ...GOOD, supervisor: null as unknown as string }], {
+      caseType: "Active",
+      fy: 2027,
+      stateFips: "24",
+      stateName: "Maryland",
+    }),
+  );
+});
+
+test("X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 422 list, not a server error", async () => {
+  const e = await apiEnv();
+  const P = async (m: string) =>
+    e.auth.principalOf(
+      (await e.db.query<any>("SELECT id FROM users WHERE email=$1", [m]))
+        .rows[0].id,
+      2,
+      new Date(),
+    );
+  const rev = await P("reviewer1@demo.example"),
+    sup = await P("supervisor@demo.example"),
+    dir = await P("director@demo.example");
+  const c = (await e.svc.list(rev)).find((x) => x.stage === 0)!;
+  await workCase(e.svc, rev, c.id);
+  await e.svc.clearance(sup, c.id, { decision: "cleared" });
+  await e.db.query("UPDATE cases SET case_number=$2 WHERE id=$1", [
+    c.id,
+    "C-123456789",
+  ]);
+  const reviewNo = (
+    await e.db.query<any>("SELECT review_no FROM cases WHERE id=$1", [c.id])
+  ).rows[0].review_no;
+  await assert.rejects(
+    e.svc.draftTransmittal(dir, 2026),
+    (x: any) =>
+      x.code === "export_invalid" &&
+      x.status === 422 &&
+      x.extra.includes(
+        `Review ${reviewNo}: case number is longer than 10 characters`,
+      ),
+  );
 });
 
 test("X-8.2: no file is produced for an invalid record", () => {
