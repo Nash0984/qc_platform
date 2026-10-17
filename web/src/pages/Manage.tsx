@@ -325,7 +325,7 @@ function CostShare() {
   };
   return (
     <Panel
-      title="State cost share of benefits (H.R.1 section 10105)"
+      title="State cost share of benefits (H.R.1, the 2025 budget law, section 10105)"
       hint="Starts FY2028"
       className="mb-4"
     >
@@ -431,10 +431,10 @@ export function Insights() {
   return (
     <>
       <PageHead
-        title="Results"
+        title="Error results"
         sub={
           a.postTransmissionOnly
-            ? `Shows only reviews already transmitted to FNA. Results are not shared with the agency before transmission (${cite("post_transmission_results")}).`
+            ? `Shows only reviews already sent to the Federal office (FNA). Results are not shared with the agency before then (${cite("post_transmission_results")}).`
             : (SCOPE[a.scope] ?? "Results you can see")
         }
       />

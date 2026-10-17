@@ -54,7 +54,7 @@ export function ReviewResults() {
   return (
     <Panel
       title="State review results by month and county office"
-      hint="Finished Active reviews already released to FNA. These are sample results, not the official rate. Negative case reviews have their own rate and are not in this report."
+      hint="Finished active-case reviews already sent to the Federal office (Food and Nutrition Administration, FNA, formerly FNS). These are sample results, not the official rate. Negative-case reviews have their own rate and are not in this report."
       actions={
         data?.rows ? (
           <Button variant="outline" onClick={save}>
@@ -110,7 +110,10 @@ export function ReviewResults() {
       ) : (
         <>
           {!data.rows.length ? (
-            <Empty>No released Active reviews in this view yet.</Empty>
+            <Empty>
+              No active-case reviews sent to the Federal office in this view
+              yet.
+            </Empty>
           ) : (
             <Table aria-label="Finished Active reviews by sample month and county office">
               <TableHeader>

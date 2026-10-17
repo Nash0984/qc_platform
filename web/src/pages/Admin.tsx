@@ -155,7 +155,8 @@ export function Users() {
       {missing > 0 && (
         <Banner tone="warn">
           {missing === 1 ? "1 person has" : `${missing} people have`} no second
-          factor set up. They are asked to set one up when they next sign in.{" "}
+          sign-in step set up. They are asked to set one up when they next sign
+          in.{" "}
           <button
             type="button"
             className="usa-button usa-button--unstyled"
@@ -176,7 +177,7 @@ export function Users() {
         />
         <div className="min-h-11">
           <CheckRow
-            label="No second factor only"
+            label="Only accounts with no second sign-in step"
             checked={onlyNo}
             onChange={setOnlyNo}
           />
@@ -188,18 +189,22 @@ export function Users() {
       <Panel className="p-0">
         {shown.length === 0 ? (
           <Empty>
-            No accounts match. Clear the search or the "No second factor only"
-            box.
+            No accounts match. Clear the search or the "Only accounts with no
+            second sign-in step" box.
           </Empty>
         ) : (
           <Table aria-label="Accounts">
             <TableHeader>
               <TableRow>
-                {["Account", "Roles", "Second factor", "Status", "Actions"].map(
-                  (x) => (
-                    <TableHead key={x}>{x}</TableHead>
-                  ),
-                )}
+                {[
+                  "Account",
+                  "Roles",
+                  "Second sign-in step",
+                  "Status",
+                  "Actions",
+                ].map((x) => (
+                  <TableHead key={x}>{x}</TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -409,7 +414,8 @@ export function Users() {
           <DialogHeader>
             <DialogTitle>API key</DialogTitle>
             <DialogDescription>
-              Shown once. Store it in the adapter's secret store.
+              This key is shown only once. Copy it now and give it to your
+              technical team to store safely.
             </DialogDescription>
           </DialogHeader>
           <pre className="mono break-all rounded bg-secondary p-3 text-sm whitespace-pre-wrap">
@@ -704,7 +710,7 @@ export function How() {
         </Table>
         <p className="mt-3 text-sm text-muted-foreground">
           "Sign in again first" means the person confirms with their second
-          factor just before deciding.
+          sign-in step just before deciding.
         </p>
       </Panel>
       <Panel
@@ -729,7 +735,7 @@ export function How() {
                   <Chip tone="warn">System account</Chip>
                 )}
                 {r.postTransmissionOnly && (
-                  <Chip tone="info">After sending to FNA</Chip>
+                  <Chip tone="info">After sending to the Federal office</Chip>
                 )}
                 {r.readOnly && <Chip>View only</Chip>}
               </div>
@@ -737,7 +743,7 @@ export function How() {
           >
             {r.postTransmissionOnly && (
               <p className="mb-2 text-sm">
-                Sees results only after they are sent to FNA.
+                Sees results only after they are sent to the Federal office.
               </p>
             )}
             <ul className="mb-3 list-disc space-y-1 break-words pl-5">

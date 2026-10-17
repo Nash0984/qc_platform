@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { api, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,8 +24,7 @@ import {
 } from "@/components/app/form";
 import { Banner } from "@/components/app/bits";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const b64 = (f: File) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
@@ -132,7 +131,7 @@ export function DocumentUpload({
         {isNew && (
           <TextField
             label="Title"
-            hint="For example: Pay stub, week of 10 October"
+            hint="For example: Pay stub, week of October 10"
             id={chk.id("title")}
             error={chk.err("title")}
             value={f.title}

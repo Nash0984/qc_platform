@@ -50,7 +50,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { plural } from "@/lib/terms";
+import { fmtLong, plural } from "@/lib/terms";
 
 const clockChip = (d: any) => {
   if (d.status !== "Informal resolution")
@@ -364,7 +364,7 @@ function Detail({
       {d.status === "Decided" && (
         <Panel title="Decision">
           <p className="text-sm">
-            <b>{d.decision}</b> on {fmtD(d.decisionDate)}. {d.decisionNote}
+            <b>{d.decision}</b> on {fmtLong(d.decisionDate)}. {d.decisionNote}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             The arbitrator's decision is final. The Regional Office then changes

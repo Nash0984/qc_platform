@@ -16,11 +16,10 @@ import {
   hasAny,
   daysLeft,
   dueSoonDays,
-  fmtD,
   isOpen,
   marks,
 } from "@/lib/api";
-import { clearanceStage, inSentence, plural } from "@/lib/terms";
+import { clearanceStage, fmtLong, inSentence, plural } from "@/lib/terms";
 import {
   PageHead,
   Panel,
@@ -75,7 +74,7 @@ export async function loadNotes(): Promise<Note[]> {
         id: `soon:${c.id}`,
         kind: "alert",
         title: `Due within ${plural(dueSoonDays(), "day")}`,
-        body: `${c.head} (${c.reviewNo}) is due ${fmtD(c.due)}, at stage ${c.stageName}.`,
+        body: `${c.head} (${c.reviewNo}) is due ${fmtLong(c.due)}, at stage ${c.stageName}.`,
         when: c.due,
         to: `/case/${c.id}`,
       });

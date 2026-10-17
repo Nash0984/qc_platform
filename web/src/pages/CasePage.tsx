@@ -570,7 +570,7 @@ export default function CasePage({
               Print case file (PDF)
             </Button>
             <span className="text-base">
-              Due {fmtD(s.due)}, {S.ref.dispositionDays}-day limit
+              Due {fmtLong(s.due)}, {S.ref.dispositionDays}-day limit
             </span>
             <DueChip due={s.due} stage={s.stage} />
           </>
@@ -1206,7 +1206,9 @@ export default function CasePage({
                       >
                         {TERMS.stateFigure}
                       </TableHead>
-                      <TableHead className="text-right">QC finding</TableHead>
+                      <TableHead className="text-right">
+                        {TERMS.qcFigure}
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

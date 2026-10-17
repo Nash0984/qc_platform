@@ -78,7 +78,9 @@ async function askStream(
     } catch {
       /* empty */
     }
-    throw new Error(j?.message || res.statusText);
+    throw new Error(
+      j?.message || "The policy chat did not answer. Try again in a minute.",
+    );
   }
   const reader = res.body.getReader();
   const dec = new TextDecoder();

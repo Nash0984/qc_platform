@@ -92,11 +92,9 @@ export default function QcDashboard({ go }: { go: (t: string) => void }) {
         <Banner tone="ok">No open case is past its limit.</Banner>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Flagged cases" hint="Past the limit, soonest due first.">
+        <Panel title="Late cases" hint="Past the limit, soonest due first.">
           {flagged.length === 0 ? (
-            <Empty>
-              No cases are flagged. Nothing needs an extra check right now.
-            </Empty>
+            <Empty>No open case is past its limit.</Empty>
           ) : (
             <ul className="divide-y">
               {flagged.map((c) => (
@@ -126,7 +124,7 @@ export default function QcDashboard({ go }: { go: (t: string) => void }) {
           title="Where errors concentrate"
           hint={
             an.data?.postTransmissionOnly
-              ? "Transmitted reviews only. Dollars are the error amount found."
+              ? "Only reviews sent to the Federal office. Dollars are the error amount found."
               : "Dollars are the error amount found."
           }
         >
@@ -187,8 +185,8 @@ export default function QcDashboard({ go }: { go: (t: string) => void }) {
           </Panel>
         )}
         <Panel
-          title="FNA error elements"
-          hint="The element codes reviewers use on FNS-380-1 item 12."
+          title="Error elements (FNS-380-1 item 12)"
+          hint="The element codes reviewers use on form FNS-380-1, item 12."
         >
           <Disclosure summary={`Show all ${els.length} element codes`}>
             <ul className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">

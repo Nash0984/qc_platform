@@ -129,7 +129,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
             variant="outline"
             aria-label="Show cases as"
           >
-            <ToggleGroupItem value="board">Case board</ToggleGroupItem>
+            <ToggleGroupItem value="board">By stage</ToggleGroupItem>
             <ToggleGroupItem value="list">List</ToggleGroupItem>
           </ToggleGroup>
         }
@@ -181,7 +181,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
             const col = list.filter((c) => c.stage === i);
             return (
               <div key={s} className="rounded-md bg-secondary/60 p-2">
-                <h2 className="mb-2 flex justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h2 className="mb-2 flex justify-between px-1 text-sm font-semibold text-muted-foreground">
                   <span>{s}</span>
                   <span>{col.length}</span>
                 </h2>
@@ -215,7 +215,13 @@ export default function Cases({ go }: { go: (t: string) => void }) {
         </div>
       ) : (
         <Panel className="overflow-x-auto p-0">
-          {list.length === 0 ? (
+          {all.length === 0 ? (
+            <Empty>
+              {mineOnly
+                ? "You have no cases yet. A supervisor assigns cases to you from the sample."
+                : "No cases yet. Cases appear here when they come in from the sample list."}
+            </Empty>
+          ) : list.length === 0 ? (
             <Empty>
               No cases match. Clear the search and choose “All stages” and “All
               offices” to see every case.

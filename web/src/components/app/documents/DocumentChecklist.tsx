@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { api, has, errText } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Actions, TextField } from "@/components/app/form";
 import { Chip, Empty } from "@/components/app/bits";
@@ -25,8 +25,7 @@ import {
 } from "@/components/ui/table";
 import { plural } from "@/lib/terms";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const STATUS: Record<string, [string, "ok" | "warn" | "bad" | "neutral"]> = {
   verified: ["Verified", "ok"],
   awaiting_verification: ["Waiting for a person to verify", "warn"],

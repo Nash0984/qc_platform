@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { api, has, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,9 +36,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { fmtLong } from "@/lib/terms";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const today = () => new Date().toISOString().slice(0, 10);
 const METHODS = [
@@ -383,7 +383,7 @@ function Flags({ id, docs }: { id: string; docs: any[] }) {
         These checks are advice. They never decide whether a document is
         accepted.{" "}
         {fl.data.measurement
-          ? `Last measured ${String(fl.data.measurement.runAt).slice(0, 10)}: they matched the State's labels on ${fl.data.measurement.agreement}% of ${fl.data.measurement.sampleSize} sample files.`
+          ? `Last measured ${fmtLong(fl.data.measurement.runAt)}: they matched the State's labels on ${fl.data.measurement.agreement}% of ${fl.data.measurement.sampleSize} sample files.`
           : "The checks have not been measured against a State-labelled sample yet."}
       </p>
       {can && !!docs.length && (
@@ -426,7 +426,7 @@ function Flags({ id, docs }: { id: string; docs: any[] }) {
                   </TableCell>
                   <TableCell>
                     {f.status !== "open" ? (
-                      `${f.status === "confirmed" ? "Confirmed" : "Dismissed"} by ${f.decidedBy} on ${String(f.decidedAt).slice(0, 10)}${f.note ? `: ${f.note}` : ""}`
+                      `${f.status === "confirmed" ? "Confirmed" : "Dismissed"} by ${f.decidedBy} on ${fmtLong(f.decidedAt)}${f.note ? `: ${f.note}` : ""}`
                     ) : can ? (
                       <div>
                         <TextField
