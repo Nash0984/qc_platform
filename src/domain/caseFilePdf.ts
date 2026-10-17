@@ -154,7 +154,7 @@ export function renderCaseFile(m: CaseFileModel): Promise<Buffer> {
         .moveDown(0.2);
     }
 
-    H("Second-party review");
+    H("Clearance (second-party review)");
     if (!m.clearances.length) doc.text("No review decisions recorded.");
     for (const c of m.clearances) {
       need(30);

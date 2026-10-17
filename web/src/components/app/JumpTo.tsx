@@ -63,12 +63,15 @@ export function JumpTo({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="overflow-hidden p-0">
-        <DialogTitle className="sr-only">Jump to</DialogTitle>
+        <DialogTitle className="sr-only">Find a page or case</DialogTitle>
         <DialogDescription className="sr-only">
           Type a page name, review number or household head, then press Enter.
         </DialogDescription>
         <Command>
-          <CommandInput placeholder="Jump to a page or case" />
+          <CommandInput
+            aria-label="Find a page or case"
+            placeholder="Type a page name or review number"
+          />
           <CommandList>
             <CommandEmpty>
               Nothing matches. Try a page name, a review number or a household

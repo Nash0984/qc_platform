@@ -761,7 +761,7 @@ export class AuthService {
     if (s.stage === "pending")
       throw new AuthError(
         "mfa_required",
-        "Verify your existing second factor first",
+        "Confirm your current second sign-in step first",
         403,
       );
     const { secretBase32, uri } = newTotp(this.cfg.brand.product, email);

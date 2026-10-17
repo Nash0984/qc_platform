@@ -299,12 +299,18 @@ export const CheckRow = ({
   label,
   checked,
   onChange,
+  title,
 }: {
   label: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  /** Tooltip, for a code kept out of the visible label. */
+  title?: string;
 }) => (
-  <label className="flex min-h-11 cursor-pointer items-center gap-3">
+  <label
+    className="flex min-h-11 cursor-pointer items-center gap-3"
+    title={title}
+  >
     <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} />
     {label}
   </label>

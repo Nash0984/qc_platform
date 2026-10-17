@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { api, has, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,8 +33,7 @@ import {
 } from "@/components/app/form";
 import { Chip, Empty, ErrorBox, Loading } from "@/components/app/bits";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const METHODS = [

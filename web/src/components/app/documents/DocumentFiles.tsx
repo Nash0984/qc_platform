@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, has } from "@/lib/api";
+import { api, has, errText, fmtD } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Actions, TextField } from "@/components/app/form";
@@ -25,8 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 const nice = (c: string) =>
   c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, " ");
 const STATE: Record<string, string> = {
@@ -196,7 +195,7 @@ function Disposals({ reload }: { reload: () => void }) {
       <ul className="mt-1 space-y-1">
         {open.map((x) => (
           <li key={x.id} className="text-sm">
-            Proposed {String(x.proposedAt).slice(0, 10)}: {x.reason}{" "}
+            Proposed {fmtD(x.proposedAt)}: {x.reason}{" "}
             {approve && (
               <span className="ml-2">
                 <Button size="sm" onClick={() => decide(x.id, true)}>

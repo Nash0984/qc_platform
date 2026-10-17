@@ -24,7 +24,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { S } from "@/lib/api";
-import { CHANGE_TONE, TIER } from "./ruleDisplay";
+import { CHANGE_TONE, STATUS_WORDS, TIER } from "./ruleDisplay";
+import { fmtLong } from "@/lib/terms";
 
 const show = (v: unknown) =>
   v === null || v === undefined
@@ -86,7 +87,7 @@ export function ChangeReview({
           </SheetTitle>
           <SheetDescription>
             {c
-              ? `${c.kind === "new" ? "New version" : "Revision"} proposed by ${c.proposedBy ?? "unknown"} on ${fmtD(c.proposedAt)}`
+              ? `${c.kind === "new" ? "New version" : "Revision"} proposed by ${c.proposedBy ?? "unknown"} on ${fmtLong(c.proposedAt)}`
               : "Loading"}
           </SheetDescription>
         </SheetHeader>
@@ -96,7 +97,9 @@ export function ChangeReview({
           {c && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <Chip tone={CHANGE_TONE[c.status]}>{c.status}</Chip>
+                <Chip tone={CHANGE_TONE[c.status]}>
+                  {STATUS_WORDS[c.status] ?? c.status}
+                </Chip>
                 <span className="text-sm text-muted-foreground">
                   {c.proposed.layer === "federal"
                     ? "Federal"
@@ -189,7 +192,7 @@ export function ChangeReview({
                 <Banner tone={c.status === "approved" ? "info" : "warn"}>
                   {c.status[0].toUpperCase() + c.status.slice(1)}
                   {c.decidedBy ? ` by ${c.decidedBy}` : ""}
-                  {c.decidedAt ? ` on ${fmtD(c.decidedAt)}` : ""}.
+                  {c.decidedAt ? ` on ${fmtLong(c.decidedAt)}` : ""}.
                   {c.decisionNote ? ` ${c.decisionNote}` : ""}
                 </Banner>
               )}
@@ -223,8 +226,8 @@ export function ChangeReview({
                         </Button>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Approving needs a recent second factor. The change takes
-                        effect immediately for every review.
+                        Approving needs a recent second sign-in step. The change
+                        takes effect at once for every review.
                       </p>
                     </>
                   ) : (

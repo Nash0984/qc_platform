@@ -1,12 +1,12 @@
 {
   "$comment": "Starting policy shared by every State: roles and their permissions, separation of duties, human-review gates, authentication policy, workflow, letters and notices. A State's policy file extends this and changes only what the State decides. Values marked as demonstration values are placeholders.",
   "vocabulary": {
-    "qc_reviewer": "QC Reviewer",
-    "qc_supervisor": "QC Supervisor",
-    "qc_director": "State QC Director",
-    "iee_worker": "Eligibility Worker",
-    "iee_supervisor": "Eligibility Supervisor",
-    "county_staff": "Local Office Lead",
+    "qc_reviewer": "QC reviewer",
+    "qc_supervisor": "QC supervisor",
+    "qc_director": "State QC director",
+    "iee_worker": "Eligibility worker",
+    "iee_supervisor": "Eligibility supervisor",
+    "county_staff": "Local office lead",
     "$note": "States use different titles. Delaware RFI HSS-25-050: Program Compliance Specialist I/II. NYC HRA: QC Case Review Supervisor. Minnesota: QC Lead Worker. Retitle here without code changes."
   },
   "roleFunctions": {

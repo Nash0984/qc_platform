@@ -406,7 +406,7 @@ export class AccountWatch {
           disabled++;
           await this.emailPerson(
             u.email,
-            `Your QC account was switched off because it was not used for ${limit} days. To use it again, ask your supervisor to have it switched back on.`,
+            `Your QC account was turned off because it was not used for ${limit} days. To use it again, ask your supervisor to have it turned back on.`,
           );
         }
         continue;
@@ -414,7 +414,7 @@ export class AccountWatch {
       for (const before of warnDaysBefore) {
         if (idle < limit - before) continue;
         const left = limit - idle;
-        const message = `Your account has not been used for ${idle} days. Sign in within ${left} day${left === 1 ? "" : "s"} or it will be switched off.`;
+        const message = `Your account has not been used for ${idle} days. Sign in within ${left} day${left === 1 ? "" : "s"} or it will be turned off.`;
         const r = await this.db.query(
           `INSERT INTO account_notices (id, agency_id, user_id, kind, message, dedupe_key) VALUES ($1,$2,$3,'inactivity_warning',$4,$5)
            ON CONFLICT (agency_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING id`,
@@ -656,7 +656,7 @@ export class AccountWatch {
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(r.resource_id)}'s account was switched off${d.reason ? `. Reason: ${d.reason}` : d.via === "scim" ? " by the State's sign-in system" : ""}.`,
+          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === "scim" ? " by the State's sign-in system" : ""}.`,
           detail: { reason: d.reason ?? d.via ?? null },
         });
       if (

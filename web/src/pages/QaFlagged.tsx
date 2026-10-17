@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, fmtD } from "@/lib/api";
+import { api, fmtD, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,8 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const err = (e: unknown) =>
-  toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) => toast.error(errText(e));
 /** Case facts a rule can test. Money facts are stored in cents; people type and read dollars. */
 const FIELD: Record<string, string> = {
   householdSize: "household size",

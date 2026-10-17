@@ -56,7 +56,7 @@ export class WebAuthn {
     if (s.stage === "pending")
       throw new AuthError(
         "mfa_required",
-        "Verify your existing second factor first",
+        "Confirm your current second sign-in step first",
         403,
       );
     const creds = await q<any>(
