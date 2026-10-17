@@ -9,11 +9,11 @@
  * Data handled: review numbers, offices, reviewer and auditor names, scores and result text; nothing is kept in the browser.
  * Access: sample:manage for the full page; audit:work:assigned for an auditor's own list. The server enforces both.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has, fmtM, errText } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, fmtM, errText} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
 import {
   Actions,
   AreaField,
@@ -22,8 +22,8 @@ import {
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
-import { MonthField } from "@/components/app/MonthField";
+} from '@/components/app/form';
+import {MonthField} from '@/components/app/MonthField';
 import {
   Chip,
   Empty,
@@ -31,8 +31,8 @@ import {
   Loading,
   Panel,
   PageHead,
-} from "@/components/app/bits";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from '@/components/app/bits';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
   Table,
   TableBody,
@@ -40,36 +40,36 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 
 const err = (e: unknown) => toast.error(errText(e));
 const TYPES: Record<string, string> = {
-  state: "State QA lead",
-  vendor: "Independent vendor",
-  federal: "Federal reviewer",
-  peer: "Peer reviewer",
+  state: 'State QA lead',
+  vendor: 'Independent vendor',
+  federal: 'Federal reviewer',
+  peer: 'Peer reviewer',
 };
 
-function Result({ a, done }: { a: any; done: () => void }) {
+function Result({a, done}: {a: any; done: () => void}) {
   const [f, setF] = useState({
-    score: "",
-    result: "",
+    score: '',
+    result: '',
     escalate: false,
-    escalationNote: "",
-    auditorName: "",
+    escalationNote: '',
+    auditorName: '',
   });
   const save = async () => {
     try {
-      await api("POST", `/api/qa/audits/${a.id}/result`, {
+      await api('POST', `/api/qa/audits/${a.id}/result`, {
         score: Number(f.score),
         result: f.result,
         escalate: f.escalate,
-        ...(f.escalate ? { escalationNote: f.escalationNote } : {}),
-        ...(a.auditorType === "federal"
-          ? { auditorName: f.auditorName || a.auditor }
+        ...(f.escalate ? {escalationNote: f.escalationNote} : {}),
+        ...(a.auditorType === 'federal'
+          ? {auditorName: f.auditorName || a.auditor}
           : {}),
       });
-      toast.success("Result saved");
+      toast.success('Result saved');
       done();
     } catch (e) {
       err(e);
@@ -78,53 +78,53 @@ function Result({ a, done }: { a: any; done: () => void }) {
   const score = Number(f.score);
   const chk = useCheck([
     [
-      "score",
-      f.score.trim() !== "" &&
+      'score',
+      f.score.trim() !== '' &&
         Number.isInteger(score) &&
         score >= 0 &&
         score <= 100,
-      "Enter a score from 0 to 100",
+      'Enter a score from 0 to 100',
     ],
     [
-      "result",
+      'result',
       f.result.trim().length >= 5,
-      "Write the result in at least 5 characters",
+      'Write the result in at least 5 characters',
     ],
   ]);
   return (
     <Form check={chk} onSubmit={chk.submit(save)}>
-      {a.auditorType === "federal" && !a.auditor && (
+      {a.auditorType === 'federal' && !a.auditor && (
         <TextField
           label="Federal reviewer's name"
           value={f.auditorName}
-          onChange={(e) => setF({ ...f, auditorName: e.target.value })}
+          onChange={e => setF({...f, auditorName: e.target.value})}
         />
       )}
       <TextField
-        id={chk.id("score")}
-        error={chk.err("score")}
+        id={chk.id('score')}
+        error={chk.err('score')}
         label="Score, 0 to 100"
         inputMode="numeric"
         value={f.score}
-        onChange={(e) => setF({ ...f, score: e.target.value })}
+        onChange={e => setF({...f, score: e.target.value})}
       />
       <AreaField
-        id={chk.id("result")}
-        error={chk.err("result")}
+        id={chk.id('result')}
+        error={chk.err('result')}
         label="Result"
         value={f.result}
-        onChange={(e) => setF({ ...f, result: e.target.value })}
+        onChange={e => setF({...f, result: e.target.value})}
       />
       <CheckRow
         label="Escalate this review"
         checked={f.escalate}
-        onChange={(v) => setF({ ...f, escalate: v })}
+        onChange={v => setF({...f, escalate: v})}
       />
       {f.escalate && (
         <AreaField
           label="Why you are escalating"
           value={f.escalationNote}
-          onChange={(e) => setF({ ...f, escalationNote: e.target.value })}
+          onChange={e => setF({...f, escalationNote: e.target.value})}
         />
       )}
       <Actions>
@@ -134,14 +134,14 @@ function Result({ a, done }: { a: any; done: () => void }) {
   );
 }
 
-function Audits({ lead }: { lead: boolean }) {
+function Audits({lead}: {lead: boolean}) {
   const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
   const rows = useApi<any[]>(`/api/qa/audits?period=${period}`, [period]);
-  const auditors = useApi<any[]>(lead ? "/api/qa/auditors" : null);
+  const auditors = useApi<any[]>(lead ? '/api/qa/auditors' : null);
   const [open, setOpen] = useState<string | null>(null);
   const draw = async () => {
     try {
-      const r = await api<any>("POST", "/api/qa/audits/draw", { period });
+      const r = await api<any>('POST', '/api/qa/audits/draw', {period});
       toast.success(`Drawn from ${r.finishedReviews} finished reviews`);
       rows.reload();
     } catch (e) {
@@ -150,8 +150,8 @@ function Audits({ lead }: { lead: boolean }) {
   };
   const assign = async (id: string, userId: string) => {
     try {
-      await api("PUT", `/api/qa/audits/${id}/auditor`, { userId });
-      toast.success("Auditor named");
+      await api('PUT', `/api/qa/audits/${id}/auditor`, {userId});
+      toast.success('Auditor named');
       rows.reload();
     } catch (e) {
       err(e);
@@ -165,7 +165,7 @@ function Audits({ lead }: { lead: boolean }) {
         <MonthField
           legend="Month"
           value={period}
-          onChange={(v) => v && setPeriod(v)}
+          onChange={v => v && setPeriod(v)}
         />
         {lead && <Button onClick={draw}>Draw audits for {fmtM(period)}</Button>}
       </div>
@@ -173,8 +173,8 @@ function Audits({ lead }: { lead: boolean }) {
         <Empty>
           No audits drawn for {fmtM(period)} yet.
           {lead
-            ? " Choose Draw audits to pick finished reviews at random."
-            : " Audits assigned to you will show here."}
+            ? ' Choose Draw audits to pick finished reviews at random.'
+            : ' Audits assigned to you will show here.'}
         </Empty>
       ) : (
         <div className="overflow-x-auto">
@@ -191,7 +191,7 @@ function Audits({ lead }: { lead: boolean }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.data.map((a) => (
+              {rows.data.map(a => (
                 <TableRow key={a.id}>
                   <TableCell>{a.reviewNo}</TableCell>
                   <TableCell>{a.office}</TableCell>
@@ -199,33 +199,33 @@ function Audits({ lead }: { lead: boolean }) {
                   <TableCell>{TYPES[a.auditorType]}</TableCell>
                   <TableCell>
                     {a.auditor ??
-                      (lead && a.auditorType !== "federal" ? (
+                      (lead && a.auditorType !== 'federal' ? (
                         <PickField
                           label="Name an auditor"
                           value=""
-                          onChange={(v) => assign(a.id, v)}
-                          options={(auditors.data ?? []).map((u) => ({
+                          onChange={v => assign(a.id, v)}
+                          options={(auditors.data ?? []).map(u => ({
                             value: u.id,
                             label: u.name,
                           }))}
                         />
                       ) : (
-                        "Not named"
+                        'Not named'
                       ))}
                   </TableCell>
                   <TableCell>
-                    {a.status === "done" ? (
+                    {a.status === 'done' ? (
                       <>
-                        {a.score}/100{" "}
+                        {a.score}/100{' '}
                         {a.escalate && <Chip tone="bad">Escalated</Chip>}
                         <div className="text-sm">{a.result}</div>
                       </>
                     ) : (
-                      "Waiting"
+                      'Waiting'
                     )}
                   </TableCell>
                   <TableCell>
-                    {a.status === "drawn" &&
+                    {a.status === 'drawn' &&
                       (open === a.id ? (
                         <Result
                           a={a}
@@ -255,17 +255,17 @@ function Audits({ lead }: { lead: boolean }) {
 }
 
 function Shares() {
-  const s = useApi<any[]>("/api/qa/audit-settings");
+  const s = useApi<any[]>('/api/qa/audit-settings');
   const [v, setV] = useState<Record<string, string>>({});
   if (s.loading) return <Loading />;
   if (s.error) return <ErrorBox e={s.error} />;
   const save = async (t: string) => {
     try {
-      await api("PUT", "/api/qa/audit-settings", {
+      await api('PUT', '/api/qa/audit-settings', {
         auditorType: t,
         percent: Number(v[t]),
       });
-      toast.success("Saved. It applies to the next draw.");
+      toast.success('Saved. It applies to the next draw.');
       s.reload();
     } catch (e) {
       err(e);
@@ -277,7 +277,7 @@ function Shares() {
         The percent of each month's finished QC reviews that each kind of
         auditor checks. A change applies to the next draw only.
       </p>
-      {s.data!.map((r) => (
+      {s.data!.map(r => (
         <div
           key={r.auditorType}
           className="mb-2 flex flex-wrap items-end gap-3"
@@ -286,7 +286,7 @@ function Shares() {
             label={`${TYPES[r.auditorType]}, percent`}
             inputMode="numeric"
             value={v[r.auditorType] ?? String(r.percent)}
-            onChange={(e) => setV({ ...v, [r.auditorType]: e.target.value })}
+            onChange={e => setV({...v, [r.auditorType]: e.target.value})}
           />
           <Button onClick={() => save(r.auditorType)}>Save</Button>
         </div>
@@ -296,46 +296,46 @@ function Shares() {
 }
 
 function Feedback() {
-  const rep = useApi<any>("/api/qa/feedback/report");
-  const people = useApi<any[]>("/api/coaching");
-  const audits = useApi<any[]>("/api/qa/audits");
+  const rep = useApi<any>('/api/qa/feedback/report');
+  const people = useApi<any[]>('/api/coaching');
+  const audits = useApi<any[]>('/api/qa/audits');
   const [f, setF] = useState({
-    reviewerId: "",
-    score: "",
+    reviewerId: '',
+    score: '',
     escalate: false,
-    note: "",
-    auditId: "",
+    note: '',
+    auditId: '',
   });
   const score = Number(f.score);
   const chk = useCheck([
-    ["reviewer", !!f.reviewerId, "Choose the reviewer"],
+    ['reviewer', !!f.reviewerId, 'Choose the reviewer'],
     [
-      "score",
-      f.score.trim() !== "" &&
+      'score',
+      f.score.trim() !== '' &&
         Number.isInteger(score) &&
         score >= 0 &&
         score <= 100,
-      "Enter an accuracy score from 0 to 100",
+      'Enter an accuracy score from 0 to 100',
     ],
   ]);
   if (rep.loading) return <Loading />;
   if (rep.error) return <ErrorBox e={rep.error} />;
   const save = async () => {
     try {
-      await api("POST", "/api/qa/feedback", {
+      await api('POST', '/api/qa/feedback', {
         reviewerId: f.reviewerId,
         score: Number(f.score),
         escalate: f.escalate,
-        ...(f.note ? { note: f.note } : {}),
-        ...(f.auditId ? { auditId: f.auditId } : {}),
+        ...(f.note ? {note: f.note} : {}),
+        ...(f.auditId ? {auditId: f.auditId} : {}),
       });
-      toast.success("Feedback saved");
+      toast.success('Feedback saved');
       setF({
-        reviewerId: "",
-        score: "",
+        reviewerId: '',
+        score: '',
         escalate: false,
-        note: "",
-        auditId: "",
+        note: '',
+        auditId: '',
       });
       rep.reload();
     } catch (e) {
@@ -346,11 +346,11 @@ function Feedback() {
     <div>
       <Form check={chk} onSubmit={chk.submit(save)} className="mb-4">
         <PickField
-          id={chk.id("reviewer")}
-          error={chk.err("reviewer")}
+          id={chk.id('reviewer')}
+          error={chk.err('reviewer')}
           label="Reviewer"
           value={f.reviewerId}
-          onChange={(v) => setF({ ...f, reviewerId: v })}
+          onChange={v => setF({...f, reviewerId: v})}
           options={(people.data ?? []).map((u: any) => ({
             value: u.id,
             label: u.name,
@@ -361,32 +361,32 @@ function Feedback() {
           optional
           hint="Leave empty for feedback that is not tied to an audit."
           value={f.auditId}
-          onChange={(v) => setF({ ...f, auditId: v })}
+          onChange={v => setF({...f, auditId: v})}
           options={(audits.data ?? [])
-            .filter((a) => a.status === "done")
-            .map((a) => ({
+            .filter(a => a.status === 'done')
+            .map(a => ({
               value: a.id,
               label: `${a.reviewNo}, ${a.score}/100`,
             }))}
         />
         <TextField
-          id={chk.id("score")}
-          error={chk.err("score")}
+          id={chk.id('score')}
+          error={chk.err('score')}
           label="Accuracy score, 0 to 100"
           inputMode="numeric"
           value={f.score}
-          onChange={(e) => setF({ ...f, score: e.target.value })}
+          onChange={e => setF({...f, score: e.target.value})}
         />
         <AreaField
           label="Note"
           optional
           value={f.note}
-          onChange={(e) => setF({ ...f, note: e.target.value })}
+          onChange={e => setF({...f, note: e.target.value})}
         />
         <CheckRow
           label="Escalate"
           checked={f.escalate}
-          onChange={(v) => setF({ ...f, escalate: v })}
+          onChange={v => setF({...f, escalate: v})}
         />
         <Actions>
           <Button type="submit">Save the feedback</Button>
@@ -426,7 +426,7 @@ function Feedback() {
 }
 
 export default function QaAudits() {
-  const lead = has("sample:manage");
+  const lead = has('sample:manage');
   return (
     <div>
       <PageHead

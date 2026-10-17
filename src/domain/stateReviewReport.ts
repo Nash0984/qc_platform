@@ -60,15 +60,15 @@ const row = (month: string, office: string, b: Bucket): ReviewResultsRow => ({
 /** Rows ordered by month then office, and the State total taken straight from the analytics total. */
 export function reviewResults(
   a: Analytics,
-  range?: { from?: string; to?: string },
+  range?: {from?: string; to?: string},
 ) {
   const rows = Object.entries(a.byMonthOffice)
     .map(([k, b]) => {
-      const [month, office] = k.split("|");
+      const [month, office] = k.split('|');
       return row(month, office, b);
     })
     .filter(
-      (r) =>
+      r =>
         (!range?.from || r.month >= range.from) &&
         (!range?.to || r.month <= range.to),
     )
@@ -80,8 +80,8 @@ export function reviewResults(
   const total =
     range?.from || range?.to
       ? row(
-          "Total",
-          "All offices",
+          'Total',
+          'All offices',
           rows.reduce(
             (t, r) => ({
               n: t.n + r.cases,
@@ -91,10 +91,10 @@ export function reviewResults(
               over: t.over + r.overissuedDollars,
               under: t.under + r.underissuedDollars,
             }),
-            { n: 0, err: 0, dollars: 0, issued: 0, over: 0, under: 0 },
+            {n: 0, err: 0, dollars: 0, issued: 0, over: 0, under: 0},
           ),
         )
-      : row("Total", "All offices", {
+      : row('Total', 'All offices', {
           n: a.cases,
           err: a.errors,
           dollars: a.errorDollars,
@@ -107,12 +107,12 @@ export function reviewResults(
       ([m]) =>
         (!range?.from || m >= range.from) && (!range?.to || m <= range.to),
     )
-    .map(([month, reviews]) => ({ month, reviews }));
-  return { rows, total, unrated };
+    .map(([month, reviews]) => ({month, reviews}));
+  return {rows, total, unrated};
 }
 
 const cell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
+  const s = v == null ? '' : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const dollars = (n: number) => (n / 100).toFixed(2);
@@ -120,16 +120,16 @@ const dollars = (n: number) => (n / 100).toFixed(2);
 /** The spreadsheet file: one line per month and office, then the State total. */
 export function reviewResultsCsv(r: ReturnType<typeof reviewResults>): string {
   const head = [
-    "Sample month",
-    "County office",
-    "Finished reviews",
-    "Reviews with an error",
-    "Case error rate (%)",
-    "Benefits issued ($)",
-    "Overissued ($)",
-    "Underissued ($)",
-    "Error dollars ($)",
-    "Dollar error rate (%)",
+    'Sample month',
+    'County office',
+    'Finished reviews',
+    'Reviews with an error',
+    'Case error rate (%)',
+    'Benefits issued ($)',
+    'Overissued ($)',
+    'Underissued ($)',
+    'Error dollars ($)',
+    'Dollar error rate (%)',
   ];
   const line = (x: ReviewResultsRow) =>
     [
@@ -137,14 +137,14 @@ export function reviewResultsCsv(r: ReturnType<typeof reviewResults>): string {
       x.office,
       x.cases,
       x.errorCases,
-      x.caseErrorRatePct ?? "",
+      x.caseErrorRatePct ?? '',
       dollars(x.issuedDollars),
       dollars(x.overissuedDollars),
       dollars(x.underissuedDollars),
       dollars(x.errorDollars),
-      x.dollarErrorRatePct ?? "",
+      x.dollarErrorRatePct ?? '',
     ]
       .map(cell)
-      .join(",");
-  return [head.join(","), ...r.rows.map(line), line(r.total)].join("\n") + "\n";
+      .join(',');
+  return [head.join(','), ...r.rows.map(line), line(r.total)].join('\n') + '\n';
 }

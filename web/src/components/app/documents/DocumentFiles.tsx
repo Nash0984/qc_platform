@@ -9,13 +9,13 @@
  * Data handled: titles, dates, hold reasons and disposal reasons; a download hands the file to the browser for that click only and nothing is kept.
  * Access: anyone who can open the case sees the list; retention needs doc:retention:manage, holds need doc:hold, approving a disposal needs doc:dispose:approve and a different person from the proposer. The server enforces all of it.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has, errText, fmtD } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
-import { Actions, TextField } from "@/components/app/form";
-import { Chip, Empty } from "@/components/app/bits";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, errText, fmtD} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
+import {Actions, TextField} from '@/components/app/form';
+import {Chip, Empty} from '@/components/app/bits';
 import {
   Table,
   TableBody,
@@ -23,29 +23,27 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 
 const err = (e: unknown) => toast.error(errText(e));
 const nice = (c: string) =>
-  c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, " ");
+  c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, ' ');
 const STATE: Record<string, string> = {
-  received: "Received",
-  accepted: "Accepted",
-  rejected: "Not accepted",
-  disposed: "Disposed of",
+  received: 'Received',
+  accepted: 'Accepted',
+  rejected: 'Not accepted',
+  disposed: 'Disposed of',
 };
 
 async function save(docId: string, version: number) {
   try {
     const r = await api<any>(
-      "GET",
+      'GET',
       `/api/documents/${docId}/content?version=${version}`,
     );
-    const bytes = Uint8Array.from(atob(r.contentBase64), (c) =>
-      c.charCodeAt(0),
-    );
-    const a = document.createElement("a");
-    const url = URL.createObjectURL(new Blob([bytes], { type: r.mediaType }));
+    const bytes = Uint8Array.from(atob(r.contentBase64), c => c.charCodeAt(0));
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([bytes], {type: r.mediaType}));
     a.href = url;
     a.download = r.fileName;
     a.click();
@@ -55,25 +53,25 @@ async function save(docId: string, version: number) {
   }
 }
 
-function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
-  const [reason, setReason] = useState("");
-  const [until, setUntil] = useState(d.keepUntil ?? "");
-  const [cat, setCat] = useState(d.retentionCategory ?? "");
+function Lifecycle({d, reload}: {d: any; reload: () => void}) {
+  const [reason, setReason] = useState('');
+  const [until, setUntil] = useState(d.keepUntil ?? '');
+  const [cat, setCat] = useState(d.retentionCategory ?? '');
   const [tryR, setTryR] = useState(false);
   const [tryH, setTryH] = useState(false);
   const act = async (path: string, body: object, ok: string) => {
     try {
-      await api("POST", `/api/documents/${d.id}/${path}`, body);
+      await api('POST', `/api/documents/${d.id}/${path}`, body);
       toast.success(ok);
-      setReason("");
+      setReason('');
       reload();
     } catch (e) {
       err(e);
     }
   };
-  const manage = has("doc:retention:manage"),
-    hold = has("doc:hold");
-  if (d.state === "disposed" || (!manage && !hold)) return null;
+  const manage = has('doc:retention:manage'),
+    hold = has('doc:hold');
+  if (d.state === 'disposed' || (!manage && !hold)) return null;
   const r5 = reason.trim().length >= 5;
   return (
     <div className="mt-2 space-y-2">
@@ -84,19 +82,19 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
             hint="For example 2029-10-14"
             error={
               tryR && !/^\d{4}-\d{2}-\d{2}$/.test(until)
-                ? "Write the date like 2029-10-14."
+                ? 'Write the date like 2029-10-14.'
                 : undefined
             }
             value={until}
-            onChange={(e) => setUntil(e.target.value)}
+            onChange={e => setUntil(e.target.value)}
           />
           <TextField
             label="Retention category"
             error={
-              tryR && cat.trim().length < 2 ? "Write the category." : undefined
+              tryR && cat.trim().length < 2 ? 'Write the category.' : undefined
             }
             value={cat}
-            onChange={(e) => setCat(e.target.value)}
+            onChange={e => setCat(e.target.value)}
           />
           <Button
             size="sm"
@@ -104,9 +102,9 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
             onClick={() =>
               /^\d{4}-\d{2}-\d{2}$/.test(until) && cat.trim().length >= 2
                 ? act(
-                    "retention",
-                    { category: cat.trim(), until },
-                    "Retention date saved",
+                    'retention',
+                    {category: cat.trim(), until},
+                    'Retention date saved',
                   )
                 : setTryR(true)
             }
@@ -117,9 +115,9 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
       )}
       <TextField
         label="Reason (at least 5 characters, for a hold or a disposal)"
-        error={tryH && !r5 ? "Write at least 5 characters." : undefined}
+        error={tryH && !r5 ? 'Write at least 5 characters.' : undefined}
         value={reason}
-        onChange={(e) => setReason(e.target.value)}
+        onChange={e => setReason(e.target.value)}
       />
       <Actions>
         {hold && !d.hold && (
@@ -127,7 +125,7 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
             size="sm"
             variant="outline"
             onClick={() =>
-              r5 ? act("hold", { reason }, "Hold placed") : setTryH(true)
+              r5 ? act('hold', {reason}, 'Hold placed') : setTryH(true)
             }
           >
             Place a hold
@@ -139,7 +137,7 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
             variant="outline"
             onClick={() =>
               r5
-                ? act("hold/release", { reason }, "Hold released")
+                ? act('hold/release', {reason}, 'Hold released')
                 : setTryH(true)
             }
           >
@@ -152,9 +150,9 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
             onClick={() =>
               r5
                 ? act(
-                    "dispose",
-                    { reason },
-                    "Disposal proposed. A second person must approve it.",
+                    'dispose',
+                    {reason},
+                    'Disposal proposed. A second person must approve it.',
                   )
                 : setTryH(true)
             }
@@ -167,20 +165,20 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
   );
 }
 
-function Disposals({ reload }: { reload: () => void }) {
-  const log = useApi<any[]>("/api/document-disposals");
-  const approve = has("doc:dispose:approve");
+function Disposals({reload}: {reload: () => void}) {
+  const log = useApi<any[]>('/api/document-disposals');
+  const approve = has('doc:dispose:approve');
   if (log.loading || log.error) return null;
-  const open = (log.data ?? []).filter((x) => x.status === "proposed");
+  const open = (log.data ?? []).filter(x => x.status === 'proposed');
   const decide = async (id: string, yes: boolean) => {
     try {
-      await api("POST", `/api/document-disposals/${id}/decide`, {
+      await api('POST', `/api/document-disposals/${id}/decide`, {
         approve: yes,
       });
       toast.success(
         yes
-          ? "Disposed of. The file is removed; its fingerprints and the log stay."
-          : "Disposal rejected",
+          ? 'Disposed of. The file is removed; its fingerprints and the log stay.'
+          : 'Disposal rejected',
       );
       log.reload();
       reload();
@@ -193,14 +191,14 @@ function Disposals({ reload }: { reload: () => void }) {
     <div className="mt-3">
       <h3 className="font-semibold">Disposals waiting for a second person</h3>
       <ul className="mt-1 space-y-1">
-        {open.map((x) => (
+        {open.map(x => (
           <li key={x.id} className="text-sm">
-            Proposed {fmtD(x.proposedAt)}: {x.reason}{" "}
+            Proposed {fmtD(x.proposedAt)}: {x.reason}{' '}
             {approve && (
               <span className="ml-2">
                 <Button size="sm" onClick={() => decide(x.id, true)}>
                   Approve the disposal
-                </Button>{" "}
+                </Button>{' '}
                 <Button
                   size="sm"
                   variant="outline"
@@ -227,11 +225,11 @@ export function DocumentFiles({
 }) {
   const sweep = async () => {
     try {
-      const r = await api<any>("POST", "/api/document-retention/sweep", {});
+      const r = await api<any>('POST', '/api/document-retention/sweep', {});
       toast.success(
         r.marked.length
           ? `${r.marked.length} document(s) are past their date and can be proposed for disposal`
-          : "No document is past its date",
+          : 'No document is past its date',
       );
       reload();
     } catch (e) {
@@ -258,7 +256,7 @@ export function DocumentFiles({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {docs.map((d) => (
+            {docs.map(d => (
               <TableRow key={d.id}>
                 <TableCell>
                   {d.title}
@@ -269,8 +267,8 @@ export function DocumentFiles({
                 </TableCell>
                 <TableCell>
                   {d.periodStart || d.periodEnd
-                    ? `${d.periodStart ?? "?"} to ${d.periodEnd ?? "?"}`
-                    : "Not given"}
+                    ? `${d.periodStart ?? '?'} to ${d.periodEnd ?? '?'}`
+                    : 'Not given'}
                 </TableCell>
                 <TableCell>
                   {STATE[d.state] ?? d.state}
@@ -286,13 +284,13 @@ export function DocumentFiles({
                     </div>
                   )}
                 </TableCell>
-                <TableCell>{d.keepUntil ?? "Not set"}</TableCell>
+                <TableCell>{d.keepUntil ?? 'Not set'}</TableCell>
                 <TableCell>
                   {d.versions.map((v: any) => (
                     <div key={v.version} className="text-sm">
-                      Version {v.version}: {v.fileName}{" "}
+                      Version {v.version}: {v.fileName}{' '}
                       {v.disposed ? (
-                        "(file disposed of)"
+                        '(file disposed of)'
                       ) : (
                         <Button
                           variant="link"
@@ -311,7 +309,7 @@ export function DocumentFiles({
           </TableBody>
         </Table>
       </div>
-      {has("doc:retention:manage") && (
+      {has('doc:retention:manage') && (
         <Actions>
           <Button variant="outline" size="sm" onClick={sweep}>
             Find documents past their retention date

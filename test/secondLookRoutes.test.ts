@@ -9,63 +9,63 @@
  * Data handled: demo-agency cases and synthetic labelled cases; no real data.
  * Access: none - drives the API as the demo administrator, director and reviewer.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { apiEnv } from "./support.js";
-import { insertEvidence, syntheticCases } from "./secondLookEvidenceFixture.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
+import {insertEvidence, syntheticCases} from './secondLookEvidenceFixture.js';
 
-const FILE = "blended_delivery_Delaware_2022_2024_budget05.csv";
+const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 
-test("settings, evidence and runs over the API: roles, the evidence gate, approval, and a run under the approved settings", async () => {
+test('settings, evidence and runs over the API: roles, the evidence gate, approval, and a run under the approved settings', async () => {
   const e = await apiEnv();
-  const admin = await e.signin("admin@demo.example"),
-    dir = await e.signin("director@demo.example"),
-    rev = await e.signin("reviewer1@demo.example");
+  const admin = await e.signin('admin@demo.example'),
+    dir = await e.signin('director@demo.example'),
+    rev = await e.signin('reviewer1@demo.example');
   assert.equal(
-    (await e.call(rev, "GET", "/api/second-look/settings")).status,
+    (await e.call(rev, 'GET', '/api/second-look/settings')).status,
     403,
   );
   assert.equal(
-    (await e.call(rev, "GET", "/api/second-look/evidence")).status,
+    (await e.call(rev, 'GET', '/api/second-look/evidence')).status,
     403,
   );
-  const lists = await e.call(admin, "GET", "/api/second-look/lists");
+  const lists = await e.call(admin, 'GET', '/api/second-look/lists');
   assert.equal(lists.status, 200);
   assert.equal(lists.json.lists.length, 4);
-  const s0 = await e.call(admin, "GET", "/api/second-look/settings");
+  const s0 = await e.call(admin, 'GET', '/api/second-look/settings');
   assert.equal(s0.status, 200);
   assert.equal(s0.json.current, null);
 
   const base = {
     enabled: true,
     listFile: FILE,
-    roles: "core",
-    reason: "Turn the screen on for the pilot",
+    roles: 'core',
+    reason: 'Turn the screen on for the pilot',
   };
   assert.equal(
-    (await e.call(admin, "POST", "/api/second-look/settings/changes", base))
+    (await e.call(admin, 'POST', '/api/second-look/settings/changes', base))
       .json.error,
-    "evidence_required",
+    'evidence_required',
   );
 
-  const up = await e.call(admin, "POST", "/api/second-look/evidence", {
+  const up = await e.call(admin, 'POST', '/api/second-look/evidence', {
     listFile: FILE,
-    roles: "core",
-    cases: syntheticCases({ perGroup: 30 }),
-    groupName: "g",
+    roles: 'core',
+    cases: syntheticCases({perGroup: 30}),
+    groupName: 'g',
     attestRandomSample: true,
   });
   assert.equal(up.status, 200);
   assert.equal(
     up.json.pass,
     false,
-    "a small file does not pass the sample gate",
+    'a small file does not pass the sample gate',
   );
   assert.equal(
     (
-      await e.call(admin, "POST", "/api/second-look/evidence", {
+      await e.call(admin, 'POST', '/api/second-look/evidence', {
         listFile: FILE,
-        roles: "core",
+        roles: 'core',
         cases: [],
         attestRandomSample: true,
       })
@@ -74,10 +74,10 @@ test("settings, evidence and runs over the API: roles, the evidence gate, approv
   );
   assert.equal(
     (
-      await e.call(dir, "POST", "/api/second-look/evidence", {
+      await e.call(dir, 'POST', '/api/second-look/evidence', {
         listFile: FILE,
-        roles: "core",
-        cases: syntheticCases({ perGroup: 30 }),
+        roles: 'core',
+        cases: syntheticCases({perGroup: 30}),
         attestRandomSample: true,
       })
     ).status,
@@ -85,12 +85,12 @@ test("settings, evidence and runs over the API: roles, the evidence gate, approv
   );
   assert.equal(
     (
-      await e.call(admin, "POST", "/api/second-look/settings/changes", {
+      await e.call(admin, 'POST', '/api/second-look/settings/changes', {
         ...base,
         evidenceId: up.json.id,
       })
     ).json.error,
-    "evidence_failing",
+    'evidence_failing',
   );
 
   const adminId = (
@@ -98,68 +98,68 @@ test("settings, evidence and runs over the API: roles, the evidence gate, approv
       "SELECT id FROM users WHERE email='admin@demo.example'",
     )
   ).rows[0].id as string;
-  const agency = (await e.db.query<any>("SELECT agency_id FROM cases LIMIT 1"))
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
     .rows[0].agency_id as string;
-  const good = await insertEvidence(e.db, agency, FILE, "core", adminId);
+  const good = await insertEvidence(e.db, agency, FILE, 'core', adminId);
   const prop = await e.call(
     admin,
-    "POST",
-    "/api/second-look/settings/changes",
-    { ...base, evidenceId: good },
+    'POST',
+    '/api/second-look/settings/changes',
+    {...base, evidenceId: good},
   );
   assert.equal(prop.status, 200);
   assert.equal(
     (
       await e.call(
         admin,
-        "POST",
+        'POST',
         `/api/second-look/settings/changes/${prop.json.id}/decision`,
-        { approve: true, note: "Approving my own proposal" },
+        {approve: true, note: 'Approving my own proposal'},
       )
     ).status,
     403,
   );
   const ok = await e.call(
     dir,
-    "POST",
+    'POST',
     `/api/second-look/settings/changes/${prop.json.id}/decision`,
-    { approve: true, note: "Approved for the pilot" },
+    {approve: true, note: 'Approved for the pilot'},
   );
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   assert.equal(ok.json.version, 1);
-  const list = await e.call(dir, "GET", "/api/second-look/settings");
+  const list = await e.call(dir, 'GET', '/api/second-look/settings');
   assert.equal(list.json.current.enabled, true);
   assert.equal(list.json.changes[0].evidenceId, good);
 
   const month = (
     await e.db.query<any>(
-      "SELECT sample_month m FROM cases WHERE sample_month IS NOT NULL LIMIT 1",
+      'SELECT sample_month m FROM cases WHERE sample_month IS NOT NULL LIMIT 1',
     )
   ).rows[0].m as string;
-  const run = await e.call(dir, "POST", "/api/second-look/runs", {
+  const run = await e.call(dir, 'POST', '/api/second-look/runs', {
     sampleMonth: month,
   });
   assert.equal(run.status, 200, JSON.stringify(run.json));
-  const runs = await e.call(dir, "GET", "/api/second-look/runs");
+  const runs = await e.call(dir, 'GET', '/api/second-look/runs');
   assert.equal(runs.json.length, 1);
   assert.equal(
-    JSON.stringify(runs.json).includes("comparisonSeed"),
+    JSON.stringify(runs.json).includes('comparisonSeed'),
     false,
-    "the draw seed is never sent",
+    'the draw seed is never sent',
   );
   assert.equal(
-    (await e.call(dir, "GET", `/api/second-look/runs/${run.json.id}/report`))
+    (await e.call(dir, 'GET', `/api/second-look/runs/${run.json.id}/report`))
       .json.provenance,
-    "unvalidated_prior",
+    'unvalidated_prior',
   );
   assert.equal(
-    (await e.call(dir, "GET", `/api/second-look/runs/${run.json.id}/work`))
+    (await e.call(dir, 'GET', `/api/second-look/runs/${run.json.id}/work`))
       .status,
     200,
   );
   assert.equal(
     (
-      await e.call(admin, "POST", "/api/second-look/runs", {
+      await e.call(admin, 'POST', '/api/second-look/runs', {
         sampleMonth: month,
       })
     ).status,

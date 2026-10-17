@@ -9,12 +9,12 @@
  * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
  * Access: letter:send, letter:edit or letter:approve to open the page; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
+import {Checkbox} from '@/components/ui/checkbox';
 import {
   Actions,
   AreaField,
@@ -22,7 +22,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Table,
   TableBody,
@@ -30,7 +30,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   Chip,
   Empty,
@@ -38,30 +38,30 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from '@/components/app/bits';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 
 const KIND: Record<string, string> = {
-  interview_request: "Interview request",
-  verification_request: "Request for documents",
-  reminder: "Reminder",
-  adverse_action: "Notice of change to benefits",
+  interview_request: 'Interview request',
+  verification_request: 'Request for documents',
+  reminder: 'Reminder',
+  adverse_action: 'Notice of change to benefits',
 };
 const FIELDS = [
-  "review_no",
-  "case_number",
-  "household_head",
-  "sample_month",
-  "sent_on",
-  "response_due",
-  "effective_date",
-  "appeal_deadline",
-  "contact_number",
-  "return_address",
+  'review_no',
+  'case_number',
+  'household_head',
+  'sample_month',
+  'sent_on',
+  'response_due',
+  'effective_date',
+  'appeal_deadline',
+  'contact_number',
+  'return_address',
 ];
 const err = (e: unknown) => toast.error((e as Error).message);
 
-export default function Letters({ go }: { go?: (to: string) => void }) {
+export default function Letters({go}: {go?: (to: string) => void}) {
   return (
     <>
       <PageHead
@@ -88,27 +88,27 @@ export default function Letters({ go }: { go?: (to: string) => void }) {
   );
 }
 
-function Send({ go }: { go?: (to: string) => void }) {
-  const cases = useApi<any[]>("/api/cases");
-  const [find, setFind] = useState("");
+function Send({go}: {go?: (to: string) => void}) {
+  const cases = useApi<any[]>('/api/cases');
+  const [find, setFind] = useState('');
   const [sel, setSel] = useState<string[]>([]);
-  const [kind, setKind] = useState("interview_request");
-  const [lang, setLang] = useState("");
-  const [eff, setEff] = useState("");
-  const [prior, setPrior] = useState("");
-  const langs = useApi<any>("/api/language-access/languages");
+  const [kind, setKind] = useState('interview_request');
+  const [lang, setLang] = useState('');
+  const [eff, setEff] = useState('');
+  const [prior, setPrior] = useState('');
+  const langs = useApi<any>('/api/language-access/languages');
   const [out, setOut] = useState<any>(null);
   const [prev, setPrev] = useState<any>(null);
   const [done, setDone] = useState<Record<string, string>>({});
   const one = useCheck([
-    ["one", sel.length === 1, "Choose exactly one case to preview"],
+    ['one', sel.length === 1, 'Choose exactly one case to preview'],
   ]);
   const many = useCheck([
-    ["cases", sel.length > 0, "Choose at least one case"],
+    ['cases', sel.length > 0, 'Choose at least one case'],
     [
-      "eff",
-      kind !== "adverse_action" || !!eff,
-      "Enter the date the change takes effect",
+      'eff',
+      kind !== 'adverse_action' || !!eff,
+      'Enter the date the change takes effect',
     ],
   ]);
   if (cases.loading) return <Loading />;
@@ -116,35 +116,35 @@ function Send({ go }: { go?: (to: string) => void }) {
   const all = cases.data ?? [];
   const q = find.trim().toLowerCase();
   const list = q
-    ? all.filter((c) => `${c.reviewNo} ${c.head}`.toLowerCase().includes(q))
+    ? all.filter(c => `${c.reviewNo} ${c.head}`.toLowerCase().includes(q))
     : all;
-  const allShown = list.length > 0 && list.every((c) => sel.includes(c.id));
+  const allShown = list.length > 0 && list.every(c => sel.includes(c.id));
   const toggleShown = (on: boolean) =>
     setSel(
       on
-        ? [...new Set([...sel, ...list.map((c) => c.id)])]
-        : sel.filter((x) => !list.some((c) => c.id === x)),
+        ? [...new Set([...sel, ...list.map(c => c.id)])]
+        : sel.filter(x => !list.some(c => c.id === x)),
     );
   const enabled: any[] = (langs.data?.languages ?? []).filter(
     (l: any) => l.enabled,
   );
-  const notReady = enabled.filter((l) => !l.ready).map((l) => l.label);
+  const notReady = enabled.filter(l => !l.ready).map(l => l.label);
   const names = (xs: string[]) =>
     xs.length < 2
-      ? xs.join("")
-      : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+      ? xs.join('')
+      : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
   const pending: any[] = (out?.held ?? []).filter(
     (h: any) => !done[h.letterId],
   );
-  const adverse = kind === "adverse_action";
-  const items = sel.map((caseId) => ({
+  const adverse = kind === 'adverse_action';
+  const items = sel.map(caseId => ({
     caseId,
     kind,
-    ...(lang ? { language: lang } : {}),
+    ...(lang ? {language: lang} : {}),
     ...(adverse
       ? {
           effectiveDate: eff,
-          ...(prior ? { priorBenefit: Number(prior) } : {}),
+          ...(prior ? {priorBenefit: Number(prior)} : {}),
         }
       : {}),
   }));
@@ -157,11 +157,11 @@ function Send({ go }: { go?: (to: string) => void }) {
   const preview = async () => {
     try {
       setPrev(
-        await api("POST", "/api/letters/preview", {
+        await api('POST', '/api/letters/preview', {
           caseId: sel[0],
           kind,
-          ...(lang ? { language: lang } : {}),
-          ...(adverse ? { effectiveDate: eff } : {}),
+          ...(lang ? {language: lang} : {}),
+          ...(adverse ? {effectiveDate: eff} : {}),
         }),
       );
     } catch (e) {
@@ -170,20 +170,20 @@ function Send({ go }: { go?: (to: string) => void }) {
   };
   const make = async () => {
     try {
-      setOut(await api("POST", "/api/letters/generate", { items }));
-      toast.success("Letters prepared");
+      setOut(await api('POST', '/api/letters/generate', {items}));
+      toast.success('Letters prepared');
     } catch (e) {
       err(e);
     }
   };
   const batch = async () => {
     try {
-      const b: any = await api("POST", "/api/letter-batches", {
+      const b: any = await api('POST', '/api/letter-batches', {
         letterIds: out.letterIds,
       });
       const bid = b.batchId ?? b.id;
-      const files: any = await api("GET", `/api/letter-batches/${bid}/files`);
-      setOut({ ...out, batch: bid, files });
+      const files: any = await api('GET', `/api/letter-batches/${bid}/files`);
+      setOut({...out, batch: bid, files});
     } catch (e) {
       err(e);
     }
@@ -202,11 +202,11 @@ function Send({ go }: { go?: (to: string) => void }) {
               Add the required wording for {names(notReady)} on Language access.
               {go && (
                 <>
-                  {" "}
+                  {' '}
                   <Button
                     variant="link"
                     className="h-auto p-0"
-                    onClick={() => go("/language-access")}
+                    onClick={() => go('/language-access')}
                   >
                     Go to Language access
                   </Button>
@@ -217,12 +217,12 @@ function Send({ go }: { go?: (to: string) => void }) {
         </div>
       )}
       <Panel title="Choose cases and a letter">
-        <Form check={{ errors: [...one.errors, ...many.errors] }}>
+        <Form check={{errors: [...one.errors, ...many.errors]}}>
           <PickField
             className="max-w-sm"
             label="Letter"
             value={kind}
-            onChange={(v) => setKind(v || "interview_request")}
+            onChange={v => setKind(v || 'interview_request')}
             placeholder="Choose a letter"
             options={Object.entries(KIND).map(([value, label]) => ({
               value,
@@ -234,20 +234,20 @@ function Send({ go }: { go?: (to: string) => void }) {
             label="Language"
             hint="Keep “Household's choice” to use the language each household asked for. English is used when none is recorded."
             value={lang}
-            onChange={(v) => setLang(v || "")}
+            onChange={v => setLang(v || '')}
             placeholder="Household's choice"
             options={langOptions}
           />
           {adverse && (
             <>
               <TextField
-                id={many.id("eff")}
-                error={many.err("eff")}
+                id={many.id('eff')}
+                error={many.err('eff')}
                 className="max-w-[12rem]"
                 label="Change takes effect on"
                 type="date"
                 value={eff}
-                onChange={(e) => setEff(e.target.value)}
+                onChange={e => setEff(e.target.value)}
               />
               <TextField
                 optional
@@ -256,31 +256,31 @@ function Send({ go }: { go?: (to: string) => void }) {
                 type="number"
                 min={0}
                 value={prior}
-                onChange={(e) => setPrior(e.target.value)}
+                onChange={e => setPrior(e.target.value)}
                 hint="Used to hold the benefit if the household asks for a hearing in time."
               />
             </>
           )}
           <fieldset
-            id={many.id("cases")}
+            id={many.id('cases')}
             tabIndex={-1}
-            className={`usa-fieldset${many.err("cases") || one.err("one") ? " border-l-4 border-bad pl-3" : ""}`}
+            className={`usa-fieldset${many.err('cases') || one.err('one') ? ' border-l-4 border-bad pl-3' : ''}`}
           >
             <legend className="usa-legend margin-top-0">
               Cases ({sel.length} chosen)
             </legend>
-            {many.err("cases") && (
+            {many.err('cases') && (
               <span className="usa-error-message">
-                Error: {many.err("cases")}
+                Error: {many.err('cases')}
               </span>
             )}
-            {one.err("one") && (
+            {one.err('one') && (
               <span
-                id={one.id("one")}
+                id={one.id('one')}
                 tabIndex={-1}
                 className="usa-error-message"
               >
-                Error: {one.err("one")}
+                Error: {one.err('one')}
               </span>
             )}
             <TextField
@@ -289,7 +289,7 @@ function Send({ go }: { go?: (to: string) => void }) {
               hint="Type a review number or a name."
               type="search"
               value={find}
-              onChange={(e) => setFind(e.target.value)}
+              onChange={e => setFind(e.target.value)}
             />
             {!list.length ? (
               <Empty>No case matches “{find}”.</Empty>
@@ -301,7 +301,7 @@ function Send({ go }: { go?: (to: string) => void }) {
                       <Checkbox
                         aria-label="Select all cases shown"
                         checked={allShown}
-                        onCheckedChange={(v) => toggleShown(v === true)}
+                        onCheckedChange={v => toggleShown(v === true)}
                       />
                     </TableHead>
                     <TableHead>Review</TableHead>
@@ -309,17 +309,15 @@ function Send({ go }: { go?: (to: string) => void }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {list.map((c) => (
+                  {list.map(c => (
                     <TableRow key={c.id}>
                       <TableCell>
                         <Checkbox
                           aria-label={`Choose ${c.reviewNo} ${c.head}`}
                           checked={sel.includes(c.id)}
-                          onCheckedChange={(v) =>
+                          onCheckedChange={v =>
                             setSel(
-                              v
-                                ? [...sel, c.id]
-                                : sel.filter((x) => x !== c.id),
+                              v ? [...sel, c.id] : sel.filter(x => x !== c.id),
                             )
                           }
                         />
@@ -342,8 +340,8 @@ function Send({ go }: { go?: (to: string) => void }) {
             </Button>
             <Button type="button" onClick={many.submit(make)}>
               {sel.length
-                ? `Prepare ${sel.length} letter${sel.length === 1 ? "" : "s"}`
-                : "Prepare the letters"}
+                ? `Prepare ${sel.length} letter${sel.length === 1 ? '' : 's'}`
+                : 'Prepare the letters'}
             </Button>
           </Actions>
           {prev && (
@@ -359,8 +357,8 @@ function Send({ go }: { go?: (to: string) => void }) {
           {out && (
             <div role="status" className="rounded border p-4">
               <p>
-                {out.letterIds?.length ?? 0} prepared.{" "}
-                {out.skipped?.length ? `${out.skipped.length} skipped.` : ""}
+                {out.letterIds?.length ?? 0} prepared.{' '}
+                {out.skipped?.length ? `${out.skipped.length} skipped.` : ''}
               </p>
               {out.skipped?.map((s: any) => (
                 <p key={s.caseId} className="text-muted-foreground">
@@ -371,15 +369,15 @@ function Send({ go }: { go?: (to: string) => void }) {
                 <div className="mt-3 grid gap-3">
                   <p className="font-medium">
                     {pending.length
-                      ? `${pending.length} letter${pending.length === 1 ? " needs" : "s need"} an address decision before printing.`
-                      : "Every address decision is made."}
+                      ? `${pending.length} letter${pending.length === 1 ? ' needs' : 's need'} an address decision before printing.`
+                      : 'Every address decision is made.'}
                   </p>
                   {out.held.map((h: any) => (
                     <AddressDecision
                       key={h.letterId}
                       h={h}
                       done={done[h.letterId]}
-                      onDone={(d) => setDone({ ...done, [h.letterId]: d })}
+                      onDone={d => setDone({...done, [h.letterId]: d})}
                     />
                   ))}
                 </div>
@@ -425,39 +423,39 @@ function AddressDecision({
   done?: string;
   onDone: (d: string) => void;
 }) {
-  const moved = h.check === "moved";
-  const [mode, setMode] = useState<"" | "keep" | "replace">("");
-  const [text, setText] = useState("");
+  const moved = h.check === 'moved';
+  const [mode, setMode] = useState<'' | 'keep' | 'replace'>('');
+  const [text, setText] = useState('');
   const chk = useCheck([
     [
-      "text",
-      mode === "keep"
+      'text',
+      mode === 'keep'
         ? text.trim().length >= 5
-        : mode === "replace"
+        : mode === 'replace'
           ? text.trim().length >= 10
           : true,
-      mode === "keep"
-        ? "Write a short reason, at least 5 characters"
-        : "Type the full new address",
+      mode === 'keep'
+        ? 'Write a short reason, at least 5 characters'
+        : 'Type the full new address',
     ],
   ]);
   const send = async (decision: string) => {
     try {
-      await api("POST", `/api/letters/${h.letterId}/address-review`, {
+      await api('POST', `/api/letters/${h.letterId}/address-review`, {
         decision,
-        ...(decision === "keep" ? { note: text.trim() } : {}),
-        ...(decision === "replace" ? { address: text.trim() } : {}),
+        ...(decision === 'keep' ? {note: text.trim()} : {}),
+        ...(decision === 'replace' ? {address: text.trim()} : {}),
       });
       onDone(decision);
-      toast.success("Address decision saved");
+      toast.success('Address decision saved');
     } catch (e) {
       err(e);
     }
   };
   const label = {
-    use_corrected: "Used the corrected address",
-    keep: "Kept the old address",
-    replace: "Used the new address",
+    use_corrected: 'Used the corrected address',
+    keep: 'Kept the old address',
+    replace: 'Used the new address',
   } as Record<string, string>;
   return (
     <div
@@ -466,10 +464,10 @@ function AddressDecision({
       aria-label={`Address for ${h.address}`}
     >
       <p>
-        <Chip tone="warn">{moved ? "Moved" : "Cannot be delivered"}</Chip>{" "}
+        <Chip tone="warn">{moved ? 'Moved' : 'Cannot be delivered'}</Chip>{' '}
         {moved
-          ? "The mail check says this household moved."
-          : "The mail check says mail cannot be delivered to this address."}
+          ? 'The mail check says this household moved.'
+          : 'The mail check says mail cannot be delivered to this address.'}
       </p>
       <p className="text-sm">On the case: {h.address}</p>
       {moved && h.suggestedAddress && (
@@ -490,7 +488,7 @@ function AddressDecision({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => send("use_corrected")}
+                onClick={() => send('use_corrected')}
               >
                 Use the corrected address
               </Button>
@@ -500,8 +498,8 @@ function AddressDecision({
               size="sm"
               variant="outline"
               onClick={() => {
-                setMode("keep");
-                setText("");
+                setMode('keep');
+                setText('');
               }}
             >
               Keep this address
@@ -511,8 +509,8 @@ function AddressDecision({
               size="sm"
               variant="outline"
               onClick={() => {
-                setMode("replace");
-                setText("");
+                setMode('replace');
+                setText('');
               }}
             >
               Type a new address
@@ -522,12 +520,12 @@ function AddressDecision({
             <>
               <TextField
                 label={
-                  mode === "keep" ? "Why keep this address?" : "New address"
+                  mode === 'keep' ? 'Why keep this address?' : 'New address'
                 }
-                id={chk.id("text")}
-                error={chk.err("text")}
+                id={chk.id('text')}
+                error={chk.err('text')}
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={e => setText(e.target.value)}
               />
               <Actions>
                 <Button type="submit" size="sm">
@@ -543,46 +541,44 @@ function AddressDecision({
 }
 
 function Templates() {
-  const { data, error, loading, reload } = useApi<any[]>(
-    "/api/letter-templates",
-  );
+  const {data, error, loading, reload} = useApi<any[]>('/api/letter-templates');
   const [f, setF] = useState({
-    kind: "interview_request",
-    language: "en",
-    title: "",
-    summary: "",
-    body: "",
+    kind: 'interview_request',
+    language: 'en',
+    title: '',
+    summary: '',
+    body: '',
   });
-  const langs = useApi<any>("/api/language-access/languages");
+  const langs = useApi<any>('/api/language-access/languages');
   const chk = useCheck([
     [
-      "title",
+      'title',
       f.title.trim().length >= 3,
-      "Enter a title of at least 3 characters",
+      'Enter a title of at least 3 characters',
     ],
     [
-      "summary",
+      'summary',
       f.summary.trim().length >= 10,
-      "Write a summary of at least 10 characters",
+      'Write a summary of at least 10 characters',
     ],
     [
-      "body",
+      'body',
       f.body.trim().length >= 20,
-      "Write the letter text, at least 20 characters",
+      'Write the letter text, at least 20 characters',
     ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const add = async () => {
     try {
-      const r: any = await api("POST", "/api/letter-templates", f);
+      const r: any = await api('POST', '/api/letter-templates', f);
       toast.success(
         r.readingGrade
           ? `Saved as a draft. Reads at grade ${r.readingGrade}.`
-          : "Saved as a draft.",
+          : 'Saved as a draft.',
       );
       (r.warnings ?? []).forEach((w: string) => toast.warning(w));
-      setF({ ...f, title: "", summary: "", body: "" });
+      setF({...f, title: '', summary: '', body: ''});
       reload();
     } catch (e) {
       err(e);
@@ -590,7 +586,7 @@ function Templates() {
   };
   const approve = async (id: string) => {
     try {
-      await api("POST", `/api/letter-templates/${id}/approve`, {});
+      await api('POST', `/api/letter-templates/${id}/approve`, {});
       reload();
     } catch (e) {
       err(e);
@@ -598,8 +594,8 @@ function Templates() {
   };
   const review = async (id: string) => {
     try {
-      await api("POST", `/api/letter-templates/${id}/review`, {});
-      toast.success("Translation reviewed");
+      await api('POST', `/api/letter-templates/${id}/review`, {});
+      toast.success('Translation reviewed');
       reload();
     } catch (e) {
       err(e);
@@ -614,26 +610,26 @@ function Templates() {
           </Empty>
         ) : (
           <ul className="divide-y text-sm">
-            {data.map((t) => (
+            {data.map(t => (
               <li
                 key={t.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
                 <span>
-                  <b>{t.title}</b> · {KIND[t.kind] ?? t.kind} ·{" "}
+                  <b>{t.title}</b> · {KIND[t.kind] ?? t.kind} ·{' '}
                   {(langs.data?.languages ?? []).find(
                     (l: any) => l.code === t.language,
                   )?.label ?? t.language}
-                  {t.readingGrade ? ` · grade ${t.readingGrade}` : ""}
+                  {t.readingGrade ? ` · grade ${t.readingGrade}` : ''}
                 </span>
                 <span>
-                  {t.status === "approved" ? (
+                  {t.status === 'approved' ? (
                     <Chip tone="ok">Approved</Chip>
                   ) : (
                     <>
-                      <Chip tone="warn">Draft</Chip>{" "}
-                      {has("letter:approve") &&
-                        t.language.split("-")[0] !== "en" &&
+                      <Chip tone="warn">Draft</Chip>{' '}
+                      {has('letter:approve') &&
+                        t.language.split('-')[0] !== 'en' &&
                         !t.translationReviewedBy && (
                           <Button
                             className="ml-2"
@@ -643,8 +639,8 @@ function Templates() {
                           >
                             Mark translation reviewed
                           </Button>
-                        )}{" "}
-                      {has("letter:approve") && (
+                        )}{' '}
+                      {has('letter:approve') && (
                         <Button
                           className="ml-2"
                           variant="outline"
@@ -662,14 +658,14 @@ function Templates() {
           </ul>
         )}
       </Panel>
-      {has("letter:edit") && (
+      {has('letter:edit') && (
         <Panel title="Write a template">
           <Form check={chk} onSubmit={chk.submit(add)}>
             <PickField
               className="max-w-sm"
               label="Letter"
               value={f.kind}
-              onChange={(v) => setF({ ...f, kind: v || "interview_request" })}
+              onChange={v => setF({...f, kind: v || 'interview_request'})}
               placeholder="Choose a letter"
               options={Object.entries(KIND).map(([value, label]) => ({
                 value,
@@ -680,42 +676,42 @@ function Templates() {
               className="max-w-sm"
               label="Language"
               value={f.language}
-              onChange={(v) => setF({ ...f, language: v || "en" })}
+              onChange={v => setF({...f, language: v || 'en'})}
               placeholder="Choose a language"
               options={(langs.data?.languages ?? [])
                 .filter((l: any) => l.enabled)
-                .map((l: any) => ({ value: l.code, label: l.label }))}
+                .map((l: any) => ({value: l.code, label: l.label}))}
             />
             <TextField
-              id={chk.id("title")}
-              error={chk.err("title")}
+              id={chk.id('title')}
+              error={chk.err('title')}
               label="Title"
               value={f.title}
-              onChange={(e) => setF({ ...f, title: e.target.value })}
+              onChange={e => setF({...f, title: e.target.value})}
             />
             <AreaField
-              id={chk.id("summary")}
-              error={chk.err("summary")}
+              id={chk.id('summary')}
+              error={chk.err('summary')}
               label="Summary"
               rows={3}
               hint="Two or three plain sentences at the top: what this letter is and what the household must do."
               value={f.summary}
-              onChange={(e) => setF({ ...f, summary: e.target.value })}
+              onChange={e => setF({...f, summary: e.target.value})}
             />
             <AreaField
-              id={chk.id("body")}
-              error={chk.err("body")}
+              id={chk.id('body')}
+              error={chk.err('body')}
               label="Text of the letter"
               rows={8}
               hint={
                 <>
                   To put in case details, write a name in double braces, for
-                  example {"{{household_head}}"}. You can use:{" "}
-                  {FIELDS.join(", ")}.
+                  example {'{{household_head}}'}. You can use:{' '}
+                  {FIELDS.join(', ')}.
                 </>
               }
               value={f.body}
-              onChange={(e) => setF({ ...f, body: e.target.value })}
+              onChange={e => setF({...f, body: e.target.value})}
             />
             <Actions>
               <Button type="submit">Save as draft</Button>
@@ -728,31 +724,31 @@ function Templates() {
 }
 
 function Consent() {
-  const langs = useApi<any>("/api/language-access/languages");
+  const langs = useApi<any>('/api/language-access/languages');
   const [f, setF] = useState({
-    caseRef: "",
-    channel: "sms",
-    address: "",
-    source: "",
-    language: "en",
-    timezone: "America/New_York",
-    quietStart: "",
-    quietEnd: "",
+    caseRef: '',
+    channel: 'sms',
+    address: '',
+    source: '',
+    language: 'en',
+    timezone: 'America/New_York',
+    quietStart: '',
+    quietEnd: '',
   });
   const chk = useCheck([
-    ["case", !!f.caseRef, "Enter the case number"],
-    ["addr", f.address.trim().length >= 3, "Enter how to reach them"],
-    ["src", f.source.trim().length >= 2, "Say where they agreed"],
+    ['case', !!f.caseRef, 'Enter the case number'],
+    ['addr', f.address.trim().length >= 3, 'Enter how to reach them'],
+    ['src', f.source.trim().length >= 2, 'Say where they agreed'],
   ]);
   const save = async () => {
     try {
-      const { quietStart, quietEnd, ...rest } = f;
-      await api("POST", "/api/notifications/consent", {
+      const {quietStart, quietEnd, ...rest} = f;
+      await api('POST', '/api/notifications/consent', {
         ...rest,
-        ...(quietStart && quietEnd ? { quietStart, quietEnd } : {}),
+        ...(quietStart && quietEnd ? {quietStart, quietEnd} : {}),
       });
-      toast.success("Permission recorded");
-      setF({ ...f, caseRef: "", address: "", source: "" });
+      toast.success('Permission recorded');
+      setF({...f, caseRef: '', address: '', source: ''});
     } catch (e) {
       err(e);
     }
@@ -766,49 +762,49 @@ function Consent() {
         <TextField
           className="max-w-sm"
           label="Case number"
-          id={chk.id("case")}
-          error={chk.err("case")}
+          id={chk.id('case')}
+          error={chk.err('case')}
           value={f.caseRef}
-          onChange={(e) => setF({ ...f, caseRef: e.target.value })}
+          onChange={e => setF({...f, caseRef: e.target.value})}
         />
         <PickField
           className="max-w-sm"
           label="How to reach them"
           value={f.channel}
-          onChange={(v) => setF({ ...f, channel: v || "sms" })}
+          onChange={v => setF({...f, channel: v || 'sms'})}
           options={[
-            { value: "sms", label: "Text message" },
-            { value: "email", label: "Email" },
-            { value: "voice", label: "Phone call" },
-            { value: "mail", label: "Mail" },
+            {value: 'sms', label: 'Text message'},
+            {value: 'email', label: 'Email'},
+            {value: 'voice', label: 'Phone call'},
+            {value: 'mail', label: 'Mail'},
           ]}
         />
         <TextField
           className="max-w-sm"
           label="Phone number, email or address"
-          id={chk.id("addr")}
-          error={chk.err("addr")}
+          id={chk.id('addr')}
+          error={chk.err('addr')}
           value={f.address}
-          onChange={(e) => setF({ ...f, address: e.target.value })}
+          onChange={e => setF({...f, address: e.target.value})}
         />
         <TextField
           className="max-w-sm"
           label="Where did they agree?"
-          id={chk.id("src")}
-          error={chk.err("src")}
+          id={chk.id('src')}
+          error={chk.err('src')}
           hint="For example: interview on the phone."
           value={f.source}
-          onChange={(e) => setF({ ...f, source: e.target.value })}
+          onChange={e => setF({...f, source: e.target.value})}
         />
         <PickField
           className="max-w-sm"
           label="Language"
           value={f.language}
-          onChange={(v) => setF({ ...f, language: v || "en" })}
+          onChange={v => setF({...f, language: v || 'en'})}
           placeholder="Choose a language"
           options={(langs.data?.languages ?? [])
             .filter((l: any) => l.enabled)
-            .map((l: any) => ({ value: l.code, label: l.label }))}
+            .map((l: any) => ({value: l.code, label: l.label}))}
         />
         <div className="flex flex-wrap gap-4">
           <TextField
@@ -816,14 +812,14 @@ function Consent() {
             label="Do not contact before"
             type="time"
             value={f.quietStart}
-            onChange={(e) => setF({ ...f, quietStart: e.target.value })}
+            onChange={e => setF({...f, quietStart: e.target.value})}
           />
           <TextField
             optional
             label="Do not contact after"
             type="time"
             value={f.quietEnd}
-            onChange={(e) => setF({ ...f, quietEnd: e.target.value })}
+            onChange={e => setF({...f, quietEnd: e.target.value})}
           />
         </div>
         <Actions>

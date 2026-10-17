@@ -9,13 +9,13 @@
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
  * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the State's grades and never lets a grade read itself.
  */
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { z } from "zod";
-import { stageProblems } from "./domain/stages.js";
-import { OutboundHost, hostAllowed } from "./outbound.js";
-import { hostedProviderUrl } from "./domain/policyChat/anthropic.js";
+import {readFileSync} from 'node:fs';
+import {dirname, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {z} from 'zod';
+import {stageProblems} from './domain/stages.js';
+import {OutboundHost, hostAllowed} from './outbound.js';
+import {hostedProviderUrl} from './domain/policyChat/anthropic.js';
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
 const USWDS_COLORS = new Set<string>(
@@ -24,22 +24,22 @@ const USWDS_COLORS = new Set<string>(
       readFileSync(
         resolve(
           dirname(fileURLToPath(import.meta.url)),
-          "../config/design/uswds-system-colors.json",
+          '../config/design/uswds-system-colors.json',
         ),
-        "utf8",
+        'utf8',
       ),
-    ) as { colors: string[] }
+    ) as {colors: string[]}
   ).colors,
 );
-const Duty = z.object({ text: z.string(), source: z.string() });
+const Duty = z.object({text: z.string(), source: z.string()});
 const Role = z.object({
-  kind: z.enum(["human", "service"]),
+  kind: z.enum(['human', 'service']),
   casework: z.boolean(),
   readOnly: z.boolean().optional(),
   postTransmissionOnly: z.boolean().optional(),
   officeScoped: z.boolean().optional(),
   /** IEE staff see only results about their own cases ('self') or their team's ('team'), and only after transmission. */
-  staffScoped: z.enum(["self", "team"]).optional(),
+  staffScoped: z.enum(['self', 'team']).optional(),
   permissions: z.array(z.string()),
   duties: z.array(Duty),
 });
@@ -57,25 +57,25 @@ const RoleId = z
   .string()
   .regex(
     /^[a-z0-9_]+$/,
-    "a role id uses lowercase letters, digits and underscores",
+    'a role id uses lowercase letters, digits and underscores',
   );
 
 /** The roles a agency has named for a job, as a list of ids. */
 export function rolesFor(
-  cfg: Pick<AgencyConfig, "roleFunctions">,
-  fn: keyof AgencyConfig["roleFunctions"],
+  cfg: Pick<AgencyConfig, 'roleFunctions'>,
+  fn: keyof AgencyConfig['roleFunctions'],
 ): string[] {
   return cfg.roleFunctions[fn];
 }
 
 /** The same list as quoted SQL values. Ids are checked against a strict pattern when the configuration loads. */
 export function roleSql(
-  cfg: Pick<AgencyConfig, "roleFunctions">,
-  fn: keyof AgencyConfig["roleFunctions"],
+  cfg: Pick<AgencyConfig, 'roleFunctions'>,
+  fn: keyof AgencyConfig['roleFunctions'],
 ): string {
   return rolesFor(cfg, fn)
-    .map((r) => `'${r}'`)
-    .join(",");
+    .map(r => `'${r}'`)
+    .join(',');
 }
 
 export const AgencyConfigSchema = z.object({
@@ -91,24 +91,24 @@ export const AgencyConfigSchema = z.object({
     /** Menu brand color. It must be a USWDS system color (config/design/uswds-system-colors.json), so every State stays inside the federal design system. */
     accent: z
       .string()
-      .regex(/^#[0-9a-f]{6}$/i, "Use a six-digit hex color")
+      .regex(/^#[0-9a-f]{6}$/i, 'Use a six-digit hex color')
       .refine(
-        (v) => USWDS_COLORS.has(v.toLowerCase()),
-        "Use a USWDS system color; see config/design/uswds-system-colors.json",
+        v => USWDS_COLORS.has(v.toLowerCase()),
+        'Use a USWDS system color; see config/design/uswds-system-colors.json',
       ),
     /** Where the State's logo is served from: a path on this site that starts with one slash, because the page security policy blocks images from other hosts. Screens show the agency name as text when it is empty. */
     logoUrl: z
       .string()
       .trim()
       .max(300)
-      .regex(/^\/[^\s/][^\s]*$/, "Use a path on this site that starts with /")
+      .regex(/^\/[^\s/][^\s]*$/, 'Use a path on this site that starts with /')
       .optional(),
     /** The State's public web address, shown in the footer. */
     webAddress: z
       .string()
       .trim()
       .max(300)
-      .regex(/^https:\/\/[^\s@]+$/, "Use a plain https address")
+      .regex(/^https:\/\/[^\s@]+$/, 'Use a plain https address')
       .optional(),
     /** The address system email comes from. */
     emailSender: z.string().trim().max(200).email().optional(),
@@ -122,13 +122,13 @@ export const AgencyConfigSchema = z.object({
       .string()
       .trim()
       .max(300)
-      .regex(/^https:\/\/[^\s@]+$/, "Use a plain https address")
+      .regex(/^https:\/\/[^\s@]+$/, 'Use a plain https address')
       .optional(),
     privacyUrl: z
       .string()
       .trim()
       .max(300)
-      .regex(/^https:\/\/[^\s@]+$/, "Use a plain https address")
+      .regex(/^https:\/\/[^\s@]+$/, 'Use a plain https address')
       .optional(),
     /** One line on how to get help in another language, shown in the footer. */
     languageAccessNotice: z.string().trim().max(300).optional(),
@@ -156,15 +156,15 @@ export const AgencyConfigSchema = z.object({
   auth: z.object({
     /** Who may sign in with an email and password held by the platform. off: nobody; everyone uses the State's identity provider. break_glass_only: only the break-glass administrator (NIST 800-53 AC-2(2), DE-7.7). demo: any local account; test and training deployments only. */
     localSignIn: z
-      .enum(["off", "break_glass_only", "demo"])
-      .default("break_glass_only"),
+      .enum(['off', 'break_glass_only', 'demo'])
+      .default('break_glass_only'),
     password: z.object({
       minLength: z.number(),
       denyCommon: z.boolean(),
       /** PBKDF2-HMAC-SHA-512 iterations for platform-held passwords. 210,000 is the OWASP figure; tests lower it for speed. */
       pbkdf2Iterations: z.number().int().min(1000).default(210_000),
     }),
-    lockout: z.object({ maxFailures: z.number(), lockMinutes: z.number() }),
+    lockout: z.object({maxFailures: z.number(), lockMinutes: z.number()}),
     session: z.object({
       /** Minutes without use before a session ends. Whole minutes, 1 to 60: NIST SP 800-63B-4 sec. 2.2.3 says the AAL2 inactivity timeout SHOULD be no more than 1 hour. */
       idleMinutes: z.number().int().min(1).max(60),
@@ -182,8 +182,8 @@ export const AgencyConfigSchema = z.object({
       /** Roles whose second factor must be phishing resistant: a passkey or security key (WebAuthn), never an app code or a recovery code. The break-glass administrator always is. NIST SP 800-63B-4 sec. 3.2.5; OMB M-22-09. */
       phishingResistantRoles: z.array(z.string()).default([]),
     }),
-    oidc: z.object({ providers: z.array(z.any()) }),
-    saml: z.object({ providers: z.array(z.any()) }),
+    oidc: z.object({providers: z.array(z.any())}),
+    saml: z.object({providers: z.array(z.any())}),
     idpRoleMapping: z.object({
       claim: z.string(),
       map: z.record(z.string(), z.array(z.string())),
@@ -201,7 +201,7 @@ export const AgencyConfigSchema = z.object({
         tokenEnv: z
           .string()
           .regex(/^[A-Z][A-Z0-9_]*$/)
-          .default("SCIM_TOKEN"),
+          .default('SCIM_TOKEN'),
       })
       .optional(),
   }),
@@ -218,7 +218,7 @@ export const AgencyConfigSchema = z.object({
     }),
     /** Where a case reopens when the Regional Office returns it. The state chooses; there is no default. */
     returnedReopensAt: z
-      .enum(["assignment", "field_work", "determination", "file_assembly"])
+      .enum(['assignment', 'field_work', 'determination', 'file_assembly'])
       .optional(),
     stateHolidays: z.array(z.string()).default([]),
     /** How many days before a case's due date screens start calling it due soon. */
@@ -250,7 +250,7 @@ export const AgencyConfigSchema = z.object({
             letterKinds: z.array(z.string().min(1)).min(1),
             daysBefore: z.array(z.number().int().min(0).max(60)).min(1),
             action: z.string().trim().min(3).max(100),
-            template: z.string().min(1).max(60).default("reminder"),
+            template: z.string().min(1).max(60).default('reminder'),
           }),
         )
         .default([]),
@@ -284,7 +284,7 @@ export const AgencyConfigSchema = z.object({
     .object({
       enabled: z.boolean(),
       languages: z
-        .array(z.object({ code: z.string().min(2), label: z.string().min(2) }))
+        .array(z.object({code: z.string().min(2), label: z.string().min(2)}))
         .min(1),
       ttyNotice: z.string().min(10),
       recordingRequiresAllPartyConsent: z.boolean(),
@@ -295,7 +295,7 @@ export const AgencyConfigSchema = z.object({
   policyChat: z
     .object({
       enabled: z.boolean().default(true),
-      provider: z.string().min(1).default("placeholder"),
+      provider: z.string().min(1).default('placeholder'),
       /** Model name for providers that take one (for example "anthropic"). */
       model: z.string().min(1).optional(),
       /** Service address for "openai-compatible" (Azure OpenAI, OpenRouter, a State's own server). */
@@ -322,11 +322,11 @@ export const AgencyConfigSchema = z.object({
     .optional(),
   /** Sampling. With `requireSampleList` on, a case cannot be received for a month and type that has no sample list loaded. */
   sampling: z
-    .object({ requireSampleList: z.boolean().default(false) })
+    .object({requireSampleList: z.boolean().default(false)})
     .optional(),
   /** Flags shown to the worker on a case. `dormantEbtDays` is how many days without EBT use make an account dormant; with no value the dormant flag is off. */
   caseFlags: z
-    .object({ dormantEbtDays: z.number().int().min(1).max(3650).optional() })
+    .object({dormantEbtDays: z.number().int().min(1).max(3650).optional()})
     .optional(),
   /** Extra checks before approval. Off unless the State names the extract that lists cases still waiting for approval. The flags are advice and never hold up approval or touch the 30-day clock. */
   preApproval: z
@@ -348,24 +348,24 @@ export const AgencyConfigSchema = z.object({
     .object({
       ruleZ: z.number().min(1.96).max(5).default(2.326),
       sampleWallMonths: z.number().int().min(12).max(600).optional(),
-      errorLabel: z.enum(["fns", "any_variance"]).default("fns"),
+      errorLabel: z.enum(['fns', 'any_variance']).default('fns'),
     })
-    .default({ ruleZ: 2.326, errorLabel: "fns" }),
+    .default({ruleZ: 2.326, errorLabel: 'fns'}),
   /**
    * The published API contract. `public`: anyone may read the OpenAPI file at /api/openapi.json and the reference page at
    * /api/docs, as the GSA API Standards ask ("Provide Public Documentation", "Provide An OpenAPI Specification File"). The
    * contract lists routes only; every route still needs sign-in. A State may set it to false to serve neither; both addresses then ask for sign-in like any unknown address.
    */
   apiDocs: z
-    .object({ public: z.boolean().default(true) })
-    .default({ public: true }),
+    .object({public: z.boolean().default(true)})
+    .default({public: true}),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
-  environment: z.enum(["production", "test", "training"]).default("production"),
+  environment: z.enum(['production', 'test', 'training']).default('production'),
   /** X-21.1: the only hosts this deployment may call (its identity provider, AI provider, mail server, text gateway, log collector, extract sources). Each entry is a host name or host:port. The default is an empty list, so nothing leaves the deployment until the State lists it (S-8, X-20.3). */
   outboundHosts: z
     .array(OutboundHost)
     .max(100)
-    .refine((a) => new Set(a).size === a.length, "List each host once")
+    .refine(a => new Set(a).size === a.length, 'List each host once')
     .default([]),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */
   breakGlass: z
@@ -401,10 +401,10 @@ export const AgencyConfigSchema = z.object({
       privilegedRoles: z
         .array(z.string())
         .min(1)
-        .default(["system_admin", "security_manager", "security_auditor"]),
+        .default(['system_admin', 'security_manager', 'security_auditor']),
       /** Who is told about account changes and unusual use (the ISSO role). Nobody is told about themselves; with nobody left, fallbackRoles are told. */
-      notifyRoles: z.array(z.string()).min(1).default(["security_manager"]),
-      fallbackRoles: z.array(z.string()).default(["security_auditor"]),
+      notifyRoles: z.array(z.string()).min(1).default(['security_manager']),
+      fallbackRoles: z.array(z.string()).default(['security_auditor']),
       reviews: z
         .object({
           privilegedMonths: z.number().int().min(1).max(3).default(3),
@@ -415,18 +415,18 @@ export const AgencyConfigSchema = z.object({
       /** The State's working week, in its own time zone, for the "outside work hours" signal. Days are 1 (Monday) to 7 (Sunday). */
       workHours: z
         .object({
-          timeZone: z.string().default("America/New_York"),
+          timeZone: z.string().default('America/New_York'),
           days: z
             .array(z.number().int().min(1).max(7))
             .default([1, 2, 3, 4, 5]),
           start: z
             .string()
             .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-            .default("06:00"),
+            .default('06:00'),
           end: z
             .string()
             .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-            .default("20:00"),
+            .default('20:00'),
         })
         .prefault({}),
       /** A day of reads or exports is "bulk" at factor times the person's median day over baselineDays, and never below minimum. */
@@ -465,24 +465,24 @@ export function validateInvariants(c: AgencyConfig): string[] {
       if (!c.roles[r])
         errs.push(`accountManagement names a role that does not exist: ${r}`);
     try {
-      new Intl.DateTimeFormat("en-US", { timeZone: am.workHours.timeZone });
+      new Intl.DateTimeFormat('en-US', {timeZone: am.workHours.timeZone});
     } catch {
       errs.push(
         `accountManagement.workHours.timeZone is not a time zone: ${am.workHours.timeZone}`,
       );
     }
     if (am.workHours.start >= am.workHours.end)
-      errs.push("accountManagement.workHours.start must be before end");
+      errs.push('accountManagement.workHours.start must be before end');
     if (
       am.inactivity.warnDaysBefore.some(
-        (d) => d >= am.inactivity.disableAfterDays,
+        d => d >= am.inactivity.disableAfterDays,
       )
     )
       errs.push(
-        "accountManagement.inactivity.warnDaysBefore must be fewer days than disableAfterDays",
+        'accountManagement.inactivity.warnDaysBefore must be fewer days than disableAfterDays',
       );
   }
-  if (c.auth.localSignIn === "demo" && c.environment === "production")
+  if (c.auth.localSignIn === 'demo' && c.environment === 'production')
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
     );
@@ -492,17 +492,17 @@ export function validateInvariants(c: AgencyConfig): string[] {
   ])
     if (
       p.accountResolution !== undefined &&
-      !["subject", "verified_email"].includes(p.accountResolution)
+      !['subject', 'verified_email'].includes(p.accountResolution)
     )
       errs.push(
         `auth provider ${p.id}: accountResolution must be "subject" or "verified_email"`,
       );
   if (c.auth.scim) {
     const all = [
-      ...(c.auth.oidc.providers as { id?: string; jitProvision?: boolean }[]),
-      ...(c.auth.saml.providers as { id?: string; jitProvision?: boolean }[]),
+      ...(c.auth.oidc.providers as {id?: string; jitProvision?: boolean}[]),
+      ...(c.auth.saml.providers as {id?: string; jitProvision?: boolean}[]),
     ];
-    const p = all.find((x) => x.id === c.auth.scim!.provider);
+    const p = all.find(x => x.id === c.auth.scim!.provider);
     if (!p)
       errs.push(
         `auth.scim.provider "${c.auth.scim.provider}" is not one of the State's sign-in providers`,
@@ -513,7 +513,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
       );
   }
   // X-21.1: every host the deployment file itself names for an outbound call must be on its outboundHosts list.
-  for (const p of c.auth.oidc.providers as { id?: string; issuer?: string }[])
+  for (const p of c.auth.oidc.providers as {id?: string; issuer?: string}[])
     if (p.issuer && !hostAllowed(p.issuer, c.outboundHosts))
       errs.push(
         `auth provider ${p.id}: add the host of ${p.issuer} to outboundHosts, or the sign-in provider cannot be reached`,
@@ -525,13 +525,13 @@ export function validateInvariants(c: AgencyConfig): string[] {
         `policyChat.provider "${c.policyChat.provider}" calls ${new URL(u).host}: add it to outboundHosts, or pick a provider on the list`,
       );
   }
-  if (c.environment === "production")
+  if (c.environment === 'production')
     for (const p of c.auth.oidc.providers as {
       id?: string;
       issuer?: string;
       allowInsecureHttp?: boolean;
     }[])
-      if (p.allowInsecureHttp || !String(p.issuer ?? "").startsWith("https://"))
+      if (p.allowInsecureHttp || !String(p.issuer ?? '').startsWith('https://'))
         errs.push(
           `auth.oidc provider ${p.id}: a production deployment must reach its identity provider over https`,
         );
@@ -540,7 +540,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
     const r = c.roles[g.requiredRole];
     if (!r)
       errs.push(`${g.id}: required role ${g.requiredRole} does not exist`);
-    else if (r.kind !== "human")
+    else if (r.kind !== 'human')
       errs.push(
         `${g.id}: required role ${g.requiredRole} must be a human role`,
       );
@@ -561,38 +561,38 @@ export function validateInvariants(c: AgencyConfig): string[] {
   }
   for (const [id, r] of Object.entries(c.roles))
     if (
-      r.permissions.includes("case:read:grade") &&
-      !rolesFor(c, "reviewer").includes(id)
+      r.permissions.includes('case:read:grade') &&
+      !rolesFor(c, 'reviewer').includes(id)
     )
       errs.push(
         `role ${id} holds case:read:grade, which only a reviewer role may hold`,
       );
   for (const [id, r] of Object.entries(c.roles)) {
-    if (r.kind === "service") {
-      const bad = r.permissions.filter((p) => !p.startsWith("intake:"));
+    if (r.kind === 'service') {
+      const bad = r.permissions.filter(p => !p.startsWith('intake:'));
       if (bad.length)
         errs.push(
-          `service role ${id} holds non-intake permissions: ${bad.join(", ")}`,
+          `service role ${id} holds non-intake permissions: ${bad.join(', ')}`,
         );
     }
     if (r.readOnly) {
-      const w = r.permissions.filter((p) => !p.split(":").includes("read"));
+      const w = r.permissions.filter(p => !p.split(':').includes('read'));
       if (w.length)
         errs.push(
-          `read-only role ${id} holds non-read permissions: ${w.join(", ")}`,
+          `read-only role ${id} holds non-read permissions: ${w.join(', ')}`,
         );
       if (r.casework)
         errs.push(`read-only role ${id} cannot be a casework role`);
     }
     if (r.staffScoped) {
-      if (r.kind !== "human")
+      if (r.kind !== 'human')
         errs.push(`role ${id} is staff-scoped but not a human role`);
       if (!r.postTransmissionOnly)
         errs.push(
           `role ${id} is staff-scoped, so it must be post-transmission-only (Memo 16-02)`,
         );
       const want =
-        r.staffScoped === "team" ? "finding:read:team" : "finding:read:own";
+        r.staffScoped === 'team' ? 'finding:read:team' : 'finding:read:own';
       if (!r.permissions.includes(want))
         errs.push(
           `role ${id} is staff-scoped (${r.staffScoped}) but lacks ${want}`,
@@ -600,7 +600,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
     }
     if (
       !r.staffScoped &&
-      r.permissions.some((p) => p.startsWith("finding:read:"))
+      r.permissions.some(p => p.startsWith('finding:read:'))
     )
       errs.push(
         `role ${id} holds a finding:read permission but is not staff-scoped`,
@@ -608,7 +608,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
     if (
       r.postTransmissionOnly &&
       r.permissions.some(
-        (p) => p.startsWith("case:") && p !== "case:read:transmitted",
+        p => p.startsWith('case:') && p !== 'case:read:transmitted',
       )
     )
       errs.push(
@@ -619,62 +619,59 @@ export function validateInvariants(c: AgencyConfig): string[] {
     if (!c.roles[a] || !c.roles[b])
       errs.push(`roleExclusions references unknown role ${a}/${b}`);
   if (c.brand.showVendor && !c.brand.vendorName)
-    errs.push("brand.showVendor is on but brand.vendorName is empty");
+    errs.push('brand.showVendor is on but brand.vendorName is empty');
   if (c.brand.federalOnly && c.brand.stateCode)
     errs.push(
-      "brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only",
+      'brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only',
     );
-  if (
-    c.workflow.clearance.enabled &&
-    !c.humanGates.some((g) => g.id === "HG-3")
-  )
-    errs.push("clearance enabled but gate HG-3 is missing");
+  if (c.workflow.clearance.enabled && !c.humanGates.some(g => g.id === 'HG-3'))
+    errs.push('clearance enabled but gate HG-3 is missing');
   return errs;
 }
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Objects merge key by key, so a State can change one value; arrays and scalars replace, so a State's list is exactly its list. */
 export function mergeConfig(base: Json, over: Json): Json {
-  const out: Json = { ...base };
+  const out: Json = {...base};
   for (const [k, v] of Object.entries(over))
     out[k] = isObj(v) && isObj(base[k]) ? mergeConfig(base[k] as Json, v) : v;
   return out;
 }
 const withoutNotes = (o: Json): Json =>
-  Object.fromEntries(Object.entries(o).filter(([k]) => k !== "$comment"));
+  Object.fromEntries(Object.entries(o).filter(([k]) => k !== '$comment'));
 function readPolicy(path: string, seen: string[] = []): Json {
   if (seen.includes(path))
     throw new Error(
-      `Policy files extend each other in a loop: ${[...seen, path].join(" -> ")}`,
+      `Policy files extend each other in a loop: ${[...seen, path].join(' -> ')}`,
     );
-  const raw = JSON.parse(readFileSync(path, "utf8")) as Json;
-  const { extends: parent, ...rest } = raw;
+  const raw = JSON.parse(readFileSync(path, 'utf8')) as Json;
+  const {extends: parent, ...rest} = raw;
   if (parent === undefined) return withoutNotes(rest);
-  if (typeof parent !== "string")
+  if (typeof parent !== 'string')
     throw new Error(`${path}: "extends" must be a path`);
   return mergeConfig(
     readPolicy(resolve(dirname(path), parent), [...seen, path]),
     withoutNotes(rest),
   );
 }
-const STATES_DIR = fileURLToPath(new URL("../config/states/", import.meta.url));
+const STATES_DIR = fileURLToPath(new URL('../config/states/', import.meta.url));
 
 /** X-1.1: a State is two small files. deployment.json says who and where (identity, environment, identity provider); policy.json says how work is done, and extends the shared starting policy.
  *  The deployment wins where both set a value. `state` is a folder name under config/states, or a path to such a folder. */
 export function loadStateConfig(
-  state: string = process.env.QCP_STATE ?? "demo",
+  state: string = process.env.QCP_STATE ?? 'demo',
 ): AgencyConfig {
-  if (!/^[a-z0-9_-]+$/i.test(state) && !state.includes("/"))
+  if (!/^[a-z0-9_-]+$/i.test(state) && !state.includes('/'))
     throw new Error(`"${state}" is not a State folder name`);
-  const dir = state.includes("/") ? resolve(state) : resolve(STATES_DIR, state);
+  const dir = state.includes('/') ? resolve(state) : resolve(STATES_DIR, state);
   let dep: Json, pol: Json;
   try {
     dep = withoutNotes(
-      JSON.parse(readFileSync(resolve(dir, "deployment.json"), "utf8")),
+      JSON.parse(readFileSync(resolve(dir, 'deployment.json'), 'utf8')),
     );
-    pol = readPolicy(resolve(dir, "policy.json"));
+    pol = readPolicy(resolve(dir, 'policy.json'));
   } catch (e: any) {
     throw new Error(
       `Cannot load the configuration for "${state}" from ${dir}: ${e.message}`,
@@ -683,6 +680,6 @@ export function loadStateConfig(
   const c = AgencyConfigSchema.parse(mergeConfig(pol, dep));
   const errs = validateInvariants(c);
   if (errs.length)
-    throw new Error("Invalid agency configuration:\n - " + errs.join("\n - "));
+    throw new Error('Invalid agency configuration:\n - ' + errs.join('\n - '));
   return c;
 }

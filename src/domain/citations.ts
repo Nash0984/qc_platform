@@ -10,12 +10,12 @@
  */
 
 export const CITES = {
-  payment_error_rate: "7 CFR 275.23",
-  heating_cooling_standard: "7 CFR 273.9(d)(6)(iii)",
-  review_steps: "Handbook steps 211-214",
-  post_transmission_results: "Handbook 623, 1240; QC Policy Memo 16-02",
-  dispute_request: "Handbook 310 section 1421",
-  dispute_arbitration: "Handbook 310 section 1440",
-  review_date_month: "7 CFR 275.12(a)",
-  regional_agreement: "7 CFR 275.3(d)",
+  payment_error_rate: '7 CFR 275.23',
+  heating_cooling_standard: '7 CFR 273.9(d)(6)(iii)',
+  review_steps: 'Handbook steps 211-214',
+  post_transmission_results: 'Handbook 623, 1240; QC Policy Memo 16-02',
+  dispute_request: 'Handbook 310 section 1421',
+  dispute_arbitration: 'Handbook 310 section 1440',
+  review_date_month: '7 CFR 275.12(a)',
+  regional_agreement: '7 CFR 275.3(d)',
 } as const;

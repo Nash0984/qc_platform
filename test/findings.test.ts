@@ -9,13 +9,13 @@
  * Data handled: synthetic test data only (invented findings).
  * Access: none - pure computation.
  */
-import { test, describe } from "node:test";
-import assert from "node:assert/strict";
+import {test, describe} from 'node:test';
+import assert from 'node:assert/strict';
 import {
   findingProblems,
   agencyOrClient,
   type Finding,
-} from "../src/domain/findings.js";
+} from '../src/domain/findings.js';
 import {
   ELEMS,
   ELNAT,
@@ -27,9 +27,9 @@ import {
   DISC,
   OCC,
   FIND,
-} from "../src/domain/codes.js";
-import type { Variance } from "../src/domain/calc.js";
-import { ANY_NAT } from "./support.js";
+} from '../src/domain/codes.js';
+import type {Variance} from '../src/domain/calc.js';
+import {ANY_NAT} from './support.js';
 
 const OK: Finding = {
   elem: 311,
@@ -42,78 +42,74 @@ const OK: Finding = {
   occurrence: 2,
 };
 const fp = (o: Partial<Finding>, V: Variance | null = null) =>
-  findingProblems([{ ...OK, ...o } as Finding], V, ANY_NAT);
+  findingProblems([{...OK, ...o} as Finding], V, ANY_NAT);
 const V = (over: boolean, item8: 1 | 2 | 3 | 4): Variance =>
-  ({ over, item8, amt: 100, code: item8, diff: 0 }) as unknown as Variance;
+  ({over, item8, amt: 100, code: item8, diff: 0}) as unknown as Variance;
 
-describe("findingProblems: valid input", () => {
-  test("a fully valid finding with no variance gives no problems", () =>
+describe('findingProblems: valid input', () => {
+  test('a fully valid finding with no variance gives no problems', () =>
     assert.deepEqual(fp({}), []));
-  test("an empty list gives no problems", () =>
+  test('an empty list gives no problems', () =>
     assert.deepEqual(findingProblems([], null, ANY_NAT), []));
-  test("a valid finding matching the computed Item 8 gives no problems", () =>
-    assert.deepEqual(fp({ finding: 2 }, V(true, 2)), []));
-  test("every Handbook-listed (element, nature) pair for the elements in the Handbook appendix validates", () => {
+  test('a valid finding matching the computed Item 8 gives no problems', () =>
+    assert.deepEqual(fp({finding: 2}, V(true, 2)), []));
+  test('every Handbook-listed (element, nature) pair for the elements in the Handbook appendix validates', () => {
     for (const [e, natures] of Object.entries(ELNAT))
       for (const n of natures)
-        assert.deepEqual(fp({ elem: +e, nature: n }), [], `${e}/${n}`);
+        assert.deepEqual(fp({elem: +e, nature: n}), [], `${e}/${n}`);
   });
 });
 
-describe("findingProblems: every message path", () => {
-  test("unknown element", () =>
-    assert.deepEqual(fp({ elem: 999 }), ["Finding 1: unknown element 999"]));
-  test("unknown nature code", () =>
-    assert.deepEqual(fp({ nature: 555 }), [
-      "Finding 1: unknown nature code 555",
+describe('findingProblems: every message path', () => {
+  test('unknown element', () =>
+    assert.deepEqual(fp({elem: 999}), ['Finding 1: unknown element 999']));
+  test('unknown nature code', () =>
+    assert.deepEqual(fp({nature: 555}), [
+      'Finding 1: unknown nature code 555',
     ]));
-  test("nature not allowed for the element: 52 (deduction) on 311 (wages)", () =>
-    assert.deepEqual(fp({ nature: 52 }), [
-      "Finding 1: nature 52 is not valid for element 311",
+  test('nature not allowed for the element: 52 (deduction) on 311 (wages)', () =>
+    assert.deepEqual(fp({nature: 52}), [
+      'Finding 1: nature 52 is not valid for element 311',
     ]));
-  test("unknown cause code (5, 6, 9, 11, 13 and 22 are not Handbook causes)", () => {
+  test('unknown cause code (5, 6, 9, 11, 13 and 22 are not Handbook causes)', () => {
     for (const c of [0, 5, 6, 9, 11, 13, 22, 100])
-      assert.deepEqual(fp({ cause: c }), [
-        `Finding 1: unknown cause code ${c}`,
-      ]);
+      assert.deepEqual(fp({cause: c}), [`Finding 1: unknown cause code ${c}`]);
   });
-  test("finding must be 2, 3 or 4: 0, 1 and 5 are rejected", () => {
+  test('finding must be 2, 3 or 4: 0, 1 and 5 are rejected', () => {
     for (const f of [0, 1, 5])
-      assert.deepEqual(fp({ finding: f as any }), [
-        "Finding 1: finding must be 2, 3 or 4",
+      assert.deepEqual(fp({finding: f as any}), [
+        'Finding 1: finding must be 2, 3 or 4',
       ]);
   });
-  test("unknown discovery code (0 and 10)", () => {
+  test('unknown discovery code (0 and 10)', () => {
     for (const d of [0, 10])
-      assert.deepEqual(fp({ discovery: d }), [
-        "Finding 1: unknown discovery code",
+      assert.deepEqual(fp({discovery: d}), [
+        'Finding 1: unknown discovery code',
       ]);
   });
-  test("unknown verified code (0 and 10)", () => {
+  test('unknown verified code (0 and 10)', () => {
     for (const d of [0, 10])
-      assert.deepEqual(fp({ verified: d }), [
-        "Finding 1: unknown verified code",
-      ]);
+      assert.deepEqual(fp({verified: d}), ['Finding 1: unknown verified code']);
   });
-  test("unknown occurrence code (0, 4, 5 and 8; only 1, 2, 3 and 9 exist)", () => {
+  test('unknown occurrence code (0, 4, 5 and 8; only 1, 2, 3 and 9 exist)', () => {
     for (const o of [0, 4, 5, 8])
-      assert.deepEqual(fp({ occurrence: o }), [
-        "Finding 1: unknown occurrence code",
+      assert.deepEqual(fp({occurrence: o}), [
+        'Finding 1: unknown occurrence code',
       ]);
   });
-  test("finding differing from a computed Item 8 that is over the threshold names both codes", () =>
-    assert.deepEqual(fp({ finding: 3 }, V(true, 2)), [
-      "Finding 1: finding 3 differs from the computed Item 8 result 2 (2 Overissuance)",
+  test('finding differing from a computed Item 8 that is over the threshold names both codes', () =>
+    assert.deepEqual(fp({finding: 3}, V(true, 2)), [
+      'Finding 1: finding 3 differs from the computed Item 8 result 2 (2 Overissuance)',
     ]));
-  test("Item 8 4 (ineligible) with finding 2 is flagged with the code 4 label", () =>
-    assert.deepEqual(fp({ finding: 2 }, V(true, 4)), [
-      "Finding 1: finding 2 differs from the computed Item 8 result 4 (4 Ineligible)",
+  test('Item 8 4 (ineligible) with finding 2 is flagged with the code 4 label', () =>
+    assert.deepEqual(fp({finding: 2}, V(true, 4)), [
+      'Finding 1: finding 2 differs from the computed Item 8 result 4 (4 Ineligible)',
     ]));
-  test("no Item 8 comparison when the variance is not over the threshold, or when no variance is supplied", () => {
-    assert.deepEqual(fp({ finding: 3 }, V(false, 1)), []);
-    assert.deepEqual(fp({ finding: 3 }, null), []);
+  test('no Item 8 comparison when the variance is not over the threshold, or when no variance is supplied', () => {
+    assert.deepEqual(fp({finding: 3}, V(false, 1)), []);
+    assert.deepEqual(fp({finding: 3}, null), []);
   });
-  test("several problems on one finding are reported in field order", () =>
+  test('several problems on one finding are reported in field order', () =>
     assert.deepEqual(
       fp({
         elem: 999,
@@ -125,55 +121,55 @@ describe("findingProblems: every message path", () => {
         occurrence: 0,
       }),
       [
-        "Finding 1: unknown element 999",
-        "Finding 1: unknown nature code 555",
-        "Finding 1: unknown cause code 5",
-        "Finding 1: finding must be 2, 3 or 4",
-        "Finding 1: unknown discovery code",
-        "Finding 1: unknown verified code",
-        "Finding 1: unknown occurrence code",
+        'Finding 1: unknown element 999',
+        'Finding 1: unknown nature code 555',
+        'Finding 1: unknown cause code 5',
+        'Finding 1: finding must be 2, 3 or 4',
+        'Finding 1: unknown discovery code',
+        'Finding 1: unknown verified code',
+        'Finding 1: unknown occurrence code',
       ],
     ));
-  test("findings are numbered from 1 in list order", () => {
+  test('findings are numbered from 1 in list order', () => {
     const out = findingProblems(
-      [OK, { ...OK, cause: 5 }, { ...OK, occurrence: 0 }],
+      [OK, {...OK, cause: 5}, {...OK, occurrence: 0}],
       null,
       ANY_NAT,
     );
     assert.deepEqual(out, [
-      "Finding 2: unknown cause code 5",
-      "Finding 3: unknown occurrence code",
+      'Finding 2: unknown cause code 5',
+      'Finding 3: unknown occurrence code',
     ]);
   });
-  test("non-numeric and NaN codes are rejected as unknown", () => {
-    assert.deepEqual(fp({ elem: NaN }), ["Finding 1: unknown element NaN"]);
-    assert.deepEqual(fp({ cause: "abc" as any }), [
-      "Finding 1: unknown cause code abc",
+  test('non-numeric and NaN codes are rejected as unknown', () => {
+    assert.deepEqual(fp({elem: NaN}), ['Finding 1: unknown element NaN']);
+    assert.deepEqual(fp({cause: 'abc' as any}), [
+      'Finding 1: unknown cause code abc',
     ]);
   });
-  test("the amount and note fields are not validated here (only the code fields are)", () => {
-    assert.deepEqual(fp({ amount: -5 }), []);
-    assert.deepEqual(fp({ amount: NaN }), []);
+  test('the amount and note fields are not validated here (only the code fields are)', () => {
+    assert.deepEqual(fp({amount: -5}), []);
+    assert.deepEqual(fp({amount: NaN}), []);
   });
 });
 
-describe("findingProblems: defects against Handbook 310", () => {
+describe('findingProblems: defects against Handbook 310', () => {
   // Handbook App. C item 13 (p. C-9): "These nature codes may be used in any element: 97 Not required to be reported ... below the error
   // threshold; 98 Transcription or computation errors; 99 Other."
-  test("nature 98 and 99 are accepted on any element (Handbook item 13), e.g. 311 wages", () => {
-    assert.deepEqual(fp({ elem: 311, nature: 98 }), []);
-    assert.deepEqual(fp({ elem: 311, nature: 99 }), []);
+  test('nature 98 and 99 are accepted on any element (Handbook item 13), e.g. 311 wages', () => {
+    assert.deepEqual(fp({elem: 311, nature: 98}), []);
+    assert.deepEqual(fp({elem: 311, nature: 99}), []);
   });
-  test("nature 97 (below error threshold) is accepted on any element (Handbook item 13), e.g. 365 medical", () => {
-    assert.deepEqual(fp({ elem: 365, nature: 97 }), []);
+  test('nature 97 (below error threshold) is accepted on any element (Handbook item 13), e.g. 365 medical', () => {
+    assert.deepEqual(fp({elem: 365, nature: 97}), []);
   });
   // Handbook item 15: Error Finding is per variance ("impact of individual variances"); with more than one variance the individual
   // codes can differ from Item 8. Here Item 8 is 2 overall, a second variance is an underissuance (3).
-  test("multiple variances may carry different per-variance finding codes (Handbook item 15); only a lone variance must equal Item 8", () => {
+  test('multiple variances may carry different per-variance finding codes (Handbook item 15); only a lone variance must equal Item 8', () => {
     const out = findingProblems(
       [
-        { ...OK, finding: 2 },
-        { ...OK, elem: 365, nature: 52, finding: 3 },
+        {...OK, finding: 2},
+        {...OK, elem: 365, nature: 52, finding: 3},
       ],
       V(true, 2),
       ANY_NAT,
@@ -182,20 +178,20 @@ describe("findingProblems: defects against Handbook 310", () => {
   });
   // codes.json is an ordinary object, so inherited property names resolve truthy. The API (zod) only passes integers, so this is not
   // reachable over HTTP, but findingProblems() is exported and its contract is to reject non-codes.
-  test("inherited property names are not accepted as codes", () => {
+  test('inherited property names are not accepted as codes', () => {
     for (const k of [
-      "constructor",
-      "toString",
-      "__proto__",
-      "hasOwnProperty",
+      'constructor',
+      'toString',
+      '__proto__',
+      'hasOwnProperty',
     ]) {
       assert.deepEqual(
-        fp({ elem: k as any }),
+        fp({elem: k as any}),
         [`Finding 1: unknown element ${k}`],
         `elem ${k}`,
       );
       assert.deepEqual(
-        fp({ cause: k as any }),
+        fp({cause: k as any}),
         [`Finding 1: unknown cause code ${k}`],
         `cause ${k}`,
       );
@@ -203,51 +199,51 @@ describe("findingProblems: defects against Handbook 310", () => {
   });
 });
 
-describe("characterization of gaps and table choices", () => {
+describe('characterization of gaps and table choices', () => {
   // Elements 214, 362, 540, 542 are flagged "(proposed)" in codes.json and are not in the Handbook Appendix C element/nature list
   // for FNS-380-1, so nothing says which natures apply. findingProblems skips the nature/element check when ELNAT has no entry.
-  test("CHARACTERIZATION (unverified rule): elements with no nature list (214, 362, 540, 542) accept any known nature code", () => {
+  test('CHARACTERIZATION (unverified rule): elements with no nature list (214, 362, 540, 542) accept any known nature code', () => {
     for (const e of [214, 362, 540, 542]) {
       assert.equal(ELNAT[String(e)], undefined);
-      assert.deepEqual(fp({ elem: e, nature: 41 }), [], String(e));
+      assert.deepEqual(fp({elem: e, nature: 41}), [], String(e));
     }
   });
   // The Verified table (item 18) has its own wording (e.g. 3 = from information provided by recipient) but the same keys 1-9 as Discovery.
-  test("CHARACTERIZATION (unverified rule): verified codes are validated against the discovery table (same keys 1-9, different Handbook labels)", () => {
-    for (let c = 1; c <= 9; c++) assert.deepEqual(fp({ verified: c }), []);
+  test('CHARACTERIZATION (unverified rule): verified codes are validated against the discovery table (same keys 1-9, different Handbook labels)', () => {
+    for (let c = 1; c <= 9; c++) assert.deepEqual(fp({verified: c}), []);
   });
-  test("agencyOrClient: client causes 1-4, agency causes 10-21 and 99, others (7 collateral, 8 federal match)", () => {
-    for (const c of [1, 2, 3, 4]) assert.equal(agencyOrClient(c), "client");
+  test('agencyOrClient: client causes 1-4, agency causes 10-21 and 99, others (7 collateral, 8 federal match)', () => {
+    for (const c of [1, 2, 3, 4]) assert.equal(agencyOrClient(c), 'client');
     for (const c of [10, 12, 14, 15, 16, 17, 18, 19, 20, 21, 99])
-      assert.equal(agencyOrClient(c), "agency");
-    for (const c of [7, 8, 0, 5, 50]) assert.equal(agencyOrClient(c), "other");
+      assert.equal(agencyOrClient(c), 'agency');
+    for (const c of [7, 8, 0, 5, 50]) assert.equal(agencyOrClient(c), 'other');
   });
 });
 
-describe("code tables", () => {
+describe('code tables', () => {
   const keys = (o: object) =>
     Object.keys(o)
       .map(Number)
       .sort((a, b) => a - b);
-  test("cause codes are exactly the Handbook item 14 list", () =>
+  test('cause codes are exactly the Handbook item 14 list', () =>
     assert.deepEqual(
       keys(CAUSE),
       [1, 2, 3, 4, 7, 8, 10, 12, 14, 15, 16, 17, 18, 19, 20, 21, 99],
     ));
-  test("discovery codes are exactly 1-9", () =>
+  test('discovery codes are exactly 1-9', () =>
     assert.deepEqual(keys(DISC), [1, 2, 3, 4, 5, 6, 7, 8, 9]));
-  test("occurrence codes are exactly 1, 2, 3, 9", () =>
+  test('occurrence codes are exactly 1, 2, 3, 9', () =>
     assert.deepEqual(keys(OCC), [1, 2, 3, 9]));
-  test("Item 8 finding codes are exactly 1-4 and labelled", () => {
+  test('Item 8 finding codes are exactly 1-4 and labelled', () => {
     assert.deepEqual(keys(FIND), [1, 2, 3, 4]);
     assert.deepEqual(Object.values(FIND), [
-      "1 Amount correct",
-      "2 Overissuance",
-      "3 Underissuance",
-      "4 Ineligible",
+      '1 Amount correct',
+      '2 Overissuance',
+      '3 Underissuance',
+      '4 Ineligible',
     ]);
   });
-  test("client cause codes are 1-4 and agency cause codes are the Handbook agency causes; the sets are disjoint and within CAUSE", () => {
+  test('client cause codes are 1-4 and agency cause codes are the Handbook agency causes; the sets are disjoint and within CAUSE', () => {
     assert.deepEqual(
       [...CLIENT_C].sort((a, b) => a - b),
       [1, 2, 3, 4],
@@ -258,9 +254,9 @@ describe("code tables", () => {
     );
     for (const c of [...CLIENT_C, ...AGENCY_C])
       assert.ok(CAUSE[String(c)], `cause ${c}`);
-    assert.equal(CLIENT_C.filter((c) => AGENCY_C.includes(c)).length, 0);
+    assert.equal(CLIENT_C.filter(c => AGENCY_C.includes(c)).length, 0);
   });
-  test("no duplicate element numbers across all groups, and no empty group", () => {
+  test('no duplicate element numbers across all groups, and no empty group', () => {
     const all: number[] = [];
     for (const [name, els] of ELEMS) {
       assert.ok(els.length > 0, name);
@@ -269,78 +265,78 @@ describe("code tables", () => {
     assert.equal(new Set(all).size, all.length);
     assert.equal(Object.keys(ELNAME).length, all.length);
   });
-  test("no duplicate group names; every element has a non-empty name and an integer number", () => {
-    assert.equal(new Set(ELEMS.map((g) => g[0])).size, ELEMS.length);
+  test('no duplicate group names; every element has a non-empty name and an integer number', () => {
+    assert.equal(new Set(ELEMS.map(g => g[0])).size, ELEMS.length);
     for (const g of ELEMS)
       for (const [n, name] of g[1]) {
         assert.ok(Number.isInteger(n) && n >= 100 && n < 900);
         assert.ok(name.trim().length > 0);
       }
   });
-  test("every ELNAT key is a known element and every nature in it is a known nature; no duplicate natures per element", () => {
+  test('every ELNAT key is a known element and every nature in it is a known nature; no duplicate natures per element', () => {
     for (const [e, list] of Object.entries(ELNAT)) {
       assert.ok(ELNAME[e], `element ${e}`);
       assert.equal(new Set(list).size, list.length, `dups in ${e}`);
       for (const n of list) assert.ok(NAT[String(n)], `nature ${n} of ${e}`);
     }
   });
-  test("every element except the four proposed ones and element 110 (Age) has a nature list", () => {
+  test('every element except the four proposed ones and element 110 (Age) has a nature list', () => {
     const missing = Object.keys(ELNAME)
-      .filter((e) => !ELNAT[e])
+      .filter(e => !ELNAT[e])
       .map(Number)
       .sort((a, b) => a - b);
     // 110 (Age) has no nature list because it is unclear whether it is codable on FNS-380-1; see the todo below.
     assert.deepEqual(missing, [110, 214, 362, 540, 542]);
   });
-  test("every label is non-empty in every table", () => {
+  test('every label is non-empty in every table', () => {
     for (const t of [NAT, CAUSE, DISC, OCC, FIND])
       for (const [k, v] of Object.entries(t)) assert.ok(v.trim().length > 0, k);
   });
 
   // Element requirements (Handbook App. C and ch. 11): 311 wages, 363 shelter, 364 SUA, 365 medical.
-  test("required elements exist with Handbook names: 311 wages, 363 shelter, 364 SUA, 365 medical", () => {
-    assert.equal(ELNAME["311"], "Wages and salaries");
-    assert.equal(ELNAME["363"], "Shelter deduction");
-    assert.equal(ELNAME["364"], "Standard utility allowance");
-    assert.equal(ELNAME["365"], "Medical deductions");
+  test('required elements exist with Handbook names: 311 wages, 363 shelter, 364 SUA, 365 medical', () => {
+    assert.equal(ELNAME['311'], 'Wages and salaries');
+    assert.equal(ELNAME['363'], 'Shelter deduction');
+    assert.equal(ELNAME['364'], 'Standard utility allowance');
+    assert.equal(ELNAME['365'], 'Medical deductions');
   });
-  test("the other income and deduction elements the calculator relies on exist: 321, 323, 361, 366, 371, 372", () => {
+  test('the other income and deduction elements the calculator relies on exist: 321, 323, 361, 366, 371, 372', () => {
     for (const e of [321, 323, 361, 366, 371, 372])
       assert.ok(ELNAME[String(e)], String(e));
   });
   // Handbook s.811 is headed "Age - 110", so 110 is an element number in the Handbook text; however the Appendix C element/nature
   // list for FNS-380-1 starts at 111, so it is unclear whether 110 is codable on the review schedule.
   test(
-    "CHARACTERIZATION (unverified rule): element 110 (Age) exists in the element table",
+    'CHARACTERIZATION (unverified rule): element 110 (Age) exists in the element table',
     {
-      todo: "Decide whether 110 is codable on FNS-380-1 (Appendix C list starts at 111)",
+      todo: 'Decide whether 110 is codable on FNS-380-1 (Appendix C list starts at 111)',
     },
     () => {
-      assert.ok(ELNAME["110"], "element 110 (Age) missing from codes.json");
+      assert.ok(ELNAME['110'], 'element 110 (Age) missing from codes.json');
     },
   );
 
   // Handbook nature lists for the elements the calculator touches (Appendix C pp. C-13 to C-19).
-  test("nature lists for 311, 361, 363, 364, 365, 366, 520 match Handbook Appendix C exactly", () => {
+  test('nature lists for 311, 361, 363, 364, 365, 366, 520 match Handbook Appendix C exactly', () => {
     assert.deepEqual(
-      ELNAT["311"],
+      ELNAT['311'],
       [32, 35, 36, 38, 39, 40, 41, 42, 43, 44, 46, 123],
     );
-    assert.deepEqual(ELNAT["361"], [52, 53, 65]);
-    assert.deepEqual(ELNAT["363"], [52, 53, 64, 123]);
-    assert.deepEqual(ELNAT["364"], [52, 53, 54, 64, 123]);
-    assert.deepEqual(ELNAT["365"], [52, 53]);
-    assert.deepEqual(ELNAT["366"], [52, 53]);
-    assert.deepEqual(ELNAT["520"], [75, 79, 80]);
+    assert.deepEqual(ELNAT['361'], [52, 53, 65]);
+    assert.deepEqual(ELNAT['363'], [52, 53, 64, 123]);
+    assert.deepEqual(ELNAT['364'], [52, 53, 54, 64, 123]);
+    assert.deepEqual(ELNAT['365'], [52, 53]);
+    assert.deepEqual(ELNAT['366'], [52, 53]);
+    assert.deepEqual(ELNAT['520'], [75, 79, 80]);
   });
   test('the "any element" natures 97, 98, 99 exist in the nature table', () => {
     for (const n of [97, 98, 99]) assert.ok(NAT[String(n)], String(n));
   });
   // Handbook item 13 names 301-309 specifically (301 retrospective budgeting ... 309 transitional benefits); codes.json uses a generic label.
-  test("CHARACTERIZATION (unverified rule): reporting-system natures 301-309 carry a generic label rather than the Handbook names", () => {
+  test('CHARACTERIZATION (unverified rule): reporting-system natures 301-309 carry a generic label rather than the Handbook names', () => {
     assert.equal(
-      NAT["301"],
-      "Household improperly participating under reporting system 301",
+      NAT['301'],
+      'Household improperly participating under reporting system 301',
     );
   });
 });

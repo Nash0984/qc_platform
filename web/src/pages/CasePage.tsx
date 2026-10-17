@@ -13,22 +13,12 @@
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
  * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before clearance; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
  */
-import CaseChatFacts from "@/components/app/CaseChatFacts";
-import { TextField, AreaField, Form, useCheck } from "@/components/app/form";
-import { useEffect, useState } from "react";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  S,
-  api,
-  has,
-  money,
-  fmtD,
-  fmtM,
-  marks,
-  saveFile,
-  cite,
-} from "@/lib/api";
-import { useApi, useStepUp } from "@/lib/hooks";
+import CaseChatFacts from '@/components/app/CaseChatFacts';
+import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
+import {useEffect, useState} from 'react';
+import {Textarea} from '@/components/ui/textarea';
+import {S, api, has, money, fmtD, fmtM, marks, saveFile, cite} from '@/lib/api';
+import {useApi, useStepUp} from '@/lib/hooks';
 import {
   Banner,
   DueChip,
@@ -36,12 +26,12 @@ import {
   Loading,
   Panel,
   PageHead,
-} from "@/components/app/bits";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from '@/components/app/bits';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Label} from '@/components/ui/label';
+import {Checkbox} from '@/components/ui/checkbox';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
   Table,
   TableBody,
@@ -49,27 +39,27 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   DialogDescription,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
-import { CaseHistory, RegionalPanel } from "@/pages/CaseExtras";
-import { PeoplePanel } from "@/pages/People";
-import { SecondLookCasePanel } from "@/pages/SecondLookCasePanel";
-import { CaseDocuments } from "@/components/app/CaseDocuments";
-import { toast } from "sonner";
+} from '@/components/ui/select';
+import {cn} from '@/lib/utils';
+import {CaseHistory, RegionalPanel} from '@/pages/CaseExtras';
+import {PeoplePanel} from '@/pages/People';
+import {SecondLookCasePanel} from '@/pages/SecondLookCasePanel';
+import {CaseDocuments} from '@/components/app/CaseDocuments';
+import {toast} from 'sonner';
 import {
   TERMS,
   clearanceStage,
@@ -77,40 +67,40 @@ import {
   fmtLong,
   inSentence,
   plural,
-} from "@/lib/terms";
+} from '@/lib/terms';
 
 const utilityFacts = (): [string, string, string][] => [
   [
-    "heatCool",
-    "Pays its own heating or cooling cost, separate from rent",
-    `Gives the heating and cooling standard (${cite("heating_cooling_standard")}).`,
+    'heatCool',
+    'Pays its own heating or cooling cost, separate from rent',
+    `Gives the heating and cooling standard (${cite('heating_cooling_standard')}).`,
   ],
   [
-    "energyAssistance",
-    "Energy-assistance payment of more than $20 in this or the last 12 months",
-    "LIHEAP or a similar program, paid to or for the household. Qualifies for the heating and cooling standard only with an elderly or disabled member (P.L. 119-21).",
+    'energyAssistance',
+    'Energy-assistance payment of more than $20 in this or the last 12 months',
+    'LIHEAP or a similar program, paid to or for the household. Qualifies for the heating and cooling standard only with an elderly or disabled member (P.L. 119-21).',
   ],
   [
-    "otherUtility",
-    "Pays another utility (electric, gas, water, sewer, trash)",
-    "Gives the limited standard where the State has one.",
+    'otherUtility',
+    'Pays another utility (electric, gas, water, sewer, trash)',
+    'Gives the limited standard where the State has one.',
   ],
-  ["phone", "Pays for a telephone", "Gives the telephone standard."],
+  ['phone', 'Pays for a telephone', 'Gives the telephone standard.'],
 ];
 /** Clearance decisions as the history shows them. */
 const DECISION: Record<string, string> = {
-  cleared: "Cleared",
-  returned: "Returned to the reviewer",
+  cleared: 'Cleared',
+  returned: 'Returned to the reviewer',
 };
 /** The parts of the record a supervisor can change during clearance. */
 const AMEND: Record<string, string> = {
-  narrE: "Case narrative",
-  narrF: "Worksheet narrative",
+  narrE: 'Case narrative',
+  narrF: 'Worksheet narrative',
 };
 const BASIS: Record<string, string> = {
-  heating_cooling: "State heating and cooling standard",
-  non_heating: "State limited utility standard",
-  phone_only: "State telephone standard",
+  heating_cooling: 'State heating and cooling standard',
+  non_heating: 'State limited utility standard',
+  phone_only: 'State telephone standard',
 };
 /** The State's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
 function UtilityCheck({
@@ -130,11 +120,11 @@ function UtilityCheck({
   const key = JSON.stringify([sq.uf, sq.util, sq.hh, sq.ed, version]);
   useEffect(() => {
     let on = true;
-    api("GET", `/api/cases/${id}/utility-check`)
-      .then((x) => on && setR(x))
+    api('GET', `/api/cases/${id}/utility-check`)
+      .then(x => on && setR(x))
       .catch(
         () =>
-          on && setR({ status: "error", reason: "The check could not be run" }),
+          on && setR({status: 'error', reason: 'The check could not be run'}),
       );
     return () => {
       on = false;
@@ -147,18 +137,18 @@ function UtilityCheck({
     phone: false,
   };
   const msg = !r
-    ? "Checking"
-    : r.status === "facts_missing"
-      ? "Record the utility facts to see the State standard."
-      : r.status === "resolved"
-        ? r.basis === "none"
-          ? "No qualifying utility cost, so no standard applies."
-          : `${BASIS[r.basis] ?? "State utility standard"}: ${money(r.amount)}.`
-        : r.status === "needs_rule"
-          ? "The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources."
-          : r.status === "no_rule"
-            ? `No ${(BASIS[r.basis] ?? "State utility standard").replace(/^State /, "")} is in force for this date. See Rules and sources.`
-            : "The check could not be run. Reload the page to try again.";
+    ? 'Checking'
+    : r.status === 'facts_missing'
+      ? 'Record the utility facts to see the State standard.'
+      : r.status === 'resolved'
+        ? r.basis === 'none'
+          ? 'No qualifying utility cost, so no standard applies.'
+          : `${BASIS[r.basis] ?? 'State utility standard'}: ${money(r.amount)}.`
+        : r.status === 'needs_rule'
+          ? 'The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources.'
+          : r.status === 'no_rule'
+            ? `No ${(BASIS[r.basis] ?? 'State utility standard').replace(/^State /, '')} is in force for this date. See Rules and sources.`
+            : 'The check could not be run. Reload the page to try again.';
   return (
     <Panel title="Utility standard">
       <div className="space-y-2">
@@ -167,9 +157,7 @@ function UtilityCheck({
             <Checkbox
               disabled={!editable}
               checked={!!uf[k]}
-              onCheckedChange={(c) =>
-                patch({ sq: { ...sq, uf: { ...uf, [k]: !!c } } })
-              }
+              onCheckedChange={c => patch({sq: {...sq, uf: {...uf, [k]: !!c}}})}
               aria-label={l}
               className="mt-0.5"
             />
@@ -183,16 +171,16 @@ function UtilityCheck({
       <p className="mt-3 text-sm" role="status">
         <b>{msg}</b>
       </p>
-      {r?.status === "resolved" && r.basis !== "none" && (
+      {r?.status === 'resolved' && r.basis !== 'none' && (
         <p
           className={cn(
-            "text-xs",
-            r.relation === "differs" ? "text-bad" : "text-muted-foreground",
+            'text-xs',
+            r.relation === 'differs' ? 'text-bad' : 'text-muted-foreground',
           )}
         >
-          {r.relation === "equals"
-            ? "The utilities entered above match it."
-            : `The utilities entered above are ${money(r.entered)}. A different amount is allowed only if the household uses its actual costs.`}{" "}
+          {r.relation === 'equals'
+            ? 'The utilities entered above match it.'
+            : `The utilities entered above are ${money(r.entered)}. A different amount is allowed only if the household uses its actual costs.`}{' '}
           Rule: {r.ruleId}.
         </p>
       )}
@@ -200,44 +188,44 @@ function UtilityCheck({
   );
 }
 
-const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
-const INPUTS: [string, string, "n" | "b"][] = [
-  ["hh", "Household size", "n"],
-  ["earned", "Gross earned income", "n"],
-  ["unearned", "Gross unearned income", "n"],
-  ["medical", "Medical expenses", "n"],
-  ["depcare", "Dependent care", "n"],
-  ["child", "Child support paid", "n"],
-  ["rent", "Rent / mortgage", "n"],
-  ["util", "Utilities", "n"],
-  ["ed", "Elderly or disabled member", "b"],
-  ["cat", "Categorically eligible", "b"],
-  ["homeless", "Homeless", "b"],
-  ["homelessActual", "Homeless household chose actual shelter costs", "b"],
+const FIND = ['', '', 'Overissuance', 'Underissuance', 'Ineligible'];
+const INPUTS: [string, string, 'n' | 'b'][] = [
+  ['hh', 'Household size', 'n'],
+  ['earned', 'Gross earned income', 'n'],
+  ['unearned', 'Gross unearned income', 'n'],
+  ['medical', 'Medical expenses', 'n'],
+  ['depcare', 'Dependent care', 'n'],
+  ['child', 'Child support paid', 'n'],
+  ['rent', 'Rent / mortgage', 'n'],
+  ['util', 'Utilities', 'n'],
+  ['ed', 'Elderly or disabled member', 'b'],
+  ['cat', 'Categorically eligible', 'b'],
+  ['homeless', 'Homeless', 'b'],
+  ['homelessActual', 'Homeless household chose actual shelter costs', 'b'],
 ];
 
-function Waterfall({ V }: { V: any }) {
+function Waterfall({V}: {V: any}) {
   const A = V.a.L,
     B = V.b.L;
   const steps = (
     [
-      ["Gross income", A[9], B[9], "t"],
-      ["Earned deduction", A[11], B[11], "d"],
-      ["Standard deduction", A[13], B[13], "d"],
-      ["Medical", A[15], B[15], "d"],
-      ["Dependent care", A[17], B[17], "d"],
-      ["Child support", A[19], B[19], "d"],
-      ["Homeless shelter", A[21], B[21], "d"],
-      ["Shelter", A[29], B[29], "d"],
-      ["Net income", A[30], B[30], "t"],
+      ['Gross income', A[9], B[9], 't'],
+      ['Earned deduction', A[11], B[11], 'd'],
+      ['Standard deduction', A[13], B[13], 'd'],
+      ['Medical', A[15], B[15], 'd'],
+      ['Dependent care', A[17], B[17], 'd'],
+      ['Child support', A[19], B[19], 'd'],
+      ['Homeless shelter', A[21], B[21], 'd'],
+      ['Shelter', A[29], B[29], 'd'],
+      ['Net income', A[30], B[30], 't'],
     ] as [string, number, number, string][]
-  ).filter((s) => s[3] === "t" || s[1] || s[2]);
+  ).filter(s => s[3] === 't' || s[1] || s[2]);
   const pos: [number, number][][] = [[], []];
   [A, B].forEach((L, si) => {
     let r = L[9];
-    steps.forEach((s) => {
+    steps.forEach(s => {
       const v = s[1 + si] as number;
-      if (s[3] === "t") pos[si].push([0, v]);
+      if (s[3] === 't') pos[si].push([0, v]);
       else {
         const to = Math.max(0, r - v);
         pos[si].push([to, r]);
@@ -262,7 +250,7 @@ function Waterfall({ V }: { V: any }) {
       role="img"
       aria-label="Income waterfall from gross income to net income, State figure and QC figure"
     >
-      {[0, 1, 2, 3, 4].map((g) => {
+      {[0, 1, 2, 3, 4].map(g => {
         const v = (mx * g) / 4;
         return (
           <g key={g}>
@@ -272,7 +260,7 @@ function Waterfall({ V }: { V: any }) {
               y1={y(v)}
               y2={y(v)}
               stroke="var(--border)"
-              strokeDasharray={g ? "2 3" : "0"}
+              strokeDasharray={g ? '2 3' : '0'}
             />
             <text
               x={mL - 6}
@@ -291,15 +279,15 @@ function Waterfall({ V }: { V: any }) {
           x1 = gx + gw / 2 - bw - 1.5,
           x2 = gx + gw / 2 + 1.5,
           d = st[2] - st[1];
-        const w = st[0].split(" "),
+        const w = st[0].split(' '),
           l1 =
             w.length > 1
-              ? w.slice(0, Math.ceil(w.length / 2)).join(" ")
+              ? w.slice(0, Math.ceil(w.length / 2)).join(' ')
               : st[0],
-          l2 = w.length > 1 ? w.slice(Math.ceil(w.length / 2)).join(" ") : "";
+          l2 = w.length > 1 ? w.slice(Math.ceil(w.length / 2)).join(' ') : '';
         return (
           <g key={st[0]}>
-            {[0, 1].map((si) => {
+            {[0, 1].map(si => {
               const [lo, hi] = pos[si][i];
               const top = y(hi),
                 h = Math.max(1.5, y(lo) - top);
@@ -314,12 +302,12 @@ function Waterfall({ V }: { V: any }) {
                     rx={2}
                     fill={
                       si === 0
-                        ? "var(--secondary)"
-                        : st[3] === "t"
-                          ? "var(--primary)"
-                          : "var(--info)"
+                        ? 'var(--secondary)'
+                        : st[3] === 't'
+                          ? 'var(--primary)'
+                          : 'var(--info)'
                     }
-                    stroke={si === 0 ? "var(--muted-foreground)" : "none"}
+                    stroke={si === 0 ? 'var(--muted-foreground)' : 'none'}
                     strokeDasharray="3 2"
                   />
                   {si === 1 && (
@@ -330,7 +318,7 @@ function Waterfall({ V }: { V: any }) {
                       fontSize={12}
                       fill="var(--foreground)"
                     >
-                      {st[3] === "d" ? "−" : ""}
+                      {st[3] === 'd' ? '−' : ''}
                       {money(st[2])}
                     </text>
                   )}
@@ -346,7 +334,7 @@ function Waterfall({ V }: { V: any }) {
                 fontWeight={600}
                 fill="var(--bad)"
               >
-                {d > 0 ? "+" : "−"}
+                {d > 0 ? '+' : '−'}
                 {money(Math.abs(d))}
               </text>
             )}
@@ -377,8 +365,8 @@ function Waterfall({ V }: { V: any }) {
   );
 }
 
-function RecordPreview({ id }: { id: string }) {
-  const { data, error, loading } = useApi<any>(`/api/cases/${id}/record`);
+function RecordPreview({id}: {id: string}) {
+  const {data, error, loading} = useApi<any>(`/api/cases/${id}/record`);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (
@@ -409,47 +397,47 @@ export default function CasePage({
   id: string;
   go: (t: string) => void;
 }) {
-  const { data: C, error, loading, reload } = useApi<any>(`/api/cases/${id}`);
+  const {data: C, error, loading, reload} = useApi<any>(`/api/cases/${id}`);
   const stepUp = useStepUp();
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState(() => {
     try {
-      return sessionStorage.getItem("tab:" + id) || "overview";
+      return sessionStorage.getItem('tab:' + id) || 'overview';
     } catch {
-      return "overview";
+      return 'overview';
     }
   });
   const [addF, setAddF] = useState(false);
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
-  const [comment, setComment] = useState("");
-  const [am, setAm] = useState({ field: "", text: "", reason: "" });
+  const [comment, setComment] = useState('');
+  const [am, setAm] = useState({field: '', text: '', reason: ''});
   const [letter, setLetter] = useState<string | null>(null);
   const [ct, setCt] = useState({
-    kind: "Phone call",
-    outcome: "",
-    source: "",
-    infoDate: "",
+    kind: 'Phone call',
+    outcome: '',
+    source: '',
+    infoDate: '',
   });
   const ctChk = useCheck([
     [
-      "outcome",
+      'outcome',
       ct.outcome.trim().length >= 3,
-      "Write who was contacted and what came of it",
+      'Write who was contacted and what came of it',
     ],
   ]);
   const amChk = useCheck([
-    ["text", !am.field || am.text.trim().length >= 5, "Write the new text"],
+    ['text', !am.field || am.text.trim().length >= 5, 'Write the new text'],
     [
-      "reason",
+      'reason',
       !am.field || am.reason.trim().length >= 5,
-      "Write the reason for the change",
+      'Write the reason for the change',
     ],
   ]);
   // Each case gets its own browser tab title, so two open cases can be told apart.
   useEffect(() => {
     if (!C?.summary) return;
     const brand =
-      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
+      document.title.split(' · ').slice(1).join(' · ') || 'QC Platform';
     document.title = `${C.summary.head}, review ${C.summary.reviewNo} · ${brand}`;
   }, [C]);
   if (loading && !C) return <Loading />;
@@ -460,17 +448,17 @@ export default function CasePage({
     R = S.ref,
     V = C.variance;
   const editable =
-    has("case:work:assigned") &&
+    has('case:work:assigned') &&
     s.reviewerId === S.me.user.id &&
     s.stage < marks().clearance;
-  const canClear = has("case:clear") && s.stage === marks().clearance;
+  const canClear = has('case:clear') && s.stage === marks().clearance;
   const clearedOn: string | undefined = [...(C.clearances ?? [])]
     .reverse()
-    .find((c: any) => c.decision === "cleared")?.at;
+    .find((c: any) => c.decision === 'cleared')?.at;
   /** Saves a change; true when it was saved. */
   const patchOk = async (p: object): Promise<boolean> => {
     try {
-      await api("PATCH", `/api/cases/${id}`, { version: s.version, patch: p });
+      await api('PATCH', `/api/cases/${id}`, {version: s.version, patch: p});
       await reload();
       return true;
     } catch (e: any) {
@@ -484,19 +472,19 @@ export default function CasePage({
   };
   const advance = async () => {
     try {
-      await api("POST", `/api/cases/${id}/advance`, { version: s.version });
+      await api('POST', `/api/cases/${id}/advance`, {version: s.version});
       await reload();
-      toast.success(`Moved to ${stages[s.stage + 1] ?? "the next stage"}`);
+      toast.success(`Moved to ${stages[s.stage + 1] ?? 'the next stage'}`);
     } catch (e: any) {
       toast.error(
-        e.code === "gate_open"
-          ? "Finish the items marked To do, then move the case on."
+        e.code === 'gate_open'
+          ? 'Finish the items marked To do, then move the case on.'
           : e.message,
       );
       reload();
     }
   };
-  const decide = async (decision: "cleared" | "returned") => {
+  const decide = async (decision: 'cleared' | 'returned') => {
     if (busy) return;
     setBusy(true);
     const amendments = am.field
@@ -511,18 +499,18 @@ export default function CasePage({
       : [];
     try {
       await stepUp(() =>
-        api("POST", `/api/cases/${id}/clearance`, {
+        api('POST', `/api/cases/${id}/clearance`, {
           decision,
           comment,
           amendments,
         }),
       );
       toast.success(
-        decision === "cleared"
+        decision === 'cleared'
           ? `Case cleared. It is ready for the ${TERMS.uploadFile}.`
-          : "Case returned to the reviewer",
+          : 'Case returned to the reviewer',
       );
-      go("/review");
+      go('/review');
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -530,20 +518,20 @@ export default function CasePage({
     }
   };
   const lbl = [
-    "Begin review",
-    "Complete field work",
-    "Complete determination",
+    'Begin review',
+    'Complete field work',
+    'Complete determination',
     `Send to ${inSentence(clearanceStage())}`,
   ][s.stage];
   const wc = (t: string) =>
-    (t || "").trim().split(/\s+/).filter(Boolean).length;
+    (t || '').trim().split(/\s+/).filter(Boolean).length;
 
   return (
     <>
       <Button
         variant="link"
         className="mb-2 h-auto p-0"
-        onClick={() => go("/cases")}
+        onClick={() => go('/cases')}
       >
         Back to all cases
       </Button>
@@ -551,7 +539,7 @@ export default function CasePage({
         title={s.head}
         sub={
           <>
-            <span className="mono">Review {s.reviewNo}</span> · case{" "}
+            <span className="mono">Review {s.reviewNo}</span> · case{' '}
             <span className="mono">{s.caseNumber}</span> · {s.office} · sample
             month {fmtM(s.sampleMonth)}
           </>
@@ -562,8 +550,8 @@ export default function CasePage({
               size="sm"
               variant="outline"
               onClick={() =>
-                saveFile(`/api/cases/${id}/file.pdf`, "case-file.pdf").catch(
-                  (e) => toast.error(e.message),
+                saveFile(`/api/cases/${id}/file.pdf`, 'case-file.pdf').catch(
+                  e => toast.error(e.message),
                 )
               }
             >
@@ -585,20 +573,20 @@ export default function CasePage({
             <li
               key={n}
               className={cn(
-                "usa-step-indicator__segment",
-                i < s.stage && "usa-step-indicator__segment--complete",
-                i === s.stage && "usa-step-indicator__segment--current",
+                'usa-step-indicator__segment',
+                i < s.stage && 'usa-step-indicator__segment--complete',
+                i === s.stage && 'usa-step-indicator__segment--current',
               )}
-              aria-current={i === s.stage ? "step" : undefined}
+              aria-current={i === s.stage ? 'step' : undefined}
             >
               <span className="usa-step-indicator__segment-label">
-                {n}{" "}
+                {n}{' '}
                 <span className="usa-sr-only">
                   {i < s.stage
-                    ? "completed"
+                    ? 'completed'
                     : i === s.stage
-                      ? "current step"
-                      : "not completed"}
+                      ? 'current step'
+                      : 'not completed'}
                 </span>
               </span>
             </li>
@@ -610,7 +598,7 @@ export default function CasePage({
               <span className="usa-sr-only">Step</span>
               <span className="usa-step-indicator__current-step">
                 {s.stage + 1}
-              </span>{" "}
+              </span>{' '}
               <span className="usa-step-indicator__total-steps">
                 of {stages.length}
               </span>
@@ -624,11 +612,11 @@ export default function CasePage({
       {!editable && s.stage < marks().clearance && (
         <Banner>
           {s.reviewerId
-            ? "Only the assigned reviewer can change this case. You can read it."
-            : "No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page."}
+            ? 'Only the assigned reviewer can change this case. You can read it.'
+            : 'No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page.'}
         </Banner>
       )}
-      {s.stage === marks().clearance && has("case:work:assigned") && (
+      {s.stage === marks().clearance && has('case:work:assigned') && (
         <Banner>
           Sent to {inSentence(clearanceStage())}. The case is locked until a
           supervisor clears it or returns it.
@@ -638,16 +626,16 @@ export default function CasePage({
         <Banner>
           {clearedOn
             ? `Cleared on ${fmtLong(clearedOn)}. The case is closed for changes.`
-            : "Cleared. The case is closed for changes."}
+            : 'Cleared. The case is closed for changes.'}
         </Banner>
       )}
       {(C.flags ?? []).map((f: any) => (
         <Banner key={f.code} tone="warn">
           <b>
-            {f.code === "dormant_ebt"
-              ? "Dormant EBT account:"
-              : "Frozen decision:"}
-          </b>{" "}
+            {f.code === 'dormant_ebt'
+              ? 'Dormant EBT account:'
+              : 'Frozen decision:'}
+          </b>{' '}
           {f.text}
         </Banner>
       ))}
@@ -664,10 +652,10 @@ export default function CasePage({
           className="mb-4"
           title={
             s.stage < marks().clearance
-              ? "To finish this step"
+              ? 'To finish this step'
               : s.stage === marks().clearance
                 ? clearanceStage()
-                : "Status"
+                : 'Status'
           }
           actions={
             editable && lbl ? (
@@ -676,7 +664,7 @@ export default function CasePage({
                   C.gate.ok
                     ? advance()
                     : toast.error(
-                        "Finish the items marked To do, then move the case on.",
+                        'Finish the items marked To do, then move the case on.',
                       )
                 }
               >
@@ -689,9 +677,9 @@ export default function CasePage({
             {C.gate.items.map((i: any) => (
               <li
                 key={i.text}
-                className={i.ok ? "text-ok" : "text-muted-foreground"}
+                className={i.ok ? 'text-ok' : 'text-muted-foreground'}
               >
-                {i.ok ? "Done:" : "To do:"} {i.text}
+                {i.ok ? 'Done:' : 'To do:'} {i.text}
               </li>
             ))}
           </ul>
@@ -707,10 +695,10 @@ export default function CasePage({
           {C.clearances.map((c: any, i: number) => (
             <div key={i} className="text-xs text-muted-foreground">
               {fmtD(c.at)} · <b>{DECISION[c.decision] ?? c.decision}</b>
-              {c.comment ? `: ${c.comment}` : ""}
+              {c.comment ? `: ${c.comment}` : ''}
               {c.amendments.length
-                ? ` · ${plural(c.amendments.length, "amendment")}: ${c.amendments.map((a: any) => `${AMEND[a.field] ?? "Record text"} (${a.reason})`).join(", ")}`
-                : ""}
+                ? ` · ${plural(c.amendments.length, 'amendment')}: ${c.amendments.map((a: any) => `${AMEND[a.field] ?? 'Record text'} (${a.reason})`).join(', ')}`
+                : ''}
             </div>
           ))}
           {canClear && (
@@ -724,7 +712,7 @@ export default function CasePage({
               <AreaField
                 label="Comment (required if returning)"
                 value={comment}
-                onChange={(e) => setComment(e.target.value)}
+                onChange={e => setComment(e.target.value)}
               />
               <details>
                 <summary className="cursor-pointer text-sm">
@@ -736,9 +724,9 @@ export default function CasePage({
                     Part of the record you changed
                   </Label>
                   <Select
-                    value={am.field || "none"}
-                    onValueChange={(v) =>
-                      setAm({ ...am, field: v === "none" ? "" : v })
+                    value={am.field || 'none'}
+                    onValueChange={v =>
+                      setAm({...am, field: v === 'none' ? '' : v})
                     }
                   >
                     <SelectTrigger id={`am-field-${id}`} className="w-60">
@@ -751,32 +739,32 @@ export default function CasePage({
                     </SelectContent>
                   </Select>
                   <AreaField
-                    id={amChk.id("text")}
+                    id={amChk.id('text')}
                     label="New text"
-                    error={amChk.err("text")}
+                    error={amChk.err('text')}
                     value={am.text}
-                    onChange={(e) => setAm({ ...am, text: e.target.value })}
+                    onChange={e => setAm({...am, text: e.target.value})}
                   />
                   <TextField
-                    id={amChk.id("reason")}
+                    id={amChk.id('reason')}
                     label="Reason for the change"
-                    error={amChk.err("reason")}
+                    error={amChk.err('reason')}
                     value={am.reason}
-                    onChange={(e) => setAm({ ...am, reason: e.target.value })}
+                    onChange={e => setAm({...am, reason: e.target.value})}
                   />
                 </div>
               </details>
               <div className="flex gap-2">
                 <Button
                   disabled={busy}
-                  onClick={amChk.submit(() => decide("cleared"))}
+                  onClick={amChk.submit(() => decide('cleared'))}
                 >
                   Clear the case
                 </Button>
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={amChk.submit(() => decide("returned"))}
+                  onClick={amChk.submit(() => decide('returned'))}
                 >
                   Return to reviewer
                 </Button>
@@ -788,10 +776,10 @@ export default function CasePage({
 
       <Tabs
         value={tab}
-        onValueChange={(v) => {
+        onValueChange={v => {
           setTab(v);
           try {
-            sessionStorage.setItem("tab:" + id, v);
+            sessionStorage.setItem('tab:' + id, v);
           } catch {
             /* ignore */
           }
@@ -799,13 +787,13 @@ export default function CasePage({
       >
         <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
           {[
-            ["overview", "Overview"],
-            ["field", "Field work"],
-            ["comp", "Computation"],
-            ["findings", "Findings"],
-            ["narr", "Narrative"],
-            ["docs", "Documents and income"],
-            ["record", "Case record"],
+            ['overview', 'Overview'],
+            ['field', 'Field work'],
+            ['comp', 'Computation'],
+            ['findings', 'Findings'],
+            ['narr', 'Narrative'],
+            ['docs', 'Documents and income'],
+            ['record', 'Case record'],
           ].map(([k, l]) => (
             <TabsTrigger key={k} value={k}>
               {l}
@@ -829,22 +817,22 @@ export default function CasePage({
                   <div className="serif text-3xl">
                     {V.over
                       ? `${FIND[V.item8]} ${money(V.amt)}`
-                      : "No error above the threshold"}
+                      : 'No error above the threshold'}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {TERMS.stateFigure}{" "}
+                    {TERMS.stateFigure}{' '}
                     {V.authorizedCents == null
-                      ? "not recorded yet"
+                      ? 'not recorded yet'
                       : money(V.authorizedCents)}
-                    . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{" "}
+                    . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{' '}
                     {C.toleranceCents == null
-                      ? "not yet published by the Food and Nutrition Administration (FNA, formerly FNS)"
+                      ? 'not yet published by the Food and Nutrition Administration (FNA, formerly FNS)'
                       : money(C.toleranceCents)}
                     . See Rules and sources for its status.
                   </div>
                 </>
               ) : (
-                "—"
+                '—'
               )}
             </Panel>
             <Panel title="Case details">
@@ -855,11 +843,11 @@ export default function CasePage({
                 <dd>{C.data.face.program}</dd>
                 <dt className="text-muted-foreground">Household</dt>
                 <dd>
-                  {C.data.face.hh} {C.data.face.hh === 1 ? "person" : "people"}{" "}
+                  {C.data.face.hh} {C.data.face.hh === 1 ? 'person' : 'people'}{' '}
                   · {C.data.face.participation}
                 </dd>
                 <dt className="text-muted-foreground">Address</dt>
-                <dd>{C.data.face.address ?? "Not on file"}</dd>
+                <dd>{C.data.face.address ?? 'Not on file'}</dd>
               </dl>
             </Panel>
           </div>
@@ -870,9 +858,9 @@ export default function CasePage({
             id={id}
             log={C.data.history}
           />
-          {(has("regional:record") ||
-            has("case:read:all") ||
-            has("case:read:state")) && (
+          {(has('regional:record') ||
+            has('case:read:all') ||
+            has('case:read:state')) && (
             <RegionalPanel id={id} released={s.stage >= marks().released} />
           )}
         </TabsContent>
@@ -882,7 +870,7 @@ export default function CasePage({
             title="Review tasks"
             hint={
               <>
-                {cite("review_steps")} ·{" "}
+                {cite('review_steps')} ·{' '}
                 <a className="underline" href={`#/manual/${id}`}>
                   Open the policy manual for this case
                 </a>
@@ -907,7 +895,7 @@ export default function CasePage({
                       {t.label}
                       {!t.req && (
                         <span className="text-xs text-muted-foreground">
-                          {" "}
+                          {' '}
                           (optional)
                         </span>
                       )}
@@ -918,10 +906,10 @@ export default function CasePage({
                       ) : (
                         <Select
                           value={t.st}
-                          onValueChange={(v) =>
+                          onValueChange={v =>
                             patch({
                               tasks: C.data.tasks.map((x: any, j: number) =>
-                                j === i ? { ...x, st: v } : x,
+                                j === i ? {...x, st: v} : x,
                               ),
                             })
                           }
@@ -930,9 +918,9 @@ export default function CasePage({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {["Open", "Scheduled", "Done", "N/A"].map((o) => (
+                            {['Open', 'Scheduled', 'Done', 'N/A'].map(o => (
                               <SelectItem key={o} value={o}>
-                                {o === "N/A" ? "Not needed" : o}
+                                {o === 'N/A' ? 'Not needed' : o}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -950,7 +938,7 @@ export default function CasePage({
                             onClick={async () => {
                               try {
                                 const r: any = await api(
-                                  "GET",
+                                  'GET',
                                   `/api/cases/${id}/letters/${t.k}`,
                                 );
                                 setLetter(r.body);
@@ -978,8 +966,8 @@ export default function CasePage({
                 check={ctChk}
                 onSubmit={ctChk.submit(async () => {
                   try {
-                    await api("POST", `/api/cases/${id}/contacts`, ct);
-                    setCt({ ...ct, outcome: "", source: "", infoDate: "" });
+                    await api('POST', `/api/cases/${id}/contacts`, ct);
+                    setCt({...ct, outcome: '', source: '', infoDate: ''});
                     await reload();
                   } catch (e: any) {
                     toast.error(e.message);
@@ -991,22 +979,22 @@ export default function CasePage({
                     <Label htmlFor="ct-kind">Type</Label>
                     <Select
                       value={ct.kind}
-                      onValueChange={(v) => setCt({ ...ct, kind: v })}
+                      onValueChange={v => setCt({...ct, kind: v})}
                     >
                       <SelectTrigger id="ct-kind" className="w-44">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {[
-                          "Phone call",
-                          "Letter drafted",
-                          "Email",
-                          "Interview",
-                          "Collateral contact",
-                          "Data match",
-                          "Household document",
-                          "State system record",
-                        ].map((o) => (
+                          'Phone call',
+                          'Letter drafted',
+                          'Email',
+                          'Interview',
+                          'Collateral contact',
+                          'Data match',
+                          'Household document',
+                          'State system record',
+                        ].map(o => (
                           <SelectItem key={o} value={o}>
                             {o}
                           </SelectItem>
@@ -1015,13 +1003,13 @@ export default function CasePage({
                     </Select>
                   </div>
                   <TextField
-                    id={ctChk.id("outcome")}
+                    id={ctChk.id('outcome')}
                     className="min-w-60 flex-1"
                     label="Who was contacted and what came of it"
                     hint="For example: Employer payroll confirmed 38 hours a week"
-                    error={ctChk.err("outcome")}
+                    error={ctChk.err('outcome')}
                     value={ct.outcome}
-                    onChange={(e) => setCt({ ...ct, outcome: e.target.value })}
+                    onChange={e => setCt({...ct, outcome: e.target.value})}
                   />
                   <TextField
                     className="min-w-48"
@@ -1029,7 +1017,7 @@ export default function CasePage({
                     hint="For example: State eligibility system, pay stub, the client"
                     optional
                     value={ct.source}
-                    onChange={(e) => setCt({ ...ct, source: e.target.value })}
+                    onChange={e => setCt({...ct, source: e.target.value})}
                   />
                   <TextField
                     className="max-w-[12rem]"
@@ -1037,7 +1025,7 @@ export default function CasePage({
                     type="date"
                     optional
                     value={ct.infoDate}
-                    onChange={(e) => setCt({ ...ct, infoDate: e.target.value })}
+                    onChange={e => setCt({...ct, infoDate: e.target.value})}
                   />
                   <Button type="submit">Record contact</Button>
                 </div>
@@ -1064,9 +1052,9 @@ export default function CasePage({
                       <TableCell>{c.kind}</TableCell>
                       <TableCell>{c.by}</TableCell>
                       <TableCell>{c.outcome}</TableCell>
-                      <TableCell>{c.source ?? ""}</TableCell>
+                      <TableCell>{c.source ?? ''}</TableCell>
                       <TableCell>
-                        {c.infoDate ? fmtD(c.infoDate) : ""}
+                        {c.infoDate ? fmtD(c.infoDate) : ''}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1091,7 +1079,7 @@ export default function CasePage({
           />
           <Dialog
             open={letter !== null}
-            onOpenChange={(o) => !o && setLetter(null)}
+            onOpenChange={o => !o && setLetter(null)}
           >
             <DialogContent>
               <DialogHeader>
@@ -1112,9 +1100,9 @@ export default function CasePage({
               <Button
                 onClick={async () => {
                   try {
-                    await api("POST", `/api/cases/${id}/contacts`, {
-                      kind: "Letter drafted",
-                      outcome: "Draft letter prepared; not sent",
+                    await api('POST', `/api/cases/${id}/contacts`, {
+                      kind: 'Letter drafted',
+                      outcome: 'Draft letter prepared; not sent',
                     });
                     setLetter(null);
                     await reload();
@@ -1151,10 +1139,10 @@ export default function CasePage({
                       ) : (
                         <Select
                           value={d.st}
-                          onValueChange={(v) =>
+                          onValueChange={v =>
                             patch({
                               docs: C.data.docs.map((x: any, j: number) =>
-                                j === i ? { ...x, st: v } : x,
+                                j === i ? {...x, st: v} : x,
                               ),
                             })
                           }
@@ -1163,7 +1151,7 @@ export default function CasePage({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {["Filed", "Requested", "Missing"].map((o) => (
+                            {['Filed', 'Requested', 'Missing'].map(o => (
                               <SelectItem key={o} value={o}>
                                 {o}
                               </SelectItem>
@@ -1218,55 +1206,55 @@ export default function CasePage({
                       return (
                         <TableRow
                           key={k}
-                          className={ev !== sv ? "bg-warn-soft" : ""}
+                          className={ev !== sv ? 'bg-warn-soft' : ''}
                         >
                           <TableCell>{l}</TableCell>
                           <TableCell className="mono text-right">
-                            {t === "n"
-                              ? k === "hh"
+                            {t === 'n'
+                              ? k === 'hh'
                                 ? ev
                                 : money(ev)
                               : ev
-                                ? "Yes"
-                                : "No"}
+                                ? 'Yes'
+                                : 'No'}
                           </TableCell>
                           <TableCell className="text-right">
-                            {t === "n" ? (
+                            {t === 'n' ? (
                               editable ? (
                                 <Input
                                   key={`${k}:${sv}`}
                                   type="number"
                                   min={0}
                                   step={1}
-                                  defaultValue={k === "hh" ? sv : sv / 100}
+                                  defaultValue={k === 'hh' ? sv : sv / 100}
                                   aria-label={l}
                                   className="ml-auto w-28 text-right"
-                                  onBlur={(e) => {
+                                  onBlur={e => {
                                     const n =
-                                      k === "hh"
+                                      k === 'hh'
                                         ? +e.target.value
                                         : Math.round(+e.target.value * 100);
                                     if (n !== sv)
-                                      patch({ sq: { ...C.data.sq, [k]: n } });
+                                      patch({sq: {...C.data.sq, [k]: n}});
                                   }}
                                 />
                               ) : (
                                 <span className="mono">
-                                  {k === "hh" ? sv : money(sv)}
+                                  {k === 'hh' ? sv : money(sv)}
                                 </span>
                               )
                             ) : editable ? (
                               <Checkbox
                                 aria-label={l}
                                 checked={!!sv}
-                                onCheckedChange={(c) =>
-                                  patch({ sq: { ...C.data.sq, [k]: !!c } })
+                                onCheckedChange={c =>
+                                  patch({sq: {...C.data.sq, [k]: !!c}})
                                 }
                               />
                             ) : sv ? (
-                              "Yes"
+                              'Yes'
                             ) : (
-                              "No"
+                              'No'
                             )}
                           </TableCell>
                         </TableRow>
@@ -1278,14 +1266,14 @@ export default function CasePage({
                   <label className="mt-3 flex items-center gap-2 text-sm">
                     <Checkbox
                       checked={!!C.data.compReviewed}
-                      onCheckedChange={(c) => patch({ compReviewed: !!c })}
-                    />{" "}
+                      onCheckedChange={c => patch({compReviewed: !!c})}
+                    />{' '}
                     I have reviewed this computation and accept it
                   </label>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Computation{" "}
-                    {C.data.compReviewed ? "accepted" : "not yet accepted"} by
+                    Computation{' '}
+                    {C.data.compReviewed ? 'accepted' : 'not yet accepted'} by
                     the reviewer.
                   </p>
                 )}
@@ -1348,10 +1336,10 @@ export default function CasePage({
                       <div className="h-2 rounded-sm bg-secondary">
                         <div
                           className={cn(
-                            "h-full rounded-sm",
+                            'h-full rounded-sm',
                             n === TERMS.qcFigure
-                              ? "bg-primary"
-                              : "bg-muted-foreground/50",
+                              ? 'bg-primary'
+                              : 'bg-muted-foreground/50',
                           )}
                           style={{
                             width: `${Math.round((100 * r.allot) / mx)}%`,
@@ -1359,7 +1347,7 @@ export default function CasePage({
                         />
                       </div>
                       <b className="mono text-right">
-                        {r.elig ? money(r.allot) : "$0"}
+                        {r.elig ? money(r.allot) : '$0'}
                       </b>
                     </div>
                   );
@@ -1371,7 +1359,7 @@ export default function CasePage({
                 )}
                 {V.over && V.code !== 4 && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    The difference is over the threshold. Complete the{" "}
+                    The difference is over the threshold. Complete the{' '}
                     <b>Comparison II</b> panel on this tab.
                   </p>
                 )}
@@ -1414,7 +1402,7 @@ export default function CasePage({
                               {money(y)}
                             </TableCell>
                             <TableCell className="mono text-right text-xs">
-                              {d ? (d > 0 ? "+" : "") + money(d) : ""}
+                              {d ? (d > 0 ? '+' : '') + money(d) : ''}
                             </TableCell>
                           </TableRow>
                         );
@@ -1433,7 +1421,7 @@ export default function CasePage({
             hint={
               V?.over
                 ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
-                : "The computation shows no error above the threshold."
+                : 'The computation shows no error above the threshold.'
             }
             actions={
               editable ? (
@@ -1448,7 +1436,7 @@ export default function CasePage({
           {C.data.findings.map((f: any, i: number) => (
             <Panel
               key={i}
-              title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ""}`}
+              title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ''}`}
               actions={
                 editable ? (
                   <Button
@@ -1504,26 +1492,26 @@ export default function CasePage({
             <FindingDialog
               C={C}
               onClose={() => setAddF(false)}
-              onSave={(f) => {
+              onSave={f => {
                 setAddF(false);
-                patch({ findings: [...C.data.findings, f] });
+                patch({findings: [...C.data.findings, f]});
               }}
             />
           )}
         </TabsContent>
 
         <TabsContent value="docs" className="space-y-4">
-          {tab === "docs" && <CaseDocuments id={id} />}
+          {tab === 'docs' && <CaseDocuments id={id} />}
         </TabsContent>
         <TabsContent value="record" className="space-y-4">
-          {tab === "record" && <RecordPreview id={id} />}
+          {tab === 'record' && <RecordPreview id={id} />}
         </TabsContent>
 
         <TabsContent value="narr" className="space-y-4">
           {(
             [
-              ["narrE", "Case narrative"],
-              ["narrF", "Worksheet narrative"],
+              ['narrE', 'Case narrative'],
+              ['narrF', 'Worksheet narrative'],
             ] as const
           ).map(([k, t]) => (
             <Panel key={k} title={t}>
@@ -1533,10 +1521,10 @@ export default function CasePage({
                 defaultValue={C.data[k]}
                 readOnly={!editable}
                 className="min-h-40"
-                onBlur={async (e) => {
+                onBlur={async e => {
                   if (editable && e.target.value !== C.data[k]) {
-                    if (await patchOk({ [k]: e.target.value }))
-                      setSavedAt((x) => ({
+                    if (await patchOk({[k]: e.target.value}))
+                      setSavedAt(x => ({
                         ...x,
                         [k]: new Date().toISOString(),
                       }));
@@ -1547,8 +1535,8 @@ export default function CasePage({
                 className="mt-1 text-xs text-muted-foreground"
                 aria-live="polite"
               >
-                {plural(wc(C.data[k]), "word")}
-                {editable && " · Saves when you leave the box."}
+                {plural(wc(C.data[k]), 'word')}
+                {editable && ' · Saves when you leave the box.'}
                 {savedAt[k] && ` Saved ${fmtDateTime(savedAt[k])}.`}
               </p>
             </Panel>
@@ -1579,7 +1567,7 @@ function FindingDialog({
     discovery: 4,
     verified: 4,
     occurrence: 2,
-    note: "",
+    note: '',
   });
   const allowed: string[] = R.ELNAT[v.elem]
     ? R.ELNAT[v.elem].map(String)
@@ -1589,8 +1577,8 @@ function FindingDialog({
     <div className="space-y-2">
       <Label>{label}</Label>
       <Select
-        value={String(k === "nature" ? nat : v[k])}
-        onValueChange={(x) => setV({ ...v, [k]: +x })}
+        value={String(k === 'nature' ? nat : v[k])}
+        onValueChange={x => setV({...v, [k]: +x})}
       >
         <SelectTrigger aria-label={label}>
           <SelectValue />
@@ -1608,7 +1596,7 @@ function FindingDialog({
   const obj = (o: Record<string, string>): [string, string][] =>
     Object.entries(o);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="serif">Add a finding</DialogTitle>
@@ -1618,22 +1606,22 @@ function FindingDialog({
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           {pick(
-            "elem",
-            "Element (item 12)",
+            'elem',
+            'Element (item 12)',
             R.ELEMS.flatMap((g: any) =>
               g[1].map((e: any) => [String(e[0]), e[1]] as [string, string]),
             ),
           )}
           {pick(
-            "nature",
-            "Nature (item 13)",
-            allowed.map((k) => [k, R.NAT[k]] as [string, string]),
+            'nature',
+            'Nature (item 13)',
+            allowed.map(k => [k, R.NAT[k]] as [string, string]),
           )}
-          {pick("cause", "Cause (item 14)", obj(R.CAUSE))}
+          {pick('cause', 'Cause (item 14)', obj(R.CAUSE))}
           {pick(
-            "finding",
-            "Finding (item 15)",
-            [2, 3, 4].map((k) => [String(k), R.FIND[k]] as [string, string]),
+            'finding',
+            'Finding (item 15)',
+            [2, 3, 4].map(k => [String(k), R.FIND[k]] as [string, string]),
           )}
           <TextField
             label="Amount (item 16)"
@@ -1641,21 +1629,21 @@ function FindingDialog({
             min={0}
             step={0.01}
             value={v.amount / 100}
-            onChange={(e) =>
-              setV({ ...v, amount: Math.round(+e.target.value * 100) })
+            onChange={e =>
+              setV({...v, amount: Math.round(+e.target.value * 100)})
             }
           />
-          {pick("discovery", "Discovery (item 17)", obj(R.DISC))}
-          {pick("verified", "Verified (item 18)", obj(R.DISC))}
-          {pick("occurrence", "Occurrence (item 19)", obj(R.OCC))}
+          {pick('discovery', 'Discovery (item 17)', obj(R.DISC))}
+          {pick('verified', 'Verified (item 18)', obj(R.DISC))}
+          {pick('occurrence', 'Occurrence (item 19)', obj(R.OCC))}
         </div>
         <TextField
           label="Note"
           value={v.note}
-          onChange={(e) => setV({ ...v, note: e.target.value })}
+          onChange={e => setV({...v, note: e.target.value})}
         />
         <div className="flex gap-2">
-          <Button onClick={() => onSave({ ...v, nature: nat })}>
+          <Button onClick={() => onSave({...v, nature: nat})}>
             Save finding
           </Button>
           <Button variant="outline" onClick={onClose}>
@@ -1680,7 +1668,7 @@ function AuthorizedPanel({
   patch: (p: object) => void;
 }) {
   const a = data.authorized as
-    | { cents: number; restoredCents: number; source: string; note?: string }
+    | {cents: number; restoredCents: number; source: string; note?: string}
     | undefined;
   const save = (cents: number, restoredCents: number) => {
     if (
@@ -1690,7 +1678,7 @@ function AuthorizedPanel({
       restoredCents < 0
     )
       return;
-    patch({ authorized: { cents, restoredCents, source: "reviewer" } });
+    patch({authorized: {cents, restoredCents, source: 'reviewer'}});
   };
   return (
     <Panel title={`${TERMS.stateFigure}: the allotment the State authorized`}>
@@ -1705,14 +1693,14 @@ function AuthorizedPanel({
           <label className="grid gap-1 text-sm">
             Amount authorized ($)
             <Input
-              key={`a:${a?.cents ?? ""}`}
+              key={`a:${a?.cents ?? ''}`}
               type="number"
               min={0}
               step={1}
               className="w-36 text-right"
-              defaultValue={a ? a.cents / 100 : ""}
-              onBlur={(e) => {
-                if (e.target.value === "") return;
+              defaultValue={a ? a.cents / 100 : ''}
+              onBlur={e => {
+                if (e.target.value === '') return;
                 const c = Math.round(+e.target.value * 100);
                 if (c !== a?.cents) save(c, a?.restoredCents ?? 0);
               }}
@@ -1721,14 +1709,14 @@ function AuthorizedPanel({
           <label className="grid gap-1 text-sm">
             Restored or back benefits in it ($)
             <Input
-              key={`r:${a?.restoredCents ?? ""}`}
+              key={`r:${a?.restoredCents ?? ''}`}
               type="number"
               min={0}
               step={1}
               className="w-36 text-right"
               defaultValue={a ? a.restoredCents / 100 : 0}
               disabled={!a}
-              onBlur={(e) => {
+              onBlur={e => {
                 if (!a) return;
                 const r = Math.round(+e.target.value * 100);
                 if (r !== a.restoredCents) save(a.cents, r);
@@ -1739,8 +1727,8 @@ function AuthorizedPanel({
       ) : null}
       <p className="mt-2 text-sm">
         {a
-          ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ""}. Recorded at ${a.source === "intake" ? "case intake" : "review"}.`
-          : "Not recorded yet. The review cannot go past the determination step without it."}
+          ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ''}. Recorded at ${a.source === 'intake' ? 'case intake' : 'review'}.`
+          : 'Not recorded yet. The review cannot go past the determination step without it.'}
       </p>
       {V && V.authorizedCents != null && V.a.allot !== V.authorizedCents ? (
         <p className="mt-1 text-sm">
@@ -1766,9 +1754,9 @@ function ComparisonTwoPanel({
 }) {
   if (
     !V ||
-    (V.comparisonII !== "required" &&
-      V.comparisonII !== "done" &&
-      V.comparisonII !== "ineligible_unresolved" &&
+    (V.comparisonII !== 'required' &&
+      V.comparisonII !== 'done' &&
+      V.comparisonII !== 'ineligible_unresolved' &&
       !data.cmp2)
   )
     return null;
@@ -1785,10 +1773,7 @@ function ComparisonTwoPanel({
       </p>
       {!c2 ? (
         editable ? (
-          <Button
-            className="mt-3"
-            onClick={() => patch({ cmp2: { ...data.sq } })}
-          >
+          <Button className="mt-3" onClick={() => patch({cmp2: {...data.sq}})}>
             Start Comparison II from the QC figures
           </Button>
         ) : (
@@ -1808,16 +1793,16 @@ function ComparisonTwoPanel({
               <TableRow key={k}>
                 <TableCell>{l}</TableCell>
                 <TableCell className="mono text-right">
-                  {t === "n"
-                    ? k === "hh"
+                  {t === 'n'
+                    ? k === 'hh'
                       ? data.sq[k]
                       : money(data.sq[k])
                     : data.sq[k]
-                      ? "Yes"
-                      : "No"}
+                      ? 'Yes'
+                      : 'No'}
                 </TableCell>
                 <TableCell className="text-right">
-                  {t === "n" ? (
+                  {t === 'n' ? (
                     editable ? (
                       <Input
                         key={`c2:${k}:${c2[k]}`}
@@ -1826,32 +1811,30 @@ function ComparisonTwoPanel({
                         step={1}
                         aria-label={`${l}, budget month`}
                         className="ml-auto w-28 text-right"
-                        defaultValue={k === "hh" ? c2[k] : c2[k] / 100}
-                        onBlur={(e) => {
+                        defaultValue={k === 'hh' ? c2[k] : c2[k] / 100}
+                        onBlur={e => {
                           const n =
-                            k === "hh"
+                            k === 'hh'
                               ? +e.target.value
                               : Math.round(+e.target.value * 100);
-                          if (n !== c2[k]) patch({ cmp2: { ...c2, [k]: n } });
+                          if (n !== c2[k]) patch({cmp2: {...c2, [k]: n}});
                         }}
                       />
                     ) : (
                       <span className="mono">
-                        {k === "hh" ? c2[k] : money(c2[k])}
+                        {k === 'hh' ? c2[k] : money(c2[k])}
                       </span>
                     )
                   ) : editable ? (
                     <Checkbox
                       aria-label={`${l}, budget month`}
                       checked={!!c2[k]}
-                      onCheckedChange={(v) =>
-                        patch({ cmp2: { ...c2, [k]: !!v } })
-                      }
+                      onCheckedChange={v => patch({cmp2: {...c2, [k]: !!v}})}
                     />
                   ) : c2[k] ? (
-                    "Yes"
+                    'Yes'
                   ) : (
-                    "No"
+                    'No'
                   )}
                 </TableCell>
               </TableRow>
@@ -1859,14 +1842,14 @@ function ComparisonTwoPanel({
           </TableBody>
         </Table>
       )}
-      {V.comparisonII === "done" ? (
+      {V.comparisonII === 'done' ? (
         <p className="mt-2 text-sm">
-          Allotment test code {V.item71}:{" "}
+          Allotment test code {V.item71}:{' '}
           {V.item71 === 3
-            ? "Comparison II used"
+            ? 'Comparison II used'
             : V.item71 === 4
-              ? "both comparisons gave the same result"
-              : "Comparison I used"}
+              ? 'both comparisons gave the same result'
+              : 'Comparison I used'}
           .
         </p>
       ) : null}

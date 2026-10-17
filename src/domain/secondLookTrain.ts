@@ -9,16 +9,16 @@
  * Data handled: numeric case features, an error flag and error dollars; no names, addresses or identifiers; nothing is stored here.
  * Access: none - pure computation; the caller decides who may train and where the result goes. A learned list is a candidate only: it still needs the back-test, the promotion gates and a second person.
  */
-import { createHash } from "node:crypto";
-import { wilson, type LabelledCase } from "./secondLookBacktest.js";
-import { FEATURE_NAMES, type FeatureName } from "./secondLookFeatures.js";
+import {createHash} from 'node:crypto';
+import {wilson, type LabelledCase} from './secondLookBacktest.js';
+import {FEATURE_NAMES, type FeatureName} from './secondLookFeatures.js';
 import {
   STRATA,
   type Condition,
   type RuleList,
   type SecondLookRule,
   type Stratum,
-} from "./secondLookRules.js";
+} from './secondLookRules.js';
 
 export const TRAIN_LIMITS = {
   maxDepth: 3,
@@ -30,7 +30,7 @@ export const TRAIN_LIMITS = {
   minCoverShare: 0.03,
   minGain: 0.02,
 } as const;
-export type Provenance = "real" | "seeded";
+export type Provenance = 'real' | 'seeded';
 
 /** One-sided 99 percent z for a rule's lower bound (Better Government Lab snap_qc, 99% Wilson lower bound). The default; a State sets its own in config qcSafeguards.ruleZ and the caller passes it as `z`. */
 export const RULE_Z = 2.326;
@@ -50,20 +50,20 @@ export interface LearnedRuleEvidence {
   rank: number;
   stratum: Stratum;
   text: string;
-  train: { n: number; precision: number; low: number };
-  validation: { n: number; precision: number | null; low: number | null };
+  train: {n: number; precision: number; low: number};
+  validation: {n: number; precision: number | null; low: number | null};
   kept: boolean;
   reason: string;
 }
 export interface ModelCard {
-  kind: "second_look_learned_rules";
+  kind: 'second_look_learned_rules';
   provenance: Provenance;
   claimAllowed: boolean;
-  trainedOn: { n: number; months: string[]; baseRate: number | null };
-  validatedOn: { n: number; months: string[]; baseRate: number | null };
+  trainedOn: {n: number; months: string[]; baseRate: number | null};
+  validatedOn: {n: number; months: string[]; baseRate: number | null};
   limits: typeof TRAIN_LIMITS;
   baseline: {
-    name: "flag at random at the same rate";
+    name: 'flag at random at the same rate';
     precision: number | null;
   };
   rules: LearnedRuleEvidence[];
@@ -79,31 +79,31 @@ const num = (c: LabelledCase, f: FeatureName): number | null => {
   return x && x.ok ? x.value : null;
 };
 const stratumOf = (c: LabelledCase): Stratum | null => {
-  const h = num(c, "HH_size_n");
-  return h === null ? null : h <= 1 ? "1" : h <= 3 ? "2-3" : "4+";
+  const h = num(c, 'HH_size_n');
+  return h === null ? null : h <= 1 ? '1' : h <= 3 ? '2-3' : '4+';
 };
 const holds = (c: LabelledCase, k: Condition): boolean => {
   const v = num(c, k.feature);
   if (v === null) return false;
-  return k.op === ">"
+  return k.op === '>'
     ? v > k.value
-    : k.op === ">="
+    : k.op === '>='
       ? v >= k.value
-      : k.op === "<"
+      : k.op === '<'
         ? v < k.value
         : v <= k.value;
 };
 const text = (cs: Condition[]) =>
-  cs.map((k) => `${k.feature} ${k.op} ${k.value}`).join(" & ");
+  cs.map(k => `${k.feature} ${k.op} ${k.value}`).join(' & ');
 const months = (cs: readonly LabelledCase[]) =>
-  [...new Set(cs.map((c) => c.month))].sort();
+  [...new Set(cs.map(c => c.month))].sort();
 const rate = (cs: readonly LabelledCase[]) =>
-  cs.length ? cs.filter((c) => c.error).length / cs.length : null;
+  cs.length ? cs.filter(c => c.error).length / cs.length : null;
 
 /** Candidate cut points: distinct values at evenly spaced quantiles, so no cut point is an individual's value alone. */
 function cutPoints(cs: readonly LabelledCase[], f: FeatureName): number[] {
   const v = cs
-    .map((c) => num(c, f))
+    .map(c => num(c, f))
     .filter((x): x is number => x !== null)
     .sort((a, b) => a - b);
   if (v.length < TRAIN_LIMITS.minSupport) return [];
@@ -127,30 +127,29 @@ function growRule(
 ): Condition[] | null {
   let cover = [...cs];
   const conds: Condition[] = [];
-  let best = wilson(cover.filter((c) => c.error).length, cover.length).low ?? 0;
+  let best = wilson(cover.filter(c => c.error).length, cover.length).low ?? 0;
   // Broad rules generalise: a rule must cover at least 3% of the group's cases, and each added test must raise the lower bound by at least 0.02.
   const support = Math.max(
     TRAIN_LIMITS.minSupport,
     Math.ceil(TRAIN_LIMITS.minCoverShare * cs.length),
   );
   // The gain a test must add scales down for rare outcomes: 2 points suits a 15 percent rate, and would rule out every test for a 1 percent rate.
-  const baseRate = cover.filter((c) => c.error).length / (cover.length || 1);
+  const baseRate = cover.filter(c => c.error).length / (cover.length || 1);
   const minGain = Math.min(TRAIN_LIMITS.minGain, 0.13 * baseRate);
   while (conds.length < TRAIN_LIMITS.maxDepth) {
-    let pick: { k: Condition; cover: LabelledCase[]; low: number } | null =
-      null;
+    let pick: {k: Condition; cover: LabelledCase[]; low: number} | null = null;
     for (const f of FEATURE_NAMES) {
-      if (f === "HH_size_n") continue;
+      if (f === 'HH_size_n') continue;
       for (const t of cutPoints(cover, f)) {
-        for (const op of [">", "<="] as const) {
-          const k: Condition = { feature: f, op, value: t };
-          if (conds.some((x) => x.feature === f && x.op === op)) continue;
-          const sub = cover.filter((c) => holds(c, k));
+        for (const op of ['>', '<='] as const) {
+          const k: Condition = {feature: f, op, value: t};
+          if (conds.some(x => x.feature === f && x.op === op)) continue;
+          const sub = cover.filter(c => holds(c, k));
           if (sub.length < support) continue;
           const low =
-            wilson(sub.filter((c) => c.error).length, sub.length).low ?? 0;
+            wilson(sub.filter(c => c.error).length, sub.length).low ?? 0;
           if (low > best + minGain && (!pick || low > pick.low))
-            pick = { k, cover: sub, low };
+            pick = {k, cover: sub, low};
         }
       }
     }
@@ -163,22 +162,22 @@ function growRule(
 }
 
 export function learnRules(o: TrainOptions): TrainResult {
-  let rules: SecondLookRule[] = [];
+  const rules: SecondLookRule[] = [];
   const evidence: LearnedRuleEvidence[] = [];
   const warnings: string[] = [];
   for (const stratum of STRATA) {
-    let left = o.train.filter((c) => stratumOf(c) === stratum);
-    const val = o.validation.filter((c) => stratumOf(c) === stratum);
+    let left = o.train.filter(c => stratumOf(c) === stratum);
+    const val = o.validation.filter(c => stratumOf(c) === stratum);
     const base = rate(left) ?? 0;
     const floor = base;
     for (let i = 0; i < TRAIN_LIMITS.maxRulesPerStratum; i++) {
       const conds = growRule(left, floor);
       if (!conds) break;
-      const hit = left.filter((c) => conds.every((k) => holds(c, k)));
-      const tp = wilson(hit.filter((c) => c.error).length, hit.length);
-      const vh = val.filter((c) => conds.every((k) => holds(c, k)));
+      const hit = left.filter(c => conds.every(k => holds(c, k)));
+      const tp = wilson(hit.filter(c => c.error).length, hit.length);
+      const vh = val.filter(c => conds.every(k => holds(c, k)));
       const vp = wilson(
-        vh.filter((c) => c.error).length,
+        vh.filter(c => c.error).length,
         vh.length,
         o.z ?? RULE_Z,
       );
@@ -193,24 +192,24 @@ export function learnRules(o: TrainOptions): TrainResult {
         vh.length < TRAIN_LIMITS.minValidation
           ? `only ${vh.length} later cases matched (need ${TRAIN_LIMITS.minValidation})`
           : kept
-            ? "held on later cases"
-            : "did not hold on later cases";
+            ? 'held on later cases'
+            : 'did not hold on later cases';
       const rank = rules.length + 1;
       evidence.push({
         rank: kept ? rank : 0,
         stratum,
         text: text(conds),
-        train: { n: hit.length, precision: tp.estimate ?? 0, low: tp.low ?? 0 },
-        validation: { n: vh.length, precision: vp.estimate, low: vp.low },
+        train: {n: hit.length, precision: tp.estimate ?? 0, low: tp.low ?? 0},
+        validation: {n: vh.length, precision: vp.estimate, low: vp.low},
         kept,
         reason,
       });
       if (kept)
         rules.push({
           rank,
-          role: "core",
+          role: 'core',
           stratum,
-          pool: "state",
+          pool: 'state',
           conditions: conds,
           text: text(conds),
           precisionTrain: tp.estimate ?? 0,
@@ -220,7 +219,7 @@ export function learnRules(o: TrainOptions): TrainResult {
           nFlaggedState: hit.length,
         });
       const set = new Set(hit);
-      left = left.filter((c) => !set.has(c));
+      left = left.filter(c => !set.has(c));
     }
     if (val.length < TRAIN_LIMITS.minValidation * 2)
       warnings.push(
@@ -233,22 +232,22 @@ export function learnRules(o: TrainOptions): TrainResult {
     warnings.push(
       `These rules come from ${months1.length} months of cases or fewer. Add more months before relying on them.`,
     );
-  if (o.provenance === "seeded")
+  if (o.provenance === 'seeded')
     warnings.push(
-      "Seeded labels: errors were planted in clean cases. This run tests the code only. It supports no claim about real accuracy.",
+      'Seeded labels: errors were planted in clean cases. This run tests the code only. It supports no claim about real accuracy.',
     );
   if (!rules.length)
     warnings.push(
-      "No rule beat the base rate by the required lift on later cases. Nothing to deliver.",
+      'No rule beat the base rate by the required lift on later cases. Nothing to deliver.',
     );
-  const sha = createHash("sha256")
-    .update(JSON.stringify(rules.map((r) => [r.stratum, r.text])))
-    .digest("hex");
+  const sha = createHash('sha256')
+    .update(JSON.stringify(rules.map(r => [r.stratum, r.text])))
+    .digest('hex');
   const card: ModelCard = {
-    kind: "second_look_learned_rules",
+    kind: 'second_look_learned_rules',
     provenance: o.provenance,
-    claimAllowed: o.provenance === "real",
-    trainedOn: { n: o.train.length, months: months1, baseRate: rate(o.train) },
+    claimAllowed: o.provenance === 'real',
+    trainedOn: {n: o.train.length, months: months1, baseRate: rate(o.train)},
     validatedOn: {
       n: o.validation.length,
       months: months2,
@@ -256,11 +255,11 @@ export function learnRules(o: TrainOptions): TrainResult {
     },
     limits: TRAIN_LIMITS,
     baseline: {
-      name: "flag at random at the same rate",
+      name: 'flag at random at the same rate',
       precision: rate(o.validation),
     },
     rules: evidence,
     warnings,
   };
-  return { list: { fileSha256: sha, rules }, card };
+  return {list: {fileSha256: sha, rules}, card};
 }

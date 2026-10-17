@@ -8,12 +8,12 @@
  * Data handled: The user's own assignments and quiz answers; the team view lists reviewer names with progress counts.
  * Access: Any signed-in user for their own training; My team and Errors and training need training:manage; Add or check lessons needs training:author or training:verify; Error patterns needs ca:read.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has, fmtD } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, fmtD} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
+import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {
   Table,
   TableBody,
@@ -22,7 +22,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   Actions,
   AreaField,
@@ -32,7 +32,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Banner,
   Chip,
@@ -41,28 +41,28 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import Patterns from "@/pages/Training";
+} from '@/components/app/bits';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import Patterns from '@/pages/Training';
 
 const today = () => new Date().toISOString().slice(0, 7);
 const err = (e: unknown) => toast.error((e as Error).message);
 
 /** Training: take lessons, see what is assigned to you, and (for supervisors) assign training and see which errors need it. */
-export default function TrainingHub({ go }: { go: (t: string) => void }) {
+export default function TrainingHub({go}: {go: (t: string) => void}) {
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState("mine");
-  const manage = has("training:manage");
-  const author = has("training:author") || has("training:verify");
+  const [tab, setTab] = useState('mine');
+  const manage = has('training:manage');
+  const author = has('training:author') || has('training:verify');
   if (open) return <ModuleView id={open} onBack={() => setOpen(null)} />;
   const tabs: [string, string, boolean][] = [
-    ["mine", "My training", true],
-    ["library", "All lessons", true],
-    ["badges", "My badges", true],
-    ["team", "My team", manage || has("training:progress:team")],
-    ["trends", "Errors and training", manage],
-    ["patterns", "Error patterns", has("ca:read")],
-    ["create", "Add or check lessons", author],
+    ['mine', 'My training', true],
+    ['library', 'All lessons', true],
+    ['badges', 'My badges', true],
+    ['team', 'My team', manage || has('training:progress:team')],
+    ['trends', 'Errors and training', manage],
+    ['patterns', 'Error patterns', has('ca:read')],
+    ['create', 'Add or check lessons', author],
   ];
   return (
     <>
@@ -70,7 +70,7 @@ export default function TrainingHub({ go }: { go: (t: string) => void }) {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4 flex h-auto flex-wrap justify-start">
           {tabs
-            .filter((t) => t[2])
+            .filter(t => t[2])
             .map(([k, l]) => (
               <TabsTrigger key={k} value={k}>
                 {l}
@@ -78,7 +78,7 @@ export default function TrainingHub({ go }: { go: (t: string) => void }) {
             ))}
         </TabsList>
         <TabsContent value="mine">
-          <Mine onOpen={setOpen} toLibrary={() => setTab("library")} />
+          <Mine onOpen={setOpen} toLibrary={() => setTab('library')} />
         </TabsContent>
         <TabsContent value="library">
           <Library onOpen={setOpen} />
@@ -96,7 +96,7 @@ export default function TrainingHub({ go }: { go: (t: string) => void }) {
             <Trends />
           </TabsContent>
         )}
-        {has("ca:read") && (
+        {has('ca:read') && (
           <TabsContent value="patterns">
             <Patterns go={go} />
           </TabsContent>
@@ -118,7 +118,7 @@ function Mine({
   onOpen: (id: string) => void;
   toLibrary: () => void;
 }) {
-  const { data, error, loading } = useApi<any[]>("/api/training/mine");
+  const {data, error, loading} = useApi<any[]>('/api/training/mine');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (
@@ -134,7 +134,7 @@ function Mine({
         </Empty>
       ) : (
         <ul className="divide-y">
-          {data.map((a) => (
+          {data.map(a => (
             <li
               key={a.id}
               className="flex flex-wrap items-center justify-between gap-2 py-3"
@@ -150,8 +150,8 @@ function Mine({
                 <div className="text-muted-foreground">Why: {a.reason}</div>
               </div>
               {a.due && (
-                <Chip tone={a.overdue ? "bad" : "neutral"}>
-                  {a.overdue ? "Late. Was due " : "Due "}
+                <Chip tone={a.overdue ? 'bad' : 'neutral'}>
+                  {a.overdue ? 'Late. Was due ' : 'Due '}
                   {fmtD(a.due)}
                 </Chip>
               )}
@@ -163,18 +163,18 @@ function Mine({
   );
 }
 
-function Library({ onOpen }: { onOpen: (id: string) => void }) {
-  const { data, error, loading } = useApi<any[]>("/api/training/modules");
+function Library({onOpen}: {onOpen: (id: string) => void}) {
+  const {data, error, loading} = useApi<any[]>('/api/training/modules');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const list = (data ?? []).filter((m) => m.status === "published");
+  const list = (data ?? []).filter(m => m.status === 'published');
   return (
     <Panel title="All lessons">
       {!list.length ? (
         <Empty>No lessons have been published yet.</Empty>
       ) : (
         <ul className="divide-y">
-          {list.map((m) => (
+          {list.map(m => (
             <li key={m.id} className="py-3">
               <Button
                 variant="link"
@@ -182,13 +182,13 @@ function Library({ onOpen }: { onOpen: (id: string) => void }) {
                 onClick={() => onOpen(m.id)}
               >
                 {m.title}
-              </Button>{" "}
-              {m.kind === "guide" && <Chip>Guide</Chip>}{" "}
+              </Button>{' '}
+              {m.kind === 'guide' && <Chip>Guide</Chip>}{' '}
               {m.required && <Chip tone="warn">Required</Chip>}
               <div className="text-muted-foreground">{m.description}</div>
               <div className="text-sm text-muted-foreground">
-                {m.minutes ? `${m.minutes} minutes` : ""}
-                {m.element ? ` · About element ${m.element}` : ""}
+                {m.minutes ? `${m.minutes} minutes` : ''}
+                {m.element ? ` · About element ${m.element}` : ''}
               </div>
             </li>
           ))}
@@ -199,7 +199,7 @@ function Library({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 function Badges() {
-  const { data, error, loading } = useApi<any[]>("/api/training/badges/mine");
+  const {data, error, loading} = useApi<any[]>('/api/training/badges/mine');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (
@@ -208,9 +208,9 @@ function Badges() {
         <Empty>No badges yet. You earn them by passing lessons.</Empty>
       ) : (
         <ul className="space-y-2 text-sm">
-          {data.map((b) => (
+          {data.map(b => (
             <li key={b.code}>
-              <Chip tone="ok">{b.title}</Chip>{" "}
+              <Chip tone="ok">{b.title}</Chip>{' '}
               <span className="text-muted-foreground">
                 earned {fmtD(b.awardedAt)}
               </span>
@@ -222,12 +222,8 @@ function Badges() {
   );
 }
 
-function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
-  const {
-    data: m,
-    error,
-    loading,
-  } = useApi<any>(`/api/training/modules/${id}`);
+function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
+  const {data: m, error, loading} = useApi<any>(`/api/training/modules/${id}`);
   const [ans, setAns] = useState<Record<string, number[]>>({});
   const [res, setRes] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -235,10 +231,10 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
   if (error) return <ErrorBox e={error} />;
   const hasQuiz = m.lessons.some((l: any) => l.questions.length);
   const pick = (lid: string, qi: number, v: number) =>
-    setAns((a) => {
+    setAns(a => {
       const x = [...(a[lid] ?? [])];
       x[qi] = v;
-      return { ...a, [lid]: x };
+      return {...a, [lid]: x};
     });
   const total = m.lessons.reduce(
     (s: number, l: any) => s + l.questions.length,
@@ -256,7 +252,7 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
     setBusy(true);
     try {
       setRes(
-        await api("POST", `/api/training/modules/${id}/attempt`, {
+        await api('POST', `/api/training/modules/${id}/attempt`, {
           answers: ans,
         }),
       );
@@ -267,8 +263,8 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
   };
   const read = async () => {
     try {
-      await api("POST", `/api/training/modules/${id}/read`, {});
-      toast.success("Marked as read");
+      await api('POST', `/api/training/modules/${id}/read`, {});
+      toast.success('Marked as read');
     } catch (e) {
       err(e);
     }
@@ -294,7 +290,7 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
           title={l.title}
           className="mb-4"
           actions={
-            l.verification !== "verified" ? (
+            l.verification !== 'verified' ? (
               <Chip tone="warn">Not yet checked by a second person</Chip>
             ) : undefined
           }
@@ -333,7 +329,7 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
           )}
           {l.citations.length > 0 && (
             <p className="mt-3 text-xs text-muted-foreground">
-              Where this comes from: {l.citations.join("; ")}
+              Where this comes from: {l.citations.join('; ')}
             </p>
           )}
           {l.questions.map((q: any, qi: number) => (
@@ -346,10 +342,10 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
                 disabled={!!res}
                 value={
                   (ans[l.id] ?? [])[qi] === undefined
-                    ? ""
+                    ? ''
                     : String((ans[l.id] ?? [])[qi])
                 }
-                onValueChange={(v) => pick(l.id, qi, Number(v))}
+                onValueChange={v => pick(l.id, qi, Number(v))}
               >
                 {q.options.map((o: string, oi: number) => (
                   <label
@@ -368,11 +364,11 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
                   );
                   return r ? (
                     <p
-                      className={`mt-1 ${(ans[l.id] ?? [])[qi] === r.correct ? "text-ok" : "text-bad"}`}
+                      className={`mt-1 ${(ans[l.id] ?? [])[qi] === r.correct ? 'text-ok' : 'text-bad'}`}
                     >
                       {(ans[l.id] ?? [])[qi] === r.correct
-                        ? "Correct."
-                        : `Not quite. The right answer is: ${q.options[r.correct]}.`}{" "}
+                        ? 'Correct.'
+                        : `Not quite. The right answer is: ${q.options[r.correct]}.`}{' '}
                       {r.explanation}
                     </p>
                   ) : null;
@@ -384,14 +380,14 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
       {hasQuiz ? (
         res ? (
           <div role="status">
-            <Banner tone={res.passed ? "ok" : "warn"}>
-              You scored {res.score}%. The pass mark is {res.passScore}%.{" "}
+            <Banner tone={res.passed ? 'ok' : 'warn'}>
+              You scored {res.score}%. The pass mark is {res.passScore}%.{' '}
               {res.passed
-                ? "You passed."
-                : "You did not pass this time. Ask your supervisor if you have attempts left."}
+                ? 'You passed.'
+                : 'You did not pass this time. Ask your supervisor if you have attempts left.'}
               {res.badges?.length
-                ? ` You earned: ${res.badges.join(", ")}.`
-                : ""}
+                ? ` You earned: ${res.badges.join(', ')}.`
+                : ''}
             </Banner>
           </div>
         ) : (
@@ -407,14 +403,14 @@ function ModuleView({ id, onBack }: { id: string; onBack: () => void }) {
 }
 
 function Team() {
-  const prog = useApi<any[]>("/api/training/progress");
-  const mods = useApi<any[]>("/api/training/modules");
-  const [f, setF] = useState({ moduleId: "", due: "", reason: "" });
+  const prog = useApi<any[]>('/api/training/progress');
+  const mods = useApi<any[]>('/api/training/modules');
+  const [f, setF] = useState({moduleId: '', due: '', reason: ''});
   const [who, setWho] = useState<string[]>([]);
   const chk = useCheck([
-    ["lesson", !!f.moduleId, "Choose a lesson"],
-    ["who", who.length > 0, "Choose at least one person"],
-    ["why", f.reason.trim().length >= 3, "Say why you are assigning this"],
+    ['lesson', !!f.moduleId, 'Choose a lesson'],
+    ['who', who.length > 0, 'Choose at least one person'],
+    ['why', f.reason.trim().length >= 3, 'Say why you are assigning this'],
   ]);
   if (prog.loading || mods.loading) return <Loading />;
   if (prog.error) return <ErrorBox e={prog.error} />;
@@ -422,12 +418,12 @@ function Team() {
   const send = async () => {
     if (!ok) return;
     try {
-      await api("POST", `/api/training/modules/${f.moduleId}/push`, {
+      await api('POST', `/api/training/modules/${f.moduleId}/push`, {
         userIds: who,
         reason: f.reason.trim(),
-        ...(f.due ? { due: f.due } : {}),
+        ...(f.due ? {due: f.due} : {}),
       });
-      toast.success("Lesson assigned");
+      toast.success('Lesson assigned');
       setWho([]);
       prog.reload();
     } catch (e) {
@@ -445,24 +441,24 @@ function Team() {
           <PickField
             className="max-w-md"
             label="Lesson"
-            id={chk.id("lesson")}
-            error={chk.err("lesson")}
+            id={chk.id('lesson')}
+            error={chk.err('lesson')}
             placeholder="Choose a lesson"
             value={f.moduleId}
-            onChange={(v) => setF({ ...f, moduleId: v })}
+            onChange={v => setF({...f, moduleId: v})}
             options={(mods.data ?? [])
-              .filter((m) => m.status === "published")
-              .map((m) => ({ value: m.id, label: m.title }))}
+              .filter(m => m.status === 'published')
+              .map(m => ({value: m.id, label: m.title}))}
           />
-          <Group legend="People" id={chk.id("who")} error={chk.err("who")}>
-            {(prog.data ?? []).map((p) => (
+          <Group legend="People" id={chk.id('who')} error={chk.err('who')}>
+            {(prog.data ?? []).map(p => (
               <CheckRow
                 key={p.userId}
                 label={p.name}
                 checked={who.includes(p.userId)}
-                onChange={(v) =>
+                onChange={v =>
                   setWho(
-                    v ? [...who, p.userId] : who.filter((x) => x !== p.userId),
+                    v ? [...who, p.userId] : who.filter(x => x !== p.userId),
                   )
                 }
               />
@@ -474,14 +470,14 @@ function Team() {
             label="Due date"
             type="date"
             value={f.due}
-            onChange={(e) => setF({ ...f, due: e.target.value })}
+            onChange={e => setF({...f, due: e.target.value})}
           />
           <TextField
             label="Why are you assigning this?"
-            id={chk.id("why")}
-            error={chk.err("why")}
+            id={chk.id('why')}
+            error={chk.err('why')}
             value={f.reason}
-            onChange={(e) => setF({ ...f, reason: e.target.value })}
+            onChange={e => setF({...f, reason: e.target.value})}
           />
           <Actions>
             <Button type="submit">Assign</Button>
@@ -501,7 +497,7 @@ function Team() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(prog.data ?? []).map((p) => (
+            {(prog.data ?? []).map(p => (
               <TableRow key={p.userId}>
                 <TableCell className="font-medium">{p.name}</TableCell>
                 <TableCell>{p.passed}</TableCell>
@@ -509,7 +505,7 @@ function Team() {
                   {p.outstanding ? (
                     <Chip tone="warn">{p.outstanding}</Chip>
                   ) : (
-                    "0"
+                    '0'
                   )}
                 </TableCell>
               </TableRow>
@@ -524,7 +520,7 @@ function Team() {
 function Trends() {
   const [end, setEnd] = useState(today());
   const [n, setN] = useState(3);
-  const { data, error, loading } = useApi<any>(
+  const {data, error, loading} = useApi<any>(
     `/api/training/error-trends?endMonth=${end}&months=${n}`,
     [],
   );
@@ -539,15 +535,15 @@ function Trends() {
           label="Last month to include"
           type="month"
           value={end}
-          onChange={(e) => e.target.value && setEnd(e.target.value)}
+          onChange={e => e.target.value && setEnd(e.target.value)}
         />
         <PickField
           className="w-52"
           label="Months to compare"
           value={String(n)}
-          onChange={(v) => v && setN(Number(v))}
+          onChange={v => v && setN(Number(v))}
           placeholder="3"
-          options={[1, 2, 3, 6, 12].map((x) => ({
+          options={[1, 2, 3, 6, 12].map(x => ({
             value: String(x),
             label: String(x),
           }))}
@@ -563,8 +559,8 @@ function Trends() {
         <>
           {data.uncovered.length > 0 && (
             <Banner tone="warn">
-              No training covers element{data.uncovered.length > 1 ? "s" : ""}{" "}
-              {data.uncovered.join(", ")}, and errors were found there.
+              No training covers element{data.uncovered.length > 1 ? 's' : ''}{' '}
+              {data.uncovered.join(', ')}, and errors were found there.
             </Banner>
           )}
           <Table aria-label="Errors by element, now and before">
@@ -587,9 +583,9 @@ function Trends() {
                   <TableCell>{e.current}</TableCell>
                   <TableCell>{e.previous}</TableCell>
                   <TableCell>
-                    {e.trend === "up" ? (
+                    {e.trend === 'up' ? (
                       <Chip tone="bad">Going up</Chip>
-                    ) : e.trend === "down" ? (
+                    ) : e.trend === 'down' ? (
                       <Chip tone="ok">Going down</Chip>
                     ) : (
                       <Chip>Steady</Chip>
@@ -597,7 +593,7 @@ function Trends() {
                   </TableCell>
                   <TableCell>
                     {e.modules.length ? (
-                      e.modules.map((m: any) => m.title).join(", ")
+                      e.modules.map((m: any) => m.title).join(', ')
                     ) : (
                       <Chip tone="warn">None</Chip>
                     )}
@@ -613,26 +609,26 @@ function Trends() {
 }
 
 function Author() {
-  const list = useApi<any[]>("/api/training/modules");
-  const [json, setJson] = useState("");
+  const list = useApi<any[]>('/api/training/modules');
+  const [json, setJson] = useState('');
   const add = async () => {
     try {
       JSON.parse(json);
     } catch {
       return toast.error(
-        "That is not valid JSON. Check for a missing comma or quote.",
+        'That is not valid JSON. Check for a missing comma or quote.',
       );
     }
     try {
-      await api("POST", "/api/training/modules", JSON.parse(json));
-      toast.success("Saved as a draft");
-      setJson("");
+      await api('POST', '/api/training/modules', JSON.parse(json));
+      toast.success('Saved as a draft');
+      setJson('');
       list.reload();
     } catch (e) {
       err(e);
     }
   };
-  const drafts = (list.data ?? []).filter((m) => m.status === "draft");
+  const drafts = (list.data ?? []).filter(m => m.status === 'draft');
   return (
     <>
       <Panel
@@ -646,7 +642,7 @@ function Author() {
             rows={8}
             className="[&_textarea]:mono"
             value={json}
-            onChange={(e) => setJson(e.target.value)}
+            onChange={e => setJson(e.target.value)}
           />
           <Actions>
             <Button type="submit" disabled={!json.trim()}>
@@ -662,7 +658,7 @@ function Author() {
           </Empty>
         ) : (
           <ul className="divide-y">
-            {drafts.map((m) => (
+            {drafts.map(m => (
               <Draft key={m.id} m={m} onDone={list.reload} />
             ))}
           </ul>
@@ -672,16 +668,16 @@ function Author() {
   );
 }
 
-function Draft({ m, onDone }: { m: any; onDone: () => void }) {
-  const { data, reload } = useApi<any>(`/api/training/modules/${m.id}`);
-  const [note, setNote] = useState("");
+function Draft({m, onDone}: {m: any; onDone: () => void}) {
+  const {data, reload} = useApi<any>(`/api/training/modules/${m.id}`);
+  const [note, setNote] = useState('');
   const verify = async (lid: string) => {
     try {
-      await api("POST", `/api/training/lessons/${lid}/verify`, {
+      await api('POST', `/api/training/lessons/${lid}/verify`, {
         note: note.trim(),
       });
-      toast.success("Lesson checked");
-      setNote("");
+      toast.success('Lesson checked');
+      setNote('');
       reload();
     } catch (e) {
       err(e);
@@ -689,8 +685,8 @@ function Draft({ m, onDone }: { m: any; onDone: () => void }) {
   };
   const publish = async () => {
     try {
-      await api("POST", `/api/training/modules/${m.id}/publish`, {});
-      toast.success("Published");
+      await api('POST', `/api/training/modules/${m.id}/publish`, {});
+      toast.success('Published');
       onDone();
     } catch (e) {
       err(e);
@@ -702,15 +698,15 @@ function Draft({ m, onDone }: { m: any; onDone: () => void }) {
       {(data?.lessons ?? []).map((l: any) => (
         <div key={l.id} className="mt-2 flex flex-wrap items-end gap-3">
           <span>{l.title}</span>
-          {l.verification === "verified" ? (
+          {l.verification === 'verified' ? (
             <Chip tone="ok">Checked</Chip>
-          ) : has("training:verify") ? (
+          ) : has('training:verify') ? (
             <>
               <TextField
                 label="What did you check against the source?"
                 className="w-72"
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                onChange={e => setNote(e.target.value)}
               />
               <Button
                 variant="outline"
@@ -726,7 +722,7 @@ function Draft({ m, onDone }: { m: any; onDone: () => void }) {
           )}
         </div>
       ))}
-      {has("training:manage") && (
+      {has('training:manage') && (
         <Button className="mt-3" onClick={publish}>
           Publish
         </Button>

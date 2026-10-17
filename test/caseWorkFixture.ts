@@ -8,8 +8,8 @@
  * Data handled: synthetic test data only.
  * Access: none - test helper.
  */
-import type { CaseService } from "../src/domain/cases.js";
-import type { Principal } from "../src/policy/permissions.js";
+import type {CaseService} from '../src/domain/cases.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 /** Takes a case from Open to the Determination stage with every gate on it met (tasks done, open suggestions decided, comparison reviewed, findings entered when over tolerance), ready to leave Determination. */
 export async function workCaseToDetermination(
@@ -24,28 +24,28 @@ export async function workCaseToDetermination(
   await svc.update(
     rev,
     caseId,
-    { tasks: g.data.tasks.map((t: any) => ({ ...t, st: "Done" as const })) },
+    {tasks: g.data.tasks.map((t: any) => ({...t, st: 'Done' as const}))},
     g.summary.version,
   );
   // decide open model suggestions
-  for (const t of g.hitl.filter((x: any) => x.status === "open"))
+  for (const t of g.hitl.filter((x: any) => x.status === 'open'))
     await svc.decideSuggestion(
       rev,
       t.id,
       false,
-      "Reviewed; not needed for this case",
+      'Reviewed; not needed for this case',
     );
   g = await svc.get(rev, caseId);
   await svc.advance(rev, caseId, g.summary.version);
   g = await svc.get(rev, caseId);
   let V = g.variance!;
   // Comparison II (Handbook 310 s.621.4): here the verified budget-month circumstances are the same as the sample month's.
-  if (V.comparisonII === "required") {
-    await svc.update(rev, caseId, { cmp2: g.data.sq }, g.summary.version);
+  if (V.comparisonII === 'required') {
+    await svc.update(rev, caseId, {cmp2: g.data.sq}, g.summary.version);
     g = await svc.get(rev, caseId);
     V = g.variance!;
   }
-  const patch: any = { compReviewed: true };
+  const patch: any = {compReviewed: true};
   if (V.over)
     patch.findings = [
       {
@@ -74,14 +74,14 @@ export async function workCase(
   await svc.advance(rev, caseId, g.summary.version);
   g = await svc.get(rev, caseId);
   const words =
-    "The reviewer completed the independent review of the household record and verified each element against collateral sources before coding the result of the review, and recorded each variance with its cause.";
+    'The reviewer completed the independent review of the household record and verified each element against collateral sources before coding the result of the review, and recorded each variance with its cause.';
   await svc.update(
     rev,
     caseId,
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map((d: any) => ({ ...d, st: "Filed" as const })),
+      docs: g.data.docs.map((d: any) => ({...d, st: 'Filed' as const})),
     },
     g.summary.version,
   );

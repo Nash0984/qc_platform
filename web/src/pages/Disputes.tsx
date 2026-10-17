@@ -10,9 +10,9 @@
  * Data handled: Review numbers, office, dates and free-text findings and reasons; no household identifiers.
  * Access: dispute:respond or dispute:decide to open the page. Starting and recording the clock follows the server; requesting arbitration, closing and recording the decision need dispute:decide with step-up.
  */
-import { useState } from "react";
-import { api, has, fmtD, marks, cite } from "@/lib/api";
-import { useApi, useStepUp } from "@/lib/hooks";
+import {useState} from 'react';
+import {api, has, fmtD, marks, cite} from '@/lib/api';
+import {useApi, useStepUp} from '@/lib/hooks';
 import {
   Chip,
   Empty,
@@ -21,10 +21,10 @@ import {
   PageHead,
   Panel,
   SummaryBox,
-} from "@/components/app/bits";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+} from '@/components/app/bits';
+import {Button} from '@/components/ui/button';
+import {Label} from '@/components/ui/label';
+import {Checkbox} from '@/components/ui/checkbox';
 import {
   Actions,
   AreaField,
@@ -32,7 +32,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Table,
   TableCaption,
@@ -41,30 +41,30 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { toast } from "sonner";
-import { fmtLong, plural } from "@/lib/terms";
+} from '@/components/ui/dialog';
+import {toast} from 'sonner';
+import {fmtLong, plural} from '@/lib/terms';
 
 const clockChip = (d: any) => {
-  if (d.status !== "Informal resolution")
+  if (d.status !== 'Informal resolution')
     return <Chip tone="neutral">{d.status}</Chip>;
   if (!d.windowOpen) return <Chip tone="bad">No time left to request</Chip>;
   if (d.overdue)
     return (
       <Chip tone="bad">
-        {plural(Math.abs(d.daysRemaining), "day")} past the last day
+        {plural(Math.abs(d.daysRemaining), 'day')} past the last day
       </Chip>
     );
   return (
-    <Chip tone={d.daysRemaining <= 5 ? "warn" : "neutral"}>
-      {plural(d.daysRemaining, "day")} left to ask
+    <Chip tone={d.daysRemaining <= 5 ? 'warn' : 'neutral'}>
+      {plural(d.daysRemaining, 'day')} left to ask
     </Chip>
   );
 };
@@ -86,16 +86,16 @@ function Detail({
   } = useApi<any>(`/api/disputes/${id}`);
   const stepUp = useStepUp();
   const [f, setF] = useState({
-    requestDate: "",
-    basis: "email received",
-    regionCopiedOn: "",
-    reason: "",
-    decision: "Regional finding upheld",
-    decisionDate: "",
-    note: "",
-    letterReceived: "",
-    finding: "",
-    closeReason: "",
+    requestDate: '',
+    basis: 'email received',
+    regionCopiedOn: '',
+    reason: '',
+    decision: 'Regional finding upheld',
+    decisionDate: '',
+    note: '',
+    letterReceived: '',
+    finding: '',
+    closeReason: '',
   });
   const set =
     (k: keyof typeof f) =>
@@ -104,10 +104,10 @@ function Detail({
         HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
       >,
     ) =>
-      setF({ ...f, [k]: e.target.value });
+      setF({...f, [k]: e.target.value});
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const decide = has("dispute:decide");
+  const decide = has('dispute:decide');
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
@@ -131,18 +131,18 @@ function Detail({
       </div>
       <p className="text-sm">
         Findings letter received <b>{fmtD(d.letterReceived)}</b>. Day 1 is the
-        next day. Disposition (the State's final decision) was{" "}
+        next day. Disposition (the State's final decision) was{' '}
         <b>{d.daysLateDisposition}</b> day
-        {d.daysLateDisposition === 1 ? "" : "s"} late
+        {d.daysLateDisposition === 1 ? '' : 's'} late
         {d.daysLateDisposition
-          ? `, so ${d.daysLateDisposition} day${d.daysLateDisposition === 1 ? "" : "s"} come off the 20.`
-          : "."}
+          ? `, so ${d.daysLateDisposition} day${d.daysLateDisposition === 1 ? '' : 's'} come off the 20.`
+          : '.'}
       </p>
       <Panel title="Regional Office findings">
         <ul className="space-y-1 text-sm">
           {d.letters.map((l: any, i: number) => (
             <li key={i}>
-              <span className="mono text-xs">{fmtD(l.received)}</span> ·{" "}
+              <span className="mono text-xs">{fmtD(l.received)}</span> ·{' '}
               {l.finding}
             </li>
           ))}
@@ -150,7 +150,7 @@ function Detail({
       </Panel>
       <Panel
         title="What to send with the request"
-        hint={cite("dispute_request")}
+        hint={cite('dispute_request')}
       >
         <ul className="space-y-2">
           {d.packetItems.map((t: string, i: number) => (
@@ -158,15 +158,15 @@ function Detail({
               <Checkbox
                 id={`pk-${i}`}
                 checked={!!d.packet[String(i)]}
-                disabled={d.status !== "Informal resolution"}
-                onCheckedChange={(v) =>
+                disabled={d.status !== 'Informal resolution'}
+                onCheckedChange={v =>
                   run(
                     () =>
-                      api("PUT", `/api/disputes/${id}/packet`, {
+                      api('PUT', `/api/disputes/${id}/packet`, {
                         ...d.packet,
                         [String(i)]: !!v,
                       }),
-                    "Saved",
+                    'Saved',
                   )
                 }
               />
@@ -181,7 +181,7 @@ function Detail({
           the case, but more may be sent within the 20 days.
         </p>
       </Panel>
-      {d.status === "Informal resolution" && (
+      {d.status === 'Informal resolution' && (
         <>
           <Panel title="Revised findings letter" hint="Starts a new 20 days">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -189,12 +189,12 @@ function Detail({
                 label="Date received"
                 type="date"
                 value={f.letterReceived}
-                onChange={set("letterReceived")}
+                onChange={set('letterReceived')}
               />
               <TextField
                 label="What the revised finding says"
                 value={f.finding}
-                onChange={set("finding")}
+                onChange={set('finding')}
               />
             </div>
             <Button
@@ -203,11 +203,11 @@ function Detail({
               onClick={() =>
                 run(
                   () =>
-                    api("POST", `/api/disputes/${id}/revised-letter`, {
+                    api('POST', `/api/disputes/${id}/revised-letter`, {
                       letterReceived: f.letterReceived,
                       finding: f.finding,
                     }),
-                  "New period started",
+                  'New period started',
                 )
               }
             >
@@ -224,32 +224,32 @@ function Detail({
                   label="Date of request"
                   type="date"
                   value={f.requestDate}
-                  onChange={set("requestDate")}
+                  onChange={set('requestDate')}
                 />
                 <PickField
                   label="That date is"
                   value={f.basis}
-                  onChange={(v) => setF({ ...f, basis: v || "email received" })}
+                  onChange={v => setF({...f, basis: v || 'email received'})}
                   options={[
                     {
-                      value: "email received",
-                      label: "The day the email reached the arbitrator",
+                      value: 'email received',
+                      label: 'The day the email reached the arbitrator',
                     },
-                    { value: "postmark", label: "The postmark" },
+                    {value: 'postmark', label: 'The postmark'},
                   ]}
                 />
                 <TextField
                   label="Copy sent to the Regional Office on"
                   type="date"
                   value={f.regionCopiedOn}
-                  onChange={set("regionCopiedOn")}
+                  onChange={set('regionCopiedOn')}
                 />
               </div>
               <AreaField
                 className="mt-3"
                 label="Why the State disagrees"
                 value={f.reason}
-                onChange={set("reason")}
+                onChange={set('reason')}
               />
               <Button
                 className="mt-3"
@@ -257,14 +257,14 @@ function Detail({
                   run(
                     () =>
                       stepUp(() =>
-                        api("POST", `/api/disputes/${id}/arbitration-request`, {
+                        api('POST', `/api/disputes/${id}/arbitration-request`, {
                           requestDate: f.requestDate,
                           basis: f.basis,
                           regionCopiedOn: f.regionCopiedOn,
                           reason: f.reason,
                         }),
                       ),
-                    "Arbitration request recorded",
+                    'Arbitration request recorded',
                   )
                 }
               >
@@ -277,7 +277,7 @@ function Detail({
               <TextField
                 label="Reason"
                 value={f.closeReason}
-                onChange={set("closeReason")}
+                onChange={set('closeReason')}
               />
               <Button
                 className="mt-3"
@@ -286,11 +286,11 @@ function Detail({
                   run(
                     () =>
                       stepUp(() =>
-                        api("POST", `/api/disputes/${id}/close`, {
+                        api('POST', `/api/disputes/${id}/close`, {
                           reason: f.closeReason,
                         }),
                       ),
-                    "Closed",
+                    'Closed',
                   )
                 }
               >
@@ -300,14 +300,14 @@ function Detail({
           )}
         </>
       )}
-      {d.status === "Arbitration requested" && (
+      {d.status === 'Arbitration requested' && (
         <Panel title="Request sent">
           <p className="text-sm">
             Dated {fmtD(d.requestDate)} (
-            {d.requestBasis === "postmark"
-              ? "postmark"
-              : "the day the email reached the arbitrator"}
-            ). Regional Office copied {fmtD(d.regionCopiedOn)}.{" "}
+            {d.requestBasis === 'postmark'
+              ? 'postmark'
+              : 'the day the email reached the arbitrator'}
+            ). Regional Office copied {fmtD(d.regionCopiedOn)}.{' '}
             {d.requestReason}
           </p>
           {decide && (
@@ -319,39 +319,39 @@ function Detail({
                 <PickField
                   label="Decision"
                   value={f.decision}
-                  onChange={(v) =>
-                    setF({ ...f, decision: v || "State finding upheld" })
+                  onChange={v =>
+                    setF({...f, decision: v || 'State finding upheld'})
                   }
                   options={[
-                    "State finding upheld",
-                    "Regional finding upheld",
-                    "Alternate finding",
-                  ].map((x) => ({ value: x, label: x }))}
+                    'State finding upheld',
+                    'Regional finding upheld',
+                    'Alternate finding',
+                  ].map(x => ({value: x, label: x}))}
                 />
                 <TextField
                   label="Date of decision"
                   type="date"
                   value={f.decisionDate}
-                  onChange={set("decisionDate")}
+                  onChange={set('decisionDate')}
                 />
               </div>
               <AreaField
                 label="Arbitrator's reasoning, in short"
                 value={f.note}
-                onChange={set("note")}
+                onChange={set('note')}
               />
               <Button
                 onClick={() =>
                   run(
                     () =>
                       stepUp(() =>
-                        api("POST", `/api/disputes/${id}/decision`, {
+                        api('POST', `/api/disputes/${id}/decision`, {
                           decision: f.decision,
                           decisionDate: f.decisionDate,
                           note: f.note,
                         }),
                       ),
-                    "Decision recorded",
+                    'Decision recorded',
                   )
                 }
               >
@@ -361,7 +361,7 @@ function Detail({
           )}
         </Panel>
       )}
-      {d.status === "Decided" && (
+      {d.status === 'Decided' && (
         <Panel title="Decision">
           <p className="text-sm">
             <b>{d.decision}</b> on {fmtLong(d.decisionDate)}. {d.decisionNote}
@@ -372,7 +372,7 @@ function Detail({
           </p>
         </Panel>
       )}
-      {d.status === "Closed" && (
+      {d.status === 'Closed' && (
         <Panel title="Closed without arbitration">
           <p className="text-sm">{d.closedReason}</p>
         </Panel>
@@ -385,22 +385,22 @@ function Detail({
 }
 
 export default function Disputes() {
-  const { data, error, loading, reload } = useApi<any[]>("/api/disputes");
-  const cases = useApi<any[]>("/api/cases");
+  const {data, error, loading, reload} = useApi<any[]>('/api/disputes');
+  const cases = useApi<any[]>('/api/cases');
   const [open, setOpen] = useState<string | null>(null);
   const [f, setF] = useState({
-    caseId: "",
-    letterReceived: "",
-    finding: "",
-    disposedOn: "",
+    caseId: '',
+    letterReceived: '',
+    finding: '',
+    disposedOn: '',
   });
   const chk = useCheck([
-    ["case", !!f.caseId, "Choose the review the letter is about"],
-    ["letter", !!f.letterReceived, "Enter the date the State got the letter"],
+    ['case', !!f.caseId, 'Choose the review the letter is about'],
+    ['letter', !!f.letterReceived, 'Enter the date the State got the letter'],
     [
-      "finding",
+      'finding',
       f.finding.trim().length >= 3,
-      "Write what the Regional Office disagrees with",
+      'Write what the Regional Office disagrees with',
     ],
   ]);
   if (loading) return <Loading />;
@@ -433,15 +433,15 @@ export default function Disputes() {
               };
               if (f.disposedOn) b.disposedOn = f.disposedOn;
               const r: any = await api(
-                "POST",
+                'POST',
                 `/api/cases/${f.caseId}/disputes`,
                 b,
               );
               setF({
-                caseId: "",
-                letterReceived: "",
-                finding: "",
-                disposedOn: "",
+                caseId: '',
+                letterReceived: '',
+                finding: '',
+                disposedOn: '',
               });
               await reload();
               setOpen(r.id);
@@ -451,27 +451,27 @@ export default function Disputes() {
           })}
         >
           <PickField
-            id={chk.id("case")}
-            error={chk.err("case")}
+            id={chk.id('case')}
+            error={chk.err('case')}
             className="max-w-xl"
             label="Review"
             hint="Only reviews that are cleared can be disputed."
             placeholder="Choose a cleared review"
             value={f.caseId}
-            onChange={(v) => setF({ ...f, caseId: v })}
+            onChange={v => setF({...f, caseId: v})}
             options={eligible.map((c: any) => ({
               value: c.id,
               label: `${c.reviewNo} · ${c.head}`,
             }))}
           />
           <TextField
-            id={chk.id("letter")}
-            error={chk.err("letter")}
+            id={chk.id('letter')}
+            error={chk.err('letter')}
             className="max-w-[12rem]"
             label="Date the State got the letter"
             type="date"
             value={f.letterReceived}
-            onChange={(e) => setF({ ...f, letterReceived: e.target.value })}
+            onChange={e => setF({...f, letterReceived: e.target.value})}
           />
           <TextField
             optional
@@ -480,15 +480,15 @@ export default function Disputes() {
             hint="Disposed means the State gave its final decision on the review. Fill this in only if the review has no clearance date."
             type="date"
             value={f.disposedOn}
-            onChange={(e) => setF({ ...f, disposedOn: e.target.value })}
+            onChange={e => setF({...f, disposedOn: e.target.value})}
           />
           <TextField
-            id={chk.id("finding")}
-            error={chk.err("finding")}
+            id={chk.id('finding')}
+            error={chk.err('finding')}
             className="max-w-xl"
             label="What the Regional Office disagrees with"
             value={f.finding}
-            onChange={(e) => setF({ ...f, finding: e.target.value })}
+            onChange={e => setF({...f, finding: e.target.value})}
           />
           <Actions>
             <Button type="submit">
@@ -511,13 +511,13 @@ export default function Disputes() {
             <TableHeader>
               <TableRow>
                 {[
-                  "Review",
-                  "Office",
-                  "Letter received",
-                  "Last day to request",
-                  "Status",
-                  "",
-                ].map((h) => (
+                  'Review',
+                  'Office',
+                  'Letter received',
+                  'Last day to request',
+                  'Status',
+                  '',
+                ].map(h => (
                   <TableHead key={h}>
                     {h || <span className="sr-only">Actions</span>}
                   </TableHead>
@@ -525,7 +525,7 @@ export default function Disputes() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(data ?? []).map((d) => (
+              {(data ?? []).map(d => (
                 <TableRow key={d.id}>
                   <TableCell className="mono">{d.reviewNo}</TableCell>
                   <TableCell>{d.office}</TableCell>
@@ -547,7 +547,7 @@ export default function Disputes() {
           </Table>
         )}
       </Panel>
-      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
+      <Dialog open={open !== null} onOpenChange={o => !o && setOpen(null)}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Dispute</DialogTitle>

@@ -9,11 +9,11 @@
  * Data handled: staff names, email addresses, roles, offices and the date each account was last used; the reviewer's optional note. No case data.
  * Access: open with access:notices (security manager, security auditor). Keep and Remove need access:review. Nobody decides on their own account. The warning that scheduled checks are off reads System health and shows only with ops:read or ops:manage.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has, hasAny, roleName } from "@/lib/api";
-import { useApi, useStepUp } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, hasAny, roleName} from '@/lib/api';
+import {useApi, useStepUp} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
 import {
   Banner,
   Chip,
@@ -22,7 +22,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Table,
   TableBody,
@@ -30,7 +30,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -38,39 +38,39 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { AreaField } from "@/components/app/form";
+} from '@/components/ui/dialog';
+import {AreaField} from '@/components/app/form';
 
 /** Dates of events, in the reader's own time zone (fmtD is for calendar dates and reads them as UTC). */
 const fmtD = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
+  new Date(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
   });
 const scopeName = (s: string) =>
-  s === "privileged"
-    ? "Privileged accounts (every 3 months)"
-    : "All other accounts (every 12 months)";
+  s === 'privileged'
+    ? 'Privileged accounts (every 3 months)'
+    : 'All other accounts (every 12 months)';
 
 export default function AccessReviews() {
-  const { data, error, loading, reload } = useApi<any[]>("/api/access-reviews");
+  const {data, error, loading, reload} = useApi<any[]>('/api/access-reviews');
   const [pick, setPick] = useState<string | null>(null);
   // Only people who can read System health learn whether the scheduled checks run.
   const watch = useApi<any>(
-    hasAny("ops:read", "ops:manage") ? "/api/ops/status" : null,
+    hasAny('ops:read', 'ops:manage') ? '/api/ops/status' : null,
   );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const current =
-    pick ?? data?.find((r) => !r.completedAt)?.id ?? data?.[0]?.id ?? null;
+    pick ?? data?.find(r => !r.completedAt)?.id ?? data?.[0]?.id ?? null;
   return (
     <>
       <PageHead
         title="Access reviews"
         sub="Check that each account still needs its access."
       />
-      {has("access:review") ? (
+      {has('access:review') ? (
         <p className="usa-hint mb-3">
           Remove switches the account off at once.
         </p>
@@ -107,7 +107,7 @@ export default function AccessReviews() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((r) => {
+              {data.map(r => {
                 const late = !r.completedAt && new Date(r.dueAt) < new Date();
                 return (
                   <TableRow key={r.id}>
@@ -120,16 +120,16 @@ export default function AccessReviews() {
                       {r.completedAt
                         ? `Finished ${fmtD(r.completedAt)}`
                         : `${r.decided} of ${r.accounts} decided`}
-                      {r.removed ? `, ${r.removed} removed` : ""}
+                      {r.removed ? `, ${r.removed} removed` : ''}
                     </TableCell>
                     <TableCell>
                       <Button
-                        variant={r.id === current ? "default" : "outline"}
+                        variant={r.id === current ? 'default' : 'outline'}
                         size="sm"
                         aria-pressed={r.id === current}
                         onClick={() => setPick(r.id)}
                       >
-                        {r.id === current ? "Showing" : "Show"}
+                        {r.id === current ? 'Showing' : 'Show'}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -142,7 +142,7 @@ export default function AccessReviews() {
       {current && (
         <ReviewAccounts
           id={current}
-          closed={!!data?.find((r) => r.id === current)?.completedAt}
+          closed={!!data?.find(r => r.id === current)?.completedAt}
           onChange={reload}
         />
       )}
@@ -159,40 +159,40 @@ function ReviewAccounts({
   closed: boolean;
   onChange: () => void;
 }) {
-  const { data, error, loading, reload } = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<any[]>(
     `/api/access-reviews/${id}`,
   );
   const [removing, setRemoving] = useState<any | null>(null);
   const stepUp = useStepUp();
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState('');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const decide = async (
     userId: string,
-    decision: "keep" | "remove",
+    decision: 'keep' | 'remove',
     n?: string,
   ) => {
     try {
       const send = () =>
-        api("POST", `/api/access-reviews/${id}/accounts/${userId}`, {
+        api('POST', `/api/access-reviews/${id}/accounts/${userId}`, {
           decision,
           note: n,
         });
       // Removing access switches an account off, so it asks for a fresh second-factor check first.
-      if (decision === "remove") await stepUp(send);
+      if (decision === 'remove') await stepUp(send);
       else await send();
       toast.success(
-        decision === "keep" ? "Kept" : "Removed. The account is turned off.",
+        decision === 'keep' ? 'Kept' : 'Removed. The account is turned off.',
       );
       setRemoving(null);
-      setNote("");
+      setNote('');
       reload();
       onChange();
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
-  const can = has("access:review") && !closed;
+  const can = has('access:review') && !closed;
   return (
     <Panel title="Accounts in this review">
       {!data?.length ? (
@@ -208,42 +208,42 @@ function ReviewAccounts({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map((a) => (
+            {data.map(a => (
               <TableRow key={a.userId}>
                 <TableCell>
                   {a.name}
                   <div className="text-xs text-muted-foreground">
                     {a.email}
-                    {a.office ? ` · ${a.office}` : ""}
-                    {a.kind === "service" ? " · service account" : ""}
+                    {a.office ? ` · ${a.office}` : ''}
+                    {a.kind === 'service' ? ' · service account' : ''}
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-normal">
                   {a.roles
-                    ? a.roles.split(",").map(roleName).join(", ")
-                    : "No roles"}
+                    ? a.roles.split(',').map(roleName).join(', ')
+                    : 'No roles'}
                 </TableCell>
                 <TableCell>
-                  {a.lastActiveAt ? fmtD(a.lastActiveAt) : "Never"}
+                  {a.lastActiveAt ? fmtD(a.lastActiveAt) : 'Never'}
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
                   {a.decision ? (
                     <>
-                      <Chip tone={a.decision === "keep" ? "ok" : "bad"}>
-                        {a.decision === "keep" ? "Kept" : "Removed"}
+                      <Chip tone={a.decision === 'keep' ? 'ok' : 'bad'}>
+                        {a.decision === 'keep' ? 'Kept' : 'Removed'}
                       </Chip>
                       <div className="text-xs text-muted-foreground">
                         {a.decidedBy}, {fmtD(a.decidedAt)}
                       </div>
                     </>
                   ) : a.self ? (
-                    "Someone else must review your access"
+                    'Someone else must review your access'
                   ) : can ? (
                     <div className="flex gap-2">
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => decide(a.userId, "keep")}
+                        onClick={() => decide(a.userId, 'keep')}
                         aria-label={`Keep ${a.name}'s access`}
                       >
                         Keep
@@ -258,7 +258,7 @@ function ReviewAccounts({
                       </Button>
                     </div>
                   ) : (
-                    "Not decided"
+                    'Not decided'
                   )}
                 </TableCell>
               </TableRow>
@@ -266,7 +266,7 @@ function ReviewAccounts({
           </TableBody>
         </Table>
       )}
-      <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
+      <Dialog open={!!removing} onOpenChange={o => !o && setRemoving(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Remove {removing?.name}'s access?</DialogTitle>
@@ -281,7 +281,7 @@ function ReviewAccounts({
             label="Why (optional)"
             rows={2}
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={e => setNote(e.target.value)}
           />
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoving(null)}>
@@ -289,7 +289,7 @@ function ReviewAccounts({
             </Button>
             <Button
               onClick={() =>
-                decide(removing.userId, "remove", note.trim() || undefined)
+                decide(removing.userId, 'remove', note.trim() || undefined)
               }
             >
               Remove access

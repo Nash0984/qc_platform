@@ -17,9 +17,9 @@ import {
   randomBytes,
   scrypt as scryptCb,
   timingSafeEqual,
-} from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { promisify } from "node:util";
+} from 'node:crypto';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {promisify} from 'node:util';
 
 const pbkdf2 = promisify(pbkdf2Cb);
 const scrypt = promisify(scryptCb) as (
@@ -34,59 +34,59 @@ export function loadDataKey(): Buffer {
   const env = process.env.QCP_DATA_KEY;
   if (env) {
     if (!/^[0-9a-f]{64}$/i.test(env))
-      throw new Error("QCP_DATA_KEY must be 64 hex characters");
-    return Buffer.from(env, "hex");
+      throw new Error('QCP_DATA_KEY must be 64 hex characters');
+    return Buffer.from(env, 'hex');
   }
   // Fail closed: a generated key file is only for a developer machine that opted in, never an unset environment.
-  if (process.env.QCP_ALLOW_DEV_KEY !== "1")
+  if (process.env.QCP_ALLOW_DEV_KEY !== '1')
     throw new Error(
-      "QCP_DATA_KEY is required (64 hex chars). For local development only, set QCP_ALLOW_DEV_KEY=1 to use a generated key under data/.",
+      'QCP_DATA_KEY is required (64 hex chars). For local development only, set QCP_ALLOW_DEV_KEY=1 to use a generated key under data/.',
     );
-  const dir = new URL("../../data/", import.meta.url);
-  const f = new URL(".devkey", dir);
+  const dir = new URL('../../data/', import.meta.url);
+  const f = new URL('.devkey', dir);
   if (!existsSync(f)) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(f, randomBytes(32).toString("hex"), { mode: 0o600 });
+    mkdirSync(dir, {recursive: true});
+    writeFileSync(f, randomBytes(32).toString('hex'), {mode: 0o600});
   }
-  return Buffer.from(readFileSync(f, "utf8").trim(), "hex");
+  return Buffer.from(readFileSync(f, 'utf8').trim(), 'hex');
 }
 
 export function seal(key: Buffer, plain: string): string {
   const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key, iv);
-  const ct = Buffer.concat([c.update(plain, "utf8"), c.final()]);
+  const c = createCipheriv('aes-256-gcm', key, iv);
+  const ct = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
   return [
-    iv.toString("base64"),
-    c.getAuthTag().toString("base64"),
-    ct.toString("base64"),
-  ].join(".");
+    iv.toString('base64'),
+    c.getAuthTag().toString('base64'),
+    ct.toString('base64'),
+  ].join('.');
 }
 export function open(key: Buffer, sealed: string): string {
-  const [iv, tag, ct] = sealed.split(".").map((x) => Buffer.from(x, "base64"));
-  const d = createDecipheriv("aes-256-gcm", key, iv);
+  const [iv, tag, ct] = sealed.split('.').map(x => Buffer.from(x, 'base64'));
+  const d = createDecipheriv('aes-256-gcm', key, iv);
   d.setAuthTag(tag);
-  return Buffer.concat([d.update(ct), d.final()]).toString("utf8");
+  return Buffer.concat([d.update(ct), d.final()]).toString('utf8');
 }
 
 export const sha256 = (s: string) =>
-  createHash("sha256").update(s).digest("hex");
-export const token = (bytes = 32) => randomBytes(bytes).toString("base64url");
+  createHash('sha256').update(s).digest('hex');
+export const token = (bytes = 32) => randomBytes(bytes).toString('base64url');
 
 const COMMON = new Set([
-  "password",
-  "password1",
-  "passw0rd",
-  "letmein",
-  "qwerty",
-  "welcome",
-  "changeme",
-  "administrator",
-  "iloveyou",
-  "abc123",
-  "123456",
-  "12345678",
-  "snap",
-  "medicaid",
+  'password',
+  'password1',
+  'passw0rd',
+  'letmein',
+  'qwerty',
+  'welcome',
+  'changeme',
+  'administrator',
+  'iloveyou',
+  'abc123',
+  '123456',
+  '12345678',
+  'snap',
+  'medicaid',
 ]);
 
 export function checkPasswordPolicy(
@@ -98,15 +98,15 @@ export function checkPasswordPolicy(
   const issues: string[] = [];
   if (pw.length < minLength)
     issues.push(`Use at least ${minLength} characters`);
-  if (pw.length > 256) issues.push("Password is too long");
+  if (pw.length > 256) issues.push('Password is too long');
   const lower = pw.toLowerCase();
-  if (denyCommon && [...COMMON].some((c) => lower.includes(c)))
-    issues.push("Password contains a very common word or pattern");
-  const local = email.split("@")[0].toLowerCase();
+  if (denyCommon && [...COMMON].some(c => lower.includes(c)))
+    issues.push('Password contains a very common word or pattern');
+  const local = email.split('@')[0].toLowerCase();
   if (local.length >= 4 && lower.includes(local))
-    issues.push("Password must not contain your email name");
+    issues.push('Password must not contain your email name');
   if (/^(.)\1+$/.test(pw))
-    issues.push("Password must not be one repeated character");
+    issues.push('Password must not be one repeated character');
   return issues;
 }
 
@@ -122,13 +122,13 @@ export async function hashPassword(
   iterations = PBKDF2_DEFAULT_ITERATIONS,
 ): Promise<string> {
   const salt = randomBytes(16);
-  const h = await pbkdf2(pw, salt, iterations, 64, "sha512");
+  const h = await pbkdf2(pw, salt, iterations, 64, 'sha512');
   return [
-    "pbkdf2-sha512",
+    'pbkdf2-sha512',
     iterations,
-    salt.toString("base64"),
-    h.toString("base64"),
-  ].join("$");
+    salt.toString('base64'),
+    h.toString('base64'),
+  ].join('$');
 }
 
 /** Checks a password against a stored hash. Accepts the current PBKDF2 form and the earlier scrypt form, so accounts made before the change still sign in and are rehashed (see `needsRehash`). */
@@ -138,24 +138,24 @@ export async function verifyPassword(
   iterations = PBKDF2_DEFAULT_ITERATIONS,
 ): Promise<boolean> {
   // Always do comparable work so unknown users and wrong passwords are not distinguishable by timing.
-  const dummy = `pbkdf2-sha512$${iterations}$AAAAAAAAAAAAAAAAAAAAAA==$${Buffer.alloc(64).toString("base64")}`;
-  const s = (stored ?? dummy).split("$");
+  const dummy = `pbkdf2-sha512$${iterations}$AAAAAAAAAAAAAAAAAAAAAA==$${Buffer.alloc(64).toString('base64')}`;
+  const s = (stored ?? dummy).split('$');
   let got: Buffer, expected: Buffer;
   try {
-    if (s[0] === "pbkdf2-sha512" && s.length === 4) {
-      expected = Buffer.from(s[3], "base64");
+    if (s[0] === 'pbkdf2-sha512' && s.length === 4) {
+      expected = Buffer.from(s[3], 'base64');
       got = await pbkdf2(
         pw,
-        Buffer.from(s[2], "base64"),
+        Buffer.from(s[2], 'base64'),
         +s[1],
         expected.length,
-        "sha512",
+        'sha512',
       );
-    } else if (s[0] === "scrypt" && s.length === 6) {
+    } else if (s[0] === 'scrypt' && s.length === 6) {
       // Earlier form. Fails (and returns false) on a host running the OpenSSL FIPS provider, which has no scrypt.
       const [, N, r, p, salt, hash] = s;
-      expected = Buffer.from(hash, "base64");
-      got = await scrypt(pw, Buffer.from(salt, "base64"), expected.length, {
+      expected = Buffer.from(hash, 'base64');
+      got = await scrypt(pw, Buffer.from(salt, 'base64'), expected.length, {
         N: +N,
         r: +r,
         p: +p,
@@ -172,6 +172,6 @@ export async function verifyPassword(
 
 /** True when a stored hash should be replaced at the next successful sign-in: an earlier scheme, or fewer iterations than the configuration now asks for. */
 export function needsRehash(stored: string, iterations: number): boolean {
-  const s = stored.split("$");
-  return s[0] !== "pbkdf2-sha512" || +s[1] < iterations;
+  const s = stored.split('$');
+  return s[0] !== 'pbkdf2-sha512' || +s[1] < iterations;
 }

@@ -9,22 +9,22 @@
  * Data handled: none - passes the chosen month to the calling page.
  * Access: none - presentation only.
  */
-import { useId, useState } from "react";
-import { cn } from "@/lib/utils";
+import {useId, useState} from 'react';
+import {cn} from '@/lib/utils';
 
 const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 /** The value is "YYYY-MM", or "" while either part is missing. */
@@ -49,23 +49,23 @@ export function MonthField({
   const id = given || auto;
   // Each part keeps what the person typed, so a half-typed year is not wiped; the page only gets a full month.
   const [y, setY] = useState(() =>
-    /^\d{4}-\d{2}$/.test(value) ? value.slice(0, 4) : "",
+    /^\d{4}-\d{2}$/.test(value) ? value.slice(0, 4) : '',
   );
   const [m, setM] = useState(() =>
-    /^\d{4}-\d{2}$/.test(value) ? value.slice(5, 7) : "",
+    /^\d{4}-\d{2}$/.test(value) ? value.slice(5, 7) : '',
   );
   const put = (yy: string, mm: string) => {
     setY(yy);
     setM(mm);
-    onChange(/^\d{4}$/.test(yy) && mm ? `${yy}-${mm}` : "");
+    onChange(/^\d{4}$/.test(yy) && mm ? `${yy}-${mm}` : '');
   };
   return (
     <fieldset
       id={id}
       tabIndex={error ? -1 : undefined}
       className={cn(
-        "usa-fieldset",
-        error && "usa-form-group--error",
+        'usa-fieldset',
+        error && 'usa-form-group--error',
         className,
       )}
     >
@@ -90,11 +90,11 @@ export function MonthField({
             className="usa-select"
             aria-describedby={hint ? `${id}-h` : undefined}
             value={m}
-            onChange={(e) => put(y, e.target.value)}
+            onChange={e => put(y, e.target.value)}
           >
             <option value="">- Choose a month -</option>
             {MONTHS.map((n, i) => (
-              <option key={n} value={String(i + 1).padStart(2, "0")}>
+              <option key={n} value={String(i + 1).padStart(2, '0')}>
                 {n}
               </option>
             ))}
@@ -110,7 +110,7 @@ export function MonthField({
             inputMode="numeric"
             maxLength={4}
             value={y}
-            onChange={(e) => put(e.target.value.trim(), m)}
+            onChange={e => put(e.target.value.trim(), m)}
           />
         </div>
       </div>

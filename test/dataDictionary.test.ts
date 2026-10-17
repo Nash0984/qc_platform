@@ -9,75 +9,75 @@
  * Data handled: invented identifiers; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { apiEnv } from "./support.js";
-import { checkIdentifier } from "../src/domain/dataDictionary.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
+import {checkIdentifier} from '../src/domain/dataDictionary.js';
 
-const POLICY = "policy@demo.example",
-  DIRECTOR = "director@demo.example",
-  REVIEWER = "reviewer1@demo.example";
+const POLICY = 'policy@demo.example',
+  DIRECTOR = 'director@demo.example',
+  REVIEWER = 'reviewer1@demo.example';
 const HH = {
-  identifier: "household_id",
-  charset: "digits",
+  identifier: 'household_id',
+  charset: 'digits',
   minLength: 8,
   maxLength: 8,
-  stateField: "HH_ID in the eligibility system",
+  stateField: 'HH_ID in the eligibility system',
 };
 
-test("the format check names the rule that is broken", () => {
+test('the format check names the rule that is broken', () => {
   assert.equal(
     checkIdentifier(
-      { charset: "digits", minLength: 8, maxLength: 8, prefix: null },
-      "00123456",
+      {charset: 'digits', minLength: 8, maxLength: 8, prefix: null},
+      '00123456',
     ),
     null,
   );
   assert.match(
     checkIdentifier(
-      { charset: "digits", minLength: 8, maxLength: 8, prefix: null },
-      "0012345A",
-    ) ?? "",
+      {charset: 'digits', minLength: 8, maxLength: 8, prefix: null},
+      '0012345A',
+    ) ?? '',
     /digits only/,
   );
   assert.match(
     checkIdentifier(
-      { charset: "digits", minLength: 8, maxLength: 8, prefix: null },
-      "123",
-    ) ?? "",
+      {charset: 'digits', minLength: 8, maxLength: 8, prefix: null},
+      '123',
+    ) ?? '',
     /8 characters/,
   );
   assert.match(
     checkIdentifier(
-      { charset: "letters_digits", minLength: 4, maxLength: 9, prefix: "DE" },
-      "XX1234",
-    ) ?? "",
+      {charset: 'letters_digits', minLength: 4, maxLength: 9, prefix: 'DE'},
+      'XX1234',
+    ) ?? '',
     /start with DE/,
   );
 });
 
-test("a reviewer cannot read or set the dictionary; a policy user can", async () => {
+test('a reviewer cannot read or set the dictionary; a policy user can', async () => {
   const e = await apiEnv();
   const rev = await e.signin(REVIEWER);
   const pol = await e.signin(POLICY);
-  assert.equal((await e.call(rev, "GET", "/api/data-dictionary")).status, 403);
+  assert.equal((await e.call(rev, 'GET', '/api/data-dictionary')).status, 403);
   assert.equal(
-    (await e.call(rev, "PUT", "/api/data-dictionary", HH)).status,
+    (await e.call(rev, 'PUT', '/api/data-dictionary', HH)).status,
     403,
   );
   assert.equal(
-    (await e.call(pol, "PUT", "/api/data-dictionary", HH)).status,
+    (await e.call(pol, 'PUT', '/api/data-dictionary', HH)).status,
     200,
   );
-  const rows = (await e.call(pol, "GET", "/api/data-dictionary")).json;
+  const rows = (await e.call(pol, 'GET', '/api/data-dictionary')).json;
   assert.equal(
-    rows.find((r: any) => r.identifier === "household_id").stateField,
-    "HH_ID in the eligibility system",
+    rows.find((r: any) => r.identifier === 'household_id').stateField,
+    'HH_ID in the eligibility system',
   );
-  assert.equal(rows.find((r: any) => r.identifier === "client_id").set, false);
+  assert.equal(rows.find((r: any) => r.identifier === 'client_id').set, false);
   assert.equal(
     (
-      await e.call(pol, "PUT", "/api/data-dictionary", {
+      await e.call(pol, 'PUT', '/api/data-dictionary', {
         ...HH,
         minLength: 9,
         maxLength: 3,
@@ -87,21 +87,21 @@ test("a reviewer cannot read or set the dictionary; a policy user can", async ()
   );
 });
 
-test("a sample list that breaks the dictionary is refused whole; a good one keeps identifiers exactly as supplied", async () => {
+test('a sample list that breaks the dictionary is refused whole; a good one keeps identifiers exactly as supplied', async () => {
   const e = await apiEnv();
   const pol = await e.signin(POLICY);
   const dir = await e.signin(DIRECTOR);
-  await e.call(pol, "PUT", "/api/data-dictionary", HH);
+  await e.call(pol, 'PUT', '/api/data-dictionary', HH);
   const rec = (n: string, hh: string) => ({
     reviewNo: n,
     caseNumber: `DD-${n}`,
     householdId: hh,
-    clientId: "c-007",
+    clientId: 'c-007',
   });
-  const bad = await e.call(dir, "POST", "/api/sample/list", {
-    sampleMonth: "2026-09",
-    caseType: "Active",
-    records: [rec("910001", "00123456"), rec("910002", "12AB")],
+  const bad = await e.call(dir, 'POST', '/api/sample/list', {
+    sampleMonth: '2026-09',
+    caseType: 'Active',
+    records: [rec('910001', '00123456'), rec('910002', '12AB')],
   });
   assert.equal(bad.status, 422);
   assert.match(
@@ -117,12 +117,12 @@ test("a sample list that breaks the dictionary is refused whole; a good one keep
       ).rows[0].n,
     ),
     0,
-    "nothing was loaded",
+    'nothing was loaded',
   );
-  const ok = await e.call(dir, "POST", "/api/sample/list", {
-    sampleMonth: "2026-09",
-    caseType: "Active",
-    records: [rec("910001", "00123456")],
+  const ok = await e.call(dir, 'POST', '/api/sample/list', {
+    sampleMonth: '2026-09',
+    caseType: 'Active',
+    records: [rec('910001', '00123456')],
   });
   assert.equal(ok.status, 200);
   const row = (
@@ -130,5 +130,5 @@ test("a sample list that breaks the dictionary is refused whole; a good one keep
       "SELECT household_id, client_id FROM sample_list WHERE review_no='910001'",
     )
   ).rows[0];
-  assert.deepEqual([row.household_id, row.client_id], ["00123456", "c-007"]);
+  assert.deepEqual([row.household_id, row.client_id], ['00123456', 'c-007']);
 });

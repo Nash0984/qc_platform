@@ -9,33 +9,33 @@
  * Data handled: Identity-provider issuer, subject, email and whether the provider verified it, display name, group claims and staff id; logout tokens; the page to return to; a hash of the browser's round-trip cookie and of the session going back for its check. Protection: round-trip records expire in 10 minutes and are deleted as they are used; a return must come from the browser that started it; provider secrets come from the environment; logout tokens are checked against the provider's published keys and used once.
  * Access: none before sign-in; this establishes the session. The local second factor still applies unless the provider is trusted to assert MFA. The hourly check keeps only the caller's own fully signed-in session from the same provider for the same person; any failure ends that session.
  */
-import * as client from "openid-client";
+import * as client from 'openid-client';
 import {
   SAML,
   ValidateInResponseTo,
   type CacheProvider,
-} from "@node-saml/node-saml";
+} from '@node-saml/node-saml';
 import {
   createRemoteJWKSet,
   customFetch as joseFetch,
   jwtVerify,
   type JWTPayload,
-} from "jose";
-import { checkOutbound, guardFetch } from "../outbound.js";
-import { randomUUID, timingSafeEqual } from "node:crypto";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import type { AuthService } from "./service.js";
-import { AuthError } from "./service.js";
-import { sha256, token } from "./crypto.js";
+} from 'jose';
+import {checkOutbound, guardFetch} from '../outbound.js';
+import {randomUUID, timingSafeEqual} from 'node:crypto';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import type {AuthService} from './service.js';
+import {AuthError} from './service.js';
+import {sha256, token} from './crypto.js';
 import {
   Provisioning,
   samlIssuerOf,
   type Asserted,
   type ProviderRef,
-} from "./provisioning.js";
+} from './provisioning.js';
 
 export interface OidcProvider {
   id: string;
@@ -48,7 +48,7 @@ export interface OidcProvider {
   trustIdpMfa?: boolean;
   jitProvision?: boolean;
   /** See ProviderRef.accountResolution in auth/provisioning. */
-  accountResolution?: "subject" | "verified_email";
+  accountResolution?: 'subject' | 'verified_email';
   allowInsecureHttp?: boolean;
 }
 export interface SamlProvider {
@@ -63,7 +63,7 @@ export interface SamlProvider {
   groupAttribute?: string;
   trustIdpMfa?: boolean;
   jitProvision?: boolean;
-  accountResolution?: "subject" | "verified_email";
+  accountResolution?: 'subject' | 'verified_email';
 }
 
 /** What a sign-in round trip carries from its start to its finish. */
@@ -80,7 +80,7 @@ export interface RoundTrip {
 function samlName(a: Record<string, unknown>): string | undefined {
   const one = (v: unknown) => (Array.isArray(v) ? v[0] : v);
   const str = (v: unknown) =>
-    typeof one(v) === "string" && String(one(v)).trim()
+    typeof one(v) === 'string' && String(one(v)).trim()
       ? String(one(v)).trim()
       : undefined;
   const full = [
@@ -88,13 +88,13 @@ function samlName(a: Record<string, unknown>): string | undefined {
     str(a.sn ?? a.surname ?? a.lastName),
   ]
     .filter(Boolean)
-    .join(" ");
+    .join(' ');
   return str(a.displayName) ?? (full || undefined);
 }
 
 /** Same browser that started the trip, compared by hash in constant time. */
 function sameBrowser(stored: unknown, presented: string | undefined): boolean {
-  if (typeof stored !== "string" || !presented) return false;
+  if (typeof stored !== 'string' || !presented) return false;
   const a = Buffer.from(stored),
     b = Buffer.from(sha256(presented));
   return a.length === b.length && timingSafeEqual(a, b);
@@ -104,7 +104,7 @@ const CHALLENGE_MS = 10 * 60_000;
 
 /** A page path inside the web app, or undefined. The finish always redirects to "/#" plus this path, so it can never leave the platform's own address. */
 export function safeReturnTo(v: unknown): string | undefined {
-  return typeof v === "string" &&
+  return typeof v === 'string' &&
     v.length <= 300 &&
     /^\/(?!\/)[A-Za-z0-9\-._~\/%?=&]*$/.test(v)
     ? v
@@ -121,15 +121,15 @@ class SamlRequestIds implements CacheProvider {
   async saveAsync(key: string, value: string) {
     await this.db.query(
       "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_req',$2,$3) ON CONFLICT (id) DO NOTHING",
-      ["samlreq:" + key, value, new Date(Date.now() + CHALLENGE_MS)],
+      ['samlreq:' + key, value, new Date(Date.now() + CHALLENGE_MS)],
     );
-    return { value, createdAt: Date.now() };
+    return {value, createdAt: Date.now()};
   }
   async getAsync(key: string) {
     const r = await one<any>(
       this.db,
       "SELECT value FROM challenges WHERE id=$1 AND kind='saml_req' AND expires_at > now()",
-      ["samlreq:" + key],
+      ['samlreq:' + key],
     );
     return r?.value ?? null;
   }
@@ -138,7 +138,7 @@ class SamlRequestIds implements CacheProvider {
     const r = await one<any>(
       this.db,
       "DELETE FROM challenges WHERE id=$1 AND kind='saml_req' RETURNING value",
-      ["samlreq:" + key],
+      ['samlreq:' + key],
     );
     return r?.value ?? null;
   }
@@ -163,24 +163,24 @@ export class Federation {
 
   list() {
     return [
-      ...(this.cfg.auth.oidc.providers as OidcProvider[]).map((p) => ({
+      ...(this.cfg.auth.oidc.providers as OidcProvider[]).map(p => ({
         id: p.id,
         label: p.label,
-        type: "oidc",
+        type: 'oidc',
       })),
-      ...(this.cfg.auth.saml.providers as SamlProvider[]).map((p) => ({
+      ...(this.cfg.auth.saml.providers as SamlProvider[]).map(p => ({
         id: p.id,
         label: p.label,
-        type: "saml",
+        type: 'saml',
       })),
     ];
   }
   private oidcProvider(id: string) {
     const p = (this.cfg.auth.oidc.providers as OidcProvider[]).find(
-      (x) => x.id === id,
+      x => x.id === id,
     );
     if (!p)
-      throw new AuthError("unknown_provider", "Unknown sign-in provider", 404);
+      throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404);
     return p;
   }
   private async oidcConfig(p: OidcProvider) {
@@ -199,7 +199,7 @@ export class Federation {
         {
           [client.customFetch]: guardFetch(this.cfg.outboundHosts),
           ...(p.allowInsecureHttp
-            ? { execute: [client.allowInsecureRequests] }
+            ? {execute: [client.allowInsecureRequests]}
             : {}),
         },
       );
@@ -207,8 +207,8 @@ export class Federation {
     }
     return c;
   }
-  private redirectUri(id: string, kind: "oidc" | "saml") {
-    return `${this.baseUrl}/api/auth/${kind}/${id}/${kind === "oidc" ? "callback" : "acs"}`;
+  private redirectUri(id: string, kind: 'oidc' | 'saml') {
+    return `${this.baseUrl}/api/auth/${kind}/${id}/${kind === 'oidc' ? 'callback' : 'acs'}`;
   }
 
   private lastPurge = 0;
@@ -216,7 +216,7 @@ export class Federation {
   private async purgeExpired() {
     if (Date.now() - this.lastPurge < 60_000) return;
     this.lastPurge = Date.now();
-    await this.db.query("DELETE FROM challenges WHERE expires_at < now()");
+    await this.db.query('DELETE FROM challenges WHERE expires_at < now()');
   }
 
   async oidcStart(id: string, trip: RoundTrip = {}) {
@@ -243,10 +243,10 @@ export class Federation {
       ],
     );
     const url = client.buildAuthorizationUrl(cfg, {
-      redirect_uri: this.redirectUri(id, "oidc"),
-      scope: p.scopes ?? "openid email profile groups",
+      redirect_uri: this.redirectUri(id, 'oidc'),
+      scope: p.scopes ?? 'openid email profile groups',
       code_challenge: challenge,
-      code_challenge_method: "S256",
+      code_challenge_method: 'S256',
       state,
       nonce,
     });
@@ -256,12 +256,12 @@ export class Federation {
   async oidcCallback(
     id: string,
     currentUrl: URL,
-    ctx: { ip?: string; ua?: string },
+    ctx: {ip?: string; ua?: string},
     browser?: string,
   ) {
     const p = this.oidcProvider(id);
     const cfg = await this.oidcConfig(p);
-    const state = currentUrl.searchParams.get("state") ?? "";
+    const state = currentUrl.searchParams.get('state') ?? '';
     // Read and delete in one statement, so two callbacks with the same state cannot both pass.
     const ch = await one<any>(
       this.db,
@@ -270,16 +270,16 @@ export class Federation {
     );
     if (!ch || new Date(ch.expires_at).getTime() <= Date.now())
       throw new AuthError(
-        "bad_state",
-        "Sign-in expired or was tampered with",
+        'bad_state',
+        'Sign-in expired or was tampered with',
         400,
       );
     const v = JSON.parse(ch.value);
-    if (v.id !== id) throw new AuthError("bad_state", "Provider mismatch", 400);
+    if (v.id !== id) throw new AuthError('bad_state', 'Provider mismatch', 400);
     if (!sameBrowser(v.browser, browser))
       throw new AuthError(
-        "bad_state",
-        "Sign-in must finish in the browser that started it",
+        'bad_state',
+        'Sign-in must finish in the browser that started it',
         400,
       );
     let tokens;
@@ -293,28 +293,28 @@ export class Federation {
       // The provider refused (for example, the person is switched off there) or its answer did not check out.
       // A session that came back for its hourly check ends here (DE-7.4).
       if (v.sessionHash)
-        await this.recheckFailed(v.sessionHash, p.id, "provider_refused");
+        await this.recheckFailed(v.sessionHash, p.id, 'provider_refused');
       throw new AuthError(
-        "idp_refused",
+        'idp_refused',
         "Your State sign-in did not let you in. Sign in again, or ask your State's help desk.",
         401,
       );
     }
     const claims: any = tokens.claims()!;
     return this.finish(
-      { ...p, kind: "oidc" },
+      {...p, kind: 'oidc'},
       {
         sub: String(claims.sub),
-        email: typeof claims.email === "string" ? claims.email : undefined,
+        email: typeof claims.email === 'string' ? claims.email : undefined,
         emailVerified: claims.email_verified === true,
         name: claims.name,
         groups: claims[this.cfg.auth.idpRoleMapping.claim] as
           string[] | undefined,
         staffRef: this.staffRefOf(claims),
-        mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
+        mfa: Array.isArray(claims.amr) && claims.amr.includes('mfa'),
       },
       ctx,
-      { returnTo: v.returnTo, sessionHash: v.sessionHash },
+      {returnTo: v.returnTo, sessionHash: v.sessionHash},
     );
   }
 
@@ -325,14 +325,14 @@ export class Federation {
   async oidcBackchannelLogout(
     id: string,
     logoutToken: string,
-  ): Promise<{ ended: number }> {
+  ): Promise<{ended: number}> {
     const p = this.oidcProvider(id);
     const cfg = await this.oidcConfig(p);
     const meta = cfg.serverMetadata();
     if (!meta.jwks_uri)
       throw new AuthError(
-        "bad_logout_token",
-        "Provider publishes no signing keys",
+        'bad_logout_token',
+        'Provider publishes no signing keys',
         400,
       );
     let keys = this.jwks.get(p.id);
@@ -349,44 +349,44 @@ export class Federation {
         await jwtVerify(logoutToken, keys, {
           issuer: meta.issuer,
           audience: p.clientId,
-          maxTokenAge: "5 minutes",
-          algorithms: ["RS256", "PS256", "ES256"],
+          maxTokenAge: '5 minutes',
+          algorithms: ['RS256', 'PS256', 'ES256'],
         })
       ).payload;
     } catch (e) {
       await this.audit.append({
-        action: "auth.backchannel_logout",
-        outcome: "deny",
-        detail: { provider: p.id, why: (e as Error).message.slice(0, 120) },
+        action: 'auth.backchannel_logout',
+        outcome: 'deny',
+        detail: {provider: p.id, why: (e as Error).message.slice(0, 120)},
       });
-      throw new AuthError("bad_logout_token", "Logout token is not valid", 400);
+      throw new AuthError('bad_logout_token', 'Logout token is not valid', 400);
     }
     const events = c.events as Record<string, unknown> | undefined;
     const why =
       !events ||
-      typeof events !== "object" ||
-      !("http://schemas.openid.net/event/backchannel-logout" in events)
-        ? "no logout event"
-        : "nonce" in c
-          ? "nonce present"
+      typeof events !== 'object' ||
+      !('http://schemas.openid.net/event/backchannel-logout' in events)
+        ? 'no logout event'
+        : 'nonce' in c
+          ? 'nonce present'
           : !c.sub
-            ? "no subject"
+            ? 'no subject'
             : !c.jti
-              ? "no token id"
+              ? 'no token id'
               : null;
     if (why) {
       await this.audit.append({
-        action: "auth.backchannel_logout",
-        outcome: "deny",
-        detail: { provider: p.id, why },
+        action: 'auth.backchannel_logout',
+        outcome: 'deny',
+        detail: {provider: p.id, why},
       });
-      throw new AuthError("bad_logout_token", "Logout token is not valid", 400);
+      throw new AuthError('bad_logout_token', 'Logout token is not valid', 400);
     }
     const seen = `bcl:${p.id}:${c.jti}`;
-    if (await one(this.db, "SELECT 1 FROM challenges WHERE id=$1", [seen]))
+    if (await one(this.db, 'SELECT 1 FROM challenges WHERE id=$1', [seen]))
       throw new AuthError(
-        "bad_logout_token",
-        "Logout token was already used",
+        'bad_logout_token',
+        'Logout token was already used',
         400,
       );
     await this.db.query(
@@ -395,72 +395,72 @@ export class Federation {
     );
     const u = await one<any>(
       this.db,
-      "SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
+      'SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3',
       [this.cfg.agencyId, p.issuer, String(c.sub)],
     );
     if (!u) {
       await this.audit.append({
-        action: "auth.backchannel_logout",
-        outcome: "success",
-        detail: { provider: p.id, matched: false },
+        action: 'auth.backchannel_logout',
+        outcome: 'success',
+        detail: {provider: p.id, matched: false},
       });
-      return { ended: 0 };
+      return {ended: 0};
     }
     const ended = (
       await q<any>(
         this.db,
-        "SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL",
+        'SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
         [u.id],
       )
     ).length;
     await this.auth.revokeSessions(u.id);
     await this.audit.append({
       actorId: u.id,
-      action: "auth.backchannel_logout",
-      resourceType: "user",
+      action: 'auth.backchannel_logout',
+      resourceType: 'user',
       resourceId: u.id,
-      outcome: "success",
-      detail: { provider: p.id, ended },
+      outcome: 'success',
+      detail: {provider: p.id, ended},
     });
-    return { ended };
+    return {ended};
   }
 
   private samlFor(id: string, requestId?: string) {
     const p = (this.cfg.auth.saml.providers as SamlProvider[]).find(
-      (x) => x.id === id,
+      x => x.id === id,
     );
     if (!p)
-      throw new AuthError("unknown_provider", "Unknown sign-in provider", 404);
+      throw new AuthError('unknown_provider', 'Unknown sign-in provider', 404);
     return {
       p,
       saml: new SAML({
         entryPoint: p.entryPoint,
         issuer: p.issuer,
         idpCert: p.idpCert,
-        callbackUrl: p.callbackUrl || this.redirectUri(id, "saml"),
+        callbackUrl: p.callbackUrl || this.redirectUri(id, 'saml'),
         wantAssertionsSigned: true,
         wantAuthnResponseSigned: false,
         audience: p.issuer,
-        ...(p.idpEntityId ? { idpIssuer: p.idpEntityId } : {}),
-        signatureAlgorithm: "sha256",
-        digestAlgorithm: "sha256",
+        ...(p.idpEntityId ? {idpIssuer: p.idpEntityId} : {}),
+        signatureAlgorithm: 'sha256',
+        digestAlgorithm: 'sha256',
         // Only answers to this platform's own requests are accepted; unrequested (IdP-initiated) responses are refused.
         validateInResponseTo: ValidateInResponseTo.always,
         requestIdExpirationPeriodMs: CHALLENGE_MS,
         cacheProvider: new SamlRequestIds(this.db),
-        ...(requestId ? { generateUniqueId: () => requestId } : {}),
+        ...(requestId ? {generateUniqueId: () => requestId} : {}),
       }),
     };
   }
   async samlStart(id: string, trip: RoundTrip = {}) {
     await this.purgeExpired();
     // XML ids must not start with a digit, hence the underscore.
-    const requestId = "_" + randomUUID().replace(/-/g, "");
-    const { saml } = this.samlFor(id, requestId);
+    const requestId = '_' + randomUUID().replace(/-/g, '');
+    const {saml} = this.samlFor(id, requestId);
     await this.db.query(
       "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml',$2,$3)",
       [
-        "samltrip:" + requestId,
+        'samltrip:' + requestId,
         JSON.stringify({
           id,
           returnTo: safeReturnTo(trip.returnTo),
@@ -474,26 +474,26 @@ export class Federation {
   }
   async samlAcs(
     id: string,
-    body: { SAMLResponse: string },
-    ctx: { ip?: string; ua?: string },
+    body: {SAMLResponse: string},
+    ctx: {ip?: string; ua?: string},
     browser?: string,
   ) {
-    const { p, saml } = this.samlFor(id);
+    const {p, saml} = this.samlFor(id);
     let profile;
     try {
-      ({ profile } = await saml.validatePostResponseAsync(body));
+      ({profile} = await saml.validatePostResponseAsync(body));
     } catch {
       await this.samlFailedTrip(id, body, browser);
       throw new AuthError(
-        "saml_invalid",
-        "Sign-in response was not valid",
+        'saml_invalid',
+        'Sign-in response was not valid',
         400,
       );
     }
     if (!profile)
       throw new AuthError(
-        "saml_invalid",
-        "Sign-in response was not valid",
+        'saml_invalid',
+        'Sign-in response was not valid',
         400,
       );
     // Each signed assertion is used once, whatever response carries it (SAML 2.0 Profiles sec. 4.1.4.5). Its id is kept for 10 minutes,
@@ -504,22 +504,22 @@ export class Federation {
           this.db,
           "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_assertion','used',$2) ON CONFLICT (id) DO NOTHING RETURNING id",
           [
-            "samlassert:" + String(assertionId).slice(0, 200),
+            'samlassert:' + String(assertionId).slice(0, 200),
             new Date(Date.now() + CHALLENGE_MS),
           ],
         )
       : null;
     if (!fresh)
       throw new AuthError(
-        "saml_invalid",
-        "Sign-in response was not valid",
+        'saml_invalid',
+        'Sign-in response was not valid',
         400,
       );
     // Each request is answered once: the round-trip row for this request id is deleted as it is read.
     const tripRow = await one<any>(
       this.db,
       "DELETE FROM challenges WHERE id=$1 AND kind='saml' RETURNING value, expires_at",
-      ["samltrip:" + String(profile.inResponseTo ?? "")],
+      ['samltrip:' + String(profile.inResponseTo ?? '')],
     );
     const trip = tripRow ? JSON.parse(tripRow.value) : null;
     if (
@@ -528,14 +528,14 @@ export class Federation {
       new Date(tripRow.expires_at).getTime() <= Date.now()
     )
       throw new AuthError(
-        "saml_invalid",
-        "Sign-in response was not valid",
+        'saml_invalid',
+        'Sign-in response was not valid',
         400,
       );
     if (!sameBrowser(trip.browser, browser))
       throw new AuthError(
-        "bad_state",
-        "Sign-in must finish in the browser that started it",
+        'bad_state',
+        'Sign-in must finish in the browser that started it',
         400,
       );
     const attrs: any = profile.attributes ?? {};
@@ -543,7 +543,7 @@ export class Federation {
       ? ([] as string[]).concat(attrs[p.groupAttribute] ?? [])
       : undefined;
     return this.finish(
-      { ...p, kind: "saml" },
+      {...p, kind: 'saml'},
       {
         sub: String(profile.nameID),
         email: profile.email ?? attrs.email,
@@ -556,7 +556,7 @@ export class Federation {
         mfa: false,
       },
       ctx,
-      { returnTo: trip.returnTo, sessionHash: trip.sessionHash },
+      {returnTo: trip.returnTo, sessionHash: trip.sessionHash},
     );
   }
 
@@ -567,13 +567,13 @@ export class Federation {
    */
   private async samlFailedTrip(
     id: string,
-    body: { SAMLResponse?: string },
+    body: {SAMLResponse?: string},
     browser?: string,
   ) {
     let reqId: string | undefined;
     try {
       reqId = /\bInResponseTo="([A-Za-z0-9_-]{1,100})"/.exec(
-        Buffer.from(String(body.SAMLResponse ?? ""), "base64").toString("utf8"),
+        Buffer.from(String(body.SAMLResponse ?? ''), 'base64').toString('utf8'),
       )?.[1];
     } catch {
       return;
@@ -582,7 +582,7 @@ export class Federation {
     const row = await one<any>(
       this.db,
       "SELECT value FROM challenges WHERE id=$1 AND kind='saml'",
-      ["samltrip:" + reqId],
+      ['samltrip:' + reqId],
     );
     const trip = row ? JSON.parse(row.value) : null;
     if (
@@ -593,16 +593,16 @@ export class Federation {
     )
       return;
     await this.db.query("DELETE FROM challenges WHERE id=$1 AND kind='saml'", [
-      "samltrip:" + reqId,
+      'samltrip:' + reqId,
     ]);
-    await this.recheckFailed(trip.sessionHash, id, "provider_refused");
+    await this.recheckFailed(trip.sessionHash, id, 'provider_refused');
   }
 
   /** The person's id in the eligibility system, from the claim or attribute the State names. */
   private staffRefOf(src: Record<string, unknown>): string | undefined {
     const name = this.cfg.auth.idpStaffRefClaim;
     const v = name ? src[name] : undefined;
-    return typeof v === "string" && v.trim()
+    return typeof v === 'string' && v.trim()
       ? v.trim().slice(0, 60)
       : undefined;
   }
@@ -616,16 +616,16 @@ export class Federation {
     const ended = await this.auth.endSession(sessionHash);
     await this.audit.append({
       actorId: ended,
-      action: "auth.recheck",
-      outcome: "failure",
-      detail: { provider, reason },
+      action: 'auth.recheck',
+      outcome: 'failure',
+      detail: {provider, reason},
     });
   }
 
   private async finish(
-    p: (OidcProvider | SamlProvider) & { kind: "oidc" | "saml" },
-    id: Asserted & { mfa: boolean },
-    ctx: { ip?: string; ua?: string },
+    p: (OidcProvider | SamlProvider) & {kind: 'oidc' | 'saml'},
+    id: Asserted & {mfa: boolean},
+    ctx: {ip?: string; ua?: string},
     trip: RoundTrip = {},
   ): Promise<{
     token: string;
@@ -637,11 +637,11 @@ export class Federation {
       id: p.id,
       kind: p.kind,
       issuer:
-        p.kind === "oidc"
+        p.kind === 'oidc'
           ? (p as OidcProvider).issuer
           : samlIssuerOf(p as SamlProvider),
       jitProvision: !!p.jitProvision,
-      accountResolution: p.accountResolution ?? "subject",
+      accountResolution: p.accountResolution ?? 'subject',
     };
     const returnTo = safeReturnTo(trip.returnTo);
     let u;
@@ -653,7 +653,7 @@ export class Federation {
         await this.recheckFailed(
           trip.sessionHash,
           p.id,
-          (e as AuthError).code ?? "refused",
+          (e as AuthError).code ?? 'refused',
         );
       throw e;
     }
@@ -666,28 +666,28 @@ export class Federation {
       if (kept) {
         await this.audit.append({
           actorId: u.id,
-          action: "auth.recheck",
-          outcome: "success",
-          detail: { provider: p.id },
+          action: 'auth.recheck',
+          outcome: 'success',
+          detail: {provider: p.id},
         });
-        return { ...kept, stage: "full", returnTo };
+        return {...kept, stage: 'full', returnTo};
       }
       // Another person signed in at the provider, or the session ended meanwhile: the old session ends and this becomes a normal sign-in.
       const ended = await this.auth.endSession(trip.sessionHash);
       if (ended)
         await this.audit.append({
           actorId: ended,
-          action: "auth.recheck",
-          outcome: "failure",
+          action: 'auth.recheck',
+          outcome: 'failure',
           detail: {
             provider: p.id,
-            reason: ended === u.id ? "session_not_kept" : "other_person",
+            reason: ended === u.id ? 'session_not_kept' : 'other_person',
           },
         });
     }
     const skipLocal = !!(p.trustIdpMfa && id.mfa);
     const has = await this.auth.hasMfa(u.id);
-    const stage = skipLocal ? "full" : has ? "pending" : "enroll";
+    const stage = skipLocal ? 'full' : has ? 'pending' : 'enroll';
     const s = await this.auth.newSession(
       u.id,
       stage,
@@ -697,10 +697,10 @@ export class Federation {
     );
     await this.audit.append({
       actorId: u.id,
-      action: "auth.federated",
-      outcome: "success",
-      detail: { provider: p.id, next: stage },
+      action: 'auth.federated',
+      outcome: 'success',
+      detail: {provider: p.id, next: stage},
     });
-    return { ...s, stage, returnTo };
+    return {...s, stage, returnTo};
   }
 }

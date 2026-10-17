@@ -8,138 +8,138 @@
  * Data handled: synthetic test data only: fictional names, a shared demo password and generated case values, including income amounts and street addresses on a fictional Demo Street; county detail files (synthetic person rows) for the evidence builder, of which only household counts, income amounts and a county name are kept.
  * Access: none - start-up script; blocked when the environment is production.
  */
-import { syncWorkflowMarks } from "../../src/domain/stages.js";
-import { openLocalDb, type Db } from "../../src/db/client.js";
-import { loadStateConfig, type AgencyConfig } from "../../src/config.js";
-import { Audit } from "../../src/audit/chain.js";
-import { AuthService } from "../../src/auth/service.js";
-import { seedRules } from "../../src/rules/store.js";
-import { bindAgency } from "../../src/db/agency.js";
-import { QcRules } from "../../src/domain/qcRules.js";
-import { CaseService } from "../../src/domain/cases.js";
-import { loadDataKey } from "../../src/auth/crypto.js";
-import { calc, type Inputs } from "../../src/domain/calc.js";
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import {syncWorkflowMarks} from '../../src/domain/stages.js';
+import {openLocalDb, type Db} from '../../src/db/client.js';
+import {loadStateConfig, type AgencyConfig} from '../../src/config.js';
+import {Audit} from '../../src/audit/chain.js';
+import {AuthService} from '../../src/auth/service.js';
+import {seedRules} from '../../src/rules/store.js';
+import {bindAgency} from '../../src/db/agency.js';
+import {QcRules} from '../../src/domain/qcRules.js';
+import {CaseService} from '../../src/domain/cases.js';
+import {loadDataKey} from '../../src/auth/crypto.js';
+import {calc, type Inputs} from '../../src/domain/calc.js';
+import {createHash} from 'node:crypto';
+import {readFileSync, writeFileSync} from 'node:fs';
 import {
   backtest,
   wilson,
   type LabelledCase,
-} from "../../src/domain/secondLookBacktest.js";
+} from '../../src/domain/secondLookBacktest.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from "../../src/domain/secondLookFeatures.js";
-import { indexRules } from "../../src/domain/secondLookRules.js";
-import { learnRules } from "../../src/domain/secondLookTrain.js";
+} from '../../src/domain/secondLookFeatures.js';
+import {indexRules} from '../../src/domain/secondLookRules.js';
+import {learnRules} from '../../src/domain/secondLookTrain.js';
 import {
   ELEMENT_CODES,
   learnElementRules,
-} from "../../src/domain/secondLookElements.js";
-import { publishLearned } from "../../src/domain/secondLookPublish.js";
+} from '../../src/domain/secondLookElements.js';
+import {publishLearned} from '../../src/domain/secondLookPublish.js';
 
-export const DEMO_PASSWORD = "Demo-Passphrase-2026!";
+export const DEMO_PASSWORD = 'Demo-Passphrase-2026!';
 /** Eligibility-system staff. Their roles come from the eligibility system's own sign-in and cannot be granted by hand, so the seed creates them the way that sign-in does (`viaIdp`), with a staff id and a manager id. */
 export const DEMO_IEE_STAFF = [
   {
-    email: "ieesupervisor@demo.example",
-    name: "Grace Lindqvist",
-    role: "iee_supervisor",
-    staffRef: "DEMO-S1",
+    email: 'ieesupervisor@demo.example',
+    name: 'Grace Lindqvist',
+    role: 'iee_supervisor',
+    staffRef: 'DEMO-S1',
     managerRef: undefined as string | undefined,
   },
   {
-    email: "ieeworker@demo.example",
-    name: "Victor Almeida",
-    role: "iee_worker",
-    staffRef: "DEMO-W1",
-    managerRef: "DEMO-S1",
+    email: 'ieeworker@demo.example',
+    name: 'Victor Almeida',
+    role: 'iee_worker',
+    staffRef: 'DEMO-W1',
+    managerRef: 'DEMO-S1',
   },
 ];
 export const DEMO_USERS = [
   {
-    email: "supervisor@demo.example",
-    name: "Dana Whitfield",
-    roles: ["qc_supervisor"],
-    office: "State QC Unit",
+    email: 'supervisor@demo.example',
+    name: 'Dana Whitfield',
+    roles: ['qc_supervisor'],
+    office: 'State QC Unit',
   },
   {
-    email: "reviewer1@demo.example",
-    name: "Rosa Alvarez",
-    roles: ["qc_reviewer"],
-    office: "Riverside County",
+    email: 'reviewer1@demo.example',
+    name: 'Rosa Alvarez',
+    roles: ['qc_reviewer'],
+    office: 'Riverside County',
   },
   {
-    email: "reviewer2@demo.example",
-    name: "Tom Brennan",
-    roles: ["qc_reviewer"],
-    office: "Riverside County",
+    email: 'reviewer2@demo.example',
+    name: 'Tom Brennan',
+    roles: ['qc_reviewer'],
+    office: 'Riverside County',
   },
   {
-    email: "director@demo.example",
-    name: "Marcus Hale",
-    roles: ["qc_director"],
-    office: "State QC Unit",
+    email: 'director@demo.example',
+    name: 'Marcus Hale',
+    roles: ['qc_director'],
+    office: 'State QC Unit',
   },
   {
-    email: "policy@demo.example",
-    name: "Priya Nair",
-    roles: ["policy_staff"],
-    office: "State Policy",
+    email: 'policy@demo.example',
+    name: 'Priya Nair',
+    roles: ['policy_staff'],
+    office: 'State Policy',
   },
   {
-    email: "county@demo.example",
-    name: "Luis Ortega",
-    roles: ["county_staff"],
-    office: "Riverside County",
+    email: 'county@demo.example',
+    name: 'Luis Ortega',
+    roles: ['county_staff'],
+    office: 'Riverside County',
   },
   {
-    email: "fns@demo.example",
-    name: "Federal Reviewer",
-    roles: ["fns_reviewer"],
-    office: "FNS Regional Office",
+    email: 'fns@demo.example',
+    name: 'Federal Reviewer',
+    roles: ['fns_reviewer'],
+    office: 'FNS Regional Office',
   },
   {
-    email: "admin@demo.example",
-    name: "Sam Okafor",
-    roles: ["system_admin"],
-    office: "IT",
+    email: 'admin@demo.example',
+    name: 'Sam Okafor',
+    roles: ['system_admin'],
+    office: 'IT',
   },
   {
-    email: "securitymgr@demo.example",
-    name: "Dana Whitfield",
-    roles: ["security_manager"],
-    office: "Security",
+    email: 'securitymgr@demo.example',
+    name: 'Dana Whitfield',
+    roles: ['security_manager'],
+    office: 'Security',
   },
   {
-    email: "auditor@demo.example",
-    name: "Ines Duarte",
-    roles: ["security_auditor"],
-    office: "Security",
+    email: 'auditor@demo.example',
+    name: 'Ines Duarte',
+    roles: ['security_auditor'],
+    office: 'Security',
   },
   {
-    email: "trainer@demo.example",
-    name: "Noor Haddad",
-    roles: ["trainer"],
-    office: "State QC Unit",
+    email: 'trainer@demo.example',
+    name: 'Noor Haddad',
+    roles: ['trainer'],
+    office: 'State QC Unit',
   },
   {
-    email: "callcenter@demo.example",
-    name: "Elena Cruz",
-    roles: ["call_center_staff"],
-    office: "Riverside County",
+    email: 'callcenter@demo.example',
+    name: 'Elena Cruz',
+    roles: ['call_center_staff'],
+    office: 'Riverside County',
   },
   {
-    email: "qacontractor@demo.example",
-    name: "Owen Patel",
-    roles: ["qa_contractor"],
-    office: "QA Contractor",
+    email: 'qacontractor@demo.example',
+    name: 'Owen Patel',
+    roles: ['qa_contractor'],
+    office: 'QA Contractor',
   },
   {
-    email: "qavendor@demo.example",
-    name: "Mei Tanaka",
-    roles: ["qa_vendor"],
-    office: "QA Vendor",
+    email: 'qavendor@demo.example',
+    name: 'Mei Tanaka',
+    roles: ['qa_vendor'],
+    office: 'QA Vendor',
   },
 ];
 
@@ -154,37 +154,37 @@ function rng(seed: number) {
   };
 }
 const OFFICES = [
-  "Riverside County",
-  "Lakeview County",
-  "Harbor City",
-  "Ridgeway County",
-  "Summit County",
+  'Riverside County',
+  'Lakeview County',
+  'Harbor City',
+  'Ridgeway County',
+  'Summit County',
 ];
 const NAMES = [
-  "Alvarez",
-  "Brooks",
-  "Chen",
-  "Diaz",
-  "Evans",
-  "Foster",
-  "Garcia",
-  "Hughes",
-  "Ibrahim",
-  "Jensen",
-  "Khan",
-  "Lopez",
-  "Moore",
-  "Nguyen",
-  "Owens",
-  "Patel",
-  "Quinn",
-  "Reyes",
-  "Singh",
-  "Turner",
-  "Underwood",
-  "Vance",
-  "Walker",
-  "Young",
+  'Alvarez',
+  'Brooks',
+  'Chen',
+  'Diaz',
+  'Evans',
+  'Foster',
+  'Garcia',
+  'Hughes',
+  'Ibrahim',
+  'Jensen',
+  'Khan',
+  'Lopez',
+  'Moore',
+  'Nguyen',
+  'Owens',
+  'Patel',
+  'Quinn',
+  'Reyes',
+  'Singh',
+  'Turner',
+  'Underwood',
+  'Vance',
+  'Walker',
+  'Young',
 ];
 
 export function synthCase(i: number, seed = 7) {
@@ -207,7 +207,7 @@ export function synthCase(i: number, seed = 7) {
     util: util * 100,
     homeless: false,
   };
-  const sq = { ...ew };
+  const sq = {...ew};
   const roll = r();
   if (roll < 0.3 && earned)
     sq.earned = Math.round(earned * (1.1 + r() * 0.5)) * 100;
@@ -215,18 +215,18 @@ export function synthCase(i: number, seed = 7) {
     sq.rent = Math.max(0, rent - Math.round(150 + r() * 250)) * 100;
   else if (roll < 0.5 && unearned)
     sq.unearned = (unearned + Math.round(60 + r() * 120)) * 100;
-  const month = ["2026-05", "2026-06", "2026-07", "2026-08"][i % 4];
+  const month = ['2026-05', '2026-06', '2026-07', '2026-08'][i % 4];
   return {
-    type: "Active" as const,
-    reviewNo: String(260000 + i + 1).padStart(6, "0"),
+    type: 'Active' as const,
+    reviewNo: String(260000 + i + 1).padStart(6, '0'),
     caseNumber: `SYN-${100000 + Math.floor(r() * 899999)}`,
     sampleMonth: month,
     office: OFFICES[i % OFFICES.length],
     face: {
       head: `${NAMES[i % NAMES.length]} household`,
       hh,
-      program: "SNAP",
-      participation: "Participating",
+      program: 'SNAP',
+      participation: 'Participating',
       address: `${100 + i} Demo Street, Demo City`,
     },
     ew,
@@ -238,18 +238,18 @@ export function synthCase(i: number, seed = 7) {
 
 /** Monthly error rates by calendar month from the FFY2023 self-calculated report (October to September). */
 const FFY23_MONTHLY: Record<string, number> = {
-  "10": 0.1387,
-  "11": 0.1924,
-  "12": 0.1013,
-  "01": 0.1233,
-  "02": 0.1283,
-  "03": 0.161,
-  "04": 0.0633,
-  "05": 0.1023,
-  "06": 0.1649,
-  "07": 0.2166,
-  "08": 0.1852,
-  "09": 0.2594,
+  '10': 0.1387,
+  '11': 0.1924,
+  '12': 0.1013,
+  '01': 0.1233,
+  '02': 0.1283,
+  '03': 0.161,
+  '04': 0.0633,
+  '05': 0.1023,
+  '06': 0.1649,
+  '07': 0.2166,
+  '08': 0.1852,
+  '09': 0.2594,
 };
 /** Mean error dollars per error case: FFY2025 sampled $171,359 at 12.33% over 83 error cases. */
 const MEAN_ERROR_DOLLARS = 255;
@@ -258,7 +258,7 @@ const MEAN_ERROR_DOLLARS = 255;
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
-  let f = "";
+  let f = '';
   let inQ = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
@@ -270,13 +270,13 @@ export function parseCsv(text: string): string[][] {
         } else inQ = false;
       } else f += ch;
     } else if (ch === '"') inQ = true;
-    else if (ch === ",") {
+    else if (ch === ',') {
       row.push(f);
-      f = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
+      f = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
       row.push(f);
-      f = "";
+      f = '';
       if (row.length > 1) rows.push(row);
       row = [];
     } else f += ch;
@@ -288,15 +288,15 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 const money = (s: string) => {
-  const n = Number(String(s ?? "").replace(/[$,\s]/g, ""));
+  const n = Number(String(s ?? '').replace(/[$,\s]/g, ''));
   return Number.isFinite(n) ? n : 0;
 };
 /** Deterministic number in [0,1) from text and a salt, so a run repeats exactly. */
 const u = (key: string, salt: string) =>
   parseInt(
-    createHash("sha256")
-      .update(key + "|" + salt)
-      .digest("hex")
+    createHash('sha256')
+      .update(key + '|' + salt)
+      .digest('hex')
       .slice(0, 8),
     16,
   ) / 4294967296;
@@ -315,29 +315,29 @@ interface Household {
 export function households(files: string[]): Household[] {
   const by = new Map<string, Household>();
   for (const file of files) {
-    const rows = parseCsv(readFileSync(file, "utf8"));
-    const h = rows[0].map((x) => x.trim());
+    const rows = parseCsv(readFileSync(file, 'utf8'));
+    const h = rows[0].map(x => x.trim());
     const ix = (n: string) => h.indexOf(n);
     const [iAg, iCounty, iAge, iEarn, iUn, iMar, iDis, iProg] = [
-      "AG ID",
-      "Res Jurisdiction",
-      "Age",
-      "Gross Earned Income",
-      "Gross Unearned Income",
-      "Marital Status",
-      "Disability Status",
-      "Program",
+      'AG ID',
+      'Res Jurisdiction',
+      'Age',
+      'Gross Earned Income',
+      'Gross Unearned Income',
+      'Marital Status',
+      'Disability Status',
+      'Program',
     ].map(ix);
-    if ([iAg, iAge, iEarn, iUn].some((x) => x < 0))
+    if ([iAg, iAge, iEarn, iUn].some(x => x < 0))
       throw new Error(`${file}: expected columns missing`);
     for (const r of rows.slice(1)) {
-      if (iProg >= 0 && r[iProg] !== "SNAP") continue;
+      if (iProg >= 0 && r[iProg] !== 'SNAP') continue;
       const id = r[iAg];
       if (!id) continue;
       const age = Number(r[iAge]);
       const hh = by.get(id) ?? {
         id,
-        county: r[iCounty] || "unknown",
+        county: r[iCounty] || 'unknown',
         size: 0,
         earned: 0,
         unearned: 0,
@@ -349,9 +349,9 @@ export function households(files: string[]): Household[] {
       hh.earned += money(r[iEarn]);
       hh.unearned += money(r[iUn]);
       if (age < 18) hh.children = true;
-      if (age >= 60 || (iDis >= 0 && /yes|disab/i.test(r[iDis] ?? "")))
+      if (age >= 60 || (iDis >= 0 && /yes|disab/i.test(r[iDis] ?? '')))
         hh.elderlyDisabled = true;
-      if (iMar >= 0 && /married/i.test(r[iMar] ?? "")) hh.married = true;
+      if (iMar >= 0 && /married/i.test(r[iMar] ?? '')) hh.married = true;
       by.set(id, hh);
     }
   }
@@ -359,10 +359,10 @@ export function households(files: string[]): Household[] {
 }
 
 /** Sample months FFY2023 to FFY2025 (Oct 2022 to Sep 2025). The detail files carry no sample month, so each household is assigned one by a fixed hash. */
-const MONTHS = Array.from({ length: 36 }, (_, i) => {
+const MONTHS = Array.from({length: 36}, (_, i) => {
   const m = (9 + i) % 12;
   const y = 2022 + Math.floor((9 + i) / 12);
-  return `${y}-${String(m + 1).padStart(2, "0")}`;
+  return `${y}-${String(m + 1).padStart(2, '0')}`;
 });
 
 /** Relative risk by exposure, from the element mix in the reports: wages and salaries 21% of errors, unearned income and household composition next. */
@@ -379,16 +379,16 @@ function relativeRisk(h: Household): number {
 export function abstractCounties(
   hhs: readonly Household[],
 ): Map<string, string> {
-  const names = [...new Set(hhs.map((h) => h.county))].sort();
+  const names = [...new Set(hhs.map(h => h.county))].sort();
   return new Map(
-    names.map((n, i) => [n, `County ${String(i + 1).padStart(2, "0")}`]),
+    names.map((n, i) => [n, `County ${String(i + 1).padStart(2, '0')}`]),
   );
 }
 
 /** States become State A, State B and so on. Every file read so far covers one state, so the lookup is empty and all counties are State A; a second state's counties would be listed here. */
 const STATE_OF_COUNTY: Record<string, string> = {};
 export const stateLabel = (county: string): string =>
-  STATE_OF_COUNTY[county] ?? "State A";
+  STATE_OF_COUNTY[county] ?? 'State A';
 
 /**
  * Planted exposure per element code: how much more likely a household is to carry an error in that element. Codes not listed here get no link to any input on hand (shelter, utilities, reporting and the like need inputs the detail files lack), so a learner should find no rule for them.
@@ -398,20 +398,20 @@ function elementWeight(code: string, h: Household): number {
     un = h.unearned > 0,
     earn = h.earned > 0;
   switch (code) {
-    case "311":
+    case '311':
       return earn ? 6 : 0.3;
-    case "312":
+    case '312':
       return earn && h.size <= 2 ? 5 : 0.3;
-    case "314":
+    case '314':
       return earn ? 2 : 0.3;
-    case "331":
-    case "333":
+    case '331':
+    case '333':
       return un && h.elderlyDisabled ? 6 : 0.3;
-    case "344":
+    case '344':
       return un && kids ? 5 : 0.3;
-    case "350":
+    case '350':
       return un && kids && !h.married ? 6 : 0.3;
-    case "150":
+    case '150':
       return h.size >= 4 ? 4 : kids ? 2.5 : 1;
     default:
       return 1;
@@ -419,9 +419,9 @@ function elementWeight(code: string, h: Household): number {
 }
 /** Picks the element codes of one planted error, from the household and a fixed hash. */
 function pickElement(h: Household): string[] {
-  const w = ELEMENT_CODES.map((e) => elementWeight(e.code, h));
+  const w = ELEMENT_CODES.map(e => elementWeight(e.code, h));
   const total = w.reduce((a, b) => a + b, 0);
-  let t = u(h.id, "element") * total;
+  let t = u(h.id, 'element') * total;
   for (let i = 0; i < w.length; i++) {
     t -= w[i]!;
     if (t < 0) return [ELEMENT_CODES[i]!.code];
@@ -435,8 +435,8 @@ export function expandHouseholds(
 ): Household[] {
   const out = [...base];
   for (let k = 0; out.length < target; k++) {
-    const b = base[Math.floor(u(String(k), "pick") * base.length)]!;
-    const f = 0.85 + 0.3 * u(String(k), "jit");
+    const b = base[Math.floor(u(String(k), 'pick') * base.length)]!;
+    const f = 0.85 + 0.3 * u(String(k), 'jit');
     out.push({
       ...b,
       id: `${b.id}~${k}`,
@@ -452,36 +452,36 @@ export function seedCases(
   withElements = false,
 ): LabelledCase[] {
   const label = abstractCounties(hhs);
-  const withMonth = hhs.map((h) => ({
+  const withMonth = hhs.map(h => ({
     h,
-    month: MONTHS[Math.floor(u(h.id, "month") * MONTHS.length)],
+    month: MONTHS[Math.floor(u(h.id, 'month') * MONTHS.length)],
   }));
   const meanRisk = new Map<string, number>();
   for (const m of MONTHS) {
-    const hs = withMonth.filter((x) => x.month === m);
+    const hs = withMonth.filter(x => x.month === m);
     meanRisk.set(
       m,
       hs.length ? hs.reduce((s, x) => s + relativeRisk(x.h), 0) / hs.length : 1,
     );
   }
-  return withMonth.map(({ h, month }) => {
+  return withMonth.map(({h, month}) => {
     const p = Math.min(
       0.95,
       (FFY23_MONTHLY[month.slice(5)] * relativeRisk(h)) /
         (meanRisk.get(month) || 1),
     );
-    const error = u(h.id, "error") < p;
+    const error = u(h.id, 'error') < p;
     const dollars = error
       ? Math.max(
           1,
-          Math.round(-Math.log(1 - u(h.id, "amt")) * MEAN_ERROR_DOLLARS),
+          Math.round(-Math.log(1 - u(h.id, 'amt')) * MEAN_ERROR_DOLLARS),
         )
       : 0;
     const need = (n: string) => ({
       ok: false as const,
-      needs: ["detail." + n],
+      needs: ['detail.' + n],
     });
-    const v = (value: number) => ({ ok: true as const, value });
+    const v = (value: number) => ({ok: true as const, value});
     const f: Record<string, ReturnType<typeof v> | ReturnType<typeof need>> =
       {};
     for (const n of FEATURE_NAMES) f[n] = need(n);
@@ -493,30 +493,30 @@ export function seedCases(
     f.married = v(h.married ? 1 : 0);
     f.elderly_disabled_i = v(h.elderlyDisabled ? 1 : 0);
     return {
-      key: createHash("sha256").update(h.id).digest("hex").slice(0, 16),
+      key: createHash('sha256').update(h.id).digest('hex').slice(0, 16),
       month,
       features: f as unknown as FeatureSet,
       error,
       errorDollars: dollars,
       groups: {
-        county: label.get(h.county) ?? "County ??",
+        county: label.get(h.county) ?? 'County ??',
         state: stateLabel(h.county),
       },
-      ...(withElements && error ? { elements: pickElement(h) } : {}),
+      ...(withElements && error ? {elements: pickElement(h)} : {}),
     };
   });
 }
 
 /** Command line for the second-look training run: `seed.ts evidence <out.json> [--elements <errors per code>] [--publish-to <dir>] <detail.csv>...`. */
 function runEvidence(args: string[]) {
-  const pi = args.indexOf("--publish-to");
+  const pi = args.indexOf('--publish-to');
   const publishDir = pi >= 0 ? args.splice(pi, 2)[1] : null;
-  const ei = args.indexOf("--elements");
+  const ei = args.indexOf('--elements');
   const perCode = ei >= 0 ? Number(args.splice(ei, 2)[1]) : 0;
   const [out, ...files] = args;
   if (!out || !files.length) {
     console.error(
-      "usage: tsx tools/demo/seed.ts evidence <out.json> [--elements <errors per code>] [--publish-to <dir>] <detail.csv>...",
+      'usage: tsx tools/demo/seed.ts evidence <out.json> [--elements <errors per code>] [--publish-to <dir>] <detail.csv>...',
     );
     process.exit(2);
   }
@@ -527,17 +527,17 @@ function runEvidence(args: string[]) {
     : base;
   const cases = seedCases(hhs, perCode > 0);
   // One federal fiscal year each: train FFY2023, check on FFY2024, hold out FFY2025 untouched until the final score.
-  const train = cases.filter((c) => c.month < "2023-10");
-  const val = cases.filter((c) => c.month >= "2023-10" && c.month < "2024-10");
-  const hold = cases.filter((c) => c.month >= "2024-10");
-  const { list, card } = learnRules({
+  const train = cases.filter(c => c.month < '2023-10');
+  const val = cases.filter(c => c.month >= '2023-10' && c.month < '2024-10');
+  const hold = cases.filter(c => c.month >= '2024-10');
+  const {list, card} = learnRules({
     train,
     validation: val,
-    provenance: "seeded",
+    provenance: 'seeded',
   });
-  const bt = backtest(hold, indexRules(list, ["core"]));
+  const bt = backtest(hold, indexRules(list, ['core']));
   const pct = (x: number | null) =>
-    x === null ? "n/a" : (100 * x).toFixed(1) + "%";
+    x === null ? 'n/a' : (100 * x).toFixed(1) + '%';
   const iv = (i: {
     estimate: number | null;
     low: number | null;
@@ -546,43 +546,43 @@ function runEvidence(args: string[]) {
   }) => `${pct(i.estimate)} (${pct(i.low)} to ${pct(i.high)}, n=${i.n})`;
   writeFileSync(
     out,
-    JSON.stringify({ provenance: "seeded", cases, card }, null, 1),
+    JSON.stringify({provenance: 'seeded', cases, card}, null, 1),
   );
   console.log(
-    `SEEDED labels, not real accuracy. ${cases.length} households, ${wilson(cases.filter((c) => c.error).length, cases.length).estimate?.toFixed(3)} planted error rate.`,
+    `SEEDED labels, not real accuracy. ${cases.length} households, ${wilson(cases.filter(c => c.error).length, cases.length).estimate?.toFixed(3)} planted error rate.`,
   );
   console.log(
     `train ${train.length}, validation ${val.length}, hold-out ${hold.length}; rules kept ${list.rules.length} of ${card.rules.length} tried`,
   );
   for (const r of card.rules)
     console.log(
-      `  ${r.kept ? "keep" : "drop"} [${r.stratum}] ${r.text} | train ${r.train.n} ${(100 * r.train.precision).toFixed(0)}% | later ${r.validation.n} | ${r.reason}`,
+      `  ${r.kept ? 'keep' : 'drop'} [${r.stratum}] ${r.text} | train ${r.train.n} ${(100 * r.train.precision).toFixed(0)}% | later ${r.validation.n} | ${r.reason}`,
     );
   console.log(
-    `hold-out: base rate ${iv(bt.baseRate)}; flagged ${bt.nFlagged}; precision ${iv(bt.precision)}; recall ${iv(bt.recall)}; lift ${bt.lift?.toFixed(2) ?? "n/a"}`,
+    `hold-out: base rate ${iv(bt.baseRate)}; flagged ${bt.nFlagged}; precision ${iv(bt.precision)}; recall ${iv(bt.recall)}; lift ${bt.lift?.toFixed(2) ?? 'n/a'}`,
   );
   if (perCode) {
     const em = learnElementRules({
       train,
       validation: val,
-      provenance: "seeded",
+      provenance: 'seeded',
     });
     console.log(
       `element codes: ${em.coverage.withRule} of ${em.coverage.codes} have a rule that held on later cases`,
     );
     for (const r of em.results)
       console.log(
-        `  ${r.code} ${r.name.slice(0, 40).padEnd(40)} ${String(r.nTrain).padStart(4)}/${String(r.nLater).padStart(4)} ${r.status === "rule" ? "RULE   " : "no rule"} ${r.reason}`,
+        `  ${r.code} ${r.name.slice(0, 40).padEnd(40)} ${String(r.nTrain).padStart(4)}/${String(r.nLater).padStart(4)} ${r.status === 'rule' ? 'RULE   ' : 'no rule'} ${r.reason}`,
       );
   }
   if (publishDir && list.rules.length)
     console.log(
-      "published",
+      'published',
       JSON.stringify(
-        publishLearned(publishDir, "learned_seeded_demo.csv", { list, card }),
+        publishLearned(publishDir, 'learned_seeded_demo.csv', {list, card}),
       ),
     );
-  for (const w of card.warnings) console.log("  note: " + w);
+  for (const w of card.warnings) console.log('  note: ' + w);
 }
 
 export async function seedDemo(
@@ -592,19 +592,19 @@ export async function seedDemo(
   svc: CaseService,
   count = 24,
 ) {
-  if (cfg.environment === "production")
-    throw new Error("Demo seed is only for test and training deployments");
+  if (cfg.environment === 'production')
+    throw new Error('Demo seed is only for test and training deployments');
   const ids: Record<string, string> = {};
   for (const u of DEMO_USERS)
     ids[u.email] = await auth.createUser({
       email: u.email,
       name: u.name,
       password: DEMO_PASSWORD,
-      provisionedBy: "seed",
+      provisionedBy: 'seed',
       roles: u.roles,
       office: u.office,
-      supervisorId: u.roles.includes("qc_reviewer")
-        ? ids["supervisor@demo.example"]
+      supervisorId: u.roles.includes('qc_reviewer')
+        ? ids['supervisor@demo.example']
         : undefined,
     }); // DEMO_USERS lists the supervisor before the reviewers
   for (const u of DEMO_IEE_STAFF) {
@@ -615,42 +615,42 @@ export async function seedDemo(
       roles: [u.role],
       staffRef: u.staffRef,
       viaIdp: true,
-      provisionedBy: "seed",
+      provisionedBy: 'seed',
     });
     if (u.managerRef)
-      await db.query("UPDATE users SET staff_manager_ref=$2 WHERE id=$1", [
+      await db.query('UPDATE users SET staff_manager_ref=$2 WHERE id=$1', [
         ids[u.email],
         u.managerRef,
       ]);
   }
   // Letter languages: English and Spanish are named, and their legal wording is left blank for the State to enter.
   for (const [code, label] of [
-    ["en", "English"],
-    ["es", "Spanish"],
+    ['en', 'English'],
+    ['es', 'Spanish'],
   ])
     await db.query(
-      "INSERT INTO letter_languages (agency_id,language,label) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+      'INSERT INTO letter_languages (agency_id,language,label) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
       [cfg.agencyId, code, label],
     );
   // Demonstration word list, stored in the database like any State's: the State edits it on the Language access page.
   for (const [t, pl] of [
-    ["adverse action", "change to your benefits"],
-    ["recertification", "renewal"],
-    ["verification", "proof"],
-    ["ineligible", "not eligible"],
-    ["utilize", "use"],
-    ["terminate", "end"],
-    ["prior to", "before"],
+    ['adverse action', 'change to your benefits'],
+    ['recertification', 'renewal'],
+    ['verification', 'proof'],
+    ['ineligible', 'not eligible'],
+    ['utilize', 'use'],
+    ['terminate', 'end'],
+    ['prior to', 'before'],
   ])
     await db.query(
-      "INSERT INTO plain_language_terms (agency_id,term,plain) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+      'INSERT INTO plain_language_terms (agency_id,term,plain) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
       [cfg.agencyId, t, pl],
     );
   const adapterId = await auth.createUser({
-    email: "ies-extract@demo.example",
-    name: "IES extract adapter",
-    roles: ["service_adapter"],
-    kind: "service",
+    email: 'ies-extract@demo.example',
+    name: 'IES extract adapter',
+    roles: ['service_adapter'],
+    kind: 'service',
   });
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];
@@ -661,41 +661,41 @@ export async function seedDemo(
     caseIds.push(
       await svc.intake(adapter, {
         ...c,
-        authorized: { cents: calc(c.ew, qc.context(c.sampleMonth)).allot },
+        authorized: {cents: calc(c.ew, qc.context(c.sampleMonth)).allot},
       }),
     );
   }
   const sup = await auth.principalOf(
-    ids["supervisor@demo.example"],
+    ids['supervisor@demo.example'],
     2,
     new Date(),
   );
-  const r1 = ids["reviewer1@demo.example"],
-    r2 = ids["reviewer2@demo.example"];
+  const r1 = ids['reviewer1@demo.example'],
+    r2 = ids['reviewer2@demo.example'];
   for (let i = 0; i < caseIds.length; i++)
     await svc.assign(sup, caseIds[i], i % 2 ? r2 : r1);
-  return { ids, adapterId, caseIds };
+  return {ids, adapterId, caseIds};
 }
 
 if (
   process.argv[1] &&
-  process.argv[1].endsWith("seed.ts") &&
-  process.argv[2] === "evidence"
+  process.argv[1].endsWith('seed.ts') &&
+  process.argv[2] === 'evidence'
 ) {
   runEvidence(process.argv.slice(3));
-} else if (process.argv[1] && process.argv[1].endsWith("seed.ts")) {
+} else if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
   // Usage: seed.ts [folder]. The folder is the argument, else QCP_DB_DIR, else data/pgdata. It only seeds an empty database, so running it twice cannot damage one.
-  const dir = process.argv[2] ?? process.env.QCP_DB_DIR ?? "data/pgdata";
+  const dir = process.argv[2] ?? process.env.QCP_DB_DIR ?? 'data/pgdata';
   const cfg = loadStateConfig();
-  if (cfg.environment === "production") {
+  if (cfg.environment === 'production') {
     console.error(
-      "Refusing to seed: the demo seed is only for test and training deployments.",
+      'Refusing to seed: the demo seed is only for test and training deployments.',
     );
     process.exit(1);
   }
   const db = await openLocalDb(dir);
   const existing = (
-    await db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM users")
+    await db.query<{n: number}>('SELECT COUNT(*)::int AS n FROM users')
   ).rows[0].n;
   if (existing > 0) {
     console.error(
@@ -704,7 +704,7 @@ if (
     await db.close();
     process.exit(1);
   }
-  await bindAgency(db, cfg.agencyId, { allowOwner: true });
+  await bindAgency(db, cfg.agencyId, {allowOwner: true});
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
   const audit = new Audit(db, cfg.agencyId);

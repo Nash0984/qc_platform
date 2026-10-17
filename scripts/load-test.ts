@@ -9,20 +9,20 @@
  * Data handled: synthetic demo cases and generated users only; nothing leaves the process. Results are printed and, with --write, saved to docs/LOAD_TEST.md.
  * Access: run by a developer from the command line; it creates its own users in memory.
  */
-import { writeFileSync } from "node:fs";
-import { bootWorld } from "../test/support.js";
-import { seedDemo, DEMO_PASSWORD } from "../tools/demo/seed.js";
-import { currentCode } from "../src/auth/totp.js";
+import {writeFileSync} from 'node:fs';
+import {bootWorld} from '../test/support.js';
+import {seedDemo, DEMO_PASSWORD} from '../tools/demo/seed.js';
+import {currentCode} from '../src/auth/totp.js';
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf(`--${k}`);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const USERS = Number(arg("users", "80")),
-  SECONDS = Number(arg("seconds", "60")),
-  CASES = Number(arg("cases", "320"));
+const USERS = Number(arg('users', '80')),
+  SECONDS = Number(arg('seconds', '60')),
+  CASES = Number(arg('cases', '320'));
 /** Provisional pass line until the State sets one: 95 of 100 calls finish within this many milliseconds, and no call fails. */
-const P95_TARGET_MS = Number(arg("p95", "2000"));
+const P95_TARGET_MS = Number(arg('p95', '2000'));
 
 const w = await bootWorld();
 const t0 = performance.now();
@@ -30,28 +30,28 @@ const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, CASES);
 console.log(
   `loaded ${CASES} cases in ${Math.round(performance.now() - t0)} ms`,
 );
-const supervisorId = seeded.ids["supervisor@demo.example"];
-type Jar = { cookie?: string; csrf?: string; ip?: string };
+const supervisorId = seeded.ids['supervisor@demo.example'];
+type Jar = {cookie?: string; csrf?: string; ip?: string};
 const call = async (jar: Jar, method: string, url: string, body?: unknown) => {
   const r = await w.app.inject({
-    method: method as "GET",
+    method: method as 'GET',
     url,
     remoteAddress: jar.ip,
     payload: body as object,
     headers: {
-      ...(jar.cookie ? { cookie: jar.cookie } : {}),
-      ...(jar.csrf && method !== "GET" ? { "x-csrf-token": jar.csrf } : {}),
+      ...(jar.cookie ? {cookie: jar.cookie} : {}),
+      ...(jar.csrf && method !== 'GET' ? {'x-csrf-token': jar.csrf} : {}),
     },
   });
-  const sc = r.headers["set-cookie"];
-  if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(";")[0];
+  const sc = r.headers['set-cookie'];
+  if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
   let json: any = null;
   try {
     json = r.json();
   } catch {
     /* not json */
   }
-  return { status: r.statusCode, json };
+  return {status: r.statusCode, json};
 };
 const jars: Jar[] = [];
 const userIds: string[] = [];
@@ -63,13 +63,13 @@ for (let i = 0; i < USERS; i++) {
       email,
       name: `Load User ${i}`,
       password: DEMO_PASSWORD,
-      roles: ["qc_reviewer"],
-      office: "Load",
+      roles: ['qc_reviewer'],
+      office: 'Load',
       supervisorId,
     }),
   );
-  const jar: Jar = { ip: `10.1.${Math.floor(i / 250)}.${(i % 250) + 1}` };
-  const l = await call(jar, "POST", "/api/auth/login", {
+  const jar: Jar = {ip: `10.1.${Math.floor(i / 250)}.${(i % 250) + 1}`};
+  const l = await call(jar, 'POST', '/api/auth/login', {
     email,
     password: DEMO_PASSWORD,
   });
@@ -78,8 +78,8 @@ for (let i = 0; i < USERS; i++) {
     throw new Error(
       `sign-in failed for ${email}: ${l.status} ${JSON.stringify(l.json)}`,
     );
-  const s = await call(jar, "POST", "/api/auth/mfa/totp/enroll/start");
-  await call(jar, "POST", "/api/auth/mfa/totp/enroll/confirm", {
+  const s = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
+  await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
     code: currentCode(s.json.secret),
   });
   jars.push(jar);
@@ -88,7 +88,7 @@ console.log(
   `signed in ${USERS} users in ${Math.round(performance.now() - ts)} ms`,
 );
 const sup = await w.auth.principalOf(supervisorId, 2, new Date());
-const caseIds: string[] = ((await w.svc.list(sup)) as any[]).map((c) => c.id);
+const caseIds: string[] = ((await w.svc.list(sup)) as any[]).map(c => c.id);
 
 /** Each reviewer is given their share of the cases, as a supervisor would, and opens only those. */
 const mine: string[][] = userIds.map(() => []);
@@ -98,14 +98,14 @@ for (let i = 0; i < caseIds.length; i++) {
     sup,
     caseIds[i],
     userIds[u],
-    "Load test: spread the cases across the test reviewers",
+    'Load test: spread the cases across the test reviewers',
   );
   mine[u].push(caseIds[i]);
 }
 
 const samples: Record<string, number[]> = {};
 const errors: Record<string, number> = {};
-const timed = async (label: string, fn: () => Promise<{ status: number }>) => {
+const timed = async (label: string, fn: () => Promise<{status: number}>) => {
   const s = performance.now();
   try {
     const r = await fn();
@@ -116,30 +116,30 @@ const timed = async (label: string, fn: () => Promise<{ status: number }>) => {
   }
 };
 const QUESTIONS = [
-  "What is the standard deduction for a household?",
-  "How does the excess shelter deduction work?",
-  "When does an error count toward the error rate?",
+  'What is the standard deduction for a household?',
+  'How does the excess shelter deduction work?',
+  'When does an error count toward the error rate?',
 ];
 const end = performance.now() + SECONDS * 1000;
 await Promise.all(
   jars.map(async (jar, u) => {
     let k = u;
     while (performance.now() < end) {
-      await timed("list cases", () => call(jar, "GET", "/api/cases"));
-      await timed("open one case", () =>
-        call(jar, "GET", `/api/cases/${mine[u][k % mine[u].length]}`),
+      await timed('list cases', () => call(jar, 'GET', '/api/cases'));
+      await timed('open one case', () =>
+        call(jar, 'GET', `/api/cases/${mine[u][k % mine[u].length]}`),
       );
-      await timed("chat status", () =>
-        call(jar, "GET", "/api/policy-chat/status"),
+      await timed('chat status', () =>
+        call(jar, 'GET', '/api/policy-chat/status'),
       );
       if (k % 4 === 0)
-        await timed("policy chat question", () =>
-          call(jar, "POST", "/api/policy-chat/ask", {
+        await timed('policy chat question', () =>
+          call(jar, 'POST', '/api/policy-chat/ask', {
             question: QUESTIONS[k % QUESTIONS.length],
           }),
         );
       k++;
-      await new Promise((r) => setTimeout(r, 500 + Math.random() * 1500)); // think time between actions
+      await new Promise(r => setTimeout(r, 500 + Math.random() * 1500)); // think time between actions
     }
   }),
 );
@@ -159,42 +159,42 @@ const rows = Object.entries(samples).map(([label, a]) => ({
 }));
 const total = rows.reduce((n, r) => n + r.calls, 0),
   failed = Object.values(errors).reduce((n, v) => n + v, 0);
-const worst95 = Math.max(...rows.map((r) => r.p95));
+const worst95 = Math.max(...rows.map(r => r.p95));
 const pass = failed === 0 && worst95 <= P95_TARGET_MS;
 const table = [
-  "| Call | Calls | Median ms | 95th ms | 99th ms | Slowest ms | Failed |",
-  "| --- | --- | --- | --- | --- | --- | --- |",
+  '| Call | Calls | Median ms | 95th ms | 99th ms | Slowest ms | Failed |',
+  '| --- | --- | --- | --- | --- | --- | --- |',
   ...rows.map(
-    (r) =>
+    r =>
       `| ${r.label} | ${r.calls} | ${r.p50.toFixed(0)} | ${r.p95.toFixed(0)} | ${r.p99.toFixed(0)} | ${r.max.toFixed(0)} | ${r.errors} |`,
   ),
-].join("\n");
+].join('\n');
 console.log(table);
 console.log(
-  `${USERS} users, ${CASES} cases, ${SECONDS} s: ${total} calls, ${failed} failed, worst 95th ${worst95.toFixed(0)} ms against ${P95_TARGET_MS} ms. ${pass ? "PASS" : "FAIL"}`,
+  `${USERS} users, ${CASES} cases, ${SECONDS} s: ${total} calls, ${failed} failed, worst 95th ${worst95.toFixed(0)} ms against ${P95_TARGET_MS} ms. ${pass ? 'PASS' : 'FAIL'}`,
 );
-if (process.argv.includes("--write")) {
+if (process.argv.includes('--write')) {
   writeFileSync(
-    "docs/LOAD_TEST.md",
+    'docs/LOAD_TEST.md',
     [
-      `# Load test result (DQ-6)`,
-      "",
+      '# Load test result (DQ-6)',
+      '',
       `Run ${new Date().toISOString().slice(0, 10)} on the embedded test database (PGlite, one connection), through the real web interface.`,
-      "",
+      '',
       `- ${USERS} signed-in reviewers (twice the 40 in the spec), each acting every 0.5 to 2 seconds for ${SECONDS} seconds`,
       `- ${CASES} cases loaded (twice the monthly volume)`,
       `- ${total} calls, ${failed} failed`,
-      `- Provisional pass line: no failed call and every call type at or under ${P95_TARGET_MS} ms at the 95th percentile. The State has not set a target. Result: ${pass ? "passed" : "did not pass"}.`,
-      "",
+      `- Provisional pass line: no failed call and every call type at or under ${P95_TARGET_MS} ms at the 95th percentile. The State has not set a target. Result: ${pass ? 'passed' : 'did not pass'}.`,
+      '',
       table,
-      "",
-      "## What this does not cover",
-      "",
-      "- Email (60 a day) and letter mailings (400 to 600 a month) are low and batch shaped. They are not simulated here; the letter batch calls need approved templates first.",
+      '',
+      '## What this does not cover',
+      '',
+      '- Email (60 a day) and letter mailings (400 to 600 a month) are low and batch shaped. They are not simulated here; the letter batch calls need approved templates first.',
       "- Each virtual user has its own network address. Sign-in is limited to 20 a minute per address, so 80 staff behind one gateway address would be refused at a busy start of day unless the proxy passes each person's address (TRUSTED_PROXIES).",
-      "- A hosted Postgres (Neon or another) will behave differently from the embedded test database, which serves one query at a time. Run this against a deployed copy before promising response times.",
-      "",
-    ].join("\n"),
+      '- A hosted Postgres (Neon or another) will behave differently from the embedded test database, which serves one query at a time. Run this against a deployed copy before promising response times.',
+      '',
+    ].join('\n'),
   );
 }
 process.exit(pass ? 0 : 1);

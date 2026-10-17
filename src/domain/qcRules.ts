@@ -9,15 +9,15 @@
  * Data handled: none - rule parameters only; no personal data.
  * Access: none - read-only lookups; callers enforce access.
  */
-import type { Db } from "../db/client.js";
-import { evaluate } from "../rules/evaluate.js";
-import { loadRuleSet } from "../rules/store.js";
-import type { RuleSet } from "../rules/ruleset.js";
-import { RuleError, type TraceEntry } from "../rules/types.js";
-import { rulesInForceOnForSampleMonth, type RuleContext } from "./calc.js";
-import type { HolidayRules } from "./deadlines.js";
-import { DomainError } from "./errors.js";
-import type { Band } from "./sampling.js";
+import type {Db} from '../db/client.js';
+import {evaluate} from '../rules/evaluate.js';
+import {loadRuleSet} from '../rules/store.js';
+import type {RuleSet} from '../rules/ruleset.js';
+import {RuleError, type TraceEntry} from '../rules/types.js';
+import {rulesInForceOnForSampleMonth, type RuleContext} from './calc.js';
+import type {HolidayRules} from './deadlines.js';
+import {DomainError} from './errors.js';
+import type {Band} from './sampling.js';
 
 /** Evidence tier above which a rule counts as provisional. Tier 2 rules still compute, and the case reports them. */
 const MIN_TIER = 1;
@@ -31,11 +31,11 @@ export class QcRules {
     private rules: RuleSet,
     private state?: string,
   ) {}
-  static async fromDb(db: Pick<Db, "query">, state?: string): Promise<QcRules> {
+  static async fromDb(db: Pick<Db, 'query'>, state?: string): Promise<QcRules> {
     return new QcRules(await loadRuleSet(db), state);
   }
   /** Re-reads the rules after a change. */
-  async reload(db: Pick<Db, "query">): Promise<void> {
+  async reload(db: Pick<Db, 'query'>): Promise<void> {
     this.rules = await loadRuleSet(db);
   }
 
@@ -56,38 +56,37 @@ export class QcRules {
   }
   private valueAt<T>(id: string, rulesInForceOn: string): T {
     try {
-      return evaluate(this.rules, {}, { rulesInForceOn, state: this.state }, [
-        id,
-      ]).values[id] as T;
+      return evaluate(this.rules, {}, {rulesInForceOn, state: this.state}, [id])
+        .values[id] as T;
     } catch (e) {
-      if (e instanceof RuleError && e.code === "no_rule")
-        throw new DomainError("no_parameters", e.message, 409);
+      if (e instanceof RuleError && e.code === 'no_rule')
+        throw new DomainError('no_parameters', e.message, 409);
       throw e;
     }
   }
 
   /** Days a State has to determine eligibility and give the household an opportunity to participate (7 CFR 273.2(g)). */
   processingDays(rulesInForceOn: string): number {
-    return this.valueAt<number>("snap.app.processing_days", rulesInForceOn);
+    return this.valueAt<number>('snap.app.processing_days', rulesInForceOn);
   }
   /** How many numeric parameters are in force on a date, and how many of those are not yet checked against their source. */
-  figureCounts(rulesInForceOn: string): { inForce: number; unchecked: number } {
+  figureCounts(rulesInForceOn: string): {inForce: number; unchecked: number} {
     const all = Object.values(this.parametersInForce(rulesInForceOn));
     return {
       inForce: all.length,
-      unchecked: all.filter((x) => !x.verified).length,
+      unchecked: all.filter(x => !x.verified).length,
     };
   }
   dispositionDays(sampleMonth: string): number {
-    return this.value<number>("qc.disposition_days", sampleMonth);
+    return this.value<number>('qc.disposition_days', sampleMonth);
   }
   toleranceCents(sampleMonth: string): number {
     try {
-      return this.value<number>("snap.param.tolerance", sampleMonth);
+      return this.value<number>('snap.param.tolerance', sampleMonth);
     } catch (e) {
-      if (e instanceof DomainError && e.code === "no_parameters")
+      if (e instanceof DomainError && e.code === 'no_parameters')
         throw new DomainError(
-          "tolerance_not_published",
+          'tolerance_not_published',
           `The QC error tolerance threshold for sample month ${sampleMonth} has not been published by FNA and has not been entered, so this review cannot be completed.`,
           409,
         );
@@ -99,34 +98,32 @@ export class QcRules {
     try {
       return this.toleranceCents(sampleMonth);
     } catch (e) {
-      if (e instanceof DomainError && e.code === "tolerance_not_published")
+      if (e instanceof DomainError && e.code === 'tolerance_not_published')
         return null;
       throw e;
     }
   }
   anyElementNatures(sampleMonth: string): number[] {
-    return this.value<number[]>("qc.any_element_natures", sampleMonth);
+    return this.value<number[]>('qc.any_element_natures', sampleMonth);
   }
   arbitration(sampleMonth: string): {
     periodDays: number;
     holidayRules: HolidayRules;
   } {
     return {
-      periodDays: this.value<number>("qc.arbitration_days", sampleMonth),
-      holidayRules: this.value<HolidayRules>("qc.holiday_rules", sampleMonth),
+      periodDays: this.value<number>('qc.arbitration_days', sampleMonth),
+      holidayRules: this.value<HolidayRules>('qc.holiday_rules', sampleMonth),
     };
   }
   /** State share tiers of benefit costs by payment error rate. Throws no_parameters until a checked rule is loaded. */
   /** State share tiers in force on a date. Before fiscal year 2028 none are, and that is said plainly rather than as a missing-parameter error. */
-  costShareTiers(
-    rulesInForceOn: string,
-  ): { minPer: number; sharePct: number }[] {
+  costShareTiers(rulesInForceOn: string): {minPer: number; sharePct: number}[] {
     try {
-      return this.valueAt("snap.cost_share.tiers", rulesInForceOn);
+      return this.valueAt('snap.cost_share.tiers', rulesInForceOn);
     } catch (e) {
-      if (e instanceof DomainError && e.code === "no_parameters")
+      if (e instanceof DomainError && e.code === 'no_parameters')
         throw new DomainError(
-          "cost_share_not_in_effect",
+          'cost_share_not_in_effect',
           `No State cost-share tiers are in force on ${rulesInForceOn}. The statute (7 USC 2013(a)(2)(B)) applies beginning fiscal year 2028; choose fiscal year 2028 or later.`,
           422,
         );
@@ -137,14 +134,14 @@ export class QcRules {
   federalAdminSharePct(rulesInForceOn: string): number {
     try {
       return this.valueAt<number>(
-        "snap.admin.federal_share_pct",
+        'snap.admin.federal_share_pct',
         rulesInForceOn,
       );
     } catch (e) {
-      if (e instanceof DomainError && e.code === "no_parameters")
+      if (e instanceof DomainError && e.code === 'no_parameters')
         throw new DomainError(
-          "admin_share_not_recorded",
-          "The share of administrative costs is recorded only from fiscal year 2027 (7 USC 2025(a)). Choose fiscal year 2027 or later.",
+          'admin_share_not_recorded',
+          'The share of administrative costs is recorded only from fiscal year 2027 (7 USC 2025(a)). Choose fiscal year 2027 or later.',
           422,
         );
       throw e;
@@ -152,22 +149,22 @@ export class QcRules {
   }
   /** Sample-size bands for a case type and formula, as of a date, with the tier of the rule they come from. */
   sampleRule(
-    caseType: "Active" | "Negative",
-    formula: "standard" | "reduced",
+    caseType: 'Active' | 'Negative',
+    formula: 'standard' | 'reduced',
     rulesInForceOn: string,
-  ): { bands: Band[]; ruleId: string; tier: number } {
-    const ruleId = `qc.sample.${caseType === "Active" ? "active" : "negative"}.${formula}`;
-    const { bands } = this.valueAt<{ bands: Band[] }>(ruleId, rulesInForceOn);
+  ): {bands: Band[]; ruleId: string; tier: number} {
+    const ruleId = `qc.sample.${caseType === 'Active' ? 'active' : 'negative'}.${formula}`;
+    const {bands} = this.valueAt<{bands: Band[]}>(ruleId, rulesInForceOn);
     return {
       bands,
       ruleId,
-      tier: this.rules.resolve(ruleId, { rulesInForceOn, state: this.state })
-        .rule.source.tier,
+      tier: this.rules.resolve(ruleId, {rulesInForceOn, state: this.state}).rule
+        .source.tier,
     };
   }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
     return this.valueAt<number>(
-      "qc.sample.caseload_change_tolerance_pct",
+      'qc.sample.caseload_change_tolerance_pct',
       rulesInForceOn,
     );
   }
@@ -196,11 +193,11 @@ export class QcRules {
       rulesInForceOn,
       state: this.state,
     })) {
-      const { rule } = this.rules.resolve(id, {
+      const {rule} = this.rules.resolve(id, {
         rulesInForceOn,
         state: this.state,
       });
-      if (rule.kind === "parameter")
+      if (rule.kind === 'parameter')
         out[id] = {
           value: rule.value,
           unit: rule.unit,
@@ -215,19 +212,19 @@ export class QcRules {
   labelParams(sampleMonth: string) {
     return {
       earnedDeductionPct: this.value<number>(
-        "snap.param.earned_ded_pct",
+        'snap.param.earned_ded_pct',
         sampleMonth,
       ),
       medStdCents: this.value<number>(
-        "snap.param.medical_threshold",
+        'snap.param.medical_threshold',
         sampleMonth,
       ),
       excessShelterPct: this.value<number>(
-        "snap.param.shelter_threshold_pct",
+        'snap.param.shelter_threshold_pct',
         sampleMonth,
       ),
       netIncomeFactorPct: this.value<number>(
-        "snap.param.net_income_pct",
+        'snap.param.net_income_pct',
         sampleMonth,
       ),
     };
@@ -235,10 +232,10 @@ export class QcRules {
   /** Rules used in a computation whose evidence tier is below the minimum, so the screen can say the result is provisional. */
   static provisional(
     trace: TraceEntry[],
-  ): { id: string; title: string; tier: number; citation: string }[] {
+  ): {id: string; title: string; tier: number; citation: string}[] {
     return trace
-      .filter((t) => t.belowTier)
-      .map((t) => ({
+      .filter(t => t.belowTier)
+      .map(t => ({
         id: t.id,
         title: t.title,
         tier: t.tier,

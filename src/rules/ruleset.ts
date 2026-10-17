@@ -9,16 +9,16 @@
  * Data handled: none - rule records only.
  * Access: none - pure computation.
  */
-import { LAYER_RANK, RuleError, type RuleRecord, type Scope } from "./types.js";
+import {LAYER_RANK, RuleError, type RuleRecord, type Scope} from './types.js';
 
 const inForce = (r: RuleRecord, rulesInForceOn: string) =>
-  r.status === "active" &&
+  r.status === 'active' &&
   r.effective.from <= rulesInForceOn &&
   (!r.effective.to || r.effective.to >= rulesInForceOn);
 const applies = (r: RuleRecord, s: Scope) =>
-  r.layer === "federal" ||
+  r.layer === 'federal' ||
   (r.jurisdiction === s.state &&
-    (r.layer === "state" || r.office === s.office));
+    (r.layer === 'state' || r.office === s.office));
 
 /** All versions of all rules, with layered resolution: office over State over Federal; within a layer the latest start date in force wins. */
 export class RuleSet {
@@ -29,7 +29,7 @@ export class RuleSet {
   add(r: RuleRecord): void {
     const list = this.byId.get(r.id) ?? [];
     const dup = list.findIndex(
-      (x) =>
+      x =>
         x.layer === r.layer &&
         x.jurisdiction === r.jurisdiction &&
         x.office === r.office &&
@@ -54,14 +54,14 @@ export class RuleSet {
   }
 
   /** The rule in force, plus the lower-layer versions it overrides. */
-  resolve(id: string, s: Scope): { rule: RuleRecord; overrides: RuleRecord[] } {
+  resolve(id: string, s: Scope): {rule: RuleRecord; overrides: RuleRecord[]} {
     const cands = (this.byId.get(id) ?? []).filter(
-      (r) => inForce(r, s.rulesInForceOn) && applies(r, s),
+      r => inForce(r, s.rulesInForceOn) && applies(r, s),
     );
     if (!cands.length)
       throw new RuleError(
-        "no_rule",
-        `No rule "${id}" is in force on ${s.rulesInForceOn}${s.state ? ` for ${s.state}` : ""}`,
+        'no_rule',
+        `No rule "${id}" is in force on ${s.rulesInForceOn}${s.state ? ` for ${s.state}` : ''}`,
         id,
       );
     cands.sort(
@@ -72,14 +72,12 @@ export class RuleSet {
     const [rule, ...rest] = cands;
     return {
       rule,
-      overrides: rest.filter(
-        (x) => LAYER_RANK[x.layer] < LAYER_RANK[rule.layer],
-      ),
+      overrides: rest.filter(x => LAYER_RANK[x.layer] < LAYER_RANK[rule.layer]),
     };
   }
   /** Ids that have at least one rule in force at `s`. */
   activeIds(s: Scope): string[] {
-    return this.ids().filter((id) => {
+    return this.ids().filter(id => {
       try {
         this.resolve(id, s);
         return true;
@@ -100,17 +98,17 @@ export class RuleSet {
       } catch {
         continue;
       }
-      if (own.layer === "federal") continue;
+      if (own.layer === 'federal') continue;
       const fid = own.federalId ?? id;
       let fed: RuleRecord | null = null;
       try {
-        fed = this.resolve(fid, { rulesInForceOn: s.rulesInForceOn }).rule;
+        fed = this.resolve(fid, {rulesInForceOn: s.rulesInForceOn}).rule;
       } catch {
         fed = null;
       }
-      if (fed && fed.layer !== "federal") fed = null;
-      const sv = own.kind === "parameter" ? own.value : undefined,
-        fv = fed && fed.kind === "parameter" ? fed.value : undefined;
+      if (fed && fed.layer !== 'federal') fed = null;
+      const sv = own.kind === 'parameter' ? own.value : undefined,
+        fv = fed && fed.kind === 'parameter' ? fed.value : undefined;
       out.push({
         id,
         title: own.title,
@@ -132,7 +130,7 @@ export class RuleSet {
       });
     }
     return out
-      .filter((c) => c.federalId !== null)
+      .filter(c => c.federalId !== null)
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 }
@@ -140,7 +138,7 @@ export class RuleSet {
 export interface StateComparison {
   id: string;
   title: string;
-  layer: RuleRecord["layer"];
+  layer: RuleRecord['layer'];
   jurisdiction: string;
   authority: string | null;
   unit: string;
