@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the training library: modules and lessons, taking a module, assignments, error-trend link, badges, and certificates with their refresher reminder.
- * @see X-17.5
+ * @file HTTP routes for the training library: modules and lessons, taking a module, assignments, error-trend link, badges, certificates with their refresher reminder, and desk aids and handouts generated from the rule store with the module flags they raise.
+ * @see X-17.5; X-19.13
  * @module routes/training
  * @remarks
  * Data handled: Staff training progress and attempt answers; no client data. Protection: none.
- * Access: enforced in `TrainingService` (training:author, training:verify, training:manage, user:admin), not here.
+ * Access: enforced in `TrainingService` (training:author, training:verify, training:manage, user:admin) and `DeskAidService` (training:author to create; any signed-in person to read), not here.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Principal } from "../policy/permissions.js";
 import type { TrainingService } from "../domain/training.js";
+import type { DeskAidService } from "../domain/deskAids.js";
 
 const id = (req: FastifyRequest) => (req.params as { id: string }).id;
 
@@ -21,10 +22,82 @@ export function registerTrainingRoutes(
   app: FastifyInstance,
   d: {
     svc: TrainingService;
+    deskAids: DeskAidService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
   const P = (req: FastifyRequest) => d.principalOf(req);
+  // X-19.13: desk aids and handouts, generated from the rule store each time they are read.
+  const AidId = z.object({ id: z.string().max(80) });
+  app.get(
+    "/api/training/desk-aids",
+    {
+      schema: {
+        operationId: "training.deskAidList",
+        summary: "List desk aids and handouts",
+      },
+    },
+    async (req) => d.deskAids.list(await P(req)),
+  );
+  app.post(
+    "/api/training/desk-aids",
+    {
+      schema: {
+        operationId: "training.deskAidCreate",
+        summary: "Make a desk aid or handout from rules in the rule store",
+        body: z
+          .object({
+            title: z.string().max(200),
+            kind: z.enum(["desk_aid", "handout"]).optional(),
+            ruleIds: z.array(z.string().max(120)).max(40),
+            moduleId: z.string().max(80).optional(),
+          })
+          .strict(),
+      },
+    },
+    async (req) => d.deskAids.create(await P(req), req.body),
+  );
+  app.get(
+    "/api/training/desk-aids/:id",
+    {
+      schema: {
+        operationId: "training.deskAidGet",
+        summary:
+          "Generate a desk aid with rule editions, manual sections and its training module",
+        params: AidId,
+      },
+    },
+    async (req) => d.deskAids.get(await P(req), AidId.parse(req.params).id),
+  );
+  app.get(
+    "/api/training/module-flags",
+    {
+      schema: {
+        operationId: "training.moduleFlagList",
+        summary:
+          "List training modules flagged because a desk aid they use changed",
+        querystring: z.object({ moduleId: z.string().max(80).optional() }),
+      },
+    },
+    async (req) =>
+      d.deskAids.flags(
+        await P(req),
+        z.object({ moduleId: z.string().max(80).optional() }).parse(req.query)
+          .moduleId,
+      ),
+  );
+  app.post(
+    "/api/training/module-flags/:id/review",
+    {
+      schema: {
+        operationId: "training.moduleFlagReview",
+        summary: "Mark a training module flag reviewed",
+        params: AidId,
+      },
+    },
+    async (req) =>
+      d.deskAids.reviewFlag(await P(req), AidId.parse(req.params).id),
+  );
   app.get("/api/training/modules", async (req) => {
     const qs = z
       .object({
