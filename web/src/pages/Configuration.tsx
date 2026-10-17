@@ -77,7 +77,7 @@ const show = (v: unknown, unit: string) =>
 export default function Configuration() {
   const dep = useApi<Dep>("/api/config/deployment");
   const code = dep.data?.brand.stateCode;
-  const cmp = useApi<{ asOf: string; rules: Row[] }>(
+  const cmp = useApi<{ rulesInForceOn: string; rules: Row[] }>(
     code ? `/api/rules/state-comparison?state=${code}` : null,
     [code],
   );
@@ -149,7 +149,7 @@ export default function Configuration() {
         title="State rules beside Federal rules"
         hint={
           code
-            ? `${code} rules in force on ${cmp.data?.asOf ?? "today"}, each next to the Federal rule it stands in for.`
+            ? `${code} rules in force on ${cmp.data?.rulesInForceOn ?? "today"}, each next to the Federal rule it stands in for.`
             : "This deployment has no State code, so no State rules apply."
         }
         className="overflow-x-auto p-0"

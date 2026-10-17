@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Case document service: stores uploaded files as hashed, versioned content with type checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, legal hold and two-person disposal.
+ * @file Case document service: stores uploaded files as hashed, versioned content with type checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, hold and two-person disposal.
  * @module domain/documents/service
  * @see config/sources (stored source texts that approval quotes must match)
  * @remarks
  * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type signature check, a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
- * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:legalhold` and `doc:dispose:approve` (a second person) for lifecycle.
+ * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:hold` and `doc:dispose:approve` (a second person) for lifecycle.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -296,7 +296,7 @@ export class DocumentService {
         404,
       );
     const hash = sha(bytes);
-    const retention = this.cfg.documents?.retentionDays;
+    const retention = this.cfg.documents?.keepDays;
     const out = await this.db.transaction(async (tx) => {
       let docId = b.documentId;
       let version = 1;
@@ -339,7 +339,7 @@ export class DocumentService {
       } else {
         docId = randomUUID();
         await tx.query(
-          `INSERT INTO case_documents (id,agency_id,case_id,doc_type,category,title,period_start,period_end,retention_until,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          `INSERT INTO case_documents (id,agency_id,case_id,doc_type,category,title,period_start,period_end,keep_until,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [
             docId,
             this.t,
@@ -408,10 +408,10 @@ export class DocumentService {
       state: d.state,
       periodStart: ymd(d.period_start),
       periodEnd: ymd(d.period_end),
-      retentionUntil: ymd(d.retention_until),
+      keepUntil: ymd(d.keep_until),
       retentionCategory: d.retention_category ?? null,
-      legalHold: d.legal_hold,
-      legalHoldReason: d.legal_hold_reason ?? null,
+      hold: d.hold,
+      holdReason: d.hold_reason ?? null,
       scheduledForDisposal: d.scheduled_for_disposal,
       versions: d.versions ?? [],
     }));
@@ -700,11 +700,13 @@ export class DocumentService {
   async checklist(
     p: Principal,
     caseId: string,
-    opts: { asOf?: string; codes?: string[] } = {},
+    opts: { rulesInForceOn?: string; codes?: string[] } = {},
   ) {
     await this.ensureSeeded();
     await this.caseFor(p, caseId, "document.checklist", { review: true });
-    const asOf = opts.asOf ? DATE.parse(opts.asOf) : this.today();
+    const rulesInForceOn = opts.rulesInForceOn
+      ? DATE.parse(opts.rulesInForceOn)
+      : this.today();
     const all = await q<any>(
       this.db,
       "SELECT * FROM document_requirements WHERE agency_id=$1 AND status IN ('approved','candidate') ORDER BY code",
@@ -744,8 +746,8 @@ export class DocumentService {
           : String(v.verified_at),
     }));
     return {
-      asOf,
-      items: checklist(reqs, docs, vers, asOf),
+      rulesInForceOn,
+      items: checklist(reqs, docs, vers, rulesInForceOn),
       notInForce: all
         .filter((r) => r.status === "candidate" && want(r))
         .map((r) => ({ code: r.code, title: r.title })),
@@ -834,7 +836,7 @@ export class DocumentService {
     });
   }
 
-  // ---- lifecycle: retention, legal hold, disposal ----
+  // ---- lifecycle: retention, hold, disposal ----
   async setRetention(p: Principal, docId: string, input: unknown) {
     await this.human(p, "doc:retention:manage", "document.retention.set");
     const b = z
@@ -845,7 +847,7 @@ export class DocumentService {
     if (d.state === "disposed")
       throw new DomainError("wrong_state", "Disposed", 409);
     await this.db.query(
-      "UPDATE case_documents SET retention_category=$2, retention_until=$3 WHERE id=$1",
+      "UPDATE case_documents SET retention_category=$2, keep_until=$3 WHERE id=$1",
       [docId, b.category, b.until],
     );
     await this.log(p, "document.retention.set", docId, {
@@ -854,7 +856,7 @@ export class DocumentService {
     });
   }
   async placeHold(p: Principal, docId: string, reason: string) {
-    await this.human(p, "doc:legalhold", "document.hold.place");
+    await this.human(p, "doc:hold", "document.hold.place");
     if (reason.trim().length < 5)
       throw new DomainError("reason_required", "Give a reason", 400);
     const d = await this.docFor(p, docId, "document.hold.place");
@@ -863,7 +865,7 @@ export class DocumentService {
     // A hold also pulls the document out of any scheduled disposal and cancels an open proposal.
     await this.db.transaction(async (tx) => {
       await tx.query(
-        "UPDATE case_documents SET legal_hold=true, legal_hold_reason=$2, scheduled_for_disposal=false WHERE id=$1",
+        "UPDATE case_documents SET hold=true, hold_reason=$2, scheduled_for_disposal=false WHERE id=$1",
         [docId, reason.trim()],
       );
       await tx.query(
@@ -874,14 +876,14 @@ export class DocumentService {
     await this.log(p, "document.hold.place", docId, { reason: reason.trim() });
   }
   async releaseHold(p: Principal, docId: string, reason: string) {
-    await this.human(p, "doc:legalhold", "document.hold.release");
+    await this.human(p, "doc:hold", "document.hold.release");
     if (reason.trim().length < 5)
       throw new DomainError("reason_required", "Give a reason", 400);
     const d = await this.docFor(p, docId, "document.hold.release");
-    if (!d.legal_hold)
+    if (!d.hold)
       throw new DomainError("wrong_state", "No hold on this document", 409);
     await this.db.query(
-      "UPDATE case_documents SET legal_hold=false, legal_hold_reason=NULL WHERE id=$1",
+      "UPDATE case_documents SET hold=false, hold_reason=NULL WHERE id=$1",
       [docId],
     );
     await this.log(p, "document.hold.release", docId, {
@@ -893,11 +895,11 @@ export class DocumentService {
     await this.human(p, "doc:retention:manage", "document.sweep");
     const rows = await q<{ id: string }>(
       this.db,
-      `UPDATE case_documents SET scheduled_for_disposal=true WHERE agency_id=$1 AND retention_until IS NOT NULL AND retention_until < $2::date AND legal_hold=false AND state<>'disposed' AND scheduled_for_disposal=false RETURNING id`,
+      `UPDATE case_documents SET scheduled_for_disposal=true WHERE agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND hold=false AND state<>'disposed' AND scheduled_for_disposal=false RETURNING id`,
       [this.t, this.today()],
     );
     await this.log(p, "document.sweep", undefined, {
-      asOf: this.today(),
+      rulesInForceOn: this.today(),
       marked: rows.map((r) => r.id),
     });
     return { marked: rows.map((r) => r.id) };
@@ -907,10 +909,10 @@ export class DocumentService {
     if (reason.trim().length < 5)
       throw new DomainError("reason_required", "Give a reason", 400);
     const d = await this.docFor(p, docId, "document.disposal.propose");
-    if (d.legal_hold)
+    if (d.hold)
       throw new DomainError(
-        "legal_hold",
-        "A document on legal hold cannot be disposed of",
+        "document_on_hold",
+        "A document on hold cannot be disposed of",
         409,
       );
     if (d.state === "disposed")
@@ -983,10 +985,10 @@ export class DocumentService {
       "SELECT * FROM case_documents WHERE id=$1",
       [x.document_id],
     );
-    if (d.legal_hold)
+    if (d.hold)
       throw new DomainError(
-        "legal_hold",
-        "A document on legal hold cannot be disposed of",
+        "document_on_hold",
+        "A document on hold cannot be disposed of",
         409,
       );
     const hashes = await this.db.transaction(async (tx) => {

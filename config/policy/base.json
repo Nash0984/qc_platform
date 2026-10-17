@@ -141,7 +141,7 @@
         "breakglass:approve",
         "doc:requirements:approve",
         "doc:dispose:approve",
-        "doc:legalhold",
+        "doc:hold",
         "doc:retention:manage",
         "sample:manage",
         "person:review",

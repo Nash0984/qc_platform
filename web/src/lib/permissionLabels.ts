@@ -52,7 +52,7 @@ const LABELS: Record<string, string> = {
   "dispute:decide": "Decide disputes",
   "dispute:respond": "Answer disputes",
   "doc:dispose:approve": "Approve deleting documents at the end of retention",
-  "doc:legalhold": "Put documents on legal hold",
+  "doc:hold": "Put documents on hold",
   "doc:requirements:approve": "Approve document requirements",
   "doc:requirements:edit": "Edit document requirements",
   "doc:retention:manage": "Manage how long documents are kept",

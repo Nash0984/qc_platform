@@ -55,7 +55,7 @@ test("rules API: needs a full session; lists rules with health; shows versions; 
 
   // FY2026 tolerance is $58 = 5800 cents (PM 25-04)
   const ev = await e.call(jar, "POST", "/api/rules/evaluate", {
-    asOf: "2026-03-01",
+    rulesInForceOn: "2026-03-01",
     facts: {},
     targets: ["snap.param.tolerance"],
   });
@@ -70,7 +70,7 @@ test("rules API: bad input is rejected and a missing fact is a 422 that names th
   assert.equal(
     (
       await e.call(jar, "POST", "/api/rules/evaluate", {
-        asOf: "2026-02-30",
+        rulesInForceOn: "2026-02-30",
         facts: {},
         targets: ["x"],
       })
@@ -80,7 +80,7 @@ test("rules API: bad input is rejected and a missing fact is a 422 that names th
   assert.equal(
     (
       await e.call(jar, "POST", "/api/rules/evaluate", {
-        asOf: "2026-03-01",
+        rulesInForceOn: "2026-03-01",
         facts: {},
         targets: [],
       })
@@ -88,7 +88,7 @@ test("rules API: bad input is rejected and a missing fact is a 422 that names th
     400,
   );
   const noRule = await e.call(jar, "POST", "/api/rules/evaluate", {
-    asOf: "2026-03-01",
+    rulesInForceOn: "2026-03-01",
     facts: {},
     targets: ["no.such.rule"],
   });
@@ -98,7 +98,11 @@ test("rules API: bad input is rejected and a missing fact is a 422 that names th
     { cookie: jar.cookie },
     "POST",
     "/api/rules/evaluate",
-    { asOf: "2026-03-01", facts: {}, targets: ["snap.param.tolerance"] },
+    {
+      rulesInForceOn: "2026-03-01",
+      facts: {},
+      targets: ["snap.param.tolerance"],
+    },
   );
   assert.equal(noCsrf.status, 403);
 });
@@ -115,7 +119,7 @@ test("rules API: utility standard resolves from the State rules and says plainly
     phone: false,
   };
   const ok = await e.call(jar, "POST", "/api/rules/utility-standard", {
-    asOf: "2026-10-01",
+    rulesInForceOn: "2026-10-01",
     state: "CA",
     facts,
   });
@@ -125,7 +129,7 @@ test("rules API: utility standard resolves from the State rules and says plainly
     ["resolved", "heating_cooling", 68600, "snap.state.hcsua"],
   );
   const noEd = await e.call(jar, "POST", "/api/rules/utility-standard", {
-    asOf: "2026-10-01",
+    rulesInForceOn: "2026-10-01",
     state: "CA",
     facts: { ...facts, ed: false },
   });
@@ -134,7 +138,7 @@ test("rules API: utility standard resolves from the State rules and says plainly
     ["resolved", "none", 0],
   );
   const none = await e.call(jar, "POST", "/api/rules/utility-standard", {
-    asOf: "2026-10-01",
+    rulesInForceOn: "2026-10-01",
     state: "DE",
     facts: { ...facts, heatCool: true, energyAssistance: false },
   });
@@ -145,7 +149,7 @@ test("rules API: utility standard resolves from the State rules and says plainly
   assert.equal(
     (
       await e.call(jar, "POST", "/api/rules/utility-standard", {
-        asOf: "2026-10-01",
+        rulesInForceOn: "2026-10-01",
         state: "CA",
         facts: { ...facts, hh: 0 },
       })
@@ -158,7 +162,7 @@ test("rules API: utility standard resolves from the State rules and says plainly
         { cookie: jar.cookie },
         "POST",
         "/api/rules/utility-standard",
-        { asOf: "2026-10-01", state: "CA", facts },
+        { rulesInForceOn: "2026-10-01", state: "CA", facts },
       )
     ).status,
     403,
@@ -192,7 +196,11 @@ test("case utility check: needs the facts, then compares the entered utilities w
     .json;
   assert.ok(["resolved", "no_rule"].includes(chk.status), JSON.stringify(chk));
   assert.equal(chk.entered, c.data.sq.util);
-  assert.equal(chk.asOf, c.summary.sampleMonth + "-01", JSON.stringify(chk));
+  assert.equal(
+    chk.rulesInForceOn,
+    c.summary.sampleMonth + "-01",
+    JSON.stringify(chk),
+  );
   if (chk.status === "resolved")
     assert.equal(
       chk.relation,

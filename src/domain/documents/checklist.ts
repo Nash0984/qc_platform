@@ -68,7 +68,7 @@ export function checklist(
   reqs: ReqRow[],
   docs: DocRow[],
   vers: VerRow[],
-  asOf: string,
+  rulesInForceOn: string,
 ): CheckItem[] {
   return reqs.map((r) => {
     let best: CheckItem = {
@@ -118,7 +118,7 @@ export function checklist(
               detail: { maxAgeDays: r.max_age_days },
             };
           else {
-            const age = day(asOf) - day(d.period_end);
+            const age = day(rulesInForceOn) - day(d.period_end);
             item =
               age > r.max_age_days
                 ? {

@@ -11,10 +11,10 @@
  */
 import { LAYER_RANK, RuleError, type RuleRecord, type Scope } from "./types.js";
 
-const inForce = (r: RuleRecord, asOf: string) =>
+const inForce = (r: RuleRecord, rulesInForceOn: string) =>
   r.status === "active" &&
-  r.effective.from <= asOf &&
-  (!r.effective.to || r.effective.to >= asOf);
+  r.effective.from <= rulesInForceOn &&
+  (!r.effective.to || r.effective.to >= rulesInForceOn);
 const applies = (r: RuleRecord, s: Scope) =>
   r.layer === "federal" ||
   (r.jurisdiction === s.state &&
@@ -56,12 +56,12 @@ export class RuleSet {
   /** The rule in force, plus the lower-layer versions it overrides. */
   resolve(id: string, s: Scope): { rule: RuleRecord; overrides: RuleRecord[] } {
     const cands = (this.byId.get(id) ?? []).filter(
-      (r) => inForce(r, s.asOf) && applies(r, s),
+      (r) => inForce(r, s.rulesInForceOn) && applies(r, s),
     );
     if (!cands.length)
       throw new RuleError(
         "no_rule",
-        `No rule "${id}" is in force on ${s.asOf}${s.state ? ` for ${s.state}` : ""}`,
+        `No rule "${id}" is in force on ${s.rulesInForceOn}${s.state ? ` for ${s.state}` : ""}`,
         id,
       );
     cands.sort(
@@ -104,7 +104,7 @@ export class RuleSet {
       const fid = own.federalId ?? id;
       let fed: RuleRecord | null = null;
       try {
-        fed = this.resolve(fid, { asOf: s.asOf }).rule;
+        fed = this.resolve(fid, { rulesInForceOn: s.rulesInForceOn }).rule;
       } catch {
         fed = null;
       }

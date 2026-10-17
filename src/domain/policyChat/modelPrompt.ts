@@ -26,10 +26,10 @@ export function materialFor(input: ComposeInput): string {
     ...(input.earlier?.length
       ? [`Earlier questions in this conversation: ${input.earlier.join(" | ")}`]
       : []),
-    `Question (as of ${input.asOf}): ${input.question}`,
-    ...(input.uncovered?.length
+    `Question (as of ${input.rulesInForceOn}): ${input.question}`,
+    ...(input.notCoveredBySources?.length
       ? [
-          `Not covered by any stored rule, source or manual passage: ${input.uncovered.join(" | ")}`,
+          `Not covered by any stored rule, source or manual passage: ${input.notCoveredBySources.join(" | ")}`,
         ]
       : []),
     "Computed values:",

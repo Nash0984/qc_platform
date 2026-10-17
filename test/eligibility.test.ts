@@ -11,7 +11,7 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { calc, asOfSampleMonth } from "../src/domain/calc.js";
+import { calc, rulesInForceOnForSampleMonth } from "../src/domain/calc.js";
 import {
   evaluateEligibility,
   eligibilitySchema,
@@ -293,4 +293,4 @@ describe("eligibilitySchema", () => {
     assert.equal(eligibilitySchema.safeParse(block()).success, true);
   });
 });
-void asOfSampleMonth;
+void rulesInForceOnForSampleMonth;

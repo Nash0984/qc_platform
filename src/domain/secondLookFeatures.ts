@@ -129,7 +129,7 @@ export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
   const extra = Object.keys(inp).filter((k) => !INPUT_KEYS.includes(k));
   if (extra.length)
     throw new DomainError(
-      "uncertified_input",
+      "not_certified_figures",
       `The extra check reads the agency's certified figures only. Remove: ${extra.join(", ")}.`,
       400,
     );

@@ -2,25 +2,25 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the policy chat: ask a question (optionally about a case), list your own exchanges, check status, the administrator's off switch, and legal hold and the retention sweep for filed exchanges.
+ * @file HTTP routes for the policy chat: ask a question (optionally about a case), list your own exchanges, check status, the administrator's off switch, and hold and the retention sweep for filed exchanges.
  * @module routes/policyChat
  * @see X-10.5; X-19.14
  * @remarks
  * Data handled: Questions and answers, which may refer to a case; passed to `PolicyChatService`. Nothing is sealed or redacted in this file.
- * Access: enforced in `PolicyChatService` (config:admin for the switch; audit:read where it applies) and `ChatRetentionService` (doc:legalhold for a hold; doc:dispose:approve for the sweep); status needs only a signed-in user.
+ * Access: enforced in `PolicyChatService` (config:admin for the switch; audit:read where it applies) and `ChatRecordKeepingService` (doc:hold for a hold; doc:dispose:approve for the sweep); status needs only a signed-in user.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Principal } from "../policy/permissions.js";
 import type { PolicyChatService } from "../domain/policyChat/service.js";
-import type { ChatRetentionService } from "../domain/policyChat/retention.js";
+import type { ChatRecordKeepingService } from "../domain/policyChat/retention.js";
 
 /** Policy chat: ask (optionally about a case), see your exchanges, check status, and the administrator's off switch (X-10.5). */
 export function registerPolicyChatRoutes(
   app: FastifyInstance,
   d: {
     svc: PolicyChatService;
-    retention: ChatRetentionService;
+    retention: ChatRecordKeepingService;
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
@@ -85,15 +85,15 @@ export function registerPolicyChatRoutes(
         .caseId,
     ),
   );
-  // X-19.14: legal hold and the retention sweep.
+  // X-19.14: hold and the retention sweep.
   const Exchange = z.object({ id: z.string().max(80) });
   const Hold = z.object({ reason: z.string().max(500) }).strict();
   app.post(
-    "/api/policy-chat/exchanges/:id/hold",
+    "/api/policy-chat/records/:id/hold",
     {
       schema: {
         operationId: "policyChat.holdPlace",
-        summary: "Put a filed chat answer on legal hold",
+        summary: "Put a filed chat answer on hold",
         params: Exchange,
       },
     },
@@ -105,11 +105,11 @@ export function registerPolicyChatRoutes(
       ),
   );
   app.post(
-    "/api/policy-chat/exchanges/:id/release",
+    "/api/policy-chat/records/:id/release",
     {
       schema: {
         operationId: "policyChat.holdRelease",
-        summary: "End the legal hold on a filed chat answer",
+        summary: "End the hold on a filed chat answer",
         params: Exchange,
       },
     },
@@ -121,10 +121,10 @@ export function registerPolicyChatRoutes(
       ),
   );
   app.post(
-    "/api/policy-chat/retention/sweep",
+    "/api/policy-chat/records/delete-expired",
     {
       schema: {
-        operationId: "policyChat.retentionSweep",
+        operationId: "policyChat.deleteExpired",
         summary:
           "Remove filed chat answers past their retention date, off hold, with no open case, appeal or audit",
       },

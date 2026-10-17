@@ -172,10 +172,10 @@ export function registerAnalyticsRoutes(h: Hub): void {
       .object({ scenarios: ScenarioListSchema })
       .parse(req.body).scenarios;
     const rows = runScenarios(list, (fy) => {
-      const asOf = `${fy - 1}-10-01`;
+      const rulesInForceOn = `${fy - 1}-10-01`;
       return {
-        tiers: qc.costShareTiers(asOf),
-        federalAdminSharePct: qc.federalAdminSharePct(asOf),
+        tiers: qc.costShareTiers(rulesInForceOn),
+        federalAdminSharePct: qc.federalAdminSharePct(rulesInForceOn),
       };
     });
     await audit.append({

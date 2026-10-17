@@ -2277,7 +2277,7 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
-    "/api/training/module-flags": {
+    "/api/training/modules-to-review": {
       "get": {
         "operationId": "training.moduleFlagList",
         "summary": "List training modules flagged because a desk aid they use changed",
@@ -2293,7 +2293,7 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
-    "/api/training/module-flags/{id}/review": {
+    "/api/training/modules-to-review/{id}/review": {
       "post": {
         "operationId": "training.moduleFlagReview",
         "summary": "Mark a training module flag reviewed",
@@ -3170,10 +3170,10 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
-    "/api/policy-chat/exchanges/{id}/hold": {
+    "/api/policy-chat/records/{id}/hold": {
       "post": {
         "operationId": "policyChat.holdPlace",
-        "summary": "Put a filed chat answer on legal hold",
+        "summary": "Put a filed chat answer on hold",
         "tags": ["rules"],
         "parameters": [
           {
@@ -3186,10 +3186,10 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
-    "/api/policy-chat/exchanges/{id}/release": {
+    "/api/policy-chat/records/{id}/release": {
       "post": {
         "operationId": "policyChat.holdRelease",
-        "summary": "End the legal hold on a filed chat answer",
+        "summary": "End the hold on a filed chat answer",
         "tags": ["rules"],
         "parameters": [
           {
@@ -3202,9 +3202,9 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
-    "/api/policy-chat/retention/sweep": {
+    "/api/policy-chat/records/delete-expired": {
       "post": {
-        "operationId": "policyChat.retentionSweep",
+        "operationId": "policyChat.deleteExpired",
         "summary": "Remove filed chat answers past their retention date, off hold, with no open case, appeal or audit",
         "tags": ["rules"],
         "responses": { "200": { "description": "Default Response" } }

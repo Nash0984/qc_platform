@@ -1229,9 +1229,9 @@ CREATE TABLE IF NOT EXISTS case_documents (
   period_end date,
   state text NOT NULL CHECK (state IN ('received','under_review','accepted','rejected','superseded','disposed')) DEFAULT 'received',
   retention_category text NOT NULL DEFAULT 'qc_case_record',
-  retention_until date,
-  legal_hold boolean NOT NULL DEFAULT false,
-  legal_hold_reason text,
+  keep_until date,
+  hold boolean NOT NULL DEFAULT false,
+  hold_reason text,
   scheduled_for_disposal boolean NOT NULL DEFAULT false,
   uploaded_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()

@@ -39,7 +39,7 @@ type Turn = {
   provider?: string;
   modelRejected?: string;
   /** Parts of the question no rule, source or manual passage covers (X-19.12). */
-  uncovered?: string[];
+  notCoveredBySources?: string[];
   passages?: Passage[];
   computed?: Computed[];
   auditHead?: string;
@@ -189,14 +189,14 @@ function Message({
                 {t.answer}
               </p>
             )}
-            {t.state === "done" && t.mode === "refused" && (
+            {t.state === "done" && t.mode === "no_answer" && (
               <p className="mb-3 text-base">
                 The answer service failed, so no answer is shown. Try again
                 later, or ask your supervisor.
               </p>
             )}
             {t.state === "done" &&
-              t.mode !== "refused" &&
+              t.mode !== "no_answer" &&
               !t.answer &&
               !hasSources &&
               !t.computed?.length && (
@@ -214,11 +214,11 @@ function Message({
                     : "Here is what the rules and sources say. No summary was written."}
                 </p>
               )}
-            {t.state === "done" && !!t.uncovered?.length && (
+            {t.state === "done" && !!t.notCoveredBySources?.length && (
               <p className="mb-3 text-base">
                 No stored rule or source covers this part of your question:{" "}
-                {(t.uncovered ?? []).map((u) => `"${u}"`).join(", ")}. Ask your
-                supervisor about it.
+                {(t.notCoveredBySources ?? []).map((u) => `"${u}"`).join(", ")}.
+                Ask your supervisor about it.
               </p>
             )}
             {hasSources && (
@@ -233,7 +233,7 @@ function Message({
                 <Chip tone={t.mode === "model" ? "info" : "neutral"}>
                   {t.mode === "model"
                     ? "Drafted by the policy assistant. Check the sources."
-                    : t.mode === "refused"
+                    : t.mode === "no_answer"
                       ? "No answer"
                       : "Sources only"}
                 </Chip>
@@ -329,7 +329,7 @@ export default function PolicyChat() {
               mode: d.mode,
               provider: d.provider,
               modelRejected: d.modelRejected,
-              uncovered: d.uncovered,
+              notCoveredBySources: d.notCoveredBySources,
               passages: d.passages,
               computed: d.computed,
               auditHead: d.auditHead,
@@ -394,7 +394,7 @@ export default function PolicyChat() {
           answer: x.answer,
           mode: x.mode,
           provider: x.provider,
-          uncovered: x.uncovered,
+          notCoveredBySources: x.notCoveredBySources,
           passages: x.passages,
           computed: x.computed,
           auditHead: x.auditHead,

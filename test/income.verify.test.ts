@@ -46,11 +46,11 @@ const verify = (w: W, id: string, body: Record<string, unknown>) =>
     `/api/cases/${w.caseId}/income/${id}/verification`,
     body,
   );
-const lines = async (w: W, asOf: string) => {
+const lines = async (w: W, rulesInForceOn: string) => {
   const r = await w.e.call(
     w.rev,
     "GET",
-    `/api/cases/${w.caseId}/income?asOf=${asOf}`,
+    `/api/cases/${w.caseId}/income?rulesInForceOn=${rulesInForceOn}`,
   );
   assert.equal(r.status, 200);
   return r.json.lines as any[];

@@ -56,7 +56,7 @@ test("comparison: a State value that differs shows the Federal value it stands i
       federalId: "fed.cap",
     }), // another State
   ]);
-  const rows = rs.compare({ asOf: "2026-10-01", state: "MD" });
+  const rows = rs.compare({ rulesInForceOn: "2026-10-01", state: "MD" });
   assert.deepEqual(
     rows.map((r) => [
       r.id,
@@ -71,12 +71,12 @@ test("comparison: a State value that differs shows the Federal value it stands i
     ],
   );
   assert.equal(
-    rs.compare({ asOf: "2026-10-01", state: "NJ" }).length,
+    rs.compare({ rulesInForceOn: "2026-10-01", state: "NJ" }).length,
     0,
     "a State with no rules shows nothing",
   );
   assert.equal(
-    rs.compare({ asOf: "1999-01-01", state: "MD" }).length,
+    rs.compare({ rulesInForceOn: "1999-01-01", state: "MD" }).length,
     0,
     "before any rule is in force",
   );
@@ -119,7 +119,7 @@ test("Delaware: every active State value is listed beside its Federal counterpar
     "snap-state-regs-de",
   ].flatMap(load);
   const rs = new RuleSet(all);
-  const rows = rs.compare({ asOf: "2026-10-13", state: "DE" });
+  const rows = rs.compare({ rulesInForceOn: "2026-10-13", state: "DE" });
   const ids = rows.map((r) => r.id);
   for (const id of [
     "snap.state.de.cert_max_months",
@@ -158,14 +158,19 @@ test("State comparison API: needs a session, a valid State and date, and returns
     400,
   );
   assert.equal(
-    (await e.call(jar, "GET", "/api/rules/state-comparison?state=DE&asOf=soon"))
-      .status,
+    (
+      await e.call(
+        jar,
+        "GET",
+        "/api/rules/state-comparison?state=DE&rulesInForceOn=soon",
+      )
+    ).status,
     400,
   );
   const r = await e.call(
     jar,
     "GET",
-    "/api/rules/state-comparison?state=DE&asOf=2026-10-13",
+    "/api/rules/state-comparison?state=DE&rulesInForceOn=2026-10-13",
   );
   assert.equal(r.status, 200);
   const row = r.json.rules.find(

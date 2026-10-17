@@ -1,8 +1,8 @@
 -- SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 -- SPDX-License-Identifier: LicenseRef-Proprietary
 
--- @file Adds the policy chat's refused answers and uncovered question parts, the chat records' retention date and legal hold with a removal path the immutability trigger still guards, and the desk aids generated from the rule store with the flags they raise on the training modules that use them. Every statement is safe to run again.
--- @module db/002_chat_records
+-- @file Adds the policy chat's no-answer replies and question parts not covered by sources, the chat records' retention date and hold with a removal path the immutability trigger still guards, and the desk aids generated from the rule store with the flags they raise on the training modules that use them. Every statement is safe to run again.
+-- @module db/002_chat_records_and_desk_aids
 -- @see X-19.12; X-19.13; X-19.14; S-11
 -- @remarks
 -- Data handled: the structures that hold policy chat exchanges (questions, answers, sources), their retention and hold fields, desk aid records and training module flags; the file inserts no rows.
@@ -10,21 +10,21 @@
 
 -- ===== X-19.12: an exchange can be a refusal, and records the parts of the question the rules do not cover
 ALTER TABLE policy_chat_exchanges DROP CONSTRAINT IF EXISTS policy_chat_exchanges_mode_check;
-ALTER TABLE policy_chat_exchanges ADD CONSTRAINT policy_chat_exchanges_mode_check CHECK (mode IN ('retrieval_only','model','refused'));
-ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS uncovered TEXT NOT NULL DEFAULT '[]';   -- JSON list of the question parts no rule, source or manual passage covers
+ALTER TABLE policy_chat_exchanges ADD CONSTRAINT policy_chat_exchanges_mode_check CHECK (mode IN ('retrieval_only','model','no_answer'));
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS not_covered_by_sources TEXT NOT NULL DEFAULT '[]';   -- JSON list of the question parts no rule, source or manual passage covers
 
--- ===== X-19.14: retention date and legal hold on each filed exchange
-ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS retention_until DATE;                   -- NULL until the State sets a period (policyChat.retentionDays); never removed while NULL
-ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS legal_hold BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS legal_hold_reason TEXT;
-ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS legal_hold_by TEXT;
-ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS legal_hold_at TIMESTAMPTZ;
+-- ===== X-19.14: retention date and hold on each filed exchange
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS keep_until DATE;                   -- NULL until the State sets a period (policyChat.keepDays); never removed while NULL
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold_reason TEXT;
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold_by TEXT;
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold_at TIMESTAMPTZ;
 ALTER TABLE policy_chat_exchanges DROP CONSTRAINT IF EXISTS policy_chat_exchanges_hold_reason;
-ALTER TABLE policy_chat_exchanges ADD CONSTRAINT policy_chat_exchanges_hold_reason CHECK (NOT legal_hold OR (legal_hold_reason IS NOT NULL AND legal_hold_by IS NOT NULL));
-CREATE INDEX IF NOT EXISTS policy_chat_retention ON policy_chat_exchanges (agency_id, retention_until) WHERE NOT legal_hold;
+ALTER TABLE policy_chat_exchanges ADD CONSTRAINT policy_chat_exchanges_hold_reason CHECK (NOT hold OR (hold_reason IS NOT NULL AND hold_by IS NOT NULL));
+CREATE INDEX IF NOT EXISTS policy_chat_retention ON policy_chat_exchanges (agency_id, keep_until) WHERE NOT hold;
 
 -- True while the case an exchange concerned is still open: not yet transmitted, a dispute not closed, a hearing not decided or withdrawn, or a QA audit not done (S-11).
-CREATE OR REPLACE FUNCTION policy_chat_case_open(cid TEXT) RETURNS boolean LANGUAGE sql STABLE AS $$
+CREATE OR REPLACE FUNCTION chat_record_case_still_open(cid TEXT) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT cid IS NOT NULL AND (
     EXISTS (SELECT 1 FROM cases WHERE id = cid AND transmitted_at IS NULL)
     OR EXISTS (SELECT 1 FROM disputes WHERE case_id = cid AND status <> 'Closed')
@@ -32,18 +32,18 @@ CREATE OR REPLACE FUNCTION policy_chat_case_open(cid TEXT) RETURNS boolean LANGU
     OR EXISTS (SELECT 1 FROM qa_audits WHERE case_id = cid AND status = 'drawn'))
 $$;
 -- Why an exchange cannot be removed now, or NULL when it can. The sweep sets qc.chat_retention_sweep to 'on' for its own transaction only.
-CREATE OR REPLACE FUNCTION policy_chat_removal_block(e policy_chat_exchanges) RETURNS TEXT LANGUAGE sql STABLE AS $$
+CREATE OR REPLACE FUNCTION chat_record_why_kept(e policy_chat_exchanges) RETURNS TEXT LANGUAGE sql STABLE AS $$
   SELECT CASE
     WHEN coalesce(current_setting('qc.chat_retention_sweep', true), '') <> 'on' THEN 'policy chat exchanges cannot be changed or removed'
-    WHEN e.legal_hold THEN 'a policy chat exchange on legal hold cannot be removed'
-    WHEN e.retention_until IS NULL OR e.retention_until >= current_date THEN 'a policy chat exchange cannot be removed before its retention date'
-    WHEN policy_chat_case_open(e.case_id) THEN 'a policy chat exchange cannot be removed while its case, appeal or audit is open'
+    WHEN e.hold THEN 'a policy chat exchange on hold cannot be removed'
+    WHEN e.keep_until IS NULL OR e.keep_until >= current_date THEN 'a policy chat exchange cannot be removed before its retention date'
+    WHEN chat_record_case_still_open(e.case_id) THEN 'a policy chat exchange cannot be removed while its case, appeal or audit is open'
   END
 $$;
 -- Keeps the immutability rule: every column but the retention date and the hold fields is fixed, and only the sweep removes a row.
 CREATE OR REPLACE FUNCTION policy_chat_exchange_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-  open_fields CONSTANT TEXT[] := ARRAY['retention_until','legal_hold','legal_hold_reason','legal_hold_by','legal_hold_at'];
+  open_fields CONSTANT TEXT[] := ARRAY['keep_until','hold','hold_reason','hold_by','hold_at'];
   why TEXT;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
@@ -52,7 +52,7 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
-  why := policy_chat_removal_block(OLD);
+  why := chat_record_why_kept(OLD);
   IF why IS NOT NULL THEN RAISE EXCEPTION '%', why USING ERRCODE = 'check_violation'; END IF;
   RETURN OLD;
 END $$;
@@ -65,7 +65,7 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     RAISE EXCEPTION 'policy chat exchanges cannot be changed or removed' USING ERRCODE = 'check_violation';
   END IF;
-  SELECT policy_chat_removal_block(e) INTO why FROM policy_chat_exchanges e WHERE e.id = OLD.exchange_id;
+  SELECT chat_record_why_kept(e) INTO why FROM policy_chat_exchanges e WHERE e.id = OLD.exchange_id;
   IF why IS NOT NULL THEN RAISE EXCEPTION '%', why USING ERRCODE = 'check_violation'; END IF;
   RETURN OLD;
 END $$;
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS desk_aids (
   generated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS desk_aids_module ON desk_aids (agency_id, module_id);
-CREATE TABLE IF NOT EXISTS training_module_flags (
+CREATE TABLE IF NOT EXISTS training_modules_to_review (
   id           TEXT PRIMARY KEY,
   agency_id    TEXT NOT NULL,
   module_id    TEXT NOT NULL REFERENCES training_modules(id),
@@ -98,13 +98,13 @@ CREATE TABLE IF NOT EXISTS training_module_flags (
   status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed')),
   raised_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS training_module_flags_open ON training_module_flags (agency_id, module_id, status);
+CREATE INDEX IF NOT EXISTS training_modules_to_review_open ON training_modules_to_review (agency_id, module_id, status);
 
 -- Row rules and reporting reads for the two new tables, as the baseline gives every table that names an agency.
 DO $$
 DECLARE t TEXT;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['desk_aids','training_module_flags'] LOOP
+  FOREACH t IN ARRAY ARRAY['desk_aids','training_modules_to_review'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS own_agency ON %I', t);
     EXECUTE format('CREATE POLICY own_agency ON %I TO qcp_app, qcp_reporting, qcp_audit_read USING (agency_id = (SELECT qcp_current_agency())) WITH CHECK (agency_id = (SELECT qcp_current_agency()))', t);
