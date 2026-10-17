@@ -27,9 +27,9 @@
     "db:login": "tsx scripts/db-login.ts",
     "admin:first": "bash scripts/first-admin.sh",
     "check:scripts": "tsx scripts/check-scripts.ts",
-    "lint": "npm run --silent check:scripts && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead",
+    "lint": "npm run --silent check:scripts && npm run --silent lint:py && npm run --silent lint:sh && npm run --silent lint:dead && npm run --silent format:check",
     "lint:py": "ruff check . && ruff format --check .",
-    "lint:sh": "shellcheck scripts/*.sh .githooks/pre-commit",
+    "lint:sh": "shellcheck scripts/*.sh .githooks/pre-commit && shfmt -d scripts/*.sh .githooks/pre-commit",
     "lint:dead": "knip --no-progress",
     "docs:compliance": "tsx scripts/compliance-docs.ts",
     "rules:hash": "tsx scripts/backfill-snippet-hashes.ts",
@@ -39,7 +39,9 @@
     "e2e:browser": "python3 scripts/browser-check.py",
     "e2e:roles": "python3 scripts/role-sweep.py",
     "design:login-plate": "python3 design/make.py",
-    "ml:build-public": "python3 -I ml_pipeline/build_public_qc.py"
+    "ml:build-public": "python3 -I ml_pipeline/build_public_qc.py",
+    "format": "prettier --write . && ruff format . && shfmt -w scripts/*.sh .githooks/pre-commit",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
@@ -69,6 +71,7 @@
     "@types/ws": "^8.18.2",
     "knip": "6.38.0",
     "oauth2-mock-server": "^9.2.0",
+    "prettier": "3.9.9",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "typescript-api": "npm:typescript@6.0.3"

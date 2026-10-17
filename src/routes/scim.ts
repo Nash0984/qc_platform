@@ -31,7 +31,11 @@ export function registerScimRoutes(
         done(null, body ? JSON.parse(body as string) : {});
       } catch {
         done(
-          new ScimError(400, "The request body is not valid JSON", "invalidSyntax") as any,
+          new ScimError(
+            400,
+            "The request body is not valid JSON",
+            "invalidSyntax",
+          ) as any,
           undefined,
         );
       }

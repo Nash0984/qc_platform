@@ -14,43 +14,165 @@ import { toast } from "sonner";
 import { api, has } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
-import { Actions, AreaField, Form, PickField, TextField, useCheck } from "@/components/app/form";
+import {
+  Actions,
+  AreaField,
+  Form,
+  PickField,
+  TextField,
+  useCheck,
+} from "@/components/app/form";
 import { Chip, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
 import { DocumentUpload } from "@/components/app/documents/DocumentUpload";
 import { DocumentChecklist } from "@/components/app/documents/DocumentChecklist";
 import { DocumentFiles } from "@/components/app/documents/DocumentFiles";
 import { EmployerVerification } from "@/components/app/income/EmployerVerification";
 import { WageData } from "@/components/app/income/WageData";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
-const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong");
+const err = (e: unknown) =>
+  toast.error(e instanceof Error ? e.message : "Something went wrong");
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const today = () => new Date().toISOString().slice(0, 10);
-const METHODS = [["document", "Document"], ["employer_payroll", "Employer or payroll data"], ["data_match", "Data match"], ["collateral_contact", "Collateral contact"], ["client_statement", "Household statement"]].map(([value, label]) => ({ value, label }));
+const METHODS = [
+  ["document", "Document"],
+  ["employer_payroll", "Employer or payroll data"],
+  ["data_match", "Data match"],
+  ["collateral_contact", "Collateral contact"],
+  ["client_statement", "Household statement"],
+].map(([value, label]) => ({ value, label }));
 
-function VerifyForm({ caseId, lineId, docs, done }: { caseId: string; lineId: string; docs: any[]; done: () => void }) {
+function VerifyForm({
+  caseId,
+  lineId,
+  docs,
+  done,
+}: {
+  caseId: string;
+  lineId: string;
+  docs: any[];
+  done: () => void;
+}) {
   const standards = useApi<any[]>("/api/document-requirements");
-  const [f, setF] = useState({ method: "", verifiedOn: today(), requirementCode: "", documentId: "", matched: "", note: "" });
+  const [f, setF] = useState({
+    method: "",
+    verifiedOn: today(),
+    requirementCode: "",
+    documentId: "",
+    matched: "",
+    note: "",
+  });
   const save = async () => {
     try {
-      await api("POST", `/api/cases/${caseId}/income/${lineId}/verification`, { method: f.method, verifiedOn: f.verifiedOn, ...(f.requirementCode ? { requirementCode: f.requirementCode } : {}), ...(f.method === "document" ? { documentId: f.documentId } : {}), ...(f.method === "data_match" ? { matchedAmountCents: Math.round(Number(f.matched) * 100) } : {}), ...(f.note ? { note: f.note } : {}) });
-      toast.success("Verification recorded"); done();
-    } catch (e) { err(e); }
+      await api("POST", `/api/cases/${caseId}/income/${lineId}/verification`, {
+        method: f.method,
+        verifiedOn: f.verifiedOn,
+        ...(f.requirementCode ? { requirementCode: f.requirementCode } : {}),
+        ...(f.method === "document" ? { documentId: f.documentId } : {}),
+        ...(f.method === "data_match"
+          ? { matchedAmountCents: Math.round(Number(f.matched) * 100) }
+          : {}),
+        ...(f.note ? { note: f.note } : {}),
+      });
+      toast.success("Verification recorded");
+      done();
+    } catch (e) {
+      err(e);
+    }
   };
-  const income = (standards.data ?? []).filter((s) => s.kind === "income" && s.status === "approved");
+  const income = (standards.data ?? []).filter(
+    (s) => s.kind === "income" && s.status === "approved",
+  );
   // The button that opened this form is gone, so keyboard focus moves into the form.
-  const chk = useCheck([["method", !!f.method, "Choose how it was verified"], ["date", /^\d{4}-\d{2}-\d{2}$/.test(f.verifiedOn), "Write the date as year, dash, month, dash, day, like 2026-10-14"], ["doc", f.method !== "document" || !!f.documentId, "Choose the document"], ["amt", f.method !== "data_match" || (f.matched !== "" && !Number.isNaN(Number(f.matched))), "Enter the amount in dollars"]]);
+  const chk = useCheck([
+    ["method", !!f.method, "Choose how it was verified"],
+    [
+      "date",
+      /^\d{4}-\d{2}-\d{2}$/.test(f.verifiedOn),
+      "Write the date as year, dash, month, dash, day, like 2026-10-14",
+    ],
+    ["doc", f.method !== "document" || !!f.documentId, "Choose the document"],
+    [
+      "amt",
+      f.method !== "data_match" ||
+        (f.matched !== "" && !Number.isNaN(Number(f.matched))),
+      "Enter the amount in dollars",
+    ],
+  ]);
   const top = useRef<HTMLDivElement>(null);
-  useEffect(() => { top.current?.focus(); }, []);
-  return (<div ref={top} tabIndex={-1} role="group" aria-label="Record a verification"><Form check={chk} onSubmit={chk.submit(save)}>
-    <PickField label="How it was verified" id={chk.id("method")} error={chk.err("method")} value={f.method} onChange={(v) => setF({ ...f, method: v })} options={METHODS} />
-    <TextField label="Date verified" hint="For example 2026-10-14" id={chk.id("date")} error={chk.err("date")} value={f.verifiedOn} onChange={(e) => setF({ ...f, verifiedOn: e.target.value })} />
-    <PickField label="Standard it meets" optional value={f.requirementCode} onChange={(v) => setF({ ...f, requirementCode: v })} options={income.map((s) => ({ value: s.code, label: s.title }))} />
-    {f.method === "document" && <PickField label="Document" id={chk.id("doc")} error={chk.err("doc")} value={f.documentId} onChange={(v) => setF({ ...f, documentId: v })} options={docs.map((d) => ({ value: d.id, label: d.title }))} />}
-    {f.method === "data_match" && <TextField label="Amount the data match showed, in dollars" inputMode="decimal" id={chk.id("amt")} error={chk.err("amt")} value={f.matched} onChange={(e) => setF({ ...f, matched: e.target.value })} />}
-    <AreaField label="Note" optional value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-    <Actions><Button type="submit">Record the verification</Button></Actions>
-  </Form></div>);
+  useEffect(() => {
+    top.current?.focus();
+  }, []);
+  return (
+    <div
+      ref={top}
+      tabIndex={-1}
+      role="group"
+      aria-label="Record a verification"
+    >
+      <Form check={chk} onSubmit={chk.submit(save)}>
+        <PickField
+          label="How it was verified"
+          id={chk.id("method")}
+          error={chk.err("method")}
+          value={f.method}
+          onChange={(v) => setF({ ...f, method: v })}
+          options={METHODS}
+        />
+        <TextField
+          label="Date verified"
+          hint="For example 2026-10-14"
+          id={chk.id("date")}
+          error={chk.err("date")}
+          value={f.verifiedOn}
+          onChange={(e) => setF({ ...f, verifiedOn: e.target.value })}
+        />
+        <PickField
+          label="Standard it meets"
+          optional
+          value={f.requirementCode}
+          onChange={(v) => setF({ ...f, requirementCode: v })}
+          options={income.map((s) => ({ value: s.code, label: s.title }))}
+        />
+        {f.method === "document" && (
+          <PickField
+            label="Document"
+            id={chk.id("doc")}
+            error={chk.err("doc")}
+            value={f.documentId}
+            onChange={(v) => setF({ ...f, documentId: v })}
+            options={docs.map((d) => ({ value: d.id, label: d.title }))}
+          />
+        )}
+        {f.method === "data_match" && (
+          <TextField
+            label="Amount the data match showed, in dollars"
+            inputMode="decimal"
+            id={chk.id("amt")}
+            error={chk.err("amt")}
+            value={f.matched}
+            onChange={(e) => setF({ ...f, matched: e.target.value })}
+          />
+        )}
+        <AreaField
+          label="Note"
+          optional
+          value={f.note}
+          onChange={(e) => setF({ ...f, note: e.target.value })}
+        />
+        <Actions>
+          <Button type="submit">Record the verification</Button>
+        </Actions>
+      </Form>
+    </div>
+  );
 }
 
 function Income({ id, docs }: { id: string; docs: any[] }) {
@@ -58,40 +180,301 @@ function Income({ id, docs }: { id: string; docs: any[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const [n, setN] = useState({ label: "", kind: "earned", amount: "" });
   const can = has("doc:verify");
-  const addChk = useCheck([["label", n.label.trim().length >= 2, "Write the income source"], ["amount", n.amount !== "" && !Number.isNaN(Number(n.amount)), "Enter the monthly amount in dollars"]]);
-  if (inc.loading) return <Loading />; if (inc.error) return <ErrorBox e={inc.error} />;
-  const add = async () => { try { await api("POST", `/api/cases/${id}/income`, { label: n.label, kind: n.kind, amountCents: Math.round(Number(n.amount) * 100) }); setN({ label: "", kind: "earned", amount: "" }); inc.reload(); } catch (e) { err(e); } };
-  const imp = async () => { try { const r = await api<any>("POST", `/api/cases/${id}/income/import`, {}); toast.success(r.imported ? `${r.imported} line(s) read from the extract` : "Nothing new in the extract"); inc.reload(); } catch (e) { err(e); } };
-  return (<div>
-    {!inc.data.lines.length ? <Empty>No income lines on this case yet.</Empty> : <div className="overflow-x-auto"><Table aria-label="Income lines on this case and how each was verified"><TableHeader><TableRow><TableHead>Income</TableHead><TableHead>Monthly amount</TableHead><TableHead>Verified by</TableHead><TableHead>Date</TableHead><TableHead>Standard met</TableHead><TableHead>What looks wrong</TableHead><TableHead /></TableRow></TableHeader><TableBody>
-      {inc.data.lines.map((l: any) => (<TableRow key={l.id}><TableCell>{l.label}<div className="text-xs text-muted-foreground">{l.origin === "extract" ? "From the extract" : "Entered by a reviewer"}</div></TableCell><TableCell>{usd(l.amountCents)}</TableCell>
-        <TableCell>{l.verification?.methodLabel ?? "Not verified"}</TableCell><TableCell>{l.verification?.verifiedOn ?? "None"}</TableCell><TableCell>{l.verification?.standard ?? "None"}</TableCell>
-        <TableCell>{l.flags.length ? l.flags.map((f: any) => <div key={f.code}><Chip tone="bad">{f.code === "unverified" ? "Not verified" : f.code === "out_of_date" ? "Out of date" : f.code === "conflict" ? "Conflicts with a data match" : "Household statement only"}</Chip> <span className="text-sm">{f.reason}</span></div>) : "Nothing"}</TableCell>
-        <TableCell>{can && (open === l.id ? <VerifyForm caseId={id} lineId={l.id} docs={docs} done={() => { setOpen(null); inc.reload(); setTimeout(() => document.getElementById(`verify-${l.id}`)?.focus(), 0); }} /> : <Button id={`verify-${l.id}`} variant="link" size="sm" aria-label={`Record a verification for ${l.label}`} onClick={() => setOpen(l.id)}>Record a verification</Button>)}</TableCell></TableRow>))}
-    </TableBody></Table></div>}
-    {can && <div className="mt-4"><Form check={addChk} onSubmit={addChk.submit(add)}><div className="flex flex-wrap items-end gap-3">
-      <TextField label="Income source" id={addChk.id("label")} error={addChk.err("label")} value={n.label} onChange={(e) => setN({ ...n, label: e.target.value })} />
-      <PickField label="Kind" value={n.kind} onChange={(v) => setN({ ...n, kind: v })} options={[{ value: "earned", label: "Earned" }, { value: "unearned", label: "Unearned" }]} />
-      <TextField label="Monthly amount, in dollars" inputMode="decimal" id={addChk.id("amount")} error={addChk.err("amount")} value={n.amount} onChange={(e) => setN({ ...n, amount: e.target.value })} />
-      <Button type="submit">Add the income line</Button><Button type="button" variant="outline" onClick={imp}>Read income from the extract</Button></div></Form></div>}
-  </div>);
+  const addChk = useCheck([
+    ["label", n.label.trim().length >= 2, "Write the income source"],
+    [
+      "amount",
+      n.amount !== "" && !Number.isNaN(Number(n.amount)),
+      "Enter the monthly amount in dollars",
+    ],
+  ]);
+  if (inc.loading) return <Loading />;
+  if (inc.error) return <ErrorBox e={inc.error} />;
+  const add = async () => {
+    try {
+      await api("POST", `/api/cases/${id}/income`, {
+        label: n.label,
+        kind: n.kind,
+        amountCents: Math.round(Number(n.amount) * 100),
+      });
+      setN({ label: "", kind: "earned", amount: "" });
+      inc.reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  const imp = async () => {
+    try {
+      const r = await api<any>("POST", `/api/cases/${id}/income/import`, {});
+      toast.success(
+        r.imported
+          ? `${r.imported} line(s) read from the extract`
+          : "Nothing new in the extract",
+      );
+      inc.reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  return (
+    <div>
+      {!inc.data.lines.length ? (
+        <Empty>No income lines on this case yet.</Empty>
+      ) : (
+        <div className="overflow-x-auto">
+          <Table aria-label="Income lines on this case and how each was verified">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Income</TableHead>
+                <TableHead>Monthly amount</TableHead>
+                <TableHead>Verified by</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Standard met</TableHead>
+                <TableHead>What looks wrong</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {inc.data.lines.map((l: any) => (
+                <TableRow key={l.id}>
+                  <TableCell>
+                    {l.label}
+                    <div className="text-xs text-muted-foreground">
+                      {l.origin === "extract"
+                        ? "From the extract"
+                        : "Entered by a reviewer"}
+                    </div>
+                  </TableCell>
+                  <TableCell>{usd(l.amountCents)}</TableCell>
+                  <TableCell>
+                    {l.verification?.methodLabel ?? "Not verified"}
+                  </TableCell>
+                  <TableCell>{l.verification?.verifiedOn ?? "None"}</TableCell>
+                  <TableCell>{l.verification?.standard ?? "None"}</TableCell>
+                  <TableCell>
+                    {l.flags.length
+                      ? l.flags.map((f: any) => (
+                          <div key={f.code}>
+                            <Chip tone="bad">
+                              {f.code === "unverified"
+                                ? "Not verified"
+                                : f.code === "out_of_date"
+                                  ? "Out of date"
+                                  : f.code === "conflict"
+                                    ? "Conflicts with a data match"
+                                    : "Household statement only"}
+                            </Chip>{" "}
+                            <span className="text-sm">{f.reason}</span>
+                          </div>
+                        ))
+                      : "Nothing"}
+                  </TableCell>
+                  <TableCell>
+                    {can &&
+                      (open === l.id ? (
+                        <VerifyForm
+                          caseId={id}
+                          lineId={l.id}
+                          docs={docs}
+                          done={() => {
+                            setOpen(null);
+                            inc.reload();
+                            setTimeout(
+                              () =>
+                                document
+                                  .getElementById(`verify-${l.id}`)
+                                  ?.focus(),
+                              0,
+                            );
+                          }}
+                        />
+                      ) : (
+                        <Button
+                          id={`verify-${l.id}`}
+                          variant="link"
+                          size="sm"
+                          aria-label={`Record a verification for ${l.label}`}
+                          onClick={() => setOpen(l.id)}
+                        >
+                          Record a verification
+                        </Button>
+                      ))}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      {can && (
+        <div className="mt-4">
+          <Form check={addChk} onSubmit={addChk.submit(add)}>
+            <div className="flex flex-wrap items-end gap-3">
+              <TextField
+                label="Income source"
+                id={addChk.id("label")}
+                error={addChk.err("label")}
+                value={n.label}
+                onChange={(e) => setN({ ...n, label: e.target.value })}
+              />
+              <PickField
+                label="Kind"
+                value={n.kind}
+                onChange={(v) => setN({ ...n, kind: v })}
+                options={[
+                  { value: "earned", label: "Earned" },
+                  { value: "unearned", label: "Unearned" },
+                ]}
+              />
+              <TextField
+                label="Monthly amount, in dollars"
+                inputMode="decimal"
+                id={addChk.id("amount")}
+                error={addChk.err("amount")}
+                value={n.amount}
+                onChange={(e) => setN({ ...n, amount: e.target.value })}
+              />
+              <Button type="submit">Add the income line</Button>
+              <Button type="button" variant="outline" onClick={imp}>
+                Read income from the extract
+              </Button>
+            </div>
+          </Form>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Flags({ id, docs }: { id: string; docs: any[] }) {
   const fl = useApi<any>(`/api/cases/${id}/document-flags`);
-  const [note, setNote] = useState<Record<string, string>>({}); const [miss, setMiss] = useState<Record<string, boolean>>({});
+  const [note, setNote] = useState<Record<string, string>>({});
+  const [miss, setMiss] = useState<Record<string, boolean>>({});
   const can = has("doc:verify");
-  if (fl.loading) return <Loading />; if (fl.error) return <ErrorBox e={fl.error} />;
-  const run = async (docId: string) => { try { const r = await api<any>("POST", `/api/documents/${docId}/screen`, {}); toast.success(r.flags.length ? `${r.flags.length} thing(s) to look at` : "Nothing looks wrong"); fl.reload(); } catch (e) { err(e); } };
-  const decide = async (flagId: string, outcome: string) => { try { await api("POST", `/api/document-flags/${flagId}/decision`, { outcome, ...(note[flagId] ? { note: note[flagId] } : {}) }); fl.reload(); } catch (e) { err(e); } };
-  return (<div>
-    <p className="mb-2 text-sm text-muted-foreground">These checks are advice. They never decide whether a document is accepted. {fl.data.measurement ? `Last measured ${String(fl.data.measurement.runAt).slice(0, 10)}: they matched the State's labels on ${fl.data.measurement.agreement}% of ${fl.data.measurement.sampleSize} sample files.` : "The checks have not been measured against a State-labelled sample yet."}</p>
-    {can && !!docs.length && <div className="mb-3 flex flex-wrap gap-2">{docs.map((d) => <Button key={d.id} size="sm" variant="outline" onClick={() => run(d.id)}>Check: {d.title}</Button>)}</div>}
-    {!fl.data.flags.length ? <Empty>No flags on this case's documents.</Empty> : <div className="overflow-x-auto"><Table aria-label="Flags on this case's documents and decisions"><TableHeader><TableRow><TableHead>Document</TableHead><TableHead>What looks wrong</TableHead><TableHead>Decision</TableHead></TableRow></TableHeader><TableBody>
-      {fl.data.flags.map((f: any) => (<TableRow key={f.id}><TableCell>{f.title}</TableCell><TableCell>{f.reason}{!f.measured && <div className="text-xs text-muted-foreground">Not yet measured</div>}</TableCell>
-        <TableCell>{f.status !== "open" ? `${f.status === "confirmed" ? "Confirmed" : "Dismissed"} by ${f.decidedBy} on ${String(f.decidedAt).slice(0, 10)}${f.note ? `: ${f.note}` : ""}` : can ? (<div><TextField label={`Reason for ${f.title} (needed to dismiss)`} error={miss[f.id] && !(note[f.id] ?? "").trim() ? "Write the reason to dismiss the flag." : undefined} value={note[f.id] ?? ""} onChange={(e) => setNote({ ...note, [f.id]: e.target.value })} /><Actions><Button size="sm" aria-label={`Confirm the flag on ${f.title}`} onClick={() => decide(f.id, "confirmed")}>Confirm the flag</Button><Button size="sm" variant="outline" aria-label={`Dismiss the flag on ${f.title}`} onClick={() => (note[f.id] ?? "").trim() ? decide(f.id, "dismissed") : setMiss({ ...miss, [f.id]: true })}>Dismiss the flag</Button></Actions></div>) : "Open"}</TableCell></TableRow>))}
-    </TableBody></Table></div>}
-  </div>);
+  if (fl.loading) return <Loading />;
+  if (fl.error) return <ErrorBox e={fl.error} />;
+  const run = async (docId: string) => {
+    try {
+      const r = await api<any>("POST", `/api/documents/${docId}/screen`, {});
+      toast.success(
+        r.flags.length
+          ? `${r.flags.length} thing(s) to look at`
+          : "Nothing looks wrong",
+      );
+      fl.reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  const decide = async (flagId: string, outcome: string) => {
+    try {
+      await api("POST", `/api/document-flags/${flagId}/decision`, {
+        outcome,
+        ...(note[flagId] ? { note: note[flagId] } : {}),
+      });
+      fl.reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  return (
+    <div>
+      <p className="mb-2 text-sm text-muted-foreground">
+        These checks are advice. They never decide whether a document is
+        accepted.{" "}
+        {fl.data.measurement
+          ? `Last measured ${String(fl.data.measurement.runAt).slice(0, 10)}: they matched the State's labels on ${fl.data.measurement.agreement}% of ${fl.data.measurement.sampleSize} sample files.`
+          : "The checks have not been measured against a State-labelled sample yet."}
+      </p>
+      {can && !!docs.length && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {docs.map((d) => (
+            <Button
+              key={d.id}
+              size="sm"
+              variant="outline"
+              onClick={() => run(d.id)}
+            >
+              Check: {d.title}
+            </Button>
+          ))}
+        </div>
+      )}
+      {!fl.data.flags.length ? (
+        <Empty>No flags on this case's documents.</Empty>
+      ) : (
+        <div className="overflow-x-auto">
+          <Table aria-label="Flags on this case's documents and decisions">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Document</TableHead>
+                <TableHead>What looks wrong</TableHead>
+                <TableHead>Decision</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {fl.data.flags.map((f: any) => (
+                <TableRow key={f.id}>
+                  <TableCell>{f.title}</TableCell>
+                  <TableCell>
+                    {f.reason}
+                    {!f.measured && (
+                      <div className="text-xs text-muted-foreground">
+                        Not yet measured
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {f.status !== "open" ? (
+                      `${f.status === "confirmed" ? "Confirmed" : "Dismissed"} by ${f.decidedBy} on ${String(f.decidedAt).slice(0, 10)}${f.note ? `: ${f.note}` : ""}`
+                    ) : can ? (
+                      <div>
+                        <TextField
+                          label={`Reason for ${f.title} (needed to dismiss)`}
+                          error={
+                            miss[f.id] && !(note[f.id] ?? "").trim()
+                              ? "Write the reason to dismiss the flag."
+                              : undefined
+                          }
+                          value={note[f.id] ?? ""}
+                          onChange={(e) =>
+                            setNote({ ...note, [f.id]: e.target.value })
+                          }
+                        />
+                        <Actions>
+                          <Button
+                            size="sm"
+                            aria-label={`Confirm the flag on ${f.title}`}
+                            onClick={() => decide(f.id, "confirmed")}
+                          >
+                            Confirm the flag
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Dismiss the flag on ${f.title}`}
+                            onClick={() =>
+                              (note[f.id] ?? "").trim()
+                                ? decide(f.id, "dismissed")
+                                : setMiss({ ...miss, [f.id]: true })
+                            }
+                          >
+                            Dismiss the flag
+                          </Button>
+                        </Actions>
+                      </div>
+                    ) : (
+                      "Open"
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The "Documents and income" tab. */
@@ -99,14 +482,56 @@ export function CaseDocuments({ id }: { id: string }) {
   const docs = useApi<any[]>(`/api/cases/${id}/documents`);
   const list = docs.data ?? [];
   const cl = useApi<any>(`/api/cases/${id}/document-checklist`);
-  const reloadAll = () => { docs.reload(); cl.reload(); };
-  return (<div className="space-y-4">
-    <Panel title="Add a document"><DocumentUpload caseId={id} docs={list} items={cl.data?.items ?? []} done={reloadAll} /></Panel>
-    <Panel title="Checklist: what the State asks for">{cl.loading ? <Loading /> : cl.error ? <ErrorBox e={cl.error} /> : <DocumentChecklist caseId={id} list={cl.data} reload={reloadAll} />}</Panel>
-    <Panel title="Documents on this case">{docs.loading ? <Loading /> : docs.error ? <ErrorBox e={docs.error} /> : <DocumentFiles docs={list} reload={reloadAll} />}</Panel>
-    <Panel title="Income and how it was verified"><Income id={id} docs={list} /></Panel>
-    <Panel title="Employer and payroll verification"><EmployerVerification caseId={id} onChange={() => {}} /></Panel>
-    <Panel title="Wage data the State supplies"><WageData caseId={id} /></Panel>
-    <Panel title="Document checks"><Flags key={list.length + ":" + list.reduce((n, d) => n + d.versions.length, 0)} id={id} docs={list} /></Panel>
-  </div>);
+  const reloadAll = () => {
+    docs.reload();
+    cl.reload();
+  };
+  return (
+    <div className="space-y-4">
+      <Panel title="Add a document">
+        <DocumentUpload
+          caseId={id}
+          docs={list}
+          items={cl.data?.items ?? []}
+          done={reloadAll}
+        />
+      </Panel>
+      <Panel title="Checklist: what the State asks for">
+        {cl.loading ? (
+          <Loading />
+        ) : cl.error ? (
+          <ErrorBox e={cl.error} />
+        ) : (
+          <DocumentChecklist caseId={id} list={cl.data} reload={reloadAll} />
+        )}
+      </Panel>
+      <Panel title="Documents on this case">
+        {docs.loading ? (
+          <Loading />
+        ) : docs.error ? (
+          <ErrorBox e={docs.error} />
+        ) : (
+          <DocumentFiles docs={list} reload={reloadAll} />
+        )}
+      </Panel>
+      <Panel title="Income and how it was verified">
+        <Income id={id} docs={list} />
+      </Panel>
+      <Panel title="Employer and payroll verification">
+        <EmployerVerification caseId={id} onChange={() => {}} />
+      </Panel>
+      <Panel title="Wage data the State supplies">
+        <WageData caseId={id} />
+      </Panel>
+      <Panel title="Document checks">
+        <Flags
+          key={
+            list.length + ":" + list.reduce((n, d) => n + d.versions.length, 0)
+          }
+          id={id}
+          docs={list}
+        />
+      </Panel>
+    </div>
+  );
 }

@@ -587,7 +587,12 @@ test("first sign-in: 'verified_email' links a SCIM account once by a verified em
   const { e, call, prov } = await world((c) => {
     c.auth.oidc.providers[0].accountResolution = "verified_email";
   });
-  const okta = { id: "okta", kind: "oidc" as const, issuer: ISSUER, accountResolution: "verified_email" as const };
+  const okta = {
+    id: "okta",
+    kind: "oidc" as const,
+    issuer: ISSUER,
+    accountResolution: "verified_email" as const,
+  };
   const u = (
     await call("POST", "/scim/v2/Users", oktaUser("v@okta.local", "00uv"))
   ).json;
@@ -726,19 +731,72 @@ test("configuration: the SCIM provider must exist and cannot also create account
 });
 
 test("without SCIM, 'verified_email' lets an account an administrator made meet its first sign-in, once, with a notice; the break-glass administrator is never linked", async () => {
-  const { e, prov } = await world((c) => { delete c.auth.scim; c.breakGlass = { email: "breakglass@demo.example", maxHours: 4 }; });
-  const p = { id: "okta", kind: "oidc" as const, issuer: ISSUER, accountResolution: "verified_email" as const };
-  const id = (await e.db.query<any>("SELECT id FROM users WHERE email='reviewer1@demo.example'")).rows[0].id;
-  assert.equal((await prov.resolveAtSignIn(p, { sub: "r1", email: "reviewer1@demo.example", emailVerified: true })).id, id);
-  assert.equal((await e.db.query<any>("SELECT kind FROM account_notices WHERE user_id=$1", [id])).rows[0].kind, "identity_linked");
-  await e.auth.createUser({ email: "breakglass@demo.example", name: "Break-glass", password: "Correct-Horse-Battery-Staple-42!", roles: ["system_admin"] });
-  await assert.rejects(() => prov.resolveAtSignIn(p, { sub: "bg", email: "breakglass@demo.example", emailVerified: true }), (x: any) => x.code === "no_account");
-  await assert.rejects(() => prov.resolveAtSignIn({ ...p, accountResolution: "subject" }, { sub: "r2", email: "reviewer2@demo.example", emailVerified: true }), (x: any) => x.code === "no_account", "'subject' never links by email");
+  const { e, prov } = await world((c) => {
+    delete c.auth.scim;
+    c.breakGlass = { email: "breakglass@demo.example", maxHours: 4 };
+  });
+  const p = {
+    id: "okta",
+    kind: "oidc" as const,
+    issuer: ISSUER,
+    accountResolution: "verified_email" as const,
+  };
+  const id = (
+    await e.db.query<any>(
+      "SELECT id FROM users WHERE email='reviewer1@demo.example'",
+    )
+  ).rows[0].id;
+  assert.equal(
+    (
+      await prov.resolveAtSignIn(p, {
+        sub: "r1",
+        email: "reviewer1@demo.example",
+        emailVerified: true,
+      })
+    ).id,
+    id,
+  );
+  assert.equal(
+    (
+      await e.db.query<any>(
+        "SELECT kind FROM account_notices WHERE user_id=$1",
+        [id],
+      )
+    ).rows[0].kind,
+    "identity_linked",
+  );
+  await e.auth.createUser({
+    email: "breakglass@demo.example",
+    name: "Break-glass",
+    password: "Correct-Horse-Battery-Staple-42!",
+    roles: ["system_admin"],
+  });
+  await assert.rejects(
+    () =>
+      prov.resolveAtSignIn(p, {
+        sub: "bg",
+        email: "breakglass@demo.example",
+        emailVerified: true,
+      }),
+    (x: any) => x.code === "no_account",
+  );
+  await assert.rejects(
+    () =>
+      prov.resolveAtSignIn(
+        { ...p, accountResolution: "subject" },
+        { sub: "r2", email: "reviewer2@demo.example", emailVerified: true },
+      ),
+    (x: any) => x.code === "no_account",
+    "'subject' never links by email",
+  );
 });
 
 test("two identical creates at the same moment: one 201, one 409 uniqueness", async () => {
   const { call } = await world();
-  const [a, b] = await Promise.all([call("POST", "/scim/v2/Users", oktaUser("race@okta.local", "00urace1")), call("POST", "/scim/v2/Users", oktaUser("race@okta.local", "00urace2"))]);
+  const [a, b] = await Promise.all([
+    call("POST", "/scim/v2/Users", oktaUser("race@okta.local", "00urace1")),
+    call("POST", "/scim/v2/Users", oktaUser("race@okta.local", "00urace2")),
+  ]);
   assert.deepEqual([a.status, b.status].sort(), [201, 409]);
   assert.equal((a.status === 409 ? a : b).json.scimType, "uniqueness");
 });
@@ -755,7 +813,9 @@ test("a body that is not JSON gets a SCIM 400 invalidSyntax answer, under either
     assert.equal(r.statusCode, 400, ct);
     assert.match(String(r.headers["content-type"]), /^application\/scim\+json/);
     const j = r.json();
-    assert.deepEqual(j.schemas, ["urn:ietf:params:scim:api:messages:2.0:Error"]);
+    assert.deepEqual(j.schemas, [
+      "urn:ietf:params:scim:api:messages:2.0:Error",
+    ]);
     assert.equal(j.status, "400");
     assert.equal(j.scimType, "invalidSyntax");
   }

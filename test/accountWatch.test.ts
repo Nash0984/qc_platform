@@ -264,7 +264,10 @@ test("AC-2(h): switch-off, removed roles and a move reach the security manager; 
   });
   await w.run();
   // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices).
-  await w.e.auth.disableAccount(w.ids.secmgr, { actorId: "scim", reason: "Test" });
+  await w.e.auth.disableAccount(w.ids.secmgr, {
+    actorId: "scim",
+    reason: "Test",
+  });
   const dir = (
     await w.e.db.query<any>(
       "SELECT id FROM users WHERE email='director@demo.example'",
@@ -570,7 +573,10 @@ test("notices: the security manager reads and closes them; the auditor reads onl
     reason: "Left",
   });
   // Switched off by the identity provider (the administrator screen refuses it: two people must keep receiving notices).
-  await w.e.auth.disableAccount(w.ids.secmgr, { actorId: "scim", reason: "Test" });
+  await w.e.auth.disableAccount(w.ids.secmgr, {
+    actorId: "scim",
+    reason: "Test",
+  });
   await w.run();
   await w.e.db.query("UPDATE users SET status='active' WHERE id=$1", [
     w.ids.secmgr,
@@ -649,7 +655,12 @@ test("signing in answers an inactivity warning, so it is not shown afterwards", 
   await w.idle(w.ids.reviewer, 80);
   await w.run();
   const open = async () =>
-    (await w.e.db.query<any>("SELECT count(*)::int AS n FROM account_notices WHERE user_id=$1 AND kind='inactivity_warning' AND read_at IS NULL", [w.ids.reviewer])).rows[0].n;
+    (
+      await w.e.db.query<any>(
+        "SELECT count(*)::int AS n FROM account_notices WHERE user_id=$1 AND kind='inactivity_warning' AND read_at IS NULL",
+        [w.ids.reviewer],
+      )
+    ).rows[0].n;
   assert.equal(await open(), 1);
   const jar = await w.e.signin("reviewer1@demo.example");
   await w.e.call(jar, "GET", "/api/cases");
@@ -658,62 +669,152 @@ test("signing in answers an inactivity warning, so it is not shown afterwards", 
 
 test("switching the watch on never switches off old accounts at once: the 90 days start at the first run", async () => {
   const e = await apiEnv();
-  await e.db.query("UPDATE users SET last_active_at=now() - interval '400 days'");
+  await e.db.query(
+    "UPDATE users SET last_active_at=now() - interval '400 days'",
+  );
   await e.watch.run();
-  const off = (await e.db.query<any>("SELECT count(*)::int AS n FROM users WHERE status='disabled'")).rows[0].n;
+  const off = (
+    await e.db.query<any>(
+      "SELECT count(*)::int AS n FROM users WHERE status='disabled'",
+    )
+  ).rows[0].n;
   assert.equal(off, 0);
   // 77 days after the first run, the first warning goes out.
   await e.db.query("DELETE FROM job_state WHERE name='account_watch_lease'");
   await e.watch.run(new Date(Date.now() + 77 * DAY));
-  const warned = (await e.db.query<any>("SELECT count(*)::int AS n FROM account_notices WHERE kind='inactivity_warning'")).rows[0].n;
+  const warned = (
+    await e.db.query<any>(
+      "SELECT count(*)::int AS n FROM account_notices WHERE kind='inactivity_warning'",
+    )
+  ).rows[0].n;
   assert.ok(warned > 0);
 });
 
 test("a new account made with a privileged role, and the emergency account switched on, reach the security manager", async () => {
   const w = await world();
   const adm = await w.e.signin("admin@demo.example");
-  const made = await w.e.call(adm, "POST", "/api/admin/users", { email: "newadmin@demo.example", name: "New Admin", password: "Long-Enough-Passphrase-2026!", roles: ["system_admin"] });
+  const made = await w.e.call(adm, "POST", "/api/admin/users", {
+    email: "newadmin@demo.example",
+    name: "New Admin",
+    password: "Long-Enough-Passphrase-2026!",
+    roles: ["system_admin"],
+  });
   assert.equal(made.status, 200);
-  await w.e.audit.append({ actorId: w.ids.admin, action: "breakglass.enable", resourceType: "break_glass", resourceId: "r1", outcome: "success", detail: { expiresAt: "2026-10-16T10:00:00.000Z" } });
+  await w.e.audit.append({
+    actorId: w.ids.admin,
+    action: "breakglass.enable",
+    resourceType: "break_glass",
+    resourceId: "r1",
+    outcome: "success",
+    detail: { expiresAt: "2026-10-16T10:00:00.000Z" },
+  });
   await w.run();
-  const g = (await w.notices("privileged_role_granted")).find((n) => n.subject_user_id === made.json.id)!;
-  assert.match(g.message, /new account for New Admin was made with a privileged role: System admin/);
-  assert.match((await w.notices("break_glass_enabled"))[0].message, /switched on until 2026-10-16 10:00 UTC/);
+  const g = (await w.notices("privileged_role_granted")).find(
+    (n) => n.subject_user_id === made.json.id,
+  )!;
+  assert.match(
+    g.message,
+    /new account for New Admin was made with a privileged role: System admin/,
+  );
+  assert.match(
+    (await w.notices("break_glass_enabled"))[0].message,
+    /switched on until 2026-10-16 10:00 UTC/,
+  );
 });
 
 test("at least two people keep receiving security notices: the last ones cannot be switched off or lose the role", async () => {
   const w = await world();
   const adm = await w.e.signin("admin@demo.example");
   // The demo has one security manager and one security auditor: switching either off would leave one.
-  const r = await w.e.call(adm, "POST", `/api/admin/users/${w.ids.auditor}/disable`, { reason: "Test" });
+  const r = await w.e.call(
+    adm,
+    "POST",
+    `/api/admin/users/${w.ids.auditor}/disable`,
+    { reason: "Test" },
+  );
   assert.equal(r.status, 409);
   assert.equal(r.json.error, "last_watchers");
-  assert.equal((await w.e.call(adm, "POST", `/api/admin/users/${w.ids.secmgr}/roles`, { roles: ["qc_reviewer"] })).status, 409);
-  await w.e.db.query("UPDATE users SET provisioned_by='admin' WHERE id=$1", [w.ids.reviewer2]);
-  assert.equal((await w.e.call(adm, "POST", `/api/admin/users/${w.ids.reviewer2}/roles`, { roles: ["security_auditor"] })).status, 200);
-  assert.equal((await w.e.call(adm, "POST", `/api/admin/users/${w.ids.auditor}/disable`, { reason: "Left" })).status, 200, "with a third person it is allowed");
+  assert.equal(
+    (
+      await w.e.call(adm, "POST", `/api/admin/users/${w.ids.secmgr}/roles`, {
+        roles: ["qc_reviewer"],
+      })
+    ).status,
+    409,
+  );
+  await w.e.db.query("UPDATE users SET provisioned_by='admin' WHERE id=$1", [
+    w.ids.reviewer2,
+  ]);
+  assert.equal(
+    (
+      await w.e.call(adm, "POST", `/api/admin/users/${w.ids.reviewer2}/roles`, {
+        roles: ["security_auditor"],
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await w.e.call(adm, "POST", `/api/admin/users/${w.ids.auditor}/disable`, {
+        reason: "Left",
+      })
+    ).status,
+    200,
+    "with a third person it is allowed",
+  );
 });
 
 test("removing access in a review needs a fresh second-factor check", async () => {
   const w = await world();
   await w.run();
-  const priv = (await w.e.db.query<any>("SELECT id FROM access_reviews WHERE scope='privileged'")).rows[0].id;
+  const priv = (
+    await w.e.db.query<any>(
+      "SELECT id FROM access_reviews WHERE scope='privileged'",
+    )
+  ).rows[0].id;
   const sm = await w.e.signin("securitymgr@demo.example");
-  await w.e.db.query("UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE user_id=$1", [w.ids.secmgr]);
-  const r = await w.e.call(sm, "POST", `/api/access-reviews/${priv}/accounts/${w.ids.admin}`, { decision: "remove" });
+  await w.e.db.query(
+    "UPDATE sessions SET mfa_at = now() - interval '1 hour' WHERE user_id=$1",
+    [w.ids.secmgr],
+  );
+  const r = await w.e.call(
+    sm,
+    "POST",
+    `/api/access-reviews/${priv}/accounts/${w.ids.admin}`,
+    { decision: "remove" },
+  );
   assert.equal(r.status, 401);
   assert.equal(r.json.error, "step_up_required");
   assert.equal(await w.status(w.ids.admin), "active");
-  assert.equal((await w.e.call(sm, "POST", `/api/access-reviews/${priv}/accounts/${w.ids.admin}`, { decision: "keep" })).status, 200, "keep needs no fresh check");
+  assert.equal(
+    (
+      await w.e.call(
+        sm,
+        "POST",
+        `/api/access-reviews/${priv}/accounts/${w.ids.admin}`,
+        { decision: "keep" },
+      )
+    ).status,
+    200,
+    "keep needs no fresh check",
+  );
 });
 
 test("service keys unused for 90 days are revoked and the security manager is told", async () => {
   const w = await world();
-  const svc = (await w.e.db.query<any>("SELECT id FROM users WHERE kind='service' LIMIT 1")).rows[0].id;
+  const svc = (
+    await w.e.db.query<any>("SELECT id FROM users WHERE kind='service' LIMIT 1")
+  ).rows[0].id;
   const key = await w.e.auth.createApiKey(svc, "extract adapter", w.ids.admin);
   assert.ok(await w.e.auth.principalFromApiKey(key));
-  await w.e.db.query("UPDATE api_keys SET last_used_at=now() - interval '91 days', created_at=now() - interval '200 days' WHERE user_id=$1", [svc]);
+  await w.e.db.query(
+    "UPDATE api_keys SET last_used_at=now() - interval '91 days', created_at=now() - interval '200 days' WHERE user_id=$1",
+    [svc],
+  );
   await w.run();
   assert.equal(await w.e.auth.principalFromApiKey(key), null);
-  assert.match((await w.notices("key_revoked"))[0].message, /extract adapter.*not used for 91 days/);
+  assert.match(
+    (await w.notices("key_revoked"))[0].message,
+    /extract adapter.*not used for 91 days/,
+  );
 });

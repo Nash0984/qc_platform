@@ -82,9 +82,24 @@ test("an authenticator app already set up does not count for a key-only account;
   );
   assert.equal((await login()).json.stage, "pending", "a passkey counts");
   // Past the password, with a key on file: app codes and recovery codes are still refused.
-  assert.equal((await e.call(jar, "POST", "/api/auth/mfa/verify", { code: "123456" })).status, 403);
-  assert.equal((await e.call(jar, "POST", "/api/auth/mfa/verify", { recoveryCode: "abcd-efgh" })).status, 403);
-  const d = (await e.db.query<any>(`SELECT 1 FROM audit_log WHERE action='auth.mfa' AND outcome='deny'`)).rows.length;
+  assert.equal(
+    (await e.call(jar, "POST", "/api/auth/mfa/verify", { code: "123456" }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await e.call(jar, "POST", "/api/auth/mfa/verify", {
+        recoveryCode: "abcd-efgh",
+      })
+    ).status,
+    403,
+  );
+  const d = (
+    await e.db.query<any>(
+      `SELECT 1 FROM audit_log WHERE action='auth.mfa' AND outcome='deny'`,
+    )
+  ).rows.length;
   assert.equal(d, 2);
 });
 

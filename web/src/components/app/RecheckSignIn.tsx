@@ -22,7 +22,10 @@ import {
 } from "@/components/ui/dialog";
 
 const time = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
 /**
  * The hourly check with the State's sign-in (DE-7.4).
@@ -36,7 +39,12 @@ export function RecheckSignIn() {
   useEffect(() => {
     if (!r) return;
     // Re-render when the notice should appear and when the check falls due; the 30-second tick covers a sleeping laptop.
-    const at = [r.earlyAt, r.dueAt].map((x) => setTimeout(() => tick((n) => n + 1), Math.max(0, Date.parse(x) - Date.now()) + 500));
+    const at = [r.earlyAt, r.dueAt].map((x) =>
+      setTimeout(
+        () => tick((n) => n + 1),
+        Math.max(0, Date.parse(x) - Date.now()) + 500,
+      ),
+    );
     const t = setInterval(() => tick((n) => n + 1), 30_000);
     const on = () => setBlocked(true);
     window.addEventListener("qc:reauth", on);
@@ -54,9 +62,13 @@ export function RecheckSignIn() {
           <div className="usa-alert usa-alert--warning usa-alert--slim">
             <div className="usa-alert__body flex flex-wrap items-center justify-between gap-3">
               <p className="usa-alert__text">
-                Once an hour, {r.label} checks that your account is still active.{" "}
-                {Date.now() >= Date.parse(r.dueAt) ? "The check is due now." : `The next check is at ${time(r.dueAt)}.`} Save your
-                work, then select Check now. It takes a few seconds and brings you back here.
+                Once an hour, {r.label} checks that your account is still
+                active.{" "}
+                {Date.now() >= Date.parse(r.dueAt)
+                  ? "The check is due now."
+                  : `The next check is at ${time(r.dueAt)}.`}{" "}
+                Save your work, then select Check now. It takes a few seconds
+                and brings you back here.
               </p>
               <Button variant="outline" size="sm" onClick={() => recheckTrip()}>
                 Check now
@@ -70,8 +82,9 @@ export function RecheckSignIn() {
           <DialogHeader>
             <DialogTitle>Check your sign-in to keep working</DialogTitle>
             <DialogDescription>
-              Once an hour, {r.label} checks that your account is still active. Changes you have not saved on this page
-              will be lost, so copy anything you need first. You will come back to this page.
+              Once an hour, {r.label} checks that your account is still active.
+              Changes you have not saved on this page will be lost, so copy
+              anything you need first. You will come back to this page.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

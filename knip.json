@@ -8,26 +8,15 @@
         "tools/**/*.ts",
         "test/**/*.ts"
       ],
-      "entry": [
-        "scripts/*.ts",
-        "tools/**/*.ts",
-        "test/**/*.test.ts"
-      ]
+      "entry": ["scripts/*.ts", "tools/**/*.ts", "test/**/*.test.ts"]
     },
     "web": {
-      "project": [
-        "src/**/*.{ts,tsx}"
-      ]
+      "project": ["src/**/*.{ts,tsx}"]
     }
   },
-  "ignoreBinaries": [
-    "ruff",
-    "shellcheck"
-  ],
+  "ignoreBinaries": ["ruff", "shellcheck", "shfmt"],
   "ignoreIssues": {
-    "web/src/components/ui/**": [
-      "exports"
-    ]
+    "web/src/components/ui/**": ["exports"]
   },
   "ignoreExportsUsedInFile": true
 }

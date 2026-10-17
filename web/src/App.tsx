@@ -20,7 +20,15 @@ import AccessReviews from "@/pages/AccessReviews";
 import QaFlagged from "@/pages/QaFlagged";
 import PreApprovalChecks from "@/pages/PreApprovalChecks";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
-import { S, api, loadMe, loadContext, canOpen, recheckSoon, recheckTrip } from "@/lib/api";
+import {
+  S,
+  api,
+  loadMe,
+  loadContext,
+  canOpen,
+  recheckSoon,
+  recheckTrip,
+} from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
 import { Auth } from "@/components/app/Auth";
 import { Shell } from "@/components/app/Shell";
@@ -108,9 +116,14 @@ export default function App() {
       const next = hashPath();
       // Within 10 minutes of the hourly sign-in check, a page change is the moment to take it: nothing is half typed.
       if (recheckSoon() && recheckTrip(next)) return;
-      const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
+      const vt = (
+        document as Document & {
+          startViewTransition?: (cb: () => void) => unknown;
+        }
+      ).startViewTransition;
       // A short cross-fade of the page body; skipped when the browser lacks it or the user asked for less motion.
-      if (!vt || matchMedia("(prefers-reduced-motion: reduce)").matches) setRoute(next);
+      if (!vt || matchMedia("(prefers-reduced-motion: reduce)").matches)
+        setRoute(next);
       else vt.call(document, () => flushSync(() => setRoute(next)));
     };
     const out = () => setAuthed(false);

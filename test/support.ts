@@ -209,7 +209,9 @@ export async function openTestDb(): Promise<TestDb> {
   }
   current.push(d);
   // The test login owns the tables; map it to the demo agency so new rows get an agency (bootWorld re-maps it to the configured one).
-  await d.query(`INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'owner') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'`);
+  await d.query(
+    `INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'owner') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'`,
+  );
   return d;
 }
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */

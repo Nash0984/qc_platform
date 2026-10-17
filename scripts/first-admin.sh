@@ -8,14 +8,23 @@
 # Data handled: the database connection string and the data key, written only to a local file readable by its owner; the administrator's name and email.
 # Access: run by whoever deploys the system, on their own computer; the secrets file is git-ignored and must never be committed.
 set -euo pipefail
-NAME="${1:?usage: first-admin.sh \"Full Name\" email}"; EMAIL="${2:?usage: first-admin.sh \"Full Name\" email}"
+NAME="${1:?usage: first-admin.sh \"Full Name\" email}"
+EMAIL="${2:?usage: first-admin.sh \"Full Name\" email}"
 FILE=./qcp-secrets.env
 # shellcheck source=/dev/null
-if [ -f "$FILE" ]; then echo "Using saved $FILE"; set -a; . "$FILE"; set +a
+if [ -f "$FILE" ]; then
+  echo "Using saved $FILE"
+  set -a
+  . "$FILE"
+  set +a
 else
-  read -r -s -p "Paste the Neon connection string (input hidden): " DATABASE_URL; echo
+  read -r -s -p "Paste the Neon connection string (input hidden): " DATABASE_URL
+  echo
   QCP_DATA_KEY="$(openssl rand -hex 32)"
-  (umask 077; printf "DATABASE_URL='%s'\nQCP_DATA_KEY='%s'\n" "$DATABASE_URL" "$QCP_DATA_KEY" > "$FILE")
+  (
+    umask 077
+    printf "DATABASE_URL='%s'\nQCP_DATA_KEY='%s'\n" "$DATABASE_URL" "$QCP_DATA_KEY" >"$FILE"
+  )
   echo "Saved $FILE. Keep it: the server needs the same two values. Never commit it."
   export DATABASE_URL QCP_DATA_KEY
 fi

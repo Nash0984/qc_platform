@@ -17,22 +17,22 @@ Public Sans for all text; Roboto Mono for codes. Smallest text is 14px (`text-xs
 
 ## Contrast (WCAG 2.1, computed from the token values, light theme)
 
-| Pair (fg on bg) | Ratio |
-|---|---|
-| text on surface | 17.22 ✓ |
-| text-muted on surface | 9.59 ✓ |
-| text-muted on surface-subtle | 8.41 ✓ |
-| action-on on action | 6.72 ✓ |
-| action on surface (links) | 6.72 ✓ |
-| error on error-bg | 5.60 ✓ |
-| warning on warning-bg | 7.88 ✓ |
-| success on success-bg | 5.61 ✓ |
-| info on info-bg | 6.06 ✓ |
-| error on surface | 6.98 ✓ |
-| success on surface | 6.34 ✓ |
-| input border on surface (needs 3) | 6.74 ✓ |
-| focus on surface (needs 3) | 4.62 ✓ (blue-50v #2672de; 4.06 on #f0f0f0, 3.52 on #dfe1e2) |
-| action-soft-text on action-soft | 7.71 ✓ |
+| Pair (fg on bg)                   | Ratio                                                       |
+| --------------------------------- | ----------------------------------------------------------- |
+| text on surface                   | 17.22 ✓                                                     |
+| text-muted on surface             | 9.59 ✓                                                      |
+| text-muted on surface-subtle      | 8.41 ✓                                                      |
+| action-on on action               | 6.72 ✓                                                      |
+| action on surface (links)         | 6.72 ✓                                                      |
+| error on error-bg                 | 5.60 ✓                                                      |
+| warning on warning-bg             | 7.88 ✓                                                      |
+| success on success-bg             | 5.61 ✓                                                      |
+| info on info-bg                   | 6.06 ✓                                                      |
+| error on surface                  | 6.98 ✓                                                      |
+| success on surface                | 6.34 ✓                                                      |
+| input border on surface (needs 3) | 6.74 ✓                                                      |
+| focus on surface (needs 3)        | 4.62 ✓ (blue-50v #2672de; 4.06 on #f0f0f0, 3.52 on #dfe1e2) |
+| action-soft-text on action-soft   | 7.71 ✓                                                      |
 
 Pass mark is 4.5:1 for text and 3:1 for borders, focus rings and other non-text parts.
 
@@ -40,13 +40,13 @@ Pass mark is 4.5:1 for text and 3:1 for borders, focus rings and other non-text 
 
 Each part is built on a U.S. Web Design System class where one exists, uses the tokens above, and works without a mouse.
 
-| Part | Use it for | Built on | Keyboard and screen reader |
-|---|---|---|---|
-| Banner | An event the reader should know about now (a warning, a result, an error) | `usa-alert` | Errors are announced at once. Other tones are read in place |
-| SummaryBox | A rule that stays true on the page (for example "advice only"). Not for events | `usa-summary-box` | A labelled region, so a screen reader can jump to it |
-| Disclosure | Detail most readers skip (for example "Why this check is suggested") | Native `details` | Enter and Space open it. Summary is 44px tall. Focus ring is 4px |
-| Chip | A short status next to a name | `usa-tag` | Text carries the meaning, never colour alone |
-| Panel | A titled group of content | `border-2` box | Title is an `h2` |
+| Part       | Use it for                                                                     | Built on          | Keyboard and screen reader                                       |
+| ---------- | ------------------------------------------------------------------------------ | ----------------- | ---------------------------------------------------------------- |
+| Banner     | An event the reader should know about now (a warning, a result, an error)      | `usa-alert`       | Errors are announced at once. Other tones are read in place      |
+| SummaryBox | A rule that stays true on the page (for example "advice only"). Not for events | `usa-summary-box` | A labelled region, so a screen reader can jump to it             |
+| Disclosure | Detail most readers skip (for example "Why this check is suggested")           | Native `details`  | Enter and Space open it. Summary is 44px tall. Focus ring is 4px |
+| Chip       | A short status next to a name                                                  | `usa-tag`         | Text carries the meaning, never colour alone                     |
+| Panel      | A titled group of content                                                      | `border-2` box    | Title is an `h2`                                                 |
 
 Rules: one Banner per event, one SummaryBox per page at most, and a Disclosure never hides an action the reader must take.
 

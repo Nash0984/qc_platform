@@ -75,24 +75,63 @@ type Item = {
 export const canCases = () => canOpen("cases");
 
 const ICONS: Record<string, ReactNode> = {
-  "": <Home size={16} />, cases: <LayoutGrid size={16} />, "my-tasks": <ListChecks size={16} />, "pre-approval": <ClipboardCheck size={16} />,
-  review: <ClipboardCheck size={16} />, board: <Columns3 size={16} />, alerts: <AlarmClock size={16} />, notifications: <Bell size={16} />,
-  letters: <Send size={16} />, manual: <BookOpen size={16} />, hearings: <Gavel size={16} />, "language-access": <Languages size={16} />,
-  calls: <Phone size={16} />, transmittal: <Upload size={16} />, disputes: <Gavel size={16} />,
-  "qa-reviews": <ClipboardCheck size={16} />, "qa-follow-up": <ListChecks size={16} />, "document-checks": <ClipboardCheck size={16} />,
-  "qa-audits": <ClipboardCheck size={16} />, "qa-flagged": <ShieldAlert size={16} />, qc: <Gauge size={16} />, timeliness: <Clock size={16} />,
-  "payment-error-rate": <Percent size={16} />, results: <BarChart3 size={16} />,
-  "corrective-actions": <ListChecks size={16} />, "my-findings": <ListChecks size={16} />, training: <GraduationCap size={16} />,
-  reports: <BarChart3 size={16} />, "unit-workload": <Users size={16} />,
-  chat: <BookOpen size={16} />, rules: <Library size={16} />, "how-it-works": <CircleHelp size={16} />,
-  configuration: <Settings size={16} />, accounts: <UserCog size={16} />, staff: <Users size={16} />, audit: <ScrollText size={16} />,
-  "eligibility-system": <Database size={16} />, "second-look": <Gauge size={16} />, access: <KeyRound size={16} />,
-  emergency: <ShieldAlert size={16} />, ops: <Activity size={16} />, account: <User size={16} />,
+  "": <Home size={16} />,
+  cases: <LayoutGrid size={16} />,
+  "my-tasks": <ListChecks size={16} />,
+  "pre-approval": <ClipboardCheck size={16} />,
+  review: <ClipboardCheck size={16} />,
+  board: <Columns3 size={16} />,
+  alerts: <AlarmClock size={16} />,
+  notifications: <Bell size={16} />,
+  letters: <Send size={16} />,
+  manual: <BookOpen size={16} />,
+  hearings: <Gavel size={16} />,
+  "language-access": <Languages size={16} />,
+  calls: <Phone size={16} />,
+  transmittal: <Upload size={16} />,
+  disputes: <Gavel size={16} />,
+  "qa-reviews": <ClipboardCheck size={16} />,
+  "qa-follow-up": <ListChecks size={16} />,
+  "document-checks": <ClipboardCheck size={16} />,
+  "qa-audits": <ClipboardCheck size={16} />,
+  "qa-flagged": <ShieldAlert size={16} />,
+  qc: <Gauge size={16} />,
+  timeliness: <Clock size={16} />,
+  "payment-error-rate": <Percent size={16} />,
+  results: <BarChart3 size={16} />,
+  "corrective-actions": <ListChecks size={16} />,
+  "my-findings": <ListChecks size={16} />,
+  training: <GraduationCap size={16} />,
+  reports: <BarChart3 size={16} />,
+  "unit-workload": <Users size={16} />,
+  chat: <BookOpen size={16} />,
+  rules: <Library size={16} />,
+  "how-it-works": <CircleHelp size={16} />,
+  configuration: <Settings size={16} />,
+  accounts: <UserCog size={16} />,
+  staff: <Users size={16} />,
+  audit: <ScrollText size={16} />,
+  "eligibility-system": <Database size={16} />,
+  "second-look": <Gauge size={16} />,
+  access: <KeyRound size={16} />,
+  emergency: <ShieldAlert size={16} />,
+  ops: <Activity size={16} />,
+  account: <User size={16} />,
 };
 
 /** Menu badge counts by page key. */
-const badgeFor = (key: string, counts: Record<string, number>): number | undefined =>
-  ({ cases: counts.open, review: counts.review, notifications: counts.unread, timeliness: counts.late } as Record<string, number | undefined>)[key];
+const badgeFor = (
+  key: string,
+  counts: Record<string, number>,
+): number | undefined =>
+  (
+    ({
+      cases: counts.open,
+      review: counts.review,
+      notifications: counts.unread,
+      timeliness: counts.late,
+    }) as Record<string, number | undefined>
+  )[key];
 
 /** The menu: the pages the server says this user may open, grouped as the server's page registry orders them. */
 export function navGroups(
@@ -103,15 +142,25 @@ export function navGroups(
     if (!p.group) continue;
     let g = out.find((x) => x.group === p.group);
     if (!g) out.push((g = { group: p.group, items: [] }));
-    g.items.push({ to: "/" + p.key, label: p.label, icon: ICONS[p.key], show: true, badge: badgeFor(p.key, counts) });
+    g.items.push({
+      to: "/" + p.key,
+      label: p.label,
+      icon: ICONS[p.key],
+      show: true,
+      badge: badgeFor(p.key, counts),
+    });
   }
   return out;
 }
 
 /** Readable text color on the State's accent color: white or near-black, whichever has more contrast. */
 function onAccent(hex: string): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex); if (!m) return "#ffffff";
-  const [r, g, b] = [0, 2, 4].map((i) => { const v = parseInt(m[1].slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#ffffff";
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0505 ? "#ffffff" : "#1b1b1b";
 }
@@ -121,11 +170,37 @@ function BrandMark() {
   const b = S.pub?.brand ?? {};
   const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : "#162e51";
   const fg = onAccent(bg);
-  const initials = String(b.agency ?? b.product ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase();
+  const initials = String(b.agency ?? b.product ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w: string) => w[0])
+    .join("")
+    .toUpperCase();
   return (
-    <div className="flex items-center gap-3 px-4 py-3" style={{ background: bg, color: fg }}>
-      {b.logoUrl ? <img src={b.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded bg-white object-contain p-1" /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 text-sm font-bold" style={{ borderColor: fg }}>{initials}</span>}
-      <div className="min-w-0 leading-tight"><div className="truncate text-sm font-bold">{b.product}</div><div className="line-clamp-3 text-xs opacity-90">{b.agency}</div></div>
+    <div
+      className="flex items-center gap-3 px-4 py-3"
+      style={{ background: bg, color: fg }}
+    >
+      {b.logoUrl ? (
+        <img
+          src={b.logoUrl}
+          alt=""
+          className="h-10 w-10 shrink-0 rounded bg-white object-contain p-1"
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 text-sm font-bold"
+          style={{ borderColor: fg }}
+        >
+          {initials}
+        </span>
+      )}
+      <div className="min-w-0 leading-tight">
+        <div className="truncate text-sm font-bold">{b.product}</div>
+        <div className="line-clamp-3 text-xs opacity-90">{b.agency}</div>
+      </div>
     </div>
   );
 }
@@ -172,7 +247,9 @@ export function Shell({
   }, [route]);
   // The menu scrolls inside its own column; keep the current page's link in view after every page change.
   useEffect(() => {
-    document.querySelector('nav a[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+    document
+      .querySelector('nav a[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
   }, [route]);
   const active = (to: string) =>
     to === "/" ? route === "/" : route === to || route.startsWith(to + "/");
@@ -267,7 +344,11 @@ export function Shell({
         {navFoot}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        <aside aria-label="Environment notice" className="usa-alert usa-alert--warning usa-alert--slim" style={{ margin: 0 }}>
+        <aside
+          aria-label="Environment notice"
+          className="usa-alert usa-alert--warning usa-alert--slim"
+          style={{ margin: 0 }}
+        >
           <div className="usa-alert__body">
             <p className="usa-alert__text">
               {S.pub?.environment === "production" ? (
@@ -276,8 +357,19 @@ export function Shell({
                 </>
               ) : (
                 <>
-                  <b>{S.pub?.environment === "training" ? "Training environment." : "Test environment."}</b> Synthetic cases only.
-                  <span className="hidden md:inline"> Nothing here is a real case or is sent to FNA. {S.ref?.figures?.unchecked ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} rule figures are not yet checked against their source.` : "All rule figures in force are checked against their source."}</span>
+                  <b>
+                    {S.pub?.environment === "training"
+                      ? "Training environment."
+                      : "Test environment."}
+                  </b>{" "}
+                  Synthetic cases only.
+                  <span className="hidden md:inline">
+                    {" "}
+                    Nothing here is a real case or is sent to FNA.{" "}
+                    {S.ref?.figures?.unchecked
+                      ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} rule figures are not yet checked against their source.`
+                      : "All rule figures in force are checked against their source."}
+                  </span>
                 </>
               )}
             </p>
@@ -332,22 +424,48 @@ export function Shell({
         >
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <p>
-              <span className="font-bold text-foreground">{S.pub?.brand?.agency}</span>
+              <span className="font-bold text-foreground">
+                {S.pub?.brand?.agency}
+              </span>
               {S.pub?.environment === "production" ? (
                 S.pub?.brand?.legalFooter && <> · {S.pub.brand.legalFooter}</>
               ) : (
-                <> · {S.pub?.environment === "training" ? "Training" : "Demonstration"} environment</>
+                <>
+                  {" "}
+                  ·{" "}
+                  {S.pub?.environment === "training"
+                    ? "Training"
+                    : "Demonstration"}{" "}
+                  environment
+                </>
               )}
-              {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && <> · Provided by {S.pub.brand.vendorName}</>}
+              {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && (
+                <> · Provided by {S.pub.brand.vendorName}</>
+              )}
             </p>
             <p className="flex flex-wrap items-center gap-x-4">
-              {S.pub?.brand?.helpPhone && <span>Need help? {S.pub.brand.helpPhone}</span>}
-              {S.pub?.brand?.accessibilityUrl && <a className="underline" href={S.pub.brand.accessibilityUrl}>Accessibility</a>}
-              {S.pub?.brand?.privacyUrl && <a className="underline" href={S.pub.brand.privacyUrl}>Privacy</a>}
-              {S.pub?.environment === "production" && S.pub?.brand?.webAddress && (
-                <a className="underline" href={S.pub.brand.webAddress}>{S.pub.brand.webAddress.replace(/^https:\/\//, "")}</a>
+              {S.pub?.brand?.helpPhone && (
+                <span>Need help? {S.pub.brand.helpPhone}</span>
               )}
-              <button type="button" className="underline" onClick={openHelp}>Help and contacts</button>
+              {S.pub?.brand?.accessibilityUrl && (
+                <a className="underline" href={S.pub.brand.accessibilityUrl}>
+                  Accessibility
+                </a>
+              )}
+              {S.pub?.brand?.privacyUrl && (
+                <a className="underline" href={S.pub.brand.privacyUrl}>
+                  Privacy
+                </a>
+              )}
+              {S.pub?.environment === "production" &&
+                S.pub?.brand?.webAddress && (
+                  <a className="underline" href={S.pub.brand.webAddress}>
+                    {S.pub.brand.webAddress.replace(/^https:\/\//, "")}
+                  </a>
+                )}
+              <button type="button" className="underline" onClick={openHelp}>
+                Help and contacts
+              </button>
             </p>
           </div>
         </footer>

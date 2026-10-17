@@ -3,14 +3,7 @@
   "revision": 138,
   "exportedAt": "2026-10-16",
   "note": "Snapshot of first-cell requirement ids. Refresh when the spec changes; scripts/check-headers.ts checks every @see spec id against this list.",
-  "prefixes": [
-    "DB",
-    "DE",
-    "DO",
-    "DQ",
-    "S",
-    "X"
-  ],
+  "prefixes": ["DB", "DE", "DO", "DQ", "S", "X"],
   "ids": [
     "DB-1",
     "DB-2",

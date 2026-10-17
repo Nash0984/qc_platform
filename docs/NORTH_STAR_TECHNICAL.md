@@ -1,30 +1,35 @@
 # qc-platform: Technical North Star (target-state specification)
+
 Date: 2026-10-07. Status: draft for Graham's review. Basis: verified federal rules, scope/MARKET_AND_PEERS.md, RESEARCH_LEDGER.md, REQUIREMENTS_TO_CODE.md, GRAND_SYNTHESIS.md, synthesis/01-04, the code in qc-platform as of this date. Nothing here is opinion: each requirement has a source and a verification method. Anything I could not source is in section 12 and was not assumed.
 
 ## 1. Definition
+
 One white-label product that runs the SNAP quality-control review cycle (7 CFR 275, FNS Handbook 310) for a state agency and adds predictive analytics, deployed beside an eligibility system (sidecar) or inside it (embedded). One codebase; per-agency configuration only. It reads from the eligibility system and never writes back.
 
 Target outcome in measurable terms: a state's QC unit can sample, review, determine, clear, dispute, and transmit every case for a fiscal year inside the platform, inside the 115-day clock, with every computation reproducible from stored inputs and every decision attributable to a named human.
 
 ## 2. Regulatory spine (verified; each is a hard requirement)
-| Rule | Source | Platform obligation |
-|---|---|---|
-| Review each sampled case; compute FNS-380 lines 1-34 | Handbook 310, FNS-380 | FNS-380 calculation; reproducible from inputs |
-| Error counts only if strictly greater than tolerance (FY2025 $57, FY2026 $58) | PM 25-04 | tolerance is a dated parameter; FY2027 unpublished, so unverified |
-| Finalize and transmit within 115 days of end of sample month | 7 CFR 275.21(b)(2) | deadline calculator, not a display field |
-| Arbitration: 20 calendar days | Handbook Ch.14 | dispute workflow with clock |
-| Hearing request window 90 days | 7 CFR 273.15(g) | notice templates; not the 10-day continuation window |
-| Cost share by PER: <6% 0; 6-7.99% 5%; 8-9.99% 10%; >=10% 15%; FFY2028; delay if >13.34% | H.R.1 section 10105 | cost-share simulator on agency PER |
-| FY2025 national PER 10.62% | FNS | benchmark data, cited |
-| 30% net income rounding is a state option, identical allotment either way | 273.10(e)(2)(ii)(A) | agency option, tested for equivalence |
-| Homeless deduction subtracted from net income, excludes excess shelter | 273.9(d)(6)(i) | in calc; actual-cost option NOT modelled |
-| FY2027 COLA values | USDA memo | loaded, verified |
-| Reporting through SNAP-QCS; FNS-380-1 53 elements | FNS | export module; layout unverified |
+
+| Rule                                                                                    | Source                | Platform obligation                                               |
+| --------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------- |
+| Review each sampled case; compute FNS-380 lines 1-34                                    | Handbook 310, FNS-380 | FNS-380 calculation; reproducible from inputs                     |
+| Error counts only if strictly greater than tolerance (FY2025 $57, FY2026 $58)           | PM 25-04              | tolerance is a dated parameter; FY2027 unpublished, so unverified |
+| Finalize and transmit within 115 days of end of sample month                            | 7 CFR 275.21(b)(2)    | deadline calculator, not a display field                          |
+| Arbitration: 20 calendar days                                                           | Handbook Ch.14        | dispute workflow with clock                                       |
+| Hearing request window 90 days                                                          | 7 CFR 273.15(g)       | notice templates; not the 10-day continuation window              |
+| Cost share by PER: <6% 0; 6-7.99% 5%; 8-9.99% 10%; >=10% 15%; FFY2028; delay if >13.34% | H.R.1 section 10105   | cost-share simulator on agency PER                                |
+| FY2025 national PER 10.62%                                                              | FNS                   | benchmark data, cited                                             |
+| 30% net income rounding is a state option, identical allotment either way               | 273.10(e)(2)(ii)(A)   | agency option, tested for equivalence                             |
+| Homeless deduction subtracted from net income, excludes excess shelter                  | 273.9(d)(6)(i)        | in calc; actual-cost option NOT modelled                          |
+| FY2027 COLA values                                                                      | USDA memo             | loaded, verified                                                  |
+| Reporting through SNAP-QCS; FNS-380-1 53 elements                                       | FNS                   | export module; layout unverified                                  |
 
 ## 3. Actors and permissions
+
 State QC reviewer, QC supervisor (restored; clearance authority), second-party reviewer, QC director, state eligibility liaison, federal re-reviewer (read/respond role), system admin, auditor (read-only), API client (intake only). Permissions are data: role x action x office scope. Separation of duties SOD-1..3 and human-only gates HG-1..6 are enforced in the permission checks, not in the UI. Step-up MFA on clearance, transmission, rule publication, model promotion.
 
 ## 4. Logical architecture
+
 1. **Agency config** (zod, validated at boot): identity, offices, fiscal parameters, options, branding. No customer names hard-coded in code or UI.
 2. **Intake adapter**: POST /api/intake with intake:write key; batch file import (CSV/JSON) for states without an API; schema versioned. Idempotent by (agency, case ref, sample month).
 3. **Sampling module** (7 CFR 275.11): stratified monthly draw from the state's frame, seeded and reproducible, with a stored frame hash and a stored seed. Active and negative strata. Not built.
@@ -45,6 +50,7 @@ State QC reviewer, QC supervisor (restored; clearance authority), second-party r
 Deployment: sidecar (own database, reads via intake) or embedded (OIDC/SAML into the host). Database: PGlite now; target a new, separate Neon Postgres. Hosting decided later.
 
 ## 5. Data contracts (minimum)
+
 - **Case**: agency, case ref, sample month, stratum, household size, program flags, income and deduction inputs (typed, bounded), source system timestamp, intake hash.
 - **Computation record**: inputs snapshot, parameter set id (with effective date and source), outputs for lines 1-34, calculation version, computed_at. Recomputing from the snapshot must reproduce outputs byte for byte.
 - **Finding**: element, nature, agency/client responsibility, variance amount, Item 8 code, evidence refs, reviewer, validation result.
@@ -53,9 +59,11 @@ Deployment: sidecar (own database, reads via intake) or embedded (OIDC/SAML into
 - **Prediction record**: agency, case, as_of, model id/version, score or `unavailable`, band, drivers, provenance label (`unvalidated_prior` until labelled data supports otherwise).
 
 ## 6. Rules as data
+
 Every federal and state parameter lives in a dated, sourced table. Engine reads by as-of date. A parameter without a primary source renders an `unverified` badge and blocks transmission if it affects a determination. Publication of a parameter change is maker-checker (different humans, step-up MFA, snapshot digest, replay of the test corpus before activation). State options (BBCE, resource limits, SUA, rounding) are one versioned table with a source per cell.
 
 ## 7. Predictive analytics (what is allowed to ship)
+
 - Output is a prioritisation aid for reviewer attention, never a finding. No score appears in a determination.
 - A failed or low-data prediction returns `unavailable`, never `low`.
 - Model labels come from federal QC findings and arbitration results, not from a state queue flag.
@@ -65,40 +73,46 @@ Every federal and state parameter lives in a dated, sourced table. Engine reads 
 - Current state: the earlier hand-weighted screen was deleted (commit 803ed08). Its rebuild on the Giannella snap_qc v2.7.0 rule lists is partly done (slices 1 to 5, services only; no routes or screens; no back-test against QC outcomes). Predictions are labelled `unvalidated_prior`.
 
 ## 8. Human-in-the-loop
+
 Gates HG-1..6 are human-only: determination, clearance, dispute response, CAP approval, rule/parameter publication, model promotion. The API refuses these actions for API keys and for machine-generated drafts. Machine drafts (translation, document extraction, text suggestions) enter a review queue and carry provenance until a named person signs.
 
 ## 9. Integration surface
+
 Inbound: intake API, batch import, OIDC/SAML. Outbound: SNAP-QCS export, evidence packet PDF, optional notice delivery adapter. Adapters (document parser, translation, SMS/email, error monitoring) are off by default, agency-enabled, and must not send PII to a vendor without a recorded customer decision. Inbound surface list for eligibility-system vendors: applications, documents, notices, hearings, work requirements, EBT claims (from the JAWN route inventory), used only to define what the extract must carry.
 
 ## 10. Non-functional requirements
+
 Agency isolation on every query and every job. No customer-visible state names other than the agency's own (no Maryland in shared surfaces). Reproducible computation. Audit completeness (every state change, every read of case PII by role). Accessibility WCAG 2.1 AA. Plain-language notices (grade-level lint plus a meaning-preservation check). Backup and restore target set at hosting decision. Security checks deferred by instruction; not claimed.
 
 ## 11. Acceptance criteria and verification (what counts as done)
-| Capability | Done when | Verification | Status 2026-10-07 |
-|---|---|---|---|
-| Calc lines 1-34 | Golden cases from Handbook/FNS examples reproduce; boundaries pass | calc tests (87) + primary-source checks | Built, tested; earned-income 20% rounding unsourced |
-| Variance/findings | Code tables enforced; Item 8 per Handbook | variance (22) + findings (41, 1 todo: element 110) | Built |
-| Policy/gates | Every gate and SoD rule has allow and deny tests | policy tests (51) | Built |
-| Extra check list | Output labelled; unavailable path tested | screen tests (see docs/SECOND_LOOK_DESIGN.md) | Partly built: slices 1 to 5 as services; no routes or screens; untrained and not back-tested |
-| Auth, audit, agency | Login, MFA, chain verify, agency isolation tested | api/auth/workflow tests (15) | Built; SAML untested |
-| Case lifecycle | All transitions guarded and audited | workflow tests | Built |
-| Sampling 275.11 | Reproducible draw; stored seed and frame hash | tests with fixed seed; state plan needed | NOT built |
-| 115-day deadline calculator | Clock from sample month end, alerts | date-boundary tests incl. month/leap ends | PARTLY built. Calculator and 20-day clock are built and tested (deadlines.ts, disputes.ts, Disputes page). Case summary still shows the single intake due date; the browser derives days-left from it. No persisted alerts yet |
-| Dispute/arbitration | 20-day clock, packet, decision recorded | scenario tests from Ch.14 | NOT built |
-| CAP | State machine with tests | scenario tests | NOT built |
-| Comparison II / FNS-245, 74A/B | Layout verified, outputs match | needs forms | NOT built |
-| SNAP-QCS export | Matches FNS-380-1 layout | needs layout | Built from unverified layout |
-| Cost-share simulator | Tier table matches 10105 | boundary tests | Not ported; JAWN source had wrong boundaries |
-| Document management / notices | Templates with truthful translation status | review queue tests | NOT built |
-| Accessibility | WCAG 2.1 AA audit zero critical | audit report | Not run |
-| Real-person access | Hosted or run locally from tarball | live browser test | Only headless test in my workspace |
+
+| Capability                     | Done when                                                          | Verification                                       | Status 2026-10-07                                                                                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Calc lines 1-34                | Golden cases from Handbook/FNS examples reproduce; boundaries pass | calc tests (87) + primary-source checks            | Built, tested; earned-income 20% rounding unsourced                                                                                                                                                                            |
+| Variance/findings              | Code tables enforced; Item 8 per Handbook                          | variance (22) + findings (41, 1 todo: element 110) | Built                                                                                                                                                                                                                          |
+| Policy/gates                   | Every gate and SoD rule has allow and deny tests                   | policy tests (51)                                  | Built                                                                                                                                                                                                                          |
+| Extra check list               | Output labelled; unavailable path tested                           | screen tests (see docs/SECOND_LOOK_DESIGN.md)      | Partly built: slices 1 to 5 as services; no routes or screens; untrained and not back-tested                                                                                                                                   |
+| Auth, audit, agency            | Login, MFA, chain verify, agency isolation tested                  | api/auth/workflow tests (15)                       | Built; SAML untested                                                                                                                                                                                                           |
+| Case lifecycle                 | All transitions guarded and audited                                | workflow tests                                     | Built                                                                                                                                                                                                                          |
+| Sampling 275.11                | Reproducible draw; stored seed and frame hash                      | tests with fixed seed; state plan needed           | NOT built                                                                                                                                                                                                                      |
+| 115-day deadline calculator    | Clock from sample month end, alerts                                | date-boundary tests incl. month/leap ends          | PARTLY built. Calculator and 20-day clock are built and tested (deadlines.ts, disputes.ts, Disputes page). Case summary still shows the single intake due date; the browser derives days-left from it. No persisted alerts yet |
+| Dispute/arbitration            | 20-day clock, packet, decision recorded                            | scenario tests from Ch.14                          | NOT built                                                                                                                                                                                                                      |
+| CAP                            | State machine with tests                                           | scenario tests                                     | NOT built                                                                                                                                                                                                                      |
+| Comparison II / FNS-245, 74A/B | Layout verified, outputs match                                     | needs forms                                        | NOT built                                                                                                                                                                                                                      |
+| SNAP-QCS export                | Matches FNS-380-1 layout                                           | needs layout                                       | Built from unverified layout                                                                                                                                                                                                   |
+| Cost-share simulator           | Tier table matches 10105                                           | boundary tests                                     | Not ported; JAWN source had wrong boundaries                                                                                                                                                                                   |
+| Document management / notices  | Templates with truthful translation status                         | review queue tests                                 | NOT built                                                                                                                                                                                                                      |
+| Accessibility                  | WCAG 2.1 AA audit zero critical                                    | audit report                                       | Not run                                                                                                                                                                                                                        |
+| Real-person access             | Hosted or run locally from tarball                                 | live browser test                                  | Only headless test in my workspace                                                                                                                                                                                             |
 
 Full suite today: 246 tests, 245 pass, 1 todo; tsc clean.
 
 ## 12. Unverified or undecided (not assumed)
+
 FY2027 error tolerance; earned-income 20% rounding rule; element 110 (Age) codability; FNS-380-1 record layout; FNS-388/810/811 and Comparison II/FNS-245/74A/B forms; 6% CAP trigger definition under 275.16; the PER variance estimator formula; RFP-specific requirement IDs for Delaware HSS-25-050, Florida RFQ, Georgia, Minnesota, Pennsylvania (trace in REQUIREMENTS_TO_CODE.md before any bid claim); competitor feature parity claims beyond COMPETITOR_PARITY.md; household option to use actual homeless costs; hosting; state sampling plan; labelled outcome data; Auth0 test tenant; the 8 integration questions in synthesis/04.
 
 ## 13. Build order implied by the spec
+
 1. Deadline calculator complete (115-day, 20-day) with boundary tests.
 2. Sampling to 275.11 (needs a state sampling plan; ask).
 3. Dispute/arbitration workflow, then CAP state machine.
@@ -106,12 +120,13 @@ FY2027 error tolerance; earned-income 20% rounding rule; element 110 (Age) codab
 5. Comparison II / FNS-245 once forms are supplied.
 6. Document management and notices.
 7. Port or discard remaining JAWN items per CAPABILITY_ADOPTION_LIST.md.
-Front-end work waits on your updated screens.
+   Front-end work waits on your updated screens.
 
 ## 14. Corrections to prior records
+
 GRAND_SYNTHESIS said qcWeightCalibration.service was not supplied; it is in the uploads (7fc6e593-, f37023b4-) and is unread. It is the file qcPredictionBase claims updates the weights, so findings 9 and 2 in synthesis/03b stay open until it is read.
 
-
 ## Disputes and arbitration (built 2026-10-09)
+
 Source: Handbook 310 ch.14, Oct 2021 edition, Change 1 (current edition Oct 2025 + PM26-04/06 not checked). Backend: src/domain/disputes.ts, table `disputes`, gate HG-6 (director, step-up, reason). UI: Disputes and arbitration page. 9 tests.
 Unverified interpretations to confirm with the program: weekend/holiday extension applied after the late-disposition reduction; reduction also applied to a revised letter's new 20 days; the Handbook's Aug 3 example for an April sample month disagrees with 115-day arithmetic (Aug 23) and was not used.

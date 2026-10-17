@@ -8,48 +8,92 @@
  * Data handled: none directly; it hands the encryption key and database to the application and demo data is synthetic.
  * Access: none - start-up script.
  */
-import { mkdirSync } from 'node:fs';
-import { buildApp } from './app.js';
-import { registerProvider, ConsoleProvider } from './domain/notify/providers.js';
-import { openProviderFromEnv } from './domain/notify/openProviders.js';
-import { loadStateConfig } from './config.js';
-import { openDbFromEnv } from './db/client.js';
-import { seedRules } from './rules/store.js';
-import { bindAgency } from './db/agency.js';
-import { QcRules } from './domain/qcRules.js';
-import { loadDataKey } from './auth/crypto.js';
-import { syncWorkflowMarks } from './domain/stages.js';
-import { Audit } from './audit/chain.js';
-import { AuthService } from './auth/service.js';
-import { CaseService } from './domain/cases.js';
+import { mkdirSync } from "node:fs";
+import { buildApp } from "./app.js";
+import {
+  registerProvider,
+  ConsoleProvider,
+} from "./domain/notify/providers.js";
+import { openProviderFromEnv } from "./domain/notify/openProviders.js";
+import { loadStateConfig } from "./config.js";
+import { openDbFromEnv } from "./db/client.js";
+import { seedRules } from "./rules/store.js";
+import { bindAgency } from "./db/agency.js";
+import { QcRules } from "./domain/qcRules.js";
+import { loadDataKey } from "./auth/crypto.js";
+import { syncWorkflowMarks } from "./domain/stages.js";
+import { Audit } from "./audit/chain.js";
+import { AuthService } from "./auth/service.js";
+import { CaseService } from "./domain/cases.js";
 
-if (process.env.NODE_ENV === 'production' && !process.env.QCP_STATE) { console.error('Refusing to start: QCP_STATE is not set. In production, name the State folder to run (for example QCP_STATE=de); the demonstration State is never used by default.'); process.exit(1); }
+if (process.env.NODE_ENV === "production" && !process.env.QCP_STATE) {
+  console.error(
+    "Refusing to start: QCP_STATE is not set. In production, name the State folder to run (for example QCP_STATE=de); the demonstration State is never used by default.",
+  );
+  process.exit(1);
+}
 const cfg = loadStateConfig();
 if (!cfg.brand.stateCode && !cfg.brand.federalOnly) {
-  const msg = 'brand.stateCode is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state\'s options and waivers) would be silently ignored.';
-  if (process.env.NODE_ENV === 'production') { console.error(`Refusing to start: ${msg}`); process.exit(1); }
+  const msg =
+    "brand.stateCode is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state's options and waivers) would be silently ignored.";
+  if (process.env.NODE_ENV === "production") {
+    console.error(`Refusing to start: ${msg}`);
+    process.exit(1);
+  }
   console.warn(`WARNING: ${msg}`);
 }
 // AC-2: break-glass expiry and the account watch run only on a server with QCP_SCHEDULER=1. System health shows whether any server runs them.
-if (process.env.NODE_ENV === 'production' && process.env.QCP_SCHEDULER !== '1') console.warn('This server runs no scheduled security work. At least one server must set QCP_SCHEDULER=1 (break-glass expiry, inactive accounts, access reviews, security notices).');
+if (process.env.NODE_ENV === "production" && process.env.QCP_SCHEDULER !== "1")
+  console.warn(
+    "This server runs no scheduled security work. At least one server must set QCP_SCHEDULER=1 (break-glass expiry, inactive accounts, access reviews, security notices).",
+  );
 const port = Number(process.env.PORT ?? 3000);
 const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;
-if (process.env.NODE_ENV === 'production' && !baseUrl.startsWith('https://')) { console.error('Refusing to start: BASE_URL must be https:// in production, so every connection is encrypted in transit.'); process.exit(1); }
-if (!process.env.DATABASE_URL) mkdirSync(process.env.QCP_DB_DIR ?? 'data/pgdata', { recursive: true });
+if (process.env.NODE_ENV === "production" && !baseUrl.startsWith("https://")) {
+  console.error(
+    "Refusing to start: BASE_URL must be https:// in production, so every connection is encrypted in transit.",
+  );
+  process.exit(1);
+}
+if (!process.env.DATABASE_URL)
+  mkdirSync(process.env.QCP_DB_DIR ?? "data/pgdata", { recursive: true });
 const db = await openDbFromEnv();
-try { await bindAgency(db, cfg.agencyId, { allowOwner: process.env.NODE_ENV !== 'production' }); }
-catch (e) { console.error(`Refusing to start: ${(e as Error).message}`); process.exit(1); }
+try {
+  await bindAgency(db, cfg.agencyId, {
+    allowOwner: process.env.NODE_ENV !== "production",
+  });
+} catch (e) {
+  console.error(`Refusing to start: ${(e as Error).message}`);
+  process.exit(1);
+}
 const added = await seedRules(db);
 if (added) console.log(`Seeded ${added} rule records into the database`);
 const key = loadDataKey();
 await syncWorkflowMarks(db, cfg);
 
-const userCount = ((await db.query('SELECT COUNT(*)::int AS n FROM users')).rows[0] as { n: number }).n;
-if (userCount === 0) console.log('This database has no users, so nobody can sign in. Create the first administrator with: npm run admin:create -- --email <address> --name "<name>"');
+const userCount = (
+  (await db.query("SELECT COUNT(*)::int AS n FROM users")).rows[0] as {
+    n: number;
+  }
+).n;
+if (userCount === 0)
+  console.log(
+    'This database has no users, so nobody can sign in. Create the first administrator with: npm run admin:create -- --email <address> --name "<name>"',
+  );
 // The console provider only records messages. It is registered only when explicitly allowed, so a production state cannot run on it by accident.
-if (process.env.NOTIFY_ALLOW_CONSOLE === '1') registerProvider(new ConsoleProvider());
+if (process.env.NOTIFY_ALLOW_CONSOLE === "1")
+  registerProvider(new ConsoleProvider());
 const openProvider = openProviderFromEnv();
 if (openProvider) registerProvider(openProvider);
-const { app } = await buildApp({ db, cfg, key, baseUrl, trustedProxies: (process.env.TRUSTED_PROXIES ?? '').split(',').map((x) => x.trim()).filter(Boolean) });
-await app.listen({ port, host: process.env.HOST ?? '127.0.0.1' });
+const { app } = await buildApp({
+  db,
+  cfg,
+  key,
+  baseUrl,
+  trustedProxies: (process.env.TRUSTED_PROXIES ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean),
+});
+await app.listen({ port, host: process.env.HOST ?? "127.0.0.1" });
 console.log(`QC Platform listening on ${baseUrl}`);

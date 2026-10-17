@@ -7,12 +7,12 @@ Run 2026-10-15 on the embedded test database (PGlite, one connection), through t
 - 4295 calls, 0 failed
 - Provisional pass line: no failed call and every call type at or under 2000 ms at the 95th percentile. The State has not set a target. Result: passed.
 
-| Call | Calls | Median ms | 95th ms | 99th ms | Slowest ms | Failed |
-| --- | --- | --- | --- | --- | --- | --- |
-| list cases | 1322 | 17 | 1622 | 1622 | 1623 | 0 |
-| open one case | 1322 | 10 | 770 | 770 | 771 | 0 |
-| chat status | 1322 | 4 | 295 | 295 | 295 | 0 |
-| policy chat question | 329 | 1157 | 1843 | 1996 | 2195 | 0 |
+| Call                 | Calls | Median ms | 95th ms | 99th ms | Slowest ms | Failed |
+| -------------------- | ----- | --------- | ------- | ------- | ---------- | ------ |
+| list cases           | 1322  | 17        | 1622    | 1622    | 1623       | 0      |
+| open one case        | 1322  | 10        | 770     | 770     | 771        | 0      |
+| chat status          | 1322  | 4         | 295     | 295     | 295        | 0      |
+| policy chat question | 329   | 1157      | 1843    | 1996    | 2195       | 0      |
 
 ## What this does not cover
 

@@ -9,44 +9,111 @@
  * Data handled: none (reads source files only).
  * Access: none - pure computation.
  */
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { checkHeaders, checkFile, codeWords, expectedModule, knownReferences, specIdExists } from '../scripts/check-headers.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  checkHeaders,
+  checkFile,
+  codeWords,
+  expectedModule,
+  knownReferences,
+  specIdExists,
+} from "../scripts/check-headers.js";
 
-test('every source file carries current top matter', () => {
+test("every source file carries current top matter", () => {
   const problems = checkHeaders();
-  assert.deepEqual(problems.map((p) => `${p.file}: ${p.message}`), [], 'fix the header, or run: npm run headers:fix -- <file>');
+  assert.deepEqual(
+    problems.map((p) => `${p.file}: ${p.message}`),
+    [],
+    "fix the header, or run: npm run headers:fix -- <file>",
+  );
 });
-test('@module is the path below the source root, without extension', () => {
-  assert.equal(expectedModule('src/domain/identity.ts'), 'domain/identity');
-  assert.equal(expectedModule('web/src/pages/People.tsx'), 'pages/People');
-  assert.equal(expectedModule('test/headers.test.ts'), 'headers.test');
-  assert.equal(expectedModule('scripts/scan-secrets.ts'), 'scripts/scan-secrets');
+test("@module is the path below the source root, without extension", () => {
+  assert.equal(expectedModule("src/domain/identity.ts"), "domain/identity");
+  assert.equal(expectedModule("web/src/pages/People.tsx"), "pages/People");
+  assert.equal(expectedModule("test/headers.test.ts"), "headers.test");
+  assert.equal(
+    expectedModule("scripts/scan-secrets.ts"),
+    "scripts/scan-secrets",
+  );
 });
 
-const dir = mkdtempSync(join(tmpdir(), 'headers-'));
-const head = (see: string, data: string) => `// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n// SPDX-License-Identifier: LicenseRef-Proprietary\n\n/**\n * @file Sample.\n * @module sample\n${see ? ` * @see ${see}\n` : ''} * @remarks\n * Data handled: ${data}\n * Access: none - pure computation.\n */\n`;
-const problems = (name: string, text: string) => { const f = join(dir, name); writeFileSync(f, text); return checkFile(f, new Set()).map((p) => p.message).filter((m) => !m.startsWith('@module')); };
+const dir = mkdtempSync(join(tmpdir(), "headers-"));
+const head = (see: string, data: string) =>
+  `// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n// SPDX-License-Identifier: LicenseRef-Proprietary\n\n/**\n * @file Sample.\n * @module sample\n${see ? ` * @see ${see}\n` : ""} * @remarks\n * Data handled: ${data}\n * Access: none - pure computation.\n */\n`;
+const problems = (name: string, text: string) => {
+  const f = join(dir, name);
+  writeFileSync(f, text);
+  return checkFile(f, new Set())
+    .map((p) => p.message)
+    .filter((m) => !m.startsWith("@module"));
+};
 
-test('@see: a spec row, a spec section and a real gate pass; an invented row or gate fails', () => {
+test("@see: a spec row, a spec section and a real gate pass; an invented row or gate fails", () => {
   const refs = knownReferences();
-  assert.ok(refs.ids.size > 100 && refs.gates.has('HG-2'));
-  assert.ok(specIdExists('X-10', refs.ids), 'a section whose rows exist');
-  assert.equal(specIdExists('X-999', refs.ids), false);
-  assert.deepEqual(problems('a.ts', head('X-10.9; X-10; HG-2; FNS-380; AC-2', 'none.') + 'export const a = 1;\n'), []);
-  const bad = problems('b.ts', head('X-999.1; HG-99', 'none.') + 'export const a = 1;\n');
-  assert.ok(bad.some((m) => m.includes('X-999.1')) && bad.some((m) => m.includes('HG-99')));
+  assert.ok(refs.ids.size > 100 && refs.gates.has("HG-2"));
+  assert.ok(specIdExists("X-10", refs.ids), "a section whose rows exist");
+  assert.equal(specIdExists("X-999", refs.ids), false);
+  assert.deepEqual(
+    problems(
+      "a.ts",
+      head("X-10.9; X-10; HG-2; FNS-380; AC-2", "none.") +
+        "export const a = 1;\n",
+    ),
+    [],
+  );
+  const bad = problems(
+    "b.ts",
+    head("X-999.1; HG-99", "none.") + "export const a = 1;\n",
+  );
+  assert.ok(
+    bad.some((m) => m.includes("X-999.1")) &&
+      bad.some((m) => m.includes("HG-99")),
+  );
 });
 
-test('personal data in code must be named; words in comments, JSX text and sentences do not count', () => {
-  assert.ok(problems('c.ts', head('', 'none.') + 'export const f = (c: { ssnLast4: string }) => c.ssnLast4;\n').some((m) => /SSN/.test(m)));
-  assert.ok(problems('d.ts', head('', 'none.') + 'export const x = { earned: 1, address: "" };\n').some((m) => /address, income|income/.test(m)));
-  assert.deepEqual(problems('e.ts', head('', 'the last four SSN digits only.') + 'export const f = (c: { ssnLast4: string }) => c.ssnLast4;\n'), []);
+test("personal data in code must be named; words in comments, JSX text and sentences do not count", () => {
+  assert.ok(
+    problems(
+      "c.ts",
+      head("", "none.") +
+        "export const f = (c: { ssnLast4: string }) => c.ssnLast4;\n",
+    ).some((m) => /SSN/.test(m)),
+  );
+  assert.ok(
+    problems(
+      "d.ts",
+      head("", "none.") + 'export const x = { earned: 1, address: "" };\n',
+    ).some((m) => /address, income|income/.test(m)),
+  );
+  assert.deepEqual(
+    problems(
+      "e.ts",
+      head("", "the last four SSN digits only.") +
+        "export const f = (c: { ssnLast4: string }) => c.ssnLast4;\n",
+    ),
+    [],
+  );
   // Prose only: a comment, a sentence string and JSX text mention the words; none is code.
-  assert.deepEqual(problems('g.tsx', head('', 'none.') + '// the address and wages\nexport const t = "Enter the street address";\nexport const E = () => <p>Badges I have earned</p>;\n'), []);
-  const words = codeWords('h.tsx', 'const o = { earned: 1 }; o["unearned"]; // ssn\nconst E = () => <b>address</b>;');
-  assert.ok(words.has('earned') && words.has('unearned') && !words.has('ssn') && !words.has('address'));
+  assert.deepEqual(
+    problems(
+      "g.tsx",
+      head("", "none.") +
+        '// the address and wages\nexport const t = "Enter the street address";\nexport const E = () => <p>Badges I have earned</p>;\n',
+    ),
+    [],
+  );
+  const words = codeWords(
+    "h.tsx",
+    'const o = { earned: 1 }; o["unearned"]; // ssn\nconst E = () => <b>address</b>;',
+  );
+  assert.ok(
+    words.has("earned") &&
+      words.has("unearned") &&
+      !words.has("ssn") &&
+      !words.has("address"),
+  );
 });

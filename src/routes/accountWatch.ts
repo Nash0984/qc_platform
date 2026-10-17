@@ -16,23 +16,43 @@ import type { AccountWatch } from "../domain/accountWatch.js";
 
 export function registerAccountWatchRoutes(
   app: FastifyInstance,
-  d: { watch: AccountWatch; principalOf: (req: FastifyRequest) => Promise<Principal> },
+  d: {
+    watch: AccountWatch;
+    principalOf: (req: FastifyRequest) => Promise<Principal>;
+  },
 ): void {
-  const id = (req: FastifyRequest, k = "id") => (req.params as Record<string, string>)[k];
+  const id = (req: FastifyRequest, k = "id") =>
+    (req.params as Record<string, string>)[k];
   app.get("/api/security/notices", async (req) =>
-    d.watch.notices(await d.principalOf(req), (req.query as { open?: string } | undefined)?.open === "1"),
+    d.watch.notices(
+      await d.principalOf(req),
+      (req.query as { open?: string } | undefined)?.open === "1",
+    ),
   );
   app.post("/api/security/notices/:id/acknowledge", async (req) => {
     await d.watch.acknowledge(await d.principalOf(req), id(req));
     return { ok: true };
   });
-  app.get("/api/access-reviews", async (req) => d.watch.reviewList(await d.principalOf(req)));
-  app.get("/api/access-reviews/:id", async (req) => d.watch.reviewItems(await d.principalOf(req), id(req)));
+  app.get("/api/access-reviews", async (req) =>
+    d.watch.reviewList(await d.principalOf(req)),
+  );
+  app.get("/api/access-reviews/:id", async (req) =>
+    d.watch.reviewItems(await d.principalOf(req), id(req)),
+  );
   app.post("/api/access-reviews/:id/accounts/:userId", async (req) => {
     const b = z
-      .object({ decision: z.enum(["keep", "remove"]), note: z.string().trim().max(500).optional() })
+      .object({
+        decision: z.enum(["keep", "remove"]),
+        note: z.string().trim().max(500).optional(),
+      })
       .parse(req.body);
-    await d.watch.decide(await d.principalOf(req), id(req), id(req, "userId"), b.decision, b.note || undefined);
+    await d.watch.decide(
+      await d.principalOf(req),
+      id(req),
+      id(req, "userId"),
+      b.decision,
+      b.note || undefined,
+    );
     return { ok: true };
   });
 }

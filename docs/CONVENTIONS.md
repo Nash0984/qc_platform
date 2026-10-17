@@ -32,11 +32,11 @@ Rules:
 
 ## How it is enforced
 
-| Where | What runs |
-|---|---|
-| `npm test` | `test/headers.test.ts` fails on any missing, wrong or stale `@file`, `@module`, `@see`, `Data handled` or `Access` line |
+| Where            | What runs                                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`       | `test/headers.test.ts` fails on any missing, wrong or stale `@file`, `@module`, `@see`, `Data handled` or `Access` line                                                       |
 | `npm run verify` | the same check, then `reuse lint` for the license lines. `reuse lint` is the only license-line check, so verify fails when the `reuse` tool is missing (`pipx install reuse`) |
-| `git commit` | `.githooks/pre-commit` runs the check (turn on once with `npm run hooks`) |
+| `git commit`     | `.githooks/pre-commit` runs the check (turn on once with `npm run hooks`)                                                                                                     |
 
 For a new file, run `npm run headers:fix -- path/to/file`. It adds the license lines and the correct `@module`, and a stub whose `TODO` lines fail the check until a person fills them in with what the file really does.
 
@@ -49,15 +49,26 @@ For a new file, run `npm run headers:fix -- path/to/file`. It adds the license l
 3. A one-off job is deleted after it runs. Git history keeps it, and `docs/CHANGELOG.md` says what it did.
 4. Scripts written during analysis or a chat session stay out of the repo unless they get a `package.json` script.
 
-| Check | Command | Runs in |
-|---|---|---|
-| Every script file is listed | `npm run check:scripts` | `npm run verify`, `git commit` |
-| Python lint and format (Ruff, `ruff.toml`) | `npm run lint:py` | `npm run verify`, `git commit` when Ruff is installed |
-| Shell lint (ShellCheck) | `npm run lint:sh` | `npm run verify`, `git commit` when ShellCheck is installed |
-| Unused files, exports and dependencies (knip, `knip.json`) | `npm run lint:dead` | `npm run verify` |
-| All four | `npm run lint` | by hand |
+| Check                                                                     | Command                 | Runs in                                                |
+| ------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------ |
+| Every script file is listed                                               | `npm run check:scripts` | `npm run verify`, `git commit`                         |
+| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML | `npm run format:check`  | `npm run verify`, `git commit`                         |
+| Python lint and format (Ruff, `ruff.toml`)                                | `npm run lint:py`       | `npm run verify`, `git commit` when Ruff is installed  |
+| Shell lint and format (ShellCheck, shfmt)                                 | `npm run lint:sh`       | `npm run verify`, `git commit` when both are installed |
+| Unused files, exports and dependencies (knip, `knip.json`)                | `npm run lint:dead`     | `npm run verify`                                       |
+| All of the above                                                          | `npm run lint`          | by hand                                                |
 
-Ruff and ShellCheck are Python tools, installed like `reuse`: `pipx install ruff shellcheck-py`. knip is a dev dependency.
+Ruff, ShellCheck and shfmt are Python-packaged tools, installed like `reuse`: `pipx install ruff shellcheck-py shfmt-py`. knip and Prettier are dev dependencies.
+
+## Formatting
+
+One formatter per language, each on its default settings, so no file carries a hand-picked style.
+
+- Prettier formats every TypeScript, JavaScript, JSON, CSS, Markdown and YAML file. `.prettierrc.json` is empty on purpose: the project uses Prettier's defaults (80 columns, double quotes, semicolons, trailing commas). Prettier is pinned to an exact version in `package.json`, because its patch releases can change output.
+- Ruff formats Python at 80 columns (`ruff.toml`), to match Prettier's width. shfmt formats shell scripts.
+- `.editorconfig` sets UTF-8, LF line endings, a final newline and two-space indents (four for Python) for editors and for files no formatter covers.
+- `.prettierignore` lists generated, vendored and data files that keep their own layout: lock files, `public/`, `data/`, `test/data/`, the copied upstream screening lists, `research/` and the SQL migrations.
+- Run `npm run format` to fix every file. The commit that applied the formats to the whole repo is listed in `.git-blame-ignore-revs`, so `git blame` skips it (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 
 ## State settings
 

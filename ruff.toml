@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 # Python lint rules for every script in the repo. Run with npm run lint:py.
-line-length = 120
+line-length = 80
 target-version = "py311"
 extend-exclude = ["archive", "web/node_modules", "node_modules", "data"]
 

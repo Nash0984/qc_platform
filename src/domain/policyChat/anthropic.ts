@@ -9,67 +9,154 @@
  * Data handled: sends the question, earlier questions in the thread, cited rule and source passages, and case figures (dollar amounts and codes, no names) to the chosen service. The State must approve that data flow before it names a provider.
  * Access: none - pure computation; the caller enforces access. API keys are read from the environment and never stored or logged.
  */
-import type { ComposeInput, ComposeOutput, ModelProvider } from './provider.js';
-import { SYSTEM, materialFor, readModelJson } from './modelPrompt.js';
+import type { ComposeInput, ComposeOutput, ModelProvider } from "./provider.js";
+import { SYSTEM, materialFor, readModelJson } from "./modelPrompt.js";
 
-export interface HostedOptions { model?: string; apiKey?: string | undefined; fetchFn?: typeof fetch; baseUrl?: string }
+export interface HostedOptions {
+  model?: string;
+  apiKey?: string | undefined;
+  fetchFn?: typeof fetch;
+  baseUrl?: string;
+}
 
 /** Shared plumbing: one JSON POST with a timeout, and a clear error that never includes the key. */
 abstract class Hosted implements ModelProvider {
   abstract readonly id: string;
   protected abstract keyName: string;
   constructor(protected opts: HostedOptions = {}) {}
-  protected key(): string | undefined { return this.opts.apiKey ?? process.env[this.keyName]; }
-  configured(): boolean { return !!this.key(); }
-  protected async post(url: string, headers: Record<string, string>, body: unknown): Promise<any> {
-    const res = await (this.opts.fetchFn ?? fetch)(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+  protected key(): string | undefined {
+    return this.opts.apiKey ?? process.env[this.keyName];
+  }
+  configured(): boolean {
+    return !!this.key();
+  }
+  protected async post(
+    url: string,
+    headers: Record<string, string>,
+    body: unknown,
+  ): Promise<any> {
+    const res = await (this.opts.fetchFn ?? fetch)(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
     if (!res.ok) throw new Error(`${this.id} returned ${res.status}`);
     return res.json();
   }
-  protected need(): string { const k = this.key(); if (!k) throw new Error(`${this.keyName} is not set`); return k; }
+  protected need(): string {
+    const k = this.key();
+    if (!k) throw new Error(`${this.keyName} is not set`);
+    return k;
+  }
   abstract compose(input: ComposeInput): Promise<ComposeOutput>;
 }
 
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = "claude-sonnet-5-5";
 export class AnthropicProvider extends Hosted {
-  readonly id: string; protected keyName = 'ANTHROPIC_API_KEY';
-  constructor(o: HostedOptions = {}) { super(o); this.id = `anthropic:${o.model ?? DEFAULT_MODEL}`; }
+  readonly id: string;
+  protected keyName = "ANTHROPIC_API_KEY";
+  constructor(o: HostedOptions = {}) {
+    super(o);
+    this.id = `anthropic:${o.model ?? DEFAULT_MODEL}`;
+  }
   async compose(input: ComposeInput): Promise<ComposeOutput> {
-    const b = await this.post(`${this.opts.baseUrl ?? 'https://api.anthropic.com'}/v1/messages`, { 'x-api-key': this.need(), 'anthropic-version': '2023-06-01' },
-      { model: this.opts.model ?? DEFAULT_MODEL, max_tokens: 700, temperature: 0, system: SYSTEM, messages: [{ role: 'user', content: materialFor(input) }] });
-    return readModelJson((b.content ?? []).filter((x: any) => x.type === 'text').map((x: any) => x.text).join(''));
+    const b = await this.post(
+      `${this.opts.baseUrl ?? "https://api.anthropic.com"}/v1/messages`,
+      { "x-api-key": this.need(), "anthropic-version": "2023-06-01" },
+      {
+        model: this.opts.model ?? DEFAULT_MODEL,
+        max_tokens: 700,
+        temperature: 0,
+        system: SYSTEM,
+        messages: [{ role: "user", content: materialFor(input) }],
+      },
+    );
+    return readModelJson(
+      (b.content ?? [])
+        .filter((x: any) => x.type === "text")
+        .map((x: any) => x.text)
+        .join(""),
+    );
   }
 }
 
 /** OpenAI's chat completions API, which many other services copy. `label` and `keyName` let the same class serve those services. */
 export class OpenAiProvider extends Hosted {
-  readonly id: string; protected keyName: string;
-  constructor(o: HostedOptions & { label?: string; keyName?: string; defaultModel?: string } = {}) { super(o); this.keyName = o.keyName ?? 'OPENAI_API_KEY'; this.id = `${o.label ?? 'openai'}:${o.model ?? o.defaultModel ?? 'gpt-5'}`; this.model = o.model ?? o.defaultModel ?? 'gpt-5'; }
+  readonly id: string;
+  protected keyName: string;
+  constructor(
+    o: HostedOptions & {
+      label?: string;
+      keyName?: string;
+      defaultModel?: string;
+    } = {},
+  ) {
+    super(o);
+    this.keyName = o.keyName ?? "OPENAI_API_KEY";
+    this.id = `${o.label ?? "openai"}:${o.model ?? o.defaultModel ?? "gpt-5"}`;
+    this.model = o.model ?? o.defaultModel ?? "gpt-5";
+  }
   private model: string;
   async compose(input: ComposeInput): Promise<ComposeOutput> {
-    const b = await this.post(`${this.opts.baseUrl ?? 'https://api.openai.com/v1'}/chat/completions`, { authorization: `Bearer ${this.need()}` },
-      { model: this.model, temperature: 0, max_tokens: 700, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: materialFor(input) }] });
-    return readModelJson(String(b.choices?.[0]?.message?.content ?? ''));
+    const b = await this.post(
+      `${this.opts.baseUrl ?? "https://api.openai.com/v1"}/chat/completions`,
+      { authorization: `Bearer ${this.need()}` },
+      {
+        model: this.model,
+        temperature: 0,
+        max_tokens: 700,
+        messages: [
+          { role: "system", content: SYSTEM },
+          { role: "user", content: materialFor(input) },
+        ],
+      },
+    );
+    return readModelJson(String(b.choices?.[0]?.message?.content ?? ""));
   }
 }
 
 export class GeminiProvider extends Hosted {
-  readonly id: string; protected keyName = 'GEMINI_API_KEY';
-  constructor(o: HostedOptions = {}) { super(o); this.id = `gemini:${o.model ?? 'gemini-2.5-pro'}`; }
+  readonly id: string;
+  protected keyName = "GEMINI_API_KEY";
+  constructor(o: HostedOptions = {}) {
+    super(o);
+    this.id = `gemini:${o.model ?? "gemini-2.5-pro"}`;
+  }
   async compose(input: ComposeInput): Promise<ComposeOutput> {
-    const model = this.opts.model ?? 'gemini-2.5-pro';
-    const b = await this.post(`${this.opts.baseUrl ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': this.need() },
-      { systemInstruction: { parts: [{ text: SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: materialFor(input) }] }], generationConfig: { temperature: 0, maxOutputTokens: 700 } });
-    return readModelJson((b.candidates?.[0]?.content?.parts ?? []).map((x: any) => x.text ?? '').join(''));
+    const model = this.opts.model ?? "gemini-2.5-pro";
+    const b = await this.post(
+      `${this.opts.baseUrl ?? "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      { "x-goog-api-key": this.need() },
+      {
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: materialFor(input) }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 700 },
+      },
+    );
+    return readModelJson(
+      (b.candidates?.[0]?.content?.parts ?? [])
+        .map((x: any) => x.text ?? "")
+        .join(""),
+    );
   }
 }
 
 /** Every hosted provider by the name a State uses in config. "openai-compatible" needs policyChat.baseUrl and reads OPENAI_COMPATIBLE_API_KEY. */
-export function hostedProviders(cfg: { model?: string | undefined; baseUrl?: string | undefined } = {}): Record<string, () => ModelProvider> {
+export function hostedProviders(
+  cfg: { model?: string | undefined; baseUrl?: string | undefined } = {},
+): Record<string, () => ModelProvider> {
   return {
     anthropic: () => new AnthropicProvider({ model: cfg.model }),
     openai: () => new OpenAiProvider({ model: cfg.model }),
     gemini: () => new GeminiProvider({ model: cfg.model }),
-    'openai-compatible': () => new OpenAiProvider({ model: cfg.model, baseUrl: cfg.baseUrl, label: 'openai-compatible', keyName: 'OPENAI_COMPATIBLE_API_KEY', defaultModel: 'default' }),
+    "openai-compatible": () =>
+      new OpenAiProvider({
+        model: cfg.model,
+        baseUrl: cfg.baseUrl,
+        label: "openai-compatible",
+        keyName: "OPENAI_COMPATIBLE_API_KEY",
+        defaultModel: "default",
+      }),
   };
 }

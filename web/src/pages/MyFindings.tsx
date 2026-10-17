@@ -10,32 +10,99 @@
  */
 import { S, fmtM } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Banner, Empty, ErrorBox, Loading, PageHead, Panel } from "@/components/app/bits";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Banner,
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHead,
+  Panel,
+} from "@/components/app/bits";
 
-const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+const money = (n: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
+    n,
+  );
 
 /** Findings on the cases you handled, shown only after the case is sent to FNA. */
 export default function MyFindings() {
   const { data, error, loading } = useApi<any>("/api/findings/mine");
-  if (loading) return <Loading />; if (error) return <ErrorBox e={error} />;
+  if (loading) return <Loading />;
+  if (error) return <ErrorBox e={error} />;
   const team = data?.scope === "team";
   const cases: any[] = data?.cases ?? [];
   return (
     <>
-      <PageHead title={team ? "Findings for my team's cases" : "Findings for my cases"} sub={team ? "Quality control findings on cases your team handled." : "Quality control findings on cases you handled."} />
-      <Banner>You see a case here only after it has been sent to the Food and Nutrition Administration (FNA, formerly FNS). This page shows cases and findings. It does not rate or rank people.</Banner>
-      <Panel title={`${cases.length} ${cases.length === 1 ? "case" : "cases"}, ${data?.withFindings ?? 0} with findings`}>
-        {!cases.length ? <Empty>No cases have been sent to FNA for you yet.</Empty> : (
+      <PageHead
+        title={team ? "Findings for my team's cases" : "Findings for my cases"}
+        sub={
+          team
+            ? "Quality control findings on cases your team handled."
+            : "Quality control findings on cases you handled."
+        }
+      />
+      <Banner>
+        You see a case here only after it has been sent to the Food and
+        Nutrition Administration (FNA, formerly FNS). This page shows cases and
+        findings. It does not rate or rank people.
+      </Banner>
+      <Panel
+        title={`${cases.length} ${cases.length === 1 ? "case" : "cases"}, ${data?.withFindings ?? 0} with findings`}
+      >
+        {!cases.length ? (
+          <Empty>No cases have been sent to FNA for you yet.</Empty>
+        ) : (
           <Table aria-label="Cases sent to FNA and their findings">
-            <TableCaption className="sr-only">Cases and their findings</TableCaption>
-            <TableHeader><TableRow><TableHead>Case</TableHead><TableHead>Sample month</TableHead><TableHead>Office</TableHead>{team && <TableHead>Worker</TableHead>}<TableHead>Findings</TableHead></TableRow></TableHeader>
-            <TableBody>{cases.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell className="font-bold">{c.caseNumber}</TableCell><TableCell>{fmtM(c.sampleMonth)}</TableCell><TableCell>{c.office}</TableCell>{team && <TableCell>{c.workerRef}</TableCell>}
-                <TableCell>{c.findings.length ? <ul>{c.findings.map((f: any, i: number) => <li key={i}>{f.elem} {S.ref.ELNAME[f.elem] ?? ""}: {S.ref.FIND[f.finding] ?? "Finding"}. What was wrong: {S.ref.NAT[f.nature] ?? f.nature}. Cause: {S.ref.CAUSE[f.cause] ?? f.cause}. Amount: {money(f.amount)}.{f.note ? ` ${f.note}` : ""}</li>)}</ul> : "No findings"}</TableCell>
-              </TableRow>))}</TableBody>
-          </Table>)}
+            <TableCaption className="sr-only">
+              Cases and their findings
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Case</TableHead>
+                <TableHead>Sample month</TableHead>
+                <TableHead>Office</TableHead>
+                {team && <TableHead>Worker</TableHead>}
+                <TableHead>Findings</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {cases.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell className="font-bold">{c.caseNumber}</TableCell>
+                  <TableCell>{fmtM(c.sampleMonth)}</TableCell>
+                  <TableCell>{c.office}</TableCell>
+                  {team && <TableCell>{c.workerRef}</TableCell>}
+                  <TableCell>
+                    {c.findings.length ? (
+                      <ul>
+                        {c.findings.map((f: any, i: number) => (
+                          <li key={i}>
+                            {f.elem} {S.ref.ELNAME[f.elem] ?? ""}:{" "}
+                            {S.ref.FIND[f.finding] ?? "Finding"}. What was
+                            wrong: {S.ref.NAT[f.nature] ?? f.nature}. Cause:{" "}
+                            {S.ref.CAUSE[f.cause] ?? f.cause}. Amount:{" "}
+                            {money(f.amount)}.{f.note ? ` ${f.note}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      "No findings"
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </Panel>
     </>
   );

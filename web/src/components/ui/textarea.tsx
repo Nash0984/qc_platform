@@ -1,6 +1,6 @@
-import * as React from "react"
+import * as React from "react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 /** U.S. Web Design System text area. */
 const Textarea = React.forwardRef<
@@ -8,11 +8,15 @@ const Textarea = React.forwardRef<
   React.ComponentProps<"textarea">
 >(({ className, ...props }, ref) => (
   <textarea
-    className={cn("usa-textarea", props["aria-invalid"] && "usa-input--error", className)}
+    className={cn(
+      "usa-textarea",
+      props["aria-invalid"] && "usa-input--error",
+      className,
+    )}
     ref={ref}
     {...props}
   />
-))
-Textarea.displayName = "Textarea"
+));
+Textarea.displayName = "Textarea";
 
-export { Textarea }
+export { Textarea };

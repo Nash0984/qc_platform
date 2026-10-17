@@ -1071,9 +1071,7 @@
       "expr": {
         "fact": "v.weighted_sum_state_rate_x_allotment_share"
       },
-      "inputs": [
-        "fact:v.weighted_sum_state_rate_x_allotment_share"
-      ],
+      "inputs": ["fact:v.weighted_sum_state_rate_x_allotment_share"],
       "effective": {
         "from": "2004-10-01"
       },
@@ -1807,9 +1805,7 @@
       "expr": {
         "fact": "v.alj_initial_decision_issued"
       },
-      "inputs": [
-        "fact:v.alj_initial_decision_issued"
-      ],
+      "inputs": ["fact:v.alj_initial_decision_issued"],
       "effective": {
         "from": "2004-10-01"
       },
@@ -2356,9 +2352,7 @@
       "expr": {
         "fact": "v.liability_established_same_year"
       },
-      "inputs": [
-        "fact:v.liability_established_same_year"
-      ],
+      "inputs": ["fact:v.liability_established_same_year"],
       "effective": {
         "from": "2005-03-09"
       },
