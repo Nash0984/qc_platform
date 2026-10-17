@@ -12,6 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bootWorld, testParams, variance } from "./support.js";
+import { workCase as workCaseFor } from "./caseWorkFixture.js";
 import { randomBytes } from "node:crypto";
 import { loadStateConfig } from "../src/config.js";
 import { Audit } from "../src/audit/chain.js";
@@ -37,76 +38,7 @@ async function workCase(
   rev: Principal,
   caseId: string,
 ) {
-  const { svc } = w;
-  let g = await svc.get(rev, caseId);
-  // stage 0 -> 1
-  await svc.advance(rev, caseId, g.summary.version);
-  g = await svc.get(rev, caseId);
-  await svc.update(
-    rev,
-    caseId,
-    { tasks: g.data.tasks.map((t: any) => ({ ...t, st: "Done" as const })) },
-    g.summary.version,
-  );
-  // decide open model suggestions
-  for (const t of g.hitl.filter((x: any) => x.status === "open"))
-    await svc.decideSuggestion(
-      rev,
-      t.id,
-      false,
-      "Reviewed; not needed for this case",
-    );
-  g = await svc.get(rev, caseId);
-  await svc.advance(rev, caseId, g.summary.version);
-  g = await svc.get(rev, caseId);
-  let V = g.variance!;
-  // Comparison II (Handbook 310 s.621.4): here the verified budget-month circumstances are the same as the sample month's.
-  if (V.comparisonII === "required") {
-    await svc.update(rev, caseId, { cmp2: g.data.sq }, g.summary.version);
-    g = await svc.get(rev, caseId);
-    V = g.variance!;
-  }
-  const patch: any = { compReviewed: true };
-  if (V.over)
-    patch.findings = [
-      {
-        elem: 311,
-        nature: 38,
-        cause: 1,
-        finding: V.item8,
-        amount: V.amt,
-        discovery: 4,
-        verified: 4,
-        occurrence: 2,
-      },
-    ];
-  await svc.update(rev, caseId, patch, g.summary.version);
-  g = await svc.get(rev, caseId);
-  await svc.advance(rev, caseId, g.summary.version).catch((e) => {
-    console.log(
-      "GATE",
-      JSON.stringify(e.extra),
-      JSON.stringify(V && { amt: V.amt, over: V.over, item8: V.item8 }),
-      JSON.stringify(patch),
-    );
-    throw e;
-  });
-  g = await svc.get(rev, caseId);
-  const words =
-    "The reviewer completed the independent review of the household record and verified each element against collateral sources before coding the result of the review, and recorded each variance with its cause.";
-  await svc.update(
-    rev,
-    caseId,
-    {
-      narrE: words,
-      narrF: words,
-      docs: g.data.docs.map((d: any) => ({ ...d, st: "Filed" as const })),
-    },
-    g.summary.version,
-  );
-  g = await svc.get(rev, caseId);
-  await svc.advance(rev, caseId, g.summary.version);
-  return await svc.get(rev, caseId);
+  return workCaseFor(w.svc, rev, caseId);
 }
 
 test("full review: reviewer completes, supervisor clears (second-party), director transmits; SoD and step-up enforced", async () => {

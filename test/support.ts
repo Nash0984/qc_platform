@@ -227,8 +227,9 @@ export async function openTestDb(): Promise<TestDb> {
 /** The product's own start-up (rules, stage positions, deployment checks, services) on a fresh test database. Tests build their world here and never wire services by hand. */
 export async function bootWorld(
   mut?: (c: ReturnType<typeof loadStateConfig>) => void,
+  state?: string,
 ) {
-  const cfg = loadStateConfig();
+  const cfg = loadStateConfig(state);
   cfg.auth.password.pbkdf2Iterations = 1000;
   mut?.(cfg);
   const db = await openTestDb();
