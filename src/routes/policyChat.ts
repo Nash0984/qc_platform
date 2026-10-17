@@ -95,7 +95,6 @@ export function registerPolicyChatRoutes(
         operationId: "policyChat.holdPlace",
         summary: "Put a filed chat answer on legal hold",
         params: Exchange,
-        body: Hold,
       },
     },
     async (req) =>
@@ -112,7 +111,6 @@ export function registerPolicyChatRoutes(
         operationId: "policyChat.holdRelease",
         summary: "End the legal hold on a filed chat answer",
         params: Exchange,
-        body: Hold,
       },
     },
     async (req) =>
