@@ -2247,6 +2247,90 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
+    "/api/training/desk-aids": {
+      "get": {
+        "operationId": "training.deskAidList",
+        "summary": "List desk aids and handouts",
+        "tags": ["training"],
+        "responses": { "200": { "description": "Default Response" } }
+      },
+      "post": {
+        "operationId": "training.deskAidCreate",
+        "summary": "Make a desk aid or handout from rules in the rule store",
+        "tags": ["training"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string", "maxLength": 200 },
+                  "kind": { "type": "string", "enum": ["desk_aid", "handout"] },
+                  "ruleIds": {
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": { "type": "string", "maxLength": 120 }
+                  },
+                  "moduleId": { "type": "string", "maxLength": 80 }
+                },
+                "required": ["title", "ruleIds"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
+    "/api/training/desk-aids/{id}": {
+      "get": {
+        "operationId": "training.deskAidGet",
+        "summary": "Generate a desk aid with rule editions, manual sections and its training module",
+        "tags": ["training"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "maxLength": 80 },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
+    "/api/training/module-flags": {
+      "get": {
+        "operationId": "training.moduleFlagList",
+        "summary": "List training modules flagged because a desk aid they use changed",
+        "tags": ["training"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "maxLength": 80 },
+            "in": "query",
+            "name": "moduleId",
+            "required": false
+          }
+        ],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
+    "/api/training/module-flags/{id}/review": {
+      "post": {
+        "operationId": "training.moduleFlagReview",
+        "summary": "Mark a training module flag reviewed",
+        "tags": ["training"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "maxLength": 80 },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
     "/api/training/modules": {
       "get": {
         "tags": ["training"],
@@ -3104,6 +3188,76 @@
     },
     "/api/policy-chat/exchanges": {
       "get": {
+        "tags": ["rules"],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
+    "/api/policy-chat/exchanges/{id}/hold": {
+      "post": {
+        "operationId": "policyChat.holdPlace",
+        "summary": "Put a filed chat answer on legal hold",
+        "tags": ["rules"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": { "type": "string", "maxLength": 500 }
+                },
+                "required": ["reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": { "type": "string", "maxLength": 80 },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
+    "/api/policy-chat/exchanges/{id}/release": {
+      "post": {
+        "operationId": "policyChat.holdRelease",
+        "summary": "End the legal hold on a filed chat answer",
+        "tags": ["rules"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": { "type": "string", "maxLength": 500 }
+                },
+                "required": ["reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": { "type": "string", "maxLength": 80 },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
+    "/api/policy-chat/retention/sweep": {
+      "post": {
+        "operationId": "policyChat.retentionSweep",
+        "summary": "Remove filed chat answers past their retention date, off hold, with no open case, appeal or audit",
         "tags": ["rules"],
         "responses": { "200": { "description": "Default Response" } }
       }

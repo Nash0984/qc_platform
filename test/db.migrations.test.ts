@@ -33,7 +33,7 @@ async function withDir(fn: (dir: string) => Promise<void>) {
   }
 }
 
-test("a new database records the baseline once, with its checksum", async () =>
+test("a new database records the baseline once, with its checksum, and a second start runs nothing", async () =>
   withDir(async (dir) => {
     const db = await openLocalDb(dir);
     const { rows } = await db.query<{ name: string; checksum: string }>(

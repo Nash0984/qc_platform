@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests of the policy chat against the spec rows X-9.2 (answers only from cited rule passages, no answer when nothing applies), X-10.1 (each exchange records provider, inputs, output, asker and time, and can be replayed), X-19.6 (asking from a case never changes the case) and S-15 (the answer is labelled, a person asks, a model answer that breaks the checks is dropped, the chat can be switched off).
+ * @file Tests of the policy chat against the spec rows X-9.2 (answers only from cited rule passages, no answer when nothing applies), X-10.1 (each exchange records provider, inputs, output, asker and time, and can be replayed), X-19.6 (asking from a case never changes the case), S-15 (the answer is labelled, a person asks, a model answer that breaks the checks is dropped, the chat can be switched off) and X-19.12 (a half-covered question names the gap; an engine error is a refusal with nothing shown in its place).
  * @module policyChat.test
- * @see X-9.2; X-10.1; X-19.6; S-15
+ * @see X-9.2; X-10.1; X-19.6; S-15; X-19.12
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); the model provider is a fake that returns fixed text.
  * Access: enforced by the service under test; the tests act as the demo reviewer, supervisor and administrator.
@@ -562,4 +562,70 @@ test("X-9.2: a warm ask reuses the rule and manual indexes, is under 100 ms, and
     !after.passages.some((x) => x.id === cited.id),
     "a withdrawn rule is no longer cited",
   );
+});
+
+test("X-19.12: a half-covered question names only the part nothing covers, and the exchange records it", async () => {
+  const w = await world();
+  const r = await w.chat.ask(await w.P("reviewer1@demo.example"), {
+    question:
+      "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
+  });
+  assert.deepEqual(r.uncovered, ["what is the bus fare in Atlantis"]);
+  assert.ok(r.passages.length > 0, "the covered part still gets its sources");
+  const row = (
+    await w.db.query<any>(
+      "SELECT uncovered FROM policy_chat_exchanges WHERE id=$1",
+      [r.id],
+    )
+  ).rows[0];
+  assert.deepEqual(JSON.parse(row.uncovered), r.uncovered);
+  const whole = await w.chat.ask(await w.P("reviewer1@demo.example"), {
+    question: "What is the standard deduction for a household?",
+  });
+  assert.deepEqual(whole.uncovered, [], "a covered question names no gap");
+});
+
+test("X-19.12: the model is told which part is not covered", async () => {
+  const p = fake((i) => ({
+    text: "See the passage.",
+    cites: [i.passages[0].id],
+  }));
+  const w = await world(p);
+  await w.chat.ask(await w.P("reviewer1@demo.example"), {
+    question:
+      "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
+  });
+  assert.deepEqual(p.seen[0].uncovered, ["what is the bus fare in Atlantis"]);
+});
+
+test("X-19.12: an engine error is a refusal: no answer, no sources, no case values, and the thread shows none later", async () => {
+  const p: ModelProvider = {
+    id: "fake-model-1",
+    configured: () => true,
+    compose: async () => {
+      throw new Error("engine down");
+    },
+  };
+  const w = await world(p);
+  const who = await w.P("reviewer1@demo.example");
+  const r = await w.chat.ask(who, {
+    question: "What is the standard deduction for a household?",
+  });
+  assert.equal(r.mode, "refused");
+  assert.equal(r.answer, null);
+  assert.deepEqual([r.passages.length, r.computed.length], [0, 0]);
+  assert.match(r.modelRejected ?? "", /engine down/);
+  const row = (
+    await w.db.query<any>(
+      "SELECT mode, passages FROM policy_chat_exchanges WHERE id=$1",
+      [r.id],
+    )
+  ).rows[0];
+  assert.equal(row.mode, "refused");
+  assert.ok(
+    JSON.parse(row.passages).length > 0,
+    "the record keeps what reached the engine",
+  );
+  const t = await w.chat.thread(who, r.threadId);
+  assert.equal(t.exchanges[0].passages.length, 0);
 });
