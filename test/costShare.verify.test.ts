@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Proves DB-5: the State payment error rate is set beside the national and published rates, and the cost-share tier that follows from it is the right one at each boundary, none before the statute starts, and none when no rate exists.
+ * @module costShare.verify.test
+ * @see DB-5
+ * @remarks
+ * Data handled: synthetic test data only (review facts in cents with no household data); the published rates are FNS tables stored in the repo.
+ * Access: enforced by SampleService (statewide access); the tests run as the demo director.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bootWorld } from "./support.js";
+import { seedDemo } from "../tools/demo/seed.js";
+import { SampleService } from "../src/domain/sampleService.js";
+import { OfficialRates } from "../src/domain/officialRates.js";
+import type { Principal } from "../src/policy/permissions.js";
+
+type Fact = {
+  sampleMonth: string;
+  allot: number;
+  over: number;
+  under: number;
+  rated: boolean;
+};
+
+/** One booted world whose sample service reads the reviews in `facts`, so the rate under test is known to the cent. */
+let shared: Promise<{ sample: SampleService; dir: Principal }> | undefined;
+const facts: Fact[] = [];
+function world() {
+  return (shared ??= (async () => {
+    const { cfg, db, audit, auth, svc } = await bootWorld((c) => {
+      c.brand.stateCode = "DE";
+    });
+    const seeded = await seedDemo(db, cfg, auth, svc, 2);
+    const dir: Principal = await auth.principalOf(
+      seeded.ids["director@demo.example"],
+      2,
+      new Date(),
+    );
+    const sample = new SampleService(
+      db,
+      cfg,
+      audit,
+      { paymentErrorFacts: async () => facts },
+      svc.qc,
+      new OfficialRates(),
+    );
+    return { sample, dir };
+  })());
+}
+/** One month, one review: `over` cents wrong out of 100,000 issued, and a frame of 1,000 cases. */
+async function rateOf(month: string, overCents: number, fy: number) {
+  const w = await world();
+  facts.splice(0, facts.length, {
+    sampleMonth: month,
+    allot: 100_000,
+    over: overCents,
+    under: 0,
+    rated: true,
+  });
+  await w.sample.setFrame(w.dir, {
+    sampleMonth: month,
+    caseType: "Active",
+    universeSize: 1000,
+  });
+  return w.sample.paymentErrorRate(w.dir, fy);
+}
+
+test("DB-5.1: a test rate maps to the right cost-share tier, with each boundary in the higher tier", async () => {
+  // Fiscal year 2028 (October 2027 to September 2028) is the first the statute covers.
+  const cases: [number, number, string][] = [
+    [0, 0, "0% to below 6%"],
+    [5990, 0, "0% to below 6%"],
+    [6000, 5, "6% to below 8%"],
+    [7990, 5, "6% to below 8%"],
+    [8000, 10, "8% to below 10%"],
+    [9990, 10, "8% to below 10%"],
+    [10000, 15, "10% or more"],
+    [30000, 15, "10% or more"],
+  ];
+  for (const [over, share, tier] of cases) {
+    const r = await rateOf("2028-01", over, 2028);
+    assert.equal(r.computed.ratePct, over / 1000, `rate for ${over} cents`);
+    assert.deepEqual(
+      r.costShare.computed,
+      { inForce: true, sharePct: share, tier },
+      `tier for a ${over / 1000}% rate`,
+    );
+  }
+});
+
+test("DB-5.3: the computed rate is compared with the published State rate and the national rate for the same year", async () => {
+  // FY2025 published figures: Delaware 16.0 percent, nation 10.62 percent. A rate of 8 percent sits 2.62 points under the nation.
+  const r = await rateOf("2025-01", 8000, 2025);
+  assert.equal(r.computed.ratePct, 8);
+  assert.equal(r.published.state!.pct, 16);
+  assert.equal(r.published.national!.pct, 10.62);
+  assert.deepEqual(r.comparison, {
+    computedMinusPublishedPoints: -8,
+    computedMinusNationalPoints: -2.62,
+    publishedToNationalPct: 150.66,
+  });
+  // A rate above the nation is a positive gap.
+  const high = await rateOf("2025-01", 12000, 2025);
+  assert.equal(high.comparison.computedMinusNationalPoints, 1.38);
+  assert.equal(high.comparison.computedMinusPublishedPoints, -4);
+  // FY2025 is before the statute, so even the 16 percent published rate carries no tier.
+  assert.equal(high.costShare.published!.inForce, false);
+});

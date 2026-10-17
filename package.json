@@ -83,6 +83,7 @@
     "prettier": "3.9.9",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "typescript-api": "npm:typescript@6.0.3"
+    "typescript-api": "npm:typescript@6.0.3",
+    "xml-crypto": "6.3.3"
   }
 }
