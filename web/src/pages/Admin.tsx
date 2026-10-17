@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Account administration (find, create, change roles, turn off with a confirmation, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
+ * @file Account administration (find, create, change roles and reviewer grades, turn off with a confirmation, issue API keys), the audit log viewer with filters, pages, plain action names and its hash-chain check, the How it works page, and the personal account page with passkey setup.
  * @module pages/Admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Staff names, emails and roles; a temporary password is typed and sent to the server, and a new API key is shown once. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
- * Access: Users page: user:admin. Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
+ * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
+ * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade). Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
 import { useMemo, useState } from "react";
 import { S, api, has, passkeyRegister, roleName } from "@/lib/api";
@@ -50,6 +50,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { gradeWords } from "@/lib/grades";
 
 /** "Authenticator, 2 security keys" or "Not set up". */
 const factors = (x: any) => {
@@ -67,6 +68,7 @@ const noFactor = (x: any) => x.kind !== "service" && !x.totp && !x.keys;
 export function Users() {
   const u = useApi<any[]>("/api/admin/users");
   const h = useApi<any>("/api/how-it-works");
+  const grades = useApi<string[]>("/api/grades");
   const [nu, setNu] = useState({
     email: "",
     name: "",
@@ -78,6 +80,7 @@ export function Users() {
   const [adding, setAdding] = useState(false);
   const [roleFor, setRoleFor] = useState<any>(null);
   const [newRole, setNewRole] = useState("");
+  const [newGrade, setNewGrade] = useState("");
   const [key, setKey] = useState("");
   const [offFor, setOffFor] = useState<any>(null);
   const [q, setQ] = useState("");
@@ -97,6 +100,27 @@ export function Users() {
   const roles = Object.keys(h.data.roles).filter(
     (r) => r !== "service_adapter",
   );
+  const gradeList = grades.data ?? [];
+  /** Roles that work cases carry a grade; the grade decides whose cases a reviewer may also read (DQ-1). */
+  const graded = (r: string) =>
+    gradeList.length > 0 &&
+    !!h.data.roles[r]?.permissions?.includes("case:work:assigned");
+  const saveRole = async () => {
+    try {
+      if (!(roleFor.roles.length === 1 && roleFor.roles[0] === newRole))
+        await api("POST", `/api/admin/users/${roleFor.id}/roles`, {
+          roles: [newRole],
+        });
+      if (graded(newRole) && newGrade !== (roleFor.grade ?? ""))
+        await api("PUT", `/api/users/${roleFor.id}/grade`, {
+          grade: newGrade || null,
+        });
+      setRoleFor(null);
+      u.reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   const create = async () => {
     try {
       setErr("");
@@ -217,6 +241,11 @@ export function Users() {
                         {roleName(r)}
                       </Chip>
                     ))}
+                    {x.grade && (
+                      <span className="text-sm text-muted-foreground">
+                        {gradeWords(x.grade)}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell>{factors(x)}</TableCell>
                   <TableCell>
@@ -246,9 +275,10 @@ export function Users() {
                             onClick={() => {
                               setRoleFor(x);
                               setNewRole(x.roles[0]);
+                              setNewGrade(x.grade ?? "");
                             }}
                           >
-                            Change role
+                            Change role or grade
                             <span className="usa-sr-only">
                               {" "}
                               for {x.display_name}
@@ -371,33 +401,36 @@ export function Users() {
       <Dialog open={!!roleFor} onOpenChange={(o) => !o && setRoleFor(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Change role for {roleFor?.display_name}</DialogTitle>
+            <DialogTitle>
+              Change role or grade for {roleFor?.display_name}
+            </DialogTitle>
             <DialogDescription>
-              The person is signed out everywhere and must sign in again.
+              A new role signs the person out everywhere, and they must sign in
+              again.
             </DialogDescription>
           </DialogHeader>
           <PickField
-            label="New role"
+            label="Role"
             value={newRole}
             onChange={setNewRole}
             options={roles.map((r) => ({ value: r, label: roleName(r) }))}
           />
+          {graded(newRole) && (
+            <PickField
+              label="Reviewer grade"
+              hint="A higher grade can open, but not change, the cases of lower grades who have the same supervisor."
+              optional
+              placeholder="Not set"
+              value={newGrade}
+              onChange={setNewGrade}
+              options={gradeList.map((g) => ({
+                value: g,
+                label: gradeWords(g),
+              }))}
+            />
+          )}
           <Actions>
-            <Button
-              onClick={async () => {
-                try {
-                  await api("POST", `/api/admin/users/${roleFor.id}/roles`, {
-                    roles: [newRole],
-                  });
-                  setRoleFor(null);
-                  u.reload();
-                } catch (e) {
-                  toast.error((e as Error).message);
-                }
-              }}
-            >
-              Save role
-            </Button>
+            <Button onClick={saveRole}>Save</Button>
             <Button variant="ghost" onClick={() => setRoleFor(null)}>
               Keep current role
             </Button>

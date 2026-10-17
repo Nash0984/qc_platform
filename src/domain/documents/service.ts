@@ -7,7 +7,7 @@
  * @see config/sources (stored source texts that approval quotes must match)
  * @remarks
  * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type signature check, a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
- * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download; `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:legalhold` and `doc:dispose:approve` (a second person) for lifecycle.
+ * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:legalhold` and `doc:dispose:approve` (a second person) for lifecycle.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -117,6 +117,7 @@ type CaseRow = {
   stage: number;
   cleared_by: string | null;
   reviewer_supervisor_id: string | null;
+  reviewer_grade: string | null;
 };
 
 export class DocumentService {
@@ -211,29 +212,36 @@ export class DocumentService {
     this.seeded = true;
   }
 
+  /** The case behind a document action, if the person may see it. `opts.review` lets a grade read (DQ-1) through; only pure reads pass it. */
   async caseFor(
     p: Principal,
     caseId: string,
     action: string,
+    opts: { review?: boolean } = {},
   ): Promise<CaseRow> {
     const c = await one<CaseRow>(
       this.db,
-      `SELECT c.id,c.reviewer_id,c.office,c.stage,c.cleared_by,u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.agency_id=$2`,
+      `SELECT c.id,c.reviewer_id,c.office,c.stage,c.cleared_by,u.supervisor_id AS reviewer_supervisor_id,u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.agency_id=$2`,
       [caseId, this.t],
     );
     if (!c) throw new DomainError("not_found", "Case not found", 404);
-    const d = this.policy.canReadCase(p, c);
+    const d = this.policy.canReadCase(p, c, opts);
     if (!d.allow) return this.deny(p, action, d.reason, caseId);
     return c;
   }
-  async docFor(p: Principal, docId: string, action: string) {
+  async docFor(
+    p: Principal,
+    docId: string,
+    action: string,
+    opts: { review?: boolean } = {},
+  ) {
     const d = await one<any>(
       this.db,
       "SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2",
       [docId, this.t],
     );
     if (!d) throw new DomainError("not_found", "Document not found", 404);
-    await this.caseFor(p, d.case_id, action);
+    await this.caseFor(p, d.case_id, action, opts);
     return d;
   }
 
@@ -385,7 +393,7 @@ export class DocumentService {
   }
 
   async list(p: Principal, caseId: string) {
-    await this.caseFor(p, caseId, "document.list");
+    await this.caseFor(p, caseId, "document.list", { review: true });
     const rows = await q<any>(
       this.db,
       `SELECT d.*, (SELECT json_agg(json_build_object('version',v.version,'fileName',v.file_name,'mediaType',v.media_type,'sizeBytes',v.size_bytes,'contentHash',v.content_hash,'uploadedBy',v.uploaded_by,'createdAt',v.created_at,'disposed',v.content IS NULL) ORDER BY v.version) FROM case_document_versions v WHERE v.document_id=d.id) AS versions
@@ -411,7 +419,7 @@ export class DocumentService {
 
   /** Returns the bytes after re-checking them against the stored hash; a mismatch fails closed. */
   async download(p: Principal, docId: string, version?: number) {
-    const d = await this.docFor(p, docId, "document.read");
+    const d = await this.docFor(p, docId, "document.read", { review: true });
     const v = await one<any>(
       this.db,
       `SELECT * FROM case_document_versions WHERE document_id=$1 AND version=COALESCE($2,(SELECT max(version) FROM case_document_versions WHERE document_id=$1))`,
@@ -695,7 +703,7 @@ export class DocumentService {
     opts: { asOf?: string; codes?: string[] } = {},
   ) {
     await this.ensureSeeded();
-    await this.caseFor(p, caseId, "document.checklist");
+    await this.caseFor(p, caseId, "document.checklist", { review: true });
     const asOf = opts.asOf ? DATE.parse(opts.asOf) : this.today();
     const all = await q<any>(
       this.db,

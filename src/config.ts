@@ -7,7 +7,7 @@
  * @see X-1.1 (named in this file); config/policy/base.json; config/states
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles.
+ * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the State's grades and never lets a grade read itself.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -361,7 +361,14 @@ export const AgencyConfigSchema = z.object({
       maxHours: z.number().positive().max(72),
     })
     .optional(),
+  /** Reviewer grades each State uses (Delaware: PCS I and PCS II). Set on each user by an administrator or the reviewer's supervisor. */
   grades: z.array(z.string().min(1)).default([]),
+  /**
+   * DQ-1: which grades read the cases of which other grades, read only. `{ "PCS II": ["PCS I"] }` lets a Level II reviewer open every case
+   * of a Level I reviewer who reports to the same supervisor; the role must also hold `case:read:grade`. The default reads nothing extra.
+   * A grade never reads its own grade, so peers do not see each other's work.
+   */
+  gradeReads: z.record(z.string(), z.array(z.string().min(1))).default({}),
   /**
    * Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values (fedramp.gov baseline workbook):
    * inactive accounts switched off after at most 90 days (AC-2(3)(d)); account changes reported to the security role within 8 hours (AC-2(h));
@@ -512,6 +519,28 @@ export function validateInvariants(c: AgencyConfig): string[] {
         `${g.id}: required role ${g.requiredRole} must be a human role`,
       );
   }
+  for (const [g, reads] of Object.entries(c.gradeReads)) {
+    if (!c.grades.includes(g))
+      errs.push(`gradeReads: ${g} is not one of this State's grades`);
+    for (const x of reads) {
+      if (!c.grades.includes(x))
+        errs.push(
+          `gradeReads: ${g} reads ${x}, which is not one of this State's grades`,
+        );
+      if (x === g)
+        errs.push(
+          `gradeReads: ${g} cannot read its own grade; reviewers of one grade do not see each other's cases`,
+        );
+    }
+  }
+  for (const [id, r] of Object.entries(c.roles))
+    if (
+      r.permissions.includes("case:read:grade") &&
+      !rolesFor(c, "reviewer").includes(id)
+    )
+      errs.push(
+        `role ${id} holds case:read:grade, which only a reviewer role may hold`,
+      );
   for (const [id, r] of Object.entries(c.roles)) {
     if (r.kind === "service") {
       const bad = r.permissions.filter((p) => !p.startsWith("intake:"));

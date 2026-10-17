@@ -5,7 +5,7 @@
  * @file Administration routes: accounts, roles, service keys, the configuration view, and the audit log and its check.
  * @module routes/admin
  * @remarks
- * Data handled: Account details (names, emails, roles) and the audit log, shown with the name of the person behind each entry. No case data.
+ * Data handled: Account details (names, emails, roles, reviewer grades) and the audit log, shown with the name of the person behind each entry. No case data.
  * Access: user:admin for accounts and roles, config:read for the configuration view, audit:read for the log and audit:verify for the check.
  */
 import type { Hub } from "./hub.js";
@@ -56,7 +56,7 @@ export function registerAdminRoutes(h: Hub): void {
       throw new AuthError("forbidden", "Not permitted", 403);
     const rows = await q<any>(
       d.db,
-      `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until,
+      `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until, u.grade,
       (SELECT string_agg(role_id, ',') FROM user_roles WHERE user_id=u.id) AS roles,
       EXISTS(SELECT 1 FROM totp_secrets t WHERE t.user_id=u.id AND t.confirmed_at IS NOT NULL) AS totp,
       (SELECT COUNT(*) FROM webauthn_credentials w WHERE w.user_id=u.id) AS keys FROM users u WHERE u.agency_id=$1 ORDER BY u.display_name`,

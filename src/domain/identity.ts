@@ -6,7 +6,7 @@
  * @module domain/identity
  * @remarks
  * Data handled: names are sealed (AES-256-GCM); date of birth and SSN last four are kept only as keyed hashes and are never returned.
- * Access: `intake:write` to add members; `cases.get` visibility to read them; `person:review` (supervisor, director) to confirm or undo a match.
+ * Access: `intake:write` to add members; `cases.get` visibility to read them (a grade read, `case:read:grade`, may read but not add); `person:review` (supervisor, director) to confirm or undo a match.
  */
 import { createHmac, hkdfSync, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -68,7 +68,7 @@ const MemberIn = z
   .strict();
 
 type CaseReader = {
-  get(p: Principal, id: string): Promise<unknown>;
+  get(p: Principal, id: string, opts?: { review?: boolean }): Promise<unknown>;
   list(p: Principal): Promise<any[]>;
 };
 type Matcher = "dob" | "ssn4" | "family";
@@ -211,7 +211,7 @@ export class IdentityService {
 
   /** The people on a case, with person numbers. Names are shown only to someone who can open the case; dates of birth and SSN digits are never returned. */
   async members(p: Principal, caseId: string) {
-    await this.cases.get(p, caseId); // throws when the case is not theirs to see
+    await this.cases.get(p, caseId, { review: true }); // throws when the case is not theirs to see; a grade read (DQ-1) may look
     const rows = await q<any>(
       this.db,
       `SELECT h.id, h.relationship, h.given_enc, h.family_enc, h.facts, h.dob_hash IS NOT NULL AS has_dob, h.ssn4_hash IS NOT NULL AS has_ssn4, c.person_no

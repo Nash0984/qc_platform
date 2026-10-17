@@ -20,6 +20,7 @@
       "casework": true,
       "permissions": [
         "case:read:assigned",
+        "case:read:grade",
         "case:work:assigned",
         "case:submit:assigned",
         "suggestion:decide:assigned",
@@ -658,6 +659,9 @@
     }
   },
   "grades": ["PCS I", "PCS II"],
+  "gradeReads": {
+    "PCS II": ["PCS I"]
+  },
   "letters": {
     "responseDays": {
       "interview_request": 10,

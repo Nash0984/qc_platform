@@ -39,12 +39,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { gradeWords } from "@/lib/grades";
 
 const err = (e: unknown) => toast.error((e as Error).message);
 const NOT_SET = "__none__";
-/** A grade in full words on first use, for State titles written as initials (Delaware's PCS I and PCS II). */
-const gradeWords = (g: string) =>
-  g.replace(/^PCS\b/, "Program Compliance Specialist (PCS)");
 
 /** Reviewer grades, who has how many open cases, and the yearly access review. */
 export default function Staff() {
