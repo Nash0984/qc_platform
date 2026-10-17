@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan has a due date and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module.
+ * @file Corrective action plans: a plan moves from draft to submitted, approved, in progress and closed, or is withdrawn; every move is recorded with who, when and why. A plan needs a due date and a named owner before it is submitted, and is flagged as due soon or overdue. A plan can require a training module, and it cannot close until its owner has passed that module.
  * @module domain/correctiveActions
- * @see X-18; X-18.1; X-18.2; X-18.4
+ * @see X-2.7; X-18; X-18.1; X-18.2; X-18.4
  * @remarks
  * Data handled: plan title, office, element, owner and notes; no client data. Plans come from finalized results and cannot change a finding.
  * Access: `ca:read` to list (without `ca:write`, only the user's own office); `ca:write` to create and move plans. Nobody approves a plan they wrote.
@@ -40,6 +40,8 @@ export const PLAN_MOVES: Record<PlanStatus, PlanStatus[]> = {
 };
 const NOTE_REQUIRED: PlanStatus[] = ["draft", "withdrawn"];
 export const DUE_SOON_DAYS = 7;
+/** X-2.7: what a view shows for a plan that names no owner. A plan cannot be submitted without one, but older drafts and plans made by alert rules may have none. */
+export const NO_OWNER = "No owner named";
 
 const Create = z
   .object({
@@ -230,13 +232,14 @@ export class CorrectiveActionService {
       );
   }
 
-  /** Moves a plan one step. Each rule here has its own plain error so the person knows what to fix. */
+  /** Moves a plan one step. Each rule here has its own plain error so the person knows what to fix. An owner name can be set with the move to submitted or draft, like the due date. */
   async move(
     p: Principal,
     id: string,
     to: PlanStatus,
     note?: string,
     due?: string,
+    owner?: string,
   ): Promise<{ status: PlanStatus }> {
     if (p.kind !== "human" || !this.policy.has(p, "ca:write"))
       return this.deny(
@@ -275,6 +278,21 @@ export class CorrectiveActionService {
         "Set a due date before you submit the plan.",
         400,
       );
+    const ownerName = owner?.trim() ?? "";
+    if (ownerName.length > 120)
+      throw new DomainError(
+        "bad_owner",
+        "Shorten the owner name to 120 characters or fewer.",
+        400,
+      );
+    const setOwner = ownerName && (to === "submitted" || to === "draft");
+    // X-2.7: each open plan names who answers for it, so a plan cannot be submitted without an owner.
+    if (to === "submitted" && !setOwner && !a.owner?.trim() && !a.owner_user_id)
+      throw new DomainError(
+        "owner_required",
+        "Name an owner before you submit the plan.",
+        400,
+      );
     if (to === "approved" && a.created_by === p.id)
       return this.deny(
         p,
@@ -302,6 +320,11 @@ export class CorrectiveActionService {
         await tx.query("UPDATE corrective_actions SET due=$2 WHERE id=$1", [
           id,
           due,
+        ]);
+      if (setOwner)
+        await tx.query("UPDATE corrective_actions SET owner=$2 WHERE id=$1", [
+          id,
+          ownerName,
         ]);
       await tx.query(
         `UPDATE corrective_actions SET status=$2, closed_at=CASE WHEN $2 IN ('closed','withdrawn') THEN now() ELSE closed_at END WHERE id=$1`,

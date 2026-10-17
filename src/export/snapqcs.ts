@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds and validates the SNAP-QCS "380 variable length format" upload file for one case type, fiscal year and state.
+ * @file Builds and validates the SNAP-QCS "380 variable length format" upload file for one case type, fiscal year and state. Validation lists every problem, including text fields longer than their field, so the caller can refuse with the list before a file is built.
  * @module export/snapqcs
  * @see snapqcs.fns.usda.gov/Get380Schema.aspx (named in this file)
  * @remarks
@@ -49,6 +49,14 @@ const FIELD_MAX: Record<string, number> = {
   "380.D.ErrorAmount": 4,
 };
 
+/** Free-text fields checked against FIELD_MAX before any file is built, with the words used in the error. */
+const TEXT_FIELDS: [keyof ExportCase, string, string][] = [
+  ["caseNumber", "380.A.CaseNumber", "case number"],
+  ["lac", "380.A.LAC", "local agency code"],
+  ["reviewer", "380.A.Reviewer", "reviewer name"],
+  ["supervisor", "380.A.Supervisor", "supervisor name"],
+];
+
 export function esc(v: string) {
   return v.replace(/\\/g, "\\\\").replace(/\{/g, "\\{").replace(/\n/g, "\\n");
 }
@@ -79,6 +87,14 @@ export function validateExport(
       errs.push(
         `Review ${c.reviewNo}: dollar amounts exceed the 4-digit field`,
       );
+    // A missing value is left out of the file, so only a value that is there can be too long.
+    for (const [key, id, name] of TEXT_FIELDS) {
+      const v = c[key];
+      if (typeof v === "string" && v.length > FIELD_MAX[id])
+        errs.push(
+          `Review ${c.reviewNo}: ${name} is longer than ${FIELD_MAX[id]} characters`,
+        );
+    }
   }
   return errs;
 }
@@ -112,7 +128,7 @@ export function buildUpload(
       ["380.D.ErrorAmount", String(Math.round(c.errorAmount))],
     ];
     for (const [id, v] of f) {
-      if (v === "") continue;
+      if (v == null || v === "") continue;
       if (v.length > (FIELD_MAX[id] ?? 7000))
         throw new Error(
           `Review ${c.reviewNo}: ${id} exceeds ${FIELD_MAX[id]} characters`,
