@@ -189,12 +189,19 @@ export function registerRuleRoutes(
         .send({ error: e.code ?? "no_rule", message: e.message });
     }
   });
+  // A rule's versions, each marked in force or not on asOf (YYYY-MM-DD, default today), so a check of a past or future date gives a fixed answer.
   app.get("/api/rules/:id", async (req, reply) => {
     d.need(req);
     const id = (req.params as { id: string }).id;
+    const qs = req.query as { asOf?: string };
+    if (qs.asOf !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(qs.asOf))
+      return reply.status(400).send({
+        error: "bad_date",
+        message: "Enter asOf as a date: YYYY-MM-DD.",
+      });
     const all = await loadRuleRecords(d.db);
     const set = new RuleSet(all);
-    const asOf = d.today();
+    const asOf = qs.asOf ?? d.today();
     const versions = set.versions(id).map((r) => ({
       ...r,
       inForce: inForce(r, asOf),
