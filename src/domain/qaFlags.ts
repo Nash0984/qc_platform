@@ -7,7 +7,7 @@
  * @see X-2.6
  * @remarks
  * Data handled: keyed case digests and worker references from the latest eligibility-system extract, the household facts each flag rule tests (size, earned and unearned income and expense amounts in whole cents), and the reasons a case was flagged; the platform never holds the raw case number.
- * Access: sample:manage (people only) to read the list and manage rules; the daily job runs as the system.
+ * Access: sample:manage (people only) to read the list and manage rules; the daily job runs as the system. Cases in the QC sample list are never put on the list (domain/sampleWall).
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -17,6 +17,7 @@ import type { AgencyConfig } from '../config.js';
 import type { Audit } from '../audit/chain.js';
 import { Policy, type Principal } from '../policy/permissions.js';
 import { DomainError } from './errors.js';
+import { sampledCaseKeys } from './sampleWall.js';
 
 /** The canonical fields a flag rule may test. Amounts are cents. */
 export const FIELDS = ['householdSize', 'earnedCents', 'unearnedCents', 'medicalCents', 'dependentCareCents', 'childSupportCents', 'rentCents', 'utilityCents', 'monthsSinceCert', 'recomputeDifferenceCents'] as const;
@@ -32,7 +33,7 @@ const factValue = (c: any, field: string): number | null => { const f = c?.[fiel
 
 export class QaFlagService {
   private policy: Policy;
-  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private announce?: (listId: string, date: string, n: number) => Promise<unknown>) { this.policy = new Policy(cfg); }
+  constructor(private db: Db, private cfg: AgencyConfig, private audit: Audit, private caseKey: () => string, private announce?: (listId: string, date: string, n: number) => Promise<unknown>) { this.policy = new Policy(cfg); }
 
   private async need(p: Principal, action: string): Promise<void> {
     if (p.kind === 'human' && this.policy.has(p, 'sample:manage')) return;
@@ -68,9 +69,13 @@ export class QaFlagService {
     const diff = new Map<string, number>();
     const run = await one<any>(this.db, 'SELECT id FROM iee_recompute_runs WHERE extract_id=$1 ORDER BY run_at DESC LIMIT 1', [ex.id]);
     if (run) for (const r of await q<any>(this.db, "SELECT case_key, difference_cents FROM iee_recompute_results WHERE run_id=$1 AND status='variance'", [run.id])) diff.set(r.case_key, Number(r.difference_cents));
+    const wall = this.cfg.qcSafeguards?.sampleWallMonths;
+    const sampled = await sampledCaseKeys(this.db, this.cfg.agencyId, this.caseKey(), wall);
+    let skippedSampled = 0;
     const found = new Map<string, { worker: string; reasons: string[] }>();
     const add = (key: string, worker: string, why: string) => { const f = found.get(key) ?? { worker, reasons: [] }; f.reasons.push(why); found.set(key, f); };
     for (const c of await q<any>(this.db, 'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key', [ex.id, this.cfg.agencyId])) {
+      if (sampled.has(c.case_key)) { skippedSampled++; continue; }
       const canon = JSON.parse(c.canonical); const worker = canon.workerRef || 'unassigned';
       if (diff.has(c.case_key)) add(c.case_key, worker, 'The benefit amount this tool works out differs from the agency amount');
       for (const r of rules) {
@@ -84,7 +89,7 @@ export class QaFlagService {
       else await tx.query('INSERT INTO qa_flag_lists (id,agency_id,list_date,extract_id,n_items) VALUES ($1,$2,$3,$4,$5)', [id, this.cfg.agencyId, today, ex.id, found.size]);
       for (const [key, f] of found) await tx.query('INSERT INTO qa_flag_items (id,list_id,case_key,worker_ref,reasons) VALUES ($1,$2,$3,$4,$5)', [randomUUID(), id, key, f.worker, JSON.stringify(f.reasons)]);
     });
-    await this.audit.append({ actorId: 'system', actorRoles: [], action: 'qa.flags.generate', resourceType: 'qa_flag', resourceId: id, outcome: 'success', detail: { date: today, extractId: ex.id, items: found.size, rules: rules.length } });
+    await this.audit.append({ actorId: 'system', actorRoles: [], action: 'qa.flags.generate', resourceType: 'qa_flag', resourceId: id, outcome: 'success', detail: { date: today, extractId: ex.id, items: found.size, rules: rules.length, skippedSampled, sampleWallMonths: wall ?? 'all' } });
     if (this.announce) await this.announce(id, today, found.size);
     return { listId: id, items: found.size, created: true };
   }

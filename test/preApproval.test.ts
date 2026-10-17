@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests extra checks before approval: a run flags cases against published element lists, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
+ * @file Tests extra checks before approval: a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
  * @module preApproval.test
  * @see docs/PRE_APPROVAL_CHECKS.md
  * @remarks
@@ -248,3 +248,14 @@ test("published element lists load through the digest check and an altered file 
 });
 function require_write(p: string, s: string) { writeFileSyncCompat(p, s); }
 import { writeFileSync as writeFileSyncCompat } from "node:fs";
+
+test("a case in the QC sample is never checked, so no flag points staff at it", async () => {
+  const w = await world();
+  await w.e.db.query("INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,'2026-09','Active','R-1','1001',$2)", [w.e.cfg.agencyId, w.qdir.id]);
+  await w.extract(CASES(), "2026-10-14T06:00:00Z");
+  const r = (await w.svc.generate("system", NOW))!;
+  assert.equal(r.flags, 2, "1003 and 1004 are flagged; 1001 is in the sample and is left out");
+  const keys = (await w.e.db.query<any>("SELECT case_key FROM preapproval_flags")).rows.map((x) => x.case_key);
+  assert.equal(keys.includes(caseKeyOf(KEY, "1001")), false);
+  assert.equal((await w.e.db.query<any>("SELECT n_cases FROM preapproval_runs")).rows[0].n_cases, 5);
+});

@@ -313,6 +313,22 @@ export const AgencyConfigSchema = z.object({
       sourceLabel: z.string().trim().min(1).max(120),
     })
     .optional(),
+  /**
+   * QC safeguards each State may tune. Every default is the FNS-safe one, and every run that uses a value records it.
+   * `ruleZ`: how strict the lower bound is that a learned flag rule must clear (2.326 = 99 percent, the Better Government Lab
+   * rule lists; never below 1.96). `sampleWallMonths`: with no value, every case ever in the QC sample is left out of flag lists and
+   * pre-approval checks; a value leaves out cases sampled in that many recent months (at least 12, so open reviews, federal
+   * re-review and arbitration are always covered). `errorLabel`: "fns" counts an error the way the payment error rate does
+   * (7 CFR 275.12(f): ineligible, or a variance above the month's tolerance); "any_variance" also counts variances at or under
+   * the tolerance, for a State's own stricter internal lists.
+   */
+  qcSafeguards: z
+    .object({
+      ruleZ: z.number().min(1.96).max(5).default(2.326),
+      sampleWallMonths: z.number().int().min(12).max(600).optional(),
+      errorLabel: z.enum(["fns", "any_variance"]).default("fns"),
+    })
+    .default({ ruleZ: 2.326, errorLabel: "fns" }),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(["production", "test", "training"]).default("production"),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */

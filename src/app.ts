@@ -217,7 +217,7 @@ export async function buildApp(d: Deps): Promise<{
   const alertSvc = new AlertService(d.db, d.cfg, audit, () =>
     svc.officeRates(),
   );
-  const qaFlags = new QaFlagService(d.db, d.cfg, audit, (listId, date, n) =>
+  const qaFlags = new QaFlagService(d.db, d.cfg, audit, () => caseKeyFrom(loadDataKey()), (listId, date, n) =>
     alertSvc.announceFlagList(listId, date, n),
   );
   const trainingSvc = new TrainingService(d.db, d.cfg, audit, alertSvc);

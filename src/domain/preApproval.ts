@@ -7,8 +7,9 @@
  * @see docs/PRE_APPROVAL_CHECKS.md; 7 CFR 273.2; docs/M-25-21_DETERMINATION.md
  * @remarks
  * Data handled: keyed case digests, worker references, offices and element codes from the eligibility-system extract; never names, case numbers, addresses or figures. A case number typed for a lookup is turned into its digest and not kept.
- * Access: preapproval:read (a worker sees flags on their own cases, a supervisor on their team's, county and call center staff on their office's) and preapproval:record (a worker or supervisor records what was done). The run is started by a job. No QC role holds either permission, and this file never reads or writes the QC sample, case due dates, documents, letters or the review queue. A flag is advice: nothing here can hold up an approval or move the 30-day clock.
+ * Access: preapproval:read (a worker sees flags on their own cases, a supervisor on their team's, county and call center staff on their office's) and preapproval:record (a worker or supervisor records what was done). The run is started by a job. No QC role holds either permission. This file reads the QC sample list only through domain/sampleWall, to leave sampled cases out of every run, and never writes it; it never reads case due dates, documents, letters or the review queue. A flag is advice: nothing here can hold up an approval or move the 30-day clock.
  */
+import { sampledCaseKeys } from "./sampleWall.js";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
@@ -218,6 +219,10 @@ export class PreApprovalService {
     let nCases = 0,
       unchecked = 0;
     const flaggedCases = new Set<string>();
+    // Cases in the QC sample are never checked, so no flag points staff at them (domain/sampleWall).
+    const wall = this.cfg.qcSafeguards?.sampleWallMonths;
+    const sampled = await sampledCaseKeys(this.db, this.cfg.agencyId, this.caseKey(), wall, now);
+    let skippedSampled = 0;
     for (let last = ""; ; ) {
       const page = await q<any>(
         this.db,
@@ -227,6 +232,10 @@ export class PreApprovalService {
       if (!page.length) break;
       last = page[page.length - 1].case_key;
       for (const row of page) {
+        if (sampled.has(row.case_key)) {
+          skippedSampled++;
+          continue;
+        }
         nCases++;
         let canon;
         try {
@@ -316,6 +325,8 @@ export class PreApprovalService {
           lists: lists.length,
           cases: nCases,
           unchecked,
+          skippedSampled,
+          sampleWallMonths: wall ?? "all",
           flaggedCases: flaggedCases.size,
           flags: flags.length,
           provenance,
