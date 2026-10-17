@@ -13,7 +13,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import { type AgencyConfig, rolesFor, roleSql } from "../config.js";
+import { type AgencyConfig, rolesFor } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import type { Principal, CaseRef } from "../policy/permissions.js";
 import { Policy } from "../policy/permissions.js";
@@ -87,7 +87,6 @@ export interface CaseData {
   returnComment?: string;
 }
 
-const num = z.number().finite().nonnegative();
 /** Whole cents. */
 const cents = z.number().int().nonnegative();
 const INPUTS_SCHEMA = z.object({

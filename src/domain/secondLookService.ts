@@ -13,7 +13,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { one, q } from "../db/client.js";
-import { type AgencyConfig, rolesFor, roleSql } from "../config.js";
+import { type AgencyConfig, roleSql } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { calc, type CalcResult, type Inputs } from "./calc.js";
 import type { QcRules } from "./qcRules.js";
@@ -35,8 +35,6 @@ import {
 } from "./secondLookRules.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { SecondLookSettingsService } from "./secondLookSettings.js";
-import { caseSchema } from "../iee/canonical.js";
-import { toCertFacts } from "../iee/toEngine.js";
 
 /** What was run: the list file, its trusted digest, the review budget and which rule roles were active. */
 export interface SecondLookModel {

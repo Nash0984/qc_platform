@@ -9,7 +9,7 @@
  * Data handled: Household facts passed in by the caller, such as income and expense amounts, held in memory only. Protection: none; nothing is stored.
  * Access: none - pure computation.
  */
-import { evalExpr, reads } from "./expr.js";
+import { evalExpr } from "./expr.js";
 import type { RuleSet } from "./ruleset.js";
 import {
   RuleError,
