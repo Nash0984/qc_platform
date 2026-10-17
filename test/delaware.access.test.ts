@@ -261,13 +261,18 @@ test("security events go to the collector without case content; a collector outa
   }) as any;
   await assert.rejects(
     async () =>
-      startSecurityExport(e.audit, { url: "http://insecure.example", fetchFn }),
+      startSecurityExport(e.audit, {
+        url: "http://insecure.example",
+        fetchFn,
+        outboundHosts: ["insecure.example"],
+      }),
     /https/,
   );
   const stop = startSecurityExport(e.audit, {
     url: "https://collector.example/in",
     intervalMs: 20,
     fetchFn,
+    outboundHosts: ["collector.example"],
   });
   await e.audit.append({
     actorId: null,

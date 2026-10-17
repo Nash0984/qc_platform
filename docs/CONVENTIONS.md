@@ -94,6 +94,14 @@ A behaviour a State may tune is a setting, never a constant. The first example i
 5. Test three things: the default, a State override, and a refused value.
 6. Schema changes for a setting go in a new numbered migration (`src/db/002_*.sql` and later). `001_baseline.sql` never changes.
 
+## Outbound calls
+
+A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X-21.1). The default list is empty.
+
+1. Send every outbound HTTP call through `guardFetch(cfg.outboundHosts)` in `src/outbound.ts`. A client that is not fetch (the SMTP mail server) calls `checkOutbound(url, cfg.outboundHosts)` first.
+2. A library that takes its own fetch gets the same wrapper: openid-client `customFetch`, jose `customFetch`.
+3. A host the deployment file itself names (an identity provider issuer, a hosted AI provider) is checked at start-up in `validateInvariants`. A host from the environment (SMTP_URL, SMS_GATEWAY_URL, SIEM_URL) is checked when its client starts.
+
 ## Copy standard
 
 Everything a person reads follows [COPY_STANDARD.md](COPY_STANDARD.md). Review new and changed text against it in the same change.

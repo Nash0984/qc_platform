@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads and validates a State's configuration (deployment.json and policy.json, merged over the shared base policy) and checks invariants such as human-only decision gates.
+ * @file Loads and validates a State's configuration (deployment.json and policy.json, merged over the shared base policy) and checks invariants such as human-only decision gates and that every host the deployment file names for an outbound call is on its outboundHosts list (X-21.1).
  * @module config
- * @see X-1.1 (named in this file); config/policy/base.json; config/states
+ * @see X-1.1 (named in this file); X-21.1; config/policy/base.json; config/states
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
  * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the State's grades and never lets a grade read itself.
@@ -14,6 +14,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { stageProblems } from "./domain/stages.js";
+import { OutboundHost, hostAllowed } from "./outbound.js";
+import { hostedProviderUrl } from "./domain/policyChat/anthropic.js";
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
 const USWDS_COLORS = new Set<string>(
@@ -358,6 +360,12 @@ export const AgencyConfigSchema = z.object({
     .default({ public: true }),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(["production", "test", "training"]).default("production"),
+  /** X-21.1: the only hosts this deployment may call (its identity provider, AI provider, mail server, text gateway, log collector, extract sources). Each entry is a host name or host:port. The default is an empty list, so nothing leaves the deployment until the State lists it (S-8, X-20.3). */
+  outboundHosts: z
+    .array(OutboundHost)
+    .max(100)
+    .refine((a) => new Set(a).size === a.length, "List each host once")
+    .default([]),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */
   breakGlass: z
     .object({
@@ -501,6 +509,19 @@ export function validateInvariants(c: AgencyConfig): string[] {
     else if (p.jitProvision)
       errs.push(
         `auth provider ${p.id}: accounts come from SCIM, so jitProvision must be off (one provisioning model per provider, NIST SP 800-63C-4 sec. 4.6.3)`,
+      );
+  }
+  // X-21.1: every host the deployment file itself names for an outbound call must be on its outboundHosts list.
+  for (const p of c.auth.oidc.providers as { id?: string; issuer?: string }[])
+    if (p.issuer && !hostAllowed(p.issuer, c.outboundHosts))
+      errs.push(
+        `auth provider ${p.id}: add the host of ${p.issuer} to outboundHosts, or the sign-in provider cannot be reached`,
+      );
+  if (c.policyChat?.enabled) {
+    const u = hostedProviderUrl(c.policyChat.provider, c.policyChat.baseUrl);
+    if (u && !hostAllowed(u, c.outboundHosts))
+      errs.push(
+        `policyChat.provider "${c.policyChat.provider}" calls ${new URL(u).host}: add it to outboundHosts, or pick a provider on the list`,
       );
   }
   if (c.environment === "production")

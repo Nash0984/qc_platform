@@ -462,6 +462,7 @@ test("S-15: the Anthropic provider is off without a key, sends no names, and a b
   let sent = "";
   const ok = new AnthropicProvider({
     apiKey: "test-key",
+    outboundHosts: ["api.anthropic.com"],
     fetchFn: (async (_u: any, init: any) => {
       sent = init.body;
       return new Response(
@@ -482,12 +483,28 @@ test("S-15: the Anthropic provider is off without a key, sends no names, and a b
   assert.match(sent, /"temperature":0/);
   const bad = new AnthropicProvider({
     apiKey: "k",
+    outboundHosts: ["api.anthropic.com"],
     fetchFn: (async () => new Response("no", { status: 500 })) as any,
   });
   await assert.rejects(
     () => bad.compose({ question: "q", asOf: "x", passages: [], computed: [] }),
     /500/,
   );
+  // X-21.1: with the provider's host not on outboundHosts, nothing is sent.
+  let calls = 0;
+  const blocked = new AnthropicProvider({
+    apiKey: "k",
+    fetchFn: (async () => {
+      calls++;
+      return new Response("{}", { status: 200 });
+    }) as any,
+  });
+  await assert.rejects(
+    () =>
+      blocked.compose({ question: "q", asOf: "x", passages: [], computed: [] }),
+    (e: any) => e.code === "OUTBOUND_HOST_BLOCKED",
+  );
+  assert.equal(calls, 0);
 });
 
 test("S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instructions, read their own reply shapes and stay off without a key", async () => {
@@ -508,11 +525,13 @@ test("S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instr
   const text = '{"text":"Done.","cites":["a"]}';
   const oa = new OpenAiProvider({
     apiKey: "k",
+    outboundHosts: ["api.openai.com"],
     fetchFn: reply({ choices: [{ message: { content: text } }] }),
   });
   assert.deepEqual(await oa.compose(input), { text: "Done.", cites: ["a"] });
   const ge = new GeminiProvider({
     apiKey: "k",
+    outboundHosts: ["generativelanguage.googleapis.com"],
     fetchFn: reply({ candidates: [{ content: { parts: [{ text }] } }] }),
   });
   assert.deepEqual(await ge.compose(input), { text: "Done.", cites: ["a"] });
