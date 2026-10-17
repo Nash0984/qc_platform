@@ -11,55 +11,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { apiEnv, foreignKeysFrom } from "./support.js";
+import { everyoneModel, FullFacts } from "./secondLookFlaggedFixture.js";
 import {
   SecondLookService,
   loadSecondLookModel,
-  MODEL_ID,
-  type SecondLookModel,
 } from "../src/domain/secondLookService.js";
-import { loadRuleList } from "../src/domain/secondLookRules.js";
-import type { CertFacts } from "../src/domain/secondLookFeatures.js";
-
-const HEAD =
-  "rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state";
-/** A list that flags every household, so the flagged path can be tested without inventing case-record facts. */
-function everyoneModel(): SecondLookModel {
-  const text =
-    [
-      HEAD,
-      ...(["1", "2-3", "4+"] as const).map(
-        (s, i) => `${i + 1},core,"HH_size_n >= 1",${s},national,0.6,0.5,100,10`,
-      ),
-    ].join("\n") + "\n";
-  const f = join(mkdtempSync(join(tmpdir(), "ss-")), "all.csv");
-  writeFileSync(f, text);
-  return {
-    id: MODEL_ID,
-    version: "test",
-    listFile: "all_budget05.csv",
-    budget: "05",
-    roles: ["core"],
-    list: loadRuleList(f, createHash("sha256").update(text).digest("hex")),
-  };
-}
-class FullFacts extends SecondLookService {
-  protected override certFacts(): CertFacts {
-    return {
-      monthsSinceCert: 5,
-      expedited: false,
-      memberAbawd: undefined,
-      married: false,
-      children: true,
-      bbce: true,
-      suaAnchorCents: 40000,
-      reportedAmountsCents: [],
-    };
-  }
-}
 
 async function world() {
   const e = await apiEnv();
