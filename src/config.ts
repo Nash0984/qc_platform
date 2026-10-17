@@ -573,5 +573,3 @@ export function loadStateConfig(
     throw new Error("Invalid agency configuration:\n - " + errs.join("\n - "));
   return c;
 }
-/** Kept for callers that want the default State (QCP_STATE, else the demonstration State). */
-export const loadAgencyConfig = loadStateConfig;

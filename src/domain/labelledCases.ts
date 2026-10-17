@@ -111,6 +111,7 @@ export function labelReview(
 /**
  * Every cleared, random-sample, active SNAP QC case of the agency with a frozen result, labelled. QA reviews (kind 'qa') and negative
  * cases are left out: only the random QC sample gives labels that measure the whole caseload (7 CFR 275.11).
+ * @public The training job is to call this (plan Phase 1); no caller yet.
  */
 export async function loadLabelledCases(
   db: Db,

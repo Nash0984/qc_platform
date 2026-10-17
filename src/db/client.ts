@@ -81,8 +81,6 @@ export async function openLocalDb(dataDir?: string): Promise<PGlite> {
   return db;
 }
 
-/** Same as openLocalDb, kept so existing callers read naturally. */
-export const openDb = openLocalDb;
 
 /**
  * Makes node-postgres return the same JavaScript values PGlite does, so the code behaves identically on both:

@@ -12,6 +12,7 @@ keeps whole groups together when asked, checks that no row lands in two splits, 
 fingerprint of the test set in ``ml_pipeline/.guard_state.json``. ``final_test`` is the only
 sanctioned way to touch that test set, and it works once.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -69,7 +70,7 @@ def _datetime_columns(df: pd.DataFrame) -> list[str]:
 
 def _time_indices(df, time_col, n_train, n_val):
     order = df.sort_values(time_col, kind="mergesort").index.to_numpy()
-    return order[:n_train], order[n_train:n_train + n_val], order[n_train + n_val:]
+    return order[:n_train], order[n_train : n_train + n_val], order[n_train + n_val :]
 
 
 def _group_indices(df, group_col, n_test, n_val, rng):
@@ -97,8 +98,8 @@ def _stratified_indices(df, target, test_size, val_size, rng):
         k_test = int(round(len(perm) * test_size))
         k_val = int(round(len(perm) * val_size))
         test.extend(perm[:k_test])
-        val.extend(perm[k_test:k_test + k_val])
-        train.extend(perm[k_test + k_val:])
+        val.extend(perm[k_test : k_test + k_val])
+        train.extend(perm[k_test + k_val :])
     return np.array(train, dtype=int), np.array(val, dtype=int), np.array(test, dtype=int)
 
 
@@ -139,21 +140,26 @@ def split(
         kind, parts = "stratified", _stratified_indices(df, target, test_size, val_size, rng)
     else:
         perm = rng.permutation(n)
-        kind, parts = "random", (perm[n_test + n_val:], perm[n_test:n_test + n_val], perm[:n_test])
+        kind, parts = "random", (perm[n_test + n_val :], perm[n_test : n_test + n_val], perm[:n_test])
 
     train, val, test = (df.iloc[np.sort(idx)].reset_index(drop=True) for idx in parts)
     check_no_overlap(train, val, test)
 
     state_dir = Path(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
-    (state_dir / STATE_FILE).write_text(json.dumps({
-        "test_fingerprint": _fingerprint(test),
-        "n_test": int(len(test)),
-        "test_touches": 0,
-        "duplicates_dropped": int(dropped),
-        "split": kind,
-        "created": date.today().isoformat(),
-    }, indent=2))
+    (state_dir / STATE_FILE).write_text(
+        json.dumps(
+            {
+                "test_fingerprint": _fingerprint(test),
+                "n_test": int(len(test)),
+                "test_touches": 0,
+                "duplicates_dropped": int(dropped),
+                "split": kind,
+                "created": date.today().isoformat(),
+            },
+            indent=2,
+        )
+    )
     return train, val, test
 
 
@@ -266,8 +272,12 @@ def _column_kind(series: pd.Series) -> str:
 def _column_stats(full: pd.Series, sample: pd.Series, kind: str) -> dict:
     n = len(full)
     n_unique = int(full.nunique(dropna=True))
-    info = {"kind": kind, "missing_frac": round(float(full.isna().mean()), 4),
-            "n_unique": n_unique, "unique_frac": round(n_unique / n, 4) if n else 0.0}
+    info = {
+        "kind": kind,
+        "missing_frac": round(float(full.isna().mean()), 4),
+        "n_unique": n_unique,
+        "unique_frac": round(n_unique / n, 4) if n else 0.0,
+    }
     values = sample.dropna()
     if not len(values):
         return info
@@ -275,8 +285,13 @@ def _column_stats(full: pd.Series, sample: pd.Series, kind: str) -> dict:
         q1, q3 = values.quantile(0.25), values.quantile(0.75)
         iqr = q3 - q1
         outliers = ((values < q1 - 1.5 * iqr) | (values > q3 + 1.5 * iqr)).mean() if iqr > 0 else 0.0
-        info.update(min=_num(values.min()), median=_num(values.median()), max=_num(values.max()),
-                    skew=_num(values.skew()) if len(values) > 2 else 0.0, outlier_frac=round(float(outliers), 4))
+        info.update(
+            min=_num(values.min()),
+            median=_num(values.median()),
+            max=_num(values.max()),
+            skew=_num(values.skew()) if len(values) > 2 else 0.0,
+            outlier_frac=round(float(outliers), 4),
+        )
     elif kind in ("categorical", "bool"):
         top = values.astype(str).value_counts(normalize=True).head(5)
         info.update(n_levels=int(values.nunique()), top={k: round(float(v), 4) for k, v in top.items()})
@@ -293,9 +308,13 @@ def _target_info(y: pd.Series) -> dict:
     if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values) and n_unique > 20:
         return {"name": y.name, "task": "regression", "n_classes": None, "class_balance": None, "minority_frac": None}
     balance = values.astype(str).value_counts(normalize=True)
-    return {"name": y.name, "task": "binary" if n_unique == 2 else "multiclass", "n_classes": n_unique,
-            "class_balance": {k: round(float(v), 4) for k, v in balance.items()},
-            "minority_frac": round(float(balance.min()), 4)}
+    return {
+        "name": y.name,
+        "task": "binary" if n_unique == 2 else "multiclass",
+        "n_classes": n_unique,
+        "class_balance": {k: round(float(v), 4) for k, v in balance.items()},
+        "minority_frac": round(float(balance.min()), 4),
+    }
 
 
 def _leakage_suspects(df: pd.DataFrame, target: str, time_col, kinds: dict, task: str) -> list[dict]:
@@ -358,15 +377,21 @@ def profile(
     kinds = {col: _column_kind(df[col]) for col in df.columns}
     target_info = _target_info(df[target])
     columns = {str(col): _column_stats(df[col], sample[col], kinds[col]) for col in df.columns}
-    high_card = [str(c) for c, k in kinds.items() if k == "categorical" and columns[str(c)].get("n_levels", 0) > HIGH_CARD_LEVELS]
+    high_card = [
+        str(c) for c, k in kinds.items() if k == "categorical" and columns[str(c)].get("n_levels", 0) > HIGH_CARD_LEVELS
+    ]
     datetime_cols = [str(c) for c, k in kinds.items() if k == "datetime"]
     minority = target_info["minority_frac"]
     result = {
         "schema_version": "1",
         "created": date.today().isoformat(),
-        "shape": {"n_rows": int(n), "n_cols": int(df.shape[1]),
-                  "memory_mb": round(float(df.memory_usage(deep=True).sum()) / 1e6, 2),
-                  "sampled": bool(sampled), "sample_rows": SAMPLE_ROWS if sampled else None},
+        "shape": {
+            "n_rows": int(n),
+            "n_cols": int(df.shape[1]),
+            "memory_mb": round(float(df.memory_usage(deep=True).sum()) / 1e6, 2),
+            "sampled": bool(sampled),
+            "sample_rows": SAMPLE_ROWS if sampled else None,
+        },
         "target": target_info,
         "columns": columns,
         "duplicates": {"exact_row_frac": round(float(df.duplicated().mean()), 4) if n else 0.0},
@@ -378,12 +403,15 @@ def profile(
         "entity_candidates": [str(c) for c in _entity_candidates(df, kinds)],
         "leakage_suspects": _leakage_suspects(sample, target, time_col, kinds, target_info["task"]),
         "traits": {
-            "n_rows": int(n), "n_features": int(df.shape[1] - 1), "task": target_info["task"],
+            "n_rows": int(n),
+            "n_features": int(df.shape[1] - 1),
+            "task": target_info["task"],
             "minority_frac": minority,
             "has_datetime": bool(datetime_cols) or time_col is not None,
             "has_groups": group_col is not None,
             "small_data": n < SMALL_DATA_ROWS,
-            "imbalanced": target_info["task"] != "regression" and (minority if minority is not None else 1.0) < IMBALANCE_MINORITY,
+            "imbalanced": target_info["task"] != "regression"
+            and (minority if minority is not None else 1.0) < IMBALANCE_MINORITY,
             "high_card_categoricals": high_card,
         },
     }
@@ -404,6 +432,7 @@ def _plt():
         raise RuntimeError("matplotlib is required for figures: pip install matplotlib") from exc
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     return plt
 
 
@@ -432,8 +461,9 @@ def fig(step: int, name: str, figure, explanation: str, state_dir: str | Path = 
     return path
 
 
-def eda_figures(df: pd.DataFrame, *, target: str, time_col: str | None = None,
-                state_dir: str | Path = "ml_pipeline") -> list[Path]:
+def eda_figures(
+    df: pd.DataFrame, *, target: str, time_col: str | None = None, state_dir: str | Path = "ml_pipeline"
+) -> list[Path]:
     """The required step 1-2 figures, each with an explanation computed from the data."""
     plt = _plt()
     paths: list[Path] = []
@@ -445,23 +475,36 @@ def eda_figures(df: pd.DataFrame, *, target: str, time_col: str | None = None,
     ax.set_xlabel("missing fraction")
     ax.set_title("Missing values per column")
     n_missing = int((missing > 0).sum())
-    paths.append(fig(1, "missingness", f,
-                     f"{n_missing} of {len(missing)} columns have missing values; worst is {missing.index[0]} "
-                     f"at {missing.iloc[0]:.1%}." if n_missing else "No column has missing values.", state_dir))
+    paths.append(
+        fig(
+            1,
+            "missingness",
+            f,
+            f"{n_missing} of {len(missing)} columns have missing values; worst is {missing.index[0]} "
+            f"at {missing.iloc[0]:.1%}."
+            if n_missing
+            else "No column has missing values.",
+            state_dir,
+        )
+    )
 
     y = df[target]
     f, ax = plt.subplots(figsize=(6, 4))
     if pd.api.types.is_numeric_dtype(y) and not pd.api.types.is_bool_dtype(y) and y.nunique() > 20:
         ax.hist(y.dropna(), bins=30)
         ax.set_title(f"Target {target} distribution")
-        explanation = (f"{target} ranges {y.min():.3g} to {y.max():.3g} with median {y.median():.3g}; "
-                       "a mean-predictor baseline is the number to beat.")
+        explanation = (
+            f"{target} ranges {y.min():.3g} to {y.max():.3g} with median {y.median():.3g}; "
+            "a mean-predictor baseline is the number to beat."
+        )
     else:
         balance = y.astype(str).value_counts(normalize=True)
         ax.bar(balance.index, balance.to_numpy())
         ax.set_title(f"Target {target} balance")
-        explanation = (f"{target}={balance.index[0]} is {balance.iloc[0]:.1%} of {n:,} rows, so a majority-class "
-                       f"dummy scores {balance.iloc[0]:.1%}; the minority share is {balance.min():.1%}.")
+        explanation = (
+            f"{target}={balance.index[0]} is {balance.iloc[0]:.1%} of {n:,} rows, so a majority-class "
+            f"dummy scores {balance.iloc[0]:.1%}; the minority share is {balance.min():.1%}."
+        )
     paths.append(fig(2, "target_balance", f, explanation, state_dir))
 
     numeric = df.select_dtypes("number").drop(columns=[target], errors="ignore").iloc[:, :12]
@@ -470,15 +513,22 @@ def eda_figures(df: pd.DataFrame, *, target: str, time_col: str | None = None,
         rows = int(np.ceil(cols / 4))
         f, axes = plt.subplots(rows, 4, figsize=(12, 2.6 * rows))
         axes = np.atleast_1d(axes).ravel()
-        for ax, col in zip(axes, numeric.columns):
+        for ax, col in zip(axes, numeric.columns, strict=False):
             ax.hist(numeric[col].dropna(), bins=30)
             ax.set_title(str(col), fontsize=9)
         for ax in axes[cols:]:
             ax.axis("off")
         skewed = [str(c) for c in numeric.columns if abs(float(numeric[c].skew())) > 1]
-        paths.append(fig(2, "distributions", f,
-                         f"Histograms of {cols} numeric features; {len(skewed)} are strongly skewed "
-                         f"({', '.join(skewed[:5]) or 'none'}), which matters for scaling and outliers.", state_dir))
+        paths.append(
+            fig(
+                2,
+                "distributions",
+                f,
+                f"Histograms of {cols} numeric features; {len(skewed)} are strongly skewed "
+                f"({', '.join(skewed[:5]) or 'none'}), which matters for scaling and outliers.",
+                state_dir,
+            )
+        )
 
     with_target = df.select_dtypes("number").iloc[:, :30]
     if target in df.columns and target not in with_target.columns:
@@ -493,9 +543,17 @@ def eda_figures(df: pd.DataFrame, *, target: str, time_col: str | None = None,
         ax.set_yticklabels([str(c) for c in corr.columns], fontsize=7)
         f.colorbar(image)
         ax.set_title("Correlations")
-        ranked = corr[target].drop(target).abs().sort_values(ascending=False) if target in corr.columns else pd.Series(dtype=float)
-        explanation = (f"Strongest correlation with {target}: {ranked.index[0]} ({ranked.iloc[0]:.2f}); anything "
-                       "above 0.95 is a leakage suspect." if len(ranked) else "Correlations between numeric features.")
+        ranked = (
+            corr[target].drop(target).abs().sort_values(ascending=False)
+            if target in corr.columns
+            else pd.Series(dtype=float)
+        )
+        explanation = (
+            f"Strongest correlation with {target}: {ranked.index[0]} ({ranked.iloc[0]:.2f}); anything "
+            "above 0.95 is a leakage suspect."
+            if len(ranked)
+            else "Correlations between numeric features."
+        )
         paths.append(fig(2, "correlations", f, explanation, state_dir))
 
     datetime_cols = [c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])]
@@ -506,7 +564,14 @@ def eda_figures(df: pd.DataFrame, *, target: str, time_col: str | None = None,
         ax.plot([str(p) for p in counts.index], counts.to_numpy())
         ax.tick_params(axis="x", rotation=90, labelsize=7)
         ax.set_title(f"Rows per month over {tcol}")
-        paths.append(fig(2, "temporal_coverage", f,
-                         f"{tcol} spans {str(df[tcol].min())[:10]} to {str(df[tcol].max())[:10]} over {len(counts)} months; "
-                         "a chronological split must hold out the latest period.", state_dir))
+        paths.append(
+            fig(
+                2,
+                "temporal_coverage",
+                f,
+                f"{tcol} spans {str(df[tcol].min())[:10]} to {str(df[tcol].max())[:10]} over {len(counts)} months; "
+                "a chronological split must hold out the latest period.",
+                state_dir,
+            )
+        )
     return paths

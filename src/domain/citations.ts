@@ -20,4 +20,3 @@ export const CITES = {
   regional_agreement: "7 CFR 275.3(d)",
 } as const;
 
-export type CiteId = keyof typeof CITES;

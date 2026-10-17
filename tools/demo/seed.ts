@@ -9,8 +9,8 @@
  * Access: none - start-up script; blocked when the environment is production.
  */
 import { syncWorkflowMarks } from '../../src/domain/stages.js';
-import { openDb, type Db } from '../../src/db/client.js';
-import { loadAgencyConfig, type AgencyConfig } from '../../src/config.js';
+import { openLocalDb, type Db } from '../../src/db/client.js';
+import { loadStateConfig, type AgencyConfig } from '../../src/config.js';
 import { Audit } from '../../src/audit/chain.js';
 import { AuthService } from '../../src/auth/service.js';
 import { seedRules } from '../../src/rules/store.js';
@@ -408,9 +408,9 @@ if (process.argv[1] && process.argv[1].endsWith('seed.ts') && process.argv[2] ==
 } else if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
   // Usage: seed.ts [folder]. The folder is the argument, else QCP_DB_DIR, else data/pgdata. It only seeds an empty database, so running it twice cannot damage one.
   const dir = process.argv[2] ?? process.env.QCP_DB_DIR ?? 'data/pgdata';
-  const cfg = loadAgencyConfig();
+  const cfg = loadStateConfig();
   if (cfg.environment === 'production') { console.error('Refusing to seed: the demo seed is only for test and training deployments.'); process.exit(1); }
-  const db = await openDb(dir);
+  const db = await openLocalDb(dir);
   const existing = (await db.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM users')).rows[0].n;
   if (existing > 0) { console.error(`Refusing to seed ${dir}: it already has ${existing} users. Seeding only fills an empty database; give a new folder to start fresh.`); await db.close(); process.exit(1); }
   await bindAgency(db, cfg.agencyId, { allowOwner: true });

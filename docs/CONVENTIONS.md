@@ -40,6 +40,25 @@ Rules:
 
 For a new file, run `npm run headers:fix -- path/to/file`. It adds the license lines and the correct `@module`, and a stub whose `TODO` lines fail the check until a person fills them in with what the file really does.
 
+## Scripts
+
+`package.json` is the one list of scripts. Every shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/` or `ml_pipeline/` is run by a `package.json` script, imported by one that is, or named in `HELPERS` in `scripts/check-scripts.ts` with the program that imports it.
+
+1. Put a new script in `scripts/` (checks and admin jobs) or `tools/` (developer tools). Give it top matter like any source file.
+2. Add a `package.json` script for it, named `area:action` (`db:check`, `perf:load`). Pass arguments after `--`: `npm run perf:check -- 80`.
+3. A one-off job is deleted after it runs. Git history keeps it, and `docs/CHANGELOG.md` says what it did.
+4. Scripts written during analysis or a chat session stay out of the repo unless they get a `package.json` script.
+
+| Check | Command | Runs in |
+|---|---|---|
+| Every script file is listed | `npm run check:scripts` | `npm run verify`, `git commit` |
+| Python lint and format (Ruff, `ruff.toml`) | `npm run lint:py` | `npm run verify`, `git commit` when Ruff is installed |
+| Shell lint (ShellCheck) | `npm run lint:sh` | `npm run verify`, `git commit` when ShellCheck is installed |
+| Unused files, exports and dependencies (knip, `knip.json`) | `npm run lint:dead` | `npm run verify` |
+| All four | `npm run lint` | by hand |
+
+Ruff and ShellCheck are Python tools, installed like `reuse`: `pipx install ruff shellcheck-py`. knip is a dev dependency.
+
 ## State settings
 
 A behaviour a State may tune is a setting, never a constant. The first example is the `qcSafeguards` block in `src/config.ts` (sample wall, rule bound, error label).

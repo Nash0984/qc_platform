@@ -89,6 +89,7 @@ export function sources(): Bm25 { return (sourceIndex ??= new Bm25(sourceChunks(
 export interface VectorIndex { id: string; configured(): boolean; search(question: string, max: number): { id: string; score: number }[] }
 export const PlaceholderVectorIndex: VectorIndex = { id: 'placeholder', configured: () => false, search: () => [] };
 let vectorIndex: VectorIndex = PlaceholderVectorIndex;
+/** @public Extension point: a deployment sets its vector index here at start-up. No caller in this repo yet. */
 export function setVectorIndex(v: VectorIndex): void { vectorIndex = v; }
 
 /** Best passages for a question: rules in force first (they are what the engine runs), then source text. */

@@ -10,6 +10,7 @@
 set -euo pipefail
 NAME="${1:?usage: first-admin.sh \"Full Name\" email}"; EMAIL="${2:?usage: first-admin.sh \"Full Name\" email}"
 FILE=./qcp-secrets.env
+# shellcheck source=/dev/null
 if [ -f "$FILE" ]; then echo "Using saved $FILE"; set -a; . "$FILE"; set +a
 else
   read -r -s -p "Paste the Neon connection string (input hidden): " DATABASE_URL; echo

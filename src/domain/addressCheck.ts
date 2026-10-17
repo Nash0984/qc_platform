@@ -31,6 +31,7 @@ export const testAddressProvider: AddressCheckProvider = {
 };
 
 const registry = new Map<string, AddressCheckProvider>([[testAddressProvider.name, testAddressProvider]]);
+/** @public Extension point: a State deployment registers its vendor here at start-up. No caller in this repo yet. */
 export function registerAddressProvider(p: AddressCheckProvider): void { registry.set(p.name, p); }
 
 /**
