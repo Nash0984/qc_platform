@@ -63,6 +63,8 @@ async function world() {
         allowInsecureHttp: true,
       },
     ];
+    // X-21.1: the test provider is the only host this deployment may call.
+    c.outboundHosts = [new URL(ISSUER).host];
   });
   const uid = (
     await e.db.query<any>(

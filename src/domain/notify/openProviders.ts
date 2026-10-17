@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sends email through any SMTP server (Nodemailer, open source) and text messages through any self-hosted HTTP text gateway, as one notification provider named "open-source". A State runs its own mail server and gateway, so no vendor sees the messages.
+ * @file Sends email through any SMTP server (Nodemailer, open source) and text messages through any self-hosted HTTP text gateway, as one notification provider named "open-source". A State runs its own mail server and gateway, so no vendor sees the messages. Both must be on the deployment's outboundHosts list (X-21.1).
  * @module domain/notify/openProviders
- * @see DE-5.6
+ * @see DE-5.6; X-21.1
  * @remarks
  * Data handled: recipient address or number and message body pass through to the State's own mail server or text gateway; nothing is stored here. Server credentials are read from the environment (SMTP_URL, SMS_GATEWAY_URL, SMS_GATEWAY_TOKEN) and never logged.
  * Access: enforced by caller; the provider is registered at start-up only when its settings are present.
  */
 import nodemailer from "nodemailer";
 import { DomainError } from "../errors.js";
+import { checkOutbound } from "../../outbound.js";
 import type { OutboundMessage, Provider, SendResult } from "./providers.js";
 
 export interface OpenProviderSettings {
@@ -18,6 +19,8 @@ export interface OpenProviderSettings {
   from?: string;
   smsUrl?: string;
   smsToken?: string;
+  /** X-21.1: the deployment's outboundHosts. The mail server and the text gateway must both be on it. */
+  outboundHosts: readonly string[];
 }
 
 export class OpenSourceProvider implements Provider {
@@ -27,6 +30,9 @@ export class OpenSourceProvider implements Provider {
     private s: OpenProviderSettings,
     private fetcher: typeof fetch = fetch,
   ) {
+    // X-21.1: refuse at start-up a mail server or text gateway that is not on the deployment's list.
+    if (s.smtpUrl) checkOutbound(s.smtpUrl, s.outboundHosts);
+    if (s.smsUrl) checkOutbound(s.smsUrl, s.outboundHosts);
     if (s.smtpUrl) this.mail = nodemailer.createTransport(s.smtpUrl);
   }
 
@@ -38,6 +44,7 @@ export class OpenSourceProvider implements Provider {
           "Email is not set up for this state.",
           503,
         );
+      checkOutbound(this.s.smtpUrl!, this.s.outboundHosts);
       const r = await this.mail.sendMail({
         from: this.s.from,
         to: m.to,
@@ -53,6 +60,7 @@ export class OpenSourceProvider implements Provider {
           "Text messages are not set up for this state.",
           503,
         );
+      checkOutbound(this.s.smsUrl, this.s.outboundHosts);
       const res = await this.fetcher(this.s.smsUrl, {
         method: "POST",
         headers: {
@@ -82,9 +90,11 @@ export class OpenSourceProvider implements Provider {
 
 /** Builds the provider from the environment, or returns null when neither email nor text is set up. */
 export function openProviderFromEnv(
-  env = process.env,
+  env: NodeJS.ProcessEnv = process.env,
+  outboundHosts: readonly string[] = [],
 ): OpenSourceProvider | null {
   const s: OpenProviderSettings = {
+    outboundHosts,
     smtpUrl: env.SMTP_URL,
     from: env.SMTP_FROM,
     smsUrl: env.SMS_GATEWAY_URL,
