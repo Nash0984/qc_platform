@@ -11,7 +11,7 @@
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { S, api, has } from "@/lib/api";
+import { S, api, has, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -68,10 +68,7 @@ const OUTCOMES: [string, string][] = [
   ["checked_fixed", "Checked and fixed"],
   ["not_needed", "Not needed"],
 ];
-const err = (e: unknown) =>
-  toast.error(
-    e instanceof Error ? e.message : "Something went wrong. Try again.",
-  );
+const err = (e: unknown) => toast.error(errText(e));
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -340,7 +337,7 @@ export default function PreApprovalChecks() {
     <div>
       <PageHead
         title="Extra checks before approval"
-        sub="Cases that may need a second look at one part, such as wages or shelter costs, before you approve."
+        sub="Cases where one part, such as wages or shelter costs, may need checking before you approve. This is not the Extra check list, which QC reviewers use on sampled cases."
       />
       <div className="usa-alert usa-alert--info usa-alert--slim mb-4">
         <div className="usa-alert__body">
@@ -357,8 +354,10 @@ export default function PreApprovalChecks() {
       )}
       {v.uncheckedCases > 0 && (
         <Banner>
-          {v.uncheckedCases} cases could not be checked in the last run. A case
-          that is not listed here was not necessarily clear.
+          {v.uncheckedCases === 1
+            ? "1 case could not be checked in the last run."
+            : `${v.uncheckedCases} cases could not be checked in the last run.`}{" "}
+          A case not listed here may still have errors.
         </Banner>
       )}
 

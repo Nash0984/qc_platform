@@ -114,7 +114,7 @@ export function registerAdminRoutes(h: Hub): void {
           .trim()
           .min(3)
           .max(500)
-          .default("Switched off by an administrator"),
+          .default("Turned off by an administrator"),
       })
       .parse(req.body ?? {});
     if (

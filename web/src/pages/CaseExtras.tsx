@@ -204,7 +204,7 @@ export function RegionalPanel({
   return (
     <Panel
       title="Regional Office outcome"
-      hint="Record what the FNA Regional Office decided after the case was released."
+      hint="Record what the Federal Regional Office decided after the case was sent to the Federal office."
     >
       {(data ?? []).map((o) => (
         <div key={o.id} className="mb-2 border-b pb-2 text-sm">

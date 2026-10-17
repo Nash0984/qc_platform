@@ -298,6 +298,17 @@ export function Shell({
     <div className="border-t p-3 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
       <div>{S.me?.user?.roles?.map(roleName).join(", ")}</div>
+      <a
+        href="#/account"
+        onClick={(e) => {
+          e.preventDefault();
+          go("/account");
+        }}
+        aria-current={route.startsWith("/account") ? "page" : undefined}
+        className="usa-link margin-top-1 block"
+      >
+        My account
+      </a>
       <HelpButton className="usa-button usa-button--unstyled margin-top-1 text-left" />
       <div className="mt-2 flex gap-2">
         <button

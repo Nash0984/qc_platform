@@ -28,6 +28,8 @@ import {
   canOpen,
   recheckSoon,
   recheckTrip,
+  ApiError,
+  type PageView,
 } from "@/lib/api";
 import { StepUpProvider } from "@/lib/hooks";
 import { Auth } from "@/components/app/Auth";
@@ -106,7 +108,12 @@ export default function App() {
       setAuthed(full);
     } catch (e) {
       setAuthed(false);
-      setBootErr((e as Error).message || "Could not reach the server");
+      // A network failure throws a raw browser error ("Failed to fetch"); people see plain words instead.
+      setBootErr(
+        e instanceof ApiError && e.message
+          ? e.message
+          : "The app could not connect to the server.",
+      );
     }
     setReady(true);
   }, []);
@@ -144,23 +151,24 @@ export default function App() {
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
     const brand = S.pub?.brand?.product || "QC Platform";
     const h1 = document.querySelector("#main h1")?.textContent?.trim();
-    document.title = `${h1 || (k ? (k[0].toUpperCase() + k.slice(1)).replace(/-/g, " ") : "Home")} · ${brand}`;
+    // Before the heading renders, the menu label from the page registry names the tab, never the route key.
+    const menu = (S.me?.pages as PageView[] | undefined)?.find(
+      (p) => p.key === (k ?? ""),
+    )?.label;
+    document.title = `${h1 || menu || brand} · ${brand}`;
     document.getElementById("main")?.focus();
   }, [route]);
   if (!ready) return <Loading />;
   if (bootErr)
     return (
       <div className="mx-auto max-w-md p-10">
-        <ErrorBox e={{ message: bootErr }} />
-        <button
-          className="mt-4 rounded-md border px-4 py-2 text-sm"
-          onClick={() => {
+        <ErrorBox
+          e={{ message: `${bootErr} Check your network.` }}
+          retry={() => {
             setReady(false);
             boot();
           }}
-        >
-          Try again
-        </button>
+        />
       </div>
     );
   if (!authed)

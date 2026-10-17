@@ -67,7 +67,7 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
         ...(b.helpPhone ? { phone: b.helpPhone } : {}),
         ...(b.helpEmail ? { email: b.helpEmail } : {}),
       },
-      c("qc_director", "State QC Director"),
+      c("qc_director", "State QC director"),
       c("policy_unit", "Policy unit"),
       c("policy_unit_lead", "Policy unit lead"),
       c("fns_regional_office", "FNS regional office"),

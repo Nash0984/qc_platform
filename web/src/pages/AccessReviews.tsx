@@ -83,7 +83,7 @@ export default function AccessReviews() {
       {watch.data && !watch.data.accountWatch?.running && (
         <Banner tone="warn">
           Automatic account checks are off, so no review can open. Ask your
-          technical team to turn on scheduled jobs on one server.
+          technical team to turn them on.
         </Banner>
       )}
       <Panel title="Reviews" className="mb-4">
@@ -182,7 +182,7 @@ function ReviewAccounts({
       if (decision === "remove") await stepUp(send);
       else await send();
       toast.success(
-        decision === "keep" ? "Kept" : "Removed. The account is switched off.",
+        decision === "keep" ? "Kept" : "Removed. The account is turned off.",
       );
       setRemoving(null);
       setNote("");
@@ -271,7 +271,7 @@ function ReviewAccounts({
           <DialogHeader>
             <DialogTitle>Remove {removing?.name}'s access?</DialogTitle>
             <DialogDescription>
-              The account is switched off now and every session ends. An
+              The account is turned off now and every session ends. An
               administrator can switch it back on later. If the account comes
               from the State's sign-in system, also ask the identity team to
               remove the person's groups.

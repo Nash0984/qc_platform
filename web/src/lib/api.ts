@@ -86,13 +86,28 @@ async function request<T>(
     window.dispatchEvent(new Event("qc:signed-out"));
   if (!res.ok)
     throw new ApiError(
-      j?.message || res.statusText,
+      j?.message || noMessage(res.status),
       res.status,
       j?.error,
       j?.detail,
     );
   return j as T;
 }
+/** Words for a failed request that came back without a message: never the raw HTTP status text. */
+const noMessage = (status: number): string =>
+  status >= 500 || status === 0
+    ? "The server did not answer."
+    : status === 404
+      ? "That item was not found."
+      : status === 403
+        ? "You do not have access to this."
+        : "The server did not accept the request.";
+
+/** Words for a failed action. Server messages pass through; a browser network failure (a TypeError such as "Failed to fetch") and anything without a message become plain words. */
+export const errText = (e: unknown): string =>
+  e instanceof Error && e.message && !(e instanceof TypeError)
+    ? e.message
+    : "That did not save. Check your connection and try again. If it keeps happening, tell your supervisor.";
 
 /** Fetches a file the server builds (a PDF, say) and saves it. A refusal is thrown as an ApiError with the server's message, not shown as a broken page. */
 export async function saveFile(
@@ -107,7 +122,11 @@ export async function saveFile(
     } catch {
       /* empty */
     }
-    throw new ApiError(j?.message || res.statusText, res.status, j?.error);
+    throw new ApiError(
+      j?.message || noMessage(res.status),
+      res.status,
+      j?.error,
+    );
   }
   const name =
     /filename="([^"]+)"/.exec(

@@ -938,12 +938,12 @@ export class CaseService {
     if (k === "clearance")
       items.push({
         ok: false,
-        text: "Waiting for second-party review by a supervisor",
+        text: "Waiting for a supervisor to clear it (clearance)",
       });
     if (k === "cleared")
       items.push({
         ok: false,
-        text: "Cleared. Transmitted by the State QC Director in a batch",
+        text: "Cleared. The State QC director approves the Federal upload file for a batch of cases",
       });
     return { items, ok: items.length > 0 && items.every((i) => i.ok) };
   }
@@ -1123,7 +1123,7 @@ export class CaseService {
         p,
         "case.advance",
         id,
-        "a QA review ends at second-party review and is never sent to the Federal office",
+        "A QA review ends at clearance and is never sent to the Federal office",
       );
     const set: Record<string, any> = { stage: next };
     if (kindAt(this.marks, next) === "clearance") {
@@ -1423,7 +1423,7 @@ export class CaseService {
     if (r.stage !== this.marks.clearance)
       throw new DomainError(
         "wrong_stage",
-        "Case is not awaiting second-party review",
+        "This case is not waiting for clearance. Refresh the page to see its stage.",
         409,
       );
     const dec = this.policy.canDecide(p, "HG-3", { case: this.ref(r) });
@@ -1509,7 +1509,7 @@ export class CaseService {
       this.hist(
         s.data,
         p,
-        `Cleared by second-party review${am.length ? ` with ${am.length} recorded amendment(s)` : ""}`,
+        `A supervisor cleared the case${am.length ? ` with ${am.length} recorded ${am.length === 1 ? "amendment" : "amendments"}` : ""}`,
       );
       // Freeze first: if the stage change then fails, the case stays awaiting clearance and a retry finds the same frozen result (inputs cannot change at this stage).
       await this.freezeResult(p, r, s);
@@ -1571,7 +1571,7 @@ export class CaseService {
     )
       throw new DomainError(
         "bad_stage",
-        "A case can only be moved to a stage before second-party review",
+        "A case can only be moved to a stage before clearance",
         400,
       );
     if (r.stage >= this.marks.clearance)
@@ -1579,7 +1579,7 @@ export class CaseService {
         p,
         "case.move_stage",
         id,
-        "a case in or past second-party review cannot be moved this way",
+        "A case in or past clearance cannot be moved this way",
       );
     if (toStage === r.stage)
       throw new DomainError(
@@ -1757,7 +1757,7 @@ export class CaseService {
         p,
         "transmittal.draft",
         undefined,
-        "only the State QC Director drafts transmittals",
+        "Only the State QC director can make the Federal upload file",
       );
     const open = await q<any>(
       this.db,

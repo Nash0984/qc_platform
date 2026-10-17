@@ -104,6 +104,9 @@ Use these plain meanings beside the terms. The regulation or handbook section is
 | Checked, no change needed   | The worker looked at the element and the case was right as it was                                                                        |
 | Checked and fixed           | The worker looked at the element and corrected the case                                                                                  |
 | Not needed                  | The worker judged the check did not apply. A reason is needed                                                                            |
+| Not checked                 | Extra check list only: the case was on the list but no one has looked at it yet                                                          |
+| State figure                | The amount the State issued, as the eligibility worker authorized it                                                                     |
+| QC figure                   | The amount the QC reviewer finds correct                                                                                                 |
 | Call center staff           | Staff who answer calls and may read the extra check note for a case. They cannot record an answer                                        |
 | No check yet                | The list has not found a pattern for this element, or has too few cases. The reason is shown beside it                                   |
 
@@ -114,6 +117,14 @@ Page-specific meanings that are not in the table must be added here before use.
 - The list screen is "Extra check list". Say "the list" for it, never "the screen".
 - USDA renamed the Food and Nutrition Service (FNS) the Food and Nutrition Administration (FNA) on June 1, 2026. On first use on a page write "Food and Nutrition Administration (FNA, formerly FNS)". Regulation and handbook titles keep the name printed in the source. Open question for Graham: how long to keep "formerly FNS".
 
+- One name per thing (decided 2026-10-17). Screens read these from `web/src/lib/terms.ts`, so a word changes in one place:
+  - The second-party review stage is "Clearance", the name the State's settings give the stage (`workflow.stageKinds.clearance`). Menu, page title, buttons ("Send to clearance", "Clear the case"), banners and history use it. "Second-party review" appears only as its explanation.
+  - The extra step after the password is the "second sign-in step" (authenticator code, passkey or security key). Never "second factor", "second step" or "MFA" alone.
+  - The State's amount is the "State figure" (what the eligibility worker authorized). The reviewer's amount is the "QC figure". Never "EW", "Certified" or "Authorized" as a label.
+  - The Federal side is the "Federal office". On first use on a page, name the agency as above. Cases are "sent to the Federal office".
+  - The file this app makes for SNAP-QCS is the "Federal upload file". The app makes and approves it. It does not send it, so no label says it does. The menu page is "Federal upload file".
+  - An account that cannot sign in is "turned off", never "switched off".
+  - Permission names never show as labels. `web/src/lib/permissionLabels.ts` holds the plain label for each; the name stays in the tooltip.
 - Never call the code that decides who may do what an "engine". It is the "access rules" (page: Access settings). "Engine" is kept for the eligibility engine only, so the two are never confused. (user decision 2026-10-14)
 
 ## Letters and notices

@@ -48,7 +48,7 @@ const TRIGGER: Record<string, string> = {
   days_to_deadline: "Days left before the deadline",
   days_in_stage: "Days a case has sat in one stage",
   item_missing: "A required item is missing",
-  federal_return: "FNA sent a case back",
+  federal_return: "The Federal office (FNA) sent a case back",
   returned_mail: "A letter came back undelivered",
   plan_due_soon: "A corrective action plan is nearly due",
   plan_overdue: "A corrective action plan is past its due date",
@@ -80,7 +80,7 @@ const unitWord = (t: string) => (isPct(t) ? "percent" : "days");
 const WHO: Record<string, string> = {
   reviewer: "The QC reviewer on the case",
   supervisor: "That person's supervisor",
-  manager: "Managers who receive passed-on alerts",
+  manager: "Supervisors who get alerts that staff send them",
   owner: "The person who owns the plan or correction",
   qa_lead: "QA leads (who manage the QA sample)",
   decider: "Directors who decide rule changes",
@@ -108,14 +108,21 @@ export default function Alerts() {
           title="Alerts"
           sub="Set up the rules that send reminders about deadlines, cases and office error rates to staff."
         />
-        {admin ? <Rules /> : <Empty>Your role has no alerts.</Empty>}
+        {admin ? (
+          <Rules />
+        ) : (
+          <Empty>
+            Alerts are not part of your role. Ask your supervisor if you need
+            them.
+          </Empty>
+        )}
       </>
     );
   return (
     <>
       <PageHead
         title="Alerts"
-        sub="Reminders about deadlines and cases that need attention."
+        sub="Reminders from the alert rules your State sets up. The Notifications page holds deadlines and decisions on your own cases."
       />
       <Tabs defaultValue="inbox">
         <TabsList className="mb-4">
@@ -202,7 +209,7 @@ function Inbox() {
                   size="sm"
                   onClick={() => setEsc({ id: a.id, note: "" })}
                 >
-                  Pass to my supervisor
+                  Send to my supervisor
                 </Button>
               </div>
               {esc?.id === a.id && (
@@ -305,7 +312,7 @@ function Prefs() {
           <p className="usa-hint">{NO_EMAIL}</p>
         )}
         <Actions>
-          <Button type="submit">Save</Button>
+          <Button type="submit">Save alert settings</Button>
         </Actions>
       </Form>
     </Panel>
@@ -384,7 +391,7 @@ function Rules() {
             Your State sets each number: days, or the percent an office error
             rate must pass.
           </li>
-          <li>Rules start switched off. Turn on each one you want.</li>
+          <li>Rules start turned off. Turn on each one you want.</li>
           <li>
             The 6%, 8% and 10% lines are the payment error rate levels where the
             State's share of benefit costs goes up (cost-share bands). Change or

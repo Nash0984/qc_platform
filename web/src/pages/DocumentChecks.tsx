@@ -11,7 +11,7 @@
  */
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { api, has, fmtD } from "@/lib/api";
+import { api, has, fmtD, errText } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,11 +41,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { fmtLong } from "@/lib/terms";
 
-const err = (e: unknown) =>
-  toast.error(
-    e instanceof Error ? e.message : "Something went wrong. Try again.",
-  );
+const err = (e: unknown) => toast.error(errText(e));
 const CODES: [string, string][] = [
   ["damaged", "Damaged or cut off"],
   ["blank", "Blank"],
@@ -390,7 +388,7 @@ function Restricted() {
         <p className="mb-2 text-sm text-muted-foreground">
           Last change
           {s.data.restrictedIncomeChangedAt
-            ? ` on ${fmtD(s.data.restrictedIncomeChangedAt)}`
+            ? ` on ${fmtLong(s.data.restrictedIncomeChangedAt)}`
             : ""}
           : {s.data.restrictedIncomeReason}
         </p>

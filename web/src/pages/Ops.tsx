@@ -68,7 +68,7 @@ const err = (e: unknown) => toast.error((e as Error).message);
 const TARGET: Record<string, string> = {
   availability_pct: "Uptime (percent)",
   backup_interval_hours: "Hours between backups",
-  rpo_minutes: "Most data we can lose (minutes)",
+  rpo_minutes: "Most data that can be lost (minutes)",
   rto_minutes: "Longest time to get back up (minutes)",
   restore_test_interval_days: "Days between restore tests",
   scan_fix_days_critical: "Days to fix a critical scan finding",
@@ -81,7 +81,7 @@ const TARGET: Record<string, string> = {
 };
 const EVID: Record<string, string> = {
   dependency_scan: "Check of software parts for known flaws",
-  code_scan: "Scan of our own code",
+  code_scan: "Scan of the app's code",
   pen_test: "Security test by an outside team",
   restore_test: "Test of restoring from backup",
   incident_drill: "Practice incident",
@@ -177,7 +177,7 @@ const state = (k: string, v: any): "missing" | "bad" | "ok" | null => {
 const TAG = {
   missing: <Chip tone="warn">Nothing on file</Chip>,
   bad: <Chip tone="bad">Needs attention</Chip>,
-  ok: <Chip tone="ok">OK</Chip>,
+  ok: <Chip tone="ok">Meets target</Chip>,
 };
 
 function Status({ onRecord }: { onRecord?: () => void }) {
@@ -198,7 +198,7 @@ function Status({ onRecord }: { onRecord?: () => void }) {
         <Banner tone="warn">
           Automatic account checks are off. Inactive accounts, account reviews
           and security notices wait until they run. Ask your technical team to
-          turn on scheduled jobs on one server.
+          turn them on.
         </Banner>
       )}
       <Panel
@@ -654,7 +654,7 @@ function Releases({ can }: { can: boolean }) {
     [
       "back",
       f.action !== "rollback" || f.rolledBackTo.trim(),
-      "Enter the version we went back to",
+      "Enter the version that was restored",
     ],
     ["appr", !!f.approvedBy, "Say who approved it"],
     ["notes", f.notes.trim().length >= 5, "Write at least 5 characters"],
@@ -730,7 +730,7 @@ function Releases({ can }: { can: boolean }) {
             {f.action === "rollback" && (
               <TextField
                 className="max-w-sm"
-                label="Version we went back to"
+                label="Version restored"
                 id={chk.id("back")}
                 error={chk.err("back")}
                 value={f.rolledBackTo}
@@ -770,7 +770,7 @@ function Releases({ can }: { can: boolean }) {
                 label="Approved by"
                 id={chk.id("appr")}
                 error={chk.err("appr")}
-                hint="The approver's account ID."
+                hint="The list of people is not available to you, so enter the approver's account ID. An administrator can find it on the Accounts page."
                 value={f.approvedBy}
                 onChange={(e) => setF({ ...f, approvedBy: e.target.value })}
               />
