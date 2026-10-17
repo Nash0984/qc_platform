@@ -83,7 +83,7 @@ with sync_playwright() as p:
     box = page.get_by_label("Your question")
     box.fill("What is the standard deduction for a household?")
     box.press("Enter")
-    page.get_by_text("Recorded at").first.wait_for(timeout=20000)
+    page.get_by_text("Saved in the audit log").first.wait_for(timeout=20000)
     body = page.inner_text("body")
     step(
         page,
@@ -114,7 +114,7 @@ with sync_playwright() as p:
     box.fill("What about a household of three people?")
     box.press("Enter")
     for _ in range(40):
-        if page.inner_text("body").count("Recorded at") >= 2:
+        if page.inner_text("body").count("Saved in the audit log") >= 2:
             break
         time.sleep(0.5)
     step(
@@ -139,7 +139,7 @@ with sync_playwright() as p:
     page.get_by_label("About case").select_option(index=1)
     box.fill("Why is this case an error?")
     box.press("Enter")
-    page.get_by_text("Recorded at").first.wait_for(timeout=20000)
+    page.get_by_text("Saved in the audit log").first.wait_for(timeout=20000)
     step(
         page,
         "10-chat-with-case",
