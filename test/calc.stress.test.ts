@@ -175,6 +175,8 @@ test("stress: with a full certified record, every available feature is finite an
         bbce: r() < 0.5,
         suaAnchorCents: 40000,
         reportedAmountsCents: [i.earned, i.unearned, i.rent, i.util],
+        // The benefit the State certified (RAWBEN). It can differ from the recompute, so it is drawn on its own.
+        authorizedAllotmentCents: Math.floor(r() * 200000),
       },
     });
     for (const n of FEATURE_NAMES) {
