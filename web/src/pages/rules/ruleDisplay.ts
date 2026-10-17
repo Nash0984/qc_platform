@@ -30,7 +30,7 @@ export type RuleRow = {
   problems: number;
 };
 export type Health = {
-  asOf: string;
+  rulesInForceOn: string;
   total: number;
   inForce: number;
   byTier: { tier: number; total: number; inForce: number }[];

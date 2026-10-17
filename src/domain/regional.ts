@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records the Regional Office outcome for a released case, with the elements it found differently from the State. Approved is recorded, a disagreement opens a dispute, and a return reopens the case at the stage the State named. Every outcome is also written to the case history as a 'regional' event.
+ * @file Records the Regional Office outcome for a released case, with the elements it found differently from the State. Approved is recorded, a disagreement opens a dispute, and a return reopens the case at the stage the State named. Every outcome is also written to the case history as a 'regional_office' event.
  * @module domain/regional
  * @see DE-2.1; DE-2.4; X-15.2; 7 CFR 275.3(d)
  * @remarks
@@ -165,7 +165,7 @@ export class RegionalService {
       );
       // DE-2.1: the outcome is part of the case history, so the history runs past release. It is not a stage change.
       await tx.query(
-        `INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,'regional',NULL,$3,'normal',$4,$5)`,
+        `INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,'regional_office',NULL,$3,'normal',$4,$5)`,
         [
           this.cfg.agencyId,
           caseId,

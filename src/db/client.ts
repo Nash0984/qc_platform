@@ -33,8 +33,8 @@ export interface Db extends Queryable {
 /** The schema files, in order. Before launch the first file is the whole schema and is edited in place; every database is then rebuilt from it. After launch, changes go in new numbered files and an applied file is never edited. */
 const MIGRATIONS = [
   "001_baseline.sql",
-  "002_chat_records.sql",
-  "003_case_event_regional.sql",
+  "002_chat_records_and_desk_aids.sql",
+  "003_case_history_regional_office.sql",
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), "utf8");

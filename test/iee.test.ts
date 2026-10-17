@@ -533,13 +533,13 @@ test("the State utility anchor comes from the platform rules for that State and 
   )!;
   const ca = withStateParameters(c, {
     rules,
-    scope: { asOf: "2026-10-01", state: "CA" },
+    scope: { rulesInForceOn: "2026-10-01", state: "CA" },
   });
   assert.deepEqual(ca.suaAnchorCents, { ok: true, value: 68600 });
   assert.deepEqual(
     withStateParameters(c, {
       rules,
-      scope: { asOf: "2026-09-30", state: "CA" },
+      scope: { rulesInForceOn: "2026-09-30", state: "CA" },
     }).suaAnchorCents,
     { ok: true, value: 66300 },
   );
@@ -547,7 +547,7 @@ test("the State utility anchor comes from the platform rules for that State and 
     (
       withStateParameters(c, {
         rules,
-        scope: { asOf: "2026-10-01", state: "ZZ" },
+        scope: { rulesInForceOn: "2026-10-01", state: "ZZ" },
       }).suaAnchorCents as any
     ).reason,
     "no_rule",
@@ -557,7 +557,7 @@ test("the State utility anchor comes from the platform rules for that State and 
     (
       withStateParameters(planted, {
         rules,
-        scope: { asOf: "2026-10-01", state: "CA" },
+        scope: { rulesInForceOn: "2026-10-01", state: "CA" },
       }).suaAnchorCents as any
     ).value,
     1,
@@ -566,7 +566,7 @@ test("the State utility anchor comes from the platform rules for that State and 
   assert.deepEqual(
     withStateParameters(noHh, {
       rules,
-      scope: { asOf: "2026-10-01", state: "CA" },
+      scope: { rulesInForceOn: "2026-10-01", state: "CA" },
     }).suaAnchorCents,
     { ok: false, reason: "household_size_unavailable" },
   );

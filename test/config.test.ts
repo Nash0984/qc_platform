@@ -33,7 +33,7 @@ test("Delaware starts from its own files: its identity, the shared roles, and no
     "Delaware has not chosen where a Regional Office return reopens, so none is set",
   );
   assert.equal(
-    de.documents?.retentionDays,
+    de.documents?.keepDays,
     undefined,
     "no retention period until Delaware sets one, so nothing is ever scheduled for disposal",
   );

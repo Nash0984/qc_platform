@@ -130,7 +130,7 @@ export type FactValue = number | boolean | string | null;
 export type Facts = Record<string, FactValue>;
 
 export interface Scope {
-  asOf: string;
+  rulesInForceOn: string;
   state?: string;
   office?: string;
 }

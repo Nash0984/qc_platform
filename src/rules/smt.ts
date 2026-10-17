@@ -325,7 +325,7 @@ export function proveResult(
     )
     .digest("hex");
   const head = [
-    `; Proof script. Rules as of ${scope.asOf}${scope.state ? `, State ${scope.state}` : ""}. Rule set SHA-256: ${ruleSetHash}`,
+    `; Proof script. Rules as of ${scope.rulesInForceOn}${scope.state ? `, State ${scope.state}` : ""}. Rule set SHA-256: ${ruleSetHash}`,
     `; ${used.size} rules used. Expected answer: unsat (the claimed result cannot be wrong).`,
     ...(strings.size
       ? [

@@ -76,7 +76,7 @@ export function openDecisions(cfg: AgencyConfig): OpenDecision[] {
       "The system cannot accept a return from the Regional Office until the State chooses the stage the case goes back to.",
       "State QC director",
     );
-  if (cfg.documents?.retentionDays === undefined)
+  if (cfg.documents?.keepDays === undefined)
     add(
       "retention",
       "How long records are kept",
@@ -85,9 +85,9 @@ export function openDecisions(cfg: AgencyConfig): OpenDecision[] {
       TECH,
       false,
     );
-  if (cfg.policyChat?.retentionDays === undefined)
+  if (cfg.policyChat?.keepDays === undefined)
     add(
-      "chat_retention",
+      "chat_keep_period",
       "How long policy chat records are kept",
       "With no period set, no policy chat question or answer is ever removed.",
       "State records officer",

@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { apiEnv } from "./support.js";
 import { AgencyConfigSchema, loadStateConfig } from "../src/config.js";
 import { PolicyChatService } from "../src/domain/policyChat/service.js";
-import { ChatRetentionService } from "../src/domain/policyChat/retention.js";
+import { ChatRecordKeepingService } from "../src/domain/policyChat/retention.js";
 
 const DAYS = 1100;
 
@@ -22,7 +22,7 @@ async function world(days: number | null = DAYS) {
   const e = await apiEnv((c) => {
     c.policyChat = {
       ...(c.policyChat as any),
-      retentionDays: days ?? undefined,
+      keepDays: days ?? undefined,
     };
   });
   const P = async (email: string) =>
@@ -43,7 +43,7 @@ async function world(days: number | null = DAYS) {
     e.svc,
     () => "2026-10-15",
   );
-  const keep = new ChatRetentionService(
+  const keep = new ChatRecordKeepingService(
     e.db,
     e.cfg,
     e.audit,
@@ -56,7 +56,7 @@ async function world(days: number | null = DAYS) {
   /** Moves an exchange's retention date into the past: the one field, with the hold fields, the trigger lets change. */
   const expire = (id: string) =>
     e.db.query(
-      "UPDATE policy_chat_exchanges SET retention_until = DATE '2020-01-01' WHERE id=$1",
+      "UPDATE policy_chat_exchanges SET keep_until = DATE '2020-01-01' WHERE id=$1",
       [id],
     );
   const exists = async (id: string) =>
@@ -70,7 +70,7 @@ test("X-19.14: a filed exchange carries the State's retention date and no hold",
   const id = await w.ask("What is the standard deduction for a household?");
   const row = (
     await w.e.db.query<any>(
-      "SELECT to_char(retention_until,'YYYY-MM-DD') AS until, legal_hold FROM policy_chat_exchanges WHERE id=$1",
+      "SELECT to_char(keep_until,'YYYY-MM-DD') AS until, hold FROM policy_chat_exchanges WHERE id=$1",
       [id],
     )
   ).rows[0];
@@ -78,7 +78,7 @@ test("X-19.14: a filed exchange carries the State's retention date and no hold",
     .toISOString()
     .slice(0, 10);
   assert.equal(row.until, want);
-  assert.equal(row.legal_hold, false);
+  assert.equal(row.hold, false);
 });
 
 test("X-19.14: a held exchange survives the retention sweep; an expired one is removed and the removal is logged", async () => {
@@ -101,7 +101,7 @@ test("X-19.14: a held exchange survives the retention sweep; an expired one is r
   ).rows[0];
   const detail = JSON.parse(log.detail);
   assert.deepEqual(
-    detail.removed.map((x: any) => [x.id, x.retentionUntil]),
+    detail.removed.map((x: any) => [x.id, x.keepUntil]),
     [[gone, "2020-01-01"]],
   );
   assert.equal(detail.keptOnHold, 1);
@@ -153,7 +153,7 @@ test("X-19.14: the database refuses any change but the retention and hold fields
       await tx.query("SELECT set_config('qc.chat_retention_sweep','on',true)");
       await tx.query("DELETE FROM policy_chat_exchanges WHERE id=$1", [id]);
     }),
-    /legal hold/,
+    /a policy chat exchange on hold cannot be removed/,
   );
 });
 
@@ -169,7 +169,7 @@ test("X-19.14: only a records approver sweeps and only a legal-hold holder place
 
 test("X-19.14: the retention period is the State's: no default, a State value is used, a value under 3 years is refused", async () => {
   assert.equal(
-    loadStateConfig("training").policyChat?.retentionDays,
+    loadStateConfig("training").policyChat?.keepDays,
     undefined,
     "the training State sets no period, so no chat record is ever removed there",
   );
@@ -177,22 +177,22 @@ test("X-19.14: the retention period is the State's: no default, a State value is
   const id = await w.ask("What is the standard deduction for a household?");
   const row = (
     await w.e.db.query<any>(
-      "SELECT retention_until FROM policy_chat_exchanges WHERE id=$1",
+      "SELECT keep_until FROM policy_chat_exchanges WHERE id=$1",
       [id],
     )
   ).rows[0];
-  assert.equal(row.retention_until, null);
+  assert.equal(row.keep_until, null);
   assert.deepEqual((await w.keep.sweep(w.director)).removed, []);
   const base = loadStateConfig("demo");
   const ok = AgencyConfigSchema.safeParse({
     ...base,
-    policyChat: { ...base.policyChat, retentionDays: 2555 },
+    policyChat: { ...base.policyChat, keepDays: 2555 },
   });
-  assert.equal(ok.success && ok.data.policyChat?.retentionDays, 2555);
+  assert.equal(ok.success && ok.data.policyChat?.keepDays, 2555);
   assert.equal(
     AgencyConfigSchema.safeParse({
       ...base,
-      policyChat: { ...base.policyChat, retentionDays: 365 },
+      policyChat: { ...base.policyChat, keepDays: 365 },
     }).success,
     false,
   );

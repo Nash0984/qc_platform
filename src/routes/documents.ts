@@ -45,12 +45,12 @@ export function registerDocumentRoutes(
   app.get("/api/cases/:id/document-checklist", async (req) => {
     const o = z
       .object({
-        asOf: z.string().optional(),
+        rulesInForceOn: z.string().optional(),
         codes: z.string().max(400).optional(),
       })
       .parse(req.query);
     return d.svc.checklist(await who(req), p(req).id, {
-      asOf: o.asOf,
+      rulesInForceOn: o.rulesInForceOn,
       codes: o.codes?.split(",").filter(Boolean),
     });
   });

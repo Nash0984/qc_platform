@@ -13,7 +13,7 @@ import { z } from "zod";
 import { RuleSet, RuleError, loadRuleRecords } from "../rules/index.js";
 import { eligibilitySchema } from "../domain/eligibility.js";
 import { utilityStandard } from "../domain/utility.js";
-import { asOfSampleMonth, type Inputs } from "../domain/calc.js";
+import { rulesInForceOnForSampleMonth, type Inputs } from "../domain/calc.js";
 
 export function registerCaseRoutes(h: Hub): void {
   const { app, d, svc, principalOf } = h;
@@ -125,18 +125,18 @@ export function registerCaseRoutes(h: Hub): void {
         status: "facts_missing",
         reason: "Record the utility facts first",
       };
-    const asOf = asOfSampleMonth(c.summary.sampleMonth);
+    const rulesInForceOn = rulesInForceOnForSampleMonth(c.summary.sampleMonth);
     try {
       const r = utilityStandard(
         { hh: sq.hh, ed: sq.ed, ...sq.uf },
         {
           rules: new RuleSet(await loadRuleRecords(d.db)),
-          scope: { asOf, state },
+          scope: { rulesInForceOn, state },
         },
       );
       return {
         ...r,
-        asOf,
+        rulesInForceOn,
         entered: sq.util,
         relation:
           r.amount === null

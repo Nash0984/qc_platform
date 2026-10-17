@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The documents on a case: versions with download, the retention date, legal hold and release, and the proposed disposal of documents past their date, with a second person approving.
+ * @file The documents on a case: versions with download, the retention date, hold and release, and the proposed disposal of documents past their date, with a second person approving.
  * @see X-6.1
  * @module components/app/documents/DocumentFiles
  * @remarks
  * Data handled: titles, dates, hold reasons and disposal reasons; a download hands the file to the browser for that click only and nothing is kept.
- * Access: anyone who can open the case sees the list; retention needs doc:retention:manage, holds need doc:legalhold, approving a disposal needs doc:dispose:approve and a different person from the proposer. The server enforces all of it.
+ * Access: anyone who can open the case sees the list; retention needs doc:retention:manage, holds need doc:hold, approving a disposal needs doc:dispose:approve and a different person from the proposer. The server enforces all of it.
  */
 import { useState } from "react";
 import { toast } from "sonner";
@@ -57,7 +57,7 @@ async function save(docId: string, version: number) {
 
 function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
   const [reason, setReason] = useState("");
-  const [until, setUntil] = useState(d.retentionUntil ?? "");
+  const [until, setUntil] = useState(d.keepUntil ?? "");
   const [cat, setCat] = useState(d.retentionCategory ?? "");
   const [tryR, setTryR] = useState(false);
   const [tryH, setTryH] = useState(false);
@@ -72,7 +72,7 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
     }
   };
   const manage = has("doc:retention:manage"),
-    hold = has("doc:legalhold");
+    hold = has("doc:hold");
   if (d.state === "disposed" || (!manage && !hold)) return null;
   const r5 = reason.trim().length >= 5;
   return (
@@ -122,31 +122,31 @@ function Lifecycle({ d, reload }: { d: any; reload: () => void }) {
         onChange={(e) => setReason(e.target.value)}
       />
       <Actions>
-        {hold && !d.legalHold && (
+        {hold && !d.hold && (
           <Button
             size="sm"
             variant="outline"
             onClick={() =>
-              r5 ? act("hold", { reason }, "Legal hold placed") : setTryH(true)
+              r5 ? act("hold", { reason }, "Hold placed") : setTryH(true)
             }
           >
-            Place a legal hold
+            Place a hold
           </Button>
         )}
-        {hold && d.legalHold && (
+        {hold && d.hold && (
           <Button
             size="sm"
             variant="outline"
             onClick={() =>
               r5
-                ? act("hold/release", { reason }, "Legal hold released")
+                ? act("hold/release", { reason }, "Hold released")
                 : setTryH(true)
             }
           >
-            Release the legal hold
+            Release the hold
           </Button>
         )}
-        {manage && d.scheduledForDisposal && !d.legalHold && (
+        {manage && d.scheduledForDisposal && !d.hold && (
           <Button
             size="sm"
             onClick={() =>
@@ -274,10 +274,10 @@ export function DocumentFiles({
                 </TableCell>
                 <TableCell>
                   {STATE[d.state] ?? d.state}
-                  {d.legalHold && (
+                  {d.hold && (
                     <div>
-                      <Chip tone="bad">Legal hold</Chip>
-                      <div className="text-sm">{d.legalHoldReason}</div>
+                      <Chip tone="bad">Hold</Chip>
+                      <div className="text-sm">{d.holdReason}</div>
                     </div>
                   )}
                   {d.scheduledForDisposal && (
@@ -286,7 +286,7 @@ export function DocumentFiles({
                     </div>
                   )}
                 </TableCell>
-                <TableCell>{d.retentionUntil ?? "Not set"}</TableCell>
+                <TableCell>{d.keepUntil ?? "Not set"}</TableCell>
                 <TableCell>
                   {d.versions.map((v: any) => (
                     <div key={v.version} className="text-sm">

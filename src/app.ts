@@ -133,7 +133,7 @@ import { registerPreApprovalRoutes } from "./routes/preApproval.js";
 import { registerCorrectiveActionRoutes } from "./routes/correctiveActions.js";
 import { registerTrainingRoutes } from "./routes/training.js";
 import { DeskAidService } from "./domain/deskAids.js";
-import { ChatRetentionService } from "./domain/policyChat/retention.js";
+import { ChatRecordKeepingService } from "./domain/policyChat/retention.js";
 import { registerCallCenterRoutes } from "./routes/callcenter.js";
 import { registerScimRoutes } from "./routes/scim.js";
 import { ScimService } from "./auth/scim.js";
@@ -402,7 +402,7 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   registerPolicyChatRoutes(app, {
-    retention: new ChatRetentionService(d.db, d.cfg, audit, todayYmd),
+    retention: new ChatRecordKeepingService(d.db, d.cfg, audit, todayYmd),
     svc: new PolicyChatService(
       d.db,
       d.cfg,

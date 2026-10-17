@@ -72,7 +72,7 @@ export function registerTrainingRoutes(
     async (req) => d.deskAids.get(await P(req), AidId.parse(req.params).id),
   );
   app.get(
-    "/api/training/module-flags",
+    "/api/training/modules-to-review",
     {
       schema: {
         operationId: "training.moduleFlagList",
@@ -89,7 +89,7 @@ export function registerTrainingRoutes(
       ),
   );
   app.post(
-    "/api/training/module-flags/:id/review",
+    "/api/training/modules-to-review/:id/review",
     {
       schema: {
         operationId: "training.moduleFlagReview",
