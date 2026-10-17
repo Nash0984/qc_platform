@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns one certified case (the agency's own figures and its computed FNS-380 lines) into the 19 numeric features the second-look rule lists read, in dollars, and returns each as a number or as unavailable with the inputs it needed. Nothing is defaulted: a missing fact never becomes zero or "low".
+ * @file Turns one certified case (the agency's own figures and its computed FNS-380 lines) into the 19 numeric features the second-look rule lists read, in dollars, and returns each as a number or as unavailable with the inputs it needed. Any input other than the certified figures, their calc result and the case facts is refused (X-16.40). Nothing is defaulted: a missing fact never becomes zero or "low".
  * @module domain/secondLookFeatures
- * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md; 7 CFR 275.11
+ * @see X-16.40; docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md; 7 CFR 275.11
  * @remarks
  * Data handled: household size, income, shelter and deduction amounts and yes/no facts about a case; no names, addresses or identifiers; nothing is stored here.
  * Access: none - pure computation; the caller decides who may screen a case.
  */
 import type { CalcResult, Inputs } from "./calc.js";
+import { DomainError } from "./errors.js";
 
 /**
  * Evidence contract for the extra check list (design: docs/SECOND_LOOK_DESIGN.md).
@@ -117,7 +118,21 @@ function utilitiesSua(
   return ok(dollars(anchor - util) > ELIGIBLE_BAND_DOLLARS ? 1 : 2);
 }
 
+/** The only keys a caller may pass. Anything else, such as the reviewer's QC-verified figures, is refused so it cannot feed a feature unseen (X-16.40). */
+const INPUT_KEYS: readonly string[] = [
+  "ew",
+  "result",
+  "cert",
+] satisfies (keyof SecondLookInput)[];
+
 export function secondLookFeatures(inp: SecondLookInput): FeatureSet {
+  const extra = Object.keys(inp).filter((k) => !INPUT_KEYS.includes(k));
+  if (extra.length)
+    throw new DomainError(
+      "uncertified_input",
+      `The extra check reads the agency's certified figures only. Remove: ${extra.join(", ")}.`,
+      400,
+    );
   const { ew, result: r, cert } = inp;
   const hhOk = Number.isInteger(ew.hh) && ew.hh >= 1;
   const money = (...v: number[]) => v.every((x) => isNum(x) && x >= 0);

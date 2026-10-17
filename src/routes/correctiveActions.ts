@@ -38,9 +38,17 @@ export function registerCorrectiveActionRoutes(
         to: z.enum(PLAN_STATUSES),
         note: z.string().max(1000).optional(),
         due: z.string().optional(),
+        owner: z.string().max(120).optional(),
       })
       .parse(req.body);
-    return d.svc.move(await d.principalOf(req), id(req), b.to, b.note, b.due);
+    return d.svc.move(
+      await d.principalOf(req),
+      id(req),
+      b.to,
+      b.note,
+      b.due,
+      b.owner,
+    );
   });
   app.get("/api/corrective-actions/:id/history", async (req) =>
     d.svc.history(await d.principalOf(req), id(req)),

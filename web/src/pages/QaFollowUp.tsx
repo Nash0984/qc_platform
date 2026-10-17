@@ -281,7 +281,7 @@ function Accountability() {
               {a.data.plans.map((x: any) => (
                 <TableRow key={x.id}>
                   <TableCell>{x.title}</TableCell>
-                  <TableCell>{x.owner ?? "No owner"}</TableCell>
+                  <TableCell>{x.owner ?? "No owner named"}</TableCell>
                   <TableCell>{x.status}</TableCell>
                   <TableCell>
                     {x.due ? fmtD(x.due) : "None"}{" "}
