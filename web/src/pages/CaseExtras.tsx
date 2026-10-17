@@ -60,7 +60,13 @@ type Entry = {
   reason?: string;
 };
 
-/** Case history: every stage move and assignment (who, when, why), with the work log entries that have no matching move, in one dated list. */
+const REGIONAL: Record<string, string> = {
+  approved: "Regional Office approved the review",
+  returned: "Regional Office returned the case",
+  disagreement: "Regional Office disagreed with the finding",
+};
+
+/** Case history: every stage move, assignment and Regional Office outcome (who, when, why), with the work log entries that have no matching move, in one dated list. */
 export function CaseHistory({
   id,
   log = [],
@@ -73,13 +79,15 @@ export function CaseHistory({
     const from = e.from_value ?? e.from;
     const to = e.to_value ?? e.to;
     const text =
-      e.kind === "stage"
-        ? from
-          ? `Moved from ${from} to ${to}`
-          : `Started at ${to}`
-        : from
-          ? `Reviewer changed from ${from} to ${to}`
-          : `Assigned to ${to}`;
+      e.kind === "regional"
+        ? (REGIONAL[to] ?? `Regional Office: ${to}`)
+        : e.kind === "stage"
+          ? from
+            ? `Moved from ${from} to ${to}`
+            : `Started at ${to}`
+          : from
+            ? `Reviewer changed from ${from} to ${to}`
+            : `Assigned to ${to}`;
     return {
       at: e.at,
       text,
