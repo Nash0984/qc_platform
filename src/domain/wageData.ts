@@ -215,7 +215,8 @@ export class WageDataService {
         [this.t],
       )
     )?.t;
-    const threshold: number | null = thr == null ? null : Number(thr);
+    const threshold: number | null =
+      thr === null || thr === undefined ? null : Number(thr);
     const month: string | null = recs[0]?.period_month ?? null;
     const wage = month
       ? recs
@@ -229,7 +230,8 @@ export class WageDataService {
         [this.t, caseId],
       ))!.s,
     );
-    const diff = wage == null ? null : Math.abs(wage - earned);
+    const diff =
+      wage === null || wage === undefined ? null : Math.abs(wage - earned);
     return {
       hiddenRestrictedRows: hidden,
       records: recs.map(r => ({
@@ -241,7 +243,7 @@ export class WageDataService {
         loadedAt: r.loaded_at,
       })),
       comparison:
-        month == null
+        month === null || month === undefined
           ? null
           : {
               periodMonth: month,
@@ -249,8 +251,11 @@ export class WageDataService {
               earnedCents: earned,
               differenceCents: diff,
               thresholdCents: threshold,
-              thresholdSet: threshold != null,
-              flagged: threshold != null && diff! > threshold,
+              thresholdSet: threshold !== null && threshold !== undefined,
+              flagged:
+                threshold !== null &&
+                threshold !== undefined &&
+                diff! > threshold,
             },
     };
   }

@@ -368,7 +368,7 @@ export class QaSamplingService {
       [this.cfg.agencyId, period],
     );
     const status = (r: any) =>
-      r.caseId == null
+      r.caseId === null || r.caseId === undefined
         ? 'drawn'
         : r.stage >= m.cleared
           ? 'done'

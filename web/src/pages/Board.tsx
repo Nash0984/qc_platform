@@ -237,7 +237,7 @@ export default function Board({go}: {go: (to: string) => void}) {
           stages={stages}
           onClose={done => {
             setMoving(null);
-            if (done) reload();
+            if (done) void reload();
           }}
         />
       )}

@@ -24,7 +24,6 @@ import {
   strataOf,
   RuleListError,
   type RuleList,
-  type SecondLookRule,
 } from '../src/domain/secondLookRules.js';
 import {
   FEATURE_NAMES,
@@ -708,13 +707,14 @@ describe('parseRuleList: corrupted and short rows', () => {
     );
   });
 
-  const refuse = (label: string, csv: string) =>
+  const refuse = (label: string, csv: string): void => {
     it(`refuses: ${label}`, () => {
       assert.throws(
         () => parseRuleList(csv, ZERO_SHA),
         e => e instanceof RuleListError,
       );
     });
+  };
   const good = csvRow(1, 'core', 'children_i >= 1', '1');
   refuse('empty file', '');
   refuse(

@@ -56,9 +56,12 @@ test('overpayment plus underpayment is within rounding of the error rate', () =>
 test('national rows with a split add up; FY2020 and FY2021 carry no rate', () => {
   for (const r of national.rows) {
     if (
-      r.overpaymentPct != null &&
-      r.underpaymentPct != null &&
-      r.paymentErrorRatePct != null
+      r.overpaymentPct !== null &&
+      r.overpaymentPct !== undefined &&
+      r.underpaymentPct !== null &&
+      r.underpaymentPct !== undefined &&
+      r.paymentErrorRatePct !== null &&
+      r.paymentErrorRatePct !== undefined
     ) {
       assert.ok(
         Math.abs(

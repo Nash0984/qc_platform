@@ -128,7 +128,7 @@ export function buildUpload(
       ['380.D.ErrorAmount', String(Math.round(c.errorAmount))],
     ];
     for (const [id, v] of f) {
-      if (v == null || v === '') continue;
+      if (v === null || v === undefined || v === '') continue;
       if (v.length > (FIELD_MAX[id] ?? 7000))
         throw new Error(
           `Review ${c.reviewNo}: ${id} exceeds ${FIELD_MAX[id]} characters`,

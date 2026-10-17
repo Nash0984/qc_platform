@@ -14,7 +14,6 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {AgencyConfigSchema, loadStateConfig} from '../src/config.js';
 
-type Env = Awaited<ReturnType<typeof apiEnv>>;
 const MIN = 60_000;
 
 /** Signs in and returns a way to make the session look idle for the given minutes, then call a signed-in page. */

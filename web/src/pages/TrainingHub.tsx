@@ -425,7 +425,7 @@ function Team() {
       });
       toast.success('Lesson assigned');
       setWho([]);
-      prog.reload();
+      void prog.reload();
     } catch (e) {
       err(e);
     }
@@ -623,7 +623,7 @@ function Author() {
       await api('POST', '/api/training/modules', JSON.parse(json));
       toast.success('Saved as a draft');
       setJson('');
-      list.reload();
+      void list.reload();
     } catch (e) {
       err(e);
     }
@@ -678,7 +678,7 @@ function Draft({m, onDone}: {m: any; onDone: () => void}) {
       });
       toast.success('Lesson checked');
       setNote('');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }

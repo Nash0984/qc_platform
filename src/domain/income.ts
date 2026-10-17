@@ -339,7 +339,10 @@ export class IncomeService {
           422,
         );
     }
-    if (b.method === 'data_match' && b.matchedAmountCents == null)
+    if (
+      b.method === 'data_match' &&
+      (b.matchedAmountCents === null || b.matchedAmountCents === undefined)
+    )
       throw new DomainError(
         'invalid',
         'Enter the amount the data match showed',
@@ -429,7 +432,8 @@ export class IncomeService {
       const match = vs.find(
         v =>
           (v.method === 'data_match' || v.method === 'employer_payroll') &&
-          v.matched_amount_cents != null,
+          v.matched_amount_cents !== null &&
+          v.matched_amount_cents !== undefined,
       );
       if (
         match &&

@@ -12,10 +12,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {loadStateConfig} from '../src/config.js';
-import {Audit} from '../src/audit/chain.js';
-import {AuthService, AuthError} from '../src/auth/service.js';
 import {currentCode} from '../src/auth/totp.js';
-import {randomBytes} from 'node:crypto';
 
 async function setup() {
   const {cfg, db, audit, auth} = await bootWorld();

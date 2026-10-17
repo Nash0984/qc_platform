@@ -112,7 +112,7 @@ export function reviewResults(
 }
 
 const cell = (v: unknown) => {
-  const s = v == null ? '' : String(v);
+  const s = v === null || v === undefined ? '' : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const dollars = (n: number) => (n / 100).toFixed(2);

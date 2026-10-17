@@ -127,7 +127,7 @@ function Measure() {
         `Measured ${r.sampleSize} files: the checks matched your labels on ${r.agreement}%`,
       );
       setFiles([]);
-      past.reload();
+      void past.reload();
     } catch (e) {
       err(e);
     }
@@ -231,12 +231,16 @@ function IncomeSettings() {
   const v = f ?? {
     self: s.data.selfAttestationAllowed,
     days:
-      s.data.defaultWindowDays == null ? '' : String(s.data.defaultWindowDays),
+      s.data.defaultWindowDays === null ||
+      s.data.defaultWindowDays === undefined
+        ? ''
+        : String(s.data.defaultWindowDays),
     tol: String(s.data.conflictToleranceCents / 100),
     consent: s.data.consentVerificationOffered,
     wording: s.data.consentLetterWording,
     wage:
-      s.data.wageThresholdCents == null
+      s.data.wageThresholdCents === null ||
+      s.data.wageThresholdCents === undefined
         ? ''
         : String(s.data.wageThresholdCents / 100),
   };
@@ -252,7 +256,7 @@ function IncomeSettings() {
           v.wage === '' ? null : Math.round(Number(v.wage) * 100),
       });
       toast.success('Settings saved');
-      s.reload();
+      void s.reload();
     } catch (e) {
       err(e);
     }
@@ -359,7 +363,7 @@ function Restricted() {
         !on ? 'IRS and SSA income turned on' : 'IRS and SSA income turned off',
       );
       setReason('');
-      s.reload();
+      void s.reload();
     } catch (e) {
       err(e);
     }
@@ -461,7 +465,7 @@ function WageLoad() {
       const r = await api<any>('POST', '/api/wage-data/load', {rows});
       setRes({...r, unreadable: bad});
       toast.success(`${r.loaded} of ${r.received} rows loaded`);
-      past.reload();
+      void past.reload();
     } catch (e) {
       err(e);
     }

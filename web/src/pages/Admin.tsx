@@ -114,7 +114,7 @@ export function Users() {
           grade: newGrade || null,
         });
       setRoleFor(null);
-      u.reload();
+      void u.reload();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -131,7 +131,7 @@ export function Users() {
       });
       setNu({email: '', name: '', office: '', role: '', password: ''});
       setAdding(false);
-      u.reload();
+      void u.reload();
       toast.success('Account created');
     } catch (e) {
       setErr((e as Error).message);
@@ -160,7 +160,7 @@ export function Users() {
       await api('POST', `/api/admin/users/${offFor.id}/disable`, {});
       toast.success(`${offFor.display_name}'s account is turned off`);
       setOffFor(null);
-      u.reload();
+      void u.reload();
     } catch (e) {
       toast.error((e as Error).message);
     }

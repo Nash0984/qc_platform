@@ -75,7 +75,7 @@ export default function SecurityNotices() {
     try {
       await api('POST', `/api/security/notices/${id}/acknowledge`, {});
       toast.success('Marked as looked at');
-      reload();
+      void reload();
     } catch (e) {
       toast.error((e as Error).message);
     }

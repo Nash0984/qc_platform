@@ -149,14 +149,14 @@ export function FederalAgreement() {
                       className={
                         i === all.length - 1
                           ? 'font-semibold'
-                          : r.element == null
+                          : r.element === null || r.element === undefined
                             ? 'font-medium'
                             : ''
                       }
                     >
                       <TableHead scope="row">{fmtM(r.month)}</TableHead>
                       <TableCell>
-                        {r.element == null
+                        {r.element === null || r.element === undefined
                           ? r.elementName
                           : `${r.element} ${r.elementName}`}
                       </TableCell>

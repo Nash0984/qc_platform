@@ -8,6 +8,7 @@
  * Data handled: none.
  * Access: none - build configuration.
  */
+/* global module, require */
 /** @type {import('tailwindcss').Config} */
 const c = v =>
   `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;

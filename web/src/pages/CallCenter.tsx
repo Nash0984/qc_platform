@@ -87,7 +87,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
   const claim = async (id: string) => {
     try {
       await api('POST', `/api/callbacks/${id}/claim`, {});
-      cb.reload();
+      void cb.reload();
     } catch (e) {
       err(e);
     }
@@ -100,7 +100,7 @@ export default function CallCenter({go}: {go: (t: string) => void}) {
       });
       setFin(null);
       setRes('');
-      cb.reload();
+      void cb.reload();
     } catch (e) {
       err(e);
     }

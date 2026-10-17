@@ -141,7 +141,7 @@ export function Transmit() {
     try {
       await api('POST', '/api/transmittals', {fiscalYear: +fy});
       toast.success('Upload file made. Check it, then approve it.');
-      reload();
+      void reload();
     } catch (e) {
       setFail((e as Error).message);
     }
@@ -242,7 +242,7 @@ export function Transmit() {
                       toast.success(
                         'Upload file approved. Send it to SNAP-QCS yourself.',
                       );
-                      reload();
+                      void reload();
                     } catch (e) {
                       toast.error((e as Error).message);
                     }
@@ -454,7 +454,7 @@ export function Insights() {
         <Stat
           label="Dollar error rate (sample)"
           value={
-            a.dollarErrorRate == null
+            a.dollarErrorRate === null || a.dollarErrorRate === undefined
               ? 'None yet'
               : `${(a.dollarErrorRate * 100).toFixed(2)}%`
           }

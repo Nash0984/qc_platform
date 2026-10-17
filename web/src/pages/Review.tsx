@@ -72,7 +72,7 @@ export default function Review({go}: {go: (t: string) => void}) {
             <p className="usa-alert__text">
               Nothing is waiting for you. A case appears here when its reviewer
               sends it to {inSentence(clearanceStage())}.
-              {near != null && (
+              {near !== null && near !== undefined && (
                 <>
                   {' '}
                   {near} {near === 1 ? 'case is' : 'cases are'} at{' '}

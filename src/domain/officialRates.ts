@@ -85,7 +85,9 @@ export class OfficialRates {
   }
   forNation(fy: number): Published | null {
     const r = this.national.rows.find(x => x.fiscalYear === `FY${fy}`);
-    return r && r.paymentErrorRatePct != null
+    return r &&
+      r.paymentErrorRatePct !== null &&
+      r.paymentErrorRatePct !== undefined
       ? {
           pct: r.paymentErrorRatePct,
           overPct: r.overpaymentPct ?? null,

@@ -546,7 +546,7 @@ function Notices() {
         ...(f.priorBenefit ? {priorBenefit: Number(f.priorBenefit)} : {}),
       });
       toast.success('Notice recorded');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -559,7 +559,7 @@ function Notices() {
           ? 'Request taken. The benefit is held.'
           : 'Request taken.',
       );
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -707,7 +707,7 @@ function Settings() {
       );
       toast.success('Saved');
       setV({});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }

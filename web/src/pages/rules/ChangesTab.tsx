@@ -131,7 +131,7 @@ export function ChangesTab({
         id={open}
         onClose={() => setOpen(null)}
         onChanged={() => {
-          reload();
+          void reload();
           onChanged();
         }}
       />

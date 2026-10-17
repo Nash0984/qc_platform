@@ -14,7 +14,7 @@ import {fmtM} from '@/lib/api';
 import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 
 const pc = (v: number | null | undefined) =>
-  v == null ? 'No data' : `${(v * 100).toFixed(1)}%`;
+  v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(1)}%`;
 
 /** The forecast panel. */
 export function ErrorRateForecast() {
@@ -30,7 +30,7 @@ export function ErrorRateForecast() {
         <Loading />
       ) : error ? (
         <ErrorBox e={error} />
-      ) : !data || data.rate == null ? (
+      ) : !data || data.rate === null || data.rate === undefined ? (
         <Empty>
           {data?.evidenceNote ?? 'Not enough finished months to estimate.'}
         </Empty>

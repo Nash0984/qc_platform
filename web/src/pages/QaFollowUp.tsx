@@ -42,7 +42,9 @@ import {
 
 const err = (e: unknown) => toast.error(errText(e));
 const pct = (r: number | null) =>
-  r == null ? 'No finished reviews' : `${(r * 100).toFixed(1)}%`;
+  r === null || r === undefined
+    ? 'No finished reviews'
+    : `${(r * 100).toFixed(1)}%`;
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -65,7 +67,7 @@ function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
       toast.success('Correction logged');
       setOpen(null);
       setText('');
-      rows.reload();
+      void rows.reload();
     } catch (e) {
       err(e);
     }
@@ -309,7 +311,7 @@ function Causes() {
     try {
       await api('POST', '/api/qa/causes', {name});
       setName('');
-      c.reload();
+      void c.reload();
     } catch (e) {
       err(e);
     }
@@ -317,7 +319,7 @@ function Causes() {
   const flip = async (x: any) => {
     try {
       await api('PUT', `/api/qa/causes/${x.id}`, {active: !x.active});
-      c.reload();
+      void c.reload();
     } catch (e) {
       err(e);
     }

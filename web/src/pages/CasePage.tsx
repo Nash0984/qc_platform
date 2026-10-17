@@ -463,7 +463,7 @@ export default function CasePage({
       return true;
     } catch (e: any) {
       toast.error(e.message);
-      if (e.status === 409) reload();
+      if (e.status === 409) void reload();
       return false;
     }
   };
@@ -481,7 +481,7 @@ export default function CasePage({
           ? 'Finish the items marked To do, then move the case on.'
           : e.message,
       );
-      reload();
+      void reload();
     }
   };
   const decide = async (decision: 'cleared' | 'returned') => {
@@ -821,11 +821,12 @@ export default function CasePage({
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {TERMS.stateFigure}{' '}
-                    {V.authorizedCents == null
+                    {V.authorizedCents === null ||
+                    V.authorizedCents === undefined
                       ? 'not recorded yet'
                       : money(V.authorizedCents)}
                     . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{' '}
-                    {C.toleranceCents == null
+                    {C.toleranceCents === null || C.toleranceCents === undefined
                       ? 'not yet published by the Food and Nutrition Administration (FNA, formerly FNS)'
                       : money(C.toleranceCents)}
                     . See Rules and sources for its status.
@@ -1235,7 +1236,7 @@ export default function CasePage({
                                         ? +e.target.value
                                         : Math.round(+e.target.value * 100);
                                     if (n !== sv)
-                                      patch({sq: {...C.data.sq, [k]: n}});
+                                      void patch({sq: {...C.data.sq, [k]: n}});
                                   }}
                                 />
                               ) : (
@@ -1448,7 +1449,7 @@ export default function CasePage({
                           `Remove finding ${i + 1}, element ${f.elem}? This cannot be undone.`,
                         )
                       )
-                        patch({
+                        void patch({
                           findings: C.data.findings.filter(
                             (_: any, j: number) => j !== i,
                           ),
@@ -1494,7 +1495,7 @@ export default function CasePage({
               onClose={() => setAddF(false)}
               onSave={f => {
                 setAddF(false);
-                patch({findings: [...C.data.findings, f]});
+                void patch({findings: [...C.data.findings, f]});
               }}
             />
           )}
@@ -1730,7 +1731,10 @@ function AuthorizedPanel({
           ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ''}. Recorded at ${a.source === 'intake' ? 'case intake' : 'review'}.`
           : 'Not recorded yet. The review cannot go past the determination step without it.'}
       </p>
-      {V && V.authorizedCents != null && V.a.allot !== V.authorizedCents ? (
+      {V &&
+      V.authorizedCents !== null &&
+      V.authorizedCents !== undefined &&
+      V.a.allot !== V.authorizedCents ? (
         <p className="mt-1 text-sm">
           The worker's own figures give {money(V.a.allot)}, but the State
           authorized {money(V.authorizedCents)}. Check for a computation error.

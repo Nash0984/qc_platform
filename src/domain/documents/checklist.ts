@@ -109,7 +109,7 @@ export function checklist(
               latestVersion: d.latest_version,
             },
           };
-        else if (r.max_age_days != null) {
+        else if (r.max_age_days !== null && r.max_age_days !== undefined) {
           // Staleness is measured from the period the document covers, never from the day it was uploaded.
           if (!d.period_end)
             item = {

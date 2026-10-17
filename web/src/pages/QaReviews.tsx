@@ -100,7 +100,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
   const drawChk = useCheck([
     [
       'count',
-      perWorker != null,
+      perWorker !== null && perWorker !== undefined,
       'Set the number of reviews for each worker in step 1 first',
     ],
     ['month', !!period, 'Choose a month and type a 4-digit year'],
@@ -121,7 +121,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       await api('PUT', '/api/qa/settings', {perWorkerCount: Number(count)});
       toast.success('Saved. It applies to the next draw.');
       setCount('');
-      settings.reload();
+      void settings.reload();
     } catch (e) {
       err(e);
     }
@@ -175,7 +175,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       toast.success('Review started and assigned');
       setStarting(null);
       setF(BLANK);
-      reviews.reload();
+      void reviews.reload();
       go(`/case/${r.caseId}`);
     } catch (e) {
       err(e);
@@ -185,7 +185,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
     try {
       const r = await api('POST', '/api/qa/draws', {period, source});
       toast.success(`${r.drawn} reviews drawn for ${r.workers} workers`);
-      draws.reload();
+      void draws.reload();
       setViewed(period);
     } catch (e) {
       err(e);
@@ -215,7 +215,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       </ol>
       <Panel title="1. Reviews for each worker each month" className="mb-4">
         <SummaryBox title="Reviews per worker">
-          {perWorker == null
+          {perWorker === null || perWorker === undefined
             ? 'Not set yet. Set a number below before you draw a month.'
             : `${perWorker} each month. A change applies to the next draw only.`}
         </SummaryBox>

@@ -449,7 +449,7 @@ function Flags() {
       await api('POST', `/api/manual/flags/${id}/decide`, {accept, note});
       toast.success(accept ? 'Accepted' : 'Dismissed');
       setNote('');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }

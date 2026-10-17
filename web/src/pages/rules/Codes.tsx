@@ -27,7 +27,6 @@ export function Codes({kind}: {kind: 'el' | 'na' | 'ca'}) {
     return Object.entries<string>(kind === 'na' ? R.NAT : R.CAUSE)
       .filter(([c, t]) => m(c) || m(t))
       .map(([c, t]) => [c, t, '']);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, q]);
   return (
     <Panel>

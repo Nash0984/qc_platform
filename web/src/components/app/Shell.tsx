@@ -226,7 +226,7 @@ export function Shell({
   }, []);
   useEffect(() => {
     let live = true;
-    (async () => {
+    void (async () => {
       if (!canCases()) return;
       const unread = unreadCount(await loadNotes().catch(() => []));
       const cases: any[] = await api('GET', '/api/cases').catch(() => []);

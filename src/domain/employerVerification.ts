@@ -56,7 +56,7 @@ const Response = z
   })
   .strict()
   .refine(
-    b => !b.noAnswer || b.amountCents == null,
+    b => !b.noAnswer || b.amountCents === null || b.amountCents === undefined,
     'A request with no answer cannot have an amount',
   );
 const ymd = (v: unknown) =>
@@ -174,7 +174,8 @@ export class EmployerVerificationService {
         status: r.status,
         answeredOn: r.answered_on ? ymd(r.answered_on) : null,
         responseAmountCents:
-          r.response_amount_cents == null
+          r.response_amount_cents === null ||
+          r.response_amount_cents === undefined
             ? null
             : Number(r.response_amount_cents),
         responseNote: r.response_note,
@@ -368,7 +369,11 @@ export class EmployerVerificationService {
         'This request already has an answer logged',
         409,
       );
-    if (!b.noAnswer && b.amountCents == null && !b.note)
+    if (
+      !b.noAnswer &&
+      (b.amountCents === null || b.amountCents === undefined) &&
+      !b.note
+    )
       throw new DomainError(
         'invalid',
         'Enter the amount the employer gave, a note, or mark that there was no answer',
@@ -386,7 +391,7 @@ export class EmployerVerificationService {
           p.id,
         ],
       );
-      if (!b.noAnswer && b.amountCents != null)
+      if (!b.noAnswer && b.amountCents !== null && b.amountCents !== undefined)
         await tx.query(
           "INSERT INTO income_verifications (id,agency_id,income_id,method,verified_on,matched_amount_cents,note,recorded_by) VALUES ($1,$2,$3,'employer_payroll',$4,$5,$6,$7)",
           [
@@ -410,7 +415,7 @@ export class EmployerVerificationService {
       detail: {
         caseId,
         noAnswer: b.noAnswer,
-        hasAmount: b.amountCents != null,
+        hasAmount: b.amountCents !== null && b.amountCents !== undefined,
       },
     });
   }

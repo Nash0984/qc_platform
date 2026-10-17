@@ -71,7 +71,7 @@ function Profiles() {
         ).id,
       );
       toast.success('Saved');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }

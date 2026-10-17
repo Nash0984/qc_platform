@@ -27,7 +27,7 @@ import {
 import {checklist, type DocRow, type ReqRow, type VerRow} from './checklist.js';
 
 const ymd = (v: unknown): string | null =>
-  v == null
+  v === null || v === undefined
     ? null
     : v instanceof Date
       ? v.toISOString().slice(0, 10)
@@ -66,7 +66,10 @@ const UploadSchema = z
       .min(1)
       .max(200)
       .refine(
-        s => !/[\\/\u0000-\u001f]/.test(s),
+        s =>
+          ![...s].some(
+            ch => ch === '\\' || ch === '/' || ch.charCodeAt(0) <= 0x1f,
+          ),
         'file name may not contain path or control characters',
       ),
     mediaType: z.enum(Object.keys(SIGNATURES) as [string, ...string[]]),

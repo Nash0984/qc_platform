@@ -98,7 +98,7 @@ function Languages() {
       });
       setPick('');
       toast.success(`${l.name} added. Add its help line and wording next.`);
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -371,7 +371,7 @@ function Sections({
       await put(f, order);
       toast.success(old ? 'Wording saved' : 'Wording added');
       setF(blank);
-      reload();
+      void reload();
       onSaved();
     } catch (e) {
       err(e);
@@ -385,7 +385,7 @@ function Sections({
       await Promise.all(
         next.map((s, j) => (s.sortOrder === j + 1 ? null : put(s, j + 1))),
       );
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -539,7 +539,7 @@ function Reading() {
       });
       toast.success('Saved');
       setGrade('');
-      langs.reload();
+      void langs.reload();
     } catch (e) {
       err(e);
     }
@@ -552,7 +552,7 @@ function Reading() {
         {plain, enabled},
       );
       setT({term: '', plain: ''});
-      terms.reload();
+      void terms.reload();
     } catch (e) {
       err(e);
     }
@@ -689,7 +689,7 @@ function Interpreters() {
       });
       toast.success('Request recorded');
       setF({...f, caseId: '', note: ''});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -704,7 +704,7 @@ function Interpreters() {
       if (r.booking === 'booked')
         toast.success(`Booked. Reference ${r.bookingReference}`);
       else toast.warning('Not booked. The request is still open.');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -716,7 +716,7 @@ function Interpreters() {
         `/api/language-access/interpreter-requests/${id}/status`,
         {status},
       );
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }

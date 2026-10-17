@@ -73,7 +73,7 @@ export default function BreakGlass() {
       await api('POST', '/api/break-glass/requests', {reason: why.trim()});
       toast.success('Request sent for approval');
       setWhy('');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -84,7 +84,7 @@ export default function BreakGlass() {
         api('POST', `/api/break-glass/requests/${id}/approve`, {}),
       );
       toast.success('Approved');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -93,7 +93,7 @@ export default function BreakGlass() {
     try {
       await api('POST', `/api/break-glass/requests/${id}/close`, {});
       toast.success('Account switched off');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -105,7 +105,7 @@ export default function BreakGlass() {
       );
       toast.success('Emergency account created. It stays switched off.');
       setPw('');
-      st.reload();
+      void st.reload();
     } catch (e) {
       err(e);
     }

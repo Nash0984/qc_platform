@@ -81,7 +81,7 @@ export default function CaseChatFacts({
       });
       setValue('');
       setSaid('');
-      list.reload();
+      void list.reload();
       toast.success(
         'Saved as a proposal. Confirm it below to add it to the case.',
       );
@@ -92,7 +92,7 @@ export default function CaseChatFacts({
   const decide = async (id: string, accept: boolean) => {
     try {
       await api('POST', `/api/chat-facts/${id}/decide`, {accept});
-      list.reload();
+      void list.reload();
       if (accept) onApplied();
     } catch (e) {
       err(e);

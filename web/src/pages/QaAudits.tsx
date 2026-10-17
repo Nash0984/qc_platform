@@ -143,7 +143,7 @@ function Audits({lead}: {lead: boolean}) {
     try {
       const r = await api<any>('POST', '/api/qa/audits/draw', {period});
       toast.success(`Drawn from ${r.finishedReviews} finished reviews`);
-      rows.reload();
+      void rows.reload();
     } catch (e) {
       err(e);
     }
@@ -152,7 +152,7 @@ function Audits({lead}: {lead: boolean}) {
     try {
       await api('PUT', `/api/qa/audits/${id}/auditor`, {userId});
       toast.success('Auditor named');
-      rows.reload();
+      void rows.reload();
     } catch (e) {
       err(e);
     }
@@ -231,7 +231,7 @@ function Audits({lead}: {lead: boolean}) {
                           a={a}
                           done={() => {
                             setOpen(null);
-                            rows.reload();
+                            void rows.reload();
                           }}
                         />
                       ) : (
@@ -266,7 +266,7 @@ function Shares() {
         percent: Number(v[t]),
       });
       toast.success('Saved. It applies to the next draw.');
-      s.reload();
+      void s.reload();
     } catch (e) {
       err(e);
     }
@@ -337,7 +337,7 @@ function Feedback() {
         note: '',
         auditId: '',
       });
-      rep.reload();
+      void rep.reload();
     } catch (e) {
       err(e);
     }

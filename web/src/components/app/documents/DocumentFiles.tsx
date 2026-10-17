@@ -180,7 +180,7 @@ function Disposals({reload}: {reload: () => void}) {
           ? 'Disposed of. The file is removed; its fingerprints and the log stay.'
           : 'Disposal rejected',
       );
-      log.reload();
+      void log.reload();
       reload();
     } catch (e) {
       err(e);

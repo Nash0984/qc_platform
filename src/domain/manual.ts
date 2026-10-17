@@ -635,7 +635,7 @@ export class ManualService {
     // Say, per flag, whether this person may decide it, so the screen shows buttons only to someone who can (a step-up prompt still comes from the server).
     return rows.map(r => {
       const d = this.policy.canDecide(p, 'HG-7', {proposedBy: r.raisedById});
-      const {raisedById, ...rest} = r;
+      const {raisedById: _raisedById, ...rest} = r;
       return {
         ...rest,
         canDecide: d.allow || !!d.needsStepUp,

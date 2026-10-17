@@ -300,7 +300,7 @@ export default function EligibilitySystem() {
       toast.success('Proposed. The State QC director approves next.');
       setLayout('');
       setReason('');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -321,7 +321,7 @@ export default function EligibilitySystem() {
           ? 'Approved. This mapping is now in force.'
           : 'Rejected',
       );
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -330,7 +330,7 @@ export default function EligibilitySystem() {
     try {
       await api('POST', `/api/iee/mappings/${id}/withdraw`);
       toast.success('Withdrawn');
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -351,7 +351,7 @@ export default function EligibilitySystem() {
       setLabel('');
       setCases(null);
       setMembers(null);
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -490,7 +490,7 @@ export default function EligibilitySystem() {
                     <Chip tone={TONE[c.status] ?? 'neutral'}>
                       {WORDS[c.status] ?? c.status}
                     </Chip>
-                    {c.version != null && (
+                    {c.version !== null && c.version !== undefined && (
                       <span className="text-xs">Version {c.version}</span>
                     )}
                     {c.testOnly && <Chip>Test only</Chip>}
@@ -649,7 +649,7 @@ export default function EligibilitySystem() {
                           setTried(false);
                           setRefused(null);
                           setRc({id: x.id, state: '', month: ''});
-                          loadRuns(x.id);
+                          void loadRuns(x.id);
                         }}
                       >
                         Recompute every case
@@ -767,8 +767,10 @@ export default function EligibilitySystem() {
                       {rejects.rows.map((r, i) => (
                         <li key={i}>
                           {r.source}
-                          {r.line != null ? `, line ${r.line}` : ''}:{' '}
-                          {r.reason.replace(/_/g, ' ')}
+                          {r.line !== null && r.line !== undefined
+                            ? `, line ${r.line}`
+                            : ''}
+                          : {r.reason.replace(/_/g, ' ')}
                         </li>
                       ))}
                     </ul>

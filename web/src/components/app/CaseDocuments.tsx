@@ -198,7 +198,7 @@ function Income({id, docs}: {id: string; docs: any[]}) {
         amountCents: Math.round(Number(n.amount) * 100),
       });
       setN({label: '', kind: 'earned', amount: ''});
-      inc.reload();
+      void inc.reload();
     } catch (e) {
       err(e);
     }
@@ -211,7 +211,7 @@ function Income({id, docs}: {id: string; docs: any[]}) {
           ? `${r.imported} line(s) read from the extract`
           : 'Nothing new in the extract',
       );
-      inc.reload();
+      void inc.reload();
     } catch (e) {
       err(e);
     }
@@ -278,7 +278,7 @@ function Income({id, docs}: {id: string; docs: any[]}) {
                           docs={docs}
                           done={() => {
                             setOpen(null);
-                            inc.reload();
+                            void inc.reload();
                             setTimeout(
                               () =>
                                 document
@@ -361,7 +361,7 @@ function Flags({id, docs}: {id: string; docs: any[]}) {
           ? `${r.flags.length} thing(s) to look at`
           : 'Nothing looks wrong',
       );
-      fl.reload();
+      void fl.reload();
     } catch (e) {
       err(e);
     }
@@ -372,7 +372,7 @@ function Flags({id, docs}: {id: string; docs: any[]}) {
         outcome,
         ...(note[flagId] ? {note: note[flagId]} : {}),
       });
-      fl.reload();
+      void fl.reload();
     } catch (e) {
       err(e);
     }
@@ -483,8 +483,8 @@ export function CaseDocuments({id}: {id: string}) {
   const list = docs.data ?? [];
   const cl = useApi<any>(`/api/cases/${id}/document-checklist`);
   const reloadAll = () => {
-    docs.reload();
-    cl.reload();
+    void docs.reload();
+    void cl.reload();
   };
   return (
     <div className="space-y-4">

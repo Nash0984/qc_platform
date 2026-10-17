@@ -106,7 +106,7 @@ const CHALLENGE_MS = 10 * 60_000;
 export function safeReturnTo(v: unknown): string | undefined {
   return typeof v === 'string' &&
     v.length <= 300 &&
-    /^\/(?!\/)[A-Za-z0-9\-._~\/%?=&]*$/.test(v)
+    /^\/(?!\/)[A-Za-z0-9._~/%?=&-]*$/.test(v)
     ? v
     : undefined;
 }
@@ -289,7 +289,7 @@ export class Federation {
         expectedState: state,
         expectedNonce: v.nonce,
       });
-    } catch (e) {
+    } catch {
       // The provider refused (for example, the person is switched off there) or its answer did not check out.
       // A session that came back for its hourly check ends here (DE-7.4).
       if (v.sessionHash)

@@ -304,7 +304,7 @@ function Targets({manage}: {manage: boolean}) {
       });
       toast.success('Target saved');
       setF({...f, value: '', agreementRef: ''});
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -670,7 +670,7 @@ function Releases({can}: {can: boolean}) {
       await api('POST', '/api/ops/releases', b);
       toast.success('Recorded');
       setF({...f, version: '', notes: ''});
-      rel.reload();
+      void rel.reload();
     } catch (e) {
       err(e);
     }
@@ -860,7 +860,7 @@ function Incidents({manage}: {manage: boolean}) {
       });
       toast.success('Incident recorded');
       setF({...f, summary: ''});
-      inc.reload();
+      void inc.reload();
     } catch (e) {
       err(e);
     }
@@ -873,7 +873,7 @@ function Incidents({manage}: {manage: boolean}) {
         note: kind === 'closed' ? 'Incident closed.' : 'The State was told.',
       });
       toast.success('Recorded');
-      inc.reload();
+      void inc.reload();
     } catch (e) {
       err(e);
     }

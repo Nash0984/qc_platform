@@ -187,8 +187,8 @@ export function EmployerVerification({
   if (inc.error) return <ErrorBox e={inc.error} />;
   const d = ev.data;
   const reloadAll = () => {
-    ev.reload();
-    inc.reload();
+    void ev.reload();
+    void inc.reload();
     onChange();
   };
   if (!d.offered)
@@ -211,7 +211,7 @@ export function EmployerVerification({
       });
       setC({...c, personName: '', expiresOn: ''});
       toast.success('Consent recorded');
-      ev.reload();
+      void ev.reload();
     } catch (e) {
       err(e);
     }
@@ -226,7 +226,7 @@ export function EmployerVerification({
       );
       setWd(null);
       setWdNote('');
-      ev.reload();
+      void ev.reload();
     } catch (e) {
       err(e);
     }
@@ -459,7 +459,8 @@ export function EmployerVerification({
                 {r.status === 'answered' && (
                   <div>
                     Answered {r.answeredOn}
-                    {r.responseAmountCents != null
+                    {r.responseAmountCents !== null &&
+                    r.responseAmountCents !== undefined
                       ? `: ${usd(r.responseAmountCents)} a month`
                       : ''}
                     {r.responseNote ? `. ${r.responseNote}` : ''}
