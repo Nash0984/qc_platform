@@ -698,6 +698,7 @@ export class LanguageAccessService {
         provider: iv?.provider,
         timeoutMs: (iv?.timeoutSeconds ?? 10) * 1000,
         production: this.cfg.environment === "production",
+        outboundHosts: this.cfg.outboundHosts,
       },
     );
     if (o.result === "not_booked")

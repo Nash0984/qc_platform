@@ -268,6 +268,8 @@ test("OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
       trustIdpMfa: false,
     });
     c.auth.idpRoleMapping.map = { "qc-sups": ["qc_supervisor"] };
+    // X-21.1: the mock provider is the only host this deployment may call.
+    c.outboundHosts = [new URL(issuer).host];
   });
   try {
     // The same browser starts and finishes the round trip (RFC 9700 sec. 4.7.1): the start sets the round-trip cookie.

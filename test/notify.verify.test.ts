@@ -345,6 +345,7 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
       from: "snap-office@state.example",
       smsUrl: "http://gateway.test/send",
       smsToken: "tok-123",
+      outboundHosts: ["127.0.0.1", "gateway.test"],
     },
     fetcher,
   );
@@ -411,21 +412,40 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
 });
 
 test("DE-5.6: the open-source provider is built only from the settings present, and refuses a channel it has no setting for", async () => {
-  assert.equal(openProviderFromEnv({}), null);
-  assert.equal(openProviderFromEnv({ SMTP_FROM: "a@state.example" }), null);
+  const hosts = ["127.0.0.1", "gateway.test"];
+  assert.equal(openProviderFromEnv({}, hosts), null);
   assert.equal(
-    openProviderFromEnv({
-      SMTP_URL: "smtp://127.0.0.1:1",
-      SMTP_FROM: "a@state.example",
-    })?.name,
+    openProviderFromEnv({ SMTP_FROM: "a@state.example" }, hosts),
+    null,
+  );
+  assert.equal(
+    openProviderFromEnv(
+      { SMTP_URL: "smtp://127.0.0.1:1", SMTP_FROM: "a@state.example" },
+      hosts,
+    )?.name,
     "open-source",
   );
   assert.equal(
-    openProviderFromEnv({ SMS_GATEWAY_URL: "http://gateway.test/send" })?.name,
+    openProviderFromEnv({ SMS_GATEWAY_URL: "http://gateway.test/send" }, hosts)
+      ?.name,
     "open-source",
+  );
+  // X-21.1: a mail server or text gateway that is not on outboundHosts is refused at start-up.
+  assert.throws(
+    () =>
+      openProviderFromEnv({ SMS_GATEWAY_URL: "http://gateway.test/send" }, []),
+    (e: any) => e.code === "OUTBOUND_HOST_BLOCKED",
+  );
+  assert.throws(
+    () =>
+      openProviderFromEnv(
+        { SMTP_URL: "smtp://mail.elsewhere.example:25" },
+        hosts,
+      ),
+    (e: any) => e.code === "OUTBOUND_HOST_BLOCKED",
   );
   const textOnly = new OpenSourceProvider(
-    { smsUrl: "http://gateway.test/send" },
+    { smsUrl: "http://gateway.test/send", outboundHosts: hosts },
     (async () => ({ ok: true, json: async () => ({}) })) as any,
   );
   await assert.rejects(
@@ -440,6 +460,7 @@ test("DE-5.6: the open-source provider is built only from the settings present, 
   const mailOnly = new OpenSourceProvider({
     smtpUrl: "smtp://127.0.0.1:1",
     from: "a@state.example",
+    outboundHosts: hosts,
   });
   await assert.rejects(
     mailOnly.send({

@@ -1,0 +1,82 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The outbound host check (X-21.1): the shape of an outboundHosts entry, a test of an address against the deployment's list, and a fetch wrapper that refuses any host not on it. Model providers, the mail server and text gateway, the security log collector, the sign-in provider, interpreter booking and extract loads all call out through it.
+ * @module outbound
+ * @see X-21.1; S-8; X-20.3
+ * @remarks
+ * Data handled: none - addresses only; the request body passes through unread.
+ * Access: none - pure helper; callers decide who may start a call.
+ */
+import { z } from "zod";
+import { DomainError } from "./domain/errors.js";
+
+/** One entry of `outboundHosts`: a host name, with an optional port. No scheme, path or wildcard. */
+export const OutboundHost = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^(?=.{1,253}(:\d{1,5})?$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/,
+    "Write a host name such as api.example.gov, or host:port. Leave out https:// and any path",
+  );
+
+/** The host part of an address, in lower case, or null when it is not an address. */
+function hostOf(url: string | URL): URL | null {
+  try {
+    return url instanceof URL ? url : new URL(url);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True when the address is on the list. An entry without a port allows that host on any port; an entry with a port allows only that port.
+ */
+export function hostAllowed(
+  url: string | URL,
+  hosts: readonly string[],
+): boolean {
+  const u = hostOf(url);
+  if (!u) return false;
+  const host = u.host.toLowerCase(),
+    name = u.hostname.toLowerCase();
+  return hosts.some((h) => h === host || h === name);
+}
+
+/** X-21.1: refuses an address whose host is not in the deployment's `outboundHosts`. */
+export function checkOutbound(
+  url: string | URL,
+  hosts: readonly string[],
+): void {
+  if (hostAllowed(url, hosts)) return;
+  const u = hostOf(url);
+  throw new DomainError(
+    "OUTBOUND_HOST_BLOCKED",
+    u
+      ? `This deployment may not call ${u.host}. To allow it, add "${u.host}" to outboundHosts in deployment.json.`
+      : "This deployment may not call that address. Use a full address whose host is in outboundHosts in deployment.json.",
+    503,
+  );
+}
+
+type FetchFn = typeof fetch;
+
+/** The address a fetch call goes to, whatever form the caller passed. */
+function targetOf(input: unknown): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.href;
+  return String((input as { url?: unknown })?.url ?? "");
+}
+
+/** X-21.1: a fetch that checks the host before every call. Every outbound HTTP call in src goes through this, or through checkOutbound for a client that is not fetch (the SMTP mail server). Libraries that take their own fetch type (openid-client, jose) get the same wrapper. */
+export function guardFetch<
+  F extends (input: any, init?: any) => Promise<unknown> = FetchFn,
+>(hosts: readonly string[], f: F = fetch as unknown as F): F {
+  // async, so a refused host comes back as a rejected promise, the way fetch reports any failure.
+  return (async (input: unknown, init?: unknown) => {
+    checkOutbound(targetOf(input), hosts);
+    return f(input, init);
+  }) as F;
+}
