@@ -1,5 +1,12 @@
 #!/bin/sh
-# Refuses a commit when a check tool is missing, when a source file has missing or stale top matter (see docs/CONVENTIONS.md), when a script file is not listed in package.json, when a file does not match the formatters, when Ruff, ShellCheck or shfmt finds a problem, when a file lacks its license lines (reuse lint), or when the secrets scan finds a key or password in the tree.
+# SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+# SPDX-License-Identifier: LicenseRef-Proprietary
+
+# @file Refuses a commit when a check tool is missing or a check fails: top matter, the script list, the API contract, formatting, Ruff, ShellCheck, shfmt, license lines (reuse lint) and the secrets scan.
+# @module .githooks/pre-commit
+# @remarks
+# Data handled: none; it runs code checks on the working tree.
+# Access: run by git on each commit once a developer turns it on with npm run hooks; no credentials.
 missing=""
 for tool in ruff shellcheck shfmt reuse; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"

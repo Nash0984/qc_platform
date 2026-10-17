@@ -472,6 +472,6 @@ export async function buildApp(d: Deps): Promise<{
     principalOf,
   });
   await registerApiDocsRoutes(app, d.cfg, d.baseUrl);
-  await registerWebRoutes(app);
+  await registerWebRoutes(app, d.webRoot);
   return { app, audit, auth, svc, qc, disputes, bg, access, watch };
 }

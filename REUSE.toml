@@ -2,16 +2,33 @@ version = 1
 SPDX-PackageName = "qc-platform"
 SPDX-PackageSupplier = "Applied Policy Systems LLC"
 
-# Files that cannot carry a comment header, and project configuration, documentation and data.
+# Files that are not source code: data, documentation, images and project configuration.
+# Source code carries its own license lines (docs/CONVENTIONS.md, "Top matter on every source file"); scripts/check-headers.ts fails a source file listed here.
 [[annotations]]
-path = ["src/domain/codes.json", "test/README.rule-engine.md", "test/data/**", "web/src/index.css", "config/**", "docs/**", "design/**", "research/**", "public/**", "README.md", "package.json", "package-lock.json", "knip.json", "ruff.toml", "openapi.json", "redocly.yaml", ".prettierrc.json", ".prettierignore", ".editorconfig", ".git-blame-ignore-revs", "tsconfig.json", "web/package.json", "web/tsconfig*.json", "web/index.html", "web/*.json", "web/*.ts", "web/*.js", "web/*.cjs", "web/*.mjs", "scripts/verify.sh", "tools/**", "LICENSES/LicenseRef-Proprietary.txt", ".gitignore", "web/.gitignore", "web/pnpm-lock.yaml", "web/public/**", "CLAUDE.md", ".githooks/**", "ml_pipeline/**", "dev/keycloak/*.json"]
+path = ["src/domain/codes.json", "test/README.rule-engine.md", "test/data/**", "config/**", "docs/**", "design/**.md", "research/**.json", "research/**.md", "ml_pipeline/**.md", "ml_pipeline/**.json", "ml_pipeline/**.png", "ml_pipeline/**.csv", "ml_pipeline/**.txt", "README.md", "CLAUDE.md", "package.json", "package-lock.json", "tsconfig.json", "knip.json", "ruff.toml", "openapi.json", "redocly.yaml", ".prettierrc.json", ".prettierignore", ".editorconfig", ".git-blame-ignore-revs", ".gitignore", "web/.gitignore", "web/*.json", "web/pnpm-lock.yaml", "web/public/**", "dev/keycloak/*.json", "LICENSES/LicenseRef-Proprietary.txt"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Applied Policy Systems LLC"
 SPDX-License-Identifier = "LicenseRef-Proprietary"
 
-# shadcn/ui components copied into the project. They keep their own authors and license.
+# Third-party files below keep their own authors and license. scripts/check-headers.ts skips them.
+
+# shadcn/ui components copied into the project.
 [[annotations]]
 path = "web/src/components/ui/**"
-precedence = "aggregate"
+precedence = "override"
 SPDX-FileCopyrightText = "2023 shadcn"
 SPDX-License-Identifier = "MIT"
+
+# The ml-pipeline plugin's runtime guard, copied in as the plugin instructs.
+[[annotations]]
+path = "ml_pipeline/guard.py"
+precedence = "override"
+SPDX-FileCopyrightText = "Jananthan Paramsothy"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Eric Giannella's snap_qc delivery lists, vendored unchanged (see SOURCE.md beside them).
+[[annotations]]
+path = "config/screening/giannella-snap-qc/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Eric Giannella, Better Government Lab, Georgetown University"
+SPDX-License-Identifier = "Apache-2.0"

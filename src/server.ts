@@ -25,6 +25,7 @@ import { syncWorkflowMarks } from "./domain/stages.js";
 import { Audit } from "./audit/chain.js";
 import { AuthService } from "./auth/service.js";
 import { CaseService } from "./domain/cases.js";
+import { webRootFromEnv } from "./routes/web.js";
 
 if (process.env.NODE_ENV === "production" && !process.env.QCP_STATE) {
   console.error(
@@ -90,6 +91,7 @@ const { app } = await buildApp({
   cfg,
   key,
   baseUrl,
+  webRoot: webRootFromEnv(),
   trustedProxies: (process.env.TRUSTED_PROXIES ?? "")
     .split(",")
     .map((x) => x.trim())

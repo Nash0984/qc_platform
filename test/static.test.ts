@@ -5,28 +5,28 @@
  * @file Tests how the server serves the built web app: a file added after the server started is served without a restart, hashed assets are cached while pages and API replies are not, a missing asset is a real 404 (not the app's HTML page), and page addresses still fall back to the app.
  * @module static.test
  * @remarks
- * Data handled: none - only public build files and a temporary test file.
+ * Data handled: none - a stand-in web app folder made for the test (WEB_ROOT in support.ts).
  * Access: none - the built web app is public; case data stays behind sign-in and is never cached.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { apiEnv, bootWorld } from "./support.js";
+import { join } from "node:path";
+import { apiEnv, bootWorld, WEB_ROOT } from "./support.js";
 
-const PUBLIC = fileURLToPath(new URL("../public/", import.meta.url));
+const ASSETS = join(WEB_ROOT, "assets");
 
 test("static: a file added after startup is served at once, with the right type and long caching", async () => {
   const w = await bootWorld();
   const name = `zz-test-${process.pid}-${Date.now()}.js`;
   try {
-    mkdirSync(`${PUBLIC}assets`, { recursive: true });
+    mkdirSync(ASSETS, { recursive: true });
     const before = await w.app.inject({
       method: "GET",
       url: `/assets/${name}`,
     });
     assert.equal(before.statusCode, 404, "not there yet");
-    writeFileSync(`${PUBLIC}assets/${name}`, "export const x = 1;\n");
+    writeFileSync(join(ASSETS, name), "export const x = 1;\n");
     const r = await w.app.inject({ method: "GET", url: `/assets/${name}` });
     assert.equal(r.statusCode, 200);
     assert.match(String(r.headers["content-type"]), /javascript/);
@@ -36,7 +36,7 @@ test("static: a file added after startup is served at once, with the right type 
     );
     assert.equal(r.headers["x-content-type-options"], "nosniff");
   } finally {
-    rmSync(`${PUBLIC}assets/${name}`, { force: true });
+    rmSync(join(ASSETS, name), { force: true });
     await w.app.close();
   }
 });

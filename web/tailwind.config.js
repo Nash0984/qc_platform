@@ -1,3 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tailwind CSS settings for the web app: the files to scan, the 14px minimum text size, and colors read from the USWDS tokens in src/index.css.
+ * @module web/tailwind.config
+ * @remarks
+ * Data handled: none.
+ * Access: none - build configuration.
+ */
 /** @type {import('tailwindcss').Config} */
 const c = (v) =>
   `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;

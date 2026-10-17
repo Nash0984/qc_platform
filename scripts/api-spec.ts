@@ -15,6 +15,7 @@ import prettier from "prettier";
 import { buildApp } from "../src/app.js";
 import { loadStateConfig } from "../src/config.js";
 import { openLocalDb } from "../src/db/client.js";
+import { webRootFromEnv } from "../src/routes/web.js";
 
 const OUT = "openapi.json";
 const METHODS = ["get", "put", "post", "delete", "patch", "query"] as const;
@@ -31,6 +32,7 @@ export async function buildContract(): Promise<Record<string, any>> {
     cfg,
     key: randomBytes(32),
     baseUrl: "http://localhost:3999",
+    webRoot: webRootFromEnv(),
   });
   await app.ready();
   const doc = structuredClone(app.swagger()) as Record<string, any>;
