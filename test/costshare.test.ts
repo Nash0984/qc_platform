@@ -8,12 +8,12 @@
  * Data handled: none (percentages and dollar totals only).
  * Access: none - pure computation.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { costShare } from "../src/domain/costshare.js";
-import { TIERS } from "./support.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {costShare} from '../src/domain/costshare.js';
+import {TIERS} from './support.js';
 
-test("cost share tiers: boundaries fall in the higher tier at 6, 8 and 10", () => {
+test('cost share tiers: boundaries fall in the higher tier at 6, 8 and 10', () => {
   const t = (per: number) => costShare(per, 1_000_000, TIERS).sharePct;
   assert.equal(t(0), 0);
   assert.equal(t(5.99), 0);
@@ -25,34 +25,34 @@ test("cost share tiers: boundaries fall in the higher tier at 6, 8 and 10", () =
   assert.equal(t(10.62), 15);
   assert.equal(t(25), 15);
 });
-test("cost share dollars are the tier percentage of benefit costs, not a per-point penalty", () => {
+test('cost share dollars are the tier percentage of benefit costs, not a per-point penalty', () => {
   assert.equal(costShare(7.5, 150_000_000, TIERS).stateCost, 7_500_000);
   // The earlier prototype formula (rate - 6)/100 x issuance would give 2,250,000 here, which the statute does not produce.
   assert.notEqual(costShare(7.5, 150_000_000, TIERS).stateCost, 2_250_000);
   assert.equal(costShare(5, 150_000_000, TIERS).stateCost, 0);
 });
-test("cost share rejects bad input", () => {
+test('cost share rejects bad input', () => {
   assert.throws(() => costShare(-1, 10, TIERS), RangeError);
   assert.throws(() => costShare(NaN, 10, TIERS), RangeError);
   assert.throws(() => costShare(5, -10, TIERS), RangeError);
 });
 
-test("the stored statute tiers: none before fiscal year 2028, then 0/5/10/15 percent with boundaries in the higher tier", async () => {
-  const { testParams } = await import("./support.js");
-  const before = testParams("2027-09");
+test('the stored statute tiers: none before fiscal year 2028, then 0/5/10/15 percent with boundaries in the higher tier', async () => {
+  const {testParams} = await import('./support.js');
+  const before = testParams('2027-09');
   assert.throws(() =>
-    before.rules.resolve("snap.cost_share.tiers", before.scope),
+    before.rules.resolve('snap.cost_share.tiers', before.scope),
   );
-  const P = testParams("2027-10");
-  const tiers = P.rules.resolve("snap.cost_share.tiers", P.scope).rule
-    .value as { minPer: number; sharePct: number }[];
+  const P = testParams('2027-10');
+  const tiers = P.rules.resolve('snap.cost_share.tiers', P.scope).rule
+    .value as {minPer: number; sharePct: number}[];
   const t = (per: number) => costShare(per, 1_000_000, tiers).sharePct;
   assert.deepEqual(
     [5.99, 6, 7.99, 8, 9.99, 10, 30].map(t),
     [0, 5, 5, 10, 10, 15, 15],
   );
   assert.equal(
-    P.rules.resolve("snap.admin.federal_share_pct", P.scope).rule.value,
+    P.rules.resolve('snap.admin.federal_share_pct', P.scope).rule.value,
     25,
   );
 });

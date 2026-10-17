@@ -50,23 +50,26 @@ For a new file, run `npm run headers:fix -- path/to/file`. It adds the license l
 3. A one-off job is deleted after it runs. Git history keeps it, and `docs/CHANGELOG.md` says what it did.
 4. Scripts written during analysis or a chat session stay out of the repo unless they get a `package.json` script.
 
-| Check                                                                       | Command                                 | Runs in                                                                                         |
-| --------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Every script file is listed                                                 | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                  |
-| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML   | `npm run format:check`                  | `npm run verify`, `git commit`                                                                  |
-| Python lint and format (Ruff, `ruff.toml`)                                  | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                  |
-| Shell lint and format (ShellCheck, shfmt)                                   | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                  |
-| Unused files, exports and dependencies (knip, `knip.json`)                  | `npm run lint:dead`                     | `npm run verify`                                                                                |
-| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`) | `npm run check:api`, `npm run lint:api` | `npm test` (`test/apiContract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
-| All of the above                                                            | `npm run lint`                          | by hand                                                                                         |
+| Check                                                                         | Command                                 | Runs in                                                                                         |
+| ----------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Every script file is listed                                                   | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                  |
+| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript | `npm run format:check`                  | `npm run verify`, `git commit`                                                                  |
+| Python lint and format (Ruff, `ruff.toml`)                                    | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                  |
+| Shell lint and format (ShellCheck, shfmt)                                     | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                  |
+| Unused files, exports and dependencies (knip, `knip.json`)                    | `npm run lint:dead`                     | `npm run verify`                                                                                |
+| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)   | `npm run check:api`, `npm run lint:api` | `npm test` (`test/apiContract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
+| All of the above                                                              | `npm run lint`                          | by hand                                                                                         |
 
 Ruff, ShellCheck and shfmt are Python-packaged tools, installed like `reuse`: `pipx install ruff shellcheck-py shfmt-py`. knip and Prettier are dev dependencies. The commit hook refuses a commit when any of Ruff, ShellCheck, shfmt or `reuse` is missing, so no check is skipped.
 
 ## Formatting
 
-One formatter per language, each on its default settings, so no file carries a hand-picked style.
+TypeScript and JavaScript follow Google's style guide through gts 7.0.0 (https://github.com/google/gts), with every gts rule on. `code_style_guide.js` loads the gts rules for ESLint and Prettier and covers the server, tests, scripts and the web app. Each other language has one formatter on its default settings.
 
-- Prettier formats every TypeScript, JavaScript, JSON, CSS, Markdown and YAML file. `.prettierrc.json` is empty on purpose: the project uses Prettier's defaults (80 columns, double quotes, semicolons, trailing commas). Prettier is pinned to an exact version in `package.json`, because its patch releases can change output.
+- ESLint runs the gts rules. `npm run format` fixes what can be fixed automatically and `npm run format:check` reports the rest. The rules include strict equality, `const` where a value never changes, no unawaited promises and no `any`.
+- Prettier formats every TypeScript, JavaScript, JSON, CSS, Markdown and YAML file. `.prettierrc.json` holds the four gts values: single quotes, no spaces inside braces, trailing commas everywhere and no parentheses around a single arrow parameter. Prettier is pinned to an exact version in `package.json`, because its patch releases can change output.
+- The compiler flags in `tsconfig.json` are gts's, except `module: commonjs`, `composite` and `outDir`. This repo runs on ES modules (`NodeNext`), and gts's `commonjs` setting would stop it building.
+- `typescript` in `package.json` points at TypeScript 6 because typescript-eslint, which gts needs, cannot run on TypeScript 7. `@typescript/native` holds TypeScript 7, and `npm run typecheck` calls it directly. Remove both aliases once typescript-eslint supports TypeScript 7.1.
 - Ruff formats Python at 80 columns (`ruff.toml`), to match Prettier's width. shfmt formats shell scripts.
 - `.editorconfig` sets UTF-8, LF line endings, a final newline and two-space indents (four for Python) for editors and for files no formatter covers.
 - `.prettierignore` lists generated, vendored and data files that keep their own layout: lock files, `public/`, `data/`, `test/data/`, the copied upstream screening lists, `research/` and the SQL migrations.

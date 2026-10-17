@@ -9,8 +9,8 @@
  * Data handled: certified-record features and the final QC outcome per case, keyed by an opaque case key; results are aggregate counts and rates with no case keys.
  * Access: none - pure computation; the caller decides who may run or read it.
  */
-import type { FeatureSet } from "./secondLookFeatures.js";
-import { secondLookIndexed, type RuleIndex } from "./secondLookRules.js";
+import type {FeatureSet} from './secondLookFeatures.js';
+import {secondLookIndexed, type RuleIndex} from './secondLookRules.js';
 
 /** A sampled case as it stood at certification, with its final QC result. Only random-sample cases may be used as labels (cases sent for extra review by the screen never are). */
 export interface LabelledCase {
@@ -38,8 +38,8 @@ export interface Interval {
 /** Wilson score interval for k of n (z = 1.96, 95 percent). With n = 0 every figure is null: no data is never a zero. */
 export function wilson(k: number, n: number, z = 1.96): Interval {
   if (!Number.isInteger(k) || !Number.isInteger(n) || n < 0 || k < 0 || k > n)
-    throw new RangeError("wilson needs 0 <= k <= n, both whole numbers");
-  if (n === 0) return { estimate: null, low: null, high: null, n: 0 };
+    throw new RangeError('wilson needs 0 <= k <= n, both whole numbers');
+  if (n === 0) return {estimate: null, low: null, high: null, n: 0};
   const p = k / n;
   const z2 = z * z;
   const centre = (p + z2 / (2 * n)) / (1 + z2 / n);
@@ -92,9 +92,9 @@ export function backtest(
   let dollarsFlagged = 0;
   for (const c of cases) {
     if (!Number.isFinite(c.errorDollars) || c.errorDollars < 0)
-      throw new RangeError("errorDollars must be a number of at least 0");
+      throw new RangeError('errorDollars must be a number of at least 0');
     const s = secondLookIndexed(idx, c.features);
-    if (s.status === "unavailable") {
+    if (s.status === 'unavailable') {
       unavailable += 1;
       if (c.error) unavailableErrors += 1;
       continue;
@@ -104,7 +104,7 @@ export function backtest(
       errors += 1;
       dollarsAll += c.errorDollars;
     }
-    if (s.status === "flagged") {
+    if (s.status === 'flagged') {
       flagged += 1;
       if (c.error) {
         flaggedErrors += 1;
@@ -140,13 +140,13 @@ export function backtest(
 /** Splits off the latest calendar year of sample months as the hold-out. Null when the cases cover one year or fewer, because nothing can then be held out. */
 export function holdOutLatestYear(
   cases: readonly LabelledCase[],
-): { train: LabelledCase[]; holdout: LabelledCase[]; year: string } | null {
-  const years = [...new Set(cases.map((c) => c.month.slice(0, 4)))].sort();
+): {train: LabelledCase[]; holdout: LabelledCase[]; year: string} | null {
+  const years = [...new Set(cases.map(c => c.month.slice(0, 4)))].sort();
   if (years.length < 2) return null;
   const year = years[years.length - 1]!;
   return {
-    train: cases.filter((c) => c.month.slice(0, 4) !== year),
-    holdout: cases.filter((c) => c.month.slice(0, 4) === year),
+    train: cases.filter(c => c.month.slice(0, 4) !== year),
+    holdout: cases.filter(c => c.month.slice(0, 4) === year),
     year,
   };
 }

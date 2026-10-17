@@ -709,7 +709,7 @@
   },
   "accountManagement": {
     "$note": "NIST 800-53 AC-2 with FedRAMP Moderate values: switch off after 90 days unused, warn 14 and 3 days before (AC-2(3)(d)); tell the security manager about account changes within 8 hours (AC-2(h)); review privileged access every 3 months and the rest every 12 (AC-2(j)); report unusual use of privileged accounts to the ISSO role (AC-2(12)). Each State sets its own time zone and work hours.",
-    "inactivity": { "disableAfterDays": 90, "warnDaysBefore": [14, 3] },
+    "inactivity": {"disableAfterDays": 90, "warnDaysBefore": [14, 3]},
     "privilegedRoles": ["system_admin", "security_manager", "security_auditor"],
     "notifyRoles": ["security_manager"],
     "fallbackRoles": ["security_auditor"],
@@ -724,8 +724,8 @@
       "start": "06:00",
       "end": "20:00"
     },
-    "bulk": { "factor": 3, "minimum": 50, "baselineDays": 30 },
-    "refusals": { "count": 10, "windowMinutes": 15 },
+    "bulk": {"factor": 3, "minimum": 50, "baselineDays": 30},
+    "refusals": {"count": 10, "windowMinutes": 15},
     "newNetworkDays": 90
   }
 }

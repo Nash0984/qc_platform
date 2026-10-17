@@ -8,87 +8,87 @@
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as the assigned reviewer, supervisor and director.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { q } from "../src/db/client.js";
-import { bootWorld } from "./support.js";
-import { loadStateConfig } from "../src/config.js";
-import { Audit } from "../src/audit/chain.js";
-import { AuthService } from "../src/auth/service.js";
-import { CaseService } from "../src/domain/cases.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import type { Principal } from "../src/policy/permissions.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {q} from '../src/db/client.js';
+import {bootWorld} from './support.js';
+import {loadStateConfig} from '../src/config.js';
+import {Audit} from '../src/audit/chain.js';
+import {AuthService} from '../src/auth/service.js';
+import {CaseService} from '../src/domain/cases.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 async function world() {
-  const { cfg, db, auth, svc, audit } = await bootWorld();
+  const {cfg, db, auth, svc, audit} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 12);
   const P = async (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
-  return { cfg, db, svc, auth, audit, P, seeded };
+  return {cfg, db, svc, auth, audit, P, seeded};
 }
 
-test("contact log: assigned reviewer logs contacts; bad type, empty outcome and other reviewers are refused", async () => {
+test('contact log: assigned reviewer logs contacts; bad type, empty outcome and other reviewers are refused', async () => {
   const w = await world();
-  const { svc } = w;
-  const rev1 = await w.P("reviewer1@demo.example"),
-    rev2 = await w.P("reviewer2@demo.example");
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example'),
+    rev2 = await w.P('reviewer2@demo.example');
   const mine = (await svc.list(rev1))[0];
   const id = await svc.addContact(
     rev1,
     mine.id,
-    "Phone call",
-    "Employer payroll confirmed 38 hours a week",
+    'Phone call',
+    'Employer payroll confirmed 38 hours a week',
   );
   assert.ok(id);
   const g = await svc.get(rev1, mine.id);
   assert.equal(g.contacts.length, 1);
-  assert.equal(g.contacts[0].kind, "Phone call");
+  assert.equal(g.contacts[0].kind, 'Phone call');
   await assert.rejects(
-    () => svc.addContact(rev1, mine.id, "Carrier pigeon", "Sent a bird"),
-    (e: any) => e.code === "bad_kind",
+    () => svc.addContact(rev1, mine.id, 'Carrier pigeon', 'Sent a bird'),
+    (e: any) => e.code === 'bad_kind',
   );
   await assert.rejects(
-    () => svc.addContact(rev1, mine.id, "Email", " "),
-    (e: any) => e.code === "outcome_required",
+    () => svc.addContact(rev1, mine.id, 'Email', ' '),
+    (e: any) => e.code === 'outcome_required',
   );
   await assert.rejects(
-    () => svc.addContact(rev2, mine.id, "Email", "Not my case"),
+    () => svc.addContact(rev2, mine.id, 'Email', 'Not my case'),
     (e: any) => e.status === 403,
   );
 });
 
-test("draft letter: returns placeholder text marked as not sent; unknown task is not found", async () => {
+test('draft letter: returns placeholder text marked as not sent; unknown task is not found', async () => {
   const w = await world();
-  const { svc } = w;
-  const rev1 = await w.P("reviewer1@demo.example");
+  const {svc} = w;
+  const rev1 = await w.P('reviewer1@demo.example');
   const mine = (await svc.list(rev1))[0];
-  const L = await svc.draftLetter(rev1, mine.id, "int");
+  const L = await svc.draftLetter(rev1, mine.id, 'int');
   assert.equal(L.sent, false);
   assert.equal(L.placeholder, true);
   assert.ok(L.body.includes(mine.reviewNo));
-  assert.ok(L.body.includes("[QC office number]"));
+  assert.ok(L.body.includes('[QC office number]'));
   await assert.rejects(
-    () => svc.draftLetter(rev1, mine.id, "nope"),
+    () => svc.draftLetter(rev1, mine.id, 'nope'),
     (e: any) => e.status === 404,
   );
 });
 
-test("analytics: dollar error rate is error dollars over issued dollars; below-tolerance variances are not errors; negative cases excluded", async () => {
+test('analytics: dollar error rate is error dollars over issued dollars; below-tolerance variances are not errors; negative cases excluded', async () => {
   const w = await world();
-  const { svc, db } = w;
-  const sup = await w.P("supervisor@demo.example");
+  const {svc, db} = w;
+  const sup = await w.P('supervisor@demo.example');
   // Force three completed reviews: one real error, one below-tolerance variance (item 8 and the actual amount recorded, not counted), one negative case.
   const rows = await q<any>(
     db,
-    "SELECT id FROM cases ORDER BY review_no LIMIT 3",
+    'SELECT id FROM cases ORDER BY review_no LIMIT 3',
   );
   await db.query(
-    "UPDATE cases SET stage=4, item8=2, error_amount=10000 WHERE id=$1",
+    'UPDATE cases SET stage=4, item8=2, error_amount=10000 WHERE id=$1',
     [rows[0].id],
   );
   await db.query(
-    "UPDATE cases SET stage=4, item8=2, error_amount=1300 WHERE id=$1",
+    'UPDATE cases SET stage=4, item8=2, error_amount=1300 WHERE id=$1',
     [rows[1].id],
   );
   await db.query(
@@ -96,11 +96,11 @@ test("analytics: dollar error rate is error dollars over issued dollars; below-t
     [rows[2].id],
   );
   const a = await svc.analytics(sup);
-  assert.equal(a.cases, 2, "negative case excluded, other stages excluded");
+  assert.equal(a.cases, 2, 'negative case excluded, other stages excluded');
   assert.equal(
     a.errors,
     1,
-    "a below-tolerance variance with its actual amount recorded is not an error",
+    'a below-tolerance variance with its actual amount recorded is not an error',
   );
   assert.equal(a.errorDollars, 10000);
   assert.ok(a.issuedDollars > 0);
@@ -112,21 +112,21 @@ test("analytics: dollar error rate is error dollars over issued dollars; below-t
   assert.equal(
     monthIssued,
     a.issuedDollars,
-    "month series adds up to the total",
+    'month series adds up to the total',
   );
   assert.equal(a.overissuedDollars + a.underissuedDollars, a.errorDollars);
   const fy = Object.values(a.byFiscalYear) as any[];
   assert.equal(
     fy.reduce((t, b) => t + b.issued, 0),
     a.issuedDollars,
-    "fiscal-year series adds up to the total",
+    'fiscal-year series adds up to the total',
   );
   assert.equal(
     fy.reduce((t, b) => t + b.n, 0),
     a.cases,
   );
   for (const [month] of Object.entries(a.byMonth)) {
-    const [y, m] = month.split("-").map(Number);
+    const [y, m] = month.split('-').map(Number);
     assert.ok(
       a.byFiscalYear[String(m >= 10 ? y + 1 : y)],
       `${month} falls in the federal year that starts in October`,
@@ -134,10 +134,10 @@ test("analytics: dollar error rate is error dollars over issued dollars; below-t
   }
 });
 
-test("agency filters: user, transmittal and reviewer queries are scoped to the agency", async () => {
+test('agency filters: user, transmittal and reviewer queries are scoped to the agency', async () => {
   const w = await world();
-  const { svc, db } = w;
-  const dir = await w.P("director@demo.example");
+  const {svc, db} = w;
+  const dir = await w.P('director@demo.example');
   await db.query(
     "INSERT INTO users (id, agency_id, email, display_name) VALUES ('other-u','other-agency','x@other.example','Other')",
   );
@@ -145,20 +145,20 @@ test("agency filters: user, transmittal and reviewer queries are scoped to the a
     "INSERT INTO transmittals (id, agency_id, fiscal_year, case_type, review_count, file_text, file_hash, created_by) VALUES ('other-t','other-agency',2027,'Active',0,'','h','other-u')",
   );
   await assert.rejects(
-    () => svc.getTransmittal(dir, "other-t"),
+    () => svc.getTransmittal(dir, 'other-t'),
     (e: any) => e.status === 404,
   );
 });
 
-test("audit log: a fork of the chain and TRUNCATE are refused by the database", async () => {
+test('audit log: a fork of the chain and TRUNCATE are refused by the database', async () => {
   const w = await world();
-  const { db, cfg } = w;
+  const {db, cfg} = w;
   const audit = w.audit;
-  await audit.append({ action: "test.one", outcome: "success" });
-  await audit.append({ action: "test.two", outcome: "success" });
+  await audit.append({action: 'test.one', outcome: 'success'});
+  await audit.append({action: 'test.two', outcome: 'success'});
   const rows = await q<any>(
     db,
-    "SELECT prev_hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 2",
+    'SELECT prev_hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 2',
     [cfg.agencyId],
   );
   await assert.rejects(
@@ -167,42 +167,42 @@ test("audit log: a fork of the chain and TRUNCATE are refused by the database", 
         "INSERT INTO audit_log (agency_id, action, outcome, prev_hash, hash) VALUES ($1,'fork','success',$2,'x')",
         [cfg.agencyId, rows[1].prev_hash],
       ),
-    (e: any) => e.code === "23505",
+    (e: any) => e.code === '23505',
   );
-  await assert.rejects(() => db.query("TRUNCATE audit_log"), /append-only/);
+  await assert.rejects(() => db.query('TRUNCATE audit_log'), /append-only/);
   assert.equal((await audit.verify()).ok, true);
 });
 
-test("supervisor unit: a supervisor sees, assigns and gets analytics for their own reviewers only; the director sees everything", async () => {
+test('supervisor unit: a supervisor sees, assigns and gets analytics for their own reviewers only; the director sees everything', async () => {
   const w = await world();
-  const { svc, db, auth } = w;
-  const sup1 = await w.P("supervisor@demo.example"),
-    dir = await w.P("director@demo.example");
+  const {svc, db, auth} = w;
+  const sup1 = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
   const sup2Id = await auth.createUser({
-    email: "sup2@demo.example",
-    name: "Second Supervisor",
-    password: "Demo-Passphrase-2026!",
-    roles: ["qc_supervisor"],
+    email: 'sup2@demo.example',
+    name: 'Second Supervisor',
+    password: 'Demo-Passphrase-2026!',
+    roles: ['qc_supervisor'],
   });
   const rev3Id = await auth.createUser({
-    email: "rev3@demo.example",
-    name: "Third Reviewer",
-    password: "Demo-Passphrase-2026!",
-    roles: ["qc_reviewer"],
+    email: 'rev3@demo.example',
+    name: 'Third Reviewer',
+    password: 'Demo-Passphrase-2026!',
+    roles: ['qc_reviewer'],
     supervisorId: sup2Id,
   });
   const sup2 = await auth.principalOf(sup2Id, 2, new Date());
   const all = (await svc.list(dir)).length;
-  assert.equal(all, 12, "the director reads every case");
+  assert.equal(all, 12, 'the director reads every case');
   assert.equal(
     (await svc.list(sup1)).length,
     12,
-    "sup1 supervises both seeded reviewers",
+    'sup1 supervises both seeded reviewers',
   );
   assert.equal(
     (await svc.list(sup2)).length,
     0,
-    "sup2 has no reviewers with cases and sees none",
+    'sup2 has no reviewers with cases and sees none',
   );
   const caseId = (await svc.list(sup1))[0].id;
   await assert.rejects(
@@ -210,77 +210,77 @@ test("supervisor unit: a supervisor sees, assigns and gets analytics for their o
     (e: any) => e.status === 403,
   );
   await assert.rejects(
-    () => svc.assign(sup2, caseId, w.seeded.ids["reviewer1@demo.example"]),
+    () => svc.assign(sup2, caseId, w.seeded.ids['reviewer1@demo.example']),
     (e: any) => e.status === 403,
-    "sup2 cannot assign to sup1 reviewer",
+    'sup2 cannot assign to sup1 reviewer',
   );
   await assert.rejects(
     () => svc.assign(sup1, caseId, rev3Id),
     (e: any) => e.status === 403,
-    "sup1 cannot assign to sup2 reviewer",
+    'sup1 cannot assign to sup2 reviewer',
   );
   await svc.assign(sup2, caseId, rev3Id).then(
     () =>
       assert.fail(
-        "sup2 may not take a case that is already assigned to a sup1 reviewer",
+        'sup2 may not take a case that is already assigned to a sup1 reviewer',
       ),
     () => {},
   );
   // Completed reviews: only the reviewer's own supervisor and the director see them in analytics.
   const rows = await q<any>(
     db,
-    "SELECT id FROM cases ORDER BY review_no LIMIT 2",
+    'SELECT id FROM cases ORDER BY review_no LIMIT 2',
   );
   for (const r of rows)
     await db.query(
-      "UPDATE cases SET stage=4, item8=2, error_amount=0 WHERE id=$1",
+      'UPDATE cases SET stage=4, item8=2, error_amount=0 WHERE id=$1',
       [r.id],
     );
   assert.equal((await svc.analytics(sup1)).cases, 2);
   assert.equal(
     (await svc.analytics(sup2)).cases,
     0,
-    "sup2 supervises no reviewer with a completed review",
+    'sup2 supervises no reviewer with a completed review',
   );
   assert.equal((await svc.analytics(dir)).cases, 2);
 });
 
-test("a reviewer can only report to an active QC supervisor in the same agency", async () => {
+test('a reviewer can only report to an active QC supervisor in the same agency', async () => {
   const w = await world();
-  const { auth } = w;
-  const rev = w.seeded.ids["reviewer1@demo.example"],
-    sup = w.seeded.ids["supervisor@demo.example"];
+  const {auth} = w;
+  const rev = w.seeded.ids['reviewer1@demo.example'],
+    sup = w.seeded.ids['supervisor@demo.example'];
   await assert.rejects(
     () =>
       auth.createUser({
-        email: "a@x.gov",
-        name: "A",
-        password: "Demo-Passphrase-2026!",
-        roles: ["qc_reviewer"],
+        email: 'a@x.gov',
+        name: 'A',
+        password: 'Demo-Passphrase-2026!',
+        roles: ['qc_reviewer'],
         supervisorId: rev,
       }),
-    (e: any) => e.code === "bad_supervisor",
+    (e: any) => e.code === 'bad_supervisor',
   );
   await assert.rejects(
     () =>
       auth.createUser({
-        email: "b@x.gov",
-        name: "B",
-        password: "Demo-Passphrase-2026!",
-        roles: ["qc_reviewer"],
-        supervisorId: "nobody",
+        email: 'b@x.gov',
+        name: 'B',
+        password: 'Demo-Passphrase-2026!',
+        roles: ['qc_reviewer'],
+        supervisorId: 'nobody',
       }),
-    (e: any) => e.code === "bad_supervisor",
+    (e: any) => e.code === 'bad_supervisor',
   );
   await assert.rejects(
     () =>
       auth.createUser({
-        email: "c@x.gov",
-        name: "C",
-        password: "Demo-Passphrase-2026!",
-        roles: ["county_staff"],
+        email: 'c@x.gov',
+        name: 'C',
+        password: 'Demo-Passphrase-2026!',
+        roles: ['county_staff'],
         supervisorId: sup,
       }),
-    (e: any) => e.code === "bad_supervisor",
+    (e: any) => e.code === 'bad_supervisor',
   );
 });

@@ -16,11 +16,11 @@ export function parseFacts(text: string): {
   const facts: Record<string, number | boolean | string | null> = {};
   const errors: string[] = [];
   text
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("#"))
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith('#'))
     .forEach((l, i) => {
-      const eq = l.indexOf("=");
+      const eq = l.indexOf('=');
       if (eq < 1) {
         errors.push(`Line ${i + 1}: write it as name=value`);
         return;
@@ -28,15 +28,15 @@ export function parseFacts(text: string): {
       const k = l.slice(0, eq).trim();
       const raw = l.slice(eq + 1).trim();
       facts[k] =
-        raw === "true"
+        raw === 'true'
           ? true
-          : raw === "false"
+          : raw === 'false'
             ? false
-            : raw === "null"
+            : raw === 'null'
               ? null
-              : raw !== "" && Number.isFinite(Number(raw))
+              : raw !== '' && Number.isFinite(Number(raw))
                 ? Number(raw)
                 : raw;
     });
-  return { facts, errors };
+  return {facts, errors};
 }

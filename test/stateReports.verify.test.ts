@@ -9,16 +9,16 @@
  * Data handled: synthetic test data only (invented months, offices and dollar amounts).
  * Access: enforced by the application under test; the tests sign in as director, administrator and reviewer.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { apiEnv } from "./support.js";
-import { stageMarks } from "../src/domain/stages.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {apiEnv} from './support.js';
+import {stageMarks} from '../src/domain/stages.js';
 
 /** Four synthetic reviews with known months, offices and error amounts (cents). The fourth is not finished, so no report may count it. */
 async function world() {
   const env = await apiEnv();
-  const { db, cfg } = env;
+  const {db, cfg} = env;
   const released = stageMarks(cfg).released;
   const ids = (
     (await db.query(
@@ -35,11 +35,11 @@ async function world() {
     found: number[] = [],
   ) => {
     const row = (
-      (await db.query("SELECT data FROM cases WHERE id=$1", [id])) as any
+      (await db.query('SELECT data FROM cases WHERE id=$1', [id])) as any
     ).rows[0];
     const d = JSON.parse(row.data);
-    d.findings = found.map((elem) => ({ elem }));
-    await db.query("UPDATE cases SET data=$2 WHERE id=$1", [
+    d.findings = found.map(elem => ({elem}));
+    await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
       id,
       JSON.stringify(d),
     ]);
@@ -48,26 +48,26 @@ async function world() {
       [id, month, office, amount, stage],
     );
   };
-  await set(ids[0], "2026-05", "Summit County", 10000, released, [311]);
-  await set(ids[1], "2026-05", "Riverside County", 1300, released);
-  await set(ids[2], "2026-06", "Lakeview County", 20000, released);
-  await set(ids[3], "2026-06", "Lakeview County", 50000, 4);
+  await set(ids[0], '2026-05', 'Summit County', 10000, released, [311]);
+  await set(ids[1], '2026-05', 'Riverside County', 1300, released);
+  await set(ids[2], '2026-06', 'Lakeview County', 20000, released);
+  await set(ids[3], '2026-06', 'Lakeview County', 50000, 4);
   const outcome = (
     caseId: string,
-    kind: "approved" | "returned" | "disagreement",
+    kind: 'approved' | 'returned' | 'disagreement',
     elements: number[],
   ) =>
     db.query(
       "INSERT INTO regional_outcomes (id,agency_id,case_id,outcome,letter_date,note,elements,recorded_by) VALUES ($1,$2,$3,$4,'2026-10-01','Test letter',$5,'test')",
       [randomUUID(), cfg.agencyId, caseId, kind, JSON.stringify(elements)],
     );
-  return { ...env, ids, outcome };
+  return {...env, ids, outcome};
 }
 
-test("X-15.1: the review results report counts finished reviews by month and office, and its totals equal the analytics totals", async () => {
+test('X-15.1: the review results report counts finished reviews by month and office, and its totals equal the analytics totals', async () => {
   const w = await world();
-  const jar = await w.signin("director@demo.example");
-  const rep = await w.call(jar, "GET", "/api/reports/review-results");
+  const jar = await w.signin('director@demo.example');
+  const rep = await w.call(jar, 'GET', '/api/reports/review-results');
   assert.equal(rep.status, 200);
   const r = rep.json;
   assert.deepEqual(
@@ -79,11 +79,11 @@ test("X-15.1: the review results report counts finished reviews by month and off
       x.errorDollars,
     ]),
     [
-      ["2026-05", "Riverside County", 1, 0, 0],
-      ["2026-05", "Summit County", 1, 1, 10000],
-      ["2026-06", "Lakeview County", 1, 1, 20000],
+      ['2026-05', 'Riverside County', 1, 0, 0],
+      ['2026-05', 'Summit County', 1, 1, 10000],
+      ['2026-06', 'Lakeview County', 1, 1, 20000],
     ],
-    "the unfinished review is not counted",
+    'the unfinished review is not counted',
   );
   assert.equal(r.total.cases, 3);
   assert.equal(r.total.errorCases, 2);
@@ -101,7 +101,7 @@ test("X-15.1: the review results report counts finished reviews by month and off
     2,
     new Date(),
   );
-  const a = await w.svc.analytics(p, { releasedOnly: true });
+  const a = await w.svc.analytics(p, {releasedOnly: true});
   assert.equal(r.total.cases, a.cases);
   assert.equal(r.total.errorCases, a.errors);
   assert.equal(r.total.issuedDollars, a.issuedDollars);
@@ -111,18 +111,18 @@ test("X-15.1: the review results report counts finished reviews by month and off
   assert.equal(
     r.rows.reduce((t: number, x: any) => t + x.issuedDollars, 0),
     a.issuedDollars,
-    "the rows add up to the total",
+    'the rows add up to the total',
   );
 });
 
-test("X-15.2: the federal agreement report matches the comparison data for a test period", async () => {
+test('X-15.2: the federal agreement report matches the comparison data for a test period', async () => {
   const w = await world();
   // Case 0: Regional Office approved. Case 1: Regional Office disagreed on element 311. Case 2: not compared yet. Case 3 is unfinished and must not count.
-  await w.outcome(w.ids[0], "approved", []);
-  await w.outcome(w.ids[1], "disagreement", [311]);
-  await w.outcome(w.ids[3], "disagreement", [311]);
-  const jar = await w.signin("director@demo.example");
-  const rep = await w.call(jar, "GET", "/api/reports/federal-agreement");
+  await w.outcome(w.ids[0], 'approved', []);
+  await w.outcome(w.ids[1], 'disagreement', [311]);
+  await w.outcome(w.ids[3], 'disagreement', [311]);
+  const jar = await w.signin('director@demo.example');
+  const rep = await w.call(jar, 'GET', '/api/reports/federal-agreement');
   assert.equal(rep.status, 200);
   const r = rep.json;
   const pick = (x: any) => ({
@@ -136,7 +136,7 @@ test("X-15.2: the federal agreement report matches the comparison data for a tes
   });
   assert.deepEqual(r.rows.map(pick), [
     {
-      month: "2026-05",
+      month: '2026-05',
       element: null,
       compared: 2,
       agreed: 1,
@@ -145,7 +145,7 @@ test("X-15.2: the federal agreement report matches the comparison data for a tes
       returned: 1,
     },
     {
-      month: "2026-05",
+      month: '2026-05',
       element: 311,
       compared: 2,
       agreed: 1,
@@ -155,7 +155,7 @@ test("X-15.2: the federal agreement report matches the comparison data for a tes
     },
   ]);
   assert.deepEqual(pick(r.total), {
-    month: "Total",
+    month: 'Total',
     element: null,
     compared: 2,
     agreed: 1,
@@ -163,20 +163,20 @@ test("X-15.2: the federal agreement report matches the comparison data for a tes
     agreementPct: 50,
     returned: 1,
   });
-  assert.deepEqual(r.notCompared, [{ month: "2026-06", cases: 1 }]);
+  assert.deepEqual(r.notCompared, [{month: '2026-06', cases: 1}]);
   const ranged = await w.call(
     jar,
-    "GET",
-    "/api/reports/federal-agreement?from=2026-06",
+    'GET',
+    '/api/reports/federal-agreement?from=2026-06',
   );
   assert.deepEqual(ranged.json.rows, []);
   assert.equal(ranged.json.total.compared, 0);
   assert.equal(ranged.json.total.agreementPct, null);
-  const lines = (r.csv as string).split("\n");
+  const lines = (r.csv as string).split('\n');
   assert.match(
     lines[0],
     /^Sample month,Element,Compared,Agreed,Differed,Agreement \(%\),/,
   );
-  assert.equal(lines[1], "2026-05,All elements,2,1,1,50,0,0,0,0,1");
-  assert.equal(lines[3], "Total,All elements,2,1,1,50,0,0,0,0,1");
+  assert.equal(lines[1], '2026-05,All elements,2,1,1,50,0,0,0,0,1');
+  assert.equal(lines[3], 'Total,All elements,2,1,1,50,0,0,0,0,1');
 });

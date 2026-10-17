@@ -9,17 +9,17 @@
  * Data handled: Keeps the signed-in user's profile and permission list in memory only; nothing is written to browser storage.
  * Access: Each route is gated by has()/hasAny() permission checks (e.g. case:clear, user:admin, audit:read); a route the user may not open falls back to Home. The server enforces the same permissions.
  */
-import { flushSync } from "react-dom";
-import MyTasks from "@/pages/MyTasks";
-import QaReviews from "@/pages/QaReviews";
-import QaFollowUp from "@/pages/QaFollowUp";
-import QaAudits from "@/pages/QaAudits";
-import DocumentChecks from "@/pages/DocumentChecks";
-import SecurityNotices from "@/pages/SecurityNotices";
-import AccessReviews from "@/pages/AccessReviews";
-import QaFlagged from "@/pages/QaFlagged";
-import PreApprovalChecks from "@/pages/PreApprovalChecks";
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import {flushSync} from 'react-dom';
+import MyTasks from '@/pages/MyTasks';
+import QaReviews from '@/pages/QaReviews';
+import QaFollowUp from '@/pages/QaFollowUp';
+import QaAudits from '@/pages/QaAudits';
+import DocumentChecks from '@/pages/DocumentChecks';
+import SecurityNotices from '@/pages/SecurityNotices';
+import AccessReviews from '@/pages/AccessReviews';
+import QaFlagged from '@/pages/QaFlagged';
+import PreApprovalChecks from '@/pages/PreApprovalChecks';
+import {useCallback, useEffect, useState, type ComponentType} from 'react';
 import {
   S,
   api,
@@ -30,77 +30,77 @@ import {
   recheckTrip,
   ApiError,
   type PageView,
-} from "@/lib/api";
-import { StepUpProvider } from "@/lib/hooks";
-import { Auth } from "@/components/app/Auth";
-import { Shell } from "@/components/app/Shell";
-import { ErrorBoundary } from "@/components/app/ErrorBoundary";
-import { Toaster } from "@/components/ui/sonner";
-import { Loading, ErrorBox } from "@/components/app/bits";
-import Home from "@/pages/Home";
-import Cases from "@/pages/Cases";
-import CasePage from "@/pages/CasePage";
-import Review from "@/pages/Review";
-import { Timeliness } from "@/pages/Prevent";
-import { Unit, Transmit, Insights } from "@/pages/Manage";
-import CorrectiveActions from "@/pages/CorrectiveActions";
-import Disputes from "@/pages/Disputes";
-import Notifications from "@/pages/Notifications";
-import QcDashboard from "@/pages/QcDashboard";
-import TrainingHub from "@/pages/TrainingHub";
-import MyFindings from "@/pages/MyFindings";
-import Rules from "@/pages/Rules";
-import Board from "@/pages/Board";
-import Ops from "@/pages/Ops";
-import Alerts from "@/pages/Alerts";
-import Letters from "@/pages/Letters";
-import LanguageAccess from "@/pages/LanguageAccess";
-import Hearings from "@/pages/Hearings";
-import Manual from "@/pages/Manual";
-import Staff from "@/pages/Staff";
-import BreakGlass from "@/pages/BreakGlass";
-import AccessSettings from "@/pages/AccessSettings";
-import SecondLookList from "@/pages/SecondLookList";
-import EligibilitySystem from "@/pages/EligibilitySystem";
-import CallCenter from "@/pages/CallCenter";
-import Configuration from "@/pages/Configuration";
-import Reports from "@/pages/Reports";
-import PaymentRate from "@/pages/PaymentRate";
-import PolicyChat from "@/pages/PolicyChat";
-import { Users, Audit, How, Account } from "@/pages/Admin";
+} from '@/lib/api';
+import {StepUpProvider} from '@/lib/hooks';
+import {Auth} from '@/components/app/Auth';
+import {Shell} from '@/components/app/Shell';
+import {ErrorBoundary} from '@/components/app/ErrorBoundary';
+import {Toaster} from '@/components/ui/sonner';
+import {Loading, ErrorBox} from '@/components/app/bits';
+import Home from '@/pages/Home';
+import Cases from '@/pages/Cases';
+import CasePage from '@/pages/CasePage';
+import Review from '@/pages/Review';
+import {Timeliness} from '@/pages/Prevent';
+import {Unit, Transmit, Insights} from '@/pages/Manage';
+import CorrectiveActions from '@/pages/CorrectiveActions';
+import Disputes from '@/pages/Disputes';
+import Notifications from '@/pages/Notifications';
+import QcDashboard from '@/pages/QcDashboard';
+import TrainingHub from '@/pages/TrainingHub';
+import MyFindings from '@/pages/MyFindings';
+import Rules from '@/pages/Rules';
+import Board from '@/pages/Board';
+import Ops from '@/pages/Ops';
+import Alerts from '@/pages/Alerts';
+import Letters from '@/pages/Letters';
+import LanguageAccess from '@/pages/LanguageAccess';
+import Hearings from '@/pages/Hearings';
+import Manual from '@/pages/Manual';
+import Staff from '@/pages/Staff';
+import BreakGlass from '@/pages/BreakGlass';
+import AccessSettings from '@/pages/AccessSettings';
+import SecondLookList from '@/pages/SecondLookList';
+import EligibilitySystem from '@/pages/EligibilitySystem';
+import CallCenter from '@/pages/CallCenter';
+import Configuration from '@/pages/Configuration';
+import Reports from '@/pages/Reports';
+import PaymentRate from '@/pages/PaymentRate';
+import PolicyChat from '@/pages/PolicyChat';
+import {Users, Audit, How, Account} from '@/pages/Admin';
 
-const hashPath = () => location.hash.replace(/^#/, "") || "/";
-const homeFor = () => "/";
+const hashPath = () => location.hash.replace(/^#/, '') || '/';
+const homeFor = () => '/';
 /** Old addresses from before the navigation names were made consistent; saved links keep working. */
 const MOVED: Record<string, string> = {
-  transmit: "transmittal",
-  unit: "unit-workload",
-  insights: "results",
-  actions: "corrective-actions",
-  rate: "payment-error-rate",
-  how: "how-it-works",
-  users: "accounts",
+  transmit: 'transmittal',
+  unit: 'unit-workload',
+  insights: 'results',
+  actions: 'corrective-actions',
+  rate: 'payment-error-rate',
+  how: 'how-it-works',
+  users: 'accounts',
 };
 
 export default function App() {
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
   const [route, setRoute] = useState(hashPath());
-  const [bootErr, setBootErr] = useState("");
+  const [bootErr, setBootErr] = useState('');
   const go = useCallback((to: string) => {
     location.hash = to;
   }, []);
   const boot = useCallback(async () => {
-    setBootErr("");
+    setBootErr('');
     try {
       const me = await loadMe();
       // DE-7.4: the hourly check with the State's sign-in is due; nothing is in progress yet, so go now.
       if (me.recheck?.due && recheckTrip()) return;
-      const full = !!(me.authenticated && me.stage === "full");
+      const full = !!(me.authenticated && me.stage === 'full');
       if (full) await loadContext();
       else {
         try {
-          S.pub = await api("GET", "/api/config/public");
+          S.pub = await api('GET', '/api/config/public');
         } catch {
           /* the sign-in page works without it */
         }
@@ -112,7 +112,7 @@ export default function App() {
       setBootErr(
         e instanceof ApiError && e.message
           ? e.message
-          : "The app could not connect to the server.",
+          : 'The app could not connect to the server.',
       );
     }
     setReady(true);
@@ -129,41 +129,41 @@ export default function App() {
         }
       ).startViewTransition;
       // A short cross-fade of the page body; skipped when the browser lacks it or the user asked for less motion.
-      if (!vt || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      if (!vt || matchMedia('(prefers-reduced-motion: reduce)').matches)
         setRoute(next);
       else vt.call(document, () => flushSync(() => setRoute(next)));
     };
     const out = () => setAuthed(false);
-    window.addEventListener("hashchange", h);
-    window.addEventListener("qc:signed-out", out);
+    window.addEventListener('hashchange', h);
+    window.addEventListener('qc:signed-out', out);
     return () => {
-      window.removeEventListener("hashchange", h);
-      window.removeEventListener("qc:signed-out", out);
+      window.removeEventListener('hashchange', h);
+      window.removeEventListener('qc:signed-out', out);
     };
   }, [boot]);
   useEffect(() => {
-    const k0 = route.split("/").filter(Boolean)[0];
+    const k0 = route.split('/').filter(Boolean)[0];
     if (k0 && Object.hasOwn(MOVED, k0))
       location.replace(`#/${MOVED[k0]}${route.slice(k0.length + 1)}`);
   }, [route]);
   useEffect(() => {
-    const k = route.split("/").filter(Boolean)[0];
+    const k = route.split('/').filter(Boolean)[0];
     // The page heading names the tab when the page has one (PageHead also sets it once data loads); the route name is the fallback.
-    const brand = S.pub?.brand?.product || "QC Platform";
-    const h1 = document.querySelector("#main h1")?.textContent?.trim();
+    const brand = S.pub?.brand?.product || 'QC Platform';
+    const h1 = document.querySelector('#main h1')?.textContent?.trim();
     // Before the heading renders, the menu label from the page registry names the tab, never the route key.
     const menu = (S.me?.pages as PageView[] | undefined)?.find(
-      (p) => p.key === (k ?? ""),
+      p => p.key === (k ?? ''),
     )?.label;
     document.title = `${h1 || menu || brand} · ${brand}`;
-    document.getElementById("main")?.focus();
+    document.getElementById('main')?.focus();
   }, [route]);
   if (!ready) return <Loading />;
   if (bootErr)
     return (
       <div className="mx-auto max-w-md p-10">
         <ErrorBox
-          e={{ message: `${bootErr} Check your network.` }}
+          e={{message: `${bootErr} Check your network.`}}
           retry={() => {
             setReady(false);
             boot();
@@ -181,33 +181,33 @@ export default function App() {
       />
     );
 
-  const seg = route.split("/").filter(Boolean);
+  const seg = route.split('/').filter(Boolean);
   /** The screen for each page key. Who may open it comes from the server's page registry, not from here. */
   const P: Record<string, ComponentType<any>> = {
-    "": Home,
-    "my-tasks": MyTasks,
-    "qa-reviews": QaReviews,
-    "qa-follow-up": QaFollowUp,
-    "qa-flagged": QaFlagged,
-    "pre-approval": PreApprovalChecks,
-    "document-checks": DocumentChecks,
-    "qa-audits": QaAudits,
+    '': Home,
+    'my-tasks': MyTasks,
+    'qa-reviews': QaReviews,
+    'qa-follow-up': QaFollowUp,
+    'qa-flagged': QaFlagged,
+    'pre-approval': PreApprovalChecks,
+    'document-checks': DocumentChecks,
+    'qa-audits': QaAudits,
     cases: Cases,
     review: Review,
     timeliness: Timeliness,
-    "unit-workload": Unit,
+    'unit-workload': Unit,
     transmittal: Transmit,
     results: Insights,
     disputes: Disputes,
-    "corrective-actions": CorrectiveActions,
+    'corrective-actions': CorrectiveActions,
     notifications: Notifications,
     qc: QcDashboard,
     training: TrainingHub,
-    "my-findings": MyFindings,
+    'my-findings': MyFindings,
     rules: Rules,
     configuration: Configuration,
     reports: Reports,
-    "payment-error-rate": PaymentRate,
+    'payment-error-rate': PaymentRate,
     chat: PolicyChat,
     board: Board,
     ops: Ops,
@@ -215,24 +215,24 @@ export default function App() {
     letters: Letters,
     manual: Manual,
     hearings: Hearings,
-    "language-access": LanguageAccess,
+    'language-access': LanguageAccess,
     staff: Staff,
     access: AccessSettings,
-    "second-look": SecondLookList,
-    "eligibility-system": EligibilitySystem,
+    'second-look': SecondLookList,
+    'eligibility-system': EligibilitySystem,
     emergency: BreakGlass,
-    "security-notices": SecurityNotices,
-    "access-reviews": AccessReviews,
+    'security-notices': SecurityNotices,
+    'access-reviews': AccessReviews,
     calls: CallCenter,
     accounts: Users,
     audit: Audit,
-    "how-it-works": How,
+    'how-it-works': How,
     account: Account,
   };
   let view;
-  if (seg[0] === "case" && seg[1] && /^[\w-]+$/.test(seg[1]) && canOpen("case"))
+  if (seg[0] === 'case' && seg[1] && /^[\w-]+$/.test(seg[1]) && canOpen('case'))
     view = <CasePage key={seg[1]} id={seg[1]} go={go} />;
-  else if (seg[0] === "manual" && canOpen("manual"))
+  else if (seg[0] === 'manual' && canOpen('manual'))
     view = (
       <Manual
         go={go}
@@ -240,14 +240,14 @@ export default function App() {
       />
     );
   else {
-    const key = seg[0] ?? "";
+    const key = seg[0] ?? '';
     const C = Object.hasOwn(P, key) ? P[key] : Home;
     view = canOpen(key) ? <C go={go} /> : <Home go={go} />;
   }
   void S;
   return (
     <StepUpProvider>
-      <Shell route={seg[0] === "case" ? "/cases" : route} go={go}>
+      <Shell route={seg[0] === 'case' ? '/cases' : route} go={go}>
         <ErrorBoundary resetKey={route}>{view}</ErrorBoundary>
       </Shell>
       <Toaster />

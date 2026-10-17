@@ -9,40 +9,40 @@
  * Data handled: Collects email, password, 6-digit code and recovery codes, and shows the authenticator QR code and secret and the recovery codes once. All are sent to the server over the API and none are stored in the browser; the password field is masked.
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
-import { useEffect, useState, type ReactNode } from "react";
-import { api, S, passkeyAuth, passkeyRegister } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Form, Actions, TextField, useCheck } from "@/components/app/form";
-import { KeyRound, ShieldCheck } from "lucide-react";
+import {useEffect, useState, type ReactNode} from 'react';
+import {api, S, passkeyAuth, passkeyRegister} from '@/lib/api';
+import {Button} from '@/components/ui/button';
+import {Form, Actions, TextField, useCheck} from '@/components/app/form';
+import {KeyRound, ShieldCheck} from 'lucide-react';
 
 /** Plain messages for a failed return from the State's sign-in. The server sends only a short code (?signin=...), never its own text. */
 const SIGNIN_FAILED: Record<string, string> = {
   idp_refused:
     "Your State sign-in did not let you in. If you think that is wrong, ask your State's help desk.",
   bad_state:
-    "Your sign-in took too long, or it started in a different browser. Select the sign-in button to try again.",
+    'Your sign-in took too long, or it started in a different browser. Select the sign-in button to try again.',
   saml_invalid:
     "Your State sign-in sent an answer this system could not check. Try again. If it happens again, tell your State's help desk.",
-  disabled: "Your account is turned off. Contact your administrator.",
+  disabled: 'Your account is turned off. Contact your administrator.',
   no_role:
-    "Your sign-in groups do not give you a role in this system. Contact your administrator.",
+    'Your sign-in groups do not give you a role in this system. Contact your administrator.',
   no_account:
-    "Your account is not set up for this system. Contact your administrator.",
+    'Your account is not set up for this system. Contact your administrator.',
   identity_in_use:
-    "That sign-in is linked to a different account. Contact your administrator.",
+    'That sign-in is linked to a different account. Contact your administrator.',
   failed:
-    "Sign-in did not work. Try again. If it happens again, contact your administrator.",
+    'Sign-in did not work. Try again. If it happens again, contact your administrator.',
 };
 /** Reads and removes ?signin=... so a reload does not show the message again. */
 function signinMessage(): string {
-  const code = new URLSearchParams(location.search).get("signin");
-  if (!code) return "";
-  history.replaceState(null, "", location.pathname + location.hash);
+  const code = new URLSearchParams(location.search).get('signin');
+  if (!code) return '';
+  history.replaceState(null, '', location.pathname + location.hash);
   return SIGNIN_FAILED[code] ?? SIGNIN_FAILED.failed;
 }
 
-type Stage = "signin" | "enroll" | "verify" | "recovery" | "codes";
-const Frame = ({ children }: { children: ReactNode }) => (
+type Stage = 'signin' | 'enroll' | 'verify' | 'recovery' | 'codes';
+const Frame = ({children}: {children: ReactNode}) => (
   <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
     <aside className="relative hidden flex-col justify-between overflow-hidden bg-rail p-10 text-rail-fg lg:flex">
       <img
@@ -62,7 +62,7 @@ const Frame = ({ children }: { children: ReactNode }) => (
         </p>
       </div>
       <p className="relative text-xs opacity-80">
-        {S.pub?.brand?.agency ? `${S.pub.brand.agency}. ` : ""}For authorized
+        {S.pub?.brand?.agency ? `${S.pub.brand.agency}. ` : ''}For authorized
         staff only. All activity is recorded.
       </p>
     </aside>
@@ -72,25 +72,25 @@ const Frame = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-export function Auth({ onDone }: { onDone: () => void }) {
-  const [stage, setStage] = useState<Stage>("signin");
-  const [err, setErr] = useState("");
+export function Auth({onDone}: {onDone: () => void}) {
+  const [stage, setStage] = useState<Stage>('signin');
+  const [err, setErr] = useState('');
   const [providerErr] = useState(signinMessage);
-  const [em, setEm] = useState("");
-  const [pw, setPw] = useState("");
-  const [code, setCode] = useState("");
+  const [em, setEm] = useState('');
+  const [pw, setPw] = useState('');
+  const [code, setCode] = useState('');
   const [enroll, setEnroll] = useState<any>(null);
   const [codes, setCodes] = useState<string[]>([]);
   // Key-only accounts (the break-glass administrator, and roles the State lists) use a passkey or security key, never an app code or recovery code.
   const [keyOnly, setKeyOnly] = useState(false);
   const go = (st: string, ko = false) => {
     setKeyOnly(ko);
-    if (st === "full") onDone();
-    else if (st === "enroll") ko ? setStage("enroll") : startEnroll();
-    else setStage("verify");
+    if (st === 'full') onDone();
+    else if (st === 'enroll') ko ? setStage('enroll') : startEnroll();
+    else setStage('verify');
   };
   const wrap = async (f: () => Promise<void>) => {
-    setErr("");
+    setErr('');
     try {
       await f();
     } catch (e) {
@@ -100,34 +100,34 @@ export function Auth({ onDone }: { onDone: () => void }) {
 
   async function startEnroll() {
     try {
-      setEnroll(await api("POST", "/api/auth/mfa/totp/enroll/start", {}));
-      setStage("enroll");
+      setEnroll(await api('POST', '/api/auth/mfa/totp/enroll/start', {}));
+      setStage('enroll');
     } catch (e) {
       setErr((e as Error).message);
-      setStage("enroll");
+      setStage('enroll');
     }
   }
   useEffect(() => {
     (async () => {
-      const me = await api("GET", "/api/auth/me");
+      const me = await api('GET', '/api/auth/me');
       if (me.csrf) S.csrf = me.csrf;
       if (me.authenticated) go(me.stage, !!me.keyOnly);
-    })().catch(() => {}); /* eslint-disable-next-line */
+    })().catch(() => {});
   }, []);
 
   const chkIn = useCheck([
-    ["em", /.+@.+/.test(em.trim()), "Enter your email address"],
-    ["pw", pw.length > 0, "Enter your password"],
+    ['em', /.+@.+/.test(em.trim()), 'Enter your email address'],
+    ['pw', pw.length > 0, 'Enter your password'],
   ]);
   const chkOtp = useCheck([
     [
-      "code",
+      'code',
       /^\d{6}$/.test(code.trim()),
-      "Enter the 6-digit code from your app",
+      'Enter the 6-digit code from your app',
     ],
   ]);
   const chkRec = useCheck([
-    ["rc", code.trim().length > 0, "Enter one of your recovery codes"],
+    ['rc', code.trim().length > 0, 'Enter one of your recovery codes'],
   ]);
   const Err = () =>
     err ? (
@@ -140,11 +140,11 @@ export function Auth({ onDone }: { onDone: () => void }) {
   const Otp = () => (
     <TextField
       label="6-digit code"
-      id={chkOtp.id("code")}
-      error={chkOtp.err("code")}
+      id={chkOtp.id('code')}
+      error={chkOtp.err('code')}
       hint="The code changes about every 30 seconds."
       value={code}
-      onChange={(e) => setCode(e.target.value)}
+      onChange={e => setCode(e.target.value)}
       inputMode="numeric"
       autoComplete="one-time-code"
       maxLength={6}
@@ -152,20 +152,20 @@ export function Auth({ onDone }: { onDone: () => void }) {
     />
   );
 
-  if (stage === "signin") {
+  if (stage === 'signin') {
     // Who may use a platform-held password is the deployment's choice (auth.localSignIn): demo lets any local account in; break_glass_only keeps the form behind a disclosure for the break-glass administrator; off hides it.
-    const mode: "off" | "break_glass_only" | "demo" =
-      S.pub?.localSignIn ?? "break_glass_only";
+    const mode: 'off' | 'break_glass_only' | 'demo' =
+      S.pub?.localSignIn ?? 'break_glass_only';
     const providers: any[] = S.pub?.providers ?? [];
-    const providerButtons = providers.map((p) => (
+    const providerButtons = providers.map(p => (
       <Button
         key={p.id}
-        variant={mode === "demo" ? "outline" : "default"}
+        variant={mode === 'demo' ? 'outline' : 'default'}
         className="mt-3 w-full"
         asChild
       >
         <a
-          href={`/api/auth/${p.type}/${p.id}/${p.type === "oidc" ? "start" : "login"}`}
+          href={`/api/auth/${p.type}/${p.id}/${p.type === 'oidc' ? 'start' : 'login'}`}
         >
           Sign in with {p.label}
         </a>
@@ -176,7 +176,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         check={chkIn}
         onSubmit={chkIn.submit(() =>
           wrap(async () => {
-            const r = await api("POST", "/api/auth/login", {
+            const r = await api('POST', '/api/auth/login', {
               email: em.trim(),
               password: pw,
             });
@@ -188,21 +188,21 @@ export function Auth({ onDone }: { onDone: () => void }) {
         {Err()}
         <TextField
           label="Email"
-          id={chkIn.id("em")}
-          error={chkIn.err("em")}
+          id={chkIn.id('em')}
+          error={chkIn.err('em')}
           value={em}
-          onChange={(e) => setEm(e.target.value)}
+          onChange={e => setEm(e.target.value)}
           autoComplete="username"
           inputMode="email"
-          autoFocus={mode === "demo"}
+          autoFocus={mode === 'demo'}
         />
         <TextField
           label="Password"
-          id={chkIn.id("pw")}
-          error={chkIn.err("pw")}
+          id={chkIn.id('pw')}
+          error={chkIn.err('pw')}
           type="password"
           value={pw}
-          onChange={(e) => setPw(e.target.value)}
+          onChange={e => setPw(e.target.value)}
           autoComplete="current-password"
         />
         <Actions>
@@ -212,7 +212,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         </Actions>
       </Form>
     );
-    const noProvider = providers.length === 0 && mode !== "demo" && (
+    const noProvider = providers.length === 0 && mode !== 'demo' && (
       <div className="usa-alert usa-alert--warning usa-alert--slim">
         <div className="usa-alert__body">
           <p className="usa-alert__text">
@@ -232,12 +232,12 @@ export function Auth({ onDone }: { onDone: () => void }) {
           />
         )}
         <h1 className="text-3xl font-semibold">
-          {S.pub?.brand?.product || "QC Platform"}
+          {S.pub?.brand?.product || 'QC Platform'}
         </h1>
         <p className="mt-1 mb-6 text-muted-foreground">
-          {mode === "demo"
-            ? "Sign in to continue."
-            : "Sign in with your State account."}
+          {mode === 'demo'
+            ? 'Sign in to continue.'
+            : 'Sign in with your State account.'}
         </p>
         {providerErr && (
           <div
@@ -249,7 +249,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
             </div>
           </div>
         )}
-        {mode === "demo" ? (
+        {mode === 'demo' ? (
           <>
             {passwordForm}
             {providerButtons}
@@ -260,7 +260,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
             {providerButtons}
           </>
         )}
-        {mode === "break_glass_only" && (
+        {mode === 'break_glass_only' && (
           <details
             className="mt-8 border-t pt-4 text-sm"
             open={providers.length === 0 || !!err}
@@ -275,28 +275,28 @@ export function Auth({ onDone }: { onDone: () => void }) {
             {passwordForm}
           </details>
         )}
-        {mode === "off" && Err()}
+        {mode === 'off' && Err()}
       </Frame>
     );
   }
   const passkeyEnroll = (
     <Button
-      variant={keyOnly ? "default" : "outline"}
+      variant={keyOnly ? 'default' : 'outline'}
       className="mt-2 w-full"
       onClick={() =>
         wrap(async () => {
-          await passkeyRegister("Passkey");
+          await passkeyRegister('Passkey');
           onDone();
         })
       }
     >
       <KeyRound className="mr-2 h-4 w-4" />
       {keyOnly
-        ? "Register a passkey or security key"
-        : "Set up a security key or passkey"}
+        ? 'Register a passkey or security key'
+        : 'Set up a security key or passkey'}
     </Button>
   );
-  if (stage === "enroll" && keyOnly)
+  if (stage === 'enroll' && keyOnly)
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">
@@ -311,7 +311,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         {passkeyEnroll}
       </Frame>
     );
-  if (stage === "enroll")
+  if (stage === 'enroll')
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">
@@ -343,11 +343,11 @@ export function Auth({ onDone }: { onDone: () => void }) {
           check={chkOtp}
           onSubmit={chkOtp.submit(() =>
             wrap(async () => {
-              const r = await api("POST", "/api/auth/mfa/totp/enroll/confirm", {
+              const r = await api('POST', '/api/auth/mfa/totp/enroll/confirm', {
                 code: code.trim(),
               });
               setCodes(r.recoveryCodes);
-              setStage("codes");
+              setStage('codes');
             }),
           )}
         >
@@ -362,7 +362,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         {passkeyEnroll}
       </Frame>
     );
-  if (stage === "codes")
+  if (stage === 'codes')
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">Save your recovery codes</h1>
@@ -371,7 +371,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
           are shown only once.
         </p>
         <div className="mono grid grid-cols-2 gap-2 rounded-md border bg-card p-3 text-sm">
-          {codes.map((c) => (
+          {codes.map(c => (
             <span key={c}>{c}</span>
           ))}
         </div>
@@ -380,7 +380,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         </Button>
       </Frame>
     );
-  if (stage === "recovery")
+  if (stage === 'recovery')
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">Recovery code</h1>
@@ -391,7 +391,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
           check={chkRec}
           onSubmit={chkRec.submit(() =>
             wrap(async () => {
-              await api("POST", "/api/auth/mfa/verify", {
+              await api('POST', '/api/auth/mfa/verify', {
                 recoveryCode: code.trim(),
               });
               onDone();
@@ -402,10 +402,10 @@ export function Auth({ onDone }: { onDone: () => void }) {
           <div className="field-mono">
             <TextField
               label="Recovery code"
-              id={chkRec.id("rc")}
-              error={chkRec.err("rc")}
+              id={chkRec.id('rc')}
+              error={chkRec.err('rc')}
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={e => setCode(e.target.value)}
               autoComplete="off"
               autoFocus
             />
@@ -433,7 +433,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
           className="mt-2 w-full"
           onClick={() =>
             wrap(async () => {
-              await passkeyAuth("login");
+              await passkeyAuth('login');
               onDone();
             })
           }
@@ -445,8 +445,8 @@ export function Auth({ onDone }: { onDone: () => void }) {
           variant="link"
           className="mt-2"
           onClick={() =>
-            api("POST", "/api/auth/logout", {}).finally(() =>
-              setStage("signin"),
+            api('POST', '/api/auth/logout', {}).finally(() =>
+              setStage('signin'),
             )
           }
         >
@@ -464,7 +464,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         check={chkOtp}
         onSubmit={chkOtp.submit(() =>
           wrap(async () => {
-            await api("POST", "/api/auth/mfa/verify", { code: code.trim() });
+            await api('POST', '/api/auth/mfa/verify', {code: code.trim()});
             onDone();
           }),
         )}
@@ -482,7 +482,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         className="mt-2 w-full"
         onClick={() =>
           wrap(async () => {
-            await passkeyAuth("login");
+            await passkeyAuth('login');
             onDone();
           })
         }
@@ -494,8 +494,8 @@ export function Auth({ onDone }: { onDone: () => void }) {
         <Button
           variant="link"
           onClick={() => {
-            setCode("");
-            setStage("recovery");
+            setCode('');
+            setStage('recovery');
           }}
         >
           Use a recovery code
@@ -503,9 +503,9 @@ export function Auth({ onDone }: { onDone: () => void }) {
         <Button
           variant="link"
           onClick={() =>
-            api("POST", "/api/auth/logout", {}).finally(() => {
-              setCode("");
-              setStage("signin");
+            api('POST', '/api/auth/logout', {}).finally(() => {
+              setCode('');
+              setStage('signin');
             })
           }
         >

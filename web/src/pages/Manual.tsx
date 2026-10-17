@@ -9,18 +9,18 @@
  * Data handled: public policy text, staff notes and, when a person comes from a case, that case's id. Questions go to policy chat, which removes Social Security numbers before storing. Nothing is kept in the browser.
  * Access: case:read:assigned, config:read or param:propose to read, ask and flag; param:propose to set up profiles and load editions; the HG-7 director step to decide a flag. Enforced by App and the server.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has, fmtD } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, fmtD} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
 import {
   Actions,
   AreaField,
   Form,
   PickField,
   TextField,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Banner,
   Chip,
@@ -29,9 +29,9 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import ManualSetup from "@/components/app/ManualSetup";
+} from '@/components/app/bits';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import ManualSetup from '@/components/app/ManualSetup';
 
 const err = (e: unknown) => toast.error((e as Error).message);
 
@@ -42,7 +42,7 @@ export default function Manual({
   go?: (to: string) => void;
   caseId?: string;
 }) {
-  const [tab, setTab] = useState("read");
+  const [tab, setTab] = useState('read');
   return (
     <>
       <PageHead
@@ -53,17 +53,17 @@ export default function Manual({
         <TabsList className="mb-4">
           <TabsTrigger value="read">Read</TabsTrigger>
           <TabsTrigger value="flags">Flags and changes</TabsTrigger>
-          {has("param:propose") && (
+          {has('param:propose') && (
             <TabsTrigger value="setup">Set up</TabsTrigger>
           )}
         </TabsList>
         <TabsContent value="read">
-          <Reader caseId={caseId} toSetup={() => setTab("setup")} />
+          <Reader caseId={caseId} toSetup={() => setTab('setup')} />
         </TabsContent>
         <TabsContent value="flags">
           <Flags />
         </TabsContent>
-        {has("param:propose") && (
+        {has('param:propose') && (
           <TabsContent value="setup">
             <ManualSetup />
           </TabsContent>
@@ -73,13 +73,13 @@ export default function Manual({
   );
 }
 
-function Reader({ caseId, toSetup }: { caseId?: string; toSetup: () => void }) {
-  const books = useApi<any[]>("/api/manual/books");
-  const [id, setId] = useState("");
+function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
+  const books = useApi<any[]>('/api/manual/books');
+  const [id, setId] = useState('');
   if (books.loading) return <Loading />;
   if (books.error) return <ErrorBox e={books.error} />;
   if (!books.data?.length)
-    return has("param:propose") ? (
+    return has('param:propose') ? (
       <Empty>
         No manual is loaded yet.
         <div className="mt-3">
@@ -93,9 +93,7 @@ function Reader({ caseId, toSetup }: { caseId?: string; toSetup: () => void }) {
       </Empty>
     );
   const cur =
-    id ||
-    books.data.find((b) => b.status === "current")?.id ||
-    books.data[0].id;
+    id || books.data.find(b => b.status === 'current')?.id || books.data[0].id;
   return (
     <>
       <div className="mb-4 max-w-md">
@@ -103,9 +101,9 @@ function Reader({ caseId, toSetup }: { caseId?: string; toSetup: () => void }) {
           label="Manual"
           value={cur}
           onChange={(v: string) => setId(v)}
-          options={books.data.map((b) => ({
+          options={books.data.map(b => ({
             value: b.id,
-            label: `${b.family} · ${b.edition}${b.status === "superseded" ? " (older edition)" : ""}`,
+            label: `${b.family} · ${b.edition}${b.status === 'superseded' ? ' (older edition)' : ''}`,
           }))}
         />
       </div>
@@ -114,8 +112,8 @@ function Reader({ caseId, toSetup }: { caseId?: string; toSetup: () => void }) {
   );
 }
 
-function Book({ id, caseId }: { id: string; caseId?: string }) {
-  const { data, error, loading, reload } = useApi<any>(
+function Book({id, caseId}: {id: string; caseId?: string}) {
+  const {data, error, loading, reload} = useApi<any>(
     `/api/manual/books/${id}`,
     [id],
   );
@@ -145,7 +143,7 @@ function Book({ id, caseId }: { id: string; caseId?: string }) {
           {data.title} · {data.edition}
           {data.effectiveOn
             ? ` · in effect from ${fmtD(String(data.effectiveOn).slice(0, 10))}`
-            : ""}{" "}
+            : ''}{' '}
           · {data.pages.length} sections
         </p>
         {data.pages.map((p: any) => (
@@ -182,7 +180,7 @@ function Section({
   return (
     <section id={`s-${p.section}`} className="scroll-mt-4 border-b pb-6">
       <h2 className="text-xl font-bold">
-        {p.section} {p.title}{" "}
+        {p.section} {p.title}{' '}
         {p.openFlags > 0 && <Chip tone="warn">{p.openFlags} flagged</Chip>}
       </h2>
       <div className="mt-2 max-w-prose whitespace-pre-line text-base">
@@ -195,21 +193,21 @@ function Section({
           </h3>
           {p.rules.map((r: any) => (
             <div key={r.id} className="mb-2 text-sm">
-              <b>{r.title}</b>{" "}
-              <Chip>{r.kind === "parameter" ? "Value" : "Formula"}</Chip>{" "}
+              <b>{r.title}</b>{' '}
+              <Chip>{r.kind === 'parameter' ? 'Value' : 'Formula'}</Chip>{' '}
               <span className="text-muted-foreground">
                 from {fmtD(String(r.effective.from).slice(0, 10))}
                 {r.effective.to
                   ? ` to ${fmtD(String(r.effective.to).slice(0, 10))}`
-                  : ""}{" "}
+                  : ''}{' '}
                 · evidence level {r.tier}
               </span>
-              {r.kind === "parameter" &&
-                (typeof r.value === "number" ||
-                  typeof r.value === "string") && (
+              {r.kind === 'parameter' &&
+                (typeof r.value === 'number' ||
+                  typeof r.value === 'string') && (
                   <div className="mt-1">
                     Value: {String(r.value)}
-                    {r.unit ? ` ${r.unit}` : ""}
+                    {r.unit ? ` ${r.unit}` : ''}
                   </div>
                 )}
             </div>
@@ -240,22 +238,22 @@ function Section({
   );
 }
 
-function Links({ p, reload }: { p: any; reload: () => void }) {
+function Links({p, reload}: {p: any; reload: () => void}) {
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState("screen");
-  const [ref, setRef] = useState("");
-  const [label, setLabel] = useState("");
-  const can = has("param:propose");
+  const [kind, setKind] = useState('screen');
+  const [ref, setRef] = useState('');
+  const [label, setLabel] = useState('');
+  const can = has('param:propose');
   const add = async () => {
     try {
-      await api("POST", "/api/manual/links", {
+      await api('POST', '/api/manual/links', {
         pageId: p.id,
         kind,
         ref,
         label,
       });
-      setRef("");
-      setLabel("");
+      setRef('');
+      setLabel('');
       setOpen(false);
       reload();
     } catch (e) {
@@ -264,7 +262,7 @@ function Links({ p, reload }: { p: any; reload: () => void }) {
   };
   const del = async (id: string) => {
     try {
-      await api("DELETE", `/api/manual/links/${id}`);
+      await api('DELETE', `/api/manual/links/${id}`);
       reload();
     } catch (e) {
       err(e);
@@ -280,14 +278,14 @@ function Links({ p, reload }: { p: any; reload: () => void }) {
           <ul className="list-disc pl-5">
             {p.links.map((l: any) => (
               <li key={l.id}>
-                {l.kind === "screen" ? (
+                {l.kind === 'screen' ? (
                   <a className="underline" href={l.ref}>
                     {l.label}
                   </a>
                 ) : (
                   <>{l.label}</>
-                )}{" "}
-                <Chip>{l.kind === "screen" ? "Screen" : "Test"}</Chip>
+                )}{' '}
+                <Chip>{l.kind === 'screen' ? 'Screen' : 'Test'}</Chip>
                 {can && (
                   <Button variant="link" size="sm" onClick={() => del(l.id)}>
                     Remove<span className="sr-only"> link {l.label}</span>
@@ -315,24 +313,24 @@ function Links({ p, reload }: { p: any; reload: () => void }) {
                 value={kind}
                 onChange={setKind}
                 options={[
-                  { value: "screen", label: "A screen" },
-                  { value: "test", label: "A test" },
+                  {value: 'screen', label: 'A screen'},
+                  {value: 'test', label: 'A test'},
                 ]}
               />
               <TextField
-                label={kind === "screen" ? "Screen address" : "Test file"}
+                label={kind === 'screen' ? 'Screen address' : 'Test file'}
                 hint={
-                  kind === "screen"
-                    ? "For example #/payment-error-rate"
-                    : "For example test/costshare.test.ts"
+                  kind === 'screen'
+                    ? 'For example #/payment-error-rate'
+                    : 'For example test/costshare.test.ts'
                 }
                 value={ref}
-                onChange={(e) => setRef(e.target.value)}
+                onChange={e => setRef(e.target.value)}
               />
               <TextField
                 label="Name to show"
                 value={label}
-                onChange={(e) => setLabel(e.target.value)}
+                onChange={e => setLabel(e.target.value)}
               />
               <Actions>
                 <Button
@@ -350,15 +348,15 @@ function Links({ p, reload }: { p: any; reload: () => void }) {
   );
 }
 
-function AskBox({ p, caseId }: { p: any; caseId?: string }) {
-  const [q, setQ] = useState("");
+function AskBox({p, caseId}: {p: any; caseId?: string}) {
+  const [q, setQ] = useState('');
   const [a, setA] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
     try {
       setA(
-        await api("POST", "/api/policy-chat/ask", {
+        await api('POST', '/api/policy-chat/ask', {
           question: `About section ${p.section} ${p.title}: ${q}`,
           caseId,
         }),
@@ -374,12 +372,12 @@ function AskBox({ p, caseId }: { p: any; caseId?: string }) {
         label="Your question about this section"
         hint="The answer is advice from the manual and the rules. It does not change any case. Do not enter a Social Security number."
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={e => setQ(e.target.value)}
         rows={2}
       />
       <div className="mt-2">
         <Button size="sm" disabled={busy || q.trim().length < 3} onClick={go}>
-          {busy ? "Looking…" : "Ask"}
+          {busy ? 'Looking…' : 'Ask'}
         </Button>
       </div>
       {a && (
@@ -413,11 +411,11 @@ function FlagBox({
   caseId?: string;
   done: () => void;
 }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState('');
   const send = async () => {
     try {
-      await api("POST", "/api/manual/flags", { pageId: p.id, note, caseId: c });
-      toast.success("Sent to the approval list");
+      await api('POST', '/api/manual/flags', {pageId: p.id, note, caseId: c});
+      toast.success('Sent to the approval list');
       done();
     } catch (e) {
       err(e);
@@ -427,9 +425,9 @@ function FlagBox({
     <Form className="mt-3" onSubmit={send}>
       <AreaField
         label="What is unclear or wrong?"
-        hint={c ? "This note will name the case you came from." : undefined}
+        hint={c ? 'This note will name the case you came from.' : undefined}
         value={note}
-        onChange={(e) => setNote(e.target.value)}
+        onChange={e => setNote(e.target.value)}
         rows={2}
       />
       <Actions>
@@ -442,15 +440,15 @@ function FlagBox({
 }
 
 function Flags() {
-  const { data, error, loading, reload } = useApi<any[]>(
-    "/api/manual/flags?status=open",
+  const {data, error, loading, reload} = useApi<any[]>(
+    '/api/manual/flags?status=open',
   );
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState('');
   const decide = async (id: string, accept: boolean) => {
     try {
-      await api("POST", `/api/manual/flags/${id}/decide`, { accept, note });
-      toast.success(accept ? "Accepted" : "Dismissed");
-      setNote("");
+      await api('POST', `/api/manual/flags/${id}/decide`, {accept, note});
+      toast.success(accept ? 'Accepted' : 'Dismissed');
+      setNote('');
       reload();
     } catch (e) {
       err(e);
@@ -469,23 +467,23 @@ function Flags() {
         className="max-w-xl"
         label="Reason for the decision"
         value={note}
-        onChange={(e) => setNote(e.target.value)}
+        onChange={e => setNote(e.target.value)}
       />
-      {data.map((f) => (
+      {data.map(f => (
         <Panel
           key={f.id}
           title={`${f.book} ${f.edition} · ${f.section} ${f.pageTitle}`}
           className="text-sm"
         >
           <p>
-            {f.kind === "edition_change" ? (
+            {f.kind === 'edition_change' ? (
               <Chip tone="warn">Newer edition changed this</Chip>
             ) : (
               <Chip>Flagged by staff</Chip>
-            )}{" "}
-            {f.raisedBy ?? ""} · {fmtD(String(f.raisedAt).slice(0, 10))}
-            {f.caseId ? " · raised from a case" : ""}
-            {f.ruleId ? " · about a rule built from this section" : ""}
+            )}{' '}
+            {f.raisedBy ?? ''} · {fmtD(String(f.raisedAt).slice(0, 10))}
+            {f.caseId ? ' · raised from a case' : ''}
+            {f.ruleId ? ' · about a rule built from this section' : ''}
           </p>
           <p className="mt-1">{f.note}</p>
           {f.canDecide ? (

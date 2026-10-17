@@ -8,15 +8,15 @@
  * Data handled: plan titles, offices, elements, owners and notes; no client data. Protection: none.
  * Access: enforced in `CorrectiveActionService` (ca:read, ca:write), not here.
  */
-import type { FastifyInstance, FastifyRequest } from "fastify";
-import { z } from "zod";
-import type { Principal } from "../policy/permissions.js";
+import type {FastifyInstance, FastifyRequest} from 'fastify';
+import {z} from 'zod';
+import type {Principal} from '../policy/permissions.js';
 import {
   PLAN_STATUSES,
   type CorrectiveActionService,
-} from "../domain/correctiveActions.js";
+} from '../domain/correctiveActions.js';
 
-const id = (req: FastifyRequest) => (req.params as { id: string }).id;
+const id = (req: FastifyRequest) => (req.params as {id: string}).id;
 
 /** Corrective action plans. */
 export function registerCorrectiveActionRoutes(
@@ -26,13 +26,13 @@ export function registerCorrectiveActionRoutes(
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
-  app.get("/api/corrective-actions", async (req) =>
+  app.get('/api/corrective-actions', async req =>
     d.svc.list(await d.principalOf(req)),
   );
-  app.post("/api/corrective-actions", async (req) =>
+  app.post('/api/corrective-actions', async req =>
     d.svc.create(await d.principalOf(req), req.body),
   );
-  app.post("/api/corrective-actions/:id/move", async (req) => {
+  app.post('/api/corrective-actions/:id/move', async req => {
     const b = z
       .object({
         to: z.enum(PLAN_STATUSES),
@@ -50,7 +50,7 @@ export function registerCorrectiveActionRoutes(
       b.owner,
     );
   });
-  app.get("/api/corrective-actions/:id/history", async (req) =>
+  app.get('/api/corrective-actions/:id/history', async req =>
     d.svc.history(await d.principalOf(req), id(req)),
   );
 }

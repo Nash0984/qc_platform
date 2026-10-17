@@ -9,20 +9,20 @@
  * Data handled: the administrator's name and email address; a generated one-time password, shown once on the screen and stored only as a hash.
  * Access: run by whoever deploys the system, with the same DATABASE_URL (or QCP_DB_DIR) and data key as the server; it creates a system_admin, so it is not exposed over the network.
  */
-import { randomBytes } from "node:crypto";
-import { loadStateConfig } from "../src/config.js";
-import { openDbFromEnv } from "../src/db/client.js";
-import { bindAgency } from "../src/db/agency.js";
-import { loadDataKey } from "../src/auth/crypto.js";
-import { Audit } from "../src/audit/chain.js";
-import { AuthService } from "../src/auth/service.js";
+import {randomBytes} from 'node:crypto';
+import {loadStateConfig} from '../src/config.js';
+import {openDbFromEnv} from '../src/db/client.js';
+import {bindAgency} from '../src/db/agency.js';
+import {loadDataKey} from '../src/auth/crypto.js';
+import {Audit} from '../src/audit/chain.js';
+import {AuthService} from '../src/auth/service.js';
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : undefined;
 };
-const email = arg("email"),
-  name = arg("name");
+const email = arg('email'),
+  name = arg('name');
 if (!email || !name) {
   console.error(
     'usage: npm run admin:create -- --email <address> --name "<full name>"',
@@ -32,9 +32,9 @@ if (!email || !name) {
 const cfg = loadStateConfig();
 const db = await openDbFromEnv();
 // The first administrator may be made with the owner login on a new database; the row rules still apply to the app login afterwards.
-await bindAgency(db, cfg.agencyId, { allowOwner: true });
+await bindAgency(db, cfg.agencyId, {allowOwner: true});
 const n = (
-  (await db.query("SELECT COUNT(*)::int AS n FROM users")).rows[0] as {
+  (await db.query('SELECT COUNT(*)::int AS n FROM users')).rows[0] as {
     n: number;
   }
 ).n;
@@ -45,7 +45,7 @@ if (n > 0) {
   await db.close();
   process.exit(1);
 }
-const password = randomBytes(18).toString("base64url");
+const password = randomBytes(18).toString('base64url');
 const auth = new AuthService(
   db,
   cfg,
@@ -56,7 +56,7 @@ await auth.createUser({
   email,
   name,
   password,
-  roles: ["system_admin"],
+  roles: ['system_admin'],
   mustChange: true,
 });
 console.log(

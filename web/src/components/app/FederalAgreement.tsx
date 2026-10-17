@@ -9,12 +9,12 @@
  * Data handled: counts and rates by sample month and element; no household or worker detail; nothing is kept in the browser.
  * Access: State-level analytics readers. The server enforces it.
  */
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { useApi } from "@/lib/hooks";
-import { fmtM } from "@/lib/api";
-import { Banner, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
-import { TextField } from "@/components/app/form";
+import {useState} from 'react';
+import {Button} from '@/components/ui/button';
+import {useApi} from '@/lib/hooks';
+import {fmtM} from '@/lib/api';
+import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
+import {TextField} from '@/components/app/form';
 import {
   Table,
   TableBody,
@@ -22,30 +22,30 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 
-const pc = (v: number | null) => (v === null ? "No data" : `${v.toFixed(2)}%`);
+const pc = (v: number | null) => (v === null ? 'No data' : `${v.toFixed(2)}%`);
 const ym = /^\d{4}-\d{2}$/;
 
 /** The agreement report panel. */
 export function FederalAgreement() {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const bad = (from && !ym.test(from)) || (to && !ym.test(to));
   const q = [
-    from && ym.test(from) ? `from=${from}` : "",
-    to && ym.test(to) ? `to=${to}` : "",
+    from && ym.test(from) ? `from=${from}` : '',
+    to && ym.test(to) ? `to=${to}` : '',
   ]
     .filter(Boolean)
-    .join("&");
-  const { data, error, loading } = useApi<any>(
-    `/api/reports/federal-agreement${q ? `?${q}` : ""}`,
+    .join('&');
+  const {data, error, loading} = useApi<any>(
+    `/api/reports/federal-agreement${q ? `?${q}` : ''}`,
     [q],
   );
   const save = () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([data.csv], { type: "text/csv" }));
-    a.download = "state-and-regional-office-agreement.csv";
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data.csv], {type: 'text/csv'}));
+    a.download = 'state-and-regional-office-agreement.csv';
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -72,7 +72,7 @@ export function FederalAgreement() {
       <p role="status" className="sr-only">
         {!bad && !loading && !error && data?.rows
           ? `${data.rows.length} rows shown`
-          : ""}
+          : ''}
       </p>
       <div className="my-3 flex flex-wrap items-end gap-3">
         <TextField
@@ -83,11 +83,11 @@ export function FederalAgreement() {
           hint="Year and month, for example 2026-01"
           error={
             from && !ym.test(from)
-              ? "Enter the month as year and month, for example 2026-01"
+              ? 'Enter the month as year and month, for example 2026-01'
               : undefined
           }
           value={from}
-          onChange={(e) => setFrom(e.target.value.trim())}
+          onChange={e => setFrom(e.target.value.trim())}
           className="w-52"
         />
         <TextField
@@ -98,11 +98,11 @@ export function FederalAgreement() {
           hint="Year and month, for example 2026-06"
           error={
             to && !ym.test(to)
-              ? "Enter the month as year and month, for example 2026-06"
+              ? 'Enter the month as year and month, for example 2026-06'
               : undefined
           }
           value={to}
-          onChange={(e) => setTo(e.target.value.trim())}
+          onChange={e => setTo(e.target.value.trim())}
           className="w-52"
         />
       </div>
@@ -148,10 +148,10 @@ export function FederalAgreement() {
                       key={`${r.month}|${r.element}`}
                       className={
                         i === all.length - 1
-                          ? "font-semibold"
+                          ? 'font-semibold'
                           : r.element == null
-                            ? "font-medium"
-                            : ""
+                            ? 'font-medium'
+                            : ''
                       }
                     >
                       <TableHead scope="row">{fmtM(r.month)}</TableHead>
@@ -187,10 +187,10 @@ export function FederalAgreement() {
           )}
           {data.notCompared.length > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
-              Sent to the Federal office with no Regional Office result yet:{" "}
+              Sent to the Federal office with no Regional Office result yet:{' '}
               {data.notCompared
                 .map((n: any) => `${fmtM(n.month)} (${n.cases})`)
-                .join(", ")}
+                .join(', ')}
               .
             </p>
           )}

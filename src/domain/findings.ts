@@ -19,8 +19,8 @@ import {
   FIND,
   NAT,
   OCC,
-} from "./codes.js";
-import type { Variance } from "./calc.js";
+} from './codes.js';
+import type {Variance} from './calc.js';
 
 export interface Finding {
   elem: number;
@@ -76,10 +76,10 @@ export function findingProblems(
   return out;
 }
 
-export function agencyOrClient(cause: number): "agency" | "client" | "other" {
+export function agencyOrClient(cause: number): 'agency' | 'client' | 'other' {
   return AGENCY_C.includes(cause)
-    ? "agency"
+    ? 'agency'
     : CLIENT_C.includes(cause)
-      ? "client"
-      : "other";
+      ? 'client'
+      : 'other';
 }

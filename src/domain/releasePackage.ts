@@ -9,12 +9,12 @@
  * Data handled: none - rule records and change notes only.
  * Access: none - pure computation; run by the release script, not by any route.
  */
-import { createHash } from "node:crypto";
-import { hashSnippet } from "../rules/integrity.js";
-import type { RuleRecord } from "../rules/types.js";
+import {createHash} from 'node:crypto';
+import {hashSnippet} from '../rules/integrity.js';
+import type {RuleRecord} from '../rules/types.js';
 
 const sha256 = (text: string): string =>
-  createHash("sha256").update(text, "utf8").digest("hex");
+  createHash('sha256').update(text, 'utf8').digest('hex');
 
 /** One rule edition the release carries: one rule record for one effective period. */
 export type ReleaseEdition = {
@@ -32,13 +32,13 @@ export type ReleaseEdition = {
 };
 
 export type ReleasePackage = {
-  format: "qcp-release/1";
+  format: 'qcp-release/1';
   version: string;
   commit: string;
   /** True when the build had changes not in the commit. Such a package is for testing only. */
   uncommitted: boolean;
-  changeNotes: { file: string; sha256: string; latest: string | null };
-  ruleFiles: { file: string; sha256: string; editions: number }[];
+  changeNotes: {file: string; sha256: string; latest: string | null};
+  ruleFiles: {file: string; sha256: string; editions: number}[];
   editions: ReleaseEdition[];
 };
 
@@ -47,9 +47,9 @@ export type ReleaseInput = {
   commit: string;
   uncommitted?: boolean;
   /** Each file under config/rules, by name, with its exact text. */
-  ruleFiles: { file: string; text: string }[];
+  ruleFiles: {file: string; text: string}[];
   /** The change notes file (docs/CHANGELOG.md) by name, with its text. */
-  changeNotes: { file: string; text: string };
+  changeNotes: {file: string; text: string};
 };
 
 /**
@@ -68,8 +68,8 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
   const editions: ReleaseEdition[] = [];
   const ruleFiles = [...input.ruleFiles]
     .sort((a, b) => a.file.localeCompare(b.file))
-    .map(({ file, text }) => {
-      const j = JSON.parse(text) as { rules?: RuleRecord[] };
+    .map(({file, text}) => {
+      const j = JSON.parse(text) as {rules?: RuleRecord[]};
       if (!Array.isArray(j.rules))
         throw new Error(`${file}: expected a "rules" array`);
       for (const r of j.rules) {
@@ -87,10 +87,10 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
           recordHash: sha256(JSON.stringify(r)),
         });
       }
-      return { file, sha256: sha256(text), editions: j.rules.length };
+      return {file, sha256: sha256(text), editions: j.rules.length};
     });
   const key = (e: ReleaseEdition) =>
-    [e.id, e.layer, e.jurisdiction, e.office ?? "", e.effectiveFrom].join("|");
+    [e.id, e.layer, e.jurisdiction, e.office ?? '', e.effectiveFrom].join('|');
   editions.sort((a, b) => key(a).localeCompare(key(b)));
   for (let i = 1; i < editions.length; i++)
     if (key(editions[i]) === key(editions[i - 1]))
@@ -100,7 +100,7 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
   const latest =
     /^##\s+(.+)$/m.exec(input.changeNotes.text)?.[1]?.trim() ?? null;
   return {
-    format: "qcp-release/1",
+    format: 'qcp-release/1',
     version: input.version,
     commit: input.commit,
     uncommitted: input.uncommitted ?? false,

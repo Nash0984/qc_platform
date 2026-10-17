@@ -9,13 +9,13 @@
  * Data handled: none - rule configuration only.
  * Access: none - gated by the Rules page.
  */
-import { useMemo, useState } from "react";
-import { Chip, Empty, Panel, Stat } from "@/components/app/bits";
-import { Field } from "@/components/app/form";
-import { Pager, usePages } from "@/components/app/Pager";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import {useMemo, useState} from 'react';
+import {Chip, Empty, Panel, Stat} from '@/components/app/bits';
+import {Field} from '@/components/app/form';
+import {Pager, usePages} from '@/components/app/Pager';
+import {Input} from '@/components/ui/input';
+import {Switch} from '@/components/ui/switch';
+import {Label} from '@/components/ui/label';
 import {
   Table,
   TableBody,
@@ -23,8 +23,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { fmtD } from "@/lib/api";
+} from '@/components/ui/table';
+import {fmtD} from '@/lib/api';
 import {
   STATUS_WORDS,
   TIER,
@@ -32,8 +32,8 @@ import {
   span,
   type Health,
   type RuleRow,
-} from "./ruleDisplay";
-import { TierChip } from "./TierChip";
+} from './ruleDisplay';
+import {TierChip} from './TierChip';
 
 const PAGE = 25;
 
@@ -53,12 +53,12 @@ function Filter({
 }) {
   return (
     <Field label={label} className="w-44">
-      {(a) => (
+      {a => (
         <select
           {...a}
           className="usa-select"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={e => onChange(e.target.value)}
         >
           <option value="all">{all}</option>
           {opts.map(([v, l]) => (
@@ -73,23 +73,23 @@ function Filter({
 }
 
 /** Tags only for what needs attention, so a clean row stays plain. */
-function Status({ r }: { r: RuleRow }) {
+function Status({r}: {r: RuleRow}) {
   const tags = [
-    r.status !== "active" && (
+    r.status !== 'active' && (
       <Chip key="s">{STATUS_WORDS[r.status] ?? r.status}</Chip>
     ),
-    r.status === "active" && !r.inForce && <Chip key="f">Not in force</Chip>,
+    r.status === 'active' && !r.inForce && <Chip key="f">Not in force</Chip>,
     r.problems > 0 && (
       <Chip key="p" tone="bad">
-        {r.problems === 1 ? "1 problem" : `${r.problems} problems`}
+        {r.problems === 1 ? '1 problem' : `${r.problems} problems`}
       </Chip>
     ),
-    r.hash === "mismatch" && (
+    r.hash === 'mismatch' && (
       <Chip key="m" tone="bad">
         Quote changed
       </Chip>
     ),
-    r.hash === "missing" && (
+    r.hash === 'missing' && (
       <Chip key="h" tone="warn">
         Quote not locked
       </Chip>
@@ -112,23 +112,23 @@ export function RulesList({
   health: Health;
   onOpen: (id: string) => void;
 }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState('');
   const [live, setLive] = useState(true);
   const [f, setF] = useState({
-    layer: "all",
-    tier: "all",
-    kind: "all",
-    program: "all",
+    layer: 'all',
+    tier: 'all',
+    kind: 'all',
+    program: 'all',
   });
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
     return rows.filter(
-      (r) =>
+      r =>
         (!live || r.inForce) &&
-        (f.layer === "all" || r.layer === f.layer) &&
-        (f.tier === "all" || String(r.tier) === f.tier) &&
-        (f.kind === "all" || r.kind === f.kind) &&
-        (f.program === "all" || r.program === f.program) &&
+        (f.layer === 'all' || r.layer === f.layer) &&
+        (f.tier === 'all' || String(r.tier) === f.tier) &&
+        (f.kind === 'all' || r.kind === f.kind) &&
+        (f.program === 'all' || r.program === f.program) &&
         (!t ||
           r.id.toLowerCase().includes(t) ||
           r.title.toLowerCase().includes(t) ||
@@ -140,10 +140,10 @@ export function RulesList({
     PAGE,
     `${q}|${live}|${f.layer}|${f.tier}|${f.kind}|${f.program}`,
   );
-  const uniq = (k: "kind" | "program") =>
-    [...new Set(rows.map((r) => r[k]))]
+  const uniq = (k: 'kind' | 'program') =>
+    [...new Set(rows.map(r => r[k]))]
       .sort()
-      .map((x) => [x, x[0].toUpperCase() + x.slice(1)] as [string, string]);
+      .map(x => [x, x[0].toUpperCase() + x.slice(1)] as [string, string]);
   const issues =
     health.lintProblems + health.overlaps.length + health.hashMismatch;
   return (
@@ -157,23 +157,23 @@ export function RulesList({
         <Stat
           label="In force, not checked against the source"
           value={health.unchecked}
-          tone={health.unchecked ? "warn" : "ok"}
+          tone={health.unchecked ? 'warn' : 'ok'}
           note="Shown as Not checked or Citation only"
         />
         <Stat
           label="Problems"
           value={issues}
-          tone={issues ? "bad" : "ok"}
+          tone={issues ? 'bad' : 'ok'}
           note={
             issues
               ? `${health.lintProblems} rule problems, ${health.overlaps.length} overlapping dates, ${health.hashMismatch} changed quotes`
-              : "No rule problems, overlapping dates or changed quotes"
+              : 'No rule problems, overlapping dates or changed quotes'
           }
         />
         <Stat
           label="Checked, quote not locked"
           value={health.hashMissingChecked}
-          tone={health.hashMissingChecked ? "warn" : "ok"}
+          tone={health.hashMissingChecked ? 'warn' : 'ok'}
           note="Checked rules whose quote has no lock to show later changes"
         />
       </div>
@@ -183,12 +183,12 @@ export function RulesList({
           hint="Title, citation or rule id"
           className="w-72"
         >
-          {(a) => (
+          {a => (
             <Input
               {...a}
               type="search"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={e => setQ(e.target.value)}
             />
           )}
         </Field>
@@ -196,35 +196,35 @@ export function RulesList({
           label="Level"
           all="All levels"
           value={f.layer}
-          onChange={(v) => setF({ ...f, layer: v })}
+          onChange={v => setF({...f, layer: v})}
           opts={[
-            ["federal", "Federal"],
-            ["state", "State"],
-            ["office", "Office"],
+            ['federal', 'Federal'],
+            ['state', 'State'],
+            ['office', 'Office'],
           ]}
         />
         <Filter
           label="Evidence"
           all="All evidence"
           value={f.tier}
-          onChange={(v) => setF({ ...f, tier: v })}
+          onChange={v => setF({...f, tier: v})}
           opts={[0, 1, 2, 3].map(
-            (t) => [String(t), TIER[t].short] as [string, string],
+            t => [String(t), TIER[t].short] as [string, string],
           )}
         />
         <Filter
           label="Kind"
           all="All kinds"
           value={f.kind}
-          onChange={(v) => setF({ ...f, kind: v })}
-          opts={uniq("kind")}
+          onChange={v => setF({...f, kind: v})}
+          opts={uniq('kind')}
         />
         <Filter
           label="Program"
           all="All programs"
           value={f.program}
-          onChange={(v) => setF({ ...f, program: v })}
-          opts={uniq("program")}
+          onChange={v => setF({...f, program: v})}
+          opts={uniq('program')}
         />
         <div className="flex min-h-11 items-center gap-2">
           <Switch id="live" checked={live} onCheckedChange={setLive} />
@@ -236,8 +236,8 @@ export function RulesList({
       <p className="mb-2 text-sm text-muted-foreground" role="status">
         {list.length
           ? `Showing ${pg.from} to ${pg.to} of ${list.length} rules`
-          : "No rules shown"}
-        {list.length !== rows.length ? ` (${rows.length} versions in all)` : ""}
+          : 'No rules shown'}
+        {list.length !== rows.length ? ` (${rows.length} versions in all)` : ''}
         .
       </p>
       <Panel className="[&>div]:p-0">
@@ -258,7 +258,7 @@ export function RulesList({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {pg.rows.map(r => (
                 <TableRow
                   key={`${r.id}|${r.layer}|${r.jurisdiction}|${r.office}|${r.from}`}
                 >

@@ -9,22 +9,22 @@
  * Data handled: a case number, household head name and income and cost figures a supervisor types from the eligibility record; stored on a case of kind "qa", which QC totals and exports never read.
  * Access: case:assign and sample:manage, both held by supervisors (people only); denials are audited.
  */
-import { z } from "zod";
-import type { Db } from "../db/client.js";
-import { one } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
-import { caseKeyOf } from "../iee/mapping.js";
-import type { CaseService } from "./cases.js";
-import { DomainError } from "./errors.js";
+import {z} from 'zod';
+import type {Db} from '../db/client.js';
+import {one} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {caseKeyOf} from '../iee/mapping.js';
+import type {CaseService} from './cases.js';
+import {DomainError} from './errors.js';
 
 const cents = z.number().int().min(0).max(100_000_000);
 const Start = z
   .object({
     reviewerId: z.string().min(1).max(80),
     caseNumber: z.string().trim().min(1).max(10),
-    type: z.enum(["Active", "Negative"]),
+    type: z.enum(['Active', 'Negative']),
     office: z.string().trim().min(1).max(120),
     head: z.string().trim().min(1).max(120),
     program: z.string().trim().min(1).max(40),
@@ -62,53 +62,53 @@ export class QaReviewService {
     p: Principal,
     reviewId: string,
     input: unknown,
-  ): Promise<{ caseId: string }> {
+  ): Promise<{caseId: string}> {
     if (
-      p.kind !== "human" ||
-      !this.policy.has(p, "sample:manage") ||
-      !this.policy.has(p, "case:assign")
+      p.kind !== 'human' ||
+      !this.policy.has(p, 'sample:manage') ||
+      !this.policy.has(p, 'case:assign')
     ) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: "qa.review.start",
-        resourceType: "qa",
+        action: 'qa.review.start',
+        resourceType: 'qa',
         resourceId: reviewId,
-        outcome: "deny",
-        detail: { reason: "only supervisors start QA reviews" },
+        outcome: 'deny',
+        detail: {reason: 'only supervisors start QA reviews'},
       });
       throw new DomainError(
-        "forbidden",
-        "Only supervisors can start a QA review",
+        'forbidden',
+        'Only supervisors can start a QA review',
         403,
       );
     }
     const b = Start.parse(input);
     const r = await one<any>(
       this.db,
-      "SELECT * FROM qa_reviews WHERE id=$1 AND agency_id=$2",
+      'SELECT * FROM qa_reviews WHERE id=$1 AND agency_id=$2',
       [reviewId, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError("not_found", "QA review not found", 404);
+    if (!r) throw new DomainError('not_found', 'QA review not found', 404);
     if (r.case_id)
       throw new DomainError(
-        "already_started",
-        "This QA review has already been started",
+        'already_started',
+        'This QA review has already been started',
         409,
       );
     const draw = await one<any>(
       this.db,
-      "SELECT source FROM qa_draws WHERE id=$1",
+      'SELECT source FROM qa_draws WHERE id=$1',
       [r.draw_id],
     );
     const matches =
-      draw.source === "extract"
+      draw.source === 'extract'
         ? caseKeyOf(this.caseKey(), b.caseNumber) === r.case_ref
         : b.caseNumber === r.case_ref;
     if (!matches)
       throw new DomainError(
-        "wrong_case",
-        "That case number is not the case that was drawn",
+        'wrong_case',
+        'That case number is not the case that was drawn',
         409,
       );
     const reviewNo = `QA-${r.id.slice(0, 8).toUpperCase()}`;
@@ -134,12 +134,12 @@ export class QaReviewService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "qa.review.start",
-      resourceType: "qa",
+      action: 'qa.review.start',
+      resourceType: 'qa',
       resourceId: reviewId,
-      outcome: "success",
-      detail: { caseId, reviewerId: b.reviewerId },
+      outcome: 'success',
+      detail: {caseId, reviewerId: b.reviewerId},
     });
-    return { caseId };
+    return {caseId};
   }
 }

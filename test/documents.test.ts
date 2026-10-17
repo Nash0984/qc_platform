@@ -8,27 +8,27 @@
  * Data handled: synthetic test data only (fabricated document bytes); checks content hashes detect altered bytes.
  * Access: enforced by the services under test; the tests run as uploader, verifier and administrator roles.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { DocumentService } from "../src/domain/documents/service.js";
-import type { Principal } from "../src/policy/permissions.js";
-import { AgencyConfigSchema, loadStateConfig } from "../src/config.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {DocumentService} from '../src/domain/documents/service.js';
+import type {Principal} from '../src/policy/permissions.js';
+import {AgencyConfigSchema, loadStateConfig} from '../src/config.js';
 
-const PDF = (s = "a") => Buffer.from(`%PDF-1.4 ${s}`).toString("base64");
-const QUOTE = "dependent child for purposes of this paragraph";
+const PDF = (s = 'a') => Buffer.from(`%PDF-1.4 ${s}`).toString('base64');
+const QUOTE = 'dependent child for purposes of this paragraph';
 
 /** The demo jurisdiction's document keep period, read from its settings, and the date it ends for a file uploaded on the default test day. */
-const KEEP_DAYS = loadStateConfig("demo").documents!.keepDays!;
+const KEEP_DAYS = loadStateConfig('demo').documents!.keepDays!;
 const plusDays = (ymd: string, n: number) =>
   new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000)
     .toISOString()
     .slice(0, 10);
-const KEEP_ENDS = plusDays("2026-10-14", KEEP_DAYS);
+const KEEP_ENDS = plusDays('2026-10-14', KEEP_DAYS);
 
-async function world(today = "2026-10-14") {
-  const { cfg, db, audit, auth, svc } = await bootWorld();
+async function world(today = '2026-10-14') {
+  const {cfg, db, audit, auth, svc} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
@@ -52,31 +52,31 @@ const upload = (
   over: Record<string, unknown> = {},
 ) =>
   w.docs.upload(p, caseId, {
-    docType: "PAYSTUB",
-    title: "Pay stub",
-    fileName: "stub.pdf",
-    mediaType: "application/pdf",
+    docType: 'PAYSTUB',
+    title: 'Pay stub',
+    fileName: 'stub.pdf',
+    mediaType: 'application/pdf',
     contentBase64: PDF(),
-    periodEnd: "2026-10-01",
+    periodEnd: '2026-10-01',
     ...over,
   });
 async function approveWork(w: Awaited<ReturnType<typeof world>>) {
-  const policy = await w.P("policy@demo.example"),
-    dir = await w.P("director@demo.example");
+  const policy = await w.P('policy@demo.example'),
+    dir = await w.P('director@demo.example');
   const id = (await w.docs.listRequirements(policy)).find(
-    (r) => r.code === "EXEMPT.WRK",
+    r => r.code === 'EXEMPT.WRK',
   )!.id;
   await w.docs.approveRequirement(dir, id, {
-    basis: "7 CFR 273.24",
-    sourceId: "ecfr-7cfr-273",
+    basis: '7 CFR 273.24',
+    sourceId: 'ecfr-7cfr-273',
     quote: QUOTE,
   });
 }
 
-test("documents: stored with a hash, versioned, case-gated, type-checked, and read back only if the bytes still match", async () => {
+test('documents: stored with a hash, versioned, case-gated, type-checked, and read back only if the bytes still match', async () => {
   const w = await world();
-  const r1 = await w.P("reviewer1@demo.example"),
-    r2 = await w.P("reviewer2@demo.example");
+  const r1 = await w.P('reviewer1@demo.example'),
+    r2 = await w.P('reviewer2@demo.example');
   const mine = (await w.svc.list(r1)).map((c: any) => c.id);
   const up = await upload(w, r1, mine[0]);
   assert.equal(up.version, 1);
@@ -85,74 +85,74 @@ test("documents: stored with a hash, versioned, case-gated, type-checked, and re
   await assert.rejects(
     upload(w, r2, mine[0]),
     /forbidden|cannot|permission|case/i,
-    "another reviewer cannot touch this case",
+    'another reviewer cannot touch this case',
   );
   await assert.rejects(
     upload(w, r1, mine[0], {
-      contentBase64: Buffer.from("not a pdf").toString("base64"),
+      contentBase64: Buffer.from('not a pdf').toString('base64'),
     }),
     /do not match the declared type/,
   );
   await assert.rejects(
     upload(w, r1, mine[0], {
       contentBase64: Buffer.concat([
-        Buffer.from("%PDF-"),
+        Buffer.from('%PDF-'),
         Buffer.alloc(2_500_000, 0x41),
-      ]).toString("base64"),
+      ]).toString('base64'),
     }),
     /byte limit/,
-    "a file over the configured limit is refused",
+    'a file over the configured limit is refused',
   );
   await assert.rejects(
-    upload(w, r1, mine[0], { fileName: "../etc/passwd" }),
+    upload(w, r1, mine[0], {fileName: '../etc/passwd'}),
     /path or control/,
   );
   await assert.rejects(
     upload(w, r1, mine[0], {
-      periodStart: "2026-10-05",
-      periodEnd: "2026-10-01",
+      periodStart: '2026-10-05',
+      periodEnd: '2026-10-01',
     }),
     /period start/,
   );
-  await assert.rejects(upload(w, r1, "no-such-case"), /not found/i);
+  await assert.rejects(upload(w, r1, 'no-such-case'), /not found/i);
 
   const v2 = await upload(w, r1, mine[0], {
     documentId: up.documentId,
-    contentBase64: PDF("revised"),
+    contentBase64: PDF('revised'),
   });
   assert.equal(v2.version, 2);
   assert.notEqual(v2.contentHash, up.contentHash);
   const list = await w.docs.list(r1, mine[0]);
   assert.equal(list[0].versions.length, 2);
   assert.ok(
-    !JSON.stringify(list).includes("contentBase64"),
-    "listing never carries content",
+    !JSON.stringify(list).includes('contentBase64'),
+    'listing never carries content',
   );
 
   const dl = await w.docs.download(r1, up.documentId);
-  assert.equal(dl.contentHash, v2.contentHash, "default is the newest version");
+  assert.equal(dl.contentHash, v2.contentHash, 'default is the newest version');
   assert.equal(
-    Buffer.from(dl.contentBase64, "base64").toString(),
-    "%PDF-1.4 revised",
+    Buffer.from(dl.contentBase64, 'base64').toString(),
+    '%PDF-1.4 revised',
   );
   await assert.rejects(w.docs.download(r2, up.documentId), /forbidden|case/i);
 
   // Stored rows cannot be rewritten underneath the hash.
   await assert.rejects(
     w.db.query(
-      `UPDATE case_document_versions SET content_hash='x' WHERE document_id=$1`,
+      "UPDATE case_document_versions SET content_hash='x' WHERE document_id=$1",
       [up.documentId],
     ),
     /cannot be edited/,
   );
   await assert.rejects(
-    w.db.query(`DELETE FROM case_documents WHERE id=$1`, [up.documentId]),
+    w.db.query('DELETE FROM case_documents WHERE id=$1', [up.documentId]),
     /cannot be deleted/,
   );
   // Tampering with the bytes is caught on read and audited.
   await w.db.query(
-    `UPDATE case_document_versions SET content=$2 WHERE document_id=$1 AND version=2`,
-    [up.documentId, Buffer.from("%PDF-tampered")],
+    'UPDATE case_document_versions SET content=$2 WHERE document_id=$1 AND version=2',
+    [up.documentId, Buffer.from('%PDF-tampered')],
   );
   await assert.rejects(
     w.docs.download(r1, up.documentId),
@@ -160,207 +160,206 @@ test("documents: stored with a hash, versioned, case-gated, type-checked, and re
   );
   assert.ok(
     (await w.audit.recent(50)).some(
-      (a: any) => a.action === "document.integrity_failure",
+      (a: any) => a.action === 'document.integrity_failure',
     ),
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test("requirements: recovered rows are candidates, approval needs a second person and a verbatim stored-source quote, and only approved ones count", async () => {
+test('requirements: recovered rows are candidates, approval needs a second person and a verbatim stored-source quote, and only approved ones count', async () => {
   const w = await world();
-  const policy = await w.P("policy@demo.example"),
-    dir = await w.P("director@demo.example"),
-    r1 = await w.P("reviewer1@demo.example");
+  const policy = await w.P('policy@demo.example'),
+    dir = await w.P('director@demo.example'),
+    r1 = await w.P('reviewer1@demo.example');
   const mine = (await w.svc.list(r1)).map((c: any) => c.id);
   const reqs = await w.docs.listRequirements(policy);
   assert.ok(
     reqs.length >= 8 &&
-      reqs.every((r) => r.status === "candidate" && r.origin === "recovered"),
+      reqs.every(r => r.status === 'candidate' && r.origin === 'recovered'),
   );
   assert.deepEqual(
     (await w.docs.checklist(r1, mine[0])).items,
     [],
-    "nothing unreviewed is treated as required",
+    'nothing unreviewed is treated as required',
   );
   assert.ok((await w.docs.checklist(r1, mine[0])).notInForce.length >= 8);
 
-  const wrk = reqs.find((r) => r.code === "EXEMPT.WRK")!;
+  const wrk = reqs.find(r => r.code === 'EXEMPT.WRK')!;
   await assert.rejects(
     w.docs.approveRequirement(r1, wrk.id, {
-      basis: "x",
-      sourceId: "ecfr-7cfr-273",
+      basis: 'x',
+      sourceId: 'ecfr-7cfr-273',
       quote: QUOTE,
     }),
     /requires doc:requirements:approve/,
   );
   await assert.rejects(
     w.docs.approveRequirement(dir, wrk.id, {
-      basis: "7 CFR 273.24",
-      sourceId: "ecfr-7cfr-273",
-      quote: "text that is not in the regulation at all, honestly",
+      basis: '7 CFR 273.24',
+      sourceId: 'ecfr-7cfr-273',
+      quote: 'text that is not in the regulation at all, honestly',
     }),
     /does not appear in the stored source/,
   );
   await assert.rejects(
     w.docs.approveRequirement(dir, wrk.id, {
-      basis: "7 CFR 273.24",
-      sourceId: "no-such-source",
+      basis: '7 CFR 273.24',
+      sourceId: 'no-such-source',
       quote: QUOTE,
     }),
     /No stored source/,
   );
   await assert.rejects(
     w.docs.approveRequirement(dir, wrk.id, {
-      basis: "7 CFR 273.24",
-      sourceId: "ecfr-7cfr-273",
-      quote: "short",
+      basis: '7 CFR 273.24',
+      sourceId: 'ecfr-7cfr-273',
+      quote: 'short',
     }),
     /at least 25/,
   );
 
   // An author cannot approve their own: policy staff create one, then the same person is refused as approver by role; the director's own is refused by authorship.
   const mineReq = await w.docs.createRequirement(policy, {
-    code: "INC.TEST",
-    kind: "income",
-    title: "Test requirement",
-    plainLanguage: "Bring a recent pay stub.",
-    acceptedTypes: ["PAYSTUB"],
+    code: 'INC.TEST',
+    kind: 'income',
+    title: 'Test requirement',
+    plainLanguage: 'Bring a recent pay stub.',
+    acceptedTypes: ['PAYSTUB'],
     maxAgeDays: 45,
   });
   await assert.rejects(
     w.docs.createRequirement(r1, {
-      code: "INC.BAD",
-      kind: "income",
-      title: "Nope nope",
-      plainLanguage: "Not allowed to author.",
-      acceptedTypes: ["PAYSTUB"],
+      code: 'INC.BAD',
+      kind: 'income',
+      title: 'Nope nope',
+      plainLanguage: 'Not allowed to author.',
+      acceptedTypes: ['PAYSTUB'],
     }),
     /requires doc:requirements:edit/,
   );
   await w.docs.approveRequirement(dir, mineReq.id, {
-    basis: "7 CFR 273.24",
-    sourceId: "ecfr-7cfr-273",
+    basis: '7 CFR 273.24',
+    sourceId: 'ecfr-7cfr-273',
     quote: QUOTE,
   });
   await assert.rejects(
     w.docs.approveRequirement(dir, mineReq.id, {
-      basis: "7 CFR 273.24",
-      sourceId: "ecfr-7cfr-273",
+      basis: '7 CFR 273.24',
+      sourceId: 'ecfr-7cfr-273',
       quote: QUOTE,
     }),
     /Already approved/,
   );
 
   await approveWork(w);
-  const cl = await w.docs.checklist(r1, mine[0], { codes: ["EXEMPT.WRK"] });
+  const cl = await w.docs.checklist(r1, mine[0], {codes: ['EXEMPT.WRK']});
   assert.deepEqual(
-    cl.items.map((i) => [i.code, i.status]),
-    [["EXEMPT.WRK", "missing"]],
+    cl.items.map(i => [i.code, i.status]),
+    [['EXEMPT.WRK', 'missing']],
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test("verification: a person other than the uploader decides; staleness runs from the document period; a new version needs a fresh look", async () => {
+test('verification: a person other than the uploader decides; staleness runs from the document period; a new version needs a fresh look', async () => {
   const w = await world();
-  const r1 = await w.P("reviewer1@demo.example"),
-    sup = await w.P("supervisor@demo.example");
+  const r1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
   const mine = (await w.svc.list(r1)).map((c: any) => c.id);
   const caseId = mine[0];
   await approveWork(w);
-  const up = await upload(w, r1, caseId, { periodEnd: "2026-09-20" });
+  const up = await upload(w, r1, caseId, {periodEnd: '2026-09-20'});
   const status = async (rulesInForceOn?: string) =>
     (
       await w.docs.checklist(r1, caseId, {
-        codes: ["EXEMPT.WRK"],
+        codes: ['EXEMPT.WRK'],
         rulesInForceOn,
       })
     ).items[0];
 
   assert.equal(
     (await status()).status,
-    "awaiting_verification",
-    "on file is not verified",
+    'awaiting_verification',
+    'on file is not verified',
   );
   const v = {
-    requirementCode: "EXEMPT.WRK",
+    requirementCode: 'EXEMPT.WRK',
     documentId: up.documentId,
-    outcome: "verified",
+    outcome: 'verified',
   };
   await assert.rejects(w.docs.verify(r1, caseId, v), /requires doc:verify/);
   await assert.rejects(
-    w.docs.verify(sup, caseId, { ...v, requirementCode: "EXEMPT.DIS" }),
+    w.docs.verify(sup, caseId, {...v, requirementCode: 'EXEMPT.DIS'}),
     /No approved requirement/,
   );
   const other = await upload(w, r1, caseId, {
-    docType: "BANK_STATEMENT",
-    title: "Bank",
-    fileName: "b.pdf",
+    docType: 'BANK_STATEMENT',
+    title: 'Bank',
+    fileName: 'b.pdf',
   });
   await assert.rejects(
-    w.docs.verify(sup, caseId, { ...v, documentId: other.documentId }),
+    w.docs.verify(sup, caseId, {...v, documentId: other.documentId}),
     /does not satisfy/,
   );
   await assert.rejects(
-    w.docs.verify(sup, caseId, { ...v, outcome: "not_acceptable" }),
+    w.docs.verify(sup, caseId, {...v, outcome: 'not_acceptable'}),
     /Say why/,
   );
 
   await w.docs.verify(sup, caseId, v);
-  assert.equal((await status("2026-10-14")).status, "verified");
-  const aged = await status("2026-12-01");
-  assert.equal(aged.status, "stale");
+  assert.equal((await status('2026-10-14')).status, 'verified');
+  const aged = await status('2026-12-01');
+  assert.equal(aged.status, 'stale');
   assert.deepEqual([aged.detail.ageDays, aged.detail.maxAgeDays], [72, 60]);
   assert.equal(
-    (await status("2026-11-19")).status,
-    "verified",
-    "60 days from the period end is still current",
+    (await status('2026-11-19')).status,
+    'verified',
+    '60 days from the period end is still current',
   );
 
   // Uploading a new version after verification asks for a new look.
   await upload(w, r1, caseId, {
     documentId: up.documentId,
-    contentBase64: PDF("newer"),
-    periodEnd: "2026-10-10",
+    contentBase64: PDF('newer'),
+    periodEnd: '2026-10-10',
   });
-  const re = await status("2026-10-14");
-  assert.equal(re.status, "reverify");
+  const re = await status('2026-10-14');
+  assert.equal(re.status, 'reverify');
   assert.deepEqual(
     [re.detail.verifiedVersion, re.detail.latestVersion],
     [1, 2],
   );
   await w.docs.verify(sup, caseId, v);
-  assert.equal((await status("2026-10-14")).status, "verified");
+  assert.equal((await status('2026-10-14')).status, 'verified');
 
   // A document with no period cannot be called current when the requirement goes stale.
-  const noPeriod = await w.P("reviewer1@demo.example");
+  const noPeriod = await w.P('reviewer1@demo.example');
   const c2 = mine[1];
-  const d2 = await upload(w, noPeriod, c2, { periodEnd: undefined });
-  await w.docs.verify(sup, c2, { ...v, documentId: d2.documentId });
+  const d2 = await upload(w, noPeriod, c2, {periodEnd: undefined});
+  await w.docs.verify(sup, c2, {...v, documentId: d2.documentId});
   assert.equal(
-    (await w.docs.checklist(sup, c2, { codes: ["EXEMPT.WRK"] })).items[0]
-      .status,
-    "needs_period",
+    (await w.docs.checklist(sup, c2, {codes: ['EXEMPT.WRK']})).items[0].status,
+    'needs_period',
   );
 
   // Verification records cannot be altered.
   await assert.rejects(
-    w.db.query(`UPDATE document_verifications SET outcome='not_acceptable'`),
+    w.db.query("UPDATE document_verifications SET outcome='not_acceptable'"),
     /cannot be changed/,
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test("lifecycle: retention marks only what is due, a hold stops disposal, a second person approves, and the log keeps hashes without content", async () => {
+test('lifecycle: retention marks only what is due, a hold stops disposal, a second person approves, and the log keeps hashes without content', async () => {
   const w = await world();
-  const r1 = await w.P("reviewer1@demo.example"),
-    sup = await w.P("supervisor@demo.example"),
-    dir = await w.P("director@demo.example");
+  const r1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    dir = await w.P('director@demo.example');
   const mine = (await w.svc.list(r1)).map((c: any) => c.id);
   const a = await upload(w, r1, mine[0]);
   const b = await upload(w, r1, mine[0], {
-    title: "Second",
-    fileName: "two.pdf",
-    contentBase64: PDF("two"),
+    title: 'Second',
+    fileName: 'two.pdf',
+    contentBase64: PDF('two'),
   });
   const rows = await w.docs.list(r1, mine[0]);
   assert.equal(
@@ -369,33 +368,33 @@ test("lifecycle: retention marks only what is due, a hold stops disposal, a seco
     "the state's configured period sets the date",
   );
 
-  assert.deepEqual((await w.docs.sweep(sup)).marked, [], "nothing is due yet");
+  assert.deepEqual((await w.docs.sweep(sup)).marked, [], 'nothing is due yet');
   await assert.rejects(w.docs.sweep(r1), /requires doc:retention:manage/);
   await assert.rejects(
-    w.docs.proposeDisposal(sup, a.documentId, "clean-up of old files"),
+    w.docs.proposeDisposal(sup, a.documentId, 'clean-up of old files'),
     /past its retention date/,
   );
 
   w.setToday(plusDays(KEEP_ENDS, 18));
-  await w.docs.placeHold(dir, b.documentId, "Open fiscal review of this case");
+  await w.docs.placeHold(dir, b.documentId, 'Open fiscal review of this case');
   await assert.rejects(
-    w.docs.placeHold(sup, a.documentId, "not my call here"),
+    w.docs.placeHold(sup, a.documentId, 'not my call here'),
     /requires doc:hold/,
   );
   assert.deepEqual(
     (await w.docs.sweep(sup)).marked,
     [a.documentId],
-    "the held document is skipped",
+    'the held document is skipped',
   );
   await assert.rejects(
-    w.docs.proposeDisposal(sup, b.documentId, "trying to dispose a held file"),
+    w.docs.proposeDisposal(sup, b.documentId, 'trying to dispose a held file'),
     /A document on hold cannot be disposed of/,
   );
 
   const prop = await w.docs.proposeDisposal(
     sup,
     a.documentId,
-    "Retention period ended",
+    'Retention period ended',
   );
   await assert.rejects(
     w.docs.decideDisposal(sup, prop.id, true),
@@ -404,55 +403,55 @@ test("lifecycle: retention marks only what is due, a hold stops disposal, a seco
   await assert.rejects(
     w.docs.upload(r1, mine[0], {
       documentId: a.documentId,
-      mediaType: "application/pdf",
-      fileName: "x.pdf",
-      contentBase64: PDF("late"),
+      mediaType: 'application/pdf',
+      fileName: 'x.pdf',
+      contentBase64: PDF('late'),
     }),
     /scheduled for disposal/,
   );
 
   const res = await w.docs.decideDisposal(dir, prop.id, true);
-  assert.equal(res.status, "executed");
+  assert.equal(res.status, 'executed');
   assert.deepEqual(res.hashes, [a.contentHash]);
   await assert.rejects(w.docs.download(r1, a.documentId), /disposed of/);
   const after = (await w.docs.list(r1, mine[0])).find(
-    (d) => d.id === a.documentId,
+    d => d.id === a.documentId,
   )!;
-  assert.equal(after.state, "disposed");
+  assert.equal(after.state, 'disposed');
   assert.equal(after.versions[0].contentHash, a.contentHash);
   assert.equal(after.versions[0].disposed, true);
   await assert.rejects(
-    w.db.query(`UPDATE case_documents SET state='received' WHERE id=$1`, [
+    w.db.query("UPDATE case_documents SET state='received' WHERE id=$1", [
       a.documentId,
     ]),
     /cannot be restored/,
   );
   await assert.rejects(
     w.db.query(
-      `UPDATE case_document_versions SET content=$2 WHERE document_id=$1`,
-      [a.documentId, Buffer.from("%PDF-back")],
+      'UPDATE case_document_versions SET content=$2 WHERE document_id=$1',
+      [a.documentId, Buffer.from('%PDF-back')],
     ),
     /cannot be restored/,
   );
   await assert.rejects(
-    w.db.query(`DELETE FROM document_disposals`),
+    w.db.query('DELETE FROM document_disposals'),
     /cannot be deleted/,
   );
   const log = await w.docs.disposalLog(sup);
   assert.equal(log.length, 1);
-  assert.equal(log[0].status, "executed");
-  assert.ok(!JSON.stringify(log).includes("%PDF"));
+  assert.equal(log[0].status, 'executed');
+  assert.ok(!JSON.stringify(log).includes('%PDF'));
 
   // Releasing the hold on the other document makes it eligible again.
-  await w.docs.releaseHold(dir, b.documentId, "Fiscal review closed");
+  await w.docs.releaseHold(dir, b.documentId, 'Fiscal review closed');
   assert.ok((await w.docs.sweep(sup)).marked.includes(b.documentId));
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test("lifecycle: the proposer cannot approve their own disposal", async () => {
-  const w = await world("2026-10-14");
-  const r1 = await w.P("reviewer1@demo.example"),
-    sup = await w.P("supervisor@demo.example");
+test('lifecycle: the proposer cannot approve their own disposal', async () => {
+  const w = await world('2026-10-14');
+  const r1 = await w.P('reviewer1@demo.example'),
+    sup = await w.P('supervisor@demo.example');
   const mine = (await w.svc.list(r1)).map((c: any) => c.id);
   const a = await upload(w, r1, mine[0]);
   w.setToday(plusDays(KEEP_ENDS, 79));
@@ -460,101 +459,99 @@ test("lifecycle: the proposer cannot approve their own disposal", async () => {
   const prop = await w.docs.proposeDisposal(
     sup,
     a.documentId,
-    "Retention period ended",
+    'Retention period ended',
   );
   // The supervisor holds only the propose duty, so approval is refused by role; an approver who proposed is refused by identity (checked in the service).
   await assert.rejects(
     w.docs.decideDisposal(sup, prop.id, true),
     /requires doc:dispose:approve/,
   );
-  const dir = await w.P("director@demo.example");
+  const dir = await w.P('director@demo.example');
   const rej = await w.docs.decideDisposal(
     dir,
     prop.id,
     false,
-    "Keep for the audit",
+    'Keep for the audit',
   );
-  assert.equal(rej.status, "rejected");
+  assert.equal(rej.status, 'rejected');
   await assert.rejects(w.docs.decideDisposal(dir, prop.id, true), /Not open/);
   assert.equal(
     (await w.docs.download(r1, a.documentId)).contentHash,
     a.contentHash,
-    "content is untouched after a rejection",
+    'content is untouched after a rejection',
   );
 });
 
-test("sources: nothing goes live without a checked legal basis, and readiness is a reasoned decision by the administrator", async () => {
+test('sources: nothing goes live without a checked legal basis, and readiness is a reasoned decision by the administrator', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example"),
-    dir = await w.P("director@demo.example"),
-    r1 = await w.P("reviewer1@demo.example");
+  const admin = await w.P('admin@demo.example'),
+    dir = await w.P('director@demo.example'),
+    r1 = await w.P('reviewer1@demo.example');
   const list = await w.docs.listSources(dir);
   assert.equal(list.length, 6);
-  assert.ok(
-    list.every((s) => s.readiness === "unconfigured" && !s.basisChecked),
-  );
+  assert.ok(list.every(s => s.readiness === 'unconfigured' && !s.basisChecked));
   await assert.rejects(
-    w.docs.setReadiness(admin, "state_wage_database", {
-      readiness: "live",
-      reason: "Credentials received",
+    w.docs.setReadiness(admin, 'state_wage_database', {
+      readiness: 'live',
+      reason: 'Credentials received',
     }),
     /legal basis is checked/,
   );
-  await w.docs.setReadiness(admin, "state_wage_database", {
-    readiness: "sandbox",
-    reason: "Testing with synthetic data",
+  await w.docs.setReadiness(admin, 'state_wage_database', {
+    readiness: 'sandbox',
+    reason: 'Testing with synthetic data',
   });
   await assert.rejects(
-    w.docs.setReadiness(r1, "state_wage_database", {
-      readiness: "sandbox",
-      reason: "reviewer trying",
+    w.docs.setReadiness(r1, 'state_wage_database', {
+      readiness: 'sandbox',
+      reason: 'reviewer trying',
     }),
     /requires config:admin/,
   );
   await assert.rejects(
-    w.docs.checkSourceBasis(dir, "state_wage_database", {
-      storedSourceId: "ecfr-7cfr-273",
-      quote: "wage database is a source of truth for everything",
+    w.docs.checkSourceBasis(dir, 'state_wage_database', {
+      storedSourceId: 'ecfr-7cfr-273',
+      quote: 'wage database is a source of truth for everything',
     }),
     /does not appear/,
   );
   await assert.rejects(
-    w.docs.checkSourceBasis(dir, "nope", {
-      storedSourceId: "ecfr-7cfr-273",
+    w.docs.checkSourceBasis(dir, 'nope', {
+      storedSourceId: 'ecfr-7cfr-273',
       quote: QUOTE,
     }),
     /Unknown verification source/,
   );
-  await w.docs.checkSourceBasis(dir, "state_wage_database", {
-    storedSourceId: "ecfr-7cfr-273",
+  await w.docs.checkSourceBasis(dir, 'state_wage_database', {
+    storedSourceId: 'ecfr-7cfr-273',
     quote: QUOTE,
   });
-  await w.docs.setReadiness(admin, "state_wage_database", {
-    readiness: "live",
-    reason: "Agreement signed and tested",
+  await w.docs.setReadiness(admin, 'state_wage_database', {
+    readiness: 'live',
+    reason: 'Agreement signed and tested',
   });
   const after = await w.docs.listSources(dir);
   assert.equal(
-    after.find((s) => s.sourceId === "state_wage_database")!.readiness,
-    "live",
+    after.find(s => s.sourceId === 'state_wage_database')!.readiness,
+    'live',
   );
-  assert.equal(after.filter((s) => s.readiness === "live").length, 1);
+  assert.equal(after.filter(s => s.readiness === 'live').length, 1);
   assert.equal((await w.audit.verify()).ok, true);
 });
 
-test("documents.keepDays below 1,096 days is refused (7 CFR 272.1(f): at least 3 years)", () => {
-  const base = loadStateConfig("demo");
+test('documents.keepDays below 1,096 days is refused (7 CFR 272.1(f): at least 3 years)', () => {
+  const base = loadStateConfig('demo');
   const withDays = (keepDays: number) =>
     AgencyConfigSchema.safeParse({
       ...base,
-      documents: { ...base.documents, keepDays },
+      documents: {...base.documents, keepDays},
     });
   assert.equal(
     withDays(30).success,
     false,
-    "30 days is below the 3-year floor",
+    '30 days is below the 3-year floor',
   );
-  assert.equal(withDays(1095).success, false, "one day short of the floor");
+  assert.equal(withDays(1095).success, false, 'one day short of the floor');
   const ok = withDays(1096);
   assert.equal(ok.success && ok.data.documents?.keepDays, 1096);
 });

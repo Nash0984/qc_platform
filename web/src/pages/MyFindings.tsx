@@ -8,8 +8,8 @@
  * Data handled: Case numbers, sample month, office, and each finding's element, nature, cause and amount. Never who reviewed the case, and never a rate, score or rank for a person (QC Policy Memo 16-02).
  * Access: finding:read:own (eligibility worker) or finding:read:team (eligibility supervisor). Only cases already sent to FNA appear.
  */
-import { S, fmtM } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
+import {S, fmtM} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
 import {
   Table,
   TableBody,
@@ -18,7 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   Banner,
   Empty,
@@ -26,28 +26,28 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 
 const money = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
+  new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format(
     n,
   );
 
 /** Findings on the cases you handled, shown only after the case is sent to the Federal office. */
 export default function MyFindings() {
-  const { data, error, loading } = useApi<any>("/api/findings/mine");
+  const {data, error, loading} = useApi<any>('/api/findings/mine');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const team = data?.scope === "team";
+  const team = data?.scope === 'team';
   const cases: any[] = data?.cases ?? [];
   return (
     <>
       <PageHead
-        title={team ? "Findings for my team's cases" : "Findings for my cases"}
+        title={team ? "Findings for my team's cases" : 'Findings for my cases'}
         sub={
           team
-            ? "Quality control findings on cases your team handled."
-            : "Quality control findings on cases you handled."
+            ? 'Quality control findings on cases your team handled.'
+            : 'Quality control findings on cases you handled.'
         }
       />
       <Banner>
@@ -56,7 +56,7 @@ export default function MyFindings() {
         shows cases and findings. It does not rate or rank people.
       </Banner>
       <Panel
-        title={`${cases.length} ${cases.length === 1 ? "case" : "cases"}, ${data?.withFindings ?? 0} with findings`}
+        title={`${cases.length} ${cases.length === 1 ? 'case' : 'cases'}, ${data?.withFindings ?? 0} with findings`}
       >
         {!cases.length ? (
           <Empty>
@@ -77,7 +77,7 @@ export default function MyFindings() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cases.map((c) => (
+              {cases.map(c => (
                 <TableRow key={c.id}>
                   <TableCell className="font-bold">{c.caseNumber}</TableCell>
                   <TableCell>{fmtM(c.sampleMonth)}</TableCell>
@@ -88,16 +88,16 @@ export default function MyFindings() {
                       <ul>
                         {c.findings.map((f: any, i: number) => (
                           <li key={i}>
-                            {f.elem} {S.ref.ELNAME[f.elem] ?? ""}:{" "}
-                            {S.ref.FIND[f.finding] ?? "Finding"}. What was
-                            wrong: {S.ref.NAT[f.nature] ?? f.nature}. Cause:{" "}
-                            {S.ref.CAUSE[f.cause] ?? f.cause}. Amount:{" "}
-                            {money(f.amount)}.{f.note ? ` ${f.note}` : ""}
+                            {f.elem} {S.ref.ELNAME[f.elem] ?? ''}:{' '}
+                            {S.ref.FIND[f.finding] ?? 'Finding'}. What was
+                            wrong: {S.ref.NAT[f.nature] ?? f.nature}. Cause:{' '}
+                            {S.ref.CAUSE[f.cause] ?? f.cause}. Amount:{' '}
+                            {money(f.amount)}.{f.note ? ` ${f.note}` : ''}
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      "No findings"
+                      'No findings'
                     )}
                   </TableCell>
                 </TableRow>

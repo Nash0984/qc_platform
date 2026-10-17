@@ -9,16 +9,16 @@
  * Data handled: synthetic test data only (invented case references and plan titles).
  * Access: enforced by the application under test; the tests run as administrator, policy staff, reviewer and director roles.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { AlertService } from "../src/domain/alerts.js";
-import { CorrectiveActionService } from "../src/domain/correctiveActions.js";
-import type { Principal } from "../src/policy/permissions.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {AlertService} from '../src/domain/alerts.js';
+import {CorrectiveActionService} from '../src/domain/correctiveActions.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 async function world() {
-  const { cfg, db, audit, auth, svc } = await bootWorld();
+  const {cfg, db, audit, auth, svc} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 4);
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
@@ -34,38 +34,38 @@ async function world() {
 const rows = async (w: any, sql: string, args: unknown[] = []) =>
   ((await w.db.query(sql, args)) as any).rows;
 
-test("X-14.1: a deadline trigger the State sets flags a test case, and only that case", async () => {
+test('X-14.1: a deadline trigger the State sets flags a test case, and only that case', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example");
-  const r1 = await w.P("reviewer1@demo.example");
+  const admin = await w.P('admin@demo.example');
+  const r1 = await w.P('reviewer1@demo.example');
   const cs = (await w.svc.list(r1)) as any[];
   assert.ok(cs.length >= 2);
-  await w.db.query("UPDATE cases SET due_date=$2 WHERE id=$1", [
+  await w.db.query('UPDATE cases SET due_date=$2 WHERE id=$1', [
     cs[0].id,
-    "2026-11-01",
+    '2026-11-01',
   ]);
-  await w.db.query("UPDATE cases SET due_date=$2 WHERE id=$1", [
+  await w.db.query('UPDATE cases SET due_date=$2 WHERE id=$1', [
     cs[1].id,
-    "2027-06-01",
+    '2027-06-01',
   ]);
   // Every other case is far from its deadline.
   await w.db.query("UPDATE cases SET due_date='2027-06-01' WHERE id <> $1", [
     cs[0].id,
   ]);
-  const none = await w.alerts.evaluate(new Date("2026-10-20T12:00:00Z"));
-  assert.equal(none.created, 0, "no rule is on, so nothing is flagged");
+  const none = await w.alerts.evaluate(new Date('2026-10-20T12:00:00Z'));
+  assert.equal(none.created, 0, 'no rule is on, so nothing is flagged');
   await w.alerts.createRule(admin, {
-    name: "Deadline within 14 days",
-    trigger: "days_to_deadline",
+    name: 'Deadline within 14 days',
+    trigger: 'days_to_deadline',
     threshold: 14,
-    recipients: ["reviewer"],
-    channels: ["in_app"],
+    recipients: ['reviewer'],
+    channels: ['in_app'],
   });
-  const r = await w.alerts.evaluate(new Date("2026-10-20T12:00:00Z"));
+  const r = await w.alerts.evaluate(new Date('2026-10-20T12:00:00Z'));
   assert.equal(r.created, 1);
   const flagged = await rows(
     w,
-    "SELECT case_id, case_ref, recipient_id, message FROM alerts",
+    'SELECT case_id, case_ref, recipient_id, message FROM alerts',
   );
   assert.equal(flagged.length, 1);
   assert.equal(flagged[0].case_id, cs[0].id);
@@ -75,43 +75,43 @@ test("X-14.1: a deadline trigger the State sets flags a test case, and only that
   );
   assert.equal(
     flagged[0].recipient_id,
-    (await rows(w, "SELECT reviewer_id FROM cases WHERE id=$1", [cs[0].id]))[0]
+    (await rows(w, 'SELECT reviewer_id FROM cases WHERE id=$1', [cs[0].id]))[0]
       .reviewer_id,
   );
   assert.equal(
-    (await w.alerts.evaluate(new Date("2026-10-20T13:00:00Z"))).created,
+    (await w.alerts.evaluate(new Date('2026-10-20T13:00:00Z'))).created,
     0,
-    "the same case is not flagged twice",
+    'the same case is not flagged twice',
   );
 });
 
 test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after the rule's hours, and not before", async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example");
-  const pol = await w.P("policy@demo.example");
-  const r1 = await w.P("reviewer1@demo.example");
+  const admin = await w.P('admin@demo.example');
+  const pol = await w.P('policy@demo.example');
+  const r1 = await w.P('reviewer1@demo.example');
   await w.alerts.createRule(admin, {
-    name: "Plan overdue",
-    trigger: "plan_overdue",
+    name: 'Plan overdue',
+    trigger: 'plan_overdue',
     threshold: null,
-    recipients: ["owner"],
-    channels: ["in_app"],
+    recipients: ['owner'],
+    channels: ['in_app'],
     escalateAfterHours: 24,
   });
   await w.plans.create(pol, {
-    title: "Fix income checks",
+    title: 'Fix income checks',
     due: new Date(Date.now() - 46 * 86_400_000).toISOString().slice(0, 10),
     ownerUserId: r1.id,
   });
   await w.alerts.evaluate(new Date());
-  const director = await w.P("director@demo.example");
+  const director = await w.P('director@demo.example');
   assert.equal((await w.alerts.inbox(director)).length, 0);
   assert.equal((await w.alerts.inbox(r1)).length, 1);
   await w.alerts.evaluate(new Date(Date.now() + 2 * 3600_000));
   assert.equal(
     (await w.alerts.inbox(director)).length,
     0,
-    "2 hours is too early to escalate",
+    '2 hours is too early to escalate',
   );
   await w.alerts.evaluate(new Date(Date.now() + 26 * 3600_000));
   const boss = (await w.alerts.inbox(director)) as any[];
@@ -120,8 +120,8 @@ test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after t
     boss[0].message,
     'Escalated: Corrective action plan "Fix income checks" is 46 day(s) past its due date.',
   );
-  const esc = await rows(w, "SELECT status FROM alerts WHERE recipient_id=$1", [
+  const esc = await rows(w, 'SELECT status FROM alerts WHERE recipient_id=$1', [
     r1.id,
   ]);
-  assert.equal(esc[0].status, "escalated");
+  assert.equal(esc[0].status, 'escalated');
 });

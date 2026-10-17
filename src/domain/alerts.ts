@@ -9,70 +9,70 @@
  * Data handled: alert text carries the case reference and reason only (no client name, number or benefit amount); staff email addresses are used to send; preferences and actions are stored and audited.
  * Access: `sample:manage` marks the QA leads who get the daily flagged-list alert; `alert:admin` to define rules; `alert:own` to view and act on one's own alerts; `alert:manager` marks escalation recipients; `ca:write` marks the people an office's error-rate alert goes to; the role the HG-7 gate requires (director) receives policy manual alerts; evaluate/raise/raiseManual/sendDigests are called by the system.
  */
-import { randomUUID } from "node:crypto";
-import { z } from "zod";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
-import { DomainError } from "./errors.js";
-import { diffDays, toYmd } from "./deadlines.js";
-import { resolveProvider } from "./notify/providers.js";
+import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {DomainError} from './errors.js';
+import {diffDays, toYmd} from './deadlines.js';
+import {resolveProvider} from './notify/providers.js';
 
 const Trigger = z.enum([
-  "days_to_deadline",
-  "days_in_stage",
-  "item_missing",
-  "federal_return",
-  "returned_mail",
-  "plan_due_soon",
-  "plan_overdue",
-  "office_case_error_rate",
-  "office_dollar_error_rate",
-  "manual_changed",
-  "hearing_decision_due",
-  "hearing_compliance_due",
-  "qa_correction_due",
-  "qa_flag_list",
-  "training_refresher",
-  "model_accuracy",
+  'days_to_deadline',
+  'days_in_stage',
+  'item_missing',
+  'federal_return',
+  'returned_mail',
+  'plan_due_soon',
+  'plan_overdue',
+  'office_case_error_rate',
+  'office_dollar_error_rate',
+  'manual_changed',
+  'hearing_decision_due',
+  'hearing_compliance_due',
+  'qa_correction_due',
+  'qa_flag_list',
+  'training_refresher',
+  'model_accuracy',
 ]);
 /** Who an alert goes to. `decider` is anyone who can decide a rule change (the directors); it is used for policy manual changes. For a corrective action plan, `owner` is the plan's owner and `supervisor` is the owner's supervisor; for an office, `supervisor` means the office's plan writers. */
 const Recipient = z.enum([
-  "reviewer",
-  "owner",
-  "supervisor",
-  "manager",
-  "decider",
-  "qa_lead",
+  'reviewer',
+  'owner',
+  'supervisor',
+  'manager',
+  'decider',
+  'qa_lead',
 ]);
 /** Triggers that need a number from the State: days for a deadline or a due date, tenths of a percent for an error rate (60 means 6.0%). */
 const NEEDS_THRESHOLD: readonly string[] = [
-  "days_to_deadline",
-  "days_in_stage",
-  "plan_due_soon",
-  "office_case_error_rate",
-  "office_dollar_error_rate",
-  "hearing_decision_due",
-  "hearing_compliance_due",
-  "qa_correction_due",
+  'days_to_deadline',
+  'days_in_stage',
+  'plan_due_soon',
+  'office_case_error_rate',
+  'office_dollar_error_rate',
+  'hearing_decision_due',
+  'hearing_compliance_due',
+  'qa_correction_due',
 ];
 const isOfficeTrigger = (t: string) =>
-  t === "office_case_error_rate" || t === "office_dollar_error_rate";
+  t === 'office_case_error_rate' || t === 'office_dollar_error_rate';
 type Subject = {
   id: string;
   ref: string;
   kind:
-    | "case"
-    | "plan"
-    | "office"
-    | "manual"
-    | "hearing"
-    | "qa_error"
-    | "qa_list"
-    | "training"
-    | "model";
+    | 'case'
+    | 'plan'
+    | 'office'
+    | 'manual'
+    | 'hearing'
+    | 'qa_error'
+    | 'qa_list'
+    | 'training'
+    | 'model';
 };
 /** The office rates the system reads for the rate alerts. */
 export type OfficeRate = {
@@ -82,7 +82,7 @@ export type OfficeRate = {
   caseRate: number | null;
   dollarRate: number | null;
 };
-const Channel = z.enum(["in_app", "email"]);
+const Channel = z.enum(['in_app', 'email']);
 export const RuleSchema = z
   .object({
     name: z.string().trim().min(3).max(100),
@@ -102,101 +102,101 @@ export const RuleSchema = z
   })
   .strict()
   .refine(
-    (r) => !NEEDS_THRESHOLD.includes(r.trigger) || r.threshold !== null,
-    "This trigger needs a threshold",
+    r => !NEEDS_THRESHOLD.includes(r.trigger) || r.threshold !== null,
+    'This trigger needs a threshold',
   );
 
 /** Defaults for the 115-day disposition deadline. Thresholds are the state's to set (DE-3.2), so they ship switched off and empty. */
 const DEFAULTS = [
   {
-    name: "Disposition deadline approaching (reviewer)",
-    trigger: "days_to_deadline",
-    recipients: ["reviewer"],
+    name: 'Disposition deadline approaching (reviewer)',
+    trigger: 'days_to_deadline',
+    recipients: ['reviewer'],
   },
   {
-    name: "Disposition deadline approaching (supervisor)",
-    trigger: "days_to_deadline",
-    recipients: ["supervisor"],
+    name: 'Disposition deadline approaching (supervisor)',
+    trigger: 'days_to_deadline',
+    recipients: ['supervisor'],
   },
   {
-    name: "Disposition deadline imminent (manager)",
-    trigger: "days_to_deadline",
-    recipients: ["manager"],
+    name: 'Disposition deadline imminent (manager)',
+    trigger: 'days_to_deadline',
+    recipients: ['manager'],
   },
   {
-    name: "Corrective action plan due soon (owner and supervisor)",
-    trigger: "plan_due_soon",
-    recipients: ["owner", "supervisor"],
+    name: 'Corrective action plan due soon (owner and supervisor)',
+    trigger: 'plan_due_soon',
+    recipients: ['owner', 'supervisor'],
   },
   {
-    name: "Corrective action plan overdue (supervisor and manager)",
-    trigger: "plan_overdue",
-    recipients: ["supervisor", "manager"],
+    name: 'Corrective action plan overdue (supervisor and manager)',
+    trigger: 'plan_overdue',
+    recipients: ['supervisor', 'manager'],
   },
   {
-    name: "Hearing decision due soon or late (reviewer and supervisor)",
-    trigger: "hearing_decision_due",
-    recipients: ["reviewer", "supervisor"],
+    name: 'Hearing decision due soon or late (reviewer and supervisor)',
+    trigger: 'hearing_decision_due',
+    recipients: ['reviewer', 'supervisor'],
   },
   {
-    name: "QA correction due soon or late (worker, supervisor and manager)",
-    trigger: "qa_correction_due",
-    recipients: ["owner", "supervisor", "manager"],
+    name: 'QA correction due soon or late (worker, supervisor and manager)',
+    trigger: 'qa_correction_due',
+    recipients: ['owner', 'supervisor', 'manager'],
   },
   {
-    name: "Daily list of flagged cases is ready (QA leads)",
-    trigger: "qa_flag_list",
-    recipients: ["qa_lead"],
+    name: 'Daily list of flagged cases is ready (QA leads)',
+    trigger: 'qa_flag_list',
+    recipients: ['qa_lead'],
   },
   {
-    name: "Hearing order to carry out due soon or late (supervisor and manager)",
-    trigger: "hearing_compliance_due",
-    recipients: ["supervisor", "manager"],
+    name: 'Hearing order to carry out due soon or late (supervisor and manager)',
+    trigger: 'hearing_compliance_due',
+    recipients: ['supervisor', 'manager'],
   },
   // 6%, 8% and 10% are the cost-share bands (7 USC 2013(a)(2)(B), spec X-7.2); the State may add or change lines, since 6% is where penalties start but not the only line that matters.
   {
-    name: "Office error rate over 6% (dollars)",
-    trigger: "office_dollar_error_rate",
-    recipients: ["supervisor", "manager"],
+    name: 'Office error rate over 6% (dollars)',
+    trigger: 'office_dollar_error_rate',
+    recipients: ['supervisor', 'manager'],
     threshold: 60,
   },
   {
-    name: "Office error rate over 8% (dollars)",
-    trigger: "office_dollar_error_rate",
-    recipients: ["supervisor", "manager"],
+    name: 'Office error rate over 8% (dollars)',
+    trigger: 'office_dollar_error_rate',
+    recipients: ['supervisor', 'manager'],
     threshold: 80,
   },
   {
-    name: "Office error rate over 10% (dollars)",
-    trigger: "office_dollar_error_rate",
-    recipients: ["supervisor", "manager"],
+    name: 'Office error rate over 10% (dollars)',
+    trigger: 'office_dollar_error_rate',
+    recipients: ['supervisor', 'manager'],
     threshold: 100,
   },
   {
-    name: "Office case error rate over the State line",
-    trigger: "office_case_error_rate",
-    recipients: ["supervisor", "manager"],
+    name: 'Office case error rate over the State line',
+    trigger: 'office_case_error_rate',
+    recipients: ['supervisor', 'manager'],
     threshold: null,
   },
   // X-17.5: the number of days before a certificate runs out comes from the training module, so this rule needs no number. It ships on.
   {
-    name: "Training certificate runs out soon (the person and their supervisor)",
-    trigger: "training_refresher",
-    recipients: ["reviewer", "supervisor"],
+    name: 'Training certificate runs out soon (the person and their supervisor)',
+    trigger: 'training_refresher',
+    recipients: ['reviewer', 'supervisor'],
     enabled: true,
   },
   // X-16.2: the extra check list is doing worse on real cases than its evidence said. QA leads see it first; it ships on and needs no number.
   {
-    name: "Extra check list accuracy dropped (QA leads)",
-    trigger: "model_accuracy",
-    recipients: ["qa_lead"],
+    name: 'Extra check list accuracy dropped (QA leads)',
+    trigger: 'model_accuracy',
+    recipients: ['qa_lead'],
     enabled: true,
   },
   // A new manual edition or policy document needs a director's review before its rules are used, so this one ships switched on.
   {
-    name: "Policy manual or memo changed (directors)",
-    trigger: "manual_changed",
-    recipients: ["decider"],
+    name: 'Policy manual or memo changed (directors)',
+    trigger: 'manual_changed',
+    recipients: ['decider'],
     enabled: true,
   },
 ] as const;
@@ -223,15 +223,15 @@ export class AlertService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: "alert",
+      resourceType: 'alert',
       resourceId: undefined,
-      outcome: "deny",
-      detail: { reason: why },
+      outcome: 'deny',
+      detail: {reason: why},
     });
-    throw new DomainError("forbidden", why, 403);
+    throw new DomainError('forbidden', why, 403);
   }
   private log(
-    p: { id: string; roles: string[] },
+    p: {id: string; roles: string[]},
     action: string,
     id: string | undefined,
     detail: Record<string, unknown>,
@@ -240,28 +240,28 @@ export class AlertService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: "alert",
+      resourceType: 'alert',
       resourceId: id,
-      outcome: "success",
+      outcome: 'success',
       detail,
     });
   }
   private admin(p: Principal) {
-    return p.kind === "human" && this.policy.has(p, "alert:admin");
+    return p.kind === 'human' && this.policy.has(p, 'alert:admin');
   }
 
-  async createRule(p: Principal, input: unknown): Promise<{ id: string }> {
+  async createRule(p: Principal, input: unknown): Promise<{id: string}> {
     if (!this.admin(p))
       return this.deny(
         p,
-        "alert.rule.create",
-        "no permission to define alert rules",
+        'alert.rule.create',
+        'no permission to define alert rules',
       );
     const b = RuleSchema.parse(input);
     const id = randomUUID();
     try {
       await this.db.query(
-        "INSERT INTO alert_rules (id,agency_id,name,trigger,threshold,recipients,channels,cooldown_hours,escalate_after_hours,drafts_plan,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        'INSERT INTO alert_rules (id,agency_id,name,trigger,threshold,recipients,channels,cooldown_hours,escalate_after_hours,drafts_plan,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
         [
           id,
           this.cfg.agencyId,
@@ -278,46 +278,46 @@ export class AlertService {
       );
     } catch {
       throw new DomainError(
-        "duplicate",
-        "A rule with this name already exists",
+        'duplicate',
+        'A rule with this name already exists',
         409,
       );
     }
-    await this.log(p, "alert.rule.create", id, {
+    await this.log(p, 'alert.rule.create', id, {
       name: b.name,
       trigger: b.trigger,
       threshold: b.threshold,
     });
-    return { id };
+    return {id};
   }
 
-  async installDefaults(p: Principal): Promise<{ installed: number }> {
+  async installDefaults(p: Principal): Promise<{installed: number}> {
     if (!this.admin(p))
       return this.deny(
         p,
-        "alert.rule.defaults",
-        "no permission to define alert rules",
+        'alert.rule.defaults',
+        'no permission to define alert rules',
       );
     let n = 0;
     for (const d of DEFAULTS) {
       const r = await this.db.query(
-        `INSERT INTO alert_rules (id,agency_id,name,trigger,threshold,recipients,channels,enabled,is_default,created_by) VALUES ($1,$2,$3,$4,$8,$5,$6,$9,true,$7) ON CONFLICT (agency_id,name) DO NOTHING RETURNING id`,
+        'INSERT INTO alert_rules (id,agency_id,name,trigger,threshold,recipients,channels,enabled,is_default,created_by) VALUES ($1,$2,$3,$4,$8,$5,$6,$9,true,$7) ON CONFLICT (agency_id,name) DO NOTHING RETURNING id',
         [
           randomUUID(),
           this.cfg.agencyId,
           d.name,
           d.trigger,
           [...d.recipients],
-          ["in_app", "email"],
+          ['in_app', 'email'],
           p.id,
-          "threshold" in d ? d.threshold : null,
-          "enabled" in d ? d.enabled : false,
+          'threshold' in d ? d.threshold : null,
+          'enabled' in d ? d.enabled : false,
         ],
       );
       n += r.rows.length;
     }
-    await this.log(p, "alert.rule.defaults", undefined, { installed: n });
-    return { installed: n };
+    await this.log(p, 'alert.rule.defaults', undefined, {installed: n});
+    return {installed: n};
   }
 
   async setRule(
@@ -333,25 +333,25 @@ export class AlertService {
     if (!this.admin(p))
       return this.deny(
         p,
-        "alert.rule.update",
-        "no permission to define alert rules",
+        'alert.rule.update',
+        'no permission to define alert rules',
       );
     const r = await one<any>(
       this.db,
-      "SELECT * FROM alert_rules WHERE id=$1 AND agency_id=$2",
+      'SELECT * FROM alert_rules WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError("not_found", "Rule not found", 404);
+    if (!r) throw new DomainError('not_found', 'Rule not found', 404);
     const threshold = b.threshold === undefined ? r.threshold : b.threshold;
     const enabled = b.enabled ?? r.enabled;
     if (enabled && threshold === null && NEEDS_THRESHOLD.includes(r.trigger))
       throw new DomainError(
-        "threshold_required",
-        "Set a threshold with the state before switching this rule on",
+        'threshold_required',
+        'Set a threshold with the state before switching this rule on',
         409,
       );
     await this.db.query(
-      "UPDATE alert_rules SET enabled=$2, threshold=$3, escalate_after_hours=$4, drafts_plan=$5 WHERE id=$1",
+      'UPDATE alert_rules SET enabled=$2, threshold=$3, escalate_after_hours=$4, drafts_plan=$5 WHERE id=$1',
       [
         id,
         enabled,
@@ -362,7 +362,7 @@ export class AlertService {
         (b.draftsPlan ?? r.drafts_plan) && isOfficeTrigger(r.trigger),
       ],
     );
-    await this.log(p, "alert.rule.update", id, {
+    await this.log(p, 'alert.rule.update', id, {
       enabled,
       threshold,
       draftsPlan: b.draftsPlan,
@@ -370,11 +370,11 @@ export class AlertService {
   }
 
   listRules(p: Principal) {
-    if (!this.admin(p) && !this.policy.has(p, "alert:own"))
+    if (!this.admin(p) && !this.policy.has(p, 'alert:own'))
       return this.deny(
         p,
-        "alert.rule.list",
-        "no permission to view alert rules",
+        'alert.rule.list',
+        'no permission to view alert rules',
       );
     return q(
       this.db,
@@ -386,25 +386,25 @@ export class AlertService {
   /** Who receives this alert. A role with no person behind it is skipped, never guessed. */
   private async recipientIds(
     role: string,
-    c: { reviewer_id: string | null; office?: string | null },
+    c: {reviewer_id: string | null; office?: string | null},
   ): Promise<string[]> {
-    if (role === "reviewer" || role === "owner")
+    if (role === 'reviewer' || role === 'owner')
       return c.reviewer_id ? [c.reviewer_id] : [];
-    if (role === "supervisor" && c.office !== undefined)
-      return this.officeIdsWith("ca:write", c.office);
-    if (role === "supervisor") {
+    if (role === 'supervisor' && c.office !== undefined)
+      return this.officeIdsWith('ca:write', c.office);
+    if (role === 'supervisor') {
       if (!c.reviewer_id) return [];
       const u = await one<any>(
         this.db,
-        "SELECT supervisor_id FROM users WHERE id=$1 AND agency_id=$2",
+        'SELECT supervisor_id FROM users WHERE id=$1 AND agency_id=$2',
         [c.reviewer_id, this.cfg.agencyId],
       );
       return u?.supervisor_id ? [u.supervisor_id] : [];
     }
-    if (role === "qa_lead") return this.idsWith("sample:manage");
-    if (role === "decider")
-      return this.idsInRole(this.policy.gate("HG-7").requiredRole);
-    return this.idsWith("alert:manager");
+    if (role === 'qa_lead') return this.idsWith('sample:manage');
+    if (role === 'decider')
+      return this.idsInRole(this.policy.gate('HG-7').requiredRole);
+    return this.idsWith('alert:manager');
   }
   private async idsWith(permission: string): Promise<string[]> {
     const roleIds = Object.entries(this.cfg.roles)
@@ -413,10 +413,10 @@ export class AlertService {
     if (!roleIds.length) return [];
     const rows = await q<any>(
       this.db,
-      `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.agency_id=$1 AND u.status='active' AND ur.role_id = ANY($2)`,
+      "SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.agency_id=$1 AND u.status='active' AND ur.role_id = ANY($2)",
       [this.cfg.agencyId, roleIds],
     );
-    return rows.map((r) => r.id);
+    return rows.map(r => r.id);
   }
   /** Active staff who hold one role. */
   private async idsInRole(role: string): Promise<string[]> {
@@ -425,7 +425,7 @@ export class AlertService {
       "SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE u.agency_id=$1 AND u.status='active' AND ur.role_id=$2",
       [this.cfg.agencyId, role],
     );
-    return rows.map((r) => r.id);
+    return rows.map(r => r.id);
   }
   /** Active staff in one office whose role carries the permission. With no office on record, nobody is picked. */
   private async officeIdsWith(
@@ -437,16 +437,16 @@ export class AlertService {
     if (!ids.length) return [];
     const rows = await q<any>(
       this.db,
-      "SELECT id FROM users WHERE agency_id=$1 AND id = ANY($2) AND office=$3",
+      'SELECT id FROM users WHERE agency_id=$1 AND id = ANY($2) AND office=$3',
       [this.cfg.agencyId, ids, office],
     );
-    return rows.map((r) => r.id);
+    return rows.map(r => r.id);
   }
 
   private async open(rule: any, c: any, text: string): Promise<number> {
     return this.openFor(
       rule,
-      { id: c.id, ref: c.review_no, kind: "case" },
+      {id: c.id, ref: c.review_no, kind: 'case'},
       c,
       text,
     );
@@ -455,14 +455,14 @@ export class AlertService {
   private async openFor(
     rule: any,
     subject: Subject,
-    who: { reviewer_id: string | null; office?: string | null },
+    who: {reviewer_id: string | null; office?: string | null},
     text: string,
   ): Promise<number> {
     let created = 0;
     for (const role of rule.recipients as string[])
       for (const uid of await this.recipientIds(role, who)) {
         const r = await this.db.query(
-          `INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,subject_kind,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'open') ON CONFLICT DO NOTHING RETURNING id`,
+          "INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,subject_kind,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'open') ON CONFLICT DO NOTHING RETURNING id",
           [
             randomUUID(),
             this.cfg.agencyId,
@@ -476,7 +476,7 @@ export class AlertService {
         );
         if (r.rows.length) {
           created++;
-          if ((rule.channels as string[]).includes("email"))
+          if ((rule.channels as string[]).includes('email'))
             await this.emailIndividual(uid, text, rule);
         }
       }
@@ -491,36 +491,36 @@ export class AlertService {
   ): Promise<void> {
     const pref = await one<any>(
       this.db,
-      "SELECT * FROM alert_preferences WHERE agency_id=$1 AND user_id=$2",
+      'SELECT * FROM alert_preferences WHERE agency_id=$1 AND user_id=$2',
       [this.cfg.agencyId, userId],
     );
-    if (pref && (pref.mode === "digest" || !pref.email_enabled)) return;
-    await this.sendEmail(userId, "individual", `[${rule.name}] ${text}`);
+    if (pref && (pref.mode === 'digest' || !pref.email_enabled)) return;
+    await this.sendEmail(userId, 'individual', `[${rule.name}] ${text}`);
   }
   private async sendEmail(
     userId: string,
-    kind: "individual" | "digest",
+    kind: 'individual' | 'digest',
     body: string,
   ): Promise<void> {
     const u = await one<any>(
       this.db,
-      `SELECT email FROM users WHERE id=$1 AND agency_id=$2 AND status='active'`,
+      "SELECT email FROM users WHERE id=$1 AND agency_id=$2 AND status='active'",
       [userId, this.cfg.agencyId],
     );
     if (!u) return;
-    let status: "sent" | "failed" = "sent";
+    let status: 'sent' | 'failed' = 'sent';
     try {
       await resolveProvider(this.cfg.notifications?.provider).send({
         to: u.email,
         body,
-        language: "en",
-        channel: "email",
+        language: 'en',
+        channel: 'email',
       });
     } catch {
-      status = "failed";
+      status = 'failed';
     }
     await this.db.query(
-      "INSERT INTO alert_emails (id,agency_id,user_id,kind,body,status) VALUES ($1,$2,$3,$4,$5,$6)",
+      'INSERT INTO alert_emails (id,agency_id,user_id,kind,body,status) VALUES ($1,$2,$3,$4,$5,$6)',
       [randomUUID(), this.cfg.agencyId, userId, kind, body, status],
     );
   }
@@ -528,22 +528,22 @@ export class AlertService {
   /** Run all time-based rules. Safe to run often: the unique live-alert index stops repeats. */
   async evaluate(
     now = new Date(),
-  ): Promise<{ created: number; resolved: number; woken: number }> {
+  ): Promise<{created: number; resolved: number; woken: number}> {
     const today = toYmd(now);
     let created = 0;
     const rules = await q<any>(
       this.db,
-      `SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger IN ('days_to_deadline','days_in_stage') AND threshold IS NOT NULL`,
+      "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger IN ('days_to_deadline','days_in_stage') AND threshold IS NOT NULL",
       [this.cfg.agencyId],
     );
     const cases = await q<any>(
       this.db,
-      "SELECT id,review_no,due_date,stage,reviewer_id,stage_entered_at FROM cases WHERE agency_id=$1 AND transmitted_at IS NULL",
+      'SELECT id,review_no,due_date,stage,reviewer_id,stage_entered_at FROM cases WHERE agency_id=$1 AND transmitted_at IS NULL',
       [this.cfg.agencyId],
     );
     for (const rule of rules)
       for (const c of cases) {
-        if (rule.trigger === "days_to_deadline") {
+        if (rule.trigger === 'days_to_deadline') {
           const left = diffDays(toYmd(new Date(c.due_date)), today);
           if (left <= rule.threshold)
             created += await this.open(
@@ -569,37 +569,37 @@ export class AlertService {
     created += await this.evaluateOffices();
     // Close alerts for cases that have been transmitted: the reason no longer applies.
     const done = await this.db.query(
-      `UPDATE alerts a SET status='resolved', resolved_at=now() FROM cases c WHERE a.case_id=c.id AND a.agency_id=$1 AND a.resolved_at IS NULL AND c.transmitted_at IS NOT NULL RETURNING a.id`,
+      "UPDATE alerts a SET status='resolved', resolved_at=now() FROM cases c WHERE a.case_id=c.id AND a.agency_id=$1 AND a.resolved_at IS NULL AND c.transmitted_at IS NOT NULL RETURNING a.id",
       [this.cfg.agencyId],
     );
     const woke = await this.db.query(
-      `UPDATE alerts SET status='open', snoozed_until=NULL WHERE agency_id=$1 AND status='snoozed' AND snoozed_until <= $2 RETURNING id`,
+      "UPDATE alerts SET status='open', snoozed_until=NULL WHERE agency_id=$1 AND status='snoozed' AND snoozed_until <= $2 RETURNING id",
       [this.cfg.agencyId, now.toISOString()],
     );
     created += await this.escalateOverdue(now);
-    return { created, resolved: done.rows.length, woken: woke.rows.length };
+    return {created, resolved: done.rows.length, woken: woke.rows.length};
   }
 
   /** X-18.2: a plan due within the rule's days, or past its date, alerts its owner, the owner's supervisor and managers as the rule names. Closed and withdrawn plans never alert. */
   private async evaluatePlans(today: string): Promise<number> {
     const rules = await q<any>(
       this.db,
-      `SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger IN ('plan_due_soon','plan_overdue')`,
+      "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger IN ('plan_due_soon','plan_overdue')",
       [this.cfg.agencyId],
     );
     if (!rules.length) return 0;
     const plans = await q<any>(
       this.db,
-      `SELECT id,title,office,owner_user_id,due::text AS due FROM corrective_actions WHERE agency_id=$1 AND due IS NOT NULL AND status NOT IN ('closed','withdrawn')`,
+      "SELECT id,title,office,owner_user_id,due::text AS due FROM corrective_actions WHERE agency_id=$1 AND due IS NOT NULL AND status NOT IN ('closed','withdrawn')",
       [this.cfg.agencyId],
     );
     let n = 0;
     for (const rule of rules)
       for (const pl of plans) {
         const left = diffDays(pl.due, today);
-        const subject: Subject = { id: pl.id, ref: pl.title, kind: "plan" };
-        const who = { reviewer_id: pl.owner_user_id ?? null };
-        if (rule.trigger === "plan_overdue" && left < 0)
+        const subject: Subject = {id: pl.id, ref: pl.title, kind: 'plan'};
+        const who = {reviewer_id: pl.owner_user_id ?? null};
+        if (rule.trigger === 'plan_overdue' && left < 0)
           n += await this.openFor(
             rule,
             subject,
@@ -607,7 +607,7 @@ export class AlertService {
             `Corrective action plan "${pl.title}" is ${-left} day(s) past its due date.`,
           );
         if (
-          rule.trigger === "plan_due_soon" &&
+          rule.trigger === 'plan_due_soon' &&
           rule.threshold !== null &&
           left >= 0 &&
           left <= rule.threshold
@@ -620,7 +620,7 @@ export class AlertService {
           );
       }
     await this.db.query(
-      `UPDATE alerts a SET status='resolved', resolved_at=now() FROM corrective_actions c WHERE a.subject_kind='plan' AND a.case_id=c.id AND a.agency_id=$1 AND a.resolved_at IS NULL AND c.status IN ('closed','withdrawn')`,
+      "UPDATE alerts a SET status='resolved', resolved_at=now() FROM corrective_actions c WHERE a.subject_kind='plan' AND a.case_id=c.id AND a.agency_id=$1 AND a.resolved_at IS NULL AND c.status IN ('closed','withdrawn')",
       [this.cfg.agencyId],
     );
     return n;
@@ -650,8 +650,8 @@ export class AlertService {
               : `A QA correction is due in ${left} day(s).`;
           n += await this.openFor(
             rule,
-            { id: e.id, ref: "QA correction", kind: "qa_error" },
-            { reviewer_id: e.worker_user_id ?? e.supervisor_id ?? null },
+            {id: e.id, ref: 'QA correction', kind: 'qa_error'},
+            {reviewer_id: e.worker_user_id ?? e.supervisor_id ?? null},
             text,
           );
         }
@@ -678,8 +678,8 @@ export class AlertService {
     for (const rule of rules)
       n += await this.openFor(
         rule,
-        { id: listId, ref: listDate, kind: "qa_list" },
-        { reviewer_id: null },
+        {id: listId, ref: listDate, kind: 'qa_list'},
+        {reviewer_id: null},
         `The flagged-case list for ${listDate} is ready: ${count} case(s).`,
       );
     return n;
@@ -690,14 +690,14 @@ export class AlertService {
   private async evaluateHearings(today: string): Promise<number> {
     const rules = await q<any>(
       this.db,
-      `SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger IN ('hearing_decision_due','hearing_compliance_due')`,
+      "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger IN ('hearing_decision_due','hearing_compliance_due')",
       [this.cfg.agencyId],
     );
     let n = 0;
     if (rules.length) {
       const rows = await q<any>(
         this.db,
-        `SELECT h.id, h.status, h.final_action_due::text AS final_due, h.compliance_due::text AS comp_due, h.complied_on, c.review_no, c.reviewer_id, c.office FROM hearings h JOIN cases c ON c.id=h.case_id WHERE h.agency_id=$1 AND h.status<>'withdrawn'`,
+        "SELECT h.id, h.status, h.final_action_due::text AS final_due, h.compliance_due::text AS comp_due, h.complied_on, c.review_no, c.reviewer_id, c.office FROM hearings h JOIN cases c ON c.id=h.case_id WHERE h.agency_id=$1 AND h.status<>'withdrawn'",
         [this.cfg.agencyId],
       );
       for (const rule of rules)
@@ -705,12 +705,12 @@ export class AlertService {
           const subject: Subject = {
             id: h.id,
             ref: `Hearing, case ${h.review_no}`,
-            kind: "hearing",
+            kind: 'hearing',
           };
-          const who = { reviewer_id: h.reviewer_id ?? null, office: h.office };
+          const who = {reviewer_id: h.reviewer_id ?? null, office: h.office};
           const due =
-            rule.trigger === "hearing_decision_due"
-              ? h.status === "decided"
+            rule.trigger === 'hearing_decision_due'
+              ? h.status === 'decided'
                 ? null
                 : h.final_due
               : h.comp_due && !h.complied_on
@@ -720,9 +720,9 @@ export class AlertService {
           const left = diffDays(due, today);
           if (left > rule.threshold) continue;
           const what =
-            rule.trigger === "hearing_decision_due"
-              ? "The hearing decision"
-              : "The hearing order must be carried out";
+            rule.trigger === 'hearing_decision_due'
+              ? 'The hearing decision'
+              : 'The hearing order must be carried out';
           n += await this.openFor(
             rule,
             subject,
@@ -753,14 +753,14 @@ export class AlertService {
     const title = `${office}: ${kind} error rate over ${(rule.threshold / 10).toFixed(1)}%`;
     const have = await one<any>(
       this.db,
-      `SELECT id FROM corrective_actions WHERE agency_id=$1 AND office=$2 AND title=$3 AND status NOT IN ('closed','withdrawn')`,
+      "SELECT id FROM corrective_actions WHERE agency_id=$1 AND office=$2 AND title=$3 AND status NOT IN ('closed','withdrawn')",
       [this.cfg.agencyId, office, title],
     );
     if (have) return;
     const id = randomUUID();
-    await this.db.transaction(async (tx) => {
+    await this.db.transaction(async tx => {
       await tx.query(
-        `INSERT INTO corrective_actions (id,agency_id,office,title,description,created_by) VALUES ($1,$2,$3,$4,$5,NULL)`,
+        'INSERT INTO corrective_actions (id,agency_id,office,title,description,created_by) VALUES ($1,$2,$3,$4,$5,NULL)',
         [
           id,
           this.cfg.agencyId,
@@ -770,18 +770,18 @@ export class AlertService {
         ],
       );
       await tx.query(
-        "INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,note,by_user) VALUES ($1,$2,NULL,$3,$4,$5)",
-        [this.cfg.agencyId, id, "draft", `rule: ${rule.name}`, "system"],
+        'INSERT INTO corrective_action_events (agency_id,action_id,from_status,to_status,note,by_user) VALUES ($1,$2,NULL,$3,$4,$5)',
+        [this.cfg.agencyId, id, 'draft', `rule: ${rule.name}`, 'system'],
       );
     });
     await this.audit.append({
-      actorId: "system",
-      actorRoles: ["service"],
-      action: "ca.auto_draft",
-      resourceType: "corrective_action",
+      actorId: 'system',
+      actorRoles: ['service'],
+      action: 'ca.auto_draft',
+      resourceType: 'corrective_action',
       resourceId: id,
-      outcome: "success",
-      detail: { office, rule: rule.name },
+      outcome: 'success',
+      detail: {office, rule: rule.name},
     });
   }
 
@@ -790,7 +790,7 @@ export class AlertService {
   private async evaluateOffices(): Promise<number> {
     const rules = await q<any>(
       this.db,
-      `SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger IN ('office_case_error_rate','office_dollar_error_rate')`,
+      "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND threshold IS NOT NULL AND trigger IN ('office_case_error_rate','office_dollar_error_rate')",
       [this.cfg.agencyId],
     );
     if (!rules.length) return 0;
@@ -798,31 +798,31 @@ export class AlertService {
     let n = 0;
     for (const rule of rules) {
       const kind =
-        rule.trigger === "office_case_error_rate" ? "case" : "dollar";
+        rule.trigger === 'office_case_error_rate' ? 'case' : 'dollar';
       const over = new Set<string>();
       for (const o of offices) {
-        const rate = kind === "case" ? o.caseRate : o.dollarRate;
+        const rate = kind === 'case' ? o.caseRate : o.dollarRate;
         if (rate === null || rate * 1000 <= rule.threshold) continue;
         over.add(o.office);
         if (rule.drafts_plan)
           await this.draftPlan(rule, o.office, kind, rate, o.cases);
         n += await this.openFor(
           rule,
-          { id: `office:${o.office}`, ref: o.office, kind: "office" },
-          { reviewer_id: null, office: o.office },
-          `Office ${o.office}: ${kind === "case" ? "case" : "dollar"} error rate is ${(rate * 100).toFixed(1)}% over ${o.cases} sampled case(s), above the ${(rule.threshold / 10).toFixed(1)}% line.`,
+          {id: `office:${o.office}`, ref: o.office, kind: 'office'},
+          {reviewer_id: null, office: o.office},
+          `Office ${o.office}: ${kind === 'case' ? 'case' : 'dollar'} error rate is ${(rate * 100).toFixed(1)}% over ${o.cases} sampled case(s), above the ${(rule.threshold / 10).toFixed(1)}% line.`,
         );
       }
       // An office back under the line no longer needs the alert.
       const open = await q<any>(
         this.db,
-        `SELECT DISTINCT case_id FROM alerts WHERE agency_id=$1 AND rule_id=$2 AND subject_kind='office' AND resolved_at IS NULL`,
+        "SELECT DISTINCT case_id FROM alerts WHERE agency_id=$1 AND rule_id=$2 AND subject_kind='office' AND resolved_at IS NULL",
         [this.cfg.agencyId, rule.id],
       );
       for (const a of open)
         if (!over.has(String(a.case_id).slice(7)))
           await this.db.query(
-            `UPDATE alerts SET status='resolved', resolved_at=now() WHERE agency_id=$1 AND rule_id=$2 AND case_id=$3 AND resolved_at IS NULL`,
+            "UPDATE alerts SET status='resolved', resolved_at=now() WHERE agency_id=$1 AND rule_id=$2 AND case_id=$3 AND resolved_at IS NULL",
             [this.cfg.agencyId, rule.id, a.case_id],
           );
     }
@@ -831,19 +831,19 @@ export class AlertService {
 
   /** Event triggers (a required item missing, a federal return, returned mail) are raised by the code that sees the event. */
   async raise(
-    trigger: "item_missing" | "federal_return" | "returned_mail",
+    trigger: 'item_missing' | 'federal_return' | 'returned_mail',
     caseId: string,
     detail: string,
   ): Promise<number> {
     const c = await one<any>(
       this.db,
-      "SELECT id,review_no,reviewer_id FROM cases WHERE id=$1 AND agency_id=$2",
+      'SELECT id,review_no,reviewer_id FROM cases WHERE id=$1 AND agency_id=$2',
       [caseId, this.cfg.agencyId],
     );
-    if (!c) throw new DomainError("not_found", "Case not found", 404);
+    if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const rules = await q<any>(
       this.db,
-      "SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger=$2",
+      'SELECT * FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger=$2',
       [this.cfg.agencyId, trigger],
     );
     let n = 0;
@@ -867,8 +867,8 @@ export class AlertService {
     for (const r of rules)
       n += await this.openFor(
         r,
-        { id: subjectId, ref, kind: "manual" },
-        { reviewer_id: null },
+        {id: subjectId, ref, kind: 'manual'},
+        {reviewer_id: null},
         `${ref}: ${detail}`,
       );
     return n;
@@ -890,8 +890,8 @@ export class AlertService {
     for (const r of rules)
       n += await this.openFor(
         r,
-        { id: certId, ref, kind: "training" },
-        { reviewer_id: userId },
+        {id: certId, ref, kind: 'training'},
+        {reviewer_id: userId},
         `${ref}: ${detail}`,
       );
     return n;
@@ -911,8 +911,8 @@ export class AlertService {
     for (const r of rules)
       n += await this.openFor(
         r,
-        { id: subjectId, ref, kind: "model" },
-        { reviewer_id: null },
+        {id: subjectId, ref, kind: 'model'},
+        {reviewer_id: null},
         `${ref}: ${detail}`,
       );
     return n;
@@ -937,26 +937,26 @@ export class AlertService {
     let n = 0;
     for (const a of rows) {
       const mgrs = (
-        await this.recipientIds("manager", { reviewer_id: null })
-      ).filter((m) => m !== a.recipient_id);
+        await this.recipientIds('manager', {reviewer_id: null})
+      ).filter(m => m !== a.recipient_id);
       await this.db.query(
-        `UPDATE alerts SET status='escalated', escalated_to=$2 WHERE id=$1`,
+        "UPDATE alerts SET status='escalated', escalated_to=$2 WHERE id=$1",
         [a.id, mgrs[0] ?? null],
       );
       await this.db.query(
-        "INSERT INTO alert_actions (id,agency_id,alert_id,action,actor_id,note) VALUES ($1,$2,$3,$4,$5,$6)",
+        'INSERT INTO alert_actions (id,agency_id,alert_id,action,actor_id,note) VALUES ($1,$2,$3,$4,$5,$6)',
         [
           randomUUID(),
           this.cfg.agencyId,
           a.id,
-          "escalate",
-          "system",
+          'escalate',
+          'system',
           `no response within ${a.eh}h`,
         ],
       );
       for (const m of mgrs) {
         const r = await this.db.query(
-          `INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,subject_kind,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'open') ON CONFLICT DO NOTHING RETURNING id`,
+          "INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,subject_kind,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'open') ON CONFLICT DO NOTHING RETURNING id",
           [
             randomUUID(),
             this.cfg.agencyId,
@@ -970,40 +970,40 @@ export class AlertService {
         );
         n += r.rows.length;
         if (r.rows.length)
-          await this.sendEmail(m, "individual", `[Escalated] ${a.message}`);
+          await this.sendEmail(m, 'individual', `[Escalated] ${a.message}`);
       }
       await this.audit.append({
-        actorId: "system",
-        actorRoles: ["service"],
-        action: "alert.escalate",
-        resourceType: "alert",
+        actorId: 'system',
+        actorRoles: ['service'],
+        action: 'alert.escalate',
+        resourceType: 'alert',
         resourceId: a.id,
-        outcome: "success",
-        detail: { to: mgrs },
+        outcome: 'success',
+        detail: {to: mgrs},
       });
     }
     return n;
   }
 
   async inbox(p: Principal) {
-    if (p.kind !== "human" || !this.policy.has(p, "alert:own"))
-      return this.deny(p, "alert.inbox", "no permission to view alerts");
+    if (p.kind !== 'human' || !this.policy.has(p, 'alert:own'))
+      return this.deny(p, 'alert.inbox', 'no permission to view alerts');
     return q(
       this.db,
-      `SELECT id, case_ref AS "caseRef", subject_kind AS "subjectKind", message, status, snoozed_until AS "snoozedUntil", created_at AS "createdAt" FROM alerts WHERE agency_id=$1 AND recipient_id=$2 AND resolved_at IS NULL ORDER BY created_at DESC LIMIT 200`,
+      'SELECT id, case_ref AS "caseRef", subject_kind AS "subjectKind", message, status, snoozed_until AS "snoozedUntil", created_at AS "createdAt" FROM alerts WHERE agency_id=$1 AND recipient_id=$2 AND resolved_at IS NULL ORDER BY created_at DESC LIMIT 200',
       [this.cfg.agencyId, p.id],
     );
   }
 
   private async mine(p: Principal, id: string) {
-    if (p.kind !== "human" || !this.policy.has(p, "alert:own"))
-      return this.deny(p, "alert.act", "no permission to act on alerts");
+    if (p.kind !== 'human' || !this.policy.has(p, 'alert:own'))
+      return this.deny(p, 'alert.act', 'no permission to act on alerts');
     const a = await one<any>(
       this.db,
-      "SELECT * FROM alerts WHERE id=$1 AND agency_id=$2 AND recipient_id=$3 AND resolved_at IS NULL",
+      'SELECT * FROM alerts WHERE id=$1 AND agency_id=$2 AND recipient_id=$3 AND resolved_at IS NULL',
       [id, this.cfg.agencyId, p.id],
     );
-    if (!a) throw new DomainError("not_found", "Alert not found", 404);
+    if (!a) throw new DomainError('not_found', 'Alert not found', 404);
     return a;
   }
   private async record(
@@ -1013,50 +1013,50 @@ export class AlertService {
     note?: string,
   ) {
     await this.db.query(
-      "INSERT INTO alert_actions (id,agency_id,alert_id,action,actor_id,note) VALUES ($1,$2,$3,$4,$5,$6)",
+      'INSERT INTO alert_actions (id,agency_id,alert_id,action,actor_id,note) VALUES ($1,$2,$3,$4,$5,$6)',
       [randomUUID(), this.cfg.agencyId, id, action, p.id, note ?? null],
     );
-    await this.log(p, `alert.${action}`, id, { note });
+    await this.log(p, `alert.${action}`, id, {note});
   }
   async acknowledge(p: Principal, id: string) {
     await this.mine(p, id);
-    await this.db.query(`UPDATE alerts SET status='acknowledged' WHERE id=$1`, [
+    await this.db.query("UPDATE alerts SET status='acknowledged' WHERE id=$1", [
       id,
     ]);
-    await this.record(p, id, "acknowledge");
+    await this.record(p, id, 'acknowledge');
   }
   async snooze(p: Principal, id: string, hours: number) {
     await this.mine(p, id);
     if (!Number.isInteger(hours) || hours < 1 || hours > SNOOZE_MAX_HOURS)
       throw new DomainError(
-        "bad_request",
+        'bad_request',
         `Snooze between 1 and ${SNOOZE_MAX_HOURS} hours`,
         400,
       );
     await this.db.query(
-      `UPDATE alerts SET status='snoozed', snoozed_until=now() + ($2 || ' hours')::interval WHERE id=$1`,
+      "UPDATE alerts SET status='snoozed', snoozed_until=now() + ($2 || ' hours')::interval WHERE id=$1",
       [id, String(hours)],
     );
-    await this.record(p, id, "snooze", `${hours}h`);
+    await this.record(p, id, 'snooze', `${hours}h`);
   }
   async escalate(p: Principal, id: string, note: string) {
     const a = await this.mine(p, id);
     const mgrs = (
-      await this.recipientIds("manager", { reviewer_id: null })
-    ).filter((m) => m !== p.id);
+      await this.recipientIds('manager', {reviewer_id: null})
+    ).filter(m => m !== p.id);
     if (!mgrs.length)
       throw new DomainError(
-        "no_manager",
-        "No manager is set up to receive escalations",
+        'no_manager',
+        'No manager is set up to receive escalations',
         409,
       );
     await this.db.query(
-      `UPDATE alerts SET status='escalated', escalated_to=$2 WHERE id=$1`,
+      "UPDATE alerts SET status='escalated', escalated_to=$2 WHERE id=$1",
       [id, mgrs[0]],
     );
     for (const m of mgrs)
       await this.db.query(
-        `INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,'open') ON CONFLICT DO NOTHING`,
+        "INSERT INTO alerts (id,agency_id,rule_id,case_id,case_ref,recipient_id,message,status) VALUES ($1,$2,$3,$4,$5,$6,$7,'open') ON CONFLICT DO NOTHING",
         [
           randomUUID(),
           this.cfg.agencyId,
@@ -1067,49 +1067,49 @@ export class AlertService {
           `Escalated: ${a.message}`,
         ],
       );
-    await this.record(p, id, "escalate", note.slice(0, 300));
+    await this.record(p, id, 'escalate', note.slice(0, 300));
   }
 
   async setPreference(
     p: Principal,
-    b: { mode: "individual" | "digest"; emailEnabled: boolean },
+    b: {mode: 'individual' | 'digest'; emailEnabled: boolean},
   ) {
-    if (p.kind !== "human" || !this.policy.has(p, "alert:own"))
-      return this.deny(p, "alert.pref", "no permission");
+    if (p.kind !== 'human' || !this.policy.has(p, 'alert:own'))
+      return this.deny(p, 'alert.pref', 'no permission');
     z.object({
-      mode: z.enum(["individual", "digest"]),
+      mode: z.enum(['individual', 'digest']),
       emailEnabled: z.boolean(),
     }).parse(b);
     await this.db.query(
-      `INSERT INTO alert_preferences (agency_id,user_id,mode,email_enabled) VALUES ($1,$2,$3,$4) ON CONFLICT (agency_id,user_id) DO UPDATE SET mode=$3,email_enabled=$4`,
+      'INSERT INTO alert_preferences (agency_id,user_id,mode,email_enabled) VALUES ($1,$2,$3,$4) ON CONFLICT (agency_id,user_id) DO UPDATE SET mode=$3,email_enabled=$4',
       [this.cfg.agencyId, p.id, b.mode, b.emailEnabled],
     );
-    await this.log(p, "alert.pref", p.id, b);
+    await this.log(p, 'alert.pref', p.id, b);
   }
 
   /** One email per user in digest mode listing their open alerts (DE-3.4). */
-  async sendDigests(): Promise<{ sent: number }> {
+  async sendDigests(): Promise<{sent: number}> {
     const users = await q<any>(
       this.db,
-      `SELECT p.user_id FROM alert_preferences p WHERE p.agency_id=$1 AND p.mode='digest' AND p.email_enabled`,
+      "SELECT p.user_id FROM alert_preferences p WHERE p.agency_id=$1 AND p.mode='digest' AND p.email_enabled",
       [this.cfg.agencyId],
     );
     let sent = 0;
     for (const u of users) {
       const open = await q<any>(
         this.db,
-        `SELECT message FROM alerts WHERE agency_id=$1 AND recipient_id=$2 AND status IN ('open','escalated') AND resolved_at IS NULL ORDER BY created_at`,
+        "SELECT message FROM alerts WHERE agency_id=$1 AND recipient_id=$2 AND status IN ('open','escalated') AND resolved_at IS NULL ORDER BY created_at",
         [this.cfg.agencyId, u.user_id],
       );
       if (!open.length) continue;
       await this.sendEmail(
         u.user_id,
-        "digest",
+        'digest',
         `Open alerts (${open.length}):\n` +
-          open.map((o) => `- ${o.message}`).join("\n"),
+          open.map(o => `- ${o.message}`).join('\n'),
       );
       sent++;
     }
-    return { sent };
+    return {sent};
   }
 }

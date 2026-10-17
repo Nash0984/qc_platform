@@ -8,18 +8,18 @@
  * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own.
  * Access: none - runs as the system.
  */
-import type { FastifyInstance } from "fastify";
-import type { AgencyConfig } from "./config.js";
-import type { Audit } from "./audit/chain.js";
-import type { BreakGlassService } from "./auth/breakGlass.js";
-import type { AccessSettingsService } from "./domain/accessSettings.js";
-import type { NotificationService } from "./domain/notify/service.js";
-import type { AlertService } from "./domain/alerts.js";
-import type { QaFlagService } from "./domain/qaFlags.js";
-import type { TrainingService } from "./domain/training.js";
-import type { PreApprovalService } from "./domain/preApproval.js";
-import type { AccountWatch } from "./domain/accountWatch.js";
-import { startSecurityExport } from "./audit/siem.js";
+import type {FastifyInstance} from 'fastify';
+import type {AgencyConfig} from './config.js';
+import type {Audit} from './audit/chain.js';
+import type {BreakGlassService} from './auth/breakGlass.js';
+import type {AccessSettingsService} from './domain/accessSettings.js';
+import type {NotificationService} from './domain/notify/service.js';
+import type {AlertService} from './domain/alerts.js';
+import type {QaFlagService} from './domain/qaFlags.js';
+import type {TrainingService} from './domain/training.js';
+import type {PreApprovalService} from './domain/preApproval.js';
+import type {AccountWatch} from './domain/accountWatch.js';
+import {startSecurityExport} from './audit/siem.js';
 
 export function startBackground(
   app: FastifyInstance,
@@ -54,70 +54,70 @@ export function startBackground(
       token: process.env.SIEM_TOKEN,
       outboundHosts: cfg.outboundHosts,
     });
-    app.addHook("onClose", async () => {
+    app.addHook('onClose', async () => {
       stop();
     });
   }
-  if (process.env.QCP_SCHEDULER !== "1") return; // never in tests unless asked
+  if (process.env.QCP_SCHEDULER !== '1') return; // never in tests unless asked
   const safe = (label: string, f: () => Promise<unknown>) => () => {
-    f().catch((e) => app.log.error({ err: String(e) }, `${label} failed`));
+    f().catch(e => app.log.error({err: String(e)}, `${label} failed`));
   };
   // Security work runs whether or not the State has set up notifications: break-glass expiry (AC-2(2)), access changes,
   // and the account watch (AC-2(3), AC-2(h), AC-2(j), AC-2(12)). Each is safe to run on several servers at once.
   const security = [
     setInterval(
-      safe("break-glass expiry", () => bg.sweep()),
+      safe('break-glass expiry', () => bg.sweep()),
       60_000,
     ),
     setInterval(
-      safe("access changes", () => access.sweep()),
+      safe('access changes', () => access.sweep()),
       60_000,
     ),
     setInterval(
-      safe("account watch", async () => {
+      safe('account watch', async () => {
         await watch?.run();
       }),
       5 * 60_000,
     ),
   ];
-  app.addHook("onClose", async () => {
+  app.addHook('onClose', async () => {
     security.forEach(clearInterval);
   });
   // The rest needs the State's notification settings.
   if (cfg.notifications) {
     const timers = [
       setInterval(
-        safe("notifications", () => notifySvc.dispatchDue()),
+        safe('notifications', () => notifySvc.dispatchDue()),
         60_000,
       ),
       setInterval(
-        safe("reminders", () => notifySvc.scheduleReminders()),
+        safe('reminders', () => notifySvc.scheduleReminders()),
         60 * 60_000,
       ),
       setInterval(
-        safe("alerts", () => alertSvc.evaluate()),
+        safe('alerts', () => alertSvc.evaluate()),
         15 * 60_000,
       ),
       setInterval(
-        safe("flagged-case list", () =>
+        safe('flagged-case list', () =>
           qaFlags.generate(new Date().toISOString().slice(0, 10)),
         ),
         60 * 60_000,
       ),
       setInterval(
-        safe("extra checks before approval", async () => {
-          await preApproval?.generate("system");
+        safe('extra checks before approval', async () => {
+          await preApproval?.generate('system');
         }),
         60 * 60_000,
       ),
       setInterval(
-        safe("training refreshers", async () => {
+        safe('training refreshers', async () => {
           await trainingSvc?.refresherSweep();
         }),
         60 * 60_000,
       ),
       setInterval(
-        safe("alert digests", async () => {
+        safe('alert digests', async () => {
           const h = new Date();
           if (h.getUTCHours() === 12 && h.getUTCMinutes() < 15)
             await alertSvc.sendDigests();
@@ -125,7 +125,7 @@ export function startBackground(
         15 * 60_000,
       ),
     ];
-    app.addHook("onClose", async () => {
+    app.addHook('onClose', async () => {
       timers.forEach(clearInterval);
     });
   }

@@ -9,18 +9,18 @@
  * Data handled: labelled cases are read in memory to compute counts and rates and are not stored; only a digest of the file, counts, rates, group names and user ids are kept. Labels must come from random-sample cases only (a caller attests to this).
  * Access: `second_look:configure` to prepare evidence (human only); `second_look:configure` or `second_look:read` to view it.
  */
-import { createHash, randomUUID } from "node:crypto";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
-import { DomainError } from "./errors.js";
+import {createHash, randomUUID} from 'node:crypto';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {DomainError} from './errors.js';
 import {
   backtest,
   holdOutLatestYear,
   type LabelledCase,
-} from "./secondLookBacktest.js";
+} from './secondLookBacktest.js';
 import {
   evaluatePromotion,
   fairnessReport,
@@ -28,23 +28,23 @@ import {
   type Gate,
   type PromotionEvidence,
   type PromotionPolicy,
-} from "./secondLookFairness.js";
+} from './secondLookFairness.js';
 import {
   FEATURE_NAMES,
   FEATURE_LABELS,
   type FeatureName,
   type FeatureSet,
-} from "./secondLookFeatures.js";
-import { isElementCode } from "./secondLookElements.js";
+} from './secondLookFeatures.js';
+import {isElementCode} from './secondLookElements.js';
 import {
   indexRules,
   loadDeliveredList,
   SECOND_LOOK_DIR,
-} from "./secondLookRules.js";
+} from './secondLookRules.js';
 import {
   SecondLookSettingsService,
   type RuleRoles,
-} from "./secondLookSettings.js";
+} from './secondLookSettings.js';
 
 export const MAX_EVIDENCE_CASES = 200_000;
 /** Evidence older than this is not accepted for a new approval. */
@@ -75,10 +75,10 @@ export interface EvidenceRecord {
   nCases: number;
   groupName: string;
   policy: PromotionPolicy;
-  backtest: PromotionEvidence["backtest"];
-  holdout: PromotionEvidence["holdout"];
-  fairness: PromotionEvidence["fairness"];
-  health: PromotionEvidence["health"];
+  backtest: PromotionEvidence['backtest'];
+  holdout: PromotionEvidence['holdout'];
+  fairness: PromotionEvidence['fairness'];
+  health: PromotionEvidence['health'];
   preparedBy: string;
   preparedByName: string | null;
   preparedAt: string;
@@ -101,12 +101,12 @@ const toRecord = (r: any): EvidenceRecord => ({
 });
 
 const bad = (m: string): never => {
-  throw new DomainError("bad_cases", m, 400);
+  throw new DomainError('bad_cases', m, 400);
 };
 /** Checks an uploaded list of labelled cases field by field; anything odd refuses the whole file. */
 export function parseLabelledCases(input: unknown): LabelledCase[] {
   if (!Array.isArray(input) || !input.length)
-    bad("Send a non-empty list of labelled cases");
+    bad('Send a non-empty list of labelled cases');
   const arr = input as unknown[];
   if (arr.length > MAX_EVIDENCE_CASES)
     bad(`At most ${MAX_EVIDENCE_CASES} cases at a time`);
@@ -114,20 +114,20 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
   return arr.map((raw, i) => {
     const c = raw as any;
     const at = `case ${i + 1}`;
-    if (!c || typeof c !== "object") bad(`${at}: not an object`);
+    if (!c || typeof c !== 'object') bad(`${at}: not an object`);
     if (
-      typeof c.key !== "string" ||
+      typeof c.key !== 'string' ||
       !c.key ||
       c.key.length > 100 ||
       keys.has(c.key)
     )
       bad(`${at}: key must be a unique short text`);
     keys.add(c.key);
-    if (typeof c.month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(c.month))
+    if (typeof c.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(c.month))
       bad(`${at}: month must be YYYY-MM`);
-    if (typeof c.error !== "boolean") bad(`${at}: error must be true or false`);
+    if (typeof c.error !== 'boolean') bad(`${at}: error must be true or false`);
     if (
-      typeof c.errorDollars !== "number" ||
+      typeof c.errorDollars !== 'number' ||
       !Number.isFinite(c.errorDollars) ||
       c.errorDollars < 0 ||
       c.errorDollars > 1_000_000
@@ -135,27 +135,27 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
       bad(`${at}: errorDollars must be 0 or more`);
     if (!c.error && c.errorDollars !== 0)
       bad(`${at}: a case without an error cannot have error dollars`);
-    if (!c.features || typeof c.features !== "object")
+    if (!c.features || typeof c.features !== 'object')
       bad(`${at}: features missing`);
     for (const n of FEATURE_NAMES) {
       const f = c.features[n];
       const ok =
         f &&
         ((f.ok === true &&
-          typeof f.value === "number" &&
+          typeof f.value === 'number' &&
           Number.isFinite(f.value)) ||
           (f.ok === false &&
             Array.isArray(f.needs) &&
-            f.needs.every((x: unknown) => typeof x === "string")));
+            f.needs.every((x: unknown) => typeof x === 'string')));
       if (!ok) bad(`${at}: feature ${n} is missing or malformed`);
     }
     let groups: Record<string, string> | undefined;
     if (c.groups !== undefined) {
-      if (!c.groups || typeof c.groups !== "object" || Array.isArray(c.groups))
+      if (!c.groups || typeof c.groups !== 'object' || Array.isArray(c.groups))
         bad(`${at}: groups must be an object`);
       groups = {};
       for (const [k, v] of Object.entries(c.groups)) {
-        if (typeof v !== "string" || v.length > 60 || k.length > 60)
+        if (typeof v !== 'string' || v.length > 60 || k.length > 60)
           bad(`${at}: group values must be short text`);
         groups[k] = v as string;
       }
@@ -189,12 +189,12 @@ function featureAuc(
   cases: readonly LabelledCase[],
   name: string,
 ): number | null {
-  const pts: { v: number; e: boolean }[] = [];
+  const pts: {v: number; e: boolean}[] = [];
   for (const c of cases) {
     const f = (c.features as any)[name];
-    if (f?.ok === true) pts.push({ v: f.value, e: c.error });
+    if (f?.ok === true) pts.push({v: f.value, e: c.error});
   }
-  const pos = pts.filter((x) => x.e).length;
+  const pos = pts.filter(x => x.e).length;
   const neg = pts.length - pos;
   if (pos < 5 || neg < 5) return null;
   pts.sort((a, b) => a.v - b.v);
@@ -214,35 +214,35 @@ export function leakageFindings(
   cases: readonly LabelledCase[],
   bt: {
     nFlagged: number;
-    precision: { estimate: number | null };
-    recall: { estimate: number | null };
+    precision: {estimate: number | null};
+    recall: {estimate: number | null};
   },
-): { nearPerfect: boolean; inputs: { name: string; pct: number }[] } {
+): {nearPerfect: boolean; inputs: {name: string; pct: number}[]} {
   const nearPerfect =
     bt.nFlagged >= 30 &&
     ((bt.precision.estimate ?? 0) >= 0.98 || (bt.recall.estimate ?? 0) >= 0.98);
-  const inputs: { name: string; pct: number }[] = [];
+  const inputs: {name: string; pct: number}[] = [];
   for (const n of FEATURE_NAMES) {
     const a = featureAuc(cases, n);
     if (a !== null && (a >= 0.98 || a <= 0.02))
-      inputs.push({ name: n, pct: Math.max(a, 1 - a) * 100 });
+      inputs.push({name: n, pct: Math.max(a, 1 - a) * 100});
   }
-  return { nearPerfect, inputs };
+  return {nearPerfect, inputs};
 }
 /** Warnings a person should read before trusting a result: a result too good to be honest, or one input that almost decides the answer alone. These warn and never block, because a strong honest rule list is possible. */
 export function leakageWarnings(
   cases: readonly LabelledCase[],
   bt: {
     nFlagged: number;
-    precision: { estimate: number | null };
-    recall: { estimate: number | null };
+    precision: {estimate: number | null};
+    recall: {estimate: number | null};
   },
 ): string[] {
   const f = leakageFindings(cases, bt);
   const out: string[] = [];
   if (f.nearPerfect)
     out.push(
-      "The result is almost perfect. Check that no input was recorded after the final QC result was known.",
+      'The result is almost perfect. Check that no input was recorded after the final QC result was known.',
     );
   for (const i of f.inputs)
     out.push(
@@ -252,21 +252,21 @@ export function leakageWarnings(
 }
 /** Short lines shown first on screen: what to check by hand, grouped so each kind of warning appears once however many inputs it covers. */
 export function warningSummary(
-  f: { nearPerfect: boolean; inputs: { name: string }[] },
+  f: {nearPerfect: boolean; inputs: {name: string}[]},
   reusedLists: number,
 ): string[] {
   const out: string[] = [];
   if (f.inputs.length)
     out.push(
-      `Check that ${f.inputs.length === 1 ? "this input was" : "these inputs were"} not filled in after the QC review: ${f.inputs.map((i) => FEATURE_LABELS[i.name as FeatureName] ?? i.name).join(", ")}.`,
+      `Check that ${f.inputs.length === 1 ? 'this input was' : 'these inputs were'} not filled in after the QC review: ${f.inputs.map(i => FEATURE_LABELS[i.name as FeatureName] ?? i.name).join(', ')}.`,
     );
   else if (f.nearPerfect)
     out.push(
-      "The result is almost perfect. Check that no input was filled in after the QC review.",
+      'The result is almost perfect. Check that no input was filled in after the QC review.',
     );
   if (reusedLists > 0)
     out.push(
-      `These cases already scored ${reusedLists} other rule ${reusedLists === 1 ? "list" : "lists"}. Confirm with newer cases.`,
+      `These cases already scored ${reusedLists} other rule ${reusedLists === 1 ? 'list' : 'lists'}. Confirm with newer cases.`,
     );
   return out;
 }
@@ -279,7 +279,7 @@ export async function productionHealth(
   db: Db,
   agencyId: string,
   listFile: string,
-): Promise<{ labelled: number; rollingPrecision: number | null }> {
+): Promise<{labelled: number; rollingPrecision: number | null}> {
   const rows = await q<any>(
     db,
     `
@@ -288,12 +288,12 @@ export async function productionHealth(
     [agencyId, listFile],
   );
   const reviewed = rows.filter(
-    (r) =>
-      r.disposition === "reviewed_no_issue" ||
-      r.disposition === "reviewed_corrected",
+    r =>
+      r.disposition === 'reviewed_no_issue' ||
+      r.disposition === 'reviewed_corrected',
   );
   const corrected = reviewed.filter(
-    (r) => r.disposition === "reviewed_corrected",
+    r => r.disposition === 'reviewed_corrected',
   ).length;
   return {
     labelled: reviewed.length,
@@ -321,11 +321,11 @@ export class SecondLookEvidenceService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: "second_look_evidence",
-      outcome: "deny",
-      detail: { reason: why },
+      resourceType: 'second_look_evidence',
+      outcome: 'deny',
+      detail: {reason: why},
     });
-    throw new DomainError("forbidden", why, 403);
+    throw new DomainError('forbidden', why, 403);
   }
 
   async prepare(
@@ -335,7 +335,7 @@ export class SecondLookEvidenceService {
       roles?: string;
       cases: unknown;
       groupName?: string;
-      health?: { labelled: number; rollingPrecision: number | null };
+      health?: {labelled: number; rollingPrecision: number | null};
       requireHealth?: boolean;
       attestRandomSample: boolean;
     },
@@ -346,38 +346,38 @@ export class SecondLookEvidenceService {
     warnings: string[];
     summary: string[];
   }> {
-    if (p.kind !== "human" || !this.policy.has(p, "second_look:configure"))
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure'))
       return this.deny(
         p,
-        "second_look.evidence.prepare",
-        "no permission to prepare second-look evidence",
+        'second_look.evidence.prepare',
+        'no permission to prepare second-look evidence',
       );
     if (input.attestRandomSample !== true)
       throw new DomainError(
-        "attestation_required",
-        "Confirm that every labelled case is from the random QC sample, not a case the extra check list sent for extra review",
+        'attestation_required',
+        'Confirm that every labelled case is from the random QC sample, not a case the extra check list sent for extra review',
         400,
       );
-    const roles = (input.roles ?? "core") as RuleRoles;
-    if (roles !== "core" && roles !== "core,buffer")
+    const roles = (input.roles ?? 'core') as RuleRoles;
+    if (roles !== 'core' && roles !== 'core,buffer')
       throw new DomainError(
-        "bad_settings",
-        "Rule roles must be core, or core and buffer",
+        'bad_settings',
+        'Rule roles must be core, or core and buffer',
         400,
       );
     let list;
     try {
-      list = loadDeliveredList(this.dir, String(input.listFile ?? ""));
+      list = loadDeliveredList(this.dir, String(input.listFile ?? ''));
     } catch {
       throw new DomainError(
-        "bad_list",
-        "That rule list is not one of the delivered lists, or it does not match its recorded digest",
+        'bad_list',
+        'That rule list is not one of the delivered lists, or it does not match its recorded digest',
         400,
       );
     }
     const cases = parseLabelledCases(input.cases);
-    const groupName = String(input.groupName ?? "household").slice(0, 60);
-    let health: PromotionEvidence["health"] = null;
+    const groupName = String(input.groupName ?? 'household').slice(0, 60);
+    let health: PromotionEvidence['health'] = null;
     const live = await new SecondLookSettingsService(
       this.db,
       this.cfg,
@@ -400,13 +400,13 @@ export class SecondLookEvidenceService {
           !(h.rollingPrecision >= 0 && h.rollingPrecision <= 1))
       )
         throw new DomainError(
-          "bad_health",
-          "Health needs a whole number of labelled cases and a precision between 0 and 1",
+          'bad_health',
+          'Health needs a whole number of labelled cases and a precision between 0 and 1',
           400,
         );
-      health = { labelled: h.labelled, rollingPrecision: h.rollingPrecision };
+      health = {labelled: h.labelled, rollingPrecision: h.rollingPrecision};
     }
-    const idx = indexRules(list, roles.split(",") as ("core" | "buffer")[]);
+    const idx = indexRules(list, roles.split(',') as ('core' | 'buffer')[]);
     const split = holdOutLatestYear(cases);
     const ev: PromotionEvidence = {
       backtest: backtest(cases, idx),
@@ -414,21 +414,21 @@ export class SecondLookEvidenceService {
       fairness: fairnessReport(cases, idx, groupName),
       health,
       preparedBy: p.id,
-      approverId: "",
+      approverId: '',
     };
     const pol = defaultPolicy(input.requireHealth === true);
-    const sha = createHash("sha256")
+    const sha = createHash('sha256')
       .update(
         JSON.stringify(
-          cases.map((c) => [c.key, c.month, c.error, c.errorDollars]).sort(),
+          cases.map(c => [c.key, c.month, c.error, c.errorDollars]).sort(),
         ),
       )
-      .digest("hex");
+      .digest('hex');
     const id = randomUUID();
     // Choosing the best of several lists on one labelled file lets the file pick the winner. Count the other lists already scored on exactly these cases.
     const others = await q<any>(
       this.db,
-      "SELECT DISTINCT list_file FROM second_look_evidence WHERE agency_id=$1 AND cases_sha256=$2 AND list_file<>$3",
+      'SELECT DISTINCT list_file FROM second_look_evidence WHERE agency_id=$1 AND cases_sha256=$2 AND list_file<>$3',
       [this.cfg.agencyId, sha, input.listFile],
     );
     const warnings = leakageWarnings(cases, ev.backtest);
@@ -441,7 +441,7 @@ export class SecondLookEvidenceService {
         `This same set of cases has already been used to score ${others.length} other rule list(s). Picking the best of several lists on one file can overstate how well the winner will do. Use newer labelled cases to confirm.`,
       );
     await this.db.query(
-      "INSERT INTO second_look_evidence (id, agency_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+      'INSERT INTO second_look_evidence (id, agency_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
       [
         id,
         this.cfg.agencyId,
@@ -458,53 +458,53 @@ export class SecondLookEvidenceService {
         p.id,
       ],
     );
-    const r = evaluatePromotion({ ...ev, approverId: "pending-approver" }, pol);
+    const r = evaluatePromotion({...ev, approverId: 'pending-approver'}, pol);
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "second_look.evidence.prepare",
-      resourceType: "second_look_evidence",
+      action: 'second_look.evidence.prepare',
+      resourceType: 'second_look_evidence',
       resourceId: id,
-      outcome: "success",
+      outcome: 'success',
       detail: {
         list: input.listFile,
         roles,
         nCases: cases.length,
         casesSha256: sha,
-        gatesFailed: r.gates.filter((g) => !g.pass).map((g) => g.id),
+        gatesFailed: r.gates.filter(g => !g.pass).map(g => g.id),
         warnings: warnings.length,
       },
     });
-    return { id, gates: r.gates, pass: r.pass, warnings, summary };
+    return {id, gates: r.gates, pass: r.pass, warnings, summary};
   }
 
   async get(id: string): Promise<EvidenceRecord> {
     const r = await one<any>(
       this.db,
-      "SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.agency_id=$2",
+      'SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.agency_id=$2',
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError("not_found", "Evidence not found", 404);
+    if (!r) throw new DomainError('not_found', 'Evidence not found', 404);
     return toRecord(r);
   }
 
   async list(p: Principal): Promise<EvidenceRecord[]> {
     if (
-      p.kind !== "human" ||
+      p.kind !== 'human' ||
       !(
-        this.policy.has(p, "second_look:configure") ||
-        this.policy.has(p, "second_look:read")
+        this.policy.has(p, 'second_look:configure') ||
+        this.policy.has(p, 'second_look:read')
       )
     )
       return this.deny(
         p,
-        "second_look.evidence.read",
-        "no permission to read second-look evidence",
+        'second_look.evidence.read',
+        'no permission to read second-look evidence',
       );
     return (
       await q<any>(
         this.db,
-        "SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.agency_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200",
+        'SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.agency_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200',
         [this.cfg.agencyId],
       )
     ).map(toRecord);
@@ -520,8 +520,8 @@ export class SecondLookEvidenceService {
     const e = await this.get(id);
     if (e.listFile !== listFile || e.roles !== roles)
       throw new DomainError(
-        "evidence_mismatch",
-        "That evidence was prepared for a different rule list or rule roles",
+        'evidence_mismatch',
+        'That evidence was prepared for a different rule list or rule roles',
         400,
       );
     if (
@@ -529,7 +529,7 @@ export class SecondLookEvidenceService {
       MAX_EVIDENCE_AGE_DAYS * 86_400_000
     )
       throw new DomainError(
-        "evidence_stale",
+        'evidence_stale',
         `That evidence is more than ${MAX_EVIDENCE_AGE_DAYS} days old; prepare it again`,
         409,
       );
@@ -541,7 +541,7 @@ export class SecondLookEvidenceService {
     e: EvidenceRecord,
     approverId: string,
     replacingLiveList: boolean,
-  ): { pass: boolean; gates: Gate[] } {
+  ): {pass: boolean; gates: Gate[]} {
     const pol: PromotionPolicy = {
       ...e.policy,
       requireHealth: e.policy.requireHealth || replacingLiveList,

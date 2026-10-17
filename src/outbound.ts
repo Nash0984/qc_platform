@@ -9,8 +9,8 @@
  * Data handled: none - addresses only; the request body passes through unread.
  * Access: none - pure helper; callers decide who may start a call.
  */
-import { z } from "zod";
-import { DomainError } from "./domain/errors.js";
+import {z} from 'zod';
+import {DomainError} from './domain/errors.js';
 
 /** One entry of `outboundHosts`: a host name, with an optional port. No scheme, path or wildcard. */
 export const OutboundHost = z
@@ -19,7 +19,7 @@ export const OutboundHost = z
   .toLowerCase()
   .regex(
     /^(?=.{1,253}(:\d{1,5})?$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/,
-    "Write a host name such as api.example.gov, or host:port. Leave out https:// and any path",
+    'Write a host name such as api.example.gov, or host:port. Leave out https:// and any path',
   );
 
 /** The host part of an address, in lower case, or null when it is not an address. */
@@ -42,7 +42,7 @@ export function hostAllowed(
   if (!u) return false;
   const host = u.host.toLowerCase(),
     name = u.hostname.toLowerCase();
-  return hosts.some((h) => h === host || h === name);
+  return hosts.some(h => h === host || h === name);
 }
 
 /** X-21.1: refuses an address whose host is not in the deployment's `outboundHosts`. */
@@ -53,10 +53,10 @@ export function checkOutbound(
   if (hostAllowed(url, hosts)) return;
   const u = hostOf(url);
   throw new DomainError(
-    "OUTBOUND_HOST_BLOCKED",
+    'OUTBOUND_HOST_BLOCKED',
     u
       ? `This deployment may not call ${u.host}. To allow it, add "${u.host}" to outboundHosts in deployment.json.`
-      : "This deployment may not call that address. Use a full address whose host is in outboundHosts in deployment.json.",
+      : 'This deployment may not call that address. Use a full address whose host is in outboundHosts in deployment.json.',
     503,
   );
 }
@@ -65,9 +65,9 @@ type FetchFn = typeof fetch;
 
 /** The address a fetch call goes to, whatever form the caller passed. */
 function targetOf(input: unknown): string {
-  if (typeof input === "string") return input;
+  if (typeof input === 'string') return input;
   if (input instanceof URL) return input.href;
-  return String((input as { url?: unknown })?.url ?? "");
+  return String((input as {url?: unknown})?.url ?? '');
 }
 
 /** X-21.1: a fetch that checks the host before every call. Every outbound HTTP call in src goes through this, or through checkOutbound for a client that is not fetch (the SMTP mail server). Libraries that take their own fetch type (openid-client, jose) get the same wrapper. */

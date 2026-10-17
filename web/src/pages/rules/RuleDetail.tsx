@@ -9,17 +9,17 @@
  * Data handled: none - rule configuration only.
  * Access: Viewing is open; the Propose buttons need param:propose.
  */
-import { useApi } from "@/lib/hooks";
-import { Banner, Chip, ErrorBox, Loading } from "@/components/app/bits";
+import {useApi} from '@/lib/hooks';
+import {Banner, Chip, ErrorBox, Loading} from '@/components/app/bits';
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { fmtD, has } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+} from '@/components/ui/sheet';
+import {fmtD, has} from '@/lib/api';
+import {Button} from '@/components/ui/button';
 import {
   HASH,
   KIND_WORDS,
@@ -29,15 +29,15 @@ import {
   place,
   showValue,
   span,
-} from "./ruleDisplay";
-import { TierChip } from "./TierChip";
+} from './ruleDisplay';
+import {TierChip} from './TierChip';
 
 function Version({
   v,
   onPropose,
 }: {
   v: any;
-  onPropose?: (mode: "revise" | "new", v: any) => void;
+  onPropose?: (mode: 'revise' | 'new', v: any) => void;
 }) {
   const h = HASH[v.hash];
   return (
@@ -50,7 +50,7 @@ function Version({
         <span className="text-sm text-muted-foreground">
           {span(v.effective)}
         </span>
-        {v.status !== "active" ? (
+        {v.status !== 'active' ? (
           <Chip>{STATUS_WORDS[v.status] ?? v.status}</Chip>
         ) : v.inForce ? (
           <Chip tone="ok">In force</Chip>
@@ -65,15 +65,15 @@ function Version({
 
       <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
         <dt className="text-muted-foreground">
-          {v.kind === "parameter" ? "Value" : "Computes"}
+          {v.kind === 'parameter' ? 'Value' : 'Computes'}
         </dt>
         <dd>
-          {v.kind === "parameter" ? (
+          {v.kind === 'parameter' ? (
             <span className="mono break-all">{showValue(v.value, v.unit)}</span>
           ) : (
             <details>
               <summary className="cursor-pointer">
-                {v.title ? `${v.title}. ` : ""}Show formula code
+                {v.title ? `${v.title}. ` : ''}Show formula code
               </summary>
               <pre
                 tabIndex={0}
@@ -92,7 +92,7 @@ function Version({
         {v.inputs?.length > 0 && (
           <>
             <dt className="text-muted-foreground">Reads</dt>
-            <dd className="mono break-all text-xs">{v.inputs.join(", ")}</dd>
+            <dd className="mono break-all text-xs">{v.inputs.join(', ')}</dd>
           </>
         )}
         <dt className="text-muted-foreground">Citation</dt>
@@ -128,7 +128,7 @@ function Version({
             <dt className="text-muted-foreground">Checked by</dt>
             <dd>
               {v.source.verifiedBy}
-              {v.source.verifiedAt ? `, ${fmtD(v.source.verifiedAt)}` : ""}
+              {v.source.verifiedAt ? `, ${fmtD(v.source.verifiedAt)}` : ''}
             </dd>
           </>
         )}
@@ -143,8 +143,8 @@ function Version({
             <dt className="text-muted-foreground">Last change</dt>
             <dd>
               {v.changedBy}
-              {v.changedAt ? `, ${fmtD(v.changedAt)}` : ""}
-              {v.reason ? `. ${v.reason}` : ""}
+              {v.changedAt ? `, ${fmtD(v.changedAt)}` : ''}
+              {v.reason ? `. ${v.reason}` : ''}
             </dd>
           </>
         )}
@@ -154,11 +154,11 @@ function Version({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => onPropose("revise", v)}
+            onClick={() => onPropose('revise', v)}
           >
             Propose a change
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => onPropose("new", v)}>
+          <Button size="sm" variant="ghost" onClick={() => onPropose('new', v)}>
             New version from this
           </Button>
         </div>
@@ -185,17 +185,17 @@ export function RuleDetail({
 }: {
   id: string | null;
   onClose: () => void;
-  onPropose: (mode: "revise" | "new", v: any) => void;
+  onPropose: (mode: 'revise' | 'new', v: any) => void;
 }) {
-  const { data, error, loading } = useApi<any>(
+  const {data, error, loading} = useApi<any>(
     id ? `/api/rules/${encodeURIComponent(id)}` : null,
   );
   return (
-    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
+    <Sheet open={!!id} onOpenChange={o => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="text-xl">
-            {data?.versions?.[0]?.title ?? "Rule"}
+            {data?.versions?.[0]?.title ?? 'Rule'}
           </SheetTitle>
           <SheetDescription>
             Every version of this rule. When several apply on a date, the office
@@ -222,7 +222,7 @@ export function RuleDetail({
             <Version
               key={`${v.layer}|${v.jurisdiction}|${v.office}|${v.effective.from}`}
               v={v}
-              onPropose={has("param:propose") ? onPropose : undefined}
+              onPropose={has('param:propose') ? onPropose : undefined}
             />
           ))}
         </div>

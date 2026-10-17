@@ -8,26 +8,26 @@
  * Data handled: public policy text and rule records only; no personal data.
  * Access: none - pure computation; the caller decides who may read or change profiles.
  */
-import { createHash } from "node:crypto";
-import type { RuleRecord } from "../rules/types.js";
+import {createHash} from 'node:crypto';
+import type {RuleRecord} from '../rules/types.js';
 
 /** How one kind of document is cut into pages. A State or a person with permission edits these; nothing here names a manual. */
 export type SplitProfile =
   | {
-      mode: "heading";
+      mode: 'heading';
       /** Regular expression for one heading line with named groups `section` and `title`. */ pattern: string;
       /** Skip everything up to the last line that ends in dot leaders (a printed table of contents; only its first run of such lines). */ skipContents?: boolean;
       /** Only accept headings whose number keeps rising, which drops numbered list lines. */ ordered?: boolean;
       /** Largest jump in the leading number from one heading to the next (ordered only). */ maxJump?: number;
     }
   | {
-      mode: "xml";
+      mode: 'xml';
       /** Element that holds one page, such as DIV8. */ element: string;
       /** Attribute that carries the section number. */ sectionAttr: string;
       /** Element that carries the title, such as HEAD. */ titleElement?: string;
     }
-  | { mode: "size"; maxChars: number }
-  | { mode: "whole" };
+  | {mode: 'size'; maxChars: number}
+  | {mode: 'whole'};
 
 export interface ManualPage {
   id: string;
@@ -45,18 +45,18 @@ export interface Passage {
 }
 
 const sha = (s: string) =>
-  "sha256:" + createHash("sha256").update(s).digest("hex");
+  'sha256:' + createHash('sha256').update(s).digest('hex');
 const decode = (s: string) =>
   s
     .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
       String.fromCodePoint(parseInt(h, 16)),
     )
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&nbsp;/g, " ");
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    .replace(/&nbsp;/g, ' ');
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const page = (
   docId: string,
   section: string,
@@ -64,14 +64,14 @@ const page = (
   text: string,
 ): ManualPage => {
   const body = text
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n+/g, "\n")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
     .trim();
   return {
     id: `${docId}#${section}`,
     docId,
     section: section.trim(),
-    title: title.replace(/\s+/g, " ").trim(),
+    title: title.replace(/\s+/g, ' ').trim(),
     text: body,
     hash: sha(body),
   };
@@ -80,36 +80,36 @@ const page = (
 /** Problems with a profile, in plain words. Empty means it can be used. */
 export function profileProblems(p: unknown): string[] {
   const o = p as any;
-  if (!o || typeof o !== "object") return ["The profile is empty"];
-  if (o.mode === "heading") {
-    if (typeof o.pattern !== "string" || o.pattern.length > 300)
-      return ["Give a heading pattern of up to 300 characters"];
+  if (!o || typeof o !== 'object') return ['The profile is empty'];
+  if (o.mode === 'heading') {
+    if (typeof o.pattern !== 'string' || o.pattern.length > 300)
+      return ['Give a heading pattern of up to 300 characters'];
     try {
       const re = new RegExp(o.pattern);
       if (!/\(\?<section>/.test(o.pattern))
-        return ["The pattern needs a (?<section>...) part"];
+        return ['The pattern needs a (?<section>...) part'];
       void re;
     } catch {
-      return ["The heading pattern is not a valid expression"];
+      return ['The heading pattern is not a valid expression'];
     }
     return [];
   }
-  if (o.mode === "xml")
-    return typeof o.element === "string" &&
+  if (o.mode === 'xml')
+    return typeof o.element === 'string' &&
       /^[A-Za-z][\w:-]{0,40}$/.test(o.element) &&
-      typeof o.sectionAttr === "string" &&
+      typeof o.sectionAttr === 'string' &&
       /^[A-Za-z][\w:-]{0,40}$/.test(o.sectionAttr)
       ? []
-      : ["Name the page element and the section attribute"];
-  if (o.mode === "size")
+      : ['Name the page element and the section attribute'];
+  if (o.mode === 'size')
     return Number.isInteger(o.maxChars) &&
       o.maxChars >= 500 &&
       o.maxChars <= 20000
       ? []
-      : ["Use a page size between 500 and 20000 characters"];
-  return o.mode === "whole"
+      : ['Use a page size between 500 and 20000 characters'];
+  return o.mode === 'whole'
     ? []
-    : ["Choose a split mode: heading, xml, size or whole"];
+    : ['Choose a split mode: heading, xml, size or whole'];
 }
 
 /** Cut a document's text into pages as the profile says. The same code serves every kind of document. */
@@ -121,11 +121,11 @@ export function splitDocument(
 ): ManualPage[] {
   const bad = profileProblems(profile);
   if (bad.length) throw new Error(bad[0]);
-  if (profile.mode === "whole") return [page(docId, "1", title, raw)];
-  if (profile.mode === "size") {
+  if (profile.mode === 'whole') return [page(docId, '1', title, raw)];
+  if (profile.mode === 'size') {
     const out: ManualPage[] = [];
     const paras = raw.split(/\n\s*\n/);
-    let cur = "";
+    let cur = '';
     const flush = () => {
       if (cur.trim())
         out.push(
@@ -136,19 +136,19 @@ export function splitDocument(
             cur,
           ),
         );
-      cur = "";
+      cur = '';
     };
     for (const p of paras) {
       if (cur && cur.length + p.length > profile.maxChars) flush();
-      cur += (cur ? "\n\n" : "") + p;
+      cur += (cur ? '\n\n' : '') + p;
     }
     flush();
     return out;
   }
-  if (profile.mode === "xml") {
+  if (profile.mode === 'xml') {
     const el = profile.element,
       out: ManualPage[] = [];
-    const re = new RegExp(`<${el}\\b([^>]*)>([\\s\\S]*?)</${el}>`, "g");
+    const re = new RegExp(`<${el}\\b([^>]*)>([\\s\\S]*?)</${el}>`, 'g');
     let m: RegExpExecArray | null;
     while ((m = re.exec(raw))) {
       const sec = new RegExp(`\\b${esc(profile.sectionAttr)}="([^"]*)"`).exec(
@@ -160,9 +160,9 @@ export function splitDocument(
             `<${esc(profile.titleElement)}\\b[^>]*>([\\s\\S]*?)</${esc(profile.titleElement)}>`,
           ).exec(m[2])?.[1]
         : undefined;
-      const t = decode((th ?? sec).replace(/<[^>]+>/g, " "))
-        .replace(/\s+/g, " ")
-        .replace(/^§\s*[\d.]+\s*/, "");
+      const t = decode((th ?? sec).replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .replace(/^§\s*[\d.]+\s*/, '');
       out.push(
         page(
           docId,
@@ -170,15 +170,15 @@ export function splitDocument(
           t,
           decode(
             m[2]
-              .replace(/<\/(?:P|p|HEAD|head|li)>/g, "\n")
-              .replace(/<[^>]+>/g, " "),
+              .replace(/<\/(?:P|p|HEAD|head|li)>/g, '\n')
+              .replace(/<[^>]+>/g, ' '),
           ),
         ),
       );
     }
     return out;
   }
-  const lines = raw.split("\n");
+  const lines = raw.split('\n');
   const re = new RegExp(profile.pattern);
   let start = 0;
   if (profile.skipContents) {
@@ -190,7 +190,7 @@ export function splitDocument(
       } else if (seen && i - start > 60) break;
     }
   }
-  const heads: { section: string; title: string; from: number }[] = [];
+  const heads: {section: string; title: string; from: number}[] = [];
   let last = -1;
   for (let i = start; i < lines.length; i++) {
     const m = re.exec(lines[i]);
@@ -198,7 +198,7 @@ export function splitDocument(
     if (!g?.section) continue;
     const lead = parseFloat(g.section);
     const section = g.section.trim();
-    if (heads.some((h) => h.section === section)) continue;
+    if (heads.some(h => h.section === section)) continue;
     if (profile.ordered && Number.isFinite(lead)) {
       if (
         lead < last ||
@@ -207,7 +207,7 @@ export function splitDocument(
         continue;
       last = lead;
     }
-    heads.push({ section, title: g.title ?? section, from: i });
+    heads.push({section, title: g.title ?? section, from: i});
   }
   return heads.map((h, k) =>
     page(
@@ -219,14 +219,14 @@ export function splitDocument(
           h.from + 1,
           k + 1 < heads.length ? heads[k + 1].from : lines.length,
         )
-        .join("\n"),
+        .join('\n'),
     ),
   );
 }
 
 /** Passages for retrieval: a page is cut on paragraph lines into pieces of about `size` characters, with the last paragraph repeated at the start of the next so a sentence is not lost at a cut. */
 export function passagesOf(p: ManualPage, size = 900): Passage[] {
-  const paras = p.text.split("\n").filter((x) => x.trim());
+  const paras = p.text.split('\n').filter(x => x.trim());
   const out: Passage[] = [];
   let cur: string[] = [];
   const flush = () => {
@@ -235,11 +235,11 @@ export function passagesOf(p: ManualPage, size = 900): Passage[] {
         id: `${p.id}~${out.length + 1}`,
         pageId: p.id,
         ordinal: out.length + 1,
-        text: cur.join("\n"),
+        text: cur.join('\n'),
       });
   };
   for (const para of paras) {
-    if (cur.length && cur.join("\n").length + para.length > size) {
+    if (cur.length && cur.join('\n').length + para.length > size) {
       flush();
       cur = [cur[cur.length - 1]];
     }
@@ -247,7 +247,7 @@ export function passagesOf(p: ManualPage, size = 900): Passage[] {
   }
   flush();
   if (!out.length)
-    out.push({ id: `${p.id}~1`, pageId: p.id, ordinal: 1, text: p.title });
+    out.push({id: `${p.id}~1`, pageId: p.id, ordinal: 1, text: p.title});
   return out;
 }
 
@@ -259,7 +259,7 @@ export function citedPages(
   citation: string,
   pages: ManualPage[],
 ): ManualPage[] {
-  return pages.filter((p) =>
+  return pages.filter(p =>
     new RegExp(`(?<!\\d\\.?)${esc(p.section)}(?![\\d]|\\.\\d)`).test(citation),
   );
 }
@@ -268,39 +268,39 @@ export function citedPages(
 export function linkRules(
   rules: RuleRecord[],
   pages: ManualPage[],
-): { byPage: Map<string, string[]>; unlinked: string[] } {
+): {byPage: Map<string, string[]>; unlinked: string[]} {
   const byPage = new Map<string, string[]>();
   const unlinked: string[] = [];
   for (const r of rules) {
     const cites = [
       r.source.citation,
-      ...(r.source.governing ?? []).map((g) => g.citation),
-    ].join(" ; ");
+      ...(r.source.governing ?? []).map(g => g.citation),
+    ].join(' ; ');
     const hit = citedPages(cites, pages);
     for (const p of hit)
       byPage.set(p.id, [...new Set([...(byPage.get(p.id) ?? []), r.id])]);
     if (!hit.length) unlinked.push(r.id);
   }
-  return { byPage, unlinked };
+  return {byPage, unlinked};
 }
 
 export interface EditionDiff {
   added: ManualPage[];
   removed: ManualPage[];
-  changed: { before: ManualPage; after: ManualPage }[];
+  changed: {before: ManualPage; after: ManualPage}[];
 }
 /** Page-by-page comparison of an older and a newer edition of the same document. */
 export function diffEditions(
   before: ManualPage[],
   after: ManualPage[],
 ): EditionDiff {
-  const b = new Map(before.map((p) => [p.section, p]));
-  const a = new Map(after.map((p) => [p.section, p]));
+  const b = new Map(before.map(p => [p.section, p]));
+  const a = new Map(after.map(p => [p.section, p]));
   return {
-    added: after.filter((p) => !b.has(p.section)),
-    removed: before.filter((p) => !a.has(p.section)),
+    added: after.filter(p => !b.has(p.section)),
+    removed: before.filter(p => !a.has(p.section)),
     changed: after
-      .filter((p) => b.has(p.section) && b.get(p.section)!.hash !== p.hash)
-      .map((p) => ({ before: b.get(p.section)!, after: p })),
+      .filter(p => b.has(p.section) && b.get(p.section)!.hash !== p.hash)
+      .map(p => ({before: b.get(p.section)!, after: p})),
   };
 }

@@ -28,7 +28,7 @@ const DAY = 864e5;
 export const parseYmd = (s: string): Date => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s))
     throw new RangeError(`Date must be YYYY-MM-DD: ${s}`);
-  const d = new Date(s + "T00:00:00Z");
+  const d = new Date(s + 'T00:00:00Z');
   if (Number.isNaN(+d) || d.toISOString().slice(0, 10) !== s)
     throw new RangeError(`Not a real date: ${s}`);
   return d;
@@ -42,8 +42,8 @@ export const diffDays = (a: string, b: string): number =>
 /** Last day of the sample month plus the disposition period. */
 export function disposalDeadline(sampleMonth: string, days: number): string {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth))
-    throw new RangeError("Sample month must be YYYY-MM");
-  const [y, m] = sampleMonth.split("-").map(Number);
+    throw new RangeError('Sample month must be YYYY-MM');
+  const [y, m] = sampleMonth.split('-').map(Number);
   return addDays(toYmd(new Date(Date.UTC(y, m, 0))), days);
 }
 
@@ -69,7 +69,7 @@ const lastDow = (y: number, m: number, dow: number): string => {
 /** Holiday rules as data (parameter `holidayRules`): fixed month/day dates observed on Friday/Monday when on a weekend, and nth-weekday dates (n=-1 is the last). */
 export interface HolidayRules {
   fixed: [number, number][];
-  nth: { m: number; dow: number; n: number }[];
+  nth: {m: number; dow: number; n: number}[];
 }
 
 /** Federal legal public holidays for the year and its neighbours, from the supplied rules. */
@@ -78,7 +78,7 @@ export function federalHolidays(
   rules: HolidayRules,
 ): Set<string> {
   const out = new Set<string>();
-  const p2 = (n: number) => String(n).padStart(2, "0");
+  const p2 = (n: number) => String(n).padStart(2, '0');
   for (const y of [year - 1, year, year + 1]) {
     for (const [m, d] of rules.fixed) {
       const f = `${y}-${p2(m)}-${p2(d)}`;
@@ -102,7 +102,7 @@ export function nextWorkDay(s: string, holidays: Set<string>): string {
     if (dow !== 0 && dow !== 6 && !holidays.has(d)) return d;
     d = addDays(d, 1);
   }
-  throw new Error("No work day found within 14 days");
+  throw new Error('No work day found within 14 days');
 }
 
 export interface ArbitrationClock {
