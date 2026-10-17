@@ -682,6 +682,76 @@
       "note": "Official CDSS posting. Extends the SMD project from 2025-10-01 through 2029-09-30; SMD $150 for verified expenses of $35.01 to $185.00. Text extracted with pdftotext -layout.",
       "raw": "raw/cdss-acl-26-04.pdf",
       "rawSha256": "sha256:981b7bd8ee6a8a1fa501081d4e33b56953bd75d60b964124ee7f6d81664d759d"
+    },
+    {
+      "id": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+      "title": "Public Law 119-21, section 71119: Medicaid community engagement requirement (adds 42 U.S.C. 1396a(xx))",
+      "documentType": "statute",
+      "jurisdiction": "US",
+      "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+      "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+      "retrievedAt": "2026-10-17",
+      "file": "us-medicaid-work-requirement-pl-119-21-sec-71119.txt",
+      "note": "Enrolled law text from govinfo. The stored text is section 71119 only, cut from the full law and with HTML tags removed; the raw file is the whole law as downloaded. Section 71107 (six-month redeterminations) is in the raw file.",
+      "raw": "raw/us-medicaid-work-requirement-pl-119-21-sec-71119.htm",
+      "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+      "rawSha256": "sha256:84000b07c382db50ead04ce65b70983e2dcd699a931d80cd3d2edac584e9004d"
+    },
+    {
+      "id": "va-medicaid-work-requirement-faq-2026-09-15",
+      "title": "Virginia DMAS, Federal Medicaid Work Requirement FAQs, updated September 2026 (9/15/2026)",
+      "documentType": "notice",
+      "jurisdiction": "VA",
+      "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+      "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+      "retrievedAt": "2026-10-17",
+      "file": "va-medicaid-work-requirement-faq-2026-09-15.txt",
+      "note": "Newest FAQ on the DMAS FAQ page on 2026-10-17 (that page moved to /news-updates/new-federal-requirements/faqs-member-letter-and-outreach-tools/). It replaces the July 2026 FAQ. Text extracted with pdftotext -layout.",
+      "raw": "raw/va-medicaid-work-requirement-faq-2026-09-15.pdf",
+      "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+      "rawSha256": "sha256:dca7ba1608e3b25525279985c938a556cbe01254031068d02e362d0bdd4d9787"
+    },
+    {
+      "id": "va-medicaid-work-requirement-page-2026-10-17",
+      "title": "Virginia DMAS, Federal Work Requirements web page",
+      "documentType": "notice",
+      "jurisdiction": "VA",
+      "citation": "DMAS Federal Work Requirements page",
+      "url": "https://www.dmas.virginia.gov/news-updates/new-federal-requirements/federal-work-requirements/",
+      "retrievedAt": "2026-10-17",
+      "file": "va-medicaid-work-requirement-page-2026-10-17.txt",
+      "note": "No date on the page. Main text read with TinyFish on 2026-10-17. Since 2026-09-26 the page added the substance use disorder treatment exclusion and words the caregiver exclusion as \"a child under 14\".",
+      "raw": "raw/va-medicaid-work-requirement-page-2026-10-17.htm",
+      "sha256": "sha256:feba1c4c237dbed1284585814fa9d8763377218006cf5c43893ea2d7eaec89c7",
+      "rawSha256": "sha256:3b5afc07748c8d341b79e4473ee89cb5b831643f58374a7d7023b4934d517796"
+    },
+    {
+      "id": "va-medicaid-provider-bulletin-2026-09-04",
+      "title": "Virginia DMAS provider bulletin: H.R. 1 Federal Work Requirement, Six-Month Renewals, and Medicaid Eligibility Changes (September 4, 2026)",
+      "documentType": "notice",
+      "jurisdiction": "VA",
+      "citation": "DMAS provider bulletin, September 4, 2026",
+      "url": "https://vamedicaid.dmas.virginia.gov/bulletin/hr-1-federal-work-requirement-six-month-renewals-and-medicaid-eligibility-changes-non",
+      "retrievedAt": "2026-10-17",
+      "file": "va-medicaid-provider-bulletin-2026-09-04.txt",
+      "note": "Main text read with TinyFish on 2026-10-17.",
+      "raw": "raw/va-medicaid-provider-bulletin-2026-09-04.htm",
+      "sha256": "sha256:8f221d67b1c3e45b834cdcbf443e3e82212c6625ec1e7a629b05634064910723",
+      "rawSha256": "sha256:54b32f4292cc0cc13d699f1baf8c82cf76dbcb5ac5c11c9b5db494c22760a306"
+    },
+    {
+      "id": "va-medicaid-expansion-adults-page-2026-10-17",
+      "title": "Cover Virginia, Adults 19-64 years old (Medicaid Expansion group)",
+      "documentType": "notice",
+      "jurisdiction": "VA",
+      "citation": "Cover Virginia, Adults 19-64",
+      "url": "https://coverva.dmas.virginia.gov/learn/coverage-for-adults/adults-19-64-years-old/",
+      "retrievedAt": "2026-10-17",
+      "file": "va-medicaid-expansion-adults-page-2026-10-17.txt",
+      "note": "No date on the page. Main text read with TinyFish on 2026-10-17.",
+      "raw": "raw/va-medicaid-expansion-adults-page-2026-10-17.htm",
+      "sha256": "sha256:e1bb622021a004b3c2c12807e9d7f40074cc4ff6a6d4fc5a579104e9f2114c4c",
+      "rawSha256": "sha256:a2137cee8eef2af3567128eab7ac755f0c870d793fc6711b1c1a2e2d9f28f2f8"
     }
   ]
 }
