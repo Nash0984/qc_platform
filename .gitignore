@@ -7,3 +7,6 @@ web/node_modules
 .env.*
 __pycache__/
 qcp-secrets.env
+
+# Agent worktrees made by Claude Code sessions; never part of the repo.
+.claude/worktrees/

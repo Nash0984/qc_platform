@@ -11,6 +11,10 @@ if [ -n "$missing" ]; then
 fi
 npx tsx scripts/check-headers.ts || exit 1
 npx tsx scripts/check-scripts.ts || exit 1
+npm run --silent check:api >/dev/null || {
+  echo "openapi.json is out of date with the routes; run npm run api:spec"
+  exit 1
+}
 npx prettier --check . >/dev/null || {
   echo "prettier: files are not formatted; run npm run format"
   exit 1

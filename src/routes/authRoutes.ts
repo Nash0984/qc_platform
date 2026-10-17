@@ -52,7 +52,9 @@ export function registerAuthRoutes(h: Hub): void {
     };
   };
   // ---------- public ----------
-  app.get("/api/health", async () => ({ ok: true }));
+  app.get("/api/health", { config: { public: true } }, async () => ({
+    ok: true,
+  }));
   // What this deployment is and what its State has yet to decide. Needs a full session; holds no secrets.
   app.get("/api/config/deployment", async (req) => {
     await principalOf(req);
@@ -65,7 +67,7 @@ export function registerAuthRoutes(h: Hub): void {
       openDecisions: openDecisions(d.cfg),
     };
   });
-  app.get("/api/config/public", async () => ({
+  app.get("/api/config/public", { config: { public: true } }, async () => ({
     brand: (({ emailSender: _e, ...b }) => b)(d.cfg.brand),
     vocabulary: d.cfg.vocabulary,
     stageMarks: stageMarks(d.cfg),
@@ -76,12 +78,16 @@ export function registerAuthRoutes(h: Hub): void {
     mfaMethods: d.cfg.auth.mfa.methods,
     localSignIn: d.cfg.auth.localSignIn,
   }));
-  app.get("/api/auth/providers", async () => fed.list());
+  app.get("/api/auth/providers", { config: { public: true } }, async () =>
+    fed.list(),
+  );
 
   // ---------- authentication ----------
   app.post(
     "/api/auth/login",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    {
+      config: { public: true, rateLimit: { max: 20, timeWindow: "1 minute" } },
+    },
     async (req, reply) => {
       const b = z
         .object({
@@ -100,7 +106,7 @@ export function registerAuthRoutes(h: Hub): void {
       };
     },
   );
-  app.get("/api/auth/me", async (req) => {
+  app.get("/api/auth/me", { config: { public: true } }, async (req) => {
     const s = req.sess;
     if (!s) return { authenticated: false };
     // While the hourly check is due, the web app learns only that it must go back to the provider (DE-7.4).
@@ -273,55 +279,73 @@ export function registerAuthRoutes(h: Hub): void {
       `/?signin=${SIGNIN_CODES.has(e.code) ? e.code : "failed"}`,
     );
   };
-  app.get("/api/auth/oidc/:id/start", async (req, reply) =>
-    reply.redirect(
-      await fed.oidcStart((req.params as any).id, tripOf(req, reply)),
-    ),
+  app.get(
+    "/api/auth/oidc/:id/start",
+    { config: { public: true } },
+    async (req, reply) =>
+      reply.redirect(
+        await fed.oidcStart((req.params as any).id, tripOf(req, reply)),
+      ),
   );
-  app.get("/api/auth/oidc/:id/callback", async (req, reply) => {
-    const u = new URL(req.url, d.baseUrl);
-    let s;
-    try {
-      s = await fed.oidcCallback(
-        (req.params as any).id,
-        u,
-        ctxOf(req),
-        req.cookies[tripCookie],
-      );
-    } catch (e) {
-      return failedSignIn(req, reply, e);
-    }
-    setCookie(reply, s.token);
-    return reply.redirect(backTo(s));
-  });
+  app.get(
+    "/api/auth/oidc/:id/callback",
+    { config: { public: true } },
+    async (req, reply) => {
+      const u = new URL(req.url, d.baseUrl);
+      let s;
+      try {
+        s = await fed.oidcCallback(
+          (req.params as any).id,
+          u,
+          ctxOf(req),
+          req.cookies[tripCookie],
+        );
+      } catch (e) {
+        return failedSignIn(req, reply, e);
+      }
+      setCookie(reply, s.token);
+      return reply.redirect(backTo(s));
+    },
+  );
   // OpenID Connect Back-Channel Logout 1.0: the provider posts a form with a signed logout_token. No cookie and no CSRF token: the signature is the credential.
-  app.post("/api/auth/oidc/:id/backchannel-logout", async (req, reply) => {
-    const t = (req.body as { logout_token?: unknown } | undefined)
-      ?.logout_token;
-    reply.header("Cache-Control", "no-store");
-    if (typeof t !== "string" || t.length > 16_000)
-      return reply.status(400).send({ error: "invalid_request" });
-    await fed.oidcBackchannelLogout((req.params as any).id, t);
-    return reply.status(200).send();
-  });
-  app.get("/api/auth/saml/:id/login", async (req, reply) =>
-    reply.redirect(
-      await fed.samlStart((req.params as any).id, tripOf(req, reply)),
-    ),
+  app.post(
+    "/api/auth/oidc/:id/backchannel-logout",
+    { config: { public: true } },
+    async (req, reply) => {
+      const t = (req.body as { logout_token?: unknown } | undefined)
+        ?.logout_token;
+      reply.header("Cache-Control", "no-store");
+      if (typeof t !== "string" || t.length > 16_000)
+        return reply.status(400).send({ error: "invalid_request" });
+      await fed.oidcBackchannelLogout((req.params as any).id, t);
+      return reply.status(200).send();
+    },
   );
-  app.post("/api/auth/saml/:id/acs", async (req, reply) => {
-    let s;
-    try {
-      s = await fed.samlAcs(
-        (req.params as any).id,
-        req.body as any,
-        ctxOf(req),
-        req.cookies[tripCookie],
-      );
-    } catch (e) {
-      return failedSignIn(req, reply, e);
-    }
-    setCookie(reply, s.token);
-    return reply.redirect(backTo(s));
-  });
+  app.get(
+    "/api/auth/saml/:id/login",
+    { config: { public: true } },
+    async (req, reply) =>
+      reply.redirect(
+        await fed.samlStart((req.params as any).id, tripOf(req, reply)),
+      ),
+  );
+  app.post(
+    "/api/auth/saml/:id/acs",
+    { config: { public: true } },
+    async (req, reply) => {
+      let s;
+      try {
+        s = await fed.samlAcs(
+          (req.params as any).id,
+          req.body as any,
+          ctxOf(req),
+          req.cookies[tripCookie],
+        );
+      } catch (e) {
+        return failedSignIn(req, reply, e);
+      }
+      setCookie(reply, s.token);
+      return reply.redirect(backTo(s));
+    },
+  );
 }

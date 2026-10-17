@@ -49,14 +49,15 @@ For a new file, run `npm run headers:fix -- path/to/file`. It adds the license l
 3. A one-off job is deleted after it runs. Git history keeps it, and `docs/CHANGELOG.md` says what it did.
 4. Scripts written during analysis or a chat session stay out of the repo unless they get a `package.json` script.
 
-| Check                                                                     | Command                 | Runs in                        |
-| ------------------------------------------------------------------------- | ----------------------- | ------------------------------ |
-| Every script file is listed                                               | `npm run check:scripts` | `npm run verify`, `git commit` |
-| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML | `npm run format:check`  | `npm run verify`, `git commit` |
-| Python lint and format (Ruff, `ruff.toml`)                                | `npm run lint:py`       | `npm run verify`, `git commit` |
-| Shell lint and format (ShellCheck, shfmt)                                 | `npm run lint:sh`       | `npm run verify`, `git commit` |
-| Unused files, exports and dependencies (knip, `knip.json`)                | `npm run lint:dead`     | `npm run verify`               |
-| All of the above                                                          | `npm run lint`          | by hand                        |
+| Check                                                                       | Command                                 | Runs in                                                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Every script file is listed                                                 | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                  |
+| Format: Prettier for TypeScript, JavaScript, JSON, CSS, Markdown and YAML   | `npm run format:check`                  | `npm run verify`, `git commit`                                                                  |
+| Python lint and format (Ruff, `ruff.toml`)                                  | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                  |
+| Shell lint and format (ShellCheck, shfmt)                                   | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                  |
+| Unused files, exports and dependencies (knip, `knip.json`)                  | `npm run lint:dead`                     | `npm run verify`                                                                                |
+| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`) | `npm run check:api`, `npm run lint:api` | `npm test` (`test/apiContract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
+| All of the above                                                            | `npm run lint`                          | by hand                                                                                         |
 
 Ruff, ShellCheck and shfmt are Python-packaged tools, installed like `reuse`: `pipx install ruff shellcheck-py shfmt-py`. knip and Prettier are dev dependencies. The commit hook refuses a commit when any of Ruff, ShellCheck, shfmt or `reuse` is missing, so no check is skipped.
 
@@ -69,6 +70,17 @@ One formatter per language, each on its default settings, so no file carries a h
 - `.editorconfig` sets UTF-8, LF line endings, a final newline and two-space indents (four for Python) for editors and for files no formatter covers.
 - `.prettierignore` lists generated, vendored and data files that keep their own layout: lock files, `public/`, `data/`, `test/data/`, the copied upstream screening lists, `research/` and the SQL migrations.
 - Run `npm run format` to fix every file. The commit that applied the formats to the whole repo is listed in `.git-blame-ignore-revs`, so `git blame` skips it (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+
+## API contract
+
+`openapi.json` is the platform's OpenAPI 3.2.1 contract, built from the routes. The GSA API Standards ask for public documentation and an OpenAPI file; NIST SP 800-228 asks for a spec in a standard language (REC-API-2), request and reply schemas with field rules (REC-API-3, REC-API-5), and validation of every request and reply before business logic (REC-API-13).
+
+1. A route declares `schema` with zod: `params`, `querystring`, `body`, and `response` by status code. The same schemas validate the request and the reply at runtime and build the contract, so the two cannot differ.
+2. Each operation has an `operationId` named `area.action` (`cases.assign`), a one-line `summary` in plain words, and the tag of its area. A route with no `tags` gets its area's tag from its path (`src/api/openapi.ts`).
+3. Errors use the shared `Error` schema and responses in `src/api/openapi.ts`: `{error, message}`, where `error` is a stable code.
+4. Security follows the gate: the public list lives once in `isPublicPath` (`src/api/openapi.ts`), and the gate reads it.
+5. After a route change, run `npm run api:spec` and commit `openapi.json`. `npm run check:api` and `test/apiContract.test.ts` fail when the file is out of date, and `npm run lint:api` runs Redocly CLI with the rules in `redocly.yaml`.
+6. The checked-in file names no State. A deployment fills in its own name, contact and address when it serves `/api/openapi.json` and `/api/docs`. A State turns both off with `apiDocs.public: false`.
 
 ## State settings
 

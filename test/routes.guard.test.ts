@@ -24,6 +24,8 @@ const PUBLIC = [
   /^\/api\/auth\/(oidc|saml)\//,
   /^\/api\/notifications\/inbound$/,
   /^\/scim\/v2\//,
+  /^\/api\/openapi\.json$/,
+  /^\/api\/docs(\/|$)/,
 ];
 
 function registeredRoutes(): { method: string; url: string }[] {
