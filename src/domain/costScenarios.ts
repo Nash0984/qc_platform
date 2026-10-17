@@ -77,10 +77,13 @@ export function runScenarios(
   return out;
 }
 
-/** Spreadsheet programs run cells that start with these characters as formulas, so such a cell gets a leading apostrophe. */
+/**
+ * Spreadsheet programs run cells that start with these characters as formulas, so such a cell gets a leading apostrophe.
+ * A plain negative number such as -10000000.00 is left bare so the sheet can add it up; text such as -1+cmd is still guarded.
+ */
 const cell = (v: string | number): string =>
   `"${String(v)
-    .replace(/^[=+\-@\t\r]/, "'$&")
+    .replace(/^(?!-\d+(\.\d+)?$)[=+\-@\t\r]/, "'$&")
     .replace(/"/g, '""')}"`;
 const dollars = (cents: number): string => (cents / 100).toFixed(2);
 

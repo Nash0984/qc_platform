@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export, and the SNAP-QCS export validation that names the review and field.
+ * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export (negative dollars stay numbers, formula text is guarded), and the SNAP-QCS export validation that names the review and field.
  * @module costScenarios.verify.test
  * @remarks
  * Data handled: synthetic dollar figures and invented review numbers; no real data.
@@ -11,6 +11,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apiEnv } from "./support.js";
+import {
+  scenariosCsv,
+  type ScenarioResult,
+} from "../src/domain/costScenarios.js";
 import {
   buildUpload,
   validateExport,
@@ -63,6 +67,47 @@ test("X-7.5: scenarios export as a spreadsheet file with dollar values", async (
     '"Higher rate","2028","11","100000000.00","15","10% or more","15000000.00","20000000.00","75","15000000.00","30000000.00","5000000.00"',
   );
   assert.equal(lines.length, 3);
+});
+
+test("X-7.5: a negative dollar change stays a number the sheet can add up", async () => {
+  const e = await apiEnv();
+  const dir = await e.signin("director@demo.example");
+  const r = await e.call(dir, "POST", "/api/cost-share/scenarios", {
+    scenarios: [
+      { name: "Base", perPercent: 9, ...BASE },
+      { name: "Lower rate", perPercent: 5, ...BASE },
+    ],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const last = (r.json.csv as string).split("\r\n")[2].split(",").at(-1);
+  assert.equal(last, '"-10000000.00"');
+});
+
+test("X-7.5: text that a sheet would run as a formula still gets a leading apostrophe", () => {
+  const row = (name: string): ScenarioResult => ({
+    name,
+    fiscalYear: 2028,
+    perPercent: 9,
+    benefitCosts: 0,
+    benefitSharePct: 0,
+    tier: "",
+    stateBenefitCost: 0,
+    adminCosts: 0,
+    stateAdminSharePct: 75,
+    stateAdminCost: 0,
+    stateTotal: 0,
+    changeFromFirst: 0,
+  });
+  const first = (name: string) =>
+    scenariosCsv([row(name)])
+      .split("\r\n")[1]
+      .split('","')[0];
+  assert.equal(first("-1+cmd"), `"'-1+cmd`);
+  assert.equal(first("=SUM(A1:A9)"), `"'=SUM(A1:A9)`);
+  assert.equal(first("+1"), `"'+1`);
+  assert.equal(first("@x"), `"'@x`);
+  assert.equal(first("-10-cmd"), `"'-10-cmd`);
+  assert.equal(first("-12.50"), `"-12.50`);
 });
 
 const GOOD: ExportCase = {
