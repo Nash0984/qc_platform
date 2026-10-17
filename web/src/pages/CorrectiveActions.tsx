@@ -47,6 +47,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { daysText } from "@/lib/terms";
 
 type Plan = {
   id: string;
@@ -230,10 +231,10 @@ export default function CorrectiveActions() {
                   <TableCell>
                     {p.due ? fmtD(p.due) : ""}{" "}
                     {p.flag === "overdue" && (
-                      <Chip tone="bad">{-(p.daysLeft ?? 0)} days over</Chip>
+                      <Chip tone="bad">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
                     {p.flag === "due_soon" && (
-                      <Chip tone="warn">{p.daysLeft} days left</Chip>
+                      <Chip tone="warn">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
                   </TableCell>
                   <TableCell>

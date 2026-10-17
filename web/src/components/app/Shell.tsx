@@ -5,7 +5,7 @@
  * @file Page frame: side navigation grouped by task, environment notice, the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.
  * @module components/app/Shell
  * @remarks
- * Data handled: Shows the signed-in user's name and roles. Counts come from the case list; no case details are shown here.
+ * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
  * Access: Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
  */
 import { toast } from "sonner";
@@ -13,9 +13,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   S,
   api,
+  has,
+  clearanceQueue,
   isOpen,
   isLate,
-  marks,
   roleName,
   canOpen,
   type PageView,
@@ -229,12 +230,15 @@ export function Shell({
       if (!canCases()) return;
       const unread = unreadCount(await loadNotes().catch(() => []));
       const cases: any[] = await api("GET", "/api/cases").catch(() => []);
+      const tasks: any[] = has("case:clear")
+        ? await api("GET", "/api/hitl").catch(() => [])
+        : [];
       const open = cases.filter(isOpen);
       if (live)
         setCounts({
           unread,
           open: open.length,
-          review: cases.filter((c) => c.stage === marks().clearance).length,
+          review: clearanceQueue(tasks, cases).length,
           late: open.filter(isLate).length,
         });
     })();
@@ -337,7 +341,7 @@ export function Shell({
           className="usa-button usa-button--outline margin-x-2 margin-y-1 flex w-auto items-center justify-between whitespace-nowrap"
           aria-keyshortcuts="Control+K Meta+K"
         >
-          <span>Search</span>
+          <span>Find a page or case</span>
           <kbd className="font-sans text-xs">Ctrl K</kbd>
         </button>
         {navBody}
@@ -365,10 +369,11 @@ export function Shell({
                   Synthetic cases only.
                   <span className="hidden md:inline">
                     {" "}
-                    Nothing here is a real case or is sent to FNA.{" "}
+                    Nothing here is a real case or is sent to the Federal
+                    office.{" "}
                     {S.ref?.figures?.unchecked
-                      ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} rule figures are not yet checked against their source.`
-                      : "All rule figures in force are checked against their source."}
+                      ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} benefit figures in the rules are not yet checked against their source. See Rules and sources.`
+                      : "All benefit figures in the rules are checked against their source."}
                   </span>
                 </>
               )}
@@ -432,10 +437,9 @@ export function Shell({
               ) : (
                 <>
                   {" "}
-                  ·{" "}
-                  {S.pub?.environment === "training"
+                  · {S.pub?.environment === "training"
                     ? "Training"
-                    : "Demonstration"}{" "}
+                    : "Test"}{" "}
                   environment
                 </>
               )}

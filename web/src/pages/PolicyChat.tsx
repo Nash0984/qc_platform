@@ -200,7 +200,7 @@ function Message({
                 <p className="mb-3 text-base">
                   {t.modelRejected
                     ? "The drafted answer did not pass the checks, so only the sources are shown."
-                    : "Here is what the rules and sources say. No model wrote a summary."}
+                    : "Here is what the rules and sources say. No summary was written."}
                 </p>
               )}
             {hasSources && (
@@ -214,7 +214,7 @@ function Message({
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Chip tone={t.mode === "model" ? "info" : "neutral"}>
                   {t.mode === "model"
-                    ? `Written by ${t.provider}`
+                    ? "Drafted by the policy assistant. Check the sources."
                     : "Sources only"}
                 </Chip>
                 <span className="text-muted-foreground">Was this right?</span>
@@ -235,9 +235,10 @@ function Message({
               </div>
             )}
             {t.state === "done" && t.auditHead && (
-              <p className="mono mt-2 text-xs text-muted-foreground">
-                Recorded at {t.auditHead.slice(0, 12)}. Advice only: a person
-                decides.
+              <p className="mt-2 text-xs text-muted-foreground">
+                Saved in the audit log (entry{" "}
+                <span className="mono">{t.auditHead.slice(0, 12)}</span>).
+                Advice only: a person decides.
               </p>
             )}
           </>
@@ -247,7 +248,7 @@ function Message({
   );
 }
 
-/** Ask about policy. A conversation, not a form: follow-ups are read in context, every answer shows its sources, and the rules engine does the calculating. */
+/** Ask about policy. A conversation, not a form: follow-ups are read in context, every answer shows its sources, and the eligibility rules do the calculating. */
 export default function PolicyChat() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [threadId, setThreadId] = useState<string | undefined>();
@@ -389,7 +390,7 @@ export default function PolicyChat() {
     <>
       <PageHead
         title="Policy chat"
-        sub="Ask what the rules say. Every answer shows the sources it came from, and the rules engine does all the calculating."
+        sub="Ask what the rules say. Every answer shows the sources it came from, and the eligibility rules do all the calculating."
       />
       {off && (
         <div className="mb-4">
@@ -544,7 +545,7 @@ export default function PolicyChat() {
               a Social Security number; it is removed before the question is
               stored. Answers are advice only and never change a case.
               {status.data && !status.data.modelConfigured
-                ? " No model is connected, so answers show sources only."
+                ? " Answers show sources only. No summary is written."
                 : ""}
             </p>
           </form>

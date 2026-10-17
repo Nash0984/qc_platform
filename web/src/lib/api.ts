@@ -220,6 +220,19 @@ export const isDueSoon = (c: { due: string }) => {
   return d >= 0 && d <= dueSoonDays();
 };
 
+/** Clearance tasks this person can decide: open gate HG-3 tasks, less cases they reviewed themselves (no one clears their own case). The Clearance page, its menu badge and Home all count this one list. */
+export const clearanceQueue = <T extends { gate: string; caseId?: string }>(
+  tasks: T[],
+  cases: Case[],
+): T[] => {
+  const own = new Set(
+    cases.filter((c) => c.reviewerId === S.me?.user?.id).map((c) => c.id),
+  );
+  return tasks.filter(
+    (t) => t.gate === "HG-3" && !(t.caseId && own.has(t.caseId)),
+  );
+};
+
 const b2b = (s: string) => {
   s = s.replace(/-/g, "+").replace(/_/g, "/");
   const bin = atob(s + "=".repeat((4 - (s.length % 4)) % 4));

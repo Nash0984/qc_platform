@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { daysText } from "@/lib/terms";
 
 type Task = {
   key: string;
@@ -92,7 +93,7 @@ export default function MyTasks({ go }: { go: (t: string) => void }) {
         ) : (
           cases.map(({ ts, first, caseDue }) => {
             const d = daysLeft(caseDue);
-            const when = d < 0 ? `${-d} days late` : `due ${fmtD(caseDue)}`;
+            const when = d < 0 ? daysText(d) : `due ${fmtD(caseDue)}`;
             return (
               <Disclosure
                 key={first.caseId}
@@ -112,7 +113,7 @@ export default function MyTasks({ go }: { go: (t: string) => void }) {
                   {d < 0 && (
                     <>
                       {" "}
-                      <Chip tone="bad">{-d} days late</Chip>
+                      <Chip tone="bad">{daysText(d)}</Chip>
                     </>
                   )}
                   <span className="ml-2 text-muted-foreground">
