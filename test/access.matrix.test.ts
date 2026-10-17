@@ -277,14 +277,117 @@ test("DQ-5: reviewer error metrics and performance reports are closed to a Level
       `a reviewer opened ${url}`,
     );
 });
-test(
-  "DQ-1: Level II reviewers and supervisors see all of a Level I reviewer's work",
-  {
-    todo: "DQ-1 is only partly built: there is one reviewer role, and the PCS I / PCS II grade does not change what a reviewer can see",
-  },
-  () => {
-    assert.fail(
-      "a Level II reviewer should see every case of the Level I reviewers they review",
+test("DQ-1: Level II reviewers and supervisors see all of a Level I reviewer's work", async () => {
+  const w = await world();
+  const ids = await q<{ id: string; email: string }>(
+    w.db,
+    "SELECT id, email FROM users",
+  );
+  const uid = (email: string) => ids.find((u) => u.email === email)!.id;
+  const admin = w.jars.get("admin@demo.example")!;
+  const grade = (email: string, g: string | null) =>
+    w.call(admin, "PUT", `/api/users/${uid(email)}/grade`, { grade: g });
+  // Delaware's grades: PCS I is Level I, PCS II is Level II. reviewer1 and reviewer2 share a supervisor; reviewer3 has another.
+  for (const [email, g] of [
+    ["reviewer1@demo.example", "PCS I"],
+    ["reviewer2@demo.example", "PCS II"],
+    ["reviewer3@demo.example", "PCS I"],
+  ] as const) {
+    const r = await grade(email, g);
+    assert.equal(r.status, 200, `grade ${email} ${JSON.stringify(r.json)}`);
+  }
+  const level2 = w.jars.get("reviewer2@demo.example")!;
+  const level1 = w.jars.get("reviewer1@demo.example")!;
+
+  // The Level II reviewer opens every case of the Level I reviewer, with its history, documents and household.
+  for (const id of w.own.r1) {
+    for (const path of ["", "/events", "/documents", "/members", "/record"])
+      assert.equal(
+        (await w.call(level2, "GET", `/api/cases/${id}${path}`)).status,
+        200,
+        `Level II should open ${w.num.get(id)}${path}`,
+      );
+  }
+  const list = (await w.call(level2, "GET", "/api/cases")).json as {
+    id: string;
+  }[];
+  assert.deepEqual(
+    list.map((c) => c.id).sort(),
+    [...w.own.r1, ...w.own.r2].sort(),
+    "the Level II list holds their own cases and the Level I reviewer's cases",
+  );
+  // The supervisor sees every case of the same Level I reviewer.
+  const sup = w.jars.get("supervisor@demo.example")!;
+  for (const id of w.own.r1)
+    assert.equal(
+      (await w.call(sup, "GET", `/api/cases/${id}`)).status,
+      200,
+      `the supervisor should open ${w.num.get(id)}`,
     );
-  },
-);
+
+  // Seeing is not working: the Level II reviewer changes nothing on the Level I case, sends no letter and cannot clear it.
+  const target = w.own.r1[0];
+  for (const [m, u, b] of [
+    ["PATCH", `/api/cases/${target}`, { version: 1, patch: {} }],
+    [
+      "POST",
+      `/api/cases/${target}/contacts`,
+      { kind: "phone", outcome: "test" },
+    ],
+    ["POST", `/api/cases/${target}/members`, { members: [] }],
+    ["POST", `/api/cases/${target}/advance`, { version: 1 }],
+    [
+      "POST",
+      "/api/letters/preview",
+      { caseId: target, kind: "interview_request" },
+    ],
+  ] as const)
+    assert.equal(
+      (await w.call(level2, m, u, b)).status,
+      403,
+      `Level II must not ${m} ${u.replace(target, w.num.get(target)!)}`,
+    );
+  const p2 = await w.P("reviewer2@demo.example");
+  const pol = w.svc.policy;
+  const ref = {
+    id: target,
+    reviewer_id: uid("reviewer1@demo.example"),
+    office: "x",
+    stage: 0,
+  };
+  assert.equal(pol.canWorkCase(p2, ref).allow, false);
+  assert.equal(pol.canDecide(p2, "HG-3", { case: ref }).allow, false);
+
+  // The grade reads down only, inside one unit, never the unassigned pool.
+  for (const id of [...w.own.r3, ...w.own.pool])
+    assert.equal(
+      (await w.call(level2, "GET", `/api/cases/${id}`)).status,
+      403,
+      `Level II must not open ${w.num.get(id)}`,
+    );
+  for (const id of w.own.r2)
+    assert.equal(
+      (await w.call(level1, "GET", `/api/cases/${id}`)).status,
+      403,
+      `Level I must not open the Level II reviewer's ${w.num.get(id)}`,
+    );
+  // Peers do not read each other: with both at Level II, reviewer2 loses reviewer1's cases.
+  assert.equal((await grade("reviewer1@demo.example", "PCS II")).status, 200);
+  assert.equal(
+    (await w.call(level2, "GET", `/api/cases/${w.own.r1[0]}`)).status,
+    403,
+    "two reviewers of the same grade do not see each other's cases",
+  );
+  // Nobody sets their own grade, since a grade widens what a reviewer can open.
+  assert.equal(
+    (
+      await w.call(
+        sup,
+        "PUT",
+        `/api/users/${uid("supervisor@demo.example")}/grade`,
+        { grade: "PCS II" },
+      )
+    ).status,
+    403,
+  );
+});
