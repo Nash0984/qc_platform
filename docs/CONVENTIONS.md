@@ -40,6 +40,17 @@ Rules:
 
 For a new file, run `npm run headers:fix -- path/to/file`. It adds the license lines and the correct `@module`, and a stub whose `TODO` lines fail the check until a person fills them in with what the file really does.
 
+## State settings
+
+A behaviour a State may tune is a setting, never a constant. The first example is the `qcSafeguards` block in `src/config.ts` (sample wall, rule bound, error label).
+
+1. Add the field to the right block of `AgencyConfig` in `src/config.ts`, with a zod default that is the FNS-safe choice and bounds that stop a value below the legal floor.
+2. Read it as `cfg.<block>.<field>` where it is used. Do not copy it into a constant.
+3. Record the value a run used in its audit entry `detail` or its model card, so a reviewer can rebuild the run.
+4. Name the rule the default comes from (CFR section, Handbook 310 section, or the published source) in the doc comment on the field.
+5. Test three things: the default, a State override, and a refused value.
+6. Schema changes for a setting go in a new numbered migration (`src/db/002_*.sql` and later). `001_baseline.sql` never changes.
+
 ## Copy standard
 
 Everything a person reads follows [COPY_STANDARD.md](COPY_STANDARD.md). Review new and changed text against it in the same change.
