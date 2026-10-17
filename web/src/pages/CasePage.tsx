@@ -17,7 +17,17 @@ import CaseChatFacts from "@/components/app/CaseChatFacts";
 import { TextField, AreaField, Form, useCheck } from "@/components/app/form";
 import { useEffect, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { S, api, has, money, fmtD, fmtM, marks, saveFile, cite } from "@/lib/api";
+import {
+  S,
+  api,
+  has,
+  money,
+  fmtD,
+  fmtM,
+  marks,
+  saveFile,
+  cite,
+} from "@/lib/api";
 import { useApi, useStepUp } from "@/lib/hooks";
 import {
   Banner,
@@ -412,7 +422,8 @@ export default function CasePage({
   // Each case gets its own browser tab title, so two open cases can be told apart.
   useEffect(() => {
     if (!C?.summary) return;
-    const brand = document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
+    const brand =
+      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
     document.title = `${C.summary.head}, review ${C.summary.reviewNo} · ${brand}`;
   }, [C]);
   if (loading && !C) return <Loading />;
@@ -528,11 +539,31 @@ export default function CasePage({
           </>
         }
       />
-      <div className="usa-step-indicator usa-step-indicator--counters-sm mb-4" aria-label="Review stages">
+      <div
+        className="usa-step-indicator usa-step-indicator--counters-sm mb-4"
+        aria-label="Review stages"
+      >
         <ol className="usa-step-indicator__segments">
           {stages.map((n, i) => (
-            <li key={n} className={cn("usa-step-indicator__segment", i < s.stage && "usa-step-indicator__segment--complete", i === s.stage && "usa-step-indicator__segment--current")} aria-current={i === s.stage ? "step" : undefined}>
-              <span className="usa-step-indicator__segment-label">{n} <span className="usa-sr-only">{i < s.stage ? "completed" : i === s.stage ? "current step" : "not completed"}</span></span>
+            <li
+              key={n}
+              className={cn(
+                "usa-step-indicator__segment",
+                i < s.stage && "usa-step-indicator__segment--complete",
+                i === s.stage && "usa-step-indicator__segment--current",
+              )}
+              aria-current={i === s.stage ? "step" : undefined}
+            >
+              <span className="usa-step-indicator__segment-label">
+                {n}{" "}
+                <span className="usa-sr-only">
+                  {i < s.stage
+                    ? "completed"
+                    : i === s.stage
+                      ? "current step"
+                      : "not completed"}
+                </span>
+              </span>
             </li>
           ))}
         </ol>
@@ -540,10 +571,16 @@ export default function CasePage({
           <h2 className="usa-step-indicator__heading">
             <span className="usa-step-indicator__heading-counter">
               <span className="usa-sr-only">Step</span>
-              <span className="usa-step-indicator__current-step">{s.stage + 1}</span>{" "}
-              <span className="usa-step-indicator__total-steps">of {stages.length}</span>
+              <span className="usa-step-indicator__current-step">
+                {s.stage + 1}
+              </span>{" "}
+              <span className="usa-step-indicator__total-steps">
+                of {stages.length}
+              </span>
             </span>
-            <span className="usa-step-indicator__heading-text">{stages[s.stage]}</span>
+            <span className="usa-step-indicator__heading-text">
+              {stages[s.stage]}
+            </span>
           </h2>
         </div>
       </div>
@@ -576,34 +613,46 @@ export default function CasePage({
         </Banner>
       )}
 
-      {(editable || s.stage >= marks().clearance || C.gate.items.some((i: any) => !i.ok)) && <Panel
-        className="mb-4"
-        title={
-          s.stage < marks().clearance
-            ? "To finish this step"
-            : s.stage === marks().clearance
-              ? "Second-party review"
-              : "Status"
-        }
-        actions={
-          editable && lbl ? (
-            <Button onClick={() => (C.gate.ok ? advance() : toast.error("Finish the items marked To do first, then move the case on."))}>
-              {lbl}
-            </Button>
-          ) : undefined
-        }
-      >
-        <ul className="space-y-1 text-sm">
-          {C.gate.items.map((i: any) => (
-            <li
-              key={i.text}
-              className={i.ok ? "text-ok" : "text-muted-foreground"}
-            >
-              {i.ok ? "Done:" : "To do:"} {i.text}
-            </li>
-          ))}
-        </ul>
-      </Panel>}
+      {(editable ||
+        s.stage >= marks().clearance ||
+        C.gate.items.some((i: any) => !i.ok)) && (
+        <Panel
+          className="mb-4"
+          title={
+            s.stage < marks().clearance
+              ? "To finish this step"
+              : s.stage === marks().clearance
+                ? "Second-party review"
+                : "Status"
+          }
+          actions={
+            editable && lbl ? (
+              <Button
+                onClick={() =>
+                  C.gate.ok
+                    ? advance()
+                    : toast.error(
+                        "Finish the items marked To do first, then move the case on.",
+                      )
+                }
+              >
+                {lbl}
+              </Button>
+            ) : undefined
+          }
+        >
+          <ul className="space-y-1 text-sm">
+            {C.gate.items.map((i: any) => (
+              <li
+                key={i.text}
+                className={i.ok ? "text-ok" : "text-muted-foreground"}
+              >
+                {i.ok ? "Done:" : "To do:"} {i.text}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
 
       {(canClear || C.clearances.length > 0) && (
         <Panel
@@ -739,8 +788,7 @@ export default function CasePage({
                     {V.authorizedCents == null
                       ? "not recorded yet"
                       : money(V.authorizedCents)}{" "}
-                    vs QC {money(V.b.allot)} ·
-                    threshold{" "}
+                    vs QC {money(V.b.allot)} · threshold{" "}
                     {C.toleranceCents == null
                       ? "not yet published by FNA"
                       : money(C.toleranceCents)}{" "}
@@ -769,7 +817,11 @@ export default function CasePage({
           </div>
           <PeoplePanel id={id} />
           <SecondLookCasePanel id={id} />
-          <CaseHistory key={`${s.stage}:${s.version}`} id={id} log={C.data.history} />
+          <CaseHistory
+            key={`${s.stage}:${s.version}`}
+            id={id}
+            log={C.data.history}
+          />
           {(has("regional:record") ||
             has("case:read:all") ||
             has("case:read:state")) && (
@@ -1536,18 +1588,37 @@ function FindingDialog({
 }
 
 /** The allotment the State authorized for the sample month: what both comparisons are measured against (7 CFR 275.10(a); Handbook 310 s.231). */
-function AuthorizedPanel({ data, V, editable, patch }: { data: any; V: any; editable: boolean; patch: (p: object) => void }) {
-  const a = data.authorized as { cents: number; restoredCents: number; source: string; note?: string } | undefined;
+function AuthorizedPanel({
+  data,
+  V,
+  editable,
+  patch,
+}: {
+  data: any;
+  V: any;
+  editable: boolean;
+  patch: (p: object) => void;
+}) {
+  const a = data.authorized as
+    | { cents: number; restoredCents: number; source: string; note?: string }
+    | undefined;
   const save = (cents: number, restoredCents: number) => {
-    if (!Number.isFinite(cents) || cents < 0 || !Number.isFinite(restoredCents) || restoredCents < 0) return;
+    if (
+      !Number.isFinite(cents) ||
+      cents < 0 ||
+      !Number.isFinite(restoredCents) ||
+      restoredCents < 0
+    )
+      return;
     patch({ authorized: { cents, restoredCents, source: "reviewer" } });
   };
   return (
     <Panel title="Allotment the State authorized">
       <p className="text-sm text-muted-foreground">
-        Enter the full amount the State authorized for the sample month, from the issuance record.
-        Use the amount before any recoupment or claim payment. If part of it is restored or back
-        benefits, enter that part too. QC leaves it out.
+        Enter the full amount the State authorized for the sample month, from
+        the issuance record. Use the amount before any recoupment or claim
+        payment. If part of it is restored or back benefits, enter that part
+        too. QC leaves it out.
       </p>
       {editable ? (
         <div className="mt-3 flex flex-wrap gap-4">
@@ -1555,19 +1626,33 @@ function AuthorizedPanel({ data, V, editable, patch }: { data: any; V: any; edit
             Amount authorized ($)
             <Input
               key={`a:${a?.cents ?? ""}`}
-              type="number" min={0} step={1} className="w-36 text-right"
+              type="number"
+              min={0}
+              step={1}
+              className="w-36 text-right"
               defaultValue={a ? a.cents / 100 : ""}
-              onBlur={(e) => { if (e.target.value === "") return; const c = Math.round(+e.target.value * 100); if (c !== a?.cents) save(c, a?.restoredCents ?? 0); }}
+              onBlur={(e) => {
+                if (e.target.value === "") return;
+                const c = Math.round(+e.target.value * 100);
+                if (c !== a?.cents) save(c, a?.restoredCents ?? 0);
+              }}
             />
           </label>
           <label className="grid gap-1 text-sm">
             Restored or back benefits in it ($)
             <Input
               key={`r:${a?.restoredCents ?? ""}`}
-              type="number" min={0} step={1} className="w-36 text-right"
+              type="number"
+              min={0}
+              step={1}
+              className="w-36 text-right"
               defaultValue={a ? a.restoredCents / 100 : 0}
               disabled={!a}
-              onBlur={(e) => { if (!a) return; const r = Math.round(+e.target.value * 100); if (r !== a.restoredCents) save(a.cents, r); }}
+              onBlur={(e) => {
+                if (!a) return;
+                const r = Math.round(+e.target.value * 100);
+                if (r !== a.restoredCents) save(a.cents, r);
+              }}
             />
           </label>
         </div>
@@ -1579,8 +1664,8 @@ function AuthorizedPanel({ data, V, editable, patch }: { data: any; V: any; edit
       </p>
       {V && V.authorizedCents != null && V.a.allot !== V.authorizedCents ? (
         <p className="mt-1 text-sm">
-          The worker's own figures give {money(V.a.allot)}, but the State authorized {money(V.authorizedCents)}.
-          Check for a computation error.
+          The worker's own figures give {money(V.a.allot)}, but the State
+          authorized {money(V.authorizedCents)}. Check for a computation error.
         </p>
       ) : null}
     </Panel>
@@ -1588,18 +1673,43 @@ function AuthorizedPanel({ data, V, editable, patch }: { data: any; V: any; edit
 }
 
 /** Comparison II: the reviewer's verified budget-month figures, needed only when Comparison I is over the threshold (Handbook 310 s.621.4, s.622). */
-function ComparisonTwoPanel({ data, V, editable, patch }: { data: any; V: any; editable: boolean; patch: (p: object) => void }) {
-  if (!V || (V.comparisonII !== "required" && V.comparisonII !== "done" && V.comparisonII !== "ineligible_unresolved" && !data.cmp2)) return null;
+function ComparisonTwoPanel({
+  data,
+  V,
+  editable,
+  patch,
+}: {
+  data: any;
+  V: any;
+  editable: boolean;
+  patch: (p: object) => void;
+}) {
+  if (
+    !V ||
+    (V.comparisonII !== "required" &&
+      V.comparisonII !== "done" &&
+      V.comparisonII !== "ineligible_unresolved" &&
+      !data.cmp2)
+  )
+    return null;
   const c2 = data.cmp2 ?? null;
   return (
-    <Panel title="Comparison II: budget month figures" className="overflow-x-auto">
+    <Panel
+      title="Comparison II: budget month figures"
+      className="overflow-x-auto"
+    >
       <p className="text-sm text-muted-foreground">
-        The QC finding is more than the threshold away from the authorized amount. Enter the verified
-        budget month figures, leaving out the differences policy tells you to exclude. The smaller of the two errors is used.
+        The QC finding is more than the threshold away from the authorized
+        amount. Enter the verified budget month figures, leaving out the
+        differences policy tells you to exclude. The smaller of the two errors
+        is used.
       </p>
       {!c2 ? (
         editable ? (
-          <Button className="mt-3" onClick={() => patch({ cmp2: { ...data.sq } })}>
+          <Button
+            className="mt-3"
+            onClick={() => patch({ cmp2: { ...data.sq } })}
+          >
             Start Comparison II from the QC figures
           </Button>
         ) : (
@@ -1618,23 +1728,52 @@ function ComparisonTwoPanel({ data, V, editable, patch }: { data: any; V: any; e
             {INPUTS.map(([k, l, t]) => (
               <TableRow key={k}>
                 <TableCell>{l}</TableCell>
-                <TableCell className="mono text-right">{t === "n" ? (k === "hh" ? data.sq[k] : money(data.sq[k])) : data.sq[k] ? "Yes" : "No"}</TableCell>
+                <TableCell className="mono text-right">
+                  {t === "n"
+                    ? k === "hh"
+                      ? data.sq[k]
+                      : money(data.sq[k])
+                    : data.sq[k]
+                      ? "Yes"
+                      : "No"}
+                </TableCell>
                 <TableCell className="text-right">
                   {t === "n" ? (
                     editable ? (
                       <Input
                         key={`c2:${k}:${c2[k]}`}
-                        type="number" min={0} step={1} aria-label={`${l}, budget month`}
+                        type="number"
+                        min={0}
+                        step={1}
+                        aria-label={`${l}, budget month`}
                         className="ml-auto w-28 text-right"
                         defaultValue={k === "hh" ? c2[k] : c2[k] / 100}
-                        onBlur={(e) => { const n = k === "hh" ? +e.target.value : Math.round(+e.target.value * 100); if (n !== c2[k]) patch({ cmp2: { ...c2, [k]: n } }); }}
+                        onBlur={(e) => {
+                          const n =
+                            k === "hh"
+                              ? +e.target.value
+                              : Math.round(+e.target.value * 100);
+                          if (n !== c2[k]) patch({ cmp2: { ...c2, [k]: n } });
+                        }}
                       />
                     ) : (
-                      <span className="mono">{k === "hh" ? c2[k] : money(c2[k])}</span>
+                      <span className="mono">
+                        {k === "hh" ? c2[k] : money(c2[k])}
+                      </span>
                     )
                   ) : editable ? (
-                    <Checkbox aria-label={`${l}, budget month`} checked={!!c2[k]} onCheckedChange={(v) => patch({ cmp2: { ...c2, [k]: !!v } })} />
-                  ) : c2[k] ? "Yes" : "No"}
+                    <Checkbox
+                      aria-label={`${l}, budget month`}
+                      checked={!!c2[k]}
+                      onCheckedChange={(v) =>
+                        patch({ cmp2: { ...c2, [k]: !!v } })
+                      }
+                    />
+                  ) : c2[k] ? (
+                    "Yes"
+                  ) : (
+                    "No"
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -1643,7 +1782,13 @@ function ComparisonTwoPanel({ data, V, editable, patch }: { data: any; V: any; e
       )}
       {V.comparisonII === "done" ? (
         <p className="mt-2 text-sm">
-          Allotment test code {V.item71}: {V.item71 === 3 ? "Comparison II used" : V.item71 === 4 ? "both comparisons gave the same result" : "Comparison I used"}.
+          Allotment test code {V.item71}:{" "}
+          {V.item71 === 3
+            ? "Comparison II used"
+            : V.item71 === 4
+              ? "both comparisons gave the same result"
+              : "Comparison I used"}
+          .
         </p>
       ) : null}
     </Panel>

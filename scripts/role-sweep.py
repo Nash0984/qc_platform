@@ -41,7 +41,11 @@ ROLES = sys.argv[2:] or [
 def totp(secret):
     s = secret.replace(" ", "").upper()
     s += "=" * (-len(s) % 8)
-    h = hmac.new(base64.b32decode(s), struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+    h = hmac.new(
+        base64.b32decode(s),
+        struct.pack(">Q", int(time.time()) // 30),
+        hashlib.sha1,
+    ).digest()
     o = h[-1] & 15
     return f"{(struct.unpack('>I', h[o : o + 4])[0] & 0x7FFFFFFF) % 10**6:06d}"
 
@@ -56,8 +60,12 @@ with sync_playwright() as p:
         page.on(
             "response",
             lambda r, w=where, ro=role: (
-                bad.append((ro, w[0], r.status, r.url.split("?")[0].replace(base, "")))
-                if r.status >= 400 and "/api/" in r.url and "/api/auth/me" not in r.url
+                bad.append(
+                    (ro, w[0], r.status, r.url.split("?")[0].replace(base, ""))
+                )
+                if r.status >= 400
+                and "/api/" in r.url
+                and "/api/auth/me" not in r.url
                 else None
             ),
         )
@@ -82,7 +90,8 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         time.sleep(1)
         links = page.eval_on_selector_all(
-            "nav[aria-label=Main] a[href^='#/']", "els=>[...new Set(els.map(e=>e.getAttribute('href')))]"
+            "nav[aria-label=Main] a[href^='#/']",
+            "els=>[...new Set(els.map(e=>e.getAttribute('href')))]",
         )
         for h in links:
             where[0] = h
@@ -109,7 +118,9 @@ with sync_playwright() as p:
                     pages += 1
                     time.sleep(0.8)
         page.context.close()
-print(f"{len(ROLES)} roles, {pages} page or tab visits, {len(bad)} failed requests")
+print(
+    f"{len(ROLES)} roles, {pages} page or tab visits, {len(bad)} failed requests"
+)
 for r in sorted(set(bad)):
     print("FAIL", *r)
 sys.exit(1 if bad else 0)

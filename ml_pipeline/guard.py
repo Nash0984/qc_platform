@@ -65,12 +65,18 @@ def check_no_overlap(*frames: pd.DataFrame) -> None:
 
 
 def _datetime_columns(df: pd.DataFrame) -> list[str]:
-    return [c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])]
+    return [
+        c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])
+    ]
 
 
 def _time_indices(df, time_col, n_train, n_val):
     order = df.sort_values(time_col, kind="mergesort").index.to_numpy()
-    return order[:n_train], order[n_train : n_train + n_val], order[n_train + n_val :]
+    return (
+        order[:n_train],
+        order[n_train : n_train + n_val],
+        order[n_train + n_val :],
+    )
 
 
 def _group_indices(df, group_col, n_test, n_val, rng):
@@ -88,7 +94,11 @@ def _group_indices(df, group_col, n_test, n_val, rng):
         seen += int(counts[group])
     in_test = df[group_col].isin(test_groups).to_numpy()
     in_val = df[group_col].isin(val_groups).to_numpy()
-    return np.flatnonzero(~in_test & ~in_val), np.flatnonzero(in_val), np.flatnonzero(in_test)
+    return (
+        np.flatnonzero(~in_test & ~in_val),
+        np.flatnonzero(in_val),
+        np.flatnonzero(in_test),
+    )
 
 
 def _stratified_indices(df, target, test_size, val_size, rng):
@@ -100,7 +110,11 @@ def _stratified_indices(df, target, test_size, val_size, rng):
         test.extend(perm[:k_test])
         val.extend(perm[k_test : k_test + k_val])
         train.extend(perm[k_test + k_val :])
-    return np.array(train, dtype=int), np.array(val, dtype=int), np.array(test, dtype=int)
+    return (
+        np.array(train, dtype=int),
+        np.array(val, dtype=int),
+        np.array(test, dtype=int),
+    )
 
 
 def split(
@@ -115,8 +129,12 @@ def split(
     state_dir: str | Path = "ml_pipeline",
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Split into (train, val, test) the way the pipeline's step 6 requires, and freeze the test set."""
-    if not (0 < test_size < 1 and 0 <= val_size < 1 and test_size + val_size < 1):
-        raise ValueError("test_size and val_size must be in (0, 1) and sum to less than 1")
+    if not (
+        0 < test_size < 1 and 0 <= val_size < 1 and test_size + val_size < 1
+    ):
+        raise ValueError(
+            "test_size and val_size must be in (0, 1) and sum to less than 1"
+        )
     if target not in df.columns:
         raise KeyError(f"target column {target!r} not in frame")
     if time_col is None and (dt_cols := _datetime_columns(df)):
@@ -137,12 +155,24 @@ def split(
     elif group_col is not None:
         kind, parts = "group", _group_indices(df, group_col, n_test, n_val, rng)
     elif df[target].nunique() <= STRATIFY_MAX_CLASSES:
-        kind, parts = "stratified", _stratified_indices(df, target, test_size, val_size, rng)
+        kind, parts = (
+            "stratified",
+            _stratified_indices(df, target, test_size, val_size, rng),
+        )
     else:
         perm = rng.permutation(n)
-        kind, parts = "random", (perm[n_test + n_val :], perm[n_test : n_test + n_val], perm[:n_test])
+        kind, parts = (
+            "random",
+            (
+                perm[n_test + n_val :],
+                perm[n_test : n_test + n_val],
+                perm[:n_test],
+            ),
+        )
 
-    train, val, test = (df.iloc[np.sort(idx)].reset_index(drop=True) for idx in parts)
+    train, val, test = (
+        df.iloc[np.sort(idx)].reset_index(drop=True) for idx in parts
+    )
     check_no_overlap(train, val, test)
 
     state_dir = Path(state_dir)
@@ -177,8 +207,13 @@ _NEGATED = re.compile(r"\b(?:not|pending|awaiting|todo)\b", re.I)
 def _override_allows(pipeline_md: Path, what: str) -> bool:
     if not pipeline_md.is_file():
         return False
-    line = re.compile(r"^.*\boverrid(?:e|den)\b.*\b" + re.escape(what) + r"\b.*$", re.I | re.M)
-    return any(not _NEGATED.search(m.group(0)) for m in line.finditer(pipeline_md.read_text()))
+    line = re.compile(
+        r"^.*\boverrid(?:e|den)\b.*\b" + re.escape(what) + r"\b.*$", re.I | re.M
+    )
+    return any(
+        not _NEGATED.search(m.group(0))
+        for m in line.finditer(pipeline_md.read_text())
+    )
 
 
 def final_test(
@@ -198,25 +233,35 @@ def final_test(
     state_path = Path(state_dir) / STATE_FILE
     pipeline_md = Path(pipeline_md)
     if not state_path.is_file():
-        raise LeakageError("no frozen test set: call guard.split() at step 6 first")
+        raise LeakageError(
+            "no frozen test set: call guard.split() at step 6 first"
+        )
     state = json.loads(state_path.read_text())
     if _fingerprint(test) != state["test_fingerprint"]:
         raise TestSetTampered("this is not the test set frozen at step 6")
-    if state["test_touches"] >= 1 and not _override_allows(pipeline_md, "final test"):
+    if state["test_touches"] >= 1 and not _override_allows(
+        pipeline_md, "final test"
+    ):
         raise TestSetAlreadyUsed(
             "the test set has already been evaluated once; agree a new test strategy with the user "
             "and record `- Override: final test - ...` in PIPELINE.md before evaluating again"
         )
 
     features = test.drop(columns=[target])
-    score = float(metric_fn(test[target].to_numpy(), np.asarray(predict_fn(features))))
+    score = float(
+        metric_fn(test[target].to_numpy(), np.asarray(predict_fn(features)))
+    )
 
     state["test_touches"] += 1
     state_path.write_text(json.dumps(state, indent=2))
     name = getattr(metric_fn, "__name__", "metric")
     line = f"- Step 14 final test: {name}={score:.4f} (touch {state['test_touches']}, {date.today().isoformat()})\n"
     pipeline_md.parent.mkdir(parents=True, exist_ok=True)
-    existing = pipeline_md.read_text().rstrip("\n") + "\n" if pipeline_md.is_file() else ""
+    existing = (
+        pipeline_md.read_text().rstrip("\n") + "\n"
+        if pipeline_md.is_file()
+        else ""
+    )
     pipeline_md.write_text(existing + line)
     return score
 
@@ -230,7 +275,9 @@ LEAK_CORR = 0.95
 LEAK_PURITY = 0.98
 SAMPLE_ROWS = 200_000
 _ID_NAME = re.compile(r"(^|_)id$", re.I)
-_LEAK_NAME = re.compile(r"(outcome|result|after|label|target|final|actual)|_y$", re.I)
+_LEAK_NAME = re.compile(
+    r"(outcome|result|after|label|target|final|actual)|_y$", re.I
+)
 
 
 def _num(x):
@@ -260,7 +307,9 @@ def _column_kind(series: pd.Series) -> str:
     n = len(series)
     unique_frac = series.nunique(dropna=True) / n if n else 0.0
     if pd.api.types.is_numeric_dtype(series):
-        return "id" if unique_frac > 0.95 and _integer_like(series) else "numeric"
+        return (
+            "id" if unique_frac > 0.95 and _integer_like(series) else "numeric"
+        )
     lengths = series.dropna().astype(str).str.len()
     if len(lengths) and lengths.median() > 30:
         return "text"  # free text is almost always unique, so check length before uniqueness
@@ -284,7 +333,11 @@ def _column_stats(full: pd.Series, sample: pd.Series, kind: str) -> dict:
     if kind == "numeric":
         q1, q3 = values.quantile(0.25), values.quantile(0.75)
         iqr = q3 - q1
-        outliers = ((values < q1 - 1.5 * iqr) | (values > q3 + 1.5 * iqr)).mean() if iqr > 0 else 0.0
+        outliers = (
+            ((values < q1 - 1.5 * iqr) | (values > q3 + 1.5 * iqr)).mean()
+            if iqr > 0
+            else 0.0
+        )
         info.update(
             min=_num(values.min()),
             median=_num(values.median()),
@@ -294,7 +347,10 @@ def _column_stats(full: pd.Series, sample: pd.Series, kind: str) -> dict:
         )
     elif kind in ("categorical", "bool"):
         top = values.astype(str).value_counts(normalize=True).head(5)
-        info.update(n_levels=int(values.nunique()), top={k: round(float(v), 4) for k, v in top.items()})
+        info.update(
+            n_levels=int(values.nunique()),
+            top={k: round(float(v), 4) for k, v in top.items()},
+        )
     elif kind == "datetime":
         info.update(start=str(values.min())[:10], end=str(values.max())[:10])
     elif kind == "text":
@@ -305,8 +361,18 @@ def _column_stats(full: pd.Series, sample: pd.Series, kind: str) -> dict:
 def _target_info(y: pd.Series) -> dict:
     values = y.dropna()
     n_unique = int(values.nunique())
-    if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values) and n_unique > 20:
-        return {"name": y.name, "task": "regression", "n_classes": None, "class_balance": None, "minority_frac": None}
+    if (
+        pd.api.types.is_numeric_dtype(values)
+        and not pd.api.types.is_bool_dtype(values)
+        and n_unique > 20
+    ):
+        return {
+            "name": y.name,
+            "task": "regression",
+            "n_classes": None,
+            "class_balance": None,
+            "minority_frac": None,
+        }
     balance = values.astype(str).value_counts(normalize=True)
     return {
         "name": y.name,
@@ -317,9 +383,15 @@ def _target_info(y: pd.Series) -> dict:
     }
 
 
-def _leakage_suspects(df: pd.DataFrame, target: str, time_col, kinds: dict, task: str) -> list[dict]:
+def _leakage_suspects(
+    df: pd.DataFrame, target: str, time_col, kinds: dict, task: str
+) -> list[dict]:
     y = df[target]
-    y_num = y.astype(float) if task == "regression" else pd.Series(pd.factorize(y)[0], index=y.index).astype(float)
+    y_num = (
+        y.astype(float)
+        if task == "regression"
+        else pd.Series(pd.factorize(y)[0], index=y.index).astype(float)
+    )
     suspects = []
     for col, kind in kinds.items():
         if col == target:
@@ -329,18 +401,42 @@ def _leakage_suspects(df: pd.DataFrame, target: str, time_col, kinds: dict, task
             if x.notna().sum() > 2 and x.std() > 0 and y_num.std() > 0:
                 corr = abs(np.corrcoef(x.fillna(x.median()), y_num)[0, 1])
                 if corr > LEAK_CORR:
-                    suspects.append({"column": col, "reason": f"|corr| with target = {corr:.2f}"})
-        elif kind in ("categorical", "bool") and task != "regression" and df[col].nunique() <= HIGH_CARD_LEVELS:
+                    suspects.append(
+                        {
+                            "column": col,
+                            "reason": f"|corr| with target = {corr:.2f}",
+                        }
+                    )
+        elif (
+            kind in ("categorical", "bool")
+            and task != "regression"
+            and df[col].nunique() <= HIGH_CARD_LEVELS
+        ):
             table = pd.crosstab(df[col].astype(str), y.astype(str))
             purity = float(table.max(axis=1).sum() / table.to_numpy().sum())
             if purity > LEAK_PURITY:
-                suspects.append({"column": col, "reason": f"predicts target with {purity:.0%} purity"})
+                suspects.append(
+                    {
+                        "column": col,
+                        "reason": f"predicts target with {purity:.0%} purity",
+                    }
+                )
         elif kind == "datetime" and time_col and col != time_col:
             later = float((df[col] > df[time_col]).mean())
             if later > 0.5:
-                suspects.append({"column": col, "reason": f"datetime later than {time_col} in {later:.0%} of rows"})
+                suspects.append(
+                    {
+                        "column": col,
+                        "reason": f"datetime later than {time_col} in {later:.0%} of rows",
+                    }
+                )
         if _LEAK_NAME.search(str(col)):
-            suspects.append({"column": col, "reason": "name suggests post-outcome information"})
+            suspects.append(
+                {
+                    "column": col,
+                    "reason": "name suggests post-outcome information",
+                }
+            )
     return suspects
 
 
@@ -351,7 +447,9 @@ def _entity_candidates(df: pd.DataFrame, kinds: dict) -> list[str]:
             continue
         name = str(col)
         unique_frac = df[col].nunique(dropna=True) / len(df) if len(df) else 0.0
-        if _ID_NAME.search(name) or (name.lower().endswith("id") and 0.01 < unique_frac < 0.95):
+        if _ID_NAME.search(name) or (
+            name.lower().endswith("id") and 0.01 < unique_frac < 0.95
+        ):
             out.append(col)
     return out
 
@@ -376,9 +474,15 @@ def profile(
     sample = df.sample(SAMPLE_ROWS, random_state=0) if sampled else df
     kinds = {col: _column_kind(df[col]) for col in df.columns}
     target_info = _target_info(df[target])
-    columns = {str(col): _column_stats(df[col], sample[col], kinds[col]) for col in df.columns}
+    columns = {
+        str(col): _column_stats(df[col], sample[col], kinds[col])
+        for col in df.columns
+    }
     high_card = [
-        str(c) for c, k in kinds.items() if k == "categorical" and columns[str(c)].get("n_levels", 0) > HIGH_CARD_LEVELS
+        str(c)
+        for c, k in kinds.items()
+        if k == "categorical"
+        and columns[str(c)].get("n_levels", 0) > HIGH_CARD_LEVELS
     ]
     datetime_cols = [str(c) for c, k in kinds.items() if k == "datetime"]
     minority = target_info["minority_frac"]
@@ -388,20 +492,30 @@ def profile(
         "shape": {
             "n_rows": int(n),
             "n_cols": int(df.shape[1]),
-            "memory_mb": round(float(df.memory_usage(deep=True).sum()) / 1e6, 2),
+            "memory_mb": round(
+                float(df.memory_usage(deep=True).sum()) / 1e6, 2
+            ),
             "sampled": bool(sampled),
             "sample_rows": SAMPLE_ROWS if sampled else None,
         },
         "target": target_info,
         "columns": columns,
-        "duplicates": {"exact_row_frac": round(float(df.duplicated().mean()), 4) if n else 0.0},
-        "constant_columns": [str(c) for c in df.columns if columns[str(c)]["n_unique"] <= 1],
+        "duplicates": {
+            "exact_row_frac": round(float(df.duplicated().mean()), 4)
+            if n
+            else 0.0
+        },
+        "constant_columns": [
+            str(c) for c in df.columns if columns[str(c)]["n_unique"] <= 1
+        ],
         "high_cardinality_categoricals": high_card,
         "datetime_columns": datetime_cols,
         "time_col": time_col,
         "group_col": group_col,
         "entity_candidates": [str(c) for c in _entity_candidates(df, kinds)],
-        "leakage_suspects": _leakage_suspects(sample, target, time_col, kinds, target_info["task"]),
+        "leakage_suspects": _leakage_suspects(
+            sample, target, time_col, kinds, target_info["task"]
+        ),
         "traits": {
             "n_rows": int(n),
             "n_features": int(df.shape[1] - 1),
@@ -411,13 +525,16 @@ def profile(
             "has_groups": group_col is not None,
             "small_data": n < SMALL_DATA_ROWS,
             "imbalanced": target_info["task"] != "regression"
-            and (minority if minority is not None else 1.0) < IMBALANCE_MINORITY,
+            and (minority if minority is not None else 1.0)
+            < IMBALANCE_MINORITY,
             "high_card_categoricals": high_card,
         },
     }
     state_dir = Path(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
-    (state_dir / PROFILE_FILE).write_text(json.dumps(result, indent=2, default=str))
+    (state_dir / PROFILE_FILE).write_text(
+        json.dumps(result, indent=2, default=str)
+    )
     return result
 
 
@@ -429,7 +546,9 @@ def _plt():
     try:
         import matplotlib
     except ImportError as exc:
-        raise RuntimeError("matplotlib is required for figures: pip install matplotlib") from exc
+        raise RuntimeError(
+            "matplotlib is required for figures: pip install matplotlib"
+        ) from exc
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -439,15 +558,27 @@ def _plt():
 def _ledger(pipeline_md: Path, filename: str, explanation: str) -> None:
     line = f"- Figure {filename}: {explanation.strip()}\n"
     pipeline_md.parent.mkdir(parents=True, exist_ok=True)
-    existing = pipeline_md.read_text().rstrip("\n") + "\n" if pipeline_md.is_file() else ""
+    existing = (
+        pipeline_md.read_text().rstrip("\n") + "\n"
+        if pipeline_md.is_file()
+        else ""
+    )
     if line not in existing:
         pipeline_md.write_text(existing + line)
 
 
-def fig(step: int, name: str, figure, explanation: str, state_dir: str | Path = "ml_pipeline") -> Path:
+def fig(
+    step: int,
+    name: str,
+    figure,
+    explanation: str,
+    state_dir: str | Path = "ml_pipeline",
+) -> Path:
     """Save a matplotlib figure as ml_pipeline/figures/NN_<slug>.png and record its explanation."""
     if not explanation or not explanation.strip():
-        raise ValueError("every figure needs an explanation: what it shows and why it matters")
+        raise ValueError(
+            "every figure needs an explanation: what it shows and why it matters"
+        )
     plt = _plt()
     figure = getattr(figure, "figure", figure)  # accept an Axes too
     state_dir = Path(state_dir)
@@ -462,7 +593,11 @@ def fig(step: int, name: str, figure, explanation: str, state_dir: str | Path = 
 
 
 def eda_figures(
-    df: pd.DataFrame, *, target: str, time_col: str | None = None, state_dir: str | Path = "ml_pipeline"
+    df: pd.DataFrame,
+    *,
+    target: str,
+    time_col: str | None = None,
+    state_dir: str | Path = "ml_pipeline",
 ) -> list[Path]:
     """The required step 1-2 figures, each with an explanation computed from the data."""
     plt = _plt()
@@ -490,7 +625,11 @@ def eda_figures(
 
     y = df[target]
     f, ax = plt.subplots(figsize=(6, 4))
-    if pd.api.types.is_numeric_dtype(y) and not pd.api.types.is_bool_dtype(y) and y.nunique() > 20:
+    if (
+        pd.api.types.is_numeric_dtype(y)
+        and not pd.api.types.is_bool_dtype(y)
+        and y.nunique() > 20
+    ):
         ax.hist(y.dropna(), bins=30)
         ax.set_title(f"Target {target} distribution")
         explanation = (
@@ -507,7 +646,11 @@ def eda_figures(
         )
     paths.append(fig(2, "target_balance", f, explanation, state_dir))
 
-    numeric = df.select_dtypes("number").drop(columns=[target], errors="ignore").iloc[:, :12]
+    numeric = (
+        df.select_dtypes("number")
+        .drop(columns=[target], errors="ignore")
+        .iloc[:, :12]
+    )
     if numeric.shape[1]:
         cols = numeric.shape[1]
         rows = int(np.ceil(cols / 4))
@@ -518,7 +661,9 @@ def eda_figures(
             ax.set_title(str(col), fontsize=9)
         for ax in axes[cols:]:
             ax.axis("off")
-        skewed = [str(c) for c in numeric.columns if abs(float(numeric[c].skew())) > 1]
+        skewed = [
+            str(c) for c in numeric.columns if abs(float(numeric[c].skew())) > 1
+        ]
         paths.append(
             fig(
                 2,
@@ -532,13 +677,17 @@ def eda_figures(
 
     with_target = df.select_dtypes("number").iloc[:, :30]
     if target in df.columns and target not in with_target.columns:
-        with_target = with_target.assign(**{target: pd.factorize(df[target])[0]})
+        with_target = with_target.assign(
+            **{target: pd.factorize(df[target])[0]}
+        )
     if with_target.shape[1] >= 2:
         corr = with_target.corr()
         f, ax = plt.subplots(figsize=(7, 6))
         image = ax.imshow(corr.to_numpy(), vmin=-1, vmax=1, cmap="coolwarm")
         ax.set_xticks(range(len(corr)))
-        ax.set_xticklabels([str(c) for c in corr.columns], rotation=90, fontsize=7)
+        ax.set_xticklabels(
+            [str(c) for c in corr.columns], rotation=90, fontsize=7
+        )
         ax.set_yticks(range(len(corr)))
         ax.set_yticklabels([str(c) for c in corr.columns], fontsize=7)
         f.colorbar(image)
@@ -556,7 +705,9 @@ def eda_figures(
         )
         paths.append(fig(2, "correlations", f, explanation, state_dir))
 
-    datetime_cols = [c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])]
+    datetime_cols = [
+        c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])
+    ]
     tcol = time_col or (datetime_cols[0] if datetime_cols else None)
     if tcol is not None:
         counts = df[tcol].dt.to_period("M").value_counts().sort_index()

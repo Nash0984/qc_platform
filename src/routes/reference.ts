@@ -8,18 +8,71 @@
  * Data handled: Settings and code lists only; no case or personal data.
  * Access: a signed-in session; no extra permission.
  */
-import { todayYmd, type Hub } from './hub.js';
-import { CITES } from '../domain/citations.js';
-import { CAUSE, DISC, ELEMS, ELNAME, ELNAT, FIND, NAT, OCC } from '../domain/codes.js';
+import { todayYmd, type Hub } from "./hub.js";
+import { CITES } from "../domain/citations.js";
+import {
+  CAUSE,
+  DISC,
+  ELEMS,
+  ELNAME,
+  ELNAT,
+  FIND,
+  NAT,
+  OCC,
+} from "../domain/codes.js";
 
 export function registerReferenceRoutes(h: Hub): void {
   const { app, d, qc, need } = h;
   // ---------- reference data ----------
-  app.get('/api/reference', async () => ({ ELEMS, ELNAME, ELNAT, NAT, CAUSE, DISC, OCC, FIND, stages: d.cfg.workflow.stages, dispositionDays: qc.dispositionDays(todayYmd().slice(0, 7)), dueSoonDays: d.cfg.workflow.dueSoonDays, processingDays: qc.processingDays(todayYmd()), figures: qc.figureCounts(todayYmd()), cites: CITES }));
+  app.get("/api/reference", async () => ({
+    ELEMS,
+    ELNAME,
+    ELNAT,
+    NAT,
+    CAUSE,
+    DISC,
+    OCC,
+    FIND,
+    stages: d.cfg.workflow.stages,
+    dispositionDays: qc.dispositionDays(todayYmd().slice(0, 7)),
+    dueSoonDays: d.cfg.workflow.dueSoonDays,
+    processingDays: qc.processingDays(todayYmd()),
+    figures: qc.figureCounts(todayYmd()),
+    cites: CITES,
+  }));
 
-  app.get('/api/how-it-works', async (req) => {
+  app.get("/api/how-it-works", async (req) => {
     need(req);
-    return { vocabulary: d.cfg.vocabulary, roles: Object.fromEntries(Object.entries(d.cfg.roles).map(([k, r]) => [k, { kind: r.kind, label: d.cfg.vocabulary[k] ?? k, permissions: r.permissions, duties: r.duties, postTransmissionOnly: !!r.postTransmissionOnly, readOnly: !!r.readOnly }])), gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties, exclusions: d.cfg.roleExclusions, auth: { mfa: d.cfg.auth.mfa, session: d.cfg.auth.session, lockout: d.cfg.auth.lockout, passwordMin: d.cfg.auth.password.minLength }, workflow: d.cfg.workflow, params: qc.parametersInForce(todayYmd()) };
+    return {
+      vocabulary: d.cfg.vocabulary,
+      roles: Object.fromEntries(
+        Object.entries(d.cfg.roles).map(([k, r]) => [
+          k,
+          {
+            kind: r.kind,
+            label: d.cfg.vocabulary[k] ?? k,
+            permissions: r.permissions,
+            duties: r.duties,
+            postTransmissionOnly: !!r.postTransmissionOnly,
+            readOnly: !!r.readOnly,
+          },
+        ]),
+      ),
+      gates: d.cfg.humanGates,
+      sod: d.cfg.separationOfDuties,
+      exclusions: d.cfg.roleExclusions,
+      auth: {
+        mfa: d.cfg.auth.mfa,
+        session: d.cfg.auth.session,
+        lockout: d.cfg.auth.lockout,
+        passwordMin: d.cfg.auth.password.minLength,
+      },
+      workflow: d.cfg.workflow,
+      params: qc.parametersInForce(todayYmd()),
+    };
   });
-  app.get('/api/gates', async () => ({ gates: d.cfg.humanGates, sod: d.cfg.separationOfDuties }));
+  app.get("/api/gates", async () => ({
+    gates: d.cfg.humanGates,
+    sod: d.cfg.separationOfDuties,
+  }));
 }

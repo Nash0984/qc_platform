@@ -21,33 +21,82 @@ const KEY = "44".repeat(32);
 test("a sampled case is left off the daily flag list", async () => {
   const e = await bootWorld();
   const agency = e.cfg.agencyId;
-  await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('u1',$1,'u1@example.test','u1','human','active')", [agency]);
-  await e.db.query("INSERT INTO qa_flag_rules (id, agency_id, name, field, op, value, created_by) VALUES ($1,$2,'High earnings','earnedCents','gt',100000,'u1')", [randomUUID(), agency]);
-  await e.db.query("INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,'2026-09','Active','R-1','2001','u1')", [agency]);
+  await e.db.query(
+    "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('u1',$1,'u1@example.test','u1','human','active')",
+    [agency],
+  );
+  await e.db.query(
+    "INSERT INTO qa_flag_rules (id, agency_id, name, field, op, value, created_by) VALUES ($1,$2,'High earnings','earnedCents','gt',100000,'u1')",
+    [randomUUID(), agency],
+  );
+  await e.db.query(
+    "INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,'2026-09','Active','R-1','2001','u1')",
+    [agency],
+  );
   const ex = randomUUID();
-  await e.db.query("INSERT INTO iee_extracts (id, agency_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by) VALUES ($1,$2,'x','m',1,$3,2,0,'u1')", [ex, agency, createHash("sha256").update(ex).digest("hex")]);
+  await e.db.query(
+    "INSERT INTO iee_extracts (id, agency_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by) VALUES ($1,$2,'x','m',1,$3,2,0,'u1')",
+    [ex, agency, createHash("sha256").update(ex).digest("hex")],
+  );
   for (const num of ["2001", "2002"])
-    await e.db.query("INSERT INTO iee_cases (id, extract_id, agency_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)", [randomUUID(), ex, agency, caseKeyOf(KEY, num), JSON.stringify({ workerRef: "W1", earnedCents: { ok: true, value: 200000 } })]);
+    await e.db.query(
+      "INSERT INTO iee_cases (id, extract_id, agency_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)",
+      [
+        randomUUID(),
+        ex,
+        agency,
+        caseKeyOf(KEY, num),
+        JSON.stringify({
+          workerRef: "W1",
+          earnedCents: { ok: true, value: 200000 },
+        }),
+      ],
+    );
   const svc = new QaFlagService(e.db, e.cfg, e.audit, () => KEY);
   const r = (await svc.generate("2026-10-16"))!;
   assert.equal(r.items, 1);
-  const keys = (await e.db.query<any>("SELECT case_key FROM qa_flag_items")).rows.map((x) => x.case_key);
+  const keys = (
+    await e.db.query<any>("SELECT case_key FROM qa_flag_items")
+  ).rows.map((x) => x.case_key);
   assert.deepEqual(keys, [caseKeyOf(KEY, "2002")]);
-  const detail = (await e.db.query<any>("SELECT detail FROM audit_log WHERE action='qa.flags.generate'")).rows[0]?.detail;
-  assert.equal((typeof detail === "string" ? JSON.parse(detail) : detail)?.skippedSampled, 1);
+  const detail = (
+    await e.db.query<any>(
+      "SELECT detail FROM audit_log WHERE action='qa.flags.generate'",
+    )
+  ).rows[0]?.detail;
+  assert.equal(
+    (typeof detail === "string" ? JSON.parse(detail) : detail)?.skippedSampled,
+    1,
+  );
 });
 
 test("a State's window leaves out only recently sampled cases, and the window is at least 12 months", async () => {
-  const { sampledCaseKeys, firstMonth } = await import("../src/domain/sampleWall.js");
+  const { sampledCaseKeys, firstMonth } =
+    await import("../src/domain/sampleWall.js");
   assert.equal(firstMonth(new Date("2026-10-16T00:00:00Z"), 12), "2025-11");
   const e = await bootWorld();
   const agency = e.cfg.agencyId;
-  await e.db.query("INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('u1',$1,'u1@example.test','u1','human','active')", [agency]);
-  for (const [m, n, r] of [["2024-01", "3001", "R-1"], ["2026-09", "3002", "R-2"]])
-    await e.db.query("INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,$2,'Active',$3,$4,'u1')", [agency, m, r, n]);
+  await e.db.query(
+    "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ('u1',$1,'u1@example.test','u1','human','active')",
+    [agency],
+  );
+  for (const [m, n, r] of [
+    ["2024-01", "3001", "R-1"],
+    ["2026-09", "3002", "R-2"],
+  ])
+    await e.db.query(
+      "INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,$2,'Active',$3,$4,'u1')",
+      [agency, m, r, n],
+    );
   const all = await sampledCaseKeys(e.db, agency, KEY);
   assert.equal(all.size, 2);
-  const recent = await sampledCaseKeys(e.db, agency, KEY, 12, new Date("2026-10-16T00:00:00Z"));
+  const recent = await sampledCaseKeys(
+    e.db,
+    agency,
+    KEY,
+    12,
+    new Date("2026-10-16T00:00:00Z"),
+  );
   assert.deepEqual([...recent], [caseKeyOf(KEY, "3002")]);
 });
 
@@ -60,5 +109,12 @@ test("the QC safeguard defaults are the FNS-safe ones, and a window under 12 mon
   const block = AgencyConfigSchema.shape.qcSafeguards;
   assert.equal(block.safeParse({ sampleWallMonths: 6 }).success, false);
   assert.equal(block.safeParse({ ruleZ: 1.5 }).success, false);
-  assert.equal(block.safeParse({ sampleWallMonths: 24, ruleZ: 3, errorLabel: "any_variance" }).success, true);
+  assert.equal(
+    block.safeParse({
+      sampleWallMonths: 24,
+      ruleZ: 3,
+      errorLabel: "any_variance",
+    }).success,
+    true,
+  );
 });

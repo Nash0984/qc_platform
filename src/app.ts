@@ -154,7 +154,9 @@ export async function buildApp(d: Deps): Promise<{
   );
   const audit = new Audit(d.db, d.cfg.agencyId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
-  await bindAgency(d.db, d.cfg.agencyId, { allowOwner: process.env.NODE_ENV !== 'production' });
+  await bindAgency(d.db, d.cfg.agencyId, {
+    allowOwner: process.env.NODE_ENV !== "production",
+  });
   await seedRules(d.db);
   await syncWorkflowMarks(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);
@@ -217,8 +219,12 @@ export async function buildApp(d: Deps): Promise<{
   const alertSvc = new AlertService(d.db, d.cfg, audit, () =>
     svc.officeRates(),
   );
-  const qaFlags = new QaFlagService(d.db, d.cfg, audit, () => caseKeyFrom(loadDataKey()), (listId, date, n) =>
-    alertSvc.announceFlagList(listId, date, n),
+  const qaFlags = new QaFlagService(
+    d.db,
+    d.cfg,
+    audit,
+    () => caseKeyFrom(loadDataKey()),
+    (listId, date, n) => alertSvc.announceFlagList(listId, date, n),
   );
   const trainingSvc = new TrainingService(d.db, d.cfg, audit, alertSvc);
   const preApproval = new PreApprovalService(d.db, d.cfg, audit, () =>
@@ -332,7 +338,14 @@ export async function buildApp(d: Deps): Promise<{
   });
   registerScimRoutes(app, {
     cfg: d.cfg,
-    svc: new ScimService(d.db, d.cfg, audit, auth, prov, `${d.baseUrl}/scim/v2`),
+    svc: new ScimService(
+      d.db,
+      d.cfg,
+      audit,
+      auth,
+      prov,
+      `${d.baseUrl}/scim/v2`,
+    ),
   });
   registerStaffRoutes(app, {
     svc: new StaffService(d.db, d.cfg, audit),

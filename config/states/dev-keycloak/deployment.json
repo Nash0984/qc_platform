@@ -30,51 +30,21 @@
     "idpRoleMapping": {
       "claim": "groups",
       "map": {
-        "qcp-qc_reviewer": [
-          "qc_reviewer"
-        ],
-        "qcp-qc_supervisor": [
-          "qc_supervisor"
-        ],
-        "qcp-qc_director": [
-          "qc_director"
-        ],
-        "qcp-policy_staff": [
-          "policy_staff"
-        ],
-        "qcp-trainer": [
-          "trainer"
-        ],
-        "qcp-iee_supervisor": [
-          "iee_supervisor"
-        ],
-        "qcp-iee_worker": [
-          "iee_worker"
-        ],
-        "qcp-county_staff": [
-          "county_staff"
-        ],
-        "qcp-call_center_staff": [
-          "call_center_staff"
-        ],
-        "qcp-fns_reviewer": [
-          "fns_reviewer"
-        ],
-        "qcp-system_admin": [
-          "system_admin"
-        ],
-        "qcp-security_auditor": [
-          "security_auditor"
-        ],
-        "qcp-security_manager": [
-          "security_manager"
-        ],
-        "qcp-qa_contractor": [
-          "qa_contractor"
-        ],
-        "qcp-qa_vendor": [
-          "qa_vendor"
-        ]
+        "qcp-qc_reviewer": ["qc_reviewer"],
+        "qcp-qc_supervisor": ["qc_supervisor"],
+        "qcp-qc_director": ["qc_director"],
+        "qcp-policy_staff": ["policy_staff"],
+        "qcp-trainer": ["trainer"],
+        "qcp-iee_supervisor": ["iee_supervisor"],
+        "qcp-iee_worker": ["iee_worker"],
+        "qcp-county_staff": ["county_staff"],
+        "qcp-call_center_staff": ["call_center_staff"],
+        "qcp-fns_reviewer": ["fns_reviewer"],
+        "qcp-system_admin": ["system_admin"],
+        "qcp-security_auditor": ["security_auditor"],
+        "qcp-security_manager": ["security_manager"],
+        "qcp-qa_contractor": ["qa_contractor"],
+        "qcp-qa_vendor": ["qa_vendor"]
       }
     }
   },

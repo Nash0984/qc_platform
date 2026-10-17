@@ -85,7 +85,11 @@ function Answer({ flag, onDone }: { flag: Flag; onDone: () => void }) {
   const needReason = outcome === "not_needed";
   const chk = useCheck([
     ["outcome", !!outcome, "Choose what you did"],
-    ["reason", !needReason || reason.trim().length >= 10, "Write at least 10 characters on why it is not needed"],
+    [
+      "reason",
+      !needReason || reason.trim().length >= 10,
+      "Write at least 10 characters on why it is not needed",
+    ],
   ]);
   const save = chk.submit(async () => {
     setBusy(true);
@@ -289,7 +293,9 @@ function Lookup({
                 }}
               />
               <button className="usa-button" type="submit" disabled={busy}>
-                <span className="usa-search__submit-text">Look up the case</span>
+                <span className="usa-search__submit-text">
+                  Look up the case
+                </span>
               </button>
             </div>
           )}
@@ -409,7 +415,11 @@ export default function PreApprovalChecks() {
               {v.checkedAt
                 ? `No cases are listed. The last check ran ${when(v.checkedAt)}. Checks run on the schedule your State sets.`
                 : "No check has run yet. Checks run on the schedule your State sets."}{" "}
-              To check one case now, use <a className="usa-link" href="#lookup-case">Look up a case</a> above.
+              To check one case now, use{" "}
+              <a className="usa-link" href="#lookup-case">
+                Look up a case
+              </a>{" "}
+              above.
             </Empty>
           </Panel>
         ) : (

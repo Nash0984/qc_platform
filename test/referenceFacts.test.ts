@@ -18,6 +18,10 @@ test("the reference data carries the due-soon window, the 30-day period and the 
   const r: any = (await e.call(jar, "GET", "/api/reference")).json;
   assert.equal(r.dueSoonDays, 14);
   assert.equal(r.processingDays, 30);
-  assert.ok(r.figures.inForce > 0 && r.figures.unchecked >= 0 && r.figures.unchecked <= r.figures.inForce);
+  assert.ok(
+    r.figures.inForce > 0 &&
+      r.figures.unchecked >= 0 &&
+      r.figures.unchecked <= r.figures.inForce,
+  );
   assert.ok(Number.isInteger(r.dispositionDays));
 });

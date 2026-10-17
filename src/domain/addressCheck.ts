@@ -10,40 +10,69 @@
  * Access: none - a pure helper; the letter service decides who may prepare and review letters.
  */
 
-export type AddressResult = { result: 'ok' } | { result: 'moved'; correctedAddress: string } | { result: 'undeliverable' };
-export interface AddressCheckProvider { name: string; check(address: string): Promise<AddressResult> }
+export type AddressResult =
+  | { result: "ok" }
+  | { result: "moved"; correctedAddress: string }
+  | { result: "undeliverable" };
+export interface AddressCheckProvider {
+  name: string;
+  check(address: string): Promise<AddressResult>;
+}
 /** What the letter record keeps. `unavailable` means the service did not answer; the letter goes ahead. */
-export type AddressCheckOutcome = (AddressResult & { provider: string }) | { result: 'unavailable'; provider: string } | { result: 'not_checked'; provider: null };
+export type AddressCheckOutcome =
+  | (AddressResult & { provider: string })
+  | { result: "unavailable"; provider: string }
+  | { result: "not_checked"; provider: null };
 
 /**
  * For tests and demos only. An address that contains `[MOVED: new address]` comes back moved to that address, `[UNDELIVERABLE]` comes back undeliverable, `[OUTAGE]` makes the service fail, and anything else is fine.
  * It is refused in a production deployment.
  */
 export const testAddressProvider: AddressCheckProvider = {
-  name: 'test-addresses',
+  name: "test-addresses",
   async check(address) {
-    if (address.includes('[OUTAGE]')) throw new Error('service unavailable');
+    if (address.includes("[OUTAGE]")) throw new Error("service unavailable");
     const moved = /\[MOVED:\s*([^\]]+)\]/.exec(address);
-    if (moved) return { result: 'moved', correctedAddress: moved[1].trim() };
-    if (address.includes('[UNDELIVERABLE]')) return { result: 'undeliverable' };
-    return { result: 'ok' };
+    if (moved) return { result: "moved", correctedAddress: moved[1].trim() };
+    if (address.includes("[UNDELIVERABLE]")) return { result: "undeliverable" };
+    return { result: "ok" };
   },
 };
 
-const registry = new Map<string, AddressCheckProvider>([[testAddressProvider.name, testAddressProvider]]);
+const registry = new Map<string, AddressCheckProvider>([
+  [testAddressProvider.name, testAddressProvider],
+]);
 /** @public Extension point: a State deployment registers its vendor here at start-up. No caller in this repo yet. */
-export function registerAddressProvider(p: AddressCheckProvider): void { registry.set(p.name, p); }
+export function registerAddressProvider(p: AddressCheckProvider): void {
+  registry.set(p.name, p);
+}
 
 /**
  * Runs the State's configured check. With no provider configured the letter is simply not checked. A provider that fails, times out, is unknown, or is the test provider in production gives `unavailable`: the letter is never blocked by the check itself.
  */
-export async function checkAddress(address: string, cfg: { provider?: string; timeoutMs?: number; production: boolean }): Promise<AddressCheckOutcome> {
-  if (!cfg.provider) return { result: 'not_checked', provider: null };
+export async function checkAddress(
+  address: string,
+  cfg: { provider?: string; timeoutMs?: number; production: boolean },
+): Promise<AddressCheckOutcome> {
+  if (!cfg.provider) return { result: "not_checked", provider: null };
   const p = registry.get(cfg.provider);
-  if (!p || (p.name === testAddressProvider.name && cfg.production)) return { result: 'unavailable', provider: cfg.provider };
+  if (!p || (p.name === testAddressProvider.name && cfg.production))
+    return { result: "unavailable", provider: cfg.provider };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const r = await Promise.race([p.check(address), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('timeout')), cfg.timeoutMs ?? 5000); })]);
+    const r = await Promise.race([
+      p.check(address),
+      new Promise<never>((_, no) => {
+        timer = setTimeout(
+          () => no(new Error("timeout")),
+          cfg.timeoutMs ?? 5000,
+        );
+      }),
+    ]);
     return { ...r, provider: p.name };
-  } catch { return { result: 'unavailable', provider: p.name }; } finally { if (timer) clearTimeout(timer); }
+  } catch {
+    return { result: "unavailable", provider: p.name };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }

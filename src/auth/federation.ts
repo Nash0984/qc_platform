@@ -10,7 +10,11 @@
  * Access: none before sign-in; this establishes the session. The local second factor still applies unless the provider is trusted to assert MFA. The hourly check keeps only the caller's own fully signed-in session from the same provider for the same person; any failure ends that session.
  */
 import * as client from "openid-client";
-import { SAML, ValidateInResponseTo, type CacheProvider } from "@node-saml/node-saml";
+import {
+  SAML,
+  ValidateInResponseTo,
+  type CacheProvider,
+} from "@node-saml/node-saml";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { Db } from "../db/client.js";
@@ -69,15 +73,24 @@ export interface RoundTrip {
 /** A display name from the usual SAML attributes (displayName, or given name plus surname), if the provider sends one. */
 function samlName(a: Record<string, unknown>): string | undefined {
   const one = (v: unknown) => (Array.isArray(v) ? v[0] : v);
-  const str = (v: unknown) => (typeof one(v) === "string" && String(one(v)).trim() ? String(one(v)).trim() : undefined);
-  const full = [str(a.givenName ?? a.firstName), str(a.sn ?? a.surname ?? a.lastName)].filter(Boolean).join(" ");
+  const str = (v: unknown) =>
+    typeof one(v) === "string" && String(one(v)).trim()
+      ? String(one(v)).trim()
+      : undefined;
+  const full = [
+    str(a.givenName ?? a.firstName),
+    str(a.sn ?? a.surname ?? a.lastName),
+  ]
+    .filter(Boolean)
+    .join(" ");
   return str(a.displayName) ?? (full || undefined);
 }
 
 /** Same browser that started the trip, compared by hash in constant time. */
 function sameBrowser(stored: unknown, presented: string | undefined): boolean {
   if (typeof stored !== "string" || !presented) return false;
-  const a = Buffer.from(stored), b = Buffer.from(sha256(presented));
+  const a = Buffer.from(stored),
+    b = Buffer.from(sha256(presented));
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
@@ -253,7 +266,11 @@ export class Federation {
     const v = JSON.parse(ch.value);
     if (v.id !== id) throw new AuthError("bad_state", "Provider mismatch", 400);
     if (!sameBrowser(v.browser, browser))
-      throw new AuthError("bad_state", "Sign-in must finish in the browser that started it", 400);
+      throw new AuthError(
+        "bad_state",
+        "Sign-in must finish in the browser that started it",
+        400,
+      );
     let tokens;
     try {
       tokens = await client.authorizationCodeGrant(cfg, currentUrl, {
@@ -264,8 +281,13 @@ export class Federation {
     } catch (e) {
       // The provider refused (for example, the person is switched off there) or its answer did not check out.
       // A session that came back for its hourly check ends here (DE-7.4).
-      if (v.sessionHash) await this.recheckFailed(v.sessionHash, p.id, "provider_refused");
-      throw new AuthError("idp_refused", "Your State sign-in did not let you in. Sign in again, or ask your State's help desk.", 401);
+      if (v.sessionHash)
+        await this.recheckFailed(v.sessionHash, p.id, "provider_refused");
+      throw new AuthError(
+        "idp_refused",
+        "Your State sign-in did not let you in. Sign in again, or ask your State's help desk.",
+        401,
+      );
     }
     const claims: any = tokens.claims()!;
     return this.finish(
@@ -276,8 +298,7 @@ export class Federation {
         emailVerified: claims.email_verified === true,
         name: claims.name,
         groups: claims[this.cfg.auth.idpRoleMapping.claim] as
-          | string[]
-          | undefined,
+          string[] | undefined,
         staffRef: this.staffRefOf(claims),
         mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
       },
@@ -372,7 +393,11 @@ export class Federation {
       return { ended: 0 };
     }
     const ended = (
-      await q<any>(this.db, "SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL", [u.id])
+      await q<any>(
+        this.db,
+        "SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL",
+        [u.id],
+      )
     ).length;
     await this.auth.revokeSessions(u.id);
     await this.audit.append({
@@ -445,7 +470,11 @@ export class Federation {
       ({ profile } = await saml.validatePostResponseAsync(body));
     } catch {
       await this.samlFailedTrip(id, body, browser);
-      throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
+      throw new AuthError(
+        "saml_invalid",
+        "Sign-in response was not valid",
+        400,
+      );
     }
     if (!profile)
       throw new AuthError(
@@ -460,10 +489,18 @@ export class Federation {
       ? await one<any>(
           this.db,
           "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_assertion','used',$2) ON CONFLICT (id) DO NOTHING RETURNING id",
-          ["samlassert:" + String(assertionId).slice(0, 200), new Date(Date.now() + CHALLENGE_MS)],
+          [
+            "samlassert:" + String(assertionId).slice(0, 200),
+            new Date(Date.now() + CHALLENGE_MS),
+          ],
         )
       : null;
-    if (!fresh) throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
+    if (!fresh)
+      throw new AuthError(
+        "saml_invalid",
+        "Sign-in response was not valid",
+        400,
+      );
     // Each request is answered once: the round-trip row for this request id is deleted as it is read.
     const tripRow = await one<any>(
       this.db,
@@ -471,10 +508,22 @@ export class Federation {
       ["samltrip:" + String(profile.inResponseTo ?? "")],
     );
     const trip = tripRow ? JSON.parse(tripRow.value) : null;
-    if (!trip || trip.id !== id || new Date(tripRow.expires_at).getTime() <= Date.now())
-      throw new AuthError("saml_invalid", "Sign-in response was not valid", 400);
+    if (
+      !trip ||
+      trip.id !== id ||
+      new Date(tripRow.expires_at).getTime() <= Date.now()
+    )
+      throw new AuthError(
+        "saml_invalid",
+        "Sign-in response was not valid",
+        400,
+      );
     if (!sameBrowser(trip.browser, browser))
-      throw new AuthError("bad_state", "Sign-in must finish in the browser that started it", 400);
+      throw new AuthError(
+        "bad_state",
+        "Sign-in must finish in the browser that started it",
+        400,
+      );
     const attrs: any = profile.attributes ?? {};
     const groups = p.groupAttribute
       ? ([] as string[]).concat(attrs[p.groupAttribute] ?? [])
@@ -502,18 +551,36 @@ export class Federation {
    * hourly check, that trip is used up and its session ends, as an OIDC refusal does (DE-7.4). The request id is read from the unchecked answer,
    * so it only selects a trip that the same browser's cookie must also match; nothing is granted from it.
    */
-  private async samlFailedTrip(id: string, body: { SAMLResponse?: string }, browser?: string) {
+  private async samlFailedTrip(
+    id: string,
+    body: { SAMLResponse?: string },
+    browser?: string,
+  ) {
     let reqId: string | undefined;
     try {
-      reqId = /\bInResponseTo="([A-Za-z0-9_-]{1,100})"/.exec(Buffer.from(String(body.SAMLResponse ?? ""), "base64").toString("utf8"))?.[1];
+      reqId = /\bInResponseTo="([A-Za-z0-9_-]{1,100})"/.exec(
+        Buffer.from(String(body.SAMLResponse ?? ""), "base64").toString("utf8"),
+      )?.[1];
     } catch {
       return;
     }
     if (!reqId) return;
-    const row = await one<any>(this.db, "SELECT value FROM challenges WHERE id=$1 AND kind='saml'", ["samltrip:" + reqId]);
+    const row = await one<any>(
+      this.db,
+      "SELECT value FROM challenges WHERE id=$1 AND kind='saml'",
+      ["samltrip:" + reqId],
+    );
     const trip = row ? JSON.parse(row.value) : null;
-    if (!trip || trip.id !== id || !trip.sessionHash || !sameBrowser(trip.browser, browser)) return;
-    await this.db.query("DELETE FROM challenges WHERE id=$1 AND kind='saml'", ["samltrip:" + reqId]);
+    if (
+      !trip ||
+      trip.id !== id ||
+      !trip.sessionHash ||
+      !sameBrowser(trip.browser, browser)
+    )
+      return;
+    await this.db.query("DELETE FROM challenges WHERE id=$1 AND kind='saml'", [
+      "samltrip:" + reqId,
+    ]);
     await this.recheckFailed(trip.sessionHash, id, "provider_refused");
   }
 
@@ -527,7 +594,11 @@ export class Federation {
   }
 
   /** Ends the session whose hourly check failed and records why (DE-7.4; NIST 800-53 AC-2(4)). */
-  private async recheckFailed(sessionHash: string, provider: string, reason: string) {
+  private async recheckFailed(
+    sessionHash: string,
+    provider: string,
+    reason: string,
+  ) {
     const ended = await this.auth.endSession(sessionHash);
     await this.audit.append({
       actorId: ended,
@@ -542,11 +613,19 @@ export class Federation {
     id: Asserted & { mfa: boolean },
     ctx: { ip?: string; ua?: string },
     trip: RoundTrip = {},
-  ): Promise<{ token: string; csrf: string; stage: string; returnTo?: string }> {
+  ): Promise<{
+    token: string;
+    csrf: string;
+    stage: string;
+    returnTo?: string;
+  }> {
     const ref: ProviderRef = {
       id: p.id,
       kind: p.kind,
-      issuer: p.kind === "oidc" ? (p as OidcProvider).issuer : samlIssuerOf(p as SamlProvider),
+      issuer:
+        p.kind === "oidc"
+          ? (p as OidcProvider).issuer
+          : samlIssuerOf(p as SamlProvider),
       jitProvision: !!p.jitProvision,
       accountResolution: p.accountResolution ?? "subject",
     };
@@ -557,11 +636,19 @@ export class Federation {
     } catch (e) {
       // The hourly check failed (switched off, no role left, identity removed): the session that asked for it ends now.
       if (trip.sessionHash)
-        await this.recheckFailed(trip.sessionHash, p.id, (e as AuthError).code ?? "refused");
+        await this.recheckFailed(
+          trip.sessionHash,
+          p.id,
+          (e as AuthError).code ?? "refused",
+        );
       throw e;
     }
     if (trip.sessionHash) {
-      const kept = await this.auth.confirmFromProvider(trip.sessionHash, u.id, p.id);
+      const kept = await this.auth.confirmFromProvider(
+        trip.sessionHash,
+        u.id,
+        p.id,
+      );
       if (kept) {
         await this.audit.append({
           actorId: u.id,
@@ -578,13 +665,22 @@ export class Federation {
           actorId: ended,
           action: "auth.recheck",
           outcome: "failure",
-          detail: { provider: p.id, reason: ended === u.id ? "session_not_kept" : "other_person" },
+          detail: {
+            provider: p.id,
+            reason: ended === u.id ? "session_not_kept" : "other_person",
+          },
         });
     }
     const skipLocal = !!(p.trustIdpMfa && id.mfa);
     const has = await this.auth.hasMfa(u.id);
     const stage = skipLocal ? "full" : has ? "pending" : "enroll";
-    const s = await this.auth.newSession(u.id, stage, ctx, skipLocal ? 2 : 1, p.id);
+    const s = await this.auth.newSession(
+      u.id,
+      stage,
+      ctx,
+      skipLocal ? 2 : 1,
+      p.id,
+    );
     await this.audit.append({
       actorId: u.id,
       action: "auth.federated",

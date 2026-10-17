@@ -16,6 +16,7 @@ rules/
 ```
 
 Rules
+
 - File name is the citation unit. The citation is also on every rule, with a quoted source text and evidence tier.
 - Dated values live inside the rule (`effective.from`), never in a file per year.
 - A state or office file never copies a federal rule. It declares what it overrides.

@@ -15,8 +15,7 @@ import { DEMO_IEE_STAFF, DEMO_PASSWORD, DEMO_USERS } from "../demo/seed.js";
 /** Group name for a role, as the identity provider sends it in the `groups` claim. The development State maps each one back to its role. */
 export const groupFor = (role: string) => `qcp-${role}`;
 export const DEV_CLIENT_ID = "qc-platform";
-export const DEV_CLIENT_SECRET =
-  "example-dev-only-qc-platform-client-secret";
+export const DEV_CLIENT_SECRET = "example-dev-only-qc-platform-client-secret";
 export const DEV_REALM = "qc-demo";
 
 /** The human roles from the shared policy. Service roles sign in with keys, so they get no group. */

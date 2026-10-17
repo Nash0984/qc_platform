@@ -34,12 +34,8 @@
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": [
-        "http://localhost:3000/api/auth/oidc/keycloak/callback"
-      ],
-      "webOrigins": [
-        "http://localhost:3000"
-      ],
+      "redirectUris": ["http://localhost:3000/api/auth/oidc/keycloak/callback"],
+      "webOrigins": ["http://localhost:3000"],
       "frontchannelLogout": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
@@ -138,9 +134,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-qc_supervisor"
-      ]
+      "groups": ["/qcp-qc_supervisor"]
     },
     {
       "username": "reviewer1@demo.example",
@@ -156,9 +150,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-qc_reviewer"
-      ]
+      "groups": ["/qcp-qc_reviewer"]
     },
     {
       "username": "reviewer2@demo.example",
@@ -174,9 +166,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-qc_reviewer"
-      ]
+      "groups": ["/qcp-qc_reviewer"]
     },
     {
       "username": "director@demo.example",
@@ -192,9 +182,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-qc_director"
-      ]
+      "groups": ["/qcp-qc_director"]
     },
     {
       "username": "policy@demo.example",
@@ -210,9 +198,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-policy_staff"
-      ]
+      "groups": ["/qcp-policy_staff"]
     },
     {
       "username": "county@demo.example",
@@ -228,9 +214,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-county_staff"
-      ]
+      "groups": ["/qcp-county_staff"]
     },
     {
       "username": "fns@demo.example",
@@ -246,9 +230,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-fns_reviewer"
-      ]
+      "groups": ["/qcp-fns_reviewer"]
     },
     {
       "username": "admin@demo.example",
@@ -264,9 +246,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-system_admin"
-      ]
+      "groups": ["/qcp-system_admin"]
     },
     {
       "username": "securitymgr@demo.example",
@@ -282,9 +262,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-security_manager"
-      ]
+      "groups": ["/qcp-security_manager"]
     },
     {
       "username": "auditor@demo.example",
@@ -300,9 +278,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-security_auditor"
-      ]
+      "groups": ["/qcp-security_auditor"]
     },
     {
       "username": "trainer@demo.example",
@@ -318,9 +294,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-trainer"
-      ]
+      "groups": ["/qcp-trainer"]
     },
     {
       "username": "callcenter@demo.example",
@@ -336,9 +310,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-call_center_staff"
-      ]
+      "groups": ["/qcp-call_center_staff"]
     },
     {
       "username": "qacontractor@demo.example",
@@ -354,9 +326,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-qa_contractor"
-      ]
+      "groups": ["/qcp-qa_contractor"]
     },
     {
       "username": "qavendor@demo.example",
@@ -372,9 +342,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-qa_vendor"
-      ]
+      "groups": ["/qcp-qa_vendor"]
     },
     {
       "username": "ieesupervisor@demo.example",
@@ -384,9 +352,7 @@
       "firstName": "Grace",
       "lastName": "Lindqvist",
       "attributes": {
-        "staff_id": [
-          "DEMO-S1"
-        ]
+        "staff_id": ["DEMO-S1"]
       },
       "credentials": [
         {
@@ -395,9 +361,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-iee_supervisor"
-      ]
+      "groups": ["/qcp-iee_supervisor"]
     },
     {
       "username": "ieeworker@demo.example",
@@ -407,9 +371,7 @@
       "firstName": "Victor",
       "lastName": "Almeida",
       "attributes": {
-        "staff_id": [
-          "DEMO-W1"
-        ]
+        "staff_id": ["DEMO-W1"]
       },
       "credentials": [
         {
@@ -418,9 +380,7 @@
           "temporary": false
         }
       ],
-      "groups": [
-        "/qcp-iee_worker"
-      ]
+      "groups": ["/qcp-iee_worker"]
     }
   ]
 }

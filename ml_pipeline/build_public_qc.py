@@ -43,7 +43,9 @@ print("columns in every file:", len(common))
 qc = pd.concat([f[common] for f in frames], ignore_index=True)
 
 # Sample month as a real date (YRMONTH is YYYYMM).
-qc["SAMPLE_MONTH"] = pd.to_datetime(qc["YRMONTH"].astype(int).astype(str), format="%Y%m")
+qc["SAMPLE_MONTH"] = pd.to_datetime(
+    qc["YRMONTH"].astype(int).astype(str), format="%Y%m"
+)
 # Profiling target only: any payment error the reviewer recorded, of any size. The training label is decided at step 3.
 qc["ANY_ERROR"] = qc["STATUS"].isin([2, 3]).astype(int)
 

@@ -25,17 +25,27 @@ export function registerAuthRoutes(h: Hub): void {
    * The hourly provider check for a session from a State identity provider (DE-7.4), or null for any other session.
    * The web app takes the trip on the person's next page change after `earlyAt`, so few people are stopped in the middle of a form; at `dueAt` the server refuses everything else.
    */
-  const recheckOf = (s: { idpProvider: string | null; recheckDueAt: Date | null; recheckDue: boolean }) => {
+  const recheckOf = (s: {
+    idpProvider: string | null;
+    recheckDueAt: Date | null;
+    recheckDue: boolean;
+  }) => {
     if (!s.idpProvider || !s.recheckDueAt) return null;
-    const o = d.cfg.auth.oidc.providers.find((x: any) => x.id === s.idpProvider);
-    const m = o ? null : d.cfg.auth.saml.providers.find((x: any) => x.id === s.idpProvider);
+    const o = d.cfg.auth.oidc.providers.find(
+      (x: any) => x.id === s.idpProvider,
+    );
+    const m = o
+      ? null
+      : d.cfg.auth.saml.providers.find((x: any) => x.id === s.idpProvider);
     if (!o && !m) return null;
     const period = d.cfg.auth.session.idpRecheckMinutes * 60_000;
     const lead = Math.min(10 * 60_000, period / 4);
     return {
       provider: s.idpProvider,
       label: (o ?? m)!.label as string,
-      start: o ? `/api/auth/oidc/${encodeURIComponent(s.idpProvider)}/start` : `/api/auth/saml/${encodeURIComponent(s.idpProvider)}/login`,
+      start: o
+        ? `/api/auth/oidc/${encodeURIComponent(s.idpProvider)}/start`
+        : `/api/auth/saml/${encodeURIComponent(s.idpProvider)}/login`,
       dueAt: s.recheckDueAt.toISOString(),
       earlyAt: new Date(s.recheckDueAt.getTime() - lead).toISOString(),
       due: s.recheckDue,
@@ -94,7 +104,13 @@ export function registerAuthRoutes(h: Hub): void {
     const s = req.sess;
     if (!s) return { authenticated: false };
     // While the hourly check is due, the web app learns only that it must go back to the provider (DE-7.4).
-    if (s.recheckDue) return { authenticated: true, stage: s.stage, csrf: s.csrf, recheck: recheckOf(s) };
+    if (s.recheckDue)
+      return {
+        authenticated: true,
+        stage: s.stage,
+        csrf: s.csrf,
+        recheck: recheckOf(s),
+      };
     const p = s.principal;
     const perms = [...auth.policy.permissionsOf(p)];
     return {
@@ -201,9 +217,16 @@ export function registerAuthRoutes(h: Hub): void {
   // One random value per browser ties each provider round trip to the browser that started it (RFC 9700 sec. 4.7.1).
   // SameSite=None over https because a SAML provider returns with a cross-site POST; HttpOnly, Secure, 10 minutes.
   // Over https the name takes the __Host- prefix (Secure, path /, no Domain), so a sibling site cannot plant a known value.
-  const tripSecure = d.secureCookies ?? new URL(d.baseUrl).protocol === "https:";
+  const tripSecure =
+    d.secureCookies ?? new URL(d.baseUrl).protocol === "https:";
   const tripCookie = `${tripSecure ? "__Host-" : ""}${cookieName}_trip`;
-  const tripCookieOpts = { httpOnly: true, secure: tripSecure, sameSite: (tripSecure ? "none" : "lax") as "none" | "lax", path: "/", maxAge: 600 };
+  const tripCookieOpts = {
+    httpOnly: true,
+    secure: tripSecure,
+    sameSite: (tripSecure ? "none" : "lax") as "none" | "lax",
+    path: "/",
+    maxAge: 600,
+  };
   const browserOf = (req: FastifyRequest, reply: FastifyReply): string => {
     const have = req.cookies[tripCookie];
     const v = have && /^[A-Za-z0-9_-]{43}$/.test(have) ? have : token(32);
@@ -212,27 +235,59 @@ export function registerAuthRoutes(h: Hub): void {
   };
   const tripOf = (req: FastifyRequest, reply: FastifyReply): RoundTrip => ({
     browser: browserOf(req, reply),
-    returnTo: (req.query as { return?: unknown } | undefined)?.return as string | undefined,
-    sessionHash: req.sess && req.sess.idpProvider === (req.params as any).id && req.sess.stage === "full" ? req.sess.idHash : undefined,
+    returnTo: (req.query as { return?: unknown } | undefined)?.return as
+      string | undefined,
+    sessionHash:
+      req.sess &&
+      req.sess.idpProvider === (req.params as any).id &&
+      req.sess.stage === "full"
+        ? req.sess.idHash
+        : undefined,
   });
-  const backTo = (s: { returnTo?: string }) => (s.returnTo ? `/#${s.returnTo}` : "/");
+  const backTo = (s: { returnTo?: string }) =>
+    s.returnTo ? `/#${s.returnTo}` : "/";
   /** A failed provider return lands on the sign-in screen with a short code the screen turns into a plain message. Only known codes pass; nothing from the request is echoed. */
-  const SIGNIN_CODES = new Set(["idp_refused", "bad_state", "saml_invalid", "disabled", "no_role", "no_account", "identity_in_use"]);
-  const failedSignIn = async (req: FastifyRequest, reply: FastifyReply, e: unknown) => {
+  const SIGNIN_CODES = new Set([
+    "idp_refused",
+    "bad_state",
+    "saml_invalid",
+    "disabled",
+    "no_role",
+    "no_account",
+    "identity_in_use",
+  ]);
+  const failedSignIn = async (
+    req: FastifyRequest,
+    reply: FastifyReply,
+    e: unknown,
+  ) => {
     if (!(e instanceof AuthError)) throw e;
     // Refusals the account model has not already logged (a return from another browser, a reused or unrequested answer, the provider saying no).
     if (["bad_state", "saml_invalid", "idp_refused"].includes(e.code))
-      await h.audit.append({ action: "auth.federated", outcome: "failure", detail: { provider: (req.params as any).id, reason: e.code } });
-    return reply.redirect(`/?signin=${SIGNIN_CODES.has(e.code) ? e.code : "failed"}`);
+      await h.audit.append({
+        action: "auth.federated",
+        outcome: "failure",
+        detail: { provider: (req.params as any).id, reason: e.code },
+      });
+    return reply.redirect(
+      `/?signin=${SIGNIN_CODES.has(e.code) ? e.code : "failed"}`,
+    );
   };
   app.get("/api/auth/oidc/:id/start", async (req, reply) =>
-    reply.redirect(await fed.oidcStart((req.params as any).id, tripOf(req, reply))),
+    reply.redirect(
+      await fed.oidcStart((req.params as any).id, tripOf(req, reply)),
+    ),
   );
   app.get("/api/auth/oidc/:id/callback", async (req, reply) => {
     const u = new URL(req.url, d.baseUrl);
     let s;
     try {
-      s = await fed.oidcCallback((req.params as any).id, u, ctxOf(req), req.cookies[tripCookie]);
+      s = await fed.oidcCallback(
+        (req.params as any).id,
+        u,
+        ctxOf(req),
+        req.cookies[tripCookie],
+      );
     } catch (e) {
       return failedSignIn(req, reply, e);
     }
@@ -250,7 +305,9 @@ export function registerAuthRoutes(h: Hub): void {
     return reply.status(200).send();
   });
   app.get("/api/auth/saml/:id/login", async (req, reply) =>
-    reply.redirect(await fed.samlStart((req.params as any).id, tripOf(req, reply))),
+    reply.redirect(
+      await fed.samlStart((req.params as any).id, tripOf(req, reply)),
+    ),
   );
   app.post("/api/auth/saml/:id/acs", async (req, reply) => {
     let s;

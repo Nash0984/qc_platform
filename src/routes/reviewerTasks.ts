@@ -12,10 +12,16 @@
 /**
  * HTTP route for the signed-in reviewer's task list.
  */
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Principal } from '../policy/permissions.js';
-import type { ReviewerTaskService } from '../domain/reviewerTasks.js';
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Principal } from "../policy/permissions.js";
+import type { ReviewerTaskService } from "../domain/reviewerTasks.js";
 
-export function registerReviewerTaskRoutes(app: FastifyInstance, d: { svc: ReviewerTaskService; principalOf: (req: FastifyRequest) => Promise<Principal> }): void {
-  app.get('/api/my-tasks', async (req) => d.svc.mine(await d.principalOf(req)));
+export function registerReviewerTaskRoutes(
+  app: FastifyInstance,
+  d: {
+    svc: ReviewerTaskService;
+    principalOf: (req: FastifyRequest) => Promise<Principal>;
+  },
+): void {
+  app.get("/api/my-tasks", async (req) => d.svc.mine(await d.principalOf(req)));
 }

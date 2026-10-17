@@ -29,21 +29,76 @@ export const FEATURE_WORDS: Record<FeatureName, Word> = {
   earned_by_hh_size: { name: "earned income per person", kind: "dollars" },
   unearned_by_hh_size: { name: "other income per person", kind: "dollars" },
   gross_by_hh_size: { name: "gross income per person", kind: "dollars" },
-  total_deductions_by_hh_size: { name: "deductions per person", kind: "dollars" },
-  shelter_expenses_by_hh_size: { name: "rent and utilities per person", kind: "dollars" },
+  total_deductions_by_hh_size: {
+    name: "deductions per person",
+    kind: "dollars",
+  },
+  shelter_expenses_by_hh_size: {
+    name: "rent and utilities per person",
+    kind: "dollars",
+  },
   medical_deductions: { name: "medical deduction", kind: "dollars" },
-  rawben_rel_max: { name: "benefit as a share of the maximum for the household size", kind: "share" },
-  unc_rawben_rel_max: { name: "benefit before the minimum and the cap, as a share of the maximum", kind: "share" },
-  utilities_sua: { name: "utility cost level (0 is none, 1 is below the standard, 2 is at or above it)", kind: "plain" },
-  bbce_state_i: { name: "broad-based categorical eligibility", kind: "yesno", yes: "was certified under broad-based categorical eligibility", no: "was not certified under broad-based categorical eligibility" },
-  elderly_disabled_i: { name: "elderly or disabled member", kind: "yesno", yes: "has an elderly or disabled member", no: "has no elderly or disabled member" },
-  children_i: { name: "children", kind: "yesno", yes: "has a child", no: "has no child" },
-  married: { name: "spouse", kind: "yesno", yes: "has a spouse in the household", no: "has no spouse in the household" },
-  homeless: { name: "homeless", kind: "yesno", yes: "is homeless", no: "is not homeless" },
-  expedited_i: { name: "expedited service", kind: "yesno", yes: "is on expedited service", no: "is not on expedited service" },
-  months_since_cert_n: { name: "months since certification", kind: "count", unit: "months" },
-  percent_abawd: { name: "share of members who are able-bodied adults without dependents", kind: "share" },
-  count_divisible_by_100: { name: "round-hundred amounts on the record", kind: "count" },
+  rawben_rel_max: {
+    name: "benefit as a share of the maximum for the household size",
+    kind: "share",
+  },
+  unc_rawben_rel_max: {
+    name: "benefit before the minimum and the cap, as a share of the maximum",
+    kind: "share",
+  },
+  utilities_sua: {
+    name: "utility cost level (0 is none, 1 is below the standard, 2 is at or above it)",
+    kind: "plain",
+  },
+  bbce_state_i: {
+    name: "broad-based categorical eligibility",
+    kind: "yesno",
+    yes: "was certified under broad-based categorical eligibility",
+    no: "was not certified under broad-based categorical eligibility",
+  },
+  elderly_disabled_i: {
+    name: "elderly or disabled member",
+    kind: "yesno",
+    yes: "has an elderly or disabled member",
+    no: "has no elderly or disabled member",
+  },
+  children_i: {
+    name: "children",
+    kind: "yesno",
+    yes: "has a child",
+    no: "has no child",
+  },
+  married: {
+    name: "spouse",
+    kind: "yesno",
+    yes: "has a spouse in the household",
+    no: "has no spouse in the household",
+  },
+  homeless: {
+    name: "homeless",
+    kind: "yesno",
+    yes: "is homeless",
+    no: "is not homeless",
+  },
+  expedited_i: {
+    name: "expedited service",
+    kind: "yesno",
+    yes: "is on expedited service",
+    no: "is not on expedited service",
+  },
+  months_since_cert_n: {
+    name: "months since certification",
+    kind: "count",
+    unit: "months",
+  },
+  percent_abawd: {
+    name: "share of members who are able-bodied adults without dependents",
+    kind: "share",
+  },
+  count_divisible_by_100: {
+    name: "round-hundred amounts on the record",
+    kind: "count",
+  },
 };
 
 const OPS: Record<Condition["op"], string> = {
@@ -53,7 +108,13 @@ const OPS: Record<Condition["op"], string> = {
   "<=": "is at most",
 };
 const holds = (c: Condition, x: number) =>
-  c.op === ">" ? x > c.value : c.op === ">=" ? x >= c.value : c.op === "<" ? x < c.value : x <= c.value;
+  c.op === ">"
+    ? x > c.value
+    : c.op === ">="
+      ? x >= c.value
+      : c.op === "<"
+        ? x < c.value
+        : x <= c.value;
 const money = (n: number) =>
   `$${(Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
@@ -68,12 +129,18 @@ export function plainCondition(c: Condition): string {
     if (atZero && !atOne) return w.no!;
   }
   const n =
-    w.kind === "dollars" ? money(c.value) : w.kind === "share" ? pct(c.value) : String(c.value) + (w.unit ? ` ${w.unit}` : "");
+    w.kind === "dollars"
+      ? money(c.value)
+      : w.kind === "share"
+        ? pct(c.value)
+        : String(c.value) + (w.unit ? ` ${w.unit}` : "");
   return `${w.name} ${OPS[c.op]} ${n}`;
 }
 
 /** A whole rule in plain words: the case "matches" when every test holds. */
 export function plainRule(r: Pick<SecondLookRule, "conditions">): string {
   const parts = r.conditions.map(plainCondition);
-  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return parts.length === 1
+    ? parts[0]!
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }

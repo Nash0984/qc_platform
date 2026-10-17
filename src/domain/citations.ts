@@ -19,4 +19,3 @@ export const CITES = {
   review_date_month: "7 CFR 275.12(a)",
   regional_agreement: "7 CFR 275.3(d)",
 } as const;
-

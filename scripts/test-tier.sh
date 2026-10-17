@@ -11,13 +11,19 @@ set -eu
 cd "$(dirname "$0")/.."
 tier="${1:-all}"
 keep='access.matrix|routes.guard'
-fast() { grep -LE "apiEnv|bootWorld|seedDemo" test/*.test.ts; grep -lE "$keep" test/*.test.ts | grep -E "$keep"; }
+fast() {
+  grep -LE "apiEnv|bootWorld|seedDemo" test/*.test.ts
+  grep -lE "$keep" test/*.test.ts | grep -E "$keep"
+}
 all() { ls test/*.test.ts; }
 case "$tier" in
-  fast) files=$(fast | sort -u) ;;
-  slow) files=$(comm -23 <(all | sort -u) <(fast | sort -u)) ;;
-  all) files=$(all) ;;
-  *) echo "usage: test-tier.sh fast|slow|all" >&2; exit 2 ;;
+fast) files=$(fast | sort -u) ;;
+slow) files=$(comm -23 <(all | sort -u) <(fast | sort -u)) ;;
+all) files=$(all) ;;
+*)
+  echo "usage: test-tier.sh fast|slow|all" >&2
+  exit 2
+  ;;
 esac
 # shellcheck disable=SC2086
 exec node --import tsx --test $files

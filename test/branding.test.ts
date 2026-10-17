@@ -9,43 +9,113 @@
  * Data handled: invented brand values; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { AgencyConfigSchema, loadStateConfig, validateInvariants } from '../src/config.js';
-import { apiEnv } from './support.js';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  AgencyConfigSchema,
+  loadStateConfig,
+  validateInvariants,
+} from "../src/config.js";
+import { apiEnv } from "./support.js";
 
 const brand = loadStateConfig().brand;
 const BrandOnly = AgencyConfigSchema.shape.brand;
 
-test('brand values are checked: logo must be a same-site path, web address plain https, sender an email', () => {
-  assert.equal(BrandOnly.safeParse({ ...brand, logoUrl: '/brand/logo.svg' }).success, true);
-  assert.equal(BrandOnly.safeParse({ ...brand, logoUrl: 'https://cdn.example.com/logo.svg' }).success, false);
-  assert.equal(BrandOnly.safeParse({ ...brand, webAddress: 'http://state.example.gov' }).success, false);
-  assert.equal(BrandOnly.safeParse({ ...brand, webAddress: 'https://state.example.gov' }).success, true);
-  assert.equal(BrandOnly.safeParse({ ...brand, emailSender: 'not an email' }).success, false);
-  assert.equal(BrandOnly.safeParse({ ...brand, emailSender: 'qc@state.example.gov' }).success, true);
+test("brand values are checked: logo must be a same-site path, web address plain https, sender an email", () => {
+  assert.equal(
+    BrandOnly.safeParse({ ...brand, logoUrl: "/brand/logo.svg" }).success,
+    true,
+  );
+  assert.equal(
+    BrandOnly.safeParse({
+      ...brand,
+      logoUrl: "https://cdn.example.com/logo.svg",
+    }).success,
+    false,
+  );
+  assert.equal(
+    BrandOnly.safeParse({ ...brand, webAddress: "http://state.example.gov" })
+      .success,
+    false,
+  );
+  assert.equal(
+    BrandOnly.safeParse({ ...brand, webAddress: "https://state.example.gov" })
+      .success,
+    true,
+  );
+  assert.equal(
+    BrandOnly.safeParse({ ...brand, emailSender: "not an email" }).success,
+    false,
+  );
+  assert.equal(
+    BrandOnly.safeParse({ ...brand, emailSender: "qc@state.example.gov" })
+      .success,
+    true,
+  );
 });
 
-test('keeping the vendor credit needs the vendor name', () => {
+test("keeping the vendor credit needs the vendor name", () => {
   const base = loadStateConfig();
-  assert.ok(validateInvariants({ ...base, brand: { ...base.brand, showVendor: true } }).some((e) => /vendorName/.test(e)));
-  assert.deepEqual(validateInvariants({ ...base, brand: { ...base.brand, showVendor: true, vendorName: 'Example Vendor LLC' } }).filter((e) => /vendor/i.test(e)), []);
+  assert.ok(
+    validateInvariants({
+      ...base,
+      brand: { ...base.brand, showVendor: true },
+    }).some((e) => /vendorName/.test(e)),
+  );
+  assert.deepEqual(
+    validateInvariants({
+      ...base,
+      brand: {
+        ...base.brand,
+        showVendor: true,
+        vendorName: "Example Vendor LLC",
+      },
+    }).filter((e) => /vendor/i.test(e)),
+    [],
+  );
 });
 
-test('the public config carries the brand without the email sender', async () => {
-  const e = await apiEnv((c: any) => { c.brand = { ...c.brand, emailSender: 'qc@state.example.gov', legalFooter: 'Example footer', webAddress: 'https://state.example.gov' }; });
-  const pub = (await e.call({} as any, 'GET', '/api/config/public')).json;
-  assert.equal(pub.brand.legalFooter, 'Example footer');
-  assert.equal(pub.brand.webAddress, 'https://state.example.gov');
-  assert.equal('emailSender' in pub.brand, false);
+test("the public config carries the brand without the email sender", async () => {
+  const e = await apiEnv((c: any) => {
+    c.brand = {
+      ...c.brand,
+      emailSender: "qc@state.example.gov",
+      legalFooter: "Example footer",
+      webAddress: "https://state.example.gov",
+    };
+  });
+  const pub = (await e.call({} as any, "GET", "/api/config/public")).json;
+  assert.equal(pub.brand.legalFooter, "Example footer");
+  assert.equal(pub.brand.webAddress, "https://state.example.gov");
+  assert.equal("emailSender" in pub.brand, false);
 });
 
-test('help, accessibility and privacy settings are checked and reach the public config', async () => {
-  assert.equal(BrandOnly.safeParse({ ...brand, helpEmail: 'nope' }).success, false);
-  assert.equal(BrandOnly.safeParse({ ...brand, privacyUrl: 'http://x.gov' }).success, false);
-  assert.equal(BrandOnly.safeParse({ ...brand, helpPhone: '555-0100', helpEmail: 'h@state.example.gov', accessibilityUrl: 'https://state.example.gov/a11y' }).success, true);
-  const e = await apiEnv((c: any) => { c.brand = { ...c.brand, helpPhone: '555-0100', languageAccessNotice: 'Interpreters are free.' }; });
-  const pub = (await e.call({} as any, 'GET', '/api/config/public')).json;
-  assert.equal(pub.brand.helpPhone, '555-0100');
-  assert.equal(pub.brand.languageAccessNotice, 'Interpreters are free.');
+test("help, accessibility and privacy settings are checked and reach the public config", async () => {
+  assert.equal(
+    BrandOnly.safeParse({ ...brand, helpEmail: "nope" }).success,
+    false,
+  );
+  assert.equal(
+    BrandOnly.safeParse({ ...brand, privacyUrl: "http://x.gov" }).success,
+    false,
+  );
+  assert.equal(
+    BrandOnly.safeParse({
+      ...brand,
+      helpPhone: "555-0100",
+      helpEmail: "h@state.example.gov",
+      accessibilityUrl: "https://state.example.gov/a11y",
+    }).success,
+    true,
+  );
+  const e = await apiEnv((c: any) => {
+    c.brand = {
+      ...c.brand,
+      helpPhone: "555-0100",
+      languageAccessNotice: "Interpreters are free.",
+    };
+  });
+  const pub = (await e.call({} as any, "GET", "/api/config/public")).json;
+  assert.equal(pub.brand.helpPhone, "555-0100");
+  assert.equal(pub.brand.languageAccessNotice, "Interpreters are free.");
 });

@@ -28,18 +28,18 @@ Features are read from the case as the agency certified it (the "agency" inputs)
 
 Feature mapping (from `DATA_DICTIONARY.md`; each feature records its source field and unit):
 
-| Upstream feature | Our source | Notes |
-|---|---|---|
-| `HH_size_n`, `cert_HH_size_FS_n` | agency household size | integer |
-| `earned_by_hh_size`, `unearned_by_hh_size`, `gross_by_hh_size` | agency earned, unearned income divided by household size | monthly dollars; upstream is in 2026 dollars |
-| `total_deductions_by_hh_size`, `shelter_expenses_by_hh_size`, `medical_deductions` | agency deductions as certified | standard and homeless deductions counted in the total, as upstream does since v2.7 |
-| `rawben_rel_max` | agency allotment divided by maximum allotment for the household size | uses the rules in force for the sample month |
-| `unc_rawben_rel_max` | uncapped agency allotment divided by maximum allotment | needs the uncapped value from the calculation |
-| `utilities_sua` | 0 none, 1 more than $10 below the state standard, 2 at or above | needs the state's standard utility allowance for the review year |
-| `bbce_state_i` | state config | broad-based categorical eligibility regime |
-| `elderly_disabled_i`, `children_i`, `married`, `homeless`, `expedited_i`, `percent_abawd` | case members and flags | |
-| `months_since_cert_n` | months since last certification | |
-| `count_divisible_by_100` | count of income and deduction fields that are round hundreds | |
+| Upstream feature                                                                          | Our source                                                           | Notes                                                                              |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `HH_size_n`, `cert_HH_size_FS_n`                                                          | agency household size                                                | integer                                                                            |
+| `earned_by_hh_size`, `unearned_by_hh_size`, `gross_by_hh_size`                            | agency earned, unearned income divided by household size             | monthly dollars; upstream is in 2026 dollars                                       |
+| `total_deductions_by_hh_size`, `shelter_expenses_by_hh_size`, `medical_deductions`        | agency deductions as certified                                       | standard and homeless deductions counted in the total, as upstream does since v2.7 |
+| `rawben_rel_max`                                                                          | agency allotment divided by maximum allotment for the household size | uses the rules in force for the sample month                                       |
+| `unc_rawben_rel_max`                                                                      | uncapped agency allotment divided by maximum allotment               | needs the uncapped value from the calculation                                      |
+| `utilities_sua`                                                                           | 0 none, 1 more than $10 below the state standard, 2 at or above      | needs the state's standard utility allowance for the review year                   |
+| `bbce_state_i`                                                                            | state config                                                         | broad-based categorical eligibility regime                                         |
+| `elderly_disabled_i`, `children_i`, `married`, `homeless`, `expedited_i`, `percent_abawd` | case members and flags                                               |                                                                                    |
+| `months_since_cert_n`                                                                     | months since last certification                                      |                                                                                    |
+| `count_divisible_by_100`                                                                  | count of income and deduction fields that are round hundreds         |                                                                                    |
 
 Open: upstream dollar thresholds are in 2026 dollars (converted by CPI). The list needs a stated rule for FY2027 values, and a test that a threshold is applied in the dollars it was mined in. This is the same class of error as C-026 in the Replit code.
 
@@ -96,6 +96,7 @@ Drift (X-16.2, X-16.10): track precision over time against labels with warning a
 Read in full on 2026-10-13: RFI HSS-25-050 (June 6, 2025), Addendum #3 (July 25, 2025, 92 answers) and Addendum #4 (Aug 20, 2025, all 106 answers, 46 pages). Addendum #4 is headed "Date Due: September 5, 2025" and "Final response to ALL questions", which supports MARKET_AND_PEERS.md over spec O-5 on whether a due date existed; whether an RFP followed is still not shown by these documents.
 
 What they say that bears on the list:
+
 - **No requirement for predictive analytics, machine learning or risk scoring.** The stated objective is data and workflow automation of QC case review with real-time tracking (Q20, Q31).
 - **Q25: permitted.** Vendors "can have access to available historical performance data" to train or fine-tune automation such as alerts and task prioritisation. This is the only answer that touches model training.
 - **Q88: open but uncommitted.** On agentic AI for case assignment, client communications and knowledge delivery: "DHSS is not committed to any specific technology. We will evaluate each response separately."
@@ -116,6 +117,7 @@ What they say that bears on the list:
 ## Research used (read as abstracts or page summaries unless noted)
 
 Method and evaluation:
+
 - Audit selection that keeps unbiased estimates: arXiv 2204.11910 (IRS). Keeps the federal sample random and uses the list only on the wider file.
 - Fairness of audit models: arXiv 2206.09875 (IRS). Flexible ML shifted burden to middle incomes; classification versus dollar regression changes who is flagged; ROI focus hurts equity. Back-test reports burden by income and benefit level and compares error-count with dollar-weighted ranking.
 - Fairness trade-offs: arXiv 1707.01195, 2002.07676, 2602.05144, 1906.08386. Error-rate measures are stable under prevalence shift; demographic parity drifts. We choose error-rate comparisons and record why.
@@ -125,6 +127,7 @@ Method and evaluation:
 - Not read in full: IRS AI survey (2509.16294), Austrian predictive analytics study (2507.15379).
 
 National practice (OBBBA cost share, error rate above 6% from FY2028 costs):
+
 - APHSA with Urban Institute, State Strategies to Improve SNAP Payment Accuracy (July 2026; 39 of 50 states): 21 states use predictive analytics for high-risk cases, 15 more considering; 16 use flagging tools; 82% implementing or considering AI or automation; 35 have root-cause analysis; 40% reduced focus on timeliness.
 - US Digital Response and partners, "Is This Working?": risk scoring for QA targeting, simple threshold flags as fallback, even/odd case-number randomisation, error rate lags 2 to 3 months, guardrails on timeliness and denials. Date not confirmed. It does not address model fairness testing.
 - USDR playbook (Route Fifty, 2026-04-07): rule-based automation, case tagging, wage data behind 43% of erroneous payments; Riverside County AI assistant.
@@ -134,6 +137,7 @@ National practice (OBBBA cost share, error rate above 6% from FY2028 costs):
 - Giannella and Georgetown, "Reducing SNAP Error Rates: Initial Observations from Modeling Public QC Data" (Digital Government Hub, 2026-05): the source of the vendored lists.
 
 Governance:
+
 - OMB M-25-21 via SSA, GSA, VA, HUD, DHS, SEC and EEOC compliance plans: high-impact means output is a principal basis for a decision with legal or material effect; minimum practices include impact statement, real-world test plan, independent evaluation and contestability. Binds federal agencies; for Delaware it is a reference framework. Our list is advisory with a recorded human disposition, so it likely falls outside the definition, but we record the determination.
 
 Design consequences taken from these sources: (1) add timeliness, denial rate and workload as guardrail measures beside the list's yield; (2) run the list first as a randomised test (even and odd case numbers or staggered offices) before relying on it; (3) track precision with sequential tests because QC labels arrive months late; (4) report flag burden by benefit level and household type; (5) pool years in the back-test because Delaware reviews about a thousand active cases a year.
@@ -143,11 +147,13 @@ Design consequences taken from these sources: (1) add timeliness, denial rate an
 Read: research/ml-predictive-analytics-governance-notes.md, agent-reports/qc-product-map-20260831.md, and the QC and IEE ML code (snapErrorPrediction, predictionAvailability, qcWeightCalibration, riskLogic, proactiveProfiling, mlPipeline, predictiveAnalytics and its safety test, unifiedRiskEngine).
 
 Keep:
+
 - Per-case outcome flag `predictionStatus: available | unavailable` with a reason code. Calibration and history queries count only `available` rows. A missing prediction never becomes low (safety test: `deriveOverallBand(null, 0.01) === 'unknown'`).
 - Weight calibration produces a candidate only. A model owner approves a versioned revision; nothing activates itself. Minimum 30 labelled rows before any candidate.
 - Proactive profiling writes only `pending_review` rows with a required human accept or dismiss and a recorded reason.
 
 Bring in anyway, fixing on the way (Graham, 2026-10-13: copy directly or take the pattern; do not drop for being imperfect):
+
 - The two Replit engines disagree on missing evidence. The QC service returns `unavailable` plus manual review. The IEE `scanAndScore` returns riskScore 1, band critical, and a hard hold. This is the origin of the X-16.9 conflict.
 - Heuristic weights in `riskLogic` (45/30/15/10 points; 0.45/0.30/0.25 strata) have no cited evidence. The tree-to-probability sigmoid and the fixed error-dollar tiers are invented constants. The Bayesian step mixes in a single `program_rules` weight.
 - Calibration labels come from the model's own element probabilities, so the loop is circular.
@@ -156,13 +162,14 @@ Bring in anyway, fixing on the way (Graham, 2026-10-13: copy directly or take th
 Replit's own governance notes agree: no conformal prediction exists in standalone QC; conformal gives marginal coverage only; M-24-10 was replaced by M-25-21 and repo claims citing M-24-10 are stale; no evidence of real-world validity or subgroup calibration; QC sampling and official findings cannot be altered by a risk score.
 
 Hidden agent memory (.agents/memory) shows the owner's own standing decisions, which match this design:
+
 - qc-prediction-availability-contract: missing evidence = `unavailable` + band `unknown`, never `low`. Tests must assert this on every fallback path.
 - prediction-approval-bootstrap: deployment and seed migrations must never mark a model approved or grant jurisdiction coverage; an authorised owner records approval for the exact program, jurisdiction and model version.
 - governed-conformal-partitions: the calibration/held-out split must come from approved, scoped configuration; if missing, report coverage as `unavailable`.
 - snap-qc-threshold-semantics: the QC error tolerance (annual dollar threshold) and state payment error rates are aggregate measures; keep them separate from case-level model thresholds.
 - qc-cross-product-case-access: QC reviewers read only assigned cases; supervisors read their agency and jurisdiction; automated scoring needs its own service-only scope.
-Routes pattern worth copying: POST predict dispatches by program, returns 422 with `unavailable` and a reason, 409 when no governed model config, 503 when the case-data contract is down; drift, fairness and forecast are report-scope GETs.
-Still unread: jawn-benefits-portal source, IEE routes, modelPromotion.gates.ts, qcModelConfig.service.ts, fairnessAnalysis detail, outputs/ and scripts/.
+  Routes pattern worth copying: POST predict dispatches by program, returns 422 with `unavailable` and a reason, 409 when no governed model config, 503 when the case-data contract is down; drift, fairness and forecast are report-scope GETs.
+  Still unread: jawn-benefits-portal source, IEE routes, modelPromotion.gates.ts, qcModelConfig.service.ts, fairnessAnalysis detail, outputs/ and scripts/.
 
 ## Replit jawnarch: third read (2026-10-13)
 
@@ -171,6 +178,7 @@ Primary sources already captured in Replit research/sources, now confirmed usabl
 Design consequence for M-25-21: the list's output must never be the principal basis for a decision about a household. It ranks cases for a human supervisor and the QC sample stays random. Write that determination down (who, when, why) and re-check it if the list ever feeds a household-facing action.
 
 Patterns to copy directly:
+
 - Model card record per model: modelId, version, type, purpose, ombClassification, rightsImpacting, hitlRequired + note, geographicScope, temporalScope, trainingDataProvenance, performanceMetrics with `metricProvenance` ('prior' until validated), qcElements with regulatory basis, prohibitedUses, knownLimitations, fairnessAssessment {status, concern, structuralMitigation}, regulatoryBasis, reviewDueDate. Our Giannella list gets one, marked `prior`.
 - Prohibited uses to carry over verbatim in spirit: never automatically reduce or delay benefits; never ground for a fraud referral without independent worker review; never raise verification requirements for an individual household; never evidence in a fair hearing; geographic or county bands for QC allocation only and never a proxy for race or national origin.
 - Maryland model card: county bands as inputs raised an unresolved race-proxy concern (Baltimore City). Decision for our build: no county or ZIP feature enters the Delaware screen unless a stratified selection-rate test passes first.
@@ -188,6 +196,7 @@ Also read: IEE riskScorer (two-tier weight lookup: per-element base weight by fi
 Sources: APHSA/Georgetown/Code for America "SNAP Payment Accuracy Peer Learning Community" deck and notes (12 Feb 2026), the 19 Feb 2026 APHSA resource email, and the Feb 2026 thread with Code for America. Georgetown Civic Stack and Digital Benefits Digest newsletters (Oct 2025 to Sep 2026) were scanned by subject and snippet: they cover form design, accessibility and digital identity, not risk models, so they add nothing here.
 
 What bears on the list:
+
 - FNS Risk Assessment Report (case-study states CT, KS, RI, UT, VA, WI) names six marks of a sound risk-assessment tool: robust data analysis, collaborative design, transparent programming and design, substantial testing, continual monitoring, and in-depth ongoing user training. Our slices map to these: back-test (1, 6), reviewer and supervisor design input (4, 8), digest plus model card (2), promotion gates (7), drift and outcome checks (7), training copy in the UI (8). Add a training note to slice 8.
 - Colorado asked peers which household criteria are high-risk. Our rule lists answer that for Delaware, but the answer must be shown as "pattern seen in past errors", not "cause".
 - Giannella's rule thresholds (for example $300) can be re-run on local data by district. New York is county-administered and needs district-level analysis. Delaware is state-run, so a single statewide list is right now. Keep a `district` field out of V1 and record it as a later option.
@@ -214,6 +223,7 @@ Not available to us: the Connecticut analysis plan and models are restricted. No
 Slice 1, `src/domain/secondLookFeatures.ts`: 19 features from the agency's certified figures only, in dollars; each is a number or `unavailable` with the inputs it needed. Review fixes: a household-member list shorter than the household is unavailable (never padded); a null or non-numeric rent or utility is unavailable and named; ratios are never infinite. An empty list of income and deduction amounts means "the record was read and has none" and counts as zero; callers pass `null` when the record has not been loaded.
 
 Slice 2, `src/domain/secondLookRules.ts`: reads a rule as `feature op number` terms joined by `&` (four operators, no `eval`), checks the file's SHA-256 against `MANIFEST.json`, and screens a case. Rules:
+
 - A rule that fired is certain, whatever else is missing. A rule with one definitely-false condition is false even if another input is missing.
 - `not_flagged` only when at least one active rule exists for the household's size band, every one could be checked, and none fired. Otherwise `unavailable`, naming the inputs.
 - A list with nothing for a household's band is `unavailable` (`no_rules_for_band`), never `not_flagged`. The delivered-list loader also refuses a list with no core rule in any band.
@@ -226,6 +236,7 @@ Until the case-record plumbing supplies months since certification, expedited st
 Review of slices 1 and 2: an independent test file written only from the upstream README, data dictionary and rows (199 tests) found one disagreement with the implementation (an empty band, resolved above); an adversarial security pass found 11 items, all fixed or recorded here; a CodeRabbit-style review found the member-list padding and the missing loader tests, both fixed. CodeRabbit may rate-limit, so it runs once per slice, not per edit.
 
 Slice 3, `src/db/001_baseline.sql` and `src/domain/secondLookService.ts`: scoring a sampled case writes one row to `second_look_predictions` and nothing else except, when flagged, one HG-2 suggestion.
+
 - The table is append-only: updates, deletes and truncates are refused by database triggers. Each row records the model id and version, list file, list SHA-256, budget, roles, result (`flagged`, `not_flagged`, `unavailable`), the reason when unavailable, fired ranks, what was missing, the features used, and `provenance = unvalidated_prior`. A check keeps `unavailable` and its reason together.
 - A flagged case opens one HG-2 task of kind `second-look` for the case's reviewer, with the plain-language note "This case matches a pattern seen in past payment errors. It is a reason to look closely, not a finding." A second run on the same list does not open a second task. Only a qc_reviewer can accept or reject, a reason is required, and an open suggestion blocks the case from moving past determination.
 - The audit entry holds result, reason, model, version and list digest, not the figures.
@@ -234,6 +245,7 @@ Slice 3, `src/db/001_baseline.sql` and `src/domain/secondLookService.ts`: scorin
 - CodeRabbit is signed out on this machine (needs `coderabbit auth login`). Review for this slice used the engineering code-review skill and an independent test pass instead.
 
 Slice 4, `src/db/001_baseline.sql`, `src/domain/secondLookService.ts`, `src/domain/secondLookRules.ts`: whole-file scoring and a supervisor work list. Service only; no routes or screens yet.
+
 - Speed: rules are indexed once by household band (`indexRules`, `secondLookIndexed`; `secondLookCase` gives the same answers). A checked list is reused only while the list file and manifest keep the same inode, size and modification time; any change re-checks the digest.
 - `scoreFile(month, model, runBy)` scores every case in a sample month as a `file_run` row in `second_look_predictions` (no per-case HG-2 tasks) and builds the work list: every flagged case plus an equal number of randomly chosen not-flagged cases (the comparison group), in shuffled order so position says nothing about risk. `unavailable` cases are never listed. If fewer unflagged cases exist than flagged, the group is whatever there is and the counts show the shortfall. The seed is stored, so the same run reproduces.
 - Blind: the person working the list does not see which group a case is in, or which rules fired, until they record a decision. Viewers with `analytics:read:state` see both.
@@ -244,6 +256,7 @@ Slice 4, `src/db/001_baseline.sql`, `src/domain/secondLookService.ts`, `src/doma
 - 16 tests in `test/secondLookWorklist.test.ts`.
 
 Slice 5, `src/db/001_baseline.sql`, `src/domain/secondLookSettings.ts`: the list's on/off switch, rule list and rule roles are a governed, versioned setting. Service only; no routes or screens yet.
+
 - With nothing approved the list is off. Both `SecondLookService.runAs` (a person with `second_look:run`) and `runJob` (the scheduled job, which must be named `job:...`) refuse to run unless the active settings say enabled, and each run records the settings version it ran under (`second_look_runs.settings_version`). `scoreFile` stays as the low-level call that tests and the back-test (slice 6) use with an explicit model.
 - Propose: System admin (`second_look:configure`), with `enabled`, a delivered list file (its name must match the budget pattern and it must load and match its manifest digest), `core` or `core,buffer`, and a reason of at least 10 characters.
 - Approve or reject: new gate HG-10 (State QC Director, human, AAL2, step-up, note of at least 10 characters). SOD-5: the proposer cannot decide. The list is checked again at approval. Approval is refused as `stale` if the active version moved since the proposal; the active version becomes `superseded` and the new one takes the next version number in one transaction. Rolling back is a new proposal. Only the proposer can withdraw.

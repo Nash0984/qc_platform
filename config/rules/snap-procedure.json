@@ -4310,10 +4310,7 @@
       "kind": "parameter",
       "title": "DAA center submits its signed list of participating residents this often (State chooses one)",
       "unit": "json",
-      "value": [
-        "monthly",
-        "semimonthly"
-      ],
+      "value": ["monthly", "semimonthly"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -4357,9 +4354,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:center_acts_as_authorized_representative"
-      ],
+      "inputs": ["fact:center_acts_as_authorized_representative"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -4781,10 +4776,7 @@
       "kind": "parameter",
       "title": "State option for benefits of an individual regaining eligibility by work or work program: prorate from the day the 80 hours are completed or from application",
       "unit": "json",
-      "value": [
-        "from_80_hours_completed",
-        "from_application_date"
-      ],
+      "value": ["from_80_hours_completed", "from_application_date"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -4867,10 +4859,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:abawd_avg_weekly_hours",
-        "snap.abawd.hours_per_week"
-      ],
+      "inputs": ["fact:abawd_avg_weekly_hours", "snap.abawd.hours_per_week"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -5089,9 +5078,7 @@
       "expr": {
         "fact": "project_eligible_household_reviewed_special_qc"
       },
-      "inputs": [
-        "fact:project_eligible_household_reviewed_special_qc"
-      ],
+      "inputs": ["fact:project_eligible_household_reviewed_special_qc"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -6131,10 +6118,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:filed_after_cert_end",
-        "fact:days_after_cert_end_filed"
-      ],
+      "inputs": ["fact:filed_after_cert_end", "fact:days_after_cert_end_filed"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -6295,9 +6279,7 @@
       "expr": {
         "fact": "applies_for_recert_before_cert_end"
       },
-      "inputs": [
-        "fact:applies_for_recert_before_cert_end"
-      ],
+      "inputs": ["fact:applies_for_recert_before_cert_end"],
       "effective": {
         "from": "2016-12-22"
       },
@@ -6576,9 +6558,7 @@
           }
         ]
       },
-      "inputs": [
-        "fact:conference_delays_or_replaces_hearing"
-      ],
+      "inputs": ["fact:conference_delays_or_replaces_hearing"],
       "effective": {
         "from": "2016-12-22"
       },

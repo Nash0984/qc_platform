@@ -24,7 +24,11 @@ PW = "Demo-Passphrase-2026!"
 def totp(secret):
     s = secret.replace(" ", "").upper()
     s += "=" * (-len(s) % 8)
-    h = hmac.new(base64.b32decode(s), struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+    h = hmac.new(
+        base64.b32decode(s),
+        struct.pack(">Q", int(time.time()) // 30),
+        hashlib.sha1,
+    ).digest()
     o = h[-1] & 15
     return f"{(struct.unpack('>I', h[o : o + 4])[0] & 0x7FFFFFFF) % 10**6:06d}"
 
@@ -44,7 +48,10 @@ with sync_playwright() as p:
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on(
+        "console",
+        lambda m: errors.append(m.text) if m.type == "error" else None,
+    )
     page.goto(base)
     page.wait_for_load_state("networkidle")
     step(page, "01-login")
@@ -78,17 +85,30 @@ with sync_playwright() as p:
     box.press("Enter")
     page.get_by_text("Recorded at").first.wait_for(timeout=20000)
     body = page.inner_text("body")
-    step(page, "06-chat-answer", "Sources" in body or "source" in body, "answer with source chips")
+    step(
+        page,
+        "06-chat-answer",
+        "Sources" in body or "source" in body,
+        "answer with source chips",
+    )
     page.get_by_role("button", name=re.compile(r"^Source 1:")).click()
     time.sleep(1)
-    step(page, "07-chat-source-panel", page.get_by_role("dialog").count() == 1, "source opens beside the chat")
+    step(
+        page,
+        "07-chat-source-panel",
+        page.get_by_role("dialog").count() == 1,
+        "source opens beside the chat",
+    )
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Used it").first.click()
     time.sleep(1)
     step(
         page,
         "08-chat-decision",
-        page.get_by_role("button", name="Used it").first.get_attribute("aria-pressed") == "true",
+        page.get_by_role("button", name="Used it").first.get_attribute(
+            "aria-pressed"
+        )
+        == "true",
         "decision recorded",
     )
     box.fill("What about a household of three people?")
@@ -108,14 +128,24 @@ with sync_playwright() as p:
     box.fill("zzqx flurbgnarp wibblesnort")
     box.press("Enter")
     page.get_by_text("No stored rule or source covers").wait_for(timeout=20000)
-    step(page, "09b-chat-no-answer", True, "a question nothing covers says why nothing was answered")
+    step(
+        page,
+        "09b-chat-no-answer",
+        True,
+        "a question nothing covers says why nothing was answered",
+    )
     page.get_by_role("button", name="New chat").click()
     time.sleep(1)
     page.get_by_label("About case").select_option(index=1)
     box.fill("Why is this case an error?")
     box.press("Enter")
     page.get_by_text("Recorded at").first.wait_for(timeout=20000)
-    step(page, "10-chat-with-case", "Error amount" in page.inner_text("body"), "case figures shown")
+    step(
+        page,
+        "10-chat-with-case",
+        "Error amount" in page.inner_text("body"),
+        "case figures shown",
+    )
     page.get_by_role("button", name="New chat").click()
     time.sleep(1)
     page.locator("aside li button").nth(1).click()

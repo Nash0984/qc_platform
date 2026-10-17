@@ -8,4 +8,13 @@
  * Data handled: none.
  * Access: none - pure definition.
  */
-export class DomainError extends Error { constructor(public code: string, message: string, public status = 400, public extra?: unknown) { super(message); } }
+export class DomainError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public status = 400,
+    public extra?: unknown,
+  ) {
+    super(message);
+  }
+}
