@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Data-loading hook (useApi) and the step-up provider that asks for a fresh second factor when the server says a decision needs one, then retries.
+ * @file Data-loading hook (useApi) and the step-up provider that asks for a fresh second sign-in step when the server says a decision needs one, then retries.
  * @module lib/hooks
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -117,7 +117,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     }
   };
   const cancel = () => {
-    pending?.reject(new Error("Cancelled"));
+    pending?.reject(new Error("Decision cancelled. Nothing was changed."));
     setPending(null);
     setCode("");
     setErr("");
@@ -130,8 +130,9 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
           <DialogHeader>
             <DialogTitle className="serif">Confirm it is you</DialogTitle>
             <DialogDescription>
-              This decision needs a recent second factor. Enter the 6-digit code
-              from your authenticator app.
+              This decision needs a recent second sign-in step. Enter the
+              6-digit code from your authenticator app, or use your security
+              key.
             </DialogDescription>
           </DialogHeader>
           <Input
@@ -156,7 +157,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
               Use security key
             </Button>
             <Button variant="ghost" onClick={cancel}>
-              Cancel
+              Cancel the decision
             </Button>
           </div>
         </DialogContent>

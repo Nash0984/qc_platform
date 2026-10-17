@@ -24,7 +24,7 @@ export function ErrorRateForecast() {
   return (
     <Panel
       title="Next month's error rate: planning estimate"
-      hint="Worked out from past months of released reviews. A planning estimate, not the official rate."
+      hint="Worked out from past months of reviews sent to the Federal office. A planning estimate, not the official rate."
     >
       {loading ? (
         <Loading />

@@ -5,7 +5,7 @@
  * @file Catches render errors so one bad record or screen shows a short error message instead of a blank app.
  * @module components/app/ErrorBoundary
  * @remarks
- * Data handled: Shows the error message text, which could include record text; nothing is stored or sent.
+ * Data handled: none shown - the error text, which could include record text, goes only to the browser console; nothing is stored or sent.
  * Access: none - wraps whatever page is shown.
  */
 import { Component, type ReactNode } from "react";
@@ -35,13 +35,21 @@ export class ErrorBoundary extends Component<
       >
         <h1 className="text-lg font-bold">This page could not be shown</h1>
         <p className="text-base">
-          Something in this record or screen failed to load. Your data was not
-          changed.
+          Your data was not changed. Reload the page. If it happens again, tell
+          your supervisor.
         </p>
-        <p className="mono text-sm break-all">{this.state.err.message}</p>
-        <a className="underline" href="#/cases">
-          Back to cases
-        </a>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <button
+            type="button"
+            className="underline"
+            onClick={() => location.reload()}
+          >
+            Reload the page
+          </button>
+          <a className="underline" href="#/">
+            Go to Home
+          </a>
+        </div>
       </div>
     );
   }

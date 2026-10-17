@@ -85,6 +85,40 @@ test("X-19.1: a page lists the rules that cite its section, and a rule with no p
   );
 });
 
+test("X-19.1: a rule that cites Handbook 310 as s.1170 or s.621.3 is listed on that page", async () => {
+  const w = await world();
+  const b = await load(
+    w,
+    "2026-s",
+    "1170 Medical deductions\nThe medical deduction threshold.\n621 Variances\nVariance rules.\n621.3 Variance amounts\nHow a variance is counted.\n1231 Comparison\nThe comparison step.\n",
+  );
+  const book = await w.svc.book(w.policy, b.id);
+  const on = (section: string) =>
+    book.pages
+      .find((p: any) => p.section === section)!
+      .rules.map((r: any) => r.id);
+  assert.ok(
+    on("1170").includes("snap.param.medical_threshold"),
+    'cites "FNS Handbook 310 s.1170, element 365"',
+  );
+  assert.ok(on("621.3").includes("qc.diff"), 'cites "s.621.3, s.1231"');
+  assert.ok(on("1231").includes("qc.diff"));
+  assert.ok(!on("621").includes("qc.diff"), "s.621.3 is not section 621");
+  // The page matcher itself: a section after a letter and a dot is found; one inside a longer number is not.
+  const pages = ["1170", "621", "621.3", "170"].map((section) => ({
+    id: section,
+    docId: "d",
+    section,
+    title: "",
+    text: "",
+    hash: "",
+  }));
+  const hits = (c: string) => citedPages(c, pages).map((p) => p.section);
+  assert.deepEqual(hits("FNS Handbook 310 s.1170, element 365"), ["1170"]);
+  assert.deepEqual(hits("Handbook 310 s.621.3, s.1231"), ["621.3"]);
+  assert.deepEqual(hits("Section 11170 and 1.621 and 2621.3"), []);
+});
+
 test("X-19.2: loading a changed edition lists changed pages, the rules they touch and open cases, flags each rule, and alerts directors", async () => {
   const w = await world();
   const admin = await w.P("admin@demo.example");

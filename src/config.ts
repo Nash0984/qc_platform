@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads and validates a State's configuration (deployment.json and policy.json, merged over the shared base policy) and checks invariants such as human-only decision gates.
+ * @file Loads and validates a State's configuration (deployment.json and policy.json, merged over the shared base policy) and checks invariants such as human-only decision gates and that every host the deployment file names for an outbound call is on its outboundHosts list (X-21.1).
  * @module config
- * @see X-1.1 (named in this file); config/policy/base.json; config/states
+ * @see X-1.1 (named in this file); X-21.1; config/policy/base.json; config/states
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
- * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles.
+ * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the State's grades and never lets a grade read itself.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { stageProblems } from "./domain/stages.js";
+import { OutboundHost, hostAllowed } from "./outbound.js";
+import { hostedProviderUrl } from "./domain/policyChat/anthropic.js";
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
 const USWDS_COLORS = new Set<string>(
@@ -164,8 +166,10 @@ export const AgencyConfigSchema = z.object({
     }),
     lockout: z.object({ maxFailures: z.number(), lockMinutes: z.number() }),
     session: z.object({
-      idleMinutes: z.number(),
-      absoluteHours: z.number(),
+      /** Minutes without use before a session ends. Whole minutes, 1 to 60: NIST SP 800-63B-4 sec. 2.2.3 says the AAL2 inactivity timeout SHOULD be no more than 1 hour. */
+      idleMinutes: z.number().int().min(1).max(60),
+      /** Hours a session may last however busy it is. Whole hours, 1 to 24: NIST SP 800-63B-4 sec. 2.2.3 says the AAL2 overall reauthentication timeout SHOULD be no more than 24 hours. */
+      absoluteHours: z.number().int().min(1).max(24),
       cookie: z.string(),
       /** Minutes a session that came from a State identity provider may run before it goes back to that provider to confirm the person is still allowed in. At most 60: FedRAMP Moderate sets one hour for NIST 800-53 AC-2(13), and providers that send no switch-off signal are covered only by this check. */
       idpRecheckMinutes: z.number().int().min(1).max(60).default(60),
@@ -297,6 +301,10 @@ export const AgencyConfigSchema = z.object({
       /** Service address for "openai-compatible" (Azure OpenAI, OpenRouter, a State's own server). */
       baseUrl: z.string().url().optional(),
       maxPassages: z.number().int().min(1).max(12).default(6),
+      /** X-19.14: days a filed chat exchange is kept, counted from the day it was asked. The State's own records schedule sets it (dashboard open item O-10).
+       *  No default: with none set, an exchange gets no retention date and the sweep never removes it. 7 CFR 272.1(f) (config/sources/ecfr-7cfr-272.txt) keeps Program records
+       *  "for no less than 3 years from the month of origin", so a period below 1,096 days is refused. A period never overrides a legal hold or an open case, appeal or audit (S-11). */
+      retentionDays: z.number().int().min(1096).max(36_525).optional(),
     })
     .optional(),
   /** Case documents. `retentionDays` is the state's own record-retention period; with none set, no document is ever scheduled for disposal. */
@@ -352,6 +360,12 @@ export const AgencyConfigSchema = z.object({
     .default({ public: true }),
   /** Which kind of deployment this is. A test or training deployment holds synthetic or masked data only. */
   environment: z.enum(["production", "test", "training"]).default("production"),
+  /** X-21.1: the only hosts this deployment may call (its identity provider, AI provider, mail server, text gateway, log collector, extract sources). Each entry is a host name or host:port. The default is an empty list, so nothing leaves the deployment until the State lists it (S-8, X-20.3). */
+  outboundHosts: z
+    .array(OutboundHost)
+    .max(100)
+    .refine((a) => new Set(a).size === a.length, "List each host once")
+    .default([]),
   /** The local break-glass administrator. Both values are the state's choice; there is no default. */
   breakGlass: z
     .object({
@@ -359,7 +373,14 @@ export const AgencyConfigSchema = z.object({
       maxHours: z.number().positive().max(72),
     })
     .optional(),
+  /** Reviewer grades each State uses (Delaware: PCS I and PCS II). Set on each user by an administrator or the reviewer's supervisor. */
   grades: z.array(z.string().min(1)).default([]),
+  /**
+   * DQ-1: which grades read the cases of which other grades, read only. `{ "PCS II": ["PCS I"] }` lets a Level II reviewer open every case
+   * of a Level I reviewer who reports to the same supervisor; the role must also hold `case:read:grade`. The default reads nothing extra.
+   * A grade never reads its own grade, so peers do not see each other's work.
+   */
+  gradeReads: z.record(z.string(), z.array(z.string().min(1))).default({}),
   /**
    * Account management under NIST 800-53 AC-2 with the FedRAMP Moderate values (fedramp.gov baseline workbook):
    * inactive accounts switched off after at most 90 days (AC-2(3)(d)); account changes reported to the security role within 8 hours (AC-2(h));
@@ -490,6 +511,19 @@ export function validateInvariants(c: AgencyConfig): string[] {
         `auth provider ${p.id}: accounts come from SCIM, so jitProvision must be off (one provisioning model per provider, NIST SP 800-63C-4 sec. 4.6.3)`,
       );
   }
+  // X-21.1: every host the deployment file itself names for an outbound call must be on its outboundHosts list.
+  for (const p of c.auth.oidc.providers as { id?: string; issuer?: string }[])
+    if (p.issuer && !hostAllowed(p.issuer, c.outboundHosts))
+      errs.push(
+        `auth provider ${p.id}: add the host of ${p.issuer} to outboundHosts, or the sign-in provider cannot be reached`,
+      );
+  if (c.policyChat?.enabled) {
+    const u = hostedProviderUrl(c.policyChat.provider, c.policyChat.baseUrl);
+    if (u && !hostAllowed(u, c.outboundHosts))
+      errs.push(
+        `policyChat.provider "${c.policyChat.provider}" calls ${new URL(u).host}: add it to outboundHosts, or pick a provider on the list`,
+      );
+  }
   if (c.environment === "production")
     for (const p of c.auth.oidc.providers as {
       id?: string;
@@ -510,6 +544,28 @@ export function validateInvariants(c: AgencyConfig): string[] {
         `${g.id}: required role ${g.requiredRole} must be a human role`,
       );
   }
+  for (const [g, reads] of Object.entries(c.gradeReads)) {
+    if (!c.grades.includes(g))
+      errs.push(`gradeReads: ${g} is not one of this State's grades`);
+    for (const x of reads) {
+      if (!c.grades.includes(x))
+        errs.push(
+          `gradeReads: ${g} reads ${x}, which is not one of this State's grades`,
+        );
+      if (x === g)
+        errs.push(
+          `gradeReads: ${g} cannot read its own grade; reviewers of one grade do not see each other's cases`,
+        );
+    }
+  }
+  for (const [id, r] of Object.entries(c.roles))
+    if (
+      r.permissions.includes("case:read:grade") &&
+      !rolesFor(c, "reviewer").includes(id)
+    )
+      errs.push(
+        `role ${id} holds case:read:grade, which only a reviewer role may hold`,
+      );
   for (const [id, r] of Object.entries(c.roles)) {
     if (r.kind === "service") {
       const bad = r.permissions.filter((p) => !p.startsWith("intake:"));

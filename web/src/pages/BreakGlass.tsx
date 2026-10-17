@@ -41,7 +41,7 @@ const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = {
 const WORD: Record<string, string> = {
   pending: "Waiting for approval",
   enabled: "On now",
-  closed: "Switched off",
+  closed: "Turned off",
   expired: "Ran out",
 };
 

@@ -79,31 +79,27 @@ const ew = {
 };
 const P = testParams("2026-10");
 
-test(
-  "X-16.40: a QC-verified value handed in as a feature input is refused",
-  { todo: "Defect: secondLookFeatures ignores extra inputs; fix pending" },
-  () => {
-    const sq = { ...ew, earned: 400000 };
-    assert.throws(
-      () =>
-        secondLookFeatures({
-          ew,
-          result: calc(ew, P),
-          cert: {},
-          sq,
-        } as any),
-      /certified figures only\. Remove: sq\./,
-    );
-    assert.throws(
-      () =>
-        secondLookFeatures({
-          ew,
-          result: calc(ew, P),
-          cert: {},
-          verified: sq,
-          reviewer: {},
-        } as any),
-      /Remove: verified, reviewer\./,
-    );
-  },
-);
+test("X-16.40: a QC-verified value handed in as a feature input is refused", () => {
+  const sq = { ...ew, earned: 400000 };
+  assert.throws(
+    () =>
+      secondLookFeatures({
+        ew,
+        result: calc(ew, P),
+        cert: {},
+        sq,
+      } as any),
+    /certified figures only\. Remove: sq\./,
+  );
+  assert.throws(
+    () =>
+      secondLookFeatures({
+        ew,
+        result: calc(ew, P),
+        cert: {},
+        verified: sq,
+        reviewer: {},
+      } as any),
+    /Remove: verified, reviewer\./,
+  );
+});

@@ -728,6 +728,7 @@ function Templates() {
 }
 
 function Consent() {
+  const langs = useApi<any>("/api/language-access/languages");
   const [f, setF] = useState({
     caseRef: "",
     channel: "sms",
@@ -799,11 +800,15 @@ function Consent() {
           value={f.source}
           onChange={(e) => setF({ ...f, source: e.target.value })}
         />
-        <TextField
-          className="max-w-[8rem]"
-          label="Language code"
+        <PickField
+          className="max-w-sm"
+          label="Language"
           value={f.language}
-          onChange={(e) => setF({ ...f, language: e.target.value })}
+          onChange={(v) => setF({ ...f, language: v || "en" })}
+          placeholder="Choose a language"
+          options={(langs.data?.languages ?? [])
+            .filter((l: any) => l.enabled)
+            .map((l: any) => ({ value: l.code, label: l.label }))}
         />
         <div className="flex flex-wrap gap-4">
           <TextField

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Records the Regional Office outcome for a released case, with the elements it found differently from the State. Approved is recorded, a disagreement opens a dispute, and a return reopens the case at the stage the State named.
+ * @file Records the Regional Office outcome for a released case, with the elements it found differently from the State. Approved is recorded, a disagreement opens a dispute, and a return reopens the case at the stage the State named. Every outcome is also written to the case history as a 'regional' event.
  * @module domain/regional
- * @see DE-2.4; X-15.2; 7 CFR 275.3(d)
+ * @see DE-2.1; DE-2.4; X-15.2; 7 CFR 275.3(d)
  * @remarks
  * Data handled: case outcome, letter date and a free-text note; no direct identifiers added; changes are written to the audit log and case events.
  * Access: `regional:record` to record; `regional:record`, `case:read:all` or `case:read:state` to list.
@@ -145,23 +145,36 @@ export class RegionalService {
         );
       });
     }
-    await this.db.query(
-      "INSERT INTO regional_outcomes (id,agency_id,case_id,outcome,letter_date,note,dispute_id,reopened_to,prior_item8,prior_error_cents,recorded_by,elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
-      [
-        id,
-        this.cfg.agencyId,
-        caseId,
-        b.outcome,
-        b.letterDate,
-        b.note,
-        disputeId ?? null,
-        reopenedTo ?? null,
-        c.item8,
-        c.error_amount,
-        p.id,
-        JSON.stringify(elements),
-      ],
-    );
+    await this.db.transaction(async (tx) => {
+      await tx.query(
+        "INSERT INTO regional_outcomes (id,agency_id,case_id,outcome,letter_date,note,dispute_id,reopened_to,prior_item8,prior_error_cents,recorded_by,elements) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+        [
+          id,
+          this.cfg.agencyId,
+          caseId,
+          b.outcome,
+          b.letterDate,
+          b.note,
+          disputeId ?? null,
+          reopenedTo ?? null,
+          c.item8,
+          c.error_amount,
+          p.id,
+          JSON.stringify(elements),
+        ],
+      );
+      // DE-2.1: the outcome is part of the case history, so the history runs past release. It is not a stage change.
+      await tx.query(
+        `INSERT INTO case_events (agency_id,case_id,kind,from_value,to_value,how,reason,by_user) VALUES ($1,$2,'regional',NULL,$3,'normal',$4,$5)`,
+        [
+          this.cfg.agencyId,
+          caseId,
+          b.outcome,
+          `Regional Office letter ${b.letterDate}: ${b.note}`,
+          p.id,
+        ],
+      );
+    });
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,

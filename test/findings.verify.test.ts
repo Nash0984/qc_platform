@@ -173,7 +173,12 @@ test("X-10.4: each case result stores a rule-set hash, and a rule change alters 
 test("X-9.1: a rule lookup returns its text, source passage, effective dates and level of verification", async () => {
   const e = await apiEnv();
   const jar = await e.signin("reviewer1@demo.example");
-  const r = await e.call(jar, "GET", "/api/rules/snap.admin.federal_share_pct");
+  // A fixed date inside fiscal year 2027, so the in-force answer does not depend on the day the test runs.
+  const r = await e.call(
+    jar,
+    "GET",
+    "/api/rules/snap.admin.federal_share_pct?asOf=2027-03-15",
+  );
   assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 300));
   assert.equal(r.json.id, "snap.admin.federal_share_pct");
   assert.equal(r.json.versions.length, 1);
@@ -199,4 +204,21 @@ test("X-9.1: a rule lookup returns its text, source passage, effective dates and
   assert.equal(v.inForce, true);
   assert.equal(v.hash, "ok", "the stored text still matches its hash");
   assert.deepEqual(v.problems, []);
+  // The day before the effective date, the same version is not in force.
+  const before = await e.call(
+    jar,
+    "GET",
+    "/api/rules/snap.admin.federal_share_pct?asOf=2026-09-30",
+  );
+  assert.equal(before.json.versions[0].inForce, false);
+  assert.equal(
+    (
+      await e.call(
+        jar,
+        "GET",
+        "/api/rules/snap.admin.federal_share_pct?asOf=soon",
+      )
+    ).status,
+    400,
+  );
 });

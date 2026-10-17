@@ -33,18 +33,20 @@ async function withDir(fn: (dir: string) => Promise<void>) {
   }
 }
 
-test("a new database records the baseline once, with its checksum", async () =>
+test("a new database records the baseline once, with its checksum, and a second start runs nothing", async () =>
   withDir(async (dir) => {
     const db = await openLocalDb(dir);
     const { rows } = await db.query<{ name: string; checksum: string }>(
-      "SELECT name, checksum FROM schema_migrations",
+      "SELECT name, checksum FROM schema_migrations WHERE name = '001_baseline.sql'",
     );
     assert.deepEqual(rows, [{ name: "001_baseline.sql", checksum: baseline }]);
+    const files = (await db.query("SELECT 1 FROM schema_migrations")).rows
+      .length;
     await db.close();
     const again = await openLocalDb(dir); // a second start runs nothing and still matches
     assert.equal(
       (await again.query("SELECT 1 FROM schema_migrations")).rows.length,
-      1,
+      files,
     );
     await again.close();
   }));
@@ -68,7 +70,9 @@ test("a database that ran an older copy of the baseline refuses to start and say
 test("a row recorded before checksums existed gets the current checksum", async () =>
   withDir(async (dir) => {
     const db = await openLocalDb(dir);
-    await db.query(`UPDATE schema_migrations SET checksum = NULL`);
+    await db.query(
+      `UPDATE schema_migrations SET checksum = NULL WHERE name = '001_baseline.sql'`,
+    );
     await db.close();
     const warn = console.warn;
     const said: string[] = [];
@@ -80,7 +84,7 @@ test("a row recorded before checksums existed gets the current checksum", async 
       assert.equal(
         (
           await again.query<{ checksum: string }>(
-            "SELECT checksum FROM schema_migrations",
+            "SELECT checksum FROM schema_migrations WHERE name = '001_baseline.sql'",
           )
         ).rows[0]!.checksum,
         baseline,

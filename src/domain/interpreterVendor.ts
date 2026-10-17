@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The interpreter booking call: the provider interface a State's approved interpreter service plugs into, a registry that picks it by configuration, and a call that never loses a request when the service is down, slow or says no.
+ * @file The interpreter booking call: the provider interface a State's approved interpreter service plugs into, a registry that picks it by configuration, and a call that never loses a request when the service is down, slow or says no. A provider is handed a fetch that refuses any host not on outboundHosts (X-21.1).
  * @module domain/interpreterVendor
- * @see X-13.5
+ * @see X-13.5; X-21.1
  * @remarks
  * Data handled: the language, type of help, place and date needed pass to the provider and a booking reference and time come back. No household name, address or case number is sent. The test provider keeps nothing. No real provider is shipped: the contract, price and approval are the State's to settle.
  * Access: none - a pure helper; the language access service decides who may request or retry a booking.
  */
+import { guardFetch } from "../outbound.js";
 
 export type BookingRequest = {
   language: string;
@@ -19,9 +20,11 @@ export type BookingRequest = {
 export type BookingResult =
   | { result: "booked"; reference: string; scheduledFor: string | null }
   | { result: "declined"; reason: string };
+/** What a provider is handed for each booking. A provider that calls a service over the network must use this `fetch`: it refuses a host not on the deployment's outboundHosts (X-21.1). */
+export type BookingContext = { fetch: typeof fetch };
 export interface InterpreterProvider {
   name: string;
-  book(req: BookingRequest): Promise<BookingResult>;
+  book(req: BookingRequest, ctx: BookingContext): Promise<BookingResult>;
 }
 /** What the request record keeps. `unavailable` means the service did not answer; the request stays open. */
 export type BookingOutcome =
@@ -60,7 +63,12 @@ export function registerInterpreterProvider(p: InterpreterProvider): void {
  */
 export async function bookInterpreter(
   req: BookingRequest,
-  cfg: { provider?: string; timeoutMs?: number; production: boolean },
+  cfg: {
+    provider?: string;
+    timeoutMs?: number;
+    production: boolean;
+    outboundHosts: readonly string[];
+  },
 ): Promise<BookingOutcome> {
   if (!cfg.provider) return { result: "not_booked", provider: null };
   const p = registry.get(cfg.provider);
@@ -69,7 +77,7 @@ export async function bookInterpreter(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const r = await Promise.race([
-      p.book(req),
+      p.book(req, { fetch: guardFetch(cfg.outboundHosts) }),
       new Promise<never>((_, no) => {
         timer = setTimeout(
           () => no(new Error("timeout")),

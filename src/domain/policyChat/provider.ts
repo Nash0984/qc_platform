@@ -26,6 +26,8 @@ export interface ComposeInput {
   passages: Passage[];
   computed: ComputedFact[];
   earlier?: string[];
+  /** X-19.12: parts of the question no supplied passage covers. The answer must say so and must not answer them. */
+  uncovered?: string[];
 }
 export interface ComposeOutput {
   text: string;
@@ -66,7 +68,7 @@ const NUM = /\d[\d,]*(?:\.\d+)?/g;
 const norm = (s: string) => s.replace(/,/g, "").replace(/^0+(?=\d)/, "");
 /**
  * What a model's answer must satisfy before it is shown: it cites only what it was given, cites at least one thing, and states no number
- * that is not in the material it was given. Anything else is thrown away and the extractive answer is used instead, with the reason logged.
+ * that is not in the material it was given. Anything else is thrown away and the sources are shown on their own, with the reason logged.
  */
 export function checkModelOutput(
   out: ComposeOutput,

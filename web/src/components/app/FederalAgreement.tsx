@@ -187,7 +187,7 @@ export function FederalAgreement() {
           )}
           {data.notCompared.length > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
-              Released with no Regional Office result yet:{" "}
+              Sent to the Federal office with no Regional Office result yet:{" "}
               {data.notCompared
                 .map((n: any) => `${fmtM(n.month)} (${n.cases})`)
                 .join(", ")}

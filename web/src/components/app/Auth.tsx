@@ -23,7 +23,7 @@ const SIGNIN_FAILED: Record<string, string> = {
     "Your sign-in took too long, or it started in a different browser. Select the sign-in button to try again.",
   saml_invalid:
     "Your State sign-in sent an answer this system could not check. Try again. If it happens again, tell your State's help desk.",
-  disabled: "Your account is switched off. Contact your administrator.",
+  disabled: "Your account is turned off. Contact your administrator.",
   no_role:
     "Your sign-in groups do not give you a role in this system. Contact your administrator.",
   no_account:
@@ -51,7 +51,7 @@ const Frame = ({ children }: { children: ReactNode }) => (
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
       />
-      <div className="relative flex items-center gap-2 text-sm tracking-widest uppercase">
+      <div className="relative flex items-center gap-2 text-sm font-semibold">
         <ShieldCheck className="h-5 w-5" />
         {S.pub?.brand?.product}
       </div>
@@ -63,7 +63,7 @@ const Frame = ({ children }: { children: ReactNode }) => (
       </div>
       <p className="relative text-xs opacity-80">
         {S.pub?.brand?.agency ? `${S.pub.brand.agency}. ` : ""}For authorized
-        staff only. We record all activity.
+        staff only. All activity is recorded.
       </p>
     </aside>
     <main className="flex items-center px-6 py-10 sm:px-12">
@@ -266,7 +266,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
             open={providers.length === 0 || !!err}
           >
             <summary className="cursor-pointer text-muted-foreground">
-              Break-glass administrator sign-in
+              Emergency administrator sign-in
             </summary>
             <p className="mt-2 mb-2 text-muted-foreground">
               For emergencies only. Two people must approve before this account
@@ -293,7 +293,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
       <KeyRound className="mr-2 h-4 w-4" />
       {keyOnly
         ? "Register a passkey or security key"
-        : "Use a security key or passkey"}
+        : "Set up a security key or passkey"}
     </Button>
   );
   if (stage === "enroll" && keyOnly)
@@ -304,7 +304,8 @@ export function Auth({ onDone }: { onDone: () => void }) {
         </h1>
         <p className="mt-1 mb-4 text-muted-foreground">
           This account can only use a passkey or a security key as its second
-          step. Authenticator app codes and recovery codes are not accepted.
+          sign-in step. Authenticator app codes and recovery codes are not
+          accepted.
         </p>
         {Err()}
         {passkeyEnroll}
@@ -314,7 +315,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
     return (
       <Frame>
         <h1 className="text-2xl font-semibold">
-          Set up a second step to sign in
+          Set up your second sign-in step
         </h1>
         <p className="mt-1 mb-4 text-muted-foreground">
           To see case data, you need an authenticator app or a security key.
@@ -366,8 +367,8 @@ export function Auth({ onDone }: { onDone: () => void }) {
       <Frame>
         <h1 className="text-2xl font-semibold">Save your recovery codes</h1>
         <p className="mt-1 mb-4 text-muted-foreground">
-          Each code works once if you lose your authenticator app. We will not
-          show them again.
+          Each code works once if you lose your authenticator app. These codes
+          are shown only once.
         </p>
         <div className="mono grid grid-cols-2 gap-2 rounded-md border bg-card p-3 text-sm">
           {codes.map((c) => (
@@ -425,7 +426,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
         </h1>
         <p className="mt-1 mb-4 text-muted-foreground">
           This account can only use a passkey or a security key as its second
-          step.
+          sign-in step.
         </p>
         {Err()}
         <Button
@@ -449,7 +450,7 @@ export function Auth({ onDone }: { onDone: () => void }) {
             )
           }
         >
-          Cancel
+          Sign out and go back
         </Button>
       </Frame>
     );

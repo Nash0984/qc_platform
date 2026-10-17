@@ -18,9 +18,10 @@ import {
   isOpen,
   isLate,
   isDueSoon,
-  marks,
+  clearanceQueue,
   type Case,
 } from "@/lib/api";
+import { TERMS, clearanceStage, inSentence, plural } from "@/lib/terms";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/lib/hooks";
 import {
@@ -39,6 +40,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
   const { data, error, loading } = useApi<Case[]>(
     canCases() ? "/api/cases" : null,
   );
+  const tasks = useApi<any[]>(has("case:clear") ? "/api/hitl" : null);
   const canRules = hasAny("config:read", "param:propose");
   const changes = useApi<unknown[]>(
     canRules ? "/api/rule-changes?status=proposed" : null,
@@ -49,7 +51,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
   const next = [...open].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
-  const waiting = open.filter((c) => c.stage === marks().clearance).length;
+  const waiting = clearanceQueue(tasks.data ?? [], data ?? []).length;
   const mine = open
     .filter((c) => c.reviewerId === S.me.user.id)
     .sort((a, b) => a.due.localeCompare(b.due));
@@ -64,16 +66,16 @@ export default function Home({ go }: { go: (t: string) => void }) {
       const d = daysLeft(mine[0].due);
       return {
         text: `Continue ${mine[0].head}`,
-        why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${d < 0 ? `It is ${-d} days past the limit.` : `It is due in ${d} days.`}`,
+        why: `${mine[0].reviewNo} is at ${mine[0].stageName}. ${d < 0 ? `It is ${plural(-d, "day")} past the limit.` : d === 0 ? "It is due today." : `It is due in ${plural(d, "day")}.`}`,
         label: "Open the case",
         to: `/case/${mine[0].id}`,
       };
     }
     if (has("case:clear") && waiting)
       return {
-        text: `${waiting} ${waiting === 1 ? "case is" : "cases are"} waiting for your review`,
-        why: "A second reviewer must clear each case before it can be released.",
-        label: "Start second-party review",
+        text: `${waiting} ${waiting === 1 ? "case is" : "cases are"} waiting for ${inSentence(clearanceStage())}`,
+        why: `A supervisor must clear each case before it goes in the ${TERMS.uploadFile}.`,
+        label: `Open ${inSentence(clearanceStage())}`,
         to: "/review",
       };
     if (late)
@@ -86,7 +88,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
     if (hasAny("sample:manage"))
       return {
         text: "Check the QA reviews",
-        why: "QA reviews show which cases need a second look.",
+        why: "QA reviews check cases that were not drawn for the QC sample.",
         label: "Open QA reviews",
         to: "/qa-reviews",
       };
@@ -99,7 +101,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
       };
     if (canCases() && soon)
       return {
-        text: `${soon} ${soon === 1 ? "case is" : "cases are"} due in ${dueSoonDays()} days`,
+        text: `${soon} ${soon === 1 ? "case is" : "cases are"} due within ${plural(dueSoonDays(), "day")}`,
         why: "Start with the earliest due date.",
         label: "See open cases",
         to: "/cases",
@@ -130,7 +132,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
   }
   return (
     <>
-      <PageHead title={`Welcome, ${S.me.user.name.split(" ")[0]}`} />
+      <PageHead title="Home" sub={`Welcome, ${S.me.user.name.split(" ")[0]}`} />
       {step ? (
         <section aria-labelledby="next-step" className="usa-summary-box mb-6">
           <div className="usa-summary-box__body">
@@ -184,7 +186,7 @@ export default function Home({ go }: { go: (t: string) => void }) {
         <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
           <Stat label="Open cases" value={open.length} />
           <Stat
-            label={`Due in ${dueSoonDays()} days`}
+            label={`Due within ${plural(dueSoonDays(), "day")}`}
             value={soon}
             tone={soon ? "warn" : undefined}
           />
@@ -194,7 +196,10 @@ export default function Home({ go }: { go: (t: string) => void }) {
             tone={late ? "bad" : undefined}
           />
           {has("case:clear") && (
-            <Stat label="Awaiting your review" value={waiting} />
+            <Stat
+              label={`Waiting for ${inSentence(clearanceStage())}`}
+              value={waiting}
+            />
           )}
         </div>
       )}

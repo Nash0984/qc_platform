@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export, and the SNAP-QCS export validation that names the review and field.
+ * @file Tests the budget scenarios (hand-worked State shares from the stored rules), their spreadsheet export (negative dollars stay numbers, formula text is guarded), and the SNAP-QCS export validation that names the review and field.
  * @module costScenarios.verify.test
  * @remarks
  * Data handled: synthetic dollar figures and invented review numbers; no real data.
@@ -11,6 +11,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apiEnv } from "./support.js";
+import { workCase } from "./caseWorkFixture.js";
+import {
+  scenariosCsv,
+  type ScenarioResult,
+} from "../src/domain/costScenarios.js";
 import {
   buildUpload,
   validateExport,
@@ -65,6 +70,47 @@ test("X-7.5: scenarios export as a spreadsheet file with dollar values", async (
   assert.equal(lines.length, 3);
 });
 
+test("X-7.5: a negative dollar change stays a number the sheet can add up", async () => {
+  const e = await apiEnv();
+  const dir = await e.signin("director@demo.example");
+  const r = await e.call(dir, "POST", "/api/cost-share/scenarios", {
+    scenarios: [
+      { name: "Base", perPercent: 9, ...BASE },
+      { name: "Lower rate", perPercent: 5, ...BASE },
+    ],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const last = (r.json.csv as string).split("\r\n")[2].split(",").at(-1);
+  assert.equal(last, '"-10000000.00"');
+});
+
+test("X-7.5: text that a sheet would run as a formula still gets a leading apostrophe", () => {
+  const row = (name: string): ScenarioResult => ({
+    name,
+    fiscalYear: 2028,
+    perPercent: 9,
+    benefitCosts: 0,
+    benefitSharePct: 0,
+    tier: "",
+    stateBenefitCost: 0,
+    adminCosts: 0,
+    stateAdminSharePct: 75,
+    stateAdminCost: 0,
+    stateTotal: 0,
+    changeFromFirst: 0,
+  });
+  const first = (name: string) =>
+    scenariosCsv([row(name)])
+      .split("\r\n")[1]
+      .split('","')[0];
+  assert.equal(first("-1+cmd"), `"'-1+cmd`);
+  assert.equal(first("=SUM(A1:A9)"), `"'=SUM(A1:A9)`);
+  assert.equal(first("+1"), `"'+1`);
+  assert.equal(first("@x"), `"'@x`);
+  assert.equal(first("-10-cmd"), `"'-10-cmd`);
+  assert.equal(first("-12.50"), `"-12.50`);
+});
+
 const GOOD: ExportCase = {
   reviewNo: "100001",
   caseNumber: "C-1001",
@@ -109,6 +155,68 @@ test("X-8.2: an invalid record is refused with the review and the field named", 
   assert.deepEqual(validateExport([GOOD, { ...GOOD }], 2027, "24"), [
     "Review 100001: duplicate review number",
   ]);
+});
+
+test("X-8.2: a text field longer than its SNAP-QCS field is refused with the review and the field named", () => {
+  assert.deepEqual(one({ caseNumber: "C-123456789" }), [
+    "Review 100001: case number is longer than 10 characters",
+  ]);
+  assert.deepEqual(one({ lac: "0123" }), [
+    "Review 100001: local agency code is longer than 3 characters",
+  ]);
+  assert.deepEqual(one({ reviewer: "R".repeat(51) }), [
+    "Review 100001: reviewer name is longer than 50 characters",
+  ]);
+  assert.deepEqual(one({ supervisor: "S".repeat(51) }), [
+    "Review 100001: supervisor name is longer than 50 characters",
+  ]);
+  // At the limit is fine, and a missing value is left out rather than failing.
+  assert.deepEqual(
+    one({ caseNumber: "C-12345678", lac: "012", reviewer: "R".repeat(50) }),
+    [],
+  );
+  assert.deepEqual(one({ supervisor: undefined as unknown as string }), []);
+  assert.doesNotThrow(() =>
+    buildUpload([{ ...GOOD, supervisor: null as unknown as string }], {
+      caseType: "Active",
+      fy: 2027,
+      stateFips: "24",
+      stateName: "Maryland",
+    }),
+  );
+});
+
+test("X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 422 list, not a server error", async () => {
+  const e = await apiEnv();
+  const P = async (m: string) =>
+    e.auth.principalOf(
+      (await e.db.query<any>("SELECT id FROM users WHERE email=$1", [m]))
+        .rows[0].id,
+      2,
+      new Date(),
+    );
+  const rev = await P("reviewer1@demo.example"),
+    sup = await P("supervisor@demo.example"),
+    dir = await P("director@demo.example");
+  const c = (await e.svc.list(rev)).find((x) => x.stage === 0)!;
+  await workCase(e.svc, rev, c.id);
+  await e.svc.clearance(sup, c.id, { decision: "cleared" });
+  await e.db.query("UPDATE cases SET case_number=$2 WHERE id=$1", [
+    c.id,
+    "C-123456789",
+  ]);
+  const reviewNo = (
+    await e.db.query<any>("SELECT review_no FROM cases WHERE id=$1", [c.id])
+  ).rows[0].review_no;
+  await assert.rejects(
+    e.svc.draftTransmittal(dir, 2026),
+    (x: any) =>
+      x.code === "export_invalid" &&
+      x.status === 422 &&
+      x.extra.includes(
+        `Review ${reviewNo}: case number is longer than 10 characters`,
+      ),
+  );
 });
 
 test("X-8.2: no file is produced for an invalid record", () => {

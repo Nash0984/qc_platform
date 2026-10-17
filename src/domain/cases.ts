@@ -7,7 +7,7 @@
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); src/export/snapqcs.ts
  * @remarks
  * Data handled: the case record holds the household head name, mailing address and income, expense and finding figures as plain JSON in the cases table (not sealed here); protection is agency scoping, per-case visibility rules, optimistic version checks and an audit entry for each read and change; the transmittal file is hashed.
- * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
+ * Access: `intake:write` to receive cases; `case:assign` to assign; `case:move_stage` for exceptional moves; `case:amend:unit` to amend a case; `transmit:create` or `case:read:all` to read transmittals; reading and working a case follow the per-case policy (canReadCase / canWorkCase); `case:read:grade` (DQ-1) opens the case list, the board, a case, its history, its record preview and board updates, read only; HG-2, HG-3 and HG-5 gates for decisions; `finding:read:own` or `finding:read:team` (eligibility staff, only after transmission) for findings about their own or their team's cases.
  */
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
@@ -216,9 +216,12 @@ const stableJson = (v: unknown): string =>
 const ymd = (v: unknown): string =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
 
-/** A case row plus the supervisor of its reviewer (null when unassigned), which decides who is in a supervisor's unit. */
+/** A case row plus the supervisor and grade of its reviewer (null when unassigned), which decide who is in a supervisor's unit and who reads by grade (DQ-1). */
 const CASE_WITH_SUPERVISOR =
-  "SELECT c.*, u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id";
+  "SELECT c.*, u.supervisor_id AS reviewer_supervisor_id, u.grade AS reviewer_grade FROM cases c LEFT JOIN users u ON u.id = c.reviewer_id";
+
+/** Passed by callers that only read, so a grade read (DQ-1) counts for them. */
+const REVIEW = { review: true } as const;
 
 export class CaseService {
   readonly policy: Policy;
@@ -267,6 +270,7 @@ export class CaseService {
       stage: row.stage,
       cleared_by: row.cleared_by,
       reviewer_supervisor_id: row.reviewer_supervisor_id,
+      reviewer_grade: row.reviewer_grade,
       transmitted_at: row.transmitted_at,
     };
   }
@@ -335,7 +339,7 @@ export class CaseService {
     if (!r) return;
     for (const s of this.sinks) {
       try {
-        if (this.policy.canReadCase(s.p, this.ref(r)).allow)
+        if (this.policy.canReadCase(s.p, this.ref(r), REVIEW).allow)
           s.fn({
             caseId,
             stage: r.stage,
@@ -356,7 +360,7 @@ export class CaseService {
     );
     const today = new Date().toISOString().slice(0, 10);
     const out = rows
-      .filter((r) => this.policy.canReadCase(p, this.ref(r)).allow)
+      .filter((r) => this.policy.canReadCase(p, this.ref(r), REVIEW).allow)
       .map((r) => ({
         id: r.id,
         reviewNo: r.review_no,
@@ -408,10 +412,10 @@ export class CaseService {
     );
     await this.notify(caseId);
   }
-  /** Stage and assignment history for a case: from, to, how, reason, who, when. */
+  /** Case history: stage changes, assignments and Regional Office outcomes (kind "regional", to = the outcome), each with from, to, how, reason, who and when. */
   async events(p: Principal, id: string) {
     const r = await this.row(id);
-    const dec = this.policy.canReadCase(p, this.ref(r));
+    const dec = this.policy.canReadCase(p, this.ref(r), REVIEW);
     if (!dec.allow) return this.deny(p, "case.events", id, dec.reason);
     return q(
       this.db,
@@ -763,7 +767,7 @@ export class CaseService {
     );
     const out = [];
     for (const r of rows)
-      if (this.policy.canReadCase(p, this.ref(r)).allow)
+      if (this.policy.canReadCase(p, this.ref(r), REVIEW).allow)
         out.push(this.summary(r));
     await this.audit.append({
       actorId: p.id,
@@ -795,9 +799,10 @@ export class CaseService {
       version: s.version,
     };
   }
-  async get(p: Principal, id: string) {
+  /** One case in full. `opts.review` lets a grade read (DQ-1) open it; leave it off when the caller goes on to change something. */
+  async get(p: Principal, id: string, opts: { review?: boolean } = {}) {
     const r = await this.row(id);
-    const d = this.policy.canReadCase(p, this.ref(r));
+    const d = this.policy.canReadCase(p, this.ref(r), opts);
     if (!d.allow) return this.deny(p, "case.read", id, d.reason);
     const s = this.shape(r);
     const V = s.data.face.program === "Negative" ? null : this.vary(s);
@@ -938,12 +943,12 @@ export class CaseService {
     if (k === "clearance")
       items.push({
         ok: false,
-        text: "Waiting for second-party review by a supervisor",
+        text: "Waiting for a supervisor to clear it (clearance)",
       });
     if (k === "cleared")
       items.push({
         ok: false,
-        text: "Cleared. Transmitted by the State QC Director in a batch",
+        text: "Cleared. The State QC director approves the Federal upload file for a batch of cases",
       });
     return { items, ok: items.length > 0 && items.every((i) => i.ok) };
   }
@@ -1123,7 +1128,7 @@ export class CaseService {
         p,
         "case.advance",
         id,
-        "a QA review ends at second-party review and is never sent to the Federal office",
+        "A QA review ends at clearance and is never sent to the Federal office",
       );
     const set: Record<string, any> = { stage: next };
     if (kindAt(this.marks, next) === "clearance") {
@@ -1307,7 +1312,7 @@ export class CaseService {
   /** What this case would carry into the FNS-380-1 record. Field names follow the Handbook item numbers; the record layout itself is unverified, and sections 1 and 3-5 (household characteristics, members, income) are not populated. */
   async recordPreview(p: Principal, id: string) {
     const r = await this.row(id);
-    const dec = this.policy.canReadCase(p, this.ref(r));
+    const dec = this.policy.canReadCase(p, this.ref(r), REVIEW);
     if (!dec.allow) return this.deny(p, "record.preview", id, dec.reason);
     const s = this.shape(r);
     const V = s.case_type === "Negative" ? null : this.vary(s);
@@ -1423,7 +1428,7 @@ export class CaseService {
     if (r.stage !== this.marks.clearance)
       throw new DomainError(
         "wrong_stage",
-        "Case is not awaiting second-party review",
+        "This case is not waiting for clearance. Refresh the page to see its stage.",
         409,
       );
     const dec = this.policy.canDecide(p, "HG-3", { case: this.ref(r) });
@@ -1509,7 +1514,7 @@ export class CaseService {
       this.hist(
         s.data,
         p,
-        `Cleared by second-party review${am.length ? ` with ${am.length} recorded amendment(s)` : ""}`,
+        `A supervisor cleared the case${am.length ? ` with ${am.length} recorded ${am.length === 1 ? "amendment" : "amendments"}` : ""}`,
       );
       // Freeze first: if the stage change then fails, the case stays awaiting clearance and a retry finds the same frozen result (inputs cannot change at this stage).
       await this.freezeResult(p, r, s);
@@ -1525,7 +1530,7 @@ export class CaseService {
         this.stageName(r.stage),
         this.stageName(this.marks.cleared),
         "normal",
-        "Second-party review cleared the case",
+        "A supervisor cleared the case",
       );
     }
     await this.audit.append({
@@ -1571,7 +1576,7 @@ export class CaseService {
     )
       throw new DomainError(
         "bad_stage",
-        "A case can only be moved to a stage before second-party review",
+        "A case can only be moved to a stage before clearance",
         400,
       );
     if (r.stage >= this.marks.clearance)
@@ -1579,7 +1584,7 @@ export class CaseService {
         p,
         "case.move_stage",
         id,
-        "a case in or past second-party review cannot be moved this way",
+        "A case in or past clearance cannot be moved this way",
       );
     if (toStage === r.stage)
       throw new DomainError(
@@ -1757,7 +1762,7 @@ export class CaseService {
         p,
         "transmittal.draft",
         undefined,
-        "only the State QC Director drafts transmittals",
+        "Only the State QC director can make the Federal upload file",
       );
     const open = await q<any>(
       this.db,
@@ -1783,7 +1788,7 @@ export class CaseService {
     if (!rows.length)
       throw new DomainError(
         "nothing_to_send",
-        `No cleared cases for fiscal year ${fy} that are not already sent to the Federal office`,
+        `No cleared cases for fiscal year ${fy} that are not already in an upload file`,
         409,
       );
     const cases = await this.exportRows(rows);
@@ -1791,7 +1796,7 @@ export class CaseService {
     if (errs.length)
       throw new DomainError(
         "export_invalid",
-        "Export validation failed",
+        "The upload file has errors, so it was not made. Fix the cases it lists, then try again.",
         422,
         errs,
       );
@@ -1853,7 +1858,7 @@ export class CaseService {
     if (!t)
       throw new DomainError(
         "not_found",
-        "That Federal office upload was not found. Check the list and try again.",
+        "That upload file was not found. Check the list and try again.",
         404,
       );
     if (t.status !== "drafted")
@@ -1891,7 +1896,7 @@ export class CaseService {
       });
       throw new DomainError(
         "forbidden",
-        "The approver cleared cases in this batch",
+        "You cleared a case in this upload file, so another person must approve it.",
         403,
       );
     }
@@ -1917,7 +1922,7 @@ export class CaseService {
         this.stageName(this.marks.cleared),
         this.stageName(this.marks.released),
         "normal",
-        `Released in transmittal ${id}`,
+        `Federal upload file ${id} approved`,
       );
     await this.audit.append({
       actorId: p.id,
@@ -1947,7 +1952,7 @@ export class CaseService {
     if (!t)
       throw new DomainError(
         "not_found",
-        "That Federal office upload was not found. Check the list and try again.",
+        "That upload file was not found. Check the list and try again.",
         404,
       );
     return t;

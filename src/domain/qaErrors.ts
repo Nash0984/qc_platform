@@ -17,6 +17,7 @@ import type { AgencyConfig } from "../config.js";
 import type { Audit } from "../audit/chain.js";
 import { Policy, type Principal } from "../policy/permissions.js";
 import { DomainError } from "./errors.js";
+import { NO_OWNER } from "./correctiveActions.js";
 
 /** The starting causes (X-2.5). The State edits the list; this seeds it only while a State has none. */
 export const STARTING_CAUSES = [
@@ -390,6 +391,7 @@ export class QaErrorService {
       ),
       plans: plans.map((x) => ({
         ...x,
+        owner: x.owner?.trim() ? x.owner : NO_OWNER,
         ageDays: days(today, x.opened),
         late: !!x.due && x.due < today,
       })),

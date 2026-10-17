@@ -353,7 +353,7 @@ test("a case cannot be drafted into two transmittals, a wrong fiscal year finds 
   assert.equal(t.count, 1);
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
-    (e: any) => /not already sent to the Federal office/.test(e.message),
+    (e: any) => /not already in an upload file/.test(e.message),
     "the same case is not drafted twice",
   );
   await svc.approveTransmittal(dir, t.id);

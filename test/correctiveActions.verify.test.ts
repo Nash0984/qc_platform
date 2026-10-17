@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves corrective action plan rules: the allowed status moves, the due-date alerts, and the training gate on closing.
+ * @file Proves corrective action plan rules: an owner before submitting, the allowed status moves, the due-date alerts, and the training gate on closing.
  * @module correctiveActions.verify.test
- * @see X-18.1; X-18.2; X-18.4
+ * @see X-2.7; X-18.1; X-18.2; X-18.4
  * @remarks
  * Data handled: synthetic test data only (made-up plan titles and users).
  * Access: runs as a policy staff user (ca:write), a second policy staff user for approval, and a QC reviewer owner.
@@ -73,7 +73,10 @@ test("X-18.1: a draft plan cannot jump to closed, approved or in progress", asyn
 
 test("X-18.1: a plan walks draft, submitted, approved, in progress, closed with an event row per move", async () => {
   const w = await world();
-  const { id } = await w.ca.create(w.author, { title: "Fix shelter costs" });
+  const { id } = await w.ca.create(w.author, {
+    title: "Fix shelter costs",
+    ownerUserId: w.owner.id,
+  });
   assert.deepEqual(
     await w.ca.move(w.author, id, "submitted", undefined, ymd(30)),
     { status: "submitted" },
@@ -163,6 +166,27 @@ test("X-18.2: due-soon and overdue alerts reach the owner and supervisor; far-of
     0,
     "a second run adds no repeats",
   );
+});
+
+test("X-2.7: a plan cannot be submitted until it names an owner", async () => {
+  const w = await world();
+  const { id } = await w.ca.create(w.author, { title: "Fix wage checks" });
+  await assert.rejects(
+    w.ca.move(w.author, id, "submitted", undefined, ymd(30)),
+    (e: any) => e.code === "owner_required" && e.status === 400,
+  );
+  const draft = await w.db.query<{ status: string }>(
+    "SELECT status FROM corrective_actions WHERE id=$1",
+    [id],
+  );
+  assert.equal(draft.rows[0].status, "draft");
+  // Naming the owner with the move lets the plan go to approval.
+  assert.deepEqual(
+    await w.ca.move(w.author, id, "submitted", undefined, ymd(30), "Dana Ruiz"),
+    { status: "submitted" },
+  );
+  const plan = ((await w.ca.list(w.author)) as any[]).find((p) => p.id === id);
+  assert.equal(plan.owner, "Dana Ruiz");
 });
 
 async function module_(w: Awaited<ReturnType<typeof world>>, code: string) {

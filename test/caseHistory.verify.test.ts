@@ -75,7 +75,7 @@ test("DE-1.6: one reviewer holding ten cases in five stages sees all ten, two in
   assert.equal(view.find((r) => r.id === r2.id).open, 0);
 });
 
-test("DE-2.1: the history of a closed case lists every stage change in order, with who, when and why, through release", async () => {
+test("DE-2.1: the history of a closed case lists every stage change in order, with who, when and why, through release and Regional Office approval", async () => {
   const e = await apiEnv();
   const id = (m: string) =>
     e.db
@@ -121,8 +121,8 @@ test("DE-2.1: the history of a closed case lists every stage change in order, wi
   );
   // Why: the system and clearance moves carry a reason.
   assert.equal(ev[0].reason, "Case received from the sample list");
-  assert.equal(ev[5].reason, "Second-party review cleared the case");
-  assert.equal(ev[6].reason, `Released in transmittal ${t.id}`);
+  assert.equal(ev[5].reason, "A supervisor cleared the case");
+  assert.equal(ev[6].reason, `Federal upload file ${t.id} approved`);
   // When: every row has a time and the times do not go backwards.
   const times = ev.map((x) => new Date(x.at).getTime());
   assert.ok(times.every((n) => Number.isFinite(n)));
@@ -132,7 +132,7 @@ test("DE-2.1: the history of a closed case lists every stage change in order, wi
   );
   // The current stage is the last one in the history.
   assert.equal((await e.svc.get(sup, caseId)).summary.stageName, "Transmitted");
-  // The Regional Office approval is its own record, listed with the case; it adds no stage change.
+  // The Regional Office approval is its own record, listed with the case and in its history; it adds no stage change.
   const dirJar = await e.signin("director@demo.example");
   const ro = await e.call(
     dirJar,
@@ -152,11 +152,18 @@ test("DE-2.1: the history of a closed case lists every stage change in order, wi
     outcomes.map((o) => o.outcome),
     ["approved"],
   );
-  assert.equal(
-    ((await e.svc.events(sup, caseId)) as any[]).filter(
-      (x) => x.kind === "stage",
-    ).length,
-    7,
+  const all = (await e.svc.events(sup, caseId)) as any[];
+  assert.equal(all.filter((x) => x.kind === "stage").length, 7);
+  // The history runs through the Regional Office approval: it is the last entry, after release, with who and why.
+  const last = all[all.length - 1];
+  assert.deepEqual(
+    [last.kind, last.to, last.byName],
+    ["regional", "approved", "Marcus Hale"],
+  );
+  assert.match(last.reason, /Regional letter dated 1 October/);
+  assert.ok(
+    new Date(last.at).getTime() >= times[times.length - 1],
+    "the approval comes after release",
   );
   // Negative: a reviewer who does not hold the case cannot read its history.
   const other = await P("reviewer2@demo.example");

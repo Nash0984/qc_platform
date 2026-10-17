@@ -7,10 +7,11 @@
  * @see DE-8.1 and DE-8.2 (docs/TEST_MAP.md); gates HG-1 to HG-11 and rules SOD-1 to SOD-6 as configured in config/policy/base.json
  * @remarks
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
- * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned` , `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
+ * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
 import { stageMarks, type StageMarks } from "../domain/stages.js";
 import type { AgencyConfig } from "../config.js";
+import { GRADE_READ, readsByGrade } from "./gradeReads.js";
 
 export interface Principal {
   id: string;
@@ -19,6 +20,9 @@ export interface Principal {
   office?: string | null;
   /** The person's id in the eligibility system, set for IEE staff so their own and their team's cases can be found. */
   staffRef?: string | null;
+  /** Reviewer grade (users.grade) and the supervisor the person reports to; together they decide grade reads (DQ-1). */
+  grade?: string | null;
+  supervisorId?: string | null;
   aal: number;
   mfaAt?: Date | null;
 }
@@ -29,6 +33,8 @@ export interface CaseRef {
   stage: number;
   cleared_by?: string | null;
   reviewer_supervisor_id?: string | null;
+  /** Grade of the case's reviewer (users.grade). */
+  reviewer_grade?: string | null;
   transmitted_at?: Date | string | null;
 }
 export interface Decision {
@@ -54,8 +60,16 @@ export class Policy {
     return this.permissionsOf(p).has(perm);
   }
 
-  /** Can the principal see this case at all? Statewide, post-transmission-only roles never see case files. */
-  canReadCase(p: Principal, c: CaseRef): Decision {
+  /**
+   * Can the principal see this case at all? Statewide, post-transmission-only roles never see case files.
+   * `review: true` marks a caller that only reads; only then does a grade read (DQ-1) count. Callers that act on a case
+   * after this check (letters, facts, members) leave it off, so a grade read never becomes a way to work someone else's case.
+   */
+  canReadCase(
+    p: Principal,
+    c: CaseRef,
+    opts: { review?: boolean } = {},
+  ): Decision {
     const perms = this.permissionsOf(p);
     if (perms.has("case:read:all"))
       return {
@@ -80,6 +94,12 @@ export class Policy {
         allow: true,
         reason: "assigned reviewer",
         rule: "case:read:assigned",
+      };
+    if (opts.review && perms.has(GRADE_READ) && readsByGrade(this.cfg, p, c))
+      return {
+        allow: true,
+        reason: "reviews this grade's work in the same unit, read only",
+        rule: GRADE_READ,
       };
     // Read-only, and only once results have gone to FNS (Memo 16-02). An office-scoped role sees only its own office.
     if (c.transmitted_at) {
