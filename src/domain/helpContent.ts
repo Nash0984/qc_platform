@@ -92,14 +92,14 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
         true,
         [
           "Assigning cases",
-          "Second-party review",
+          "Clearance (second-party review)",
           "Interim deadlines",
           "Coaching",
         ],
       ),
       qc_director: r(["fns_regional_office", "policy_unit"], true, [
         "Payment error rate",
-        "Sending cases to the Federal office",
+        "The Federal upload file",
         "Disputes",
         "Corrective actions",
       ]),

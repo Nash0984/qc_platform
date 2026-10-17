@@ -1525,7 +1525,7 @@ export class CaseService {
         this.stageName(r.stage),
         this.stageName(this.marks.cleared),
         "normal",
-        "Second-party review cleared the case",
+        "A supervisor cleared the case",
       );
     }
     await this.audit.append({
@@ -1783,7 +1783,7 @@ export class CaseService {
     if (!rows.length)
       throw new DomainError(
         "nothing_to_send",
-        `No cleared cases for fiscal year ${fy} that are not already sent to the Federal office`,
+        `No cleared cases for fiscal year ${fy} that are not already in an upload file`,
         409,
       );
     const cases = await this.exportRows(rows);
@@ -1791,7 +1791,7 @@ export class CaseService {
     if (errs.length)
       throw new DomainError(
         "export_invalid",
-        "Export validation failed",
+        "The upload file has errors, so it was not made. Fix the cases it lists, then try again.",
         422,
         errs,
       );
@@ -1853,7 +1853,7 @@ export class CaseService {
     if (!t)
       throw new DomainError(
         "not_found",
-        "That Federal office upload was not found. Check the list and try again.",
+        "That upload file was not found. Check the list and try again.",
         404,
       );
     if (t.status !== "drafted")
@@ -1891,7 +1891,7 @@ export class CaseService {
       });
       throw new DomainError(
         "forbidden",
-        "The approver cleared cases in this batch",
+        "You cleared a case in this upload file, so another person must approve it.",
         403,
       );
     }
@@ -1917,7 +1917,7 @@ export class CaseService {
         this.stageName(this.marks.cleared),
         this.stageName(this.marks.released),
         "normal",
-        `Released in transmittal ${id}`,
+        `Federal upload file ${id} approved`,
       );
     await this.audit.append({
       actorId: p.id,
@@ -1947,7 +1947,7 @@ export class CaseService {
     if (!t)
       throw new DomainError(
         "not_found",
-        "That Federal office upload was not found. Check the list and try again.",
+        "That upload file was not found. Check the list and try again.",
         404,
       );
     return t;

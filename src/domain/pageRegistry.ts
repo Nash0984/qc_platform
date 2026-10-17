@@ -64,7 +64,7 @@ export const PAGES: readonly Page[] = [
   },
   {
     key: "review",
-    label: "Second-party review",
+    label: "Clearance",
     group: "My work",
     rule: any("case:clear"),
   },
@@ -126,7 +126,7 @@ export const PAGES: readonly Page[] = [
   },
   {
     key: "transmittal",
-    label: "Send to Federal office",
+    label: "Federal upload file",
     group: "Send and respond",
     rule: any("transmit:create"),
   },

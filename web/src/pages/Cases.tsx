@@ -41,6 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
+import { plural } from "@/lib/terms";
 
 export default function Cases({ go }: { go: (t: string) => void }) {
   const { data, error, loading, reload } = useApi<any[]>("/api/cases");
@@ -136,7 +137,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
         <Stat label="Open cases" value={open.length} />
         <Stat
-          label={`Due in ${dueSoonDays()} days`}
+          label={`Due within ${plural(dueSoonDays(), "day")}`}
           value={soon}
           tone={soon ? "warn" : undefined}
         />

@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { plural } from "@/lib/terms";
 
 const err = (e: unknown) =>
   toast.error(e instanceof Error ? e.message : "Something went wrong");
@@ -37,7 +38,7 @@ const STATUS: Record<string, [string, "ok" | "warn" | "bad" | "neutral"]> = {
 };
 const detail = (i: any) =>
   i.status === "stale"
-    ? `${i.detail.ageDays} days old; the limit is ${i.detail.maxAgeDays}`
+    ? `${plural(i.detail.ageDays, "day")} old. The limit is ${plural(i.detail.maxAgeDays, "day")}`
     : i.status === "reverify"
       ? `Version ${i.detail.verifiedVersion} was verified; the file is now at version ${i.detail.latestVersion}`
       : "";

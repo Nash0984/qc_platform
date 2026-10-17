@@ -50,6 +50,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { plural } from "@/lib/terms";
 
 const clockChip = (d: any) => {
   if (d.status !== "Informal resolution")
@@ -57,11 +58,13 @@ const clockChip = (d: any) => {
   if (!d.windowOpen) return <Chip tone="bad">No time left to request</Chip>;
   if (d.overdue)
     return (
-      <Chip tone="bad">{Math.abs(d.daysRemaining)} days past the last day</Chip>
+      <Chip tone="bad">
+        {plural(Math.abs(d.daysRemaining), "day")} past the last day
+      </Chip>
     );
   return (
     <Chip tone={d.daysRemaining <= 5 ? "warn" : "neutral"}>
-      {d.daysRemaining} days left to request
+      {plural(d.daysRemaining, "day")} left to ask
     </Chip>
   );
 };
