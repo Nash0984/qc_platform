@@ -1,9 +1,0 @@
-household_size	monthly_income_limit_dollars	fpl_percent	formula	effective_date	statutory_citation	source_file	evidence_tier
-1	2413	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2	3261	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-3	4109	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-4	4957	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-5	5805	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-6	6653	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-7	7501	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-8	8349	185	ceil(annualFPL × 1.85 / 12)	2025-10-01	7 CFR § 246.7(d)(1)	seedWicStateIncomeLimits.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

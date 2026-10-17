@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.ts",
+        "tools/**/*.ts",
+        "test/**/*.ts"
+      ],
+      "entry": [
+        "scripts/*.ts",
+        "tools/**/*.ts",
+        "test/**/*.test.ts"
+      ]
+    },
+    "web": {
+      "project": [
+        "src/**/*.{ts,tsx}"
+      ]
+    }
+  },
+  "ignoreBinaries": [
+    "ruff",
+    "shellcheck"
+  ],
+  "ignoreIssues": {
+    "web/src/components/ui/**": [
+      "exports"
+    ]
+  },
+  "ignoreExportsUsedInFile": true
+}

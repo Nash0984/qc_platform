@@ -15,7 +15,7 @@ import { apiEnv } from "./support.js";
 import {
   AgencyConfigSchema,
   validateInvariants,
-  loadAgencyConfig,
+  loadStateConfig,
 } from "../src/config.js";
 import { deviceOf, localParts, networkOf } from "../src/domain/accountWatch.js";
 
@@ -94,7 +94,7 @@ test("helpers: network to /24 or /48, browser family without version, local time
 });
 
 test("configuration: FedRAMP limits are the ceiling, roles must exist, the time zone must be real", () => {
-  const c: any = loadAgencyConfig("demo");
+  const c: any = loadStateConfig("demo");
   for (const [path, v] of [
     [["inactivity", "disableAfterDays"], 91],
     [["reviews", "privilegedMonths"], 4],

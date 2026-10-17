@@ -30,6 +30,7 @@ export const testInterpreterProvider: InterpreterProvider = {
 };
 
 const registry = new Map<string, InterpreterProvider>([[testInterpreterProvider.name, testInterpreterProvider]]);
+/** @public Extension point: a State deployment registers its vendor here at start-up. No caller in this repo yet. */
 export function registerInterpreterProvider(p: InterpreterProvider): void { registry.set(p.name, p); }
 
 /**

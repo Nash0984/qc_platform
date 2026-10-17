@@ -19,7 +19,6 @@ import { loadRuleRecords } from '../rules/index.js';
 import { summarize } from '../routes/rules.js';
 
 export const SECTIONS = ['configuration', 'rules', 'tests', 'changes'] as const;
-export type Section = (typeof SECTIONS)[number];
 
 export class AssuranceService {
   readonly policy: Policy;

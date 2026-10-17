@@ -1,9 +1,0 @@
-taxYear	qualifyingChildren	rate	maxCredit	source_file	evidence_tier
-2024	0	0.0765	632	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2024	1	0.34	3995	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2024	2	0.4	6604	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2024	3	0.45	7830	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2025	0	0.0765	649	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2025	1	0.34	4328	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2025	2	0.4	7152	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)
-2025	3	0.45	8050	regulatory.ts	TIER-0 DIRECT (uploaded source file, read 2026-09-10)

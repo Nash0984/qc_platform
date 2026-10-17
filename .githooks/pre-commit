@@ -1,6 +1,11 @@
 #!/bin/sh
-# Refuses a commit when a source file has missing or stale top matter (see docs/CONVENTIONS.md), when a file lacks its license lines (reuse lint), or when the secrets scan finds a key or password in the tree.
+# Refuses a commit when a source file has missing or stale top matter (see docs/CONVENTIONS.md), when a script file is not listed in package.json, when Ruff or ShellCheck finds a problem, when a file lacks its license lines (reuse lint), or when the secrets scan finds a key or password in the tree.
 npx tsx scripts/check-headers.ts || exit 1
+npx tsx scripts/check-scripts.ts || exit 1
+for tool in ruff shellcheck; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "note: $tool is not installed, so that lint was skipped (pipx install ruff shellcheck-py)"; continue; }
+  if [ "$tool" = ruff ]; then npm run --silent lint:py || exit 1; else npm run --silent lint:sh || exit 1; fi
+done
 if command -v reuse >/dev/null 2>&1; then reuse lint -q || { echo "reuse lint: a file is missing its license lines; run reuse lint for the list"; exit 1; }
 else echo "note: the reuse tool is not installed, so license lines were not checked (pipx install reuse)"; fi
 exec npm run --silent scan:secrets

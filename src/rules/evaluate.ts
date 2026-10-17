@@ -75,4 +75,3 @@ export function flipPoint(rules: RuleSet, facts: Facts, scope: Scope, target: st
   return { base, up: search(1), down: search(-1) };
 }
 
-export { reads };

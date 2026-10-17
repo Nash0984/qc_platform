@@ -8,7 +8,7 @@
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
 # Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory, with no credentials.
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 step() { # name, seconds, command...
   local name="$1" secs="$2"; shift 2
@@ -17,6 +17,11 @@ step() { # name, seconds, command...
   else echo "FAIL  $name (exit $?, $((SECONDS - t0))s) -- last lines:"; tail -n 25 "$OUT/$name.log"; exit 1; fi
 }
 step "headers" 60 npx tsx scripts/check-headers.ts
+step "scripts-listed" 60 npx tsx scripts/check-scripts.ts
+for tool in ruff shellcheck; do command -v "$tool" >/dev/null 2>&1 || { echo "FAIL  lint: $tool is not installed (pipx install ruff; pipx install shellcheck-py)"; exit 1; }; done
+step "lint-python" 120 npm run --silent lint:py
+step "lint-shell" 60 npm run --silent lint:sh
+step "dead-code" 300 npm run --silent lint:dead
 command -v reuse >/dev/null 2>&1 || { echo "FAIL  reuse-lint: the reuse tool is not installed (pipx install reuse)"; exit 1; }
 step "reuse-lint" 300 reuse lint
 step "scan-secrets" 60 npm run --silent scan:secrets

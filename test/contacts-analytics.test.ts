@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { q } from '../src/db/client.js';
 import { bootWorld } from './support.js';
-import { loadAgencyConfig } from '../src/config.js';
+import { loadStateConfig } from '../src/config.js';
 import { Audit } from '../src/audit/chain.js';
 import { AuthService } from '../src/auth/service.js';
 import { CaseService } from '../src/domain/cases.js';

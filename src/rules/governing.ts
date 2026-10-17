@@ -12,15 +12,6 @@
 export const GOVERNING_ROLES = ['establishes_requirement', 'implements_requirement', 'adds_or_changes_requirement', 'defines_procedure', 'interprets_requirement', 'authorizes_exception'] as const;
 export type GoverningRole = (typeof GOVERNING_ROLES)[number];
 
-export const ROLE_LABELS: Record<GoverningRole, string> = {
-  establishes_requirement: 'Establishes the requirement (statute)',
-  implements_requirement: 'Implements it (regulation)',
-  adds_or_changes_requirement: 'Adds to or changes it (notice, memo, state plan)',
-  defines_procedure: 'Defines the procedure (handbook, manual)',
-  interprets_requirement: 'Interprets it (guidance, Q&A)',
-  authorizes_exception: 'Authorizes an exception (waiver, demonstration)',
-};
-
 export interface GoverningSource {
   /** Short stable name within this rule, such as "7cfr273.9". Unique per rule. */
   identity: string;
