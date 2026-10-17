@@ -45,68 +45,44 @@ async function chatWith(compose: ModelProvider["compose"]) {
   return { e, chat, p: await e.auth.principalOf(id, 2, new Date()) };
 }
 
-test(
-  "X-19.12: a half-covered question names the part the rules do not cover",
-  {
-    todo: "not built: ask() never names an uncovered part",
-  },
-  async () => {
-    const w = await chatWith(async (i) => ({
-      text: "The standard deduction is in the cited passage.",
-      cites: [i.passages[0].id],
-    }));
-    const r: any = await w.chat.ask(w.p, {
-      question:
-        "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
-    });
-    assert.match(JSON.stringify(r.uncovered ?? ""), /bus fare/i);
-  },
-);
+test("X-19.12: a half-covered question names the part the rules do not cover", async () => {
+  const w = await chatWith(async (i) => ({
+    text: "The standard deduction is in the cited passage.",
+    cites: [i.passages[0].id],
+  }));
+  const r: any = await w.chat.ask(w.p, {
+    question:
+      "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
+  });
+  assert.match(JSON.stringify(r.uncovered ?? ""), /bus fare/i);
+});
 
-test(
-  "X-19.12: when the model engine fails, the chat refuses and gives no weaker answer",
-  {
-    todo: "differs: a provider error falls back to retrieval_only with passages (service.ts:342)",
-  },
-  async () => {
-    const w = await chatWith(async () => {
-      throw new Error("engine down");
-    });
-    const r: any = await w.chat.ask(w.p, {
-      question: "What is the standard deduction for a household?",
-    });
-    assert.equal(r.mode, "refused");
-    assert.equal(r.passages.length, 0);
-  },
-);
+test("X-19.12: when the model engine fails, the chat refuses and gives no weaker answer", async () => {
+  const w = await chatWith(async () => {
+    throw new Error("engine down");
+  });
+  const r: any = await w.chat.ask(w.p, {
+    question: "What is the standard deduction for a household?",
+  });
+  assert.equal(r.mode, "refused");
+  assert.equal(r.passages.length, 0);
+});
 
-test(
-  "X-19.13: desk aids come from a generator that prints the rule edition and manual section",
-  {
-    todo: "not built: no desk aid or handout generator exists",
-  },
-  async () => {
-    const m = await import("../src/domain/deskAids.js" as string);
-    assert.equal(typeof m.generateDeskAid, "function");
-  },
-);
+test("X-19.13: desk aids come from a generator that prints the rule edition and manual section", async () => {
+  const m = await import("../src/domain/deskAids.js" as string);
+  assert.equal(typeof m.generateDeskAid, "function");
+});
 
-test(
-  "X-19.14: filed chat exchanges carry a retention date and a legal hold",
-  {
-    todo: "not built: policy_chat_exchanges has no retention or hold column",
-  },
-  async () => {
-    const e = await apiEnv();
-    const cols = (
-      await e.db.query<{ column_name: string }>(
-        "SELECT column_name FROM information_schema.columns WHERE table_name='policy_chat_exchanges'",
-      )
-    ).rows.map((r) => r.column_name);
-    assert.ok(cols.includes("retention_until"));
-    assert.ok(cols.includes("legal_hold"));
-  },
-);
+test("X-19.14: filed chat exchanges carry a retention date and a legal hold", async () => {
+  const e = await apiEnv();
+  const cols = (
+    await e.db.query<{ column_name: string }>(
+      "SELECT column_name FROM information_schema.columns WHERE table_name='policy_chat_exchanges'",
+    )
+  ).rows.map((r) => r.column_name);
+  assert.ok(cols.includes("retention_until"));
+  assert.ok(cols.includes("legal_hold"));
+});
 
 test(
   "X-21.1: the deployment file lists the outbound hosts the deployment may call",

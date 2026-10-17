@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Governed changes to rule records: anyone with permission may propose, a director with a fresh second factor approves (never their own proposal), and approval re-checks the rule and writes it in one statement.
+ * @file Governed changes to rule records: anyone with permission may propose, a director with a fresh second factor approves (never their own proposal), and approval re-checks the rule and writes it in one statement, then has the desk aids that print the rule regenerated.
  * @module domain/ruleChanges
- * @see HG-7; SOD-4
+ * @see HG-7; SOD-4; X-19.13
  * @remarks
  * Data handled: rule records and reasons only (policy data, not personal data); proposers and deciders are recorded by user id; every step is audited.
  * Access: `param:propose` to propose; `config:read` or `param:propose` to view; the proposer to withdraw; HG-7 gate (director, step-up, separation of duties) to approve or reject.
@@ -189,6 +189,11 @@ export class RuleChangeService {
     private audit: Audit,
     private qc: QcRules,
     private today: () => string = ymd,
+    /** X-19.13: told the id of each rule an approval changes, so desk aids that print it get a new edition and flag their training module. */
+    private onRuleChanged?: (
+      ruleId: string,
+      actorId: string,
+    ) => Promise<unknown>,
   ) {
     this.policy = new Policy(cfg);
   }
@@ -634,6 +639,7 @@ export class RuleChangeService {
       },
     });
     await this.qc.reload(this.db);
+    await this.onRuleChanged?.(rec.id, p.id);
     return { status: "approved" };
   }
 }
