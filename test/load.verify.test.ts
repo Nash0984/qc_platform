@@ -22,7 +22,7 @@ const ACTIVE_PER_YEAR = 1140,
 const MONTHLY = (ACTIVE_PER_YEAR + NEGATIVE_PER_YEAR) / 12;
 /** Provisional pass line from docs/LOAD_TEST.md. The State has not set a response target (DB-1, DQ-6), so this is not a State requirement. */
 const P95_PROVISIONAL_MS = 2000;
-/** Length of the paced window. scripts/load-test.ts runs 60 s; this is shorter to keep the suite fast. */
+/** Length of the paced window. scripts/load_test.ts runs 60 s; this is shorter to keep the suite fast. */
 const WINDOW_MS = 12_000;
 
 type Jar = {cookie?: string; csrf?: string; ip: string};
@@ -112,7 +112,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
   }
   assert.ok(mine.every(m => m.length === CASES / USERS));
 
-  // Paced work, as in scripts/load-test.ts but for a shorter window: each reviewer lists, opens a case, waits, and repeats.
+  // Paced work, as in scripts/load_test.ts but for a shorter window: each reviewer lists, opens a case, waits, and repeats.
   // Start times and waits are fixed so the run repeats: reviewer u starts u x 25 ms in and waits 500 to 1,700 ms between actions.
   const ms: Record<string, number[]> = {list: [], open: []};
   const failed: string[] = [];

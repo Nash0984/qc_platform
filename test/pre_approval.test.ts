@@ -1,0 +1,606 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Tests extra checks before approval: a run flags cases against published element lists and leaves out cases in the QC sample, each role sees only its own scope, answers are append-only and carry to the next run, QC roles see nothing, and a run and an answer change no other table.
+ * @module pre_approval.test
+ * @see docs/PRE_APPROVAL_CHECKS.md
+ * @remarks
+ * Data handled: synthetic cases and test users only; no real data. Element lists are written to a temporary folder.
+ * Access: none - runs in an in-memory test database with test principals.
+ */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash, randomUUID} from 'node:crypto';
+import {mkdtempSync, readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {bootWorld} from './support.js';
+import {PreApprovalService} from '../src/domain/pre_approval.js';
+import {
+  learnElementRules,
+  loadElementLists,
+} from '../src/domain/second_look_elements.js';
+import {publishElementLists} from '../src/domain/second_look_publish.js';
+import {
+  FEATURE_NAMES,
+  type FeatureSet,
+} from '../src/domain/second_look_features.js';
+import type {LabelledCase} from '../src/domain/second_look_backtest.js';
+import {emptyCase, has, type CanonicalCase} from '../src/iee/canonical.js';
+import {caseKeyOf} from '../src/iee/mapping.js';
+import type {Principal} from '../src/policy/permissions.js';
+
+const KEY = '33'.repeat(32);
+const NOW = new Date('2026-10-14T12:00:00Z');
+
+function rng(seed: number) {
+  let s = seed;
+  return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+}
+function labelled(months: string[], per: number, seed: number): LabelledCase[] {
+  const r = rng(seed);
+  const out: LabelledCase[] = [];
+  let k = 0;
+  for (const month of months)
+    for (let i = 0; i < per; i++) {
+      const earned = r() < 0.4 ? Math.round(100 + r() * 1500) : 0;
+      const f = Object.fromEntries(
+        FEATURE_NAMES.map(n => [
+          n,
+          n === 'HH_size_n'
+            ? {ok: true, value: 2}
+            : n === 'earned_by_hh_size'
+              ? {ok: true, value: earned}
+              : {ok: false, needs: ['x.' + n]},
+        ]),
+      ) as FeatureSet;
+      const error = r() < 0.15;
+      out.push({
+        key: `${seed}-${k++}`,
+        month,
+        features: f,
+        error,
+        errorDollars: error ? 40 : 0,
+        elements: error ? [earned > 0 ? '311' : '560'] : undefined,
+      });
+    }
+  return out;
+}
+const M1 = ['2023-01', '2023-02', '2023-03', '2023-04', '2023-05', '2023-06'];
+const M2 = ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05', '2024-06'];
+
+/** A canonical case with every fact the engine needs; `earnedCents` decides whether the 311 list fires. */
+function mkCase(
+  num: string,
+  worker: string | undefined,
+  earnedCents: number,
+  program = 'SNAP',
+): CanonicalCase {
+  const c = emptyCase(caseKeyOf(KEY, num), program);
+  const m = (seq: number) => ({
+    seq,
+    ageYears: has(30),
+    disabled: has(false),
+    abawd: has(false),
+  });
+  return {
+    ...c,
+    workerRef: worker,
+    householdSize: has(2),
+    members: [m(1), m(2)],
+    earnedCents: has(earnedCents),
+    unearnedCents: has(0),
+    medicalCents: has(0),
+    dependentCareCents: has(0),
+    childSupportCents: has(0),
+    rentCents: has(80000),
+    utilityCents: has(20000),
+    homeless: has(false),
+    homelessActual: has(false),
+    categorical: has(false),
+    bbce: has(false),
+    expedited: has(false),
+    initialMonth: has(false),
+    monthsSinceCert: has(3),
+    married: has(false),
+    children: has(false),
+    utilityFacts: has({
+      heatCool: true,
+      energyAssistance: false,
+      otherUtility: false,
+      phone: false,
+    }),
+    suaAnchorCents: has(null),
+    reportedAmountsCents: has([earnedCents, 80000, 20000]),
+    agencyAllotmentCents: has(30000),
+    agencyMonthlyIncomeCents: has(earnedCents),
+  };
+}
+
+async function world(opts: {on?: boolean} = {}) {
+  const e = await bootWorld(c => {
+    c.brand.stateCode = 'DE';
+    c.preApproval = {enabled: opts.on ?? true, sourceLabel: 'pending'};
+  });
+  const agency = e.cfg.agencyId;
+  const dir = mkdtempSync(join(tmpdir(), 'preapproval-'));
+  const model = learnElementRules({
+    train: labelled(M1, 600, 1),
+    validation: labelled(M2, 600, 2),
+    provenance: 'seeded',
+  });
+  // Only the wages list is published, so the expected flags are the same in every test.
+  publishElementLists(dir, {
+    ...model,
+    trained: {'311': model.trained['311']!},
+  });
+  const user = async (
+    id: string,
+    role: string,
+    o: {ref?: string; boss?: string; office?: string | null} = {},
+  ): Promise<Principal> => {
+    await e.db.query(
+      "INSERT INTO users (id, agency_id, email, display_name, kind, status, office, staff_ref, staff_manager_ref) VALUES ($1,$2,$3,$4,'human','active',$5,$6,$7)",
+      [
+        id,
+        agency,
+        `${id}@example.test`,
+        id,
+        o.office ?? null,
+        o.ref ?? null,
+        o.boss ?? null,
+      ],
+    );
+    await e.db.query(
+      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
+      [id, role],
+    );
+    return {
+      id,
+      kind: 'human',
+      roles: [role],
+      aal: 2,
+      office: o.office ?? null,
+      staffRef: o.ref ?? null,
+      mfaAt: new Date(),
+    } as Principal;
+  };
+  const w1 = await user('w1', 'iee_worker', {
+    ref: 'W1',
+    boss: 'S1',
+    office: 'Riverside',
+  });
+  const w2 = await user('w2', 'iee_worker', {
+    ref: 'W2',
+    boss: 'S1',
+    office: 'Riverside',
+  });
+  const w3 = await user('w3', 'iee_worker', {
+    ref: 'W3',
+    boss: 'S9',
+    office: 'Kent',
+  });
+  const sup = await user('s1', 'iee_supervisor', {
+    ref: 'S1',
+    office: 'Riverside',
+  });
+  const countyR = await user('cr', 'county_staff', {office: 'Riverside'});
+  const countyK = await user('ck', 'county_staff', {office: 'Kent'});
+  const callR = await user('cc', 'call_center_staff', {office: 'Riverside'});
+  const rev = await user('rv', 'qc_reviewer');
+  const qdir = await user('qd', 'qc_director');
+  const extract = async (cases: CanonicalCase[], at: string) => {
+    const id = randomUUID();
+    await e.db.query(
+      "INSERT INTO iee_extracts (id, agency_id, source_label, mapping_id, mapping_version, files_sha256, n_cases, n_rejects, loaded_by, loaded_at) VALUES ($1,$2,'pending','m',1,$3,$4,0,$5,$6)",
+      [
+        id,
+        agency,
+        createHash('sha256').update(id).digest('hex'),
+        cases.length,
+        qdir.id,
+        at,
+      ],
+    );
+    for (const c of cases)
+      await e.db.query(
+        'INSERT INTO iee_cases (id, extract_id, agency_id, case_key, canonical) VALUES ($1,$2,$3,$4,$5)',
+        [randomUUID(), id, agency, c.caseKey, JSON.stringify(c)],
+      );
+    return id;
+  };
+  const svc = new PreApprovalService(e.db, e.cfg, e.audit, () => KEY, dir);
+  return {
+    e,
+    dir,
+    svc,
+    extract,
+    w1,
+    w2,
+    w3,
+    sup,
+    countyR,
+    countyK,
+    callR,
+    rev,
+    qdir,
+    model,
+  };
+}
+const CASES = () => [
+  mkCase('1001', 'W1', 200000),
+  mkCase('1002', 'W1', 0),
+  mkCase('1003', 'W2', 200000),
+  mkCase('1004', 'W3', 200000),
+  mkCase('1005', 'W1', 200000, 'TANF'), // not SNAP: not checked
+  {
+    ...mkCase('1006', 'W2', 200000),
+    medicalCents: {ok: false as const, reason: 'not_supplied'},
+  }, // a fact missing: not checked
+];
+
+test('a run flags the cases the lists fire on, counts the ones it could not check, and a repeat adds nothing', async () => {
+  const w = await world();
+  assert.equal(w.model.coverage.withRule >= 1, true);
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  const r = (await w.svc.generate('system', NOW))!;
+  assert.equal(r.created, true);
+  assert.equal(
+    r.unchecked,
+    2,
+    'the TANF case and the case with a missing fact',
+  );
+  assert.equal(r.flags, 3, '1001, 1003 and 1004 earn income; 1002 does not');
+  const again = (await w.svc.generate('system', NOW))!;
+  assert.equal(again.created, false);
+  assert.equal(
+    (await w.e.db.query<any>('SELECT count(*)::int n FROM preapproval_flags'))
+      .rows[0].n,
+    3,
+  );
+  const run = (
+    await w.e.db.query<any>('SELECT provenance, n_cases FROM preapproval_runs')
+  ).rows[0];
+  assert.deepEqual([run.provenance, run.n_cases], ['seeded', 6]);
+});
+
+test('it does nothing unless the State turned it on and published lists', async () => {
+  const off = await world({on: false});
+  await off.extract(CASES(), '2026-10-14T06:00:00Z');
+  assert.equal(await off.svc.generate('system', NOW), null);
+  const empty = await world();
+  await empty.extract(CASES(), '2026-10-14T06:00:00Z');
+  const none = new PreApprovalService(
+    empty.e.db,
+    empty.e.cfg,
+    empty.e.audit,
+    () => KEY,
+    mkdtempSync(join(tmpdir(), 'none-')).concat(''),
+  );
+  await assert.rejects(() =>
+    Promise.resolve().then(() => none.generate('system', NOW)),
+  );
+});
+
+test('each role sees only its own scope, and the order says nothing about people', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  await w.svc.generate('system', NOW);
+  const codes = async (p: Principal) => (await w.svc.list(p)).items.length;
+  assert.equal(
+    await codes(w.w1),
+    1,
+    'W1 has one flagged case (1001); 1002 is clear and 1005 was not checked',
+  );
+  assert.equal(await codes(w.w2), 1);
+  assert.equal(await codes(w.w3), 1);
+  const team = await w.svc.list(w.sup);
+  assert.equal(team.items.length, 2, 'W1 and W2 report to S1; W3 does not');
+  assert.ok(team.items.every(i => i.workerRef));
+  assert.deepEqual(
+    team.summary!.map(s => [s.flagged, s.answered]),
+    [[2, 0]],
+  );
+  assert.ok(
+    !JSON.stringify(team.summary).includes('W1'),
+    'no counts per person',
+  );
+  assert.equal(await codes(w.countyR), 2, 'Riverside holds W1 and W2');
+  assert.equal(await codes(w.countyK), 1);
+  assert.equal(await codes(w.callR), 2);
+  assert.equal(
+    (await w.svc.list(w.w1)).items[0]!.workerRef,
+    undefined,
+    'a worker is not shown a worker id',
+  );
+  assert.equal((await w.svc.list(w.countyR)).items[0]!.workerRef, undefined);
+  assert.equal((await w.svc.list(w.w1)).practiceData, true);
+});
+
+test('QC roles and services see nothing and the refusal is audited', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  await w.svc.generate('system', NOW);
+  for (const p of [
+    w.rev,
+    w.qdir,
+    {
+      id: 'svc',
+      kind: 'service',
+      roles: ['service_adapter'],
+      aal: 2,
+    } as Principal,
+  ]) {
+    await assert.rejects(
+      () => w.svc.list(p),
+      (x: any) => x.status === 403,
+    );
+    await assert.rejects(
+      () => w.svc.forCase(p, '1001'),
+      (x: any) => x.status === 403,
+    );
+    await assert.rejects(
+      () => w.svc.respond(p, {flagId: randomUUID(), outcome: 'checked_fixed'}),
+      (x: any) => x.status === 403,
+    );
+  }
+  assert.ok(
+    (
+      await w.e.db.query<any>(
+        "SELECT count(*)::int n FROM audit_log WHERE action LIKE 'preapproval.%' AND outcome='deny'",
+      )
+    ).rows[0].n >= 9,
+  );
+});
+
+test('a lookup by case number finds the note without keeping the number, and hides cases outside the scope', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  await w.svc.generate('system', NOW);
+  const own = await w.svc.forCase(w.w1, ' 1001 ');
+  assert.equal(own.items[0]!.flags[0]!.element.code, '311');
+  assert.ok(
+    own.items[0]!.flags[0]!.why[0]!.length > 10,
+    'the reason is in words',
+  );
+  assert.doesNotMatch(own.items[0]!.flags[0]!.why[0]!, /_by_hh_size|_i /);
+  const other = await w.svc.forCase(w.w1, '1003'),
+    none = await w.svc.forCase(w.w1, '9999'),
+    clear = await w.svc.forCase(w.w1, '1002');
+  assert.deepEqual(other.items, []);
+  assert.deepEqual(other.items, none.items);
+  assert.deepEqual(clear.items, []);
+  const log = JSON.stringify(
+    (
+      await w.e.db.query<any>(
+        "SELECT detail FROM audit_log WHERE action='preapproval.read'",
+      )
+    ).rows,
+  );
+  assert.doesNotMatch(log, /1001|1003/, 'the number is never logged');
+  await assert.rejects(
+    () => w.svc.forCase(w.w1, ''),
+    (x: any) => x.status === 400,
+  );
+});
+
+test('an answer needs a reason only to dismiss, is append-only, stays with the case into the next run, and only a worker or supervisor can give it', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  await w.svc.generate('system', NOW);
+  const flag = (await w.svc.list(w.w1)).items[0]!.flags[0]!;
+  await assert.rejects(
+    () => w.svc.respond(w.w1, {flagId: flag.id, outcome: 'not_needed'}),
+    (x: any) => x.code === 'reason_needed',
+  );
+  await assert.rejects(
+    () =>
+      w.svc.respond(w.w1, {
+        flagId: flag.id,
+        outcome: 'not_needed',
+        reason: 'short',
+      }),
+    (x: any) => x.code === 'reason_needed',
+  );
+  await assert.rejects(
+    () => w.svc.respond(w.w2, {flagId: flag.id, outcome: 'checked_fixed'}),
+    (x: any) => x.status === 404,
+    "another worker's flag",
+  );
+  await assert.rejects(
+    () => w.svc.respond(w.countyR, {flagId: flag.id, outcome: 'checked_fixed'}),
+    (x: any) => x.status === 403,
+  );
+  await assert.rejects(
+    () => w.svc.respond(w.callR, {flagId: flag.id, outcome: 'checked_fixed'}),
+    (x: any) => x.status === 403,
+  );
+  assert.deepEqual(
+    await w.svc.respond(w.w1, {flagId: flag.id, outcome: 'checked_fixed'}),
+    {outcome: 'checked_fixed', label: 'Checked and fixed'},
+  );
+  assert.equal(
+    (await w.svc.list(w.w1)).items[0]!.flags[0]!.response!.label,
+    'Checked and fixed',
+  );
+  assert.equal((await w.svc.list(w.sup)).summary![0]!.answered, 1);
+  await w.svc.respond(w.sup, {
+    flagId: (await w.svc.list(w.sup)).items.find(i => i.workerRef === 'W2')!
+      .flags[0]!.id,
+    outcome: 'not_needed',
+    reason: 'Income was entered twice by mistake',
+  });
+  await w.svc.respond(w.w1, {flagId: flag.id, outcome: 'checked_no_change'});
+  assert.equal(
+    (
+      await w.e.db.query<any>(
+        'SELECT count(*)::int n FROM preapproval_responses WHERE case_key=$1',
+        [caseKeyOf(KEY, '1001')],
+      )
+    ).rows[0].n,
+    2,
+    'both answers stay on record',
+  );
+  await assert.rejects(
+    () => w.e.db.query("UPDATE preapproval_responses SET outcome='not_needed'"),
+    /append-only/,
+  );
+  await assert.rejects(
+    () => w.e.db.query('DELETE FROM preapproval_flags'),
+    /append-only/,
+  );
+  await assert.rejects(
+    () => w.e.db.query('UPDATE preapproval_runs SET n_flags=0'),
+    /append-only/,
+  );
+  // A newer extract with the same case: a new flag appears and the answer stays.
+  await w.extract(CASES(), '2026-10-15T06:00:00Z');
+  assert.equal((await w.svc.generate('system', NOW))!.created, true);
+  assert.equal(
+    (await w.svc.list(w.w1)).items[0]!.flags[0]!.response!.outcome,
+    'checked_no_change',
+  );
+  await assert.rejects(
+    () => w.svc.respond(w.w1, {flagId: flag.id, outcome: 'checked_fixed'}),
+    (x: any) => x.status === 404,
+    'the old flag is out of date',
+  );
+});
+
+test('a run and an answer change no table outside the extra-check tables and the audit log', async () => {
+  const w = await world();
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  const snap = async () => {
+    const names = (
+      await w.e.db.query<any>(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1",
+      )
+    ).rows
+      .map(r => r.table_name as string)
+      .filter(n => !n.startsWith('preapproval_') && !n.startsWith('audit'));
+    const out: Record<string, string> = {};
+    for (const n of names)
+      out[n] = createHash('sha256')
+        .update(
+          JSON.stringify(
+            (await w.e.db.query<any>(`SELECT * FROM ${n}`)).rows,
+            (_k, v) => (typeof v === 'bigint' ? String(v) : v),
+          ),
+        )
+        .digest('hex');
+    return out;
+  };
+  const before = await snap();
+  await w.svc.generate('system', NOW);
+  await w.svc.respond(w.w1, {
+    flagId: (await w.svc.list(w.w1)).items[0]!.flags[0]!.id,
+    outcome: 'checked_fixed',
+  });
+  await w.svc.list(w.sup);
+  await w.svc.forCase(w.countyR, '1001');
+  assert.deepEqual(await snap(), before);
+  assert.ok(
+    Object.keys(before).includes('cases') &&
+      Object.keys(before).includes('hitl_tasks'),
+  );
+});
+
+test('the service never names the QC sample, due dates, documents, letters or the review queue, and no QC role holds the permissions', () => {
+  const code = readFileSync(
+    new URL('../src/domain/pre_approval.ts', import.meta.url),
+    'utf8',
+  )
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+    // Import paths name files such as second_look_rules.js; the check below is about tables and queries.
+    .replace(/^import[\s\S]*?from '[^']+';$/gm, '');
+  for (const bad of [
+    /\bFROM\s+cases\b/i,
+    /\bJOIN\s+cases\b/i,
+    /hitl_tasks/,
+    /second_look_/,
+    /qa_(reviews|draws|pool)/,
+    /\bdue\b/i,
+    /documents?_/,
+    /letters/,
+    /sample_month/,
+  ])
+    assert.doesNotMatch(code, bad, String(bad));
+  const sql = readFileSync(
+    new URL('../src/db/001_baseline.sql', import.meta.url),
+    'utf8',
+  );
+  const block = sql
+    .slice(sql.indexOf('CREATE TABLE IF NOT EXISTS preapproval_runs'))
+    .replace(/--.*$/gm, '');
+  assert.doesNotMatch(block, /REFERENCES\s+(cases|hitl_tasks|documents)\b/i);
+  const base = JSON.parse(
+    readFileSync(
+      new URL('../config/policy/base.json', import.meta.url),
+      'utf8',
+    ),
+  ).roles as Record<string, {permissions: string[]}>;
+  const holders = Object.entries(base)
+    .filter(([, r]) => r.permissions.some(p => p.startsWith('preapproval:')))
+    .map(([n]) => n)
+    .sort();
+  assert.deepEqual(holders, [
+    'call_center_staff',
+    'county_staff',
+    'iee_supervisor',
+    'iee_worker',
+  ]);
+  assert.deepEqual(base.call_center_staff!.permissions, ['preapproval:read']);
+  assert.deepEqual(
+    base.county_staff!.permissions.filter(p => p.startsWith('preapproval:')),
+    ['preapproval:read'],
+  );
+});
+
+test('published element lists load through the digest check and an altered file is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'el-'));
+  const m = learnElementRules({
+    train: labelled(M1, 600, 1),
+    validation: labelled(M2, 600, 2),
+    provenance: 'seeded',
+  });
+  publishElementLists(dir, m);
+  const got = loadElementLists(dir);
+  assert.deepEqual(
+    got.map(g => g.code),
+    Object.keys(m.lists).sort(),
+  );
+  assert.ok(got.every(g => g.provenance === 'seeded'));
+  const f = join(dir, 'lists', got[0]!.file);
+  require_write(f, readFileSync(f, 'utf8') + '\n# edited\n');
+  assert.throws(() => loadElementLists(dir));
+});
+function require_write(p: string, s: string) {
+  writeFileSyncCompat(p, s);
+}
+import {writeFileSync as writeFileSyncCompat} from 'node:fs';
+
+test('a case in the QC sample is never checked, so no flag points staff at it', async () => {
+  const w = await world();
+  await w.e.db.query(
+    "INSERT INTO sample_list (agency_id, sample_month, case_type, review_no, case_number, loaded_by) VALUES ($1,'2026-09','Active','R-1','1001',$2)",
+    [w.e.cfg.agencyId, w.qdir.id],
+  );
+  await w.extract(CASES(), '2026-10-14T06:00:00Z');
+  const r = (await w.svc.generate('system', NOW))!;
+  assert.equal(
+    r.flags,
+    2,
+    '1003 and 1004 are flagged; 1001 is in the sample and is left out',
+  );
+  const keys = (
+    await w.e.db.query<any>('SELECT case_key FROM preapproval_flags')
+  ).rows.map(x => x.case_key);
+  assert.equal(keys.includes(caseKeyOf(KEY, '1001')), false);
+  assert.equal(
+    (await w.e.db.query<any>('SELECT n_cases FROM preapproval_runs')).rows[0]
+      .n_cases,
+    5,
+  );
+});

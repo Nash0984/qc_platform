@@ -5,7 +5,7 @@
 
 The platform switches off unused accounts, tells the security manager about account changes and unusual use, and runs access reviews. Each limit is the FedRAMP Rev. 5 Moderate value from the fedramp.gov baseline workbook (FedRAMP_Security_Controls_Baseline.xlsx, read 2026-10-15). The control text is NIST SP 800-53 Rev. 5, from NIST's OSCAL catalog.
 
-Code: `src/domain/accountWatch.ts` (the account watch), `src/routes/accountWatch.ts`, `src/auth/service.ts` (`disableAccount`, `enableAccount`). Settings: `accountManagement` in `config/policy/base.json`. Screens: Security notices and Access reviews, under Administration. Tests: `test/accountWatch.test.ts`.
+Code: `src/domain/account_watch.ts` (the account watch), `src/routes/account_watch.ts`, `src/auth/service.ts` (`disableAccount`, `enableAccount`). Settings: `accountManagement` in `config/policy/base.json`. Screens: Security notices and Access reviews, under Administration. Tests: `test/account_watch.test.ts`.
 
 ## What is required and what the platform does
 

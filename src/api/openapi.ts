@@ -7,7 +7,7 @@
  * @see docs/CONVENTIONS.md
  * @remarks
  * Data handled: none; configuration values only (product name, help email, web address).
- * Access: none; read by the app at start and by scripts/api-spec.ts.
+ * Access: none; read by the app at start and by scripts/api_spec.ts.
  */
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';

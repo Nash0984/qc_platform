@@ -15,7 +15,7 @@ import {readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {loadStateConfig} from '../src/config.js';
 import {Policy, type Principal} from '../src/policy/permissions.js';
-import {standingProblems} from '../src/policy/legalFloor.js';
+import {standingProblems} from '../src/policy/fixed_permission_limits.js';
 
 const STATES = readdirSync(
   fileURLToPath(new URL('../config/states/', import.meta.url)),

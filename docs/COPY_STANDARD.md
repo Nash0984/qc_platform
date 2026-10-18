@@ -124,7 +124,7 @@ Page-specific meanings that are not in the table must be added here before use.
   - The Federal side is the "Federal office". On first use on a page, name the agency as above. Cases are "sent to the Federal office".
   - The file this app makes for SNAP-QCS is the "Federal upload file". The app makes and approves it. It does not send it, so no label says it does. The menu page is "Federal upload file".
   - An account that cannot sign in is "turned off", never "switched off".
-  - Permission names never show as labels. `web/src/lib/permissionLabels.ts` holds the plain label for each; the name stays in the tooltip.
+  - Permission names never show as labels. `web/src/lib/permission_labels.ts` holds the plain label for each; the name stays in the tooltip.
 - Never call the code that decides who may do what an "engine". It is the "access rules" (page: Access settings). "Engine" is kept for the eligibility engine only, so the two are never confused. (user decision 2026-10-14)
 
 ## Letters and notices

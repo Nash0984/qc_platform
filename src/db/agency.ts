@@ -21,7 +21,7 @@ export class AgencyLoginError extends Error {
 
 /**
  * Confirms the login's agency. The owner login (development and tests) is mapped to the configured agency, unless `allowOwner`
- * is false, as in production, where the server must use an app login made by scripts/db-login.ts.
+ * is false, as in production, where the server must use an app login made by scripts/db_login.ts.
  */
 export async function bindAgency(
   db: Queryable,
@@ -56,7 +56,7 @@ export async function bindAgency(
   // A login that skips row rules (for example one made in Neon's console, which joins neon_superuser) would see every agency.
   if (r.bypass)
     throw new AgencyLoginError(
-      `The database login ${r.login} is not subject to row rules. Make the app login with scripts/db-login.ts (SQL CREATE ROLE), not in Neon's console.`,
+      `The database login ${r.login} is not subject to row rules. Make the app login with scripts/db_login.ts (SQL CREATE ROLE), not in Neon's console.`,
     );
   if (r.agency === agencyId) return 'bound';
   if (r.agency)
@@ -64,6 +64,6 @@ export async function bindAgency(
       `The database login ${r.login} belongs to agency ${r.agency}, but this server is set up for ${agencyId}. Use this agency's own login.`,
     );
   throw new AgencyLoginError(
-    `The database login ${r.login} has no agency. Map it with scripts/db-login.ts before starting the server.`,
+    `The database login ${r.login} has no agency. Map it with scripts/db_login.ts before starting the server.`,
   );
 }

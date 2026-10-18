@@ -30,11 +30,11 @@
         },
         {
           "type": "test",
-          "ref": "test/localSignIn.test.ts"
+          "ref": "test/local_sign_in.test.ts"
         },
         {
           "type": "test",
-          "ref": "test/oidcBackchannelLogout.test.ts"
+          "ref": "test/oidc_backchannel_logout.test.ts"
         },
         {
           "type": "code",
@@ -54,15 +54,15 @@
         },
         {
           "type": "test",
-          "ref": "test/idpRecheck.test.ts"
+          "ref": "test/idp_recheck.test.ts"
         },
         {
           "type": "code",
-          "ref": "src/domain/accountWatch.ts"
+          "ref": "src/domain/account_watch.ts"
         },
         {
           "type": "test",
-          "ref": "test/accountWatch.test.ts"
+          "ref": "test/account_watch.test.ts"
         }
       ]
     },
@@ -117,7 +117,7 @@
         },
         {
           "type": "test",
-          "ref": "test/roleFunctions.test.ts"
+          "ref": "test/role_functions.test.ts"
         }
       ]
     },
@@ -147,7 +147,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "web/src/components/app/Shell.tsx"
+          "ref": "web/src/components/app/shell.tsx"
         }
       ]
     },
@@ -293,11 +293,11 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/policyChat/service.ts"
+          "ref": "src/domain/policy_chat/service.ts"
         },
         {
           "type": "test",
-          "ref": "test/policyChat.test.ts"
+          "ref": "test/policy_chat.test.ts"
         }
       ]
     },
@@ -336,11 +336,11 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/securityReview.ts"
+          "ref": "src/domain/security_review.ts"
         },
         {
           "type": "test",
-          "ref": "test/securityReview.test.ts"
+          "ref": "test/security_review.test.ts"
         }
       ]
     },
@@ -408,7 +408,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ruleChanges.ts"
+          "ref": "src/domain/rule_changes.ts"
         },
         {
           "type": "test",
@@ -535,7 +535,7 @@
         },
         {
           "type": "test",
-          "ref": "test/keyOnly.test.ts"
+          "ref": "test/key_only.test.ts"
         }
       ]
     },
@@ -577,7 +577,7 @@
         },
         {
           "type": "test",
-          "ref": "test/passwordHash.test.ts"
+          "ref": "test/password_hash.test.ts"
         }
       ]
     },
@@ -708,7 +708,7 @@
         },
         {
           "type": "code",
-          "ref": "scripts/scan-secrets.ts"
+          "ref": "scripts/scan_secrets.ts"
         },
         {
           "type": "code",
@@ -738,7 +738,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "scripts/load-check.ts"
+          "ref": "scripts/load_check.ts"
         }
       ]
     },
@@ -850,7 +850,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/routes/policyChat.ts"
+          "ref": "src/routes/policy_chat.ts"
         },
         {
           "type": "test",
@@ -880,7 +880,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/policyChat/anthropic.ts"
+          "ref": "src/domain/policy_chat/anthropic.ts"
         }
       ]
     }

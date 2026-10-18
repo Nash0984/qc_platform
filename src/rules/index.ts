@@ -12,7 +12,7 @@ export * from './types.js';
 export {RuleSet} from './ruleset.js';
 export {evaluate, flipPoint} from './evaluate.js';
 export {pct} from './expr.js';
-export {exprProblems} from './exprShape.js';
+export {exprProblems} from './rule_expression_check.js';
 export {lintRule, lintAll, overlaps} from './lint.js';
 export {
   hashSnippet,

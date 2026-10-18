@@ -8,7 +8,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - Before starting, check the skills, plugins and connectors available to the session, and use the ones that fit the task.
 - Use what the framework, or a maintained, widely used open-source tool, already provides before writing code. Write custom code only for what no such tool does, and say why in the commit message. Examples in this repo: Fastify route `config`, the zod global registry, `@fastify/swagger`, PGlite `clone()`. Name the library and its version in the commit message.
 - Keep one source of truth for each kind of thing, and read from it everywhere else:
-  - Scripts: `package.json`, checked by `scripts/check-scripts.ts`.
+  - Scripts: `package.json`, checked by `scripts/check_scripts.ts`.
   - API contract: the route schemas, which `npm run api:spec` turns into `openapi.json`. `npm run check:api` fails when the two differ.
   - Per-State settings: `src/config.ts` (`docs/CONVENTIONS.md`, "State settings").
   - Code conventions: `docs/CONVENTIONS.md`.

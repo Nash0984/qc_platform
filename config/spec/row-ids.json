@@ -2,7 +2,7 @@
   "source": "SNAP QC Platform Requirements Specification (Claude Docs c05618e7-1a41-4d56-969a-c11123eea5ad)",
   "revision": 138,
   "exportedAt": "2026-10-16",
-  "note": "Snapshot of first-cell requirement ids. Refresh when the spec changes; scripts/check-headers.ts checks every @see spec id against this list.",
+  "note": "Snapshot of first-cell requirement ids. Refresh when the spec changes; scripts/check_headers.ts checks every @see spec id against this list.",
   "prefixes": ["DB", "DE", "DO", "DQ", "S", "X"],
   "ids": [
     "DB-1",

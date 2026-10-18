@@ -20,7 +20,7 @@ import {DomainError} from '../errors.js';
 import {buildMessage} from './content.js';
 import {nextAllowed} from './quiet.js';
 import {resolveProvider} from './providers.js';
-import {callerHash} from '../callHash.js';
+import {callerHash} from '../call_hash.js';
 
 const Channel = z.enum(['sms', 'email', 'voice', 'mail']);
 export const ConsentSchema = z
