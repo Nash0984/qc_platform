@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Creates the first system administrator in a hosted Postgres (Neon) database. It asks for the connection string without echoing it, makes a data key if none is saved, saves both to ./qcp-secrets.env with mode 600, and runs the admin:create script. The database migrates itself on first connect. Usage: bash scripts/first_admin.sh "Full Name" you@example.com
+# @file Creates the first system administrator in a hosted Postgres (Neon) database. When qcp-secrets.env (in the repository root) does not exist yet, it asks for the connection string without echoing it, refuses an empty or non-Postgres one, makes a new data key, and saves both to that file with mode 600. It then runs the admin:create script. The database migrates itself on first connect. Usage: bash scripts/first_admin.sh "Full Name" you@example.com
 # @module scripts/first_admin
 # @remarks
 # Data handled: the database connection string and the data key, written only to a local file readable by its owner; the administrator's name and email.
@@ -10,16 +10,30 @@
 set -euo pipefail
 NAME="${1:?usage: first_admin.sh \"Full Name\" email}"
 EMAIL="${2:?usage: first_admin.sh \"Full Name\" email}"
-FILE=./qcp-secrets.env
-# shellcheck source=/dev/null
+cd "$(dirname "$0")/.."
+FILE=qcp-secrets.env
 if [ -f "$FILE" ]; then
   echo "Using saved $FILE"
   set -a
-  . "$FILE"
+  # shellcheck source=/dev/null
+  . "./$FILE"
   set +a
 else
   read -r -s -p "Paste the Neon connection string (input hidden): " DATABASE_URL
   echo
+  case "$DATABASE_URL" in
+  postgres://* | postgresql://*) ;;
+  *)
+    echo "That is not a Postgres connection string. It must start with postgres:// or postgresql://. Nothing was saved." >&2
+    exit 1
+    ;;
+  esac
+  case "$DATABASE_URL" in
+  *"'"* | *$'\n'*)
+    echo "The connection string has a quote or a line break, which this file cannot hold safely. Nothing was saved." >&2
+    exit 1
+    ;;
+  esac
   QCP_DATA_KEY="$(openssl rand -hex 32)"
   (
     umask 077
@@ -27,5 +41,9 @@ else
   )
   echo "Saved $FILE. Keep it: the server needs the same two values. Never commit it."
   export DATABASE_URL QCP_DATA_KEY
+fi
+if [ -z "${DATABASE_URL:-}" ]; then
+  echo "$FILE has no DATABASE_URL, so the administrator would be made in the local database. Fix the file and run this again." >&2
+  exit 1
 fi
 npm run -s admin:create -- --email "$EMAIL" --name "$NAME"
