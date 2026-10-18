@@ -9,10 +9,10 @@
  * Data handled: recipient address or number and message body pass through to the State's own mail server or text gateway; nothing is stored here. Server credentials are read from the environment (SMTP_URL, SMS_GATEWAY_URL, SMS_GATEWAY_TOKEN) and never logged.
  * Access: enforced by caller; the provider is registered at start-up only when its settings are present.
  */
-import nodemailer from "nodemailer";
-import { DomainError } from "../errors.js";
-import { checkOutbound } from "../../outbound.js";
-import type { OutboundMessage, Provider, SendResult } from "./providers.js";
+import nodemailer from 'nodemailer';
+import {DomainError} from '../errors.js';
+import {checkOutbound} from '../../outbound.js';
+import type {OutboundMessage, Provider, SendResult} from './providers.js';
 
 export interface OpenProviderSettings {
   smtpUrl?: string;
@@ -24,7 +24,7 @@ export interface OpenProviderSettings {
 }
 
 export class OpenSourceProvider implements Provider {
-  name = "open-source";
+  name = 'open-source';
   private mail?: nodemailer.Transporter;
   constructor(
     private s: OpenProviderSettings,
@@ -37,51 +37,51 @@ export class OpenSourceProvider implements Provider {
   }
 
   async send(m: OutboundMessage): Promise<SendResult> {
-    if (m.channel === "email") {
+    if (m.channel === 'email') {
       if (!this.mail || !this.s.from)
         throw new DomainError(
-          "PROVIDER_NOT_CONFIGURED",
-          "Email is not set up for this state.",
+          'PROVIDER_NOT_CONFIGURED',
+          'Email is not set up for this state.',
           503,
         );
       checkOutbound(this.s.smtpUrl!, this.s.outboundHosts);
       const r = await this.mail.sendMail({
         from: this.s.from,
         to: m.to,
-        subject: "Message from your SNAP office",
+        subject: 'Message from your SNAP office',
         text: m.body,
       });
-      return { providerRef: String(r.messageId) };
+      return {providerRef: String(r.messageId)};
     }
-    if (m.channel === "sms") {
+    if (m.channel === 'sms') {
       if (!this.s.smsUrl)
         throw new DomainError(
-          "PROVIDER_NOT_CONFIGURED",
-          "Text messages are not set up for this state.",
+          'PROVIDER_NOT_CONFIGURED',
+          'Text messages are not set up for this state.',
           503,
         );
       checkOutbound(this.s.smsUrl, this.s.outboundHosts);
       const res = await this.fetcher(this.s.smsUrl, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "content-type": "application/json",
+          'content-type': 'application/json',
           ...(this.s.smsToken
-            ? { authorization: `Bearer ${this.s.smsToken}` }
+            ? {authorization: `Bearer ${this.s.smsToken}`}
             : {}),
         },
-        body: JSON.stringify({ to: m.to, message: m.body }),
+        body: JSON.stringify({to: m.to, message: m.body}),
       });
       if (!res.ok)
         throw new DomainError(
-          "SEND_FAILED",
-          "The text gateway refused the message.",
+          'SEND_FAILED',
+          'The text gateway refused the message.',
           502,
         );
-      const j = (await res.json().catch(() => ({}))) as { id?: string };
-      return { providerRef: String(j.id ?? `sms-${Date.now()}`) };
+      const j = (await res.json().catch(() => ({}))) as {id?: string};
+      return {providerRef: String(j.id ?? `sms-${Date.now()}`)};
     }
     throw new DomainError(
-      "CHANNEL_UNSUPPORTED",
+      'CHANNEL_UNSUPPORTED',
       `This provider does not send ${m.channel}.`,
       400,
     );

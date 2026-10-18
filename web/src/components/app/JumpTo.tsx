@@ -8,7 +8,7 @@
  * Data handled: Review numbers, household head names and offices from the case list the user may already read. Nothing is stored in the browser.
  * Access: Pages come from navGroups(), which hides entries the user lacks permission for. Cases come from /api/cases, which the server limits to the user's read scope.
  */
-import { useEffect, useState } from "react";
+import {useEffect, useState} from 'react';
 import {
   Command,
   CommandEmpty,
@@ -16,15 +16,15 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from '@/components/ui/command';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { api, isOpen, type Case } from "@/lib/api";
-import { canCases, navGroups } from "@/components/app/Shell";
+} from '@/components/ui/dialog';
+import {api, isOpen, type Case} from '@/lib/api';
+import {canCases, navGroups} from '@/components/app/Shell';
 
 export function JumpTo({
   go,
@@ -38,18 +38,18 @@ export function JumpTo({
   const [cases, setCases] = useState<Case[]>([]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         onOpenChange(!open);
       }
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   }, [open, onOpenChange]);
   useEffect(() => {
     if (!open || !canCases()) return;
     let on = true;
-    api("GET", "/api/cases")
+    api('GET', '/api/cases')
       .then((c: Case[]) => on && setCases(c.filter(isOpen).slice(0, 200)))
       .catch(() => on && setCases([]));
     return () => {
@@ -77,11 +77,11 @@ export function JumpTo({
               Nothing matches. Try a page name, a review number or a household
               head.
             </CommandEmpty>
-            {navGroups({}).map((g) => {
-              const items = g.items.filter((x) => x.show);
+            {navGroups({}).map(g => {
+              const items = g.items.filter(x => x.show);
               return items.length ? (
                 <CommandGroup key={g.group} heading={g.group}>
-                  {items.map((x) => (
+                  {items.map(x => (
                     <CommandItem
                       key={x.to}
                       value={`${g.group} ${x.label}`}
@@ -96,7 +96,7 @@ export function JumpTo({
             })}
             {cases.length > 0 && (
               <CommandGroup heading="Open cases">
-                {cases.map((c) => (
+                {cases.map(c => (
                   <CommandItem
                     key={c.id}
                     value={`case ${c.reviewNo} ${c.head} ${c.office}`}

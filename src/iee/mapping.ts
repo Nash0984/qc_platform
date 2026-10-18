@@ -9,8 +9,8 @@
  * Data handled: Household amounts, yes/no facts and member age in years; the case number is reduced to a keyed digest (key from configuration) and is not kept; no names or dates of birth.
  * Access: none - pure computation; the caller decides who loads.
  */
-import { z } from "zod";
-import { createHmac } from "node:crypto";
+import {z} from 'zod';
+import {createHmac} from 'node:crypto';
 import {
   caseSchema,
   emptyCase,
@@ -19,30 +19,30 @@ import {
   type CanonicalCase,
   type Fact,
   type Member,
-} from "./canonical.js";
-import type { Row } from "./readers.js";
+} from './canonical.js';
+import type {Row} from './readers.js';
 
 const colRule = z
   .object({
     col: z.string(),
-    as: z.enum(["int", "bool", "cents"]),
-    unit: z.enum(["dollars", "cents"]).optional(),
+    as: z.enum(['int', 'bool', 'cents']),
+    unit: z.enum(['dollars', 'cents']).optional(),
     trueValues: z.array(z.string()).optional(),
     falseValues: z.array(z.string()).optional(),
-    prov: z.enum(["S", "J", "R"]),
+    prov: z.enum(['S', 'J', 'R']),
   })
-  .refine((r) => r.as !== "cents" || r.unit !== undefined, {
-    message: "a money column must declare its unit (dollars or cents)",
+  .refine(r => r.as !== 'cents' || r.unit !== undefined, {
+    message: 'a money column must declare its unit (dollars or cents)',
   });
-const layout = z.discriminatedUnion("format", [
+const layout = z.discriminatedUnion('format', [
   z.object({
-    format: z.literal("delimited"),
+    format: z.literal('delimited'),
     delimiter: z.string().length(1),
     columns: z.array(z.string().min(1)).min(1).max(200),
     trailerCount: z.number().int().nonnegative().optional(),
   }),
   z.object({
-    format: z.literal("fixed"),
+    format: z.literal('fixed'),
     width: z.number().int().positive().max(5000),
     fields: z
       .array(
@@ -56,14 +56,14 @@ const layout = z.discriminatedUnion("format", [
       .max(200),
   }),
   z.object({
-    format: z.literal("jsonl"),
+    format: z.literal('jsonl'),
     columns: z.array(z.string().min(1)).min(1).max(200),
   }),
 ]);
 export type FileLayout = z.infer<typeof layout>;
 export const mappingSchema = z.object({
   /** How each of the two extract files is laid out. */
-  files: z.object({ cases: layout, members: layout }),
+  files: z.object({cases: layout, members: layout}),
   id: z.string(),
   version: z.number().int().positive(),
   state: z.string(),
@@ -83,56 +83,56 @@ type Rule = z.infer<typeof colRule>;
 export function dollarsToCents(s: string): number | null {
   const m = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(s.trim());
   return m
-    ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || "0")
+    ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0') || '0')
     : null;
 }
 function convert(raw: string | undefined, r: Rule): Fact<any> {
-  if (raw === undefined || raw.trim() === "") return lack("blank");
+  if (raw === undefined || raw.trim() === '') return lack('blank');
   const v = raw.trim();
-  if (r.as === "int")
-    return /^\d{1,9}$/.test(v) ? has(Number(v)) : lack("unmapped_value");
-  if (r.as === "bool") {
+  if (r.as === 'int')
+    return /^\d{1,9}$/.test(v) ? has(Number(v)) : lack('unmapped_value');
+  if (r.as === 'bool') {
     if (r.trueValues?.includes(v)) return has(true);
     if (r.falseValues?.includes(v)) return has(false);
-    return lack("unmapped_code");
+    return lack('unmapped_code');
   }
-  if (!r.unit) return lack("unit_not_declared");
-  if (r.unit === "cents")
-    return /^\d{1,12}$/.test(v) ? has(Number(v)) : lack("unmapped_value");
+  if (!r.unit) return lack('unit_not_declared');
+  if (r.unit === 'cents')
+    return /^\d{1,12}$/.test(v) ? has(Number(v)) : lack('unmapped_value');
   const c = dollarsToCents(v);
-  return c === null ? lack("unmapped_value") : has(c);
+  return c === null ? lack('unmapped_value') : has(c);
 }
 
 /** Keyed digest of the IEE case number: the number itself is never kept. The key comes from configuration, never from code. */
 export const caseKeyOf = (key: string, source: string) =>
-  createHmac("sha256", key).update(source).digest("hex");
+  createHmac('sha256', key).update(source).digest('hex');
 
 export interface MapResult {
   cases: CanonicalCase[];
-  rejects: { source: string; reason: string }[];
+  rejects: {source: string; reason: string}[];
 }
 /** Rows in, canonical cases out. An unmapped value is unavailable with a reason, never a guess; a member row for an unknown case is rejected. */
 export function mapExtract(
   m: Mapping,
-  files: { cases: Row[]; members: Row[] },
+  files: {cases: Row[]; members: Row[]},
   hmacKey: string,
 ): MapResult {
-  if (!hmacKey) throw new Error("case key is not configured");
+  if (!hmacKey) throw new Error('case key is not configured');
   const out = new Map<string, CanonicalCase>();
-  const rejects: MapResult["rejects"] = [];
+  const rejects: MapResult['rejects'] = [];
   for (const r of files.cases) {
     const num = r[m.caseKeyCol]?.trim();
     if (!num) {
-      rejects.push({ source: "cases", reason: "missing_case_number" });
+      rejects.push({source: 'cases', reason: 'missing_case_number'});
       continue;
     }
     const key = caseKeyOf(hmacKey, num);
     if (out.has(key)) {
-      rejects.push({ source: "cases", reason: "duplicate_case" });
+      rejects.push({source: 'cases', reason: 'duplicate_case'});
       continue;
     }
     const c = emptyCase(key) as Record<string, any>;
-    const worker = m.workerCol ? r[m.workerCol]?.trim() : "";
+    const worker = m.workerCol ? r[m.workerCol]?.trim() : '';
     if (worker) c.workerRef = worker.slice(0, 80);
     for (const [field, rule] of Object.entries(m.case)) {
       c[field] = convert(r[rule.col], rule);
@@ -141,28 +141,28 @@ export function mapExtract(
     out.set(key, c as CanonicalCase);
   }
   for (const r of files.members) {
-    const c = out.get(caseKeyOf(hmacKey, r[m.memberCaseKeyCol]?.trim() ?? ""));
-    const seq = /^\d{1,3}$/.test(r[m.memberSeqCol] ?? "")
+    const c = out.get(caseKeyOf(hmacKey, r[m.memberCaseKeyCol]?.trim() ?? ''));
+    const seq = /^\d{1,3}$/.test(r[m.memberSeqCol] ?? '')
       ? Number(r[m.memberSeqCol])
       : 0;
     if (!c || !seq) {
       rejects.push({
-        source: "members",
-        reason: c ? "bad_member_seq" : "unknown_case",
+        source: 'members',
+        reason: c ? 'bad_member_seq' : 'unknown_case',
       });
       continue;
     }
-    if (c.members.some((x) => x.seq === seq)) {
-      rejects.push({ source: "members", reason: "duplicate_member" });
+    if (c.members.some(x => x.seq === seq)) {
+      rejects.push({source: 'members', reason: 'duplicate_member'});
       continue;
     }
-    const mem: Record<string, any> = { seq };
-    for (const f of ["ageYears", "disabled", "abawd"])
+    const mem: Record<string, any> = {seq};
+    for (const f of ['ageYears', 'disabled', 'abawd'])
       mem[f] = m.member[f]
         ? convert(r[m.member[f].col], m.member[f])
-        : lack("not_mapped");
+        : lack('not_mapped');
     c.members.push(mem as Member);
   }
-  const cases = [...out.values()].map((c) => caseSchema.parse(c));
-  return { cases, rejects };
+  const cases = [...out.values()].map(c => caseSchema.parse(c));
+  return {cases, rejects};
 }

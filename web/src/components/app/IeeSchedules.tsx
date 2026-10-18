@@ -9,24 +9,24 @@
  * Data handled: schedule names, State, where the two files are (a file name in the deployment's folder or an https address), run time, and the last result; no extract content and no passwords.
  * Access: anyone with iee:read sees the list; setting one up needs iee:configure; turning one on and running one now need iee:load, and the person who set it up cannot turn it on. The server enforces all of it.
  */
-import { toast } from "sonner";
-import { useState } from "react";
-import { api, has, fmtD, errText } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
+import {toast} from 'sonner';
+import {useState} from 'react';
+import {api, has, fmtD, errText} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
 import {
   Actions,
   Form,
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
-import { Chip, Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
+} from '@/components/app/form';
+import {Chip, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 
 const err = (e: unknown) => toast.error(errText(e));
 const KINDS = [
-  { value: "path", label: "A file in the deployment's folder" },
-  { value: "http", label: "An https address on the allowed list" },
+  {value: 'path', label: "A file in the deployment's folder"},
+  {value: 'http', label: 'An https address on the allowed list'},
 ];
 type Sched = {
   id: string;
@@ -43,63 +43,63 @@ type Sched = {
 };
 
 /** The scheduled loads panel. */
-export function IeeSchedules({ states }: { states: string[] }) {
-  const { data, error, loading, reload } =
-    useApi<Sched[]>("/api/iee/schedules");
+export function IeeSchedules({states}: {states: string[]}) {
+  const {data, error, loading, reload} = useApi<Sched[]>('/api/iee/schedules');
   const [f, setF] = useState({
-    stateCode: "",
-    label: "",
-    kind: "path",
-    casesSource: "",
-    membersSource: "",
-    runAt: "06:00",
+    stateCode: '',
+    label: '',
+    kind: 'path',
+    casesSource: '',
+    membersSource: '',
+    runAt: '06:00',
   });
   const chk = useCheck([
-    ["state", !!f.stateCode, "Choose a State"],
+    ['state', !!f.stateCode, 'Choose a State'],
     [
-      "label",
+      'label',
       f.label.trim().length >= 3,
-      "Write a name of at least 3 characters",
+      'Write a name of at least 3 characters',
     ],
-    ["cases", !!f.casesSource.trim(), "Say where the cases file is"],
-    ["members", !!f.membersSource.trim(), "Say where the members file is"],
+    ['cases', !!f.casesSource.trim(), 'Say where the cases file is'],
+    ['members', !!f.membersSource.trim(), 'Say where the members file is'],
     [
-      "time",
+      'time',
       /^([01]\d|2[0-3]):[0-5]\d$/.test(f.runAt),
-      "Write the time like 06:30, in UTC",
+      'Write the time like 06:30, in UTC',
     ],
   ]);
   const create = async () => {
     try {
-      await api("POST", "/api/iee/schedules", {
+      await api('POST', '/api/iee/schedules', {
         ...f,
         label: f.label.trim(),
         casesSource: f.casesSource.trim(),
         membersSource: f.membersSource.trim(),
       });
-      toast.success("Schedule saved. A different person turns it on.");
-      setF({ ...f, label: "", casesSource: "", membersSource: "" });
-      reload();
+      toast.success('Schedule saved. A different person turns it on.');
+      setF({...f, label: '', casesSource: '', membersSource: ''});
+      void reload();
     } catch (e) {
       err(e);
     }
   };
   const turn = async (s: Sched, enabled: boolean) => {
     try {
-      await api("POST", `/api/iee/schedules/${s.id}/enable`, { enabled });
-      reload();
+      await api('POST', `/api/iee/schedules/${s.id}/enable`, {enabled});
+      void reload();
     } catch (e) {
       err(e);
     }
   };
   const run = async (s: Sched) => {
     try {
-      const r = await api<{ status: string; message: string }>(
-        "POST",
+      const r = await api<{status: string; message: string}>(
+        'POST',
         `/api/iee/schedules/${s.id}/run`,
       );
-      r.status === "failed" ? toast.error(r.message) : toast.success(r.message);
-      reload();
+      if (r.status === 'failed') toast.error(r.message);
+      else toast.success(r.message);
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -118,34 +118,34 @@ export function IeeSchedules({ states }: { states: string[] }) {
         <Empty>No scheduled loads are set up.</Empty>
       ) : (
         <ul className="divide-y">
-          {data.map((s) => (
+          {data.map(s => (
             <li key={s.id} className="py-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <b>{s.label}</b>
                 <span>
                   {s.stateCode}, daily at {s.runAt} UTC
                 </span>
-                <Chip tone={s.enabled ? "ok" : "neutral"}>
-                  {s.enabled ? "On" : "Off"}
+                <Chip tone={s.enabled ? 'ok' : 'neutral'}>
+                  {s.enabled ? 'On' : 'Off'}
                 </Chip>
                 {s.lastStatus && (
-                  <Chip tone={s.lastStatus === "failed" ? "bad" : "ok"}>
-                    {s.lastStatus === "failed"
-                      ? "Last run failed"
-                      : s.lastStatus === "unchanged"
-                        ? "Last run: no change"
-                        : "Last run worked"}
+                  <Chip tone={s.lastStatus === 'failed' ? 'bad' : 'ok'}>
+                    {s.lastStatus === 'failed'
+                      ? 'Last run failed'
+                      : s.lastStatus === 'unchanged'
+                        ? 'Last run: no change'
+                        : 'Last run worked'}
                   </Chip>
                 )}
               </div>
               {s.lastMessage && (
                 <p className="mt-1 text-muted-foreground">
-                  {s.lastRunAt ? fmtD(s.lastRunAt) + ": " : ""}
+                  {s.lastRunAt ? fmtD(s.lastRunAt) + ': ' : ''}
                   {s.lastMessage}
                 </p>
               )}
               <Actions>
-                {has("iee:load") && !s.enabled && (
+                {has('iee:load') && !s.enabled && (
                   <Button
                     size="sm"
                     aria-label={`Turn on ${s.label}`}
@@ -154,7 +154,7 @@ export function IeeSchedules({ states }: { states: string[] }) {
                     Turn on
                   </Button>
                 )}
-                {(has("iee:load") || has("iee:configure")) && s.enabled && (
+                {(has('iee:load') || has('iee:configure')) && s.enabled && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -164,7 +164,7 @@ export function IeeSchedules({ states }: { states: string[] }) {
                     Turn off
                   </Button>
                 )}
-                {has("iee:load") && (
+                {has('iee:load') && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -179,62 +179,62 @@ export function IeeSchedules({ states }: { states: string[] }) {
           ))}
         </ul>
       )}
-      {has("iee:configure") && (
+      {has('iee:configure') && (
         <div className="mt-4">
           <h3 className="font-semibold">Set up a schedule</h3>
           <Form check={chk} onSubmit={chk.submit(create)}>
             <PickField
-              id={chk.id("state")}
-              error={chk.err("state")}
+              id={chk.id('state')}
+              error={chk.err('state')}
               label="State"
               value={f.stateCode}
-              onChange={(v) => setF({ ...f, stateCode: v })}
-              options={states.map((s) => ({ value: s, label: s }))}
+              onChange={v => setF({...f, stateCode: v})}
+              options={states.map(s => ({value: s, label: s}))}
               className="max-w-xs"
             />
             <TextField
-              id={chk.id("label")}
-              error={chk.err("label")}
+              id={chk.id('label')}
+              error={chk.err('label')}
               label="Name"
               hint="For example: Nightly extract"
               className="max-w-md"
               value={f.label}
-              onChange={(e) => setF({ ...f, label: e.target.value })}
+              onChange={e => setF({...f, label: e.target.value})}
             />
             <PickField
               label="Where the files are"
               value={f.kind}
-              onChange={(v) => setF({ ...f, kind: v })}
+              onChange={v => setF({...f, kind: v})}
               options={KINDS}
               className="max-w-md"
             />
             <TextField
-              id={chk.id("cases")}
-              error={chk.err("cases")}
+              id={chk.id('cases')}
+              error={chk.err('cases')}
               label="Cases file"
               hint={
-                f.kind === "path"
-                  ? "The file name, for example cases.txt"
-                  : "The full https address"
+                f.kind === 'path'
+                  ? 'The file name, for example cases.txt'
+                  : 'The full https address'
               }
               value={f.casesSource}
-              onChange={(e) => setF({ ...f, casesSource: e.target.value })}
+              onChange={e => setF({...f, casesSource: e.target.value})}
             />
             <TextField
-              id={chk.id("members")}
-              error={chk.err("members")}
+              id={chk.id('members')}
+              error={chk.err('members')}
               label="Members file"
               value={f.membersSource}
-              onChange={(e) => setF({ ...f, membersSource: e.target.value })}
+              onChange={e => setF({...f, membersSource: e.target.value})}
             />
             <TextField
-              id={chk.id("time")}
-              error={chk.err("time")}
+              id={chk.id('time')}
+              error={chk.err('time')}
               label="Time of day (UTC)"
               hint="For example 06:30"
               className="max-w-xs"
               value={f.runAt}
-              onChange={(e) => setF({ ...f, runAt: e.target.value })}
+              onChange={e => setF({...f, runAt: e.target.value})}
             />
             <Actions>
               <Button type="submit">Save the schedule</Button>

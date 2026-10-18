@@ -9,88 +9,87 @@
  * Data handled: synthetic test data only (demo household, fabricated finding, contact and document text); the PDF is read in memory and not written to disk.
  * Access: enforced by CaseService and DocumentService; the tests run as the assigned reviewer and as a reviewer without the case.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { inflateSync } from "node:zlib";
-import { q } from "../src/db/client.js";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { stageMarks } from "../src/domain/stages.js";
-import { CaseFileService } from "../src/domain/caseFile.js";
-import { DocumentService } from "../src/domain/documents/service.js";
-import type { Principal } from "../src/policy/permissions.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {inflateSync} from 'node:zlib';
+import {q} from '../src/db/client.js';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {CaseFileService} from '../src/domain/caseFile.js';
+import {DocumentService} from '../src/domain/documents/service.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 /** The text a PDF draws: every compressed page stream is opened and the strings of its text-show operators are joined, one line per operator. */
 function pdfText(pdf: Buffer): string {
   const out: string[] = [];
   let at = 0;
   for (;;) {
-    const s = pdf.indexOf("stream\n", at);
+    const s = pdf.indexOf('stream\n', at);
     if (s < 0) break;
-    const e = pdf.indexOf("endstream", s);
+    const e = pdf.indexOf('endstream', s);
     const body = pdf.subarray(s + 7, e);
     at = e + 9;
     let txt: string;
     try {
-      txt = inflateSync(body).toString("latin1");
+      txt = inflateSync(body).toString('latin1');
     } catch {
       continue;
     }
     for (const m of txt.matchAll(
       /\[((?:<[0-9a-f]*>|-?[\d.]+|\s)*)\]\s*TJ|<([0-9a-f]*)>\s*Tj/g,
     )) {
-      const hex = [...(m[1] ?? m[2] ?? "").matchAll(/<([0-9a-f]*)>/g)]
-        .map((h) => h[1])
-        .join("");
+      const hex = [...(m[1] ?? m[2] ?? '').matchAll(/<([0-9a-f]*)>/g)]
+        .map(h => h[1])
+        .join('');
       out.push(
         Buffer.from(
           m[2] !== undefined && m[1] === undefined ? m[2] : hex,
-          "hex",
-        ).toString("latin1"),
+          'hex',
+        ).toString('latin1'),
       );
     }
   }
-  return out.join("\n");
+  return out.join('\n');
 }
 
-const PDF = (s = "a") => Buffer.from(`%PDF-1.4 ${s}`).toString("base64");
+const PDF = (s = 'a') => Buffer.from(`%PDF-1.4 ${s}`).toString('base64');
 
 async function world() {
-  const { cfg, db, audit, auth, svc } = await bootWorld();
+  const {cfg, db, audit, auth, svc} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 4);
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
-  const docs = new DocumentService(db, cfg, audit, () => "2026-10-14");
+  const docs = new DocumentService(db, cfg, audit, () => '2026-10-14');
   const file = new CaseFileService(db, cfg, audit, svc, docs);
-  const rev = await P("reviewer1@demo.example");
+  const rev = await P('reviewer1@demo.example');
   const mine = (await svc.list(rev))[0];
-  return { cfg, db, svc, docs, file, rev, mine, P };
+  return {cfg, db, svc, docs, file, rev, mine, P};
 }
 
-test("DB-10.1: the PDF holds the findings, contacts and document list of the case, with the case number and a not-complete stamp", async () => {
+test('DB-10.1: the PDF holds the findings, contacts and document list of the case, with the case number and a not-complete stamp', async () => {
   const w = await world();
   await w.svc.addContact(
     w.rev,
     w.mine.id,
-    "Phone call",
-    "Employer payroll confirmed 38 hours a week",
+    'Phone call',
+    'Employer payroll confirmed 38 hours a week',
   );
   await w.svc.addContact(
     w.rev,
     w.mine.id,
-    "State system record",
-    "Wage match for September",
+    'State system record',
+    'Wage match for September',
   );
   await w.docs.upload(w.rev, w.mine.id, {
-    docType: "PAYSTUB",
-    title: "September pay stub",
-    fileName: "stub.pdf",
-    mediaType: "application/pdf",
+    docType: 'PAYSTUB',
+    title: 'September pay stub',
+    fileName: 'stub.pdf',
+    mediaType: 'application/pdf',
     contentBase64: PDF(),
-    periodEnd: "2026-10-01",
+    periodEnd: '2026-10-01',
   });
   const row = (
-    await q<any>(w.db, "SELECT data, version FROM cases WHERE id=$1", [
+    await q<any>(w.db, 'SELECT data, version FROM cases WHERE id=$1', [
       w.mine.id,
     ])
   )[0];
@@ -105,17 +104,17 @@ test("DB-10.1: the PDF holds the findings, contacts and document list of the cas
       discovery: 1,
       verified: 1,
       occurrence: 1,
-      note: "Hours were under reported",
+      note: 'Hours were under reported',
     },
   ];
-  await w.db.query("UPDATE cases SET data=$2 WHERE id=$1", [
+  await w.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
     w.mine.id,
     JSON.stringify(d),
   ]);
 
   const out = await w.file.pdf(w.rev, w.mine.id);
   assert.equal(out.fileName, `case-file-${w.mine.reviewNo}.pdf`);
-  assert.equal(out.bytes.subarray(0, 5).toString(), "%PDF-");
+  assert.equal(out.bytes.subarray(0, 5).toString(), '%PDF-');
   const text = pdfText(out.bytes);
   // Findings
   assert.match(text, /Findings/);

@@ -9,12 +9,12 @@
  * Data handled: sample files are read in the browser and sent once for measuring; only file names, hashes and results are kept. Income settings hold no personal data.
  * Access: doc:requirements:approve. The server enforces it.
  */
-import { useRef, useState } from "react";
-import { toast } from "sonner";
-import { api, has, fmtD, errText } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {useRef, useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, fmtD, errText} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
   Actions,
   AreaField,
@@ -24,7 +24,7 @@ import {
   Form,
   TextField,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Chip,
   Empty,
@@ -32,7 +32,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Table,
   TableBody,
@@ -40,34 +40,34 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { fmtLong } from "@/lib/terms";
+} from '@/components/ui/table';
+import {fmtLong} from '@/lib/terms';
 
 const err = (e: unknown) => toast.error(errText(e));
 const CODES: [string, string][] = [
-  ["damaged", "Damaged or cut off"],
-  ["blank", "Blank"],
-  ["low_resolution", "Too small to read"],
-  ["blurry", "Blurry"],
-  ["low_detail", "Very little detail"],
-  ["too_short", "Almost no words"],
+  ['damaged', 'Damaged or cut off'],
+  ['blank', 'Blank'],
+  ['low_resolution', 'Too small to read'],
+  ['blurry', 'Blurry'],
+  ['low_detail', 'Very little detail'],
+  ['too_short', 'Almost no words'],
 ];
 const problem = (code: string) =>
-  CODES.find(([c]) => c === code)?.[1] ?? code.replace(/_/g, " ");
+  CODES.find(([c]) => c === code)?.[1] ?? code.replace(/_/g, ' ');
 const b64 = (f: File) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
-    r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+    r.onload = () => ok(String(r.result).split(',')[1] ?? '');
     r.onerror = () => no(r.error);
     r.readAsDataURL(f);
   });
 /** The fields a State's employer request can fill in, in plain words, with the placeholder each button adds to the text. */
 const FIELDS: [string, string][] = [
-  ["Employer name", "{employer}"],
-  ["Person's name", "{person}"],
-  ["Income", "{income}"],
-  ["Date", "{date}"],
-  ["Consent date", "{consent_date}"],
+  ['Employer name', '{employer}'],
+  ["Person's name", '{person}'],
+  ['Income', '{income}'],
+  ['Date', '{date}'],
+  ['Consent date', '{consent_date}'],
 ];
 
 /** A dollar amount box with "$" in front, in the USWDS input group. */
@@ -83,7 +83,7 @@ const DollarField = ({
   onChange: (v: string) => void;
 }) => (
   <Field label={label} hint={hint}>
-    {(a) => (
+    {a => (
       <div className="usa-input-group">
         <div className="usa-input-prefix" aria-hidden="true">
           $
@@ -93,7 +93,7 @@ const DollarField = ({
           className="usa-input"
           inputMode="decimal"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={e => onChange(e.target.value)}
         />
       </div>
     )}
@@ -101,11 +101,11 @@ const DollarField = ({
 );
 
 function Measure() {
-  const past = useApi<any[]>("/api/document-screening/measurements");
-  const [files, setFiles] = useState<{ file: File; expected: string[] }[]>([]);
+  const past = useApi<any[]>('/api/document-screening/measurements');
+  const [files, setFiles] = useState<{file: File; expected: string[]}[]>([]);
   const chk = useCheck([
     [
-      "files",
+      'files',
       files.length >= 5,
       `Choose at least 5 sample files. You have chosen ${files.length}`,
     ],
@@ -113,21 +113,21 @@ function Measure() {
   const run = chk.submit(async () => {
     try {
       const samples = await Promise.all(
-        files.map(async (x) => ({
+        files.map(async x => ({
           fileName: x.file.name,
           mediaType: x.file.type,
           contentBase64: await b64(x.file),
           expected: x.expected,
         })),
       );
-      const r = await api<any>("POST", "/api/document-screening/measurements", {
+      const r = await api<any>('POST', '/api/document-screening/measurements', {
         samples,
       });
       toast.success(
         `Measured ${r.sampleSize} files: the checks matched your labels on ${r.agreement}%`,
       );
       setFiles([]);
-      past.reload();
+      void past.reload();
     } catch (e) {
       err(e);
     }
@@ -143,12 +143,12 @@ function Measure() {
       </p>
       <Form onSubmit={run} check={chk}>
         <FileField
-          id={chk.id("files")}
-          error={chk.err("files")}
+          id={chk.id('files')}
+          error={chk.err('files')}
           label="Sample files"
           multiple
           accept="application/pdf,image/png,image/jpeg,text/plain"
-          onFiles={(fs) => setFiles(fs.map((file) => ({ file, expected: [] })))}
+          onFiles={fs => setFiles(fs.map(file => ({file, expected: []})))}
         />
         {files.map((x, i) => (
           <fieldset key={i} className="usa-fieldset">
@@ -160,7 +160,7 @@ function Measure() {
                 key={c}
                 label={l}
                 checked={x.expected.includes(c)}
-                onChange={(v) =>
+                onChange={v =>
                   setFiles(
                     files.map((y, j) =>
                       j === i
@@ -168,7 +168,7 @@ function Measure() {
                             ...y,
                             expected: v
                               ? [...y.expected, c]
-                              : y.expected.filter((e) => e !== c),
+                              : y.expected.filter(e => e !== c),
                           }
                         : y,
                     ),
@@ -189,10 +189,10 @@ function Measure() {
           "not yet measured" until you measure.
         </p>
       ) : (
-        past.data.map((m) => (
+        past.data.map(m => (
           <div key={m.id} className="mb-3">
             <div>
-              {fmtD(m.runAt)}: {m.sampleSize} files, matched your labels on{" "}
+              {fmtD(m.runAt)}: {m.sampleSize} files, matched your labels on{' '}
               {m.agreement}%
             </div>
             <Table aria-label="Results of the measurement, by problem">
@@ -223,7 +223,7 @@ function Measure() {
 }
 
 function IncomeSettings() {
-  const s = useApi<any>("/api/income-settings");
+  const s = useApi<any>('/api/income-settings');
   const [f, setF] = useState<any>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   if (s.loading) return <Loading />;
@@ -231,28 +231,32 @@ function IncomeSettings() {
   const v = f ?? {
     self: s.data.selfAttestationAllowed,
     days:
-      s.data.defaultWindowDays == null ? "" : String(s.data.defaultWindowDays),
+      s.data.defaultWindowDays === null ||
+      s.data.defaultWindowDays === undefined
+        ? ''
+        : String(s.data.defaultWindowDays),
     tol: String(s.data.conflictToleranceCents / 100),
     consent: s.data.consentVerificationOffered,
     wording: s.data.consentLetterWording,
     wage:
-      s.data.wageThresholdCents == null
-        ? ""
+      s.data.wageThresholdCents === null ||
+      s.data.wageThresholdCents === undefined
+        ? ''
         : String(s.data.wageThresholdCents / 100),
   };
   const save = async () => {
     try {
-      await api("PUT", "/api/income-settings", {
+      await api('PUT', '/api/income-settings', {
         selfAttestationAllowed: v.self,
-        defaultWindowDays: v.days === "" ? null : Number(v.days),
+        defaultWindowDays: v.days === '' ? null : Number(v.days),
         conflictToleranceCents: Math.round(Number(v.tol) * 100),
         consentVerificationOffered: v.consent,
         consentLetterWording: v.wording,
         wageThresholdCents:
-          v.wage === "" ? null : Math.round(Number(v.wage) * 100),
+          v.wage === '' ? null : Math.round(Number(v.wage) * 100),
       });
-      toast.success("Settings saved");
-      s.reload();
+      toast.success('Settings saved');
+      void s.reload();
     } catch (e) {
       err(e);
     }
@@ -260,10 +264,10 @@ function IncomeSettings() {
   // Puts a field where the cursor is in the wording box, then puts the cursor after it.
   const insert = (token: string) => {
     const el = box.current;
-    const t = v.wording ?? "";
+    const t = v.wording ?? '';
     const at = el ? el.selectionStart : t.length;
     const end = el ? el.selectionEnd : t.length;
-    setF({ ...v, wording: t.slice(0, at) + token + t.slice(end) });
+    setF({...v, wording: t.slice(0, at) + token + t.slice(end)});
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(at + token.length, at + token.length);
@@ -274,7 +278,7 @@ function IncomeSettings() {
       <CheckRow
         label="A household statement counts as verification"
         checked={v.self}
-        onChange={(x) => setF({ ...v, self: x })}
+        onChange={x => setF({...v, self: x})}
       />
       <TextField
         label="Days before a verification is out of date"
@@ -282,24 +286,24 @@ function IncomeSettings() {
         inputMode="numeric"
         className="max-w-sm"
         value={v.days}
-        onChange={(e) => setF({ ...v, days: e.target.value })}
+        onChange={e => setF({...v, days: e.target.value})}
       />
       <DollarField
         label="Difference allowed against a data match"
         hint="Used for data matches. The largest difference from what the household reported that still counts as agreeing. 0 means any difference counts."
         value={v.tol}
-        onChange={(x) => setF({ ...v, tol: x })}
+        onChange={x => setF({...v, tol: x})}
       />
       <DollarField
         label="Wage data difference that gets flagged"
         hint="Used only for loaded wage data. A difference larger than this is flagged. Leave empty until your State sets a limit. While empty, nothing is flagged."
         value={v.wage}
-        onChange={(x) => setF({ ...v, wage: x })}
+        onChange={x => setF({...v, wage: x})}
       />
       <CheckRow
         label="My State offers employer or payroll verification with the household's consent"
         checked={v.consent}
-        onChange={(x) => setF({ ...v, consent: x })}
+        onChange={x => setF({...v, consent: x})}
       />
       <div>
         <AreaField
@@ -308,7 +312,7 @@ function IncomeSettings() {
           hint="Your State's own text. No wording is built in. Use the buttons below to add a detail that is filled in for each request."
           rows={6}
           value={v.wording}
-          onChange={(e) => setF({ ...v, wording: e.target.value })}
+          onChange={e => setF({...v, wording: e.target.value})}
           ref={box}
         />
         <div
@@ -337,13 +341,13 @@ function IncomeSettings() {
 }
 
 function Restricted() {
-  const s = useApi<any>("/api/income-settings");
-  const [reason, setReason] = useState("");
+  const s = useApi<any>('/api/income-settings');
+  const [reason, setReason] = useState('');
   const chk = useCheck([
     [
-      "reason",
+      'reason',
       reason.trim().length >= 10,
-      "Write at least 10 characters on why you are making this change",
+      'Write at least 10 characters on why you are making this change',
     ],
   ]);
   if (s.loading) return <Loading />;
@@ -351,15 +355,15 @@ function Restricted() {
   const on = s.data.restrictedIncomeAllowed;
   const set = chk.submit(async () => {
     try {
-      await api("PUT", "/api/income-settings/restricted", {
+      await api('PUT', '/api/income-settings/restricted', {
         allowed: !on,
         reason,
       });
       toast.success(
-        !on ? "IRS and SSA income turned on" : "IRS and SSA income turned off",
+        !on ? 'IRS and SSA income turned on' : 'IRS and SSA income turned off',
       );
-      setReason("");
-      s.reload();
+      setReason('');
+      void s.reload();
     } catch (e) {
       err(e);
     }
@@ -367,12 +371,12 @@ function Restricted() {
   return (
     <div>
       <p className="mb-2 flex flex-wrap items-center gap-2 text-base">
-        Income from the IRS or SSA is{" "}
-        <Chip tone={on ? "warn" : "neutral"}>{on ? "On" : "Off"}</Chip>
+        Income from the IRS or SSA is{' '}
+        <Chip tone={on ? 'warn' : 'neutral'}>{on ? 'On' : 'Off'}</Chip>
       </p>
       <p className="mb-2 text-base">
         While it is off, that income cannot be entered or loaded. Turn it on
-        only after your State confirms how it must protect this data under{" "}
+        only after your State confirms how it must protect this data under{' '}
         <a
           className="usa-link"
           href="https://www.irs.gov/pub/irs-pdf/p1075.pdf"
@@ -381,7 +385,7 @@ function Restricted() {
         >
           IRS Publication 1075, Tax Information Security Guidelines (opens in a
           new tab)
-        </a>{" "}
+        </a>{' '}
         and its data exchange agreement with SSA.
       </p>
       {s.data.restrictedIncomeReason && (
@@ -389,24 +393,24 @@ function Restricted() {
           Last change
           {s.data.restrictedIncomeChangedAt
             ? ` on ${fmtLong(s.data.restrictedIncomeChangedAt)}`
-            : ""}
+            : ''}
           : {s.data.restrictedIncomeReason}
         </p>
       )}
       <Form onSubmit={set} check={chk}>
         <AreaField
-          id={chk.id("reason")}
-          error={chk.err("reason")}
+          id={chk.id('reason')}
+          error={chk.err('reason')}
           label="Why are you making this change?"
           hint={`At least 10 characters. This goes in the audit trail. ${reason.trim().length} typed.`}
           rows={2}
           className="max-w-xl"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={e => setReason(e.target.value)}
         />
         <Actions>
           <Button type="submit">
-            {on ? "Turn IRS and SSA income off" : "Turn IRS and SSA income on"}
+            {on ? 'Turn IRS and SSA income off' : 'Turn IRS and SSA income on'}
           </Button>
         </Actions>
       </Form>
@@ -418,16 +422,16 @@ function Restricted() {
 function parseCsv(text: string) {
   const lines = text
     .split(/\r?\n/)
-    .map((l) => l.trim())
+    .map(l => l.trim())
     .filter(Boolean);
   const rows: any[] = [];
   const bad: string[] = [];
-  const head = lines[0]?.toLowerCase().replace(/\s/g, "");
-  const start = head?.startsWith("casenumber") ? 1 : 0;
+  const head = lines[0]?.toLowerCase().replace(/\s/g, '');
+  const start = head?.startsWith('casenumber') ? 1 : 0;
   lines.slice(start).forEach((l, i) => {
     const [caseNumber, employer, periodMonth, amount, src] = l
-      .split(",")
-      .map((x) => x.trim());
+      .split(',')
+      .map(x => x.trim());
     const n = Number(amount);
     if (!caseNumber || !employer || !periodMonth || !amount || Number.isNaN(n))
       bad.push(`Line ${i + 1 + start}`);
@@ -437,31 +441,31 @@ function parseCsv(text: string) {
         employer,
         periodMonth,
         amountCents: Math.round(n * 100),
-        ...(src ? { dataSource: src.toLowerCase() } : {}),
+        ...(src ? {dataSource: src.toLowerCase()} : {}),
       });
   });
-  return { rows, bad };
+  return {rows, bad};
 }
 
 function WageLoad() {
-  const past = useApi<any[]>("/api/wage-data/batches");
+  const past = useApi<any[]>('/api/wage-data/batches');
   const [res, setRes] = useState<any>(null);
   if (past.loading) return <Loading />;
   if (past.error) return <ErrorBox e={past.error} what="section" />;
   const run = async (file: File | null) => {
     if (!file) return;
     try {
-      const { rows, bad } = parseCsv(await file.text());
+      const {rows, bad} = parseCsv(await file.text());
       if (!rows.length) {
         toast.error(
-          "No usable rows in that file. Check that each line has a case number, employer, month and amount.",
+          'No usable rows in that file. Check that each line has a case number, employer, month and amount.',
         );
         return;
       }
-      const r = await api<any>("POST", "/api/wage-data/load", { rows });
-      setRes({ ...r, unreadable: bad });
+      const r = await api<any>('POST', '/api/wage-data/load', {rows});
+      setRes({...r, unreadable: bad});
       toast.success(`${r.loaded} of ${r.received} rows loaded`);
-      past.reload();
+      void past.reload();
     } catch (e) {
       err(e);
     }
@@ -484,7 +488,7 @@ function WageLoad() {
           <p>
             {res.loaded} of {res.received} rows loaded.
             {!!res.unreadable.length &&
-              ` ${res.unreadable.length} ${res.unreadable.length === 1 ? "line" : "lines"} could not be read: ${res.unreadable.join(", ")}.`}
+              ` ${res.unreadable.length} ${res.unreadable.length === 1 ? 'line' : 'lines'} could not be read: ${res.unreadable.join(', ')}.`}
           </p>
           {!!res.rejects.length && (
             <ul className="list-disc pl-5 text-sm">
@@ -502,10 +506,10 @@ function WageLoad() {
         <Empty>Nothing loaded yet.</Empty>
       ) : (
         <ul className="text-sm">
-          {past.data.map((b) => (
+          {past.data.map(b => (
             <li key={b.id}>
-              {fmtD(b.loadedAt)}, from the{" "}
-              {b.route === "feed" ? "feed" : "file"}: {b.loaded} of {b.received}{" "}
+              {fmtD(b.loadedAt)}, from the{' '}
+              {b.route === 'feed' ? 'feed' : 'file'}: {b.loaded} of {b.received}{' '}
               loaded, {b.rejects.length} rejected
             </li>
           ))}
@@ -517,7 +521,7 @@ function WageLoad() {
 
 /** Four separate jobs, one tab each, so each has its own heading and action. */
 export default function DocumentChecks() {
-  const wage = has("wage:load");
+  const wage = has('wage:load');
   return (
     <div>
       <PageHead

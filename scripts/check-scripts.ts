@@ -9,28 +9,28 @@
  * Data handled: reads package.json and the file list from git; no personal data.
  * Access: run by a developer, the commit hook, the test suite or CI from the repository root; needs read access and no credentials.
  */
-import { execSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import {execSync} from 'node:child_process';
+import {existsSync, readFileSync} from 'node:fs';
+import {dirname, extname, join, normalize} from 'node:path';
 
-const SCRIPT_DIRS = ["scripts/", "tools/", "design/", "ml_pipeline/"];
-const EXTS = new Set([".sh", ".py", ".ts", ".mts", ".js", ".mjs"]);
+const SCRIPT_DIRS = ['scripts/', 'tools/', 'design/', 'ml_pipeline/'];
+const EXTS = new Set(['.sh', '.py', '.ts', '.mts', '.js', '.mjs']);
 
 /** Helper modules that run only when another program imports them. Each entry says who uses it. */
 const HELPERS: Record<string, string> = {
-  "ml_pipeline/guard.py":
-    "imported by the ml-pipeline skill notebooks; copied from the skill, not run on its own",
+  'ml_pipeline/guard.py':
+    'imported by the ml-pipeline skill notebooks; copied from the skill, not run on its own',
 };
 
-type Problem = { file: string; message: string };
+type Problem = {file: string; message: string};
 
 /** Tracked and untracked (not ignored) files under the script folders. */
 export function scriptFiles(): string[] {
-  return execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
-    .split("\n")
+  return execSync('git ls-files -co --exclude-standard', {encoding: 'utf8'})
+    .split('\n')
     .filter(
-      (f) =>
-        SCRIPT_DIRS.some((d) => f.startsWith(d)) &&
+      f =>
+        SCRIPT_DIRS.some(d => f.startsWith(d)) &&
         EXTS.has(extname(f)) &&
         existsSync(f),
     );
@@ -56,7 +56,7 @@ function relativeImports(file: string, text: string): string[] {
     const base = normalize(join(dirname(file), m[1]));
     for (const cand of [
       base,
-      base.replace(/\.js$/, ".ts"),
+      base.replace(/\.js$/, '.ts'),
       `${base}.ts`,
       `${base}/index.ts`,
     ])
@@ -71,18 +71,18 @@ function relativeImports(file: string, text: string): string[] {
 export function check(
   scripts: Record<string, string>,
   files: string[],
-  read: (f: string) => string = (f) => readFileSync(f, "utf8"),
+  read: (f: string) => string = f => readFileSync(f, 'utf8'),
 ): Problem[] {
   const problems: Problem[] = [];
   const named = namedPaths(scripts);
   for (const p of named)
     if (!existsSync(p))
       problems.push({
-        file: "package.json",
+        file: 'package.json',
         message: `a script names ${p}, which does not exist`,
       });
   // Walk imports outward from the named files, so a helper imported by a listed script counts as listed.
-  const reached = new Set<string>([...named].filter((p) => existsSync(p)));
+  const reached = new Set<string>([...named].filter(p => existsSync(p)));
   const queue = [...reached];
   while (queue.length) {
     const f = queue.pop() as string;
@@ -104,8 +104,8 @@ export function check(
   return problems;
 }
 
-if (process.argv[1]?.endsWith("check-scripts.ts")) {
-  const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+if (process.argv[1]?.endsWith('check-scripts.ts')) {
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
     scripts: Record<string, string>;
   };
   const files = scriptFiles();

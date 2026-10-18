@@ -9,18 +9,18 @@
  * Data handled: staff names, email addresses and roles; dates of last use; counts of reads per day. For privileged accounts, the network (IPv4 /24 or IPv6 /48) and browser family of each sign-in, kept here only as keyed hashes; the browser family also appears in the notice text. The raw address and browser string stay in the sessions table, as before. No case data.
  * Access: the scheduler runs it as the system. Notices and reviews are read with access:notices (security manager, security auditor) and acted on with access:review (security manager). Nobody sees or closes a notice about themselves, or reviews their own access. Removing access in a review needs a fresh second-factor check.
  */
-import { createHmac, hkdfSync, randomUUID } from "node:crypto";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import type { AuthService } from "../auth/service.js";
-import type { Principal } from "../policy/permissions.js";
-import { resolveProvider } from "./notify/providers.js";
-import { DomainError } from "./cases.js";
+import {createHmac, hkdfSync, randomUUID} from 'node:crypto';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import type {AuthService} from '../auth/service.js';
+import type {Principal} from '../policy/permissions.js';
+import {resolveProvider} from './notify/providers.js';
+import {DomainError} from './cases.js';
 
 const DAY = 86_400_000;
-type Kind = "account_change" | "unusual_use" | "inactivity" | "access_review";
+type Kind = 'account_change' | 'unusual_use' | 'inactivity' | 'access_review';
 
 /** Reads, prints and exports counted for the bulk-read signal (a Postgres and JavaScript regular expression). */
 const READ_ACTION =
@@ -30,23 +30,23 @@ const READ_ACTION =
 export function localParts(
   d: Date,
   timeZone: string,
-): { date: string; weekday: number; hhmm: string } {
+): {date: string; weekday: number; hhmm: string} {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
+    new Intl.DateTimeFormat('en-US', {
       timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
     })
       .formatToParts(d)
-      .map((p) => [p.type, p.value]),
+      .map(p => [p.type, p.value]),
   );
   const weekday =
-    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday) +
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(parts.weekday) +
     1;
   return {
     date: `${parts.year}-${parts.month}-${parts.day}`,
@@ -60,20 +60,20 @@ export function networkOf(ip: string | null | undefined): string | null {
   if (!ip) return null;
   const v4 = /(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/.exec(ip);
   if (v4) return `${v4[1]}.${v4[2]}.${v4[3]}.0/24`;
-  if (!ip.includes(":")) return null;
-  const [head, tail = ""] = ip.split("::");
-  const h = head ? head.split(":") : [];
-  const t = tail ? tail.split(":") : [];
+  if (!ip.includes(':')) return null;
+  const [head, tail = ''] = ip.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
   const full = [
     ...h,
-    ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"),
+    ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'),
     ...t,
   ];
   return (
     full
       .slice(0, 3)
-      .map((x) => parseInt(x || "0", 16).toString(16))
-      .join(":") + "::/48"
+      .map(x => parseInt(x || '0', 16).toString(16))
+      .join(':') + '::/48'
   );
 }
 
@@ -81,27 +81,27 @@ export function networkOf(ip: string | null | undefined): string | null {
 export function deviceOf(ua: string | null | undefined): string | null {
   if (!ua) return null;
   const browser = /Edg\//.test(ua)
-    ? "Edge"
+    ? 'Edge'
     : /Firefox\//.test(ua)
-      ? "Firefox"
+      ? 'Firefox'
       : /Chrome\/|CriOS\//.test(ua)
-        ? "Chrome"
+        ? 'Chrome'
         : /Safari\//.test(ua)
-          ? "Safari"
-          : "Other";
+          ? 'Safari'
+          : 'Other';
   const os = /Windows/.test(ua)
-    ? "Windows"
+    ? 'Windows'
     : /iPhone|iPad/.test(ua)
-      ? "iOS"
+      ? 'iOS'
       : /Mac OS X|Macintosh/.test(ua)
-        ? "macOS"
+        ? 'macOS'
         : /Android/.test(ua)
-          ? "Android"
+          ? 'Android'
           : /CrOS/.test(ua)
-            ? "ChromeOS"
+            ? 'ChromeOS'
             : /Linux/.test(ua)
-              ? "Linux"
-              : "Other";
+              ? 'Linux'
+              : 'Other';
   return `${browser} on ${os}`;
 }
 
@@ -114,7 +114,7 @@ const median = (xs: number[]) => {
 
 const parse = (s: string | null) => {
   try {
-    return JSON.parse(s ?? "{}");
+    return JSON.parse(s ?? '{}');
   } catch {
     return {};
   }
@@ -141,10 +141,10 @@ export class AccountWatch {
     // A key of its own for the sign-in hashes, derived from the data key (RFC 5869), so the hashes never share a key with sealed secrets.
     this.key = Buffer.from(
       hkdfSync(
-        "sha256",
+        'sha256',
         dataKey,
         Buffer.alloc(0),
-        "qcp sign-in profile v1",
+        'qcp sign-in profile v1',
         32,
       ),
     );
@@ -155,8 +155,8 @@ export class AccountWatch {
   }
 
   /** One run of everything. A lease row stops two servers from running it at the same time; it is given back when the run ends. */
-  async run(now = new Date()): Promise<{ ran: boolean }> {
-    if (!(await this.lease(now))) return { ran: false };
+  async run(now = new Date()): Promise<{ran: boolean}> {
+    if (!(await this.lease(now))) return {ran: false};
     try {
       await this.inactivity(now);
       await this.unusedKeys(now);
@@ -164,17 +164,17 @@ export class AccountWatch {
       await this.scanSignIns(now);
       await this.scanAudit(now);
       await this.bulkReads(now);
-      await this.setState("account_watch_last_run", now.toISOString());
+      await this.setState('account_watch_last_run', now.toISOString());
     } finally {
-      await this.setState("account_watch_lease", new Date(0).toISOString());
+      await this.setState('account_watch_lease', new Date(0).toISOString());
     }
-    return { ran: true };
+    return {ran: true};
   }
 
   private async lease(now: Date): Promise<boolean> {
     // 15 minutes covers a slow run.
     const until = new Date(now.getTime() + 15 * 60_000).toISOString();
-    const r = await one<{ value: string }>(
+    const r = await one<{value: string}>(
       this.db,
       `INSERT INTO job_state (agency_id, name, value) VALUES ($1,'account_watch_lease',$2)
        ON CONFLICT (agency_id, name) DO UPDATE SET value=EXCLUDED.value WHERE job_state.value < $3 RETURNING value`,
@@ -185,9 +185,9 @@ export class AccountWatch {
   private async getState(name: string): Promise<string | null> {
     return (
       (
-        await one<{ value: string }>(
+        await one<{value: string}>(
           this.db,
-          "SELECT value FROM job_state WHERE agency_id=$1 AND name=$2",
+          'SELECT value FROM job_state WHERE agency_id=$1 AND name=$2',
           [this.cfg.agencyId, name],
         )
       )?.value ?? null
@@ -195,7 +195,7 @@ export class AccountWatch {
   }
   private async setState(name: string, value: string) {
     await this.db.query(
-      "INSERT INTO job_state (agency_id, name, value) VALUES ($1,$2,$3) ON CONFLICT (agency_id, name) DO UPDATE SET value=EXCLUDED.value",
+      'INSERT INTO job_state (agency_id, name, value) VALUES ($1,$2,$3) ON CONFLICT (agency_id, name) DO UPDATE SET value=EXCLUDED.value',
       [this.cfg.agencyId, name, value],
     );
   }
@@ -204,47 +204,47 @@ export class AccountWatch {
 
   /** Ids of privileged accounts: holders of a privileged role, the break-glass account and service accounts. */
   async privilegedIds(): Promise<Set<string>> {
-    const rows = await q<{ id: string }>(
+    const rows = await q<{id: string}>(
       this.db,
       `SELECT DISTINCT u.id FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id
         WHERE u.agency_id=$1 AND (ur.role_id = ANY($2) OR u.kind='service' OR lower(u.email)=lower($3))`,
       [
         this.cfg.agencyId,
         this.am.privilegedRoles,
-        this.cfg.breakGlass?.email ?? "",
+        this.cfg.breakGlass?.email ?? '',
       ],
     );
-    return new Set(rows.map((r) => r.id));
+    return new Set(rows.map(r => r.id));
   }
   /** Roles as the State names them ("QC Director"), the same names the screens use. */
   private roleNames(roles: string[]): string {
     return roles
       .map(
-        (r) =>
+        r =>
           this.cfg.vocabulary[r] ??
           r
-            .split("_")
+            .split('_')
             .map((w, i) =>
-              ["qc", "qa", "fns", "iee"].includes(w)
+              ['qc', 'qa', 'fns', 'iee'].includes(w)
                 ? w.toUpperCase()
                 : i
                   ? w
                   : w[0].toUpperCase() + w.slice(1),
             )
-            .join(" "),
+            .join(' '),
       )
-      .join(", ");
+      .join(', ');
   }
   private async nameOf(id: string | null): Promise<string> {
-    if (!id) return "Someone";
+    if (!id) return 'Someone';
     return (
       (
-        await one<{ display_name: string }>(
+        await one<{display_name: string}>(
           this.db,
-          "SELECT display_name FROM users WHERE id=$1",
+          'SELECT display_name FROM users WHERE id=$1',
           [id],
         )
-      )?.display_name ?? "An account"
+      )?.display_name ?? 'An account'
     );
   }
   /** Active holders of the roles, minus the subject. */
@@ -253,13 +253,13 @@ export class AccountWatch {
     except: string | null,
   ): Promise<string[]> {
     if (!roles.length) return [];
-    const rows = await q<{ id: string }>(
+    const rows = await q<{id: string}>(
       this.db,
       `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id
         WHERE u.agency_id=$1 AND u.status='active' AND u.kind='human' AND ur.role_id = ANY($2) AND u.id <> $3`,
-      [this.cfg.agencyId, roles, except ?? ""],
+      [this.cfg.agencyId, roles, except ?? ''],
     );
-    return rows.map((r) => r.id);
+    return rows.map(r => r.id);
   }
 
   // ---------- telling the security role ----------
@@ -281,8 +281,8 @@ export class AccountWatch {
     let to = await this.holders(this.am.notifyRoles, n.subject);
     if (!to.length) to = await this.holders(this.am.fallbackRoles, n.subject);
     // The notice, who it goes to and its audit entry commit together: a crash cannot leave a notice that nobody was told about.
-    const notify = await this.db.transaction(async (tx) => {
-      const made = await one<{ id: string }>(
+    const notify = await this.db.transaction(async tx => {
+      const made = await one<{id: string}>(
         tx,
         `INSERT INTO security_notices (id, agency_id, kind, signal, subject_user_id, message, detail, dedupe_key, happened_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (agency_id, dedupe_key) DO NOTHING RETURNING id`,
@@ -306,17 +306,17 @@ export class AccountWatch {
         );
       // Nobody to tell is itself a security failure: it is logged as one and goes out with the security-log export.
       return this.audit.appendIn(tx, {
-        actorId: "system",
-        actorRoles: ["service"],
-        action: "security.notice",
-        resourceType: "user",
+        actorId: 'system',
+        actorRoles: ['service'],
+        action: 'security.notice',
+        resourceType: 'user',
         resourceId: n.subject ?? undefined,
-        outcome: to.length ? "success" : "failure",
+        outcome: to.length ? 'success' : 'failure',
         detail: {
           kind: n.kind,
           signal: n.signal,
           told: to.length,
-          ...(to.length ? {} : { why: "nobody holds a notice role" }),
+          ...(to.length ? {} : {why: 'nobody holds a notice role'}),
         },
       });
     });
@@ -324,7 +324,7 @@ export class AccountWatch {
     notify();
     for (const uid of to)
       await this.db.query(
-        "UPDATE security_notice_recipients SET email=$3 WHERE notice_id=$1 AND user_id=$2",
+        'UPDATE security_notice_recipients SET email=$3 WHERE notice_id=$1 AND user_id=$2',
         [id, uid, await this.email(uid, `Security notice: ${n.message}`)],
       );
     return true;
@@ -334,25 +334,25 @@ export class AccountWatch {
   private async email(
     userId: string,
     body: string,
-  ): Promise<"sent" | "failed" | "not_configured"> {
+  ): Promise<'sent' | 'failed' | 'not_configured'> {
     const provider = this.cfg.notifications?.provider;
-    if (!provider) return "not_configured";
-    const u = await one<{ email: string }>(
+    if (!provider) return 'not_configured';
+    const u = await one<{email: string}>(
       this.db,
       "SELECT email FROM users WHERE id=$1 AND status='active'",
       [userId],
     );
-    if (!u) return "failed";
+    if (!u) return 'failed';
     try {
       await resolveProvider(provider).send({
         to: u.email,
         body,
-        language: "en",
-        channel: "email",
+        language: 'en',
+        channel: 'email',
       });
-      return "sent";
+      return 'sent';
     } catch {
-      return "failed";
+      return 'failed';
     }
   }
   private async emailPerson(to: string, body: string) {
@@ -362,8 +362,8 @@ export class AccountWatch {
       await resolveProvider(provider).send({
         to,
         body,
-        language: "en",
-        channel: "email",
+        language: 'en',
+        channel: 'email',
       });
     } catch {
       /* the notice also waits in the app */
@@ -374,20 +374,20 @@ export class AccountWatch {
 
   /** The inactivity clock never starts before the first run, so switching this on never switches off old accounts without warning first. */
   private async clockStart(now: Date): Promise<Date> {
-    let start = await this.getState("inactivity_start");
+    let start = await this.getState('inactivity_start');
     if (!start)
-      await this.setState("inactivity_start", (start = now.toISOString()));
+      await this.setState('inactivity_start', (start = now.toISOString()));
     return new Date(start);
   }
 
-  async inactivity(now: Date): Promise<{ warned: number; disabled: number }> {
-    const { disableAfterDays: limit, warnDaysBefore } = this.am.inactivity;
+  async inactivity(now: Date): Promise<{warned: number; disabled: number}> {
+    const {disableAfterDays: limit, warnDaysBefore} = this.am.inactivity;
     const start = await this.clockStart(now);
     const rows = await q<any>(
       this.db,
       `SELECT id, email, COALESCE(last_active_at, created_at) AS since FROM users
         WHERE agency_id=$1 AND status='active' AND kind='human' AND lower(email) <> lower($2)`,
-      [this.cfg.agencyId, this.cfg.breakGlass?.email ?? ""],
+      [this.cfg.agencyId, this.cfg.breakGlass?.email ?? ''],
     );
     let warned = 0,
       disabled = 0;
@@ -399,7 +399,7 @@ export class AccountWatch {
       if (idle >= limit) {
         if (
           await this.auth.disableAccount(u.id, {
-            actorId: "system",
+            actorId: 'system',
             reason: `Not used for ${idle} days (limit ${limit})`,
           })
         ) {
@@ -414,7 +414,7 @@ export class AccountWatch {
       for (const before of warnDaysBefore) {
         if (idle < limit - before) continue;
         const left = limit - idle;
-        const message = `Your account has not been used for ${idle} days. Sign in within ${left} day${left === 1 ? "" : "s"} or it will be turned off.`;
+        const message = `Your account has not been used for ${idle} days. Sign in within ${left} day${left === 1 ? '' : 's'} or it will be turned off.`;
         const r = await this.db.query(
           `INSERT INTO account_notices (id, agency_id, user_id, kind, message, dedupe_key) VALUES ($1,$2,$3,'inactivity_warning',$4,$5)
            ON CONFLICT (agency_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING id`,
@@ -430,18 +430,18 @@ export class AccountWatch {
           warned++;
           await this.emailPerson(u.email, message);
           await this.audit.append({
-            actorId: "system",
-            actorRoles: ["service"],
-            action: "user.inactivity_warning",
-            resourceType: "user",
+            actorId: 'system',
+            actorRoles: ['service'],
+            action: 'user.inactivity_warning',
+            resourceType: 'user',
             resourceId: u.id,
-            outcome: "success",
-            detail: { idleDays: idle, daysLeft: left },
+            outcome: 'success',
+            detail: {idleDays: idle, daysLeft: left},
           });
         }
       }
     }
-    return { warned, disabled };
+    return {warned, disabled};
   }
 
   /** Service accounts' API keys unused for as many days are revoked (AC-2(3)(d) for non-user accounts, whose period the provider sets). */
@@ -462,33 +462,33 @@ export class AccountWatch {
           DAY,
       );
       if (idle < limit) continue;
-      const notify = await this.db.transaction(async (tx) => {
+      const notify = await this.db.transaction(async tx => {
         const hit = await one(
           tx,
-          "UPDATE api_keys SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id",
+          'UPDATE api_keys SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id',
           [k.id],
         );
         if (!hit) return null;
         return this.audit.appendIn(tx, {
-          actorId: "system",
-          actorRoles: ["service"],
-          action: "apikey.revoke",
-          resourceType: "user",
+          actorId: 'system',
+          actorRoles: ['service'],
+          action: 'apikey.revoke',
+          resourceType: 'user',
           resourceId: k.user_id,
-          outcome: "success",
-          detail: { key: k.id, reason: `Not used for ${idle} days` },
+          outcome: 'success',
+          detail: {key: k.id, reason: `Not used for ${idle} days`},
         });
       });
       if (!notify) continue;
       notify();
       n++;
       await this.tell({
-        kind: "inactivity",
-        signal: "key_revoked",
+        kind: 'inactivity',
+        signal: 'key_revoked',
         subject: k.user_id,
         at: now,
         key: `key:${k.id}:revoked`,
-        message: `An API key for ${await this.nameOf(k.user_id)} (${k.label ?? "no label"}) was revoked because it was not used for ${idle} days.`,
+        message: `An API key for ${await this.nameOf(k.user_id)} (${k.label ?? 'no label'}) was revoked because it was not used for ${idle} days.`,
       });
     }
     return n;
@@ -497,9 +497,9 @@ export class AccountWatch {
   // ---------- sign-ins: new network or browser, outside work hours ----------
 
   private keyed(kind: string, value: string) {
-    return createHmac("sha256", this.key)
+    return createHmac('sha256', this.key)
       .update(`${this.cfg.agencyId}|${kind}|${value}`)
-      .digest("hex")
+      .digest('hex')
       .slice(0, 40);
   }
   private inHours(d: Date): boolean {
@@ -510,7 +510,7 @@ export class AccountWatch {
 
   async scanSignIns(now: Date): Promise<void> {
     const from =
-      (await this.getState("signin_cursor")) ??
+      (await this.getState('signin_cursor')) ??
       new Date(now.getTime() - 8 * 3600_000).toISOString();
     // Sign-in times come from two clocks (the server's and the database's) and can commit late, so each run re-reads 15 minutes
     // before its cursor. Re-reading is harmless: the profile update and every notice key are idempotent.
@@ -524,23 +524,23 @@ export class AccountWatch {
         now.toISOString(),
       ],
     );
-    if (!rows.length) return this.setState("signin_cursor", from);
+    if (!rows.length) return this.setState('signin_cursor', from);
     const privileged = await this.privilegedIds();
     for (const s of rows) {
       const at = new Date(s.mfa_at);
       if (!privileged.has(s.user_id)) continue;
       for (const [kind, value] of [
-        ["network", networkOf(s.ip)],
-        ["device", deviceOf(s.ua)],
+        ['network', networkOf(s.ip)],
+        ['device', deviceOf(s.ua)],
       ] as const) {
         if (!value) continue;
         const hash = this.keyed(kind, value);
         const known = await q<any>(
           this.db,
-          "SELECT value_hash, last_seen FROM sign_in_profiles WHERE agency_id=$1 AND user_id=$2 AND kind=$3",
+          'SELECT value_hash, last_seen FROM sign_in_profiles WHERE agency_id=$1 AND user_id=$2 AND kind=$3',
           [this.cfg.agencyId, s.user_id, kind],
         );
-        const seen = known.find((k) => k.value_hash === hash);
+        const seen = known.find(k => k.value_hash === hash);
         const recent =
           seen &&
           Math.abs(at.getTime() - new Date(seen.last_seen).getTime()) <=
@@ -548,16 +548,16 @@ export class AccountWatch {
         // The first sign-in ever has nothing to compare with, so only later ones can be new.
         if (known.length && !recent)
           await this.tell({
-            kind: "unusual_use",
-            signal: kind === "network" ? "new_network" : "new_device",
+            kind: 'unusual_use',
+            signal: kind === 'network' ? 'new_network' : 'new_device',
             subject: s.user_id,
             at,
             key: `${kind}:${s.user_id}:${hash}:${at.toISOString().slice(0, 10)}`,
             message:
-              kind === "network"
+              kind === 'network'
                 ? `${await this.nameOf(s.user_id)} signed in to a privileged account from a network not seen for them in the last ${this.am.newNetworkDays} days.`
                 : `${await this.nameOf(s.user_id)} signed in to a privileged account from a browser or device (${value}) not seen for them in the last ${this.am.newNetworkDays} days.`,
-            detail: kind === "device" ? { device: value } : {},
+            detail: kind === 'device' ? {device: value} : {},
           });
         await this.db.query(
           `INSERT INTO sign_in_profiles (agency_id, user_id, kind, value_hash, first_seen, last_seen) VALUES ($1,$2,$3,$4,$5,$5)
@@ -568,25 +568,25 @@ export class AccountWatch {
       if (!this.inHours(at)) await this.offHours(s.user_id, at);
     }
     const last = new Date(rows[rows.length - 1].mfa_at).toISOString();
-    await this.setState("signin_cursor", last > from ? last : from);
+    await this.setState('signin_cursor', last > from ? last : from);
   }
   private async offHours(userId: string, at: Date) {
     // Service accounts run on schedules at any hour, so work hours apply to people only.
     if (
       (
-        await one<{ kind: string }>(
+        await one<{kind: string}>(
           this.db,
-          "SELECT kind FROM users WHERE id=$1",
+          'SELECT kind FROM users WHERE id=$1',
           [userId],
         )
-      )?.kind !== "human"
+      )?.kind !== 'human'
     )
       return;
     const w = this.am.workHours;
     const p = localParts(at, w.timeZone);
     await this.tell({
-      kind: "unusual_use",
-      signal: "off_hours",
+      kind: 'unusual_use',
+      signal: 'off_hours',
       subject: userId,
       at,
       key: `off_hours:${userId}:${p.date}`,
@@ -597,12 +597,12 @@ export class AccountWatch {
   // ---------- the audit log: account changes and the other signals ----------
 
   async scanAudit(now: Date): Promise<void> {
-    let cursor = await this.getState("audit_cursor");
+    let cursor = await this.getState('audit_cursor');
     if (cursor === null) {
       // First run: look back 8 hours, the AC-2(h) window, rather than through all history.
-      const r = await one<{ seq: string }>(
+      const r = await one<{seq: string}>(
         this.db,
-        "SELECT COALESCE(MIN(seq)-1, (SELECT COALESCE(MAX(seq),0) FROM audit_log WHERE agency_id=$1)) AS seq FROM audit_log WHERE agency_id=$1 AND ts > $2",
+        'SELECT COALESCE(MIN(seq)-1, (SELECT COALESCE(MAX(seq),0) FROM audit_log WHERE agency_id=$1)) AS seq FROM audit_log WHERE agency_id=$1 AND ts > $2',
         [this.cfg.agencyId, new Date(now.getTime() - 8 * 3600_000)],
       );
       cursor = String(r?.seq ?? 0);
@@ -613,27 +613,27 @@ export class AccountWatch {
     for (let batch = 0; batch < 50; batch++) {
       const rows: any[] = await q<any>(
         this.db,
-        "SELECT seq, ts, actor_id, action, resource_id, outcome, detail FROM audit_log WHERE agency_id=$1 AND seq > $2 ORDER BY seq LIMIT 5000",
+        'SELECT seq, ts, actor_id, action, resource_id, outcome, detail FROM audit_log WHERE agency_id=$1 AND seq > $2 ORDER BY seq LIMIT 5000',
         [this.cfg.agencyId, cursor],
       );
       if (!rows.length) break;
       await this.auditBatch(rows, privileged);
       cursor = String(rows[rows.length - 1].seq);
-      await this.setState("audit_cursor", cursor);
+      await this.setState('audit_cursor', cursor);
     }
-    await this.setState("audit_cursor", cursor);
-    const behind = await one<{ ts: string | null }>(
+    await this.setState('audit_cursor', cursor);
+    const behind = await one<{ts: string | null}>(
       this.db,
-      "SELECT min(ts) AS ts FROM audit_log WHERE agency_id=$1 AND seq > $2",
+      'SELECT min(ts) AS ts FROM audit_log WHERE agency_id=$1 AND seq > $2',
       [this.cfg.agencyId, cursor],
     );
     if (behind?.ts && now.getTime() - new Date(behind.ts).getTime() > 3600_000)
       await this.audit.append({
-        actorId: "system",
-        actorRoles: ["service"],
-        action: "security.watch_lag",
-        outcome: "failure",
-        detail: { oldestUnreadAt: new Date(behind.ts).toISOString() },
+        actorId: 'system',
+        actorRoles: ['service'],
+        action: 'security.watch_lag',
+        outcome: 'failure',
+        detail: {oldestUnreadAt: new Date(behind.ts).toISOString()},
       });
   }
 
@@ -647,36 +647,36 @@ export class AccountWatch {
     for (const r of rows) {
       const at = new Date(r.ts);
       const d = parse(r.detail);
-      const ok = r.outcome === "success";
+      const ok = r.outcome === 'success';
       // AC-2(h): account changes, for every account.
-      if (r.action === "user.disable" && ok && r.resource_id)
+      if (r.action === 'user.disable' && ok && r.resource_id)
         await this.tell({
-          kind: "account_change",
-          signal: "disabled",
+          kind: 'account_change',
+          signal: 'disabled',
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === "scim" ? " by the State's sign-in system" : ""}.`,
-          detail: { reason: d.reason ?? d.via ?? null },
+          message: `${await this.nameOf(r.resource_id)}'s account was turned off${d.reason ? `. Reason: ${d.reason}` : d.via === 'scim' ? " by the State's sign-in system" : ''}.`,
+          detail: {reason: d.reason ?? d.via ?? null},
         });
       if (
-        r.action === "user.roles" &&
+        r.action === 'user.roles' &&
         ok &&
         r.resource_id &&
         Array.isArray(d.removed) &&
         d.removed.length
       )
         await this.tell({
-          kind: "account_change",
-          signal: "roles_removed",
+          kind: 'account_change',
+          signal: 'roles_removed',
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}:removed`,
           message: `${await this.nameOf(r.resource_id)} no longer has these roles: ${this.roleNames(d.removed)}.`,
-          detail: { removed: d.removed },
+          detail: {removed: d.removed},
         });
       if (
-        r.action === "user.update" &&
+        r.action === 'user.update' &&
         ok &&
         r.resource_id &&
         Array.isArray(d.fields)
@@ -686,20 +686,20 @@ export class AccountWatch {
         );
         if (moved.length)
           await this.tell({
-            kind: "account_change",
-            signal: "transferred",
+            kind: 'account_change',
+            signal: 'transferred',
             subject: r.resource_id,
             at,
             key: `audit:${r.seq}`,
-            message: `${await this.nameOf(r.resource_id)}'s ${moved.join(", ")} changed in the State's sign-in system. Check that their access still fits the new job.`,
-            detail: { fields: moved },
+            message: `${await this.nameOf(r.resource_id)}'s ${moved.join(', ')} changed in the State's sign-in system. Check that their access still fits the new job.`,
+            detail: {fields: moved},
           });
       }
       // AC-2(12): a privileged role given to anyone, at creation or later.
       const gained = (
-        r.action === "user.roles"
+        r.action === 'user.roles'
           ? d.added
-          : r.action === "user.create"
+          : r.action === 'user.create'
             ? d.roles
             : null
       ) as string[] | null;
@@ -707,89 +707,89 @@ export class AccountWatch {
         ok &&
         r.resource_id &&
         Array.isArray(gained) &&
-        gained.some((x) => privRoles.has(x))
+        gained.some(x => privRoles.has(x))
       ) {
-        const roles = gained.filter((x) => privRoles.has(x));
+        const roles = gained.filter(x => privRoles.has(x));
         await this.tell({
-          kind: "unusual_use",
-          signal: "privileged_role_granted",
+          kind: 'unusual_use',
+          signal: 'privileged_role_granted',
           subject: r.resource_id,
           at,
           key: `audit:${r.seq}:granted`,
           message:
-            r.action === "user.create"
+            r.action === 'user.create'
               ? `A new account for ${await this.nameOf(r.resource_id)} was made with a privileged role: ${this.roleNames(roles)}.`
               : `${await this.nameOf(r.resource_id)} was given a privileged role: ${this.roleNames(roles)}.`,
-          detail: { roles },
+          detail: {roles},
         });
       }
-      if (r.action === "breakglass.enable" && ok)
+      if (r.action === 'breakglass.enable' && ok)
         await this.tell({
-          kind: "unusual_use",
-          signal: "break_glass_enabled",
+          kind: 'unusual_use',
+          signal: 'break_glass_enabled',
           subject: null,
           at,
           key: `audit:${r.seq}`,
-          message: `The emergency (break-glass) account was switched on${d.expiresAt ? ` until ${String(d.expiresAt).slice(0, 16).replace("T", " ")} UTC` : ""}.`,
+          message: `The emergency (break-glass) account was switched on${d.expiresAt ? ` until ${String(d.expiresAt).slice(0, 16).replace('T', ' ')} UTC` : ''}.`,
         });
-      if (r.action === "breakglass.use") {
-        const bg = await one<{ id: string }>(
+      if (r.action === 'breakglass.use') {
+        const bg = await one<{id: string}>(
           this.db,
-          "SELECT id FROM users WHERE agency_id=$1 AND lower(email)=lower($2)",
-          [this.cfg.agencyId, this.cfg.breakGlass?.email ?? ""],
+          'SELECT id FROM users WHERE agency_id=$1 AND lower(email)=lower($2)',
+          [this.cfg.agencyId, this.cfg.breakGlass?.email ?? ''],
         );
         await this.tell({
-          kind: "unusual_use",
-          signal: "break_glass_used",
+          kind: 'unusual_use',
+          signal: 'break_glass_used',
           subject: bg?.id ?? null,
           at,
           key: `audit:${r.seq}`,
-          message: "The emergency (break-glass) account was used to sign in.",
+          message: 'The emergency (break-glass) account was used to sign in.',
         });
       }
       const actor: string | null =
-        r.actor_id && r.actor_id !== "system" && r.actor_id !== "scim"
+        r.actor_id && r.actor_id !== 'system' && r.actor_id !== 'scim'
           ? r.actor_id
           : null;
       if (!actor || !privileged.has(actor)) continue;
       // From here on: signals about privileged accounts only.
-      if (ok && r.action === "auth.mfa.enroll")
+      if (ok && r.action === 'auth.mfa.enroll')
         await this.tell({
-          kind: "unusual_use",
-          signal: "authenticator_added",
+          kind: 'unusual_use',
+          signal: 'authenticator_added',
           subject: actor,
           at,
           key: `audit:${r.seq}`,
-          message: `${await this.nameOf(actor)} added a sign-in method (${d.method ?? "authenticator"}) to a privileged account.`,
+          message: `${await this.nameOf(actor)} added a sign-in method (${d.method ?? 'authenticator'}) to a privileged account.`,
         });
-      if (ok && r.action === "auth.mfa.recovery")
+      if (ok && r.action === 'auth.mfa.recovery')
         await this.tell({
-          kind: "unusual_use",
-          signal: "recovery_code_used",
+          kind: 'unusual_use',
+          signal: 'recovery_code_used',
           subject: actor,
           at,
           key: `audit:${r.seq}`,
           message: `${await this.nameOf(actor)} used a recovery code to sign in to a privileged account.`,
         });
       if (
-        r.action === "auth.login" &&
+        r.action === 'auth.login' &&
         !ok &&
-        (d.locked === true || d.why === "locked")
+        (d.locked === true || d.why === 'locked')
       )
         await this.tell({
-          kind: "unusual_use",
-          signal: "locked_out",
+          kind: 'unusual_use',
+          signal: 'locked_out',
           subject: actor,
           at,
           key: `locked:${actor}:${at.toISOString().slice(0, 13)}`,
           message: `${await this.nameOf(actor)}'s privileged account was locked after failed sign-ins.`,
         });
-      if (ok && !r.action.startsWith("auth.") && !this.inHours(at))
+      if (ok && !r.action.startsWith('auth.') && !this.inHours(at))
         await this.offHours(actor, at);
-      if (r.outcome === "deny" || r.outcome === "failure") {
+      if (r.outcome === 'deny' || r.outcome === 'failure') {
         const bucket = Math.floor(at.getTime() / win);
         if (counted.has(`${actor}:${bucket}`)) continue;
-        const n = await one<{ n: number }>(
+        const n = await one<{n: number}>(
           this.db,
           "SELECT count(*)::int AS n FROM audit_log WHERE agency_id=$1 AND actor_id=$2 AND outcome IN ('deny','failure') AND ts > $3 AND ts <= $4",
           [this.cfg.agencyId, actor, new Date(at.getTime() - win), at],
@@ -797,13 +797,13 @@ export class AccountWatch {
         if ((n?.n ?? 0) >= this.am.refusals.count) {
           counted.add(`${actor}:${bucket}`);
           await this.tell({
-            kind: "unusual_use",
-            signal: "repeated_refusals",
+            kind: 'unusual_use',
+            signal: 'repeated_refusals',
             subject: actor,
             at,
             key: `refusals:${actor}:${bucket}`,
             message: `${await this.nameOf(actor)} was refused ${n!.n} times in ${this.am.refusals.windowMinutes} minutes on a privileged account.`,
-            detail: { count: n!.n },
+            detail: {count: n!.n},
           });
         }
       }
@@ -813,16 +813,16 @@ export class AccountWatch {
   // ---------- bulk reads ----------
 
   async bulkReads(now: Date): Promise<void> {
-    const { factor, minimum, baselineDays } = this.am.bulk;
+    const {factor, minimum, baselineDays} = this.am.bulk;
     // Hourly is enough for a daily count, and keeps the 30-day read off most runs.
-    const last = await this.getState("bulk_last");
+    const last = await this.getState('bulk_last');
     if (
       last &&
       now.getTime() >= new Date(last).getTime() &&
       now.getTime() - new Date(last).getTime() < 3600_000
     )
       return;
-    await this.setState("bulk_last", now.toISOString());
+    await this.setState('bulk_last', now.toISOString());
     const tz = this.am.workHours.timeZone;
     const ids = [...(await this.privilegedIds())];
     if (!ids.length) return;
@@ -856,13 +856,13 @@ export class AccountWatch {
       const usual = median(past);
       if (n >= Math.max(minimum, factor * usual))
         await this.tell({
-          kind: "unusual_use",
-          signal: "bulk_reads",
+          kind: 'unusual_use',
+          signal: 'bulk_reads',
           subject: uid,
           at: now,
           key: `bulk:${uid}:${today}`,
           message: `${await this.nameOf(uid)} read or exported ${n} records today on a privileged account. Their usual day is ${usual}.`,
-          detail: { count: n, usual },
+          detail: {count: n, usual},
         });
     }
   }
@@ -870,15 +870,15 @@ export class AccountWatch {
   // ---------- AC-2(j): access reviews ----------
 
   async reviews(now: Date): Promise<void> {
-    const { privilegedMonths, otherMonths, daysToComplete } = this.am.reviews;
+    const {privilegedMonths, otherMonths, daysToComplete} = this.am.reviews;
     const privileged = await this.privilegedIds();
     for (const [scope, months] of [
-      ["privileged", privilegedMonths],
-      ["standard", otherMonths],
+      ['privileged', privilegedMonths],
+      ['standard', otherMonths],
     ] as const) {
       const last = await one<any>(
         this.db,
-        "SELECT * FROM access_reviews WHERE agency_id=$1 AND scope=$2 ORDER BY opened_at DESC LIMIT 1",
+        'SELECT * FROM access_reviews WHERE agency_id=$1 AND scope=$2 ORDER BY opened_at DESC LIMIT 1',
         [this.cfg.agencyId, scope],
       );
       const next = last
@@ -898,79 +898,79 @@ export class AccountWatch {
         [this.cfg.agencyId],
       );
       const items = accounts.filter(
-        (a) => privileged.has(a.id) === (scope === "privileged"),
+        a => privileged.has(a.id) === (scope === 'privileged'),
       );
-      const notify = await this.db.transaction(async (tx) => {
+      const notify = await this.db.transaction(async tx => {
         await tx.query(
-          "INSERT INTO access_reviews (id, agency_id, scope, opened_at, due_at, completed_at) VALUES ($1,$2,$3,$4,$5,$6)",
+          'INSERT INTO access_reviews (id, agency_id, scope, opened_at, due_at, completed_at) VALUES ($1,$2,$3,$4,$5,$6)',
           [id, this.cfg.agencyId, scope, now, due, items.length ? null : now],
         );
         for (const a of items)
           await tx.query(
-            "INSERT INTO access_review_items (review_id, user_id, roles, privileged, last_active_at) VALUES ($1,$2,$3,$4,$5)",
-            [id, a.id, a.roles, scope === "privileged", a.last_active_at],
+            'INSERT INTO access_review_items (review_id, user_id, roles, privileged, last_active_at) VALUES ($1,$2,$3,$4,$5)',
+            [id, a.id, a.roles, scope === 'privileged', a.last_active_at],
           );
         return this.audit.appendIn(tx, {
-          actorId: "system",
-          actorRoles: ["service"],
-          action: "access_review.open",
-          resourceType: "access_review",
+          actorId: 'system',
+          actorRoles: ['service'],
+          action: 'access_review.open',
+          resourceType: 'access_review',
           resourceId: id,
-          outcome: "success",
-          detail: { scope, accounts: items.length },
+          outcome: 'success',
+          detail: {scope, accounts: items.length},
         });
       });
       notify();
       if (items.length)
         await this.tell({
-          kind: "access_review",
-          signal: "review_opened",
+          kind: 'access_review',
+          signal: 'review_opened',
           subject: null,
           at: now,
           key: `review:${id}:opened`,
-          message: `A ${scope === "privileged" ? "privileged" : "yearly"} access review of ${items.length} account${items.length === 1 ? "" : "s"} is open. Finish it by ${due.toISOString().slice(0, 10)}.`,
+          message: `A ${scope === 'privileged' ? 'privileged' : 'yearly'} access review of ${items.length} account${items.length === 1 ? '' : 's'} is open. Finish it by ${due.toISOString().slice(0, 10)}.`,
         });
     }
     const late = await q<any>(
       this.db,
-      "SELECT id, scope, due_at FROM access_reviews WHERE agency_id=$1 AND completed_at IS NULL AND due_at < $2",
+      'SELECT id, scope, due_at FROM access_reviews WHERE agency_id=$1 AND completed_at IS NULL AND due_at < $2',
       [this.cfg.agencyId, now],
     );
     for (const r of late)
       await this.tell({
-        kind: "access_review",
-        signal: "review_overdue",
+        kind: 'access_review',
+        signal: 'review_overdue',
         subject: null,
         at: now,
         key: `review:${r.id}:overdue`,
-        message: `The ${r.scope === "privileged" ? "privileged" : "yearly"} access review was due on ${new Date(r.due_at).toISOString().slice(0, 10)} and is not finished.`,
+        message: `The ${r.scope === 'privileged' ? 'privileged' : 'yearly'} access review was due on ${new Date(r.due_at).toISOString().slice(0, 10)} and is not finished.`,
       });
   }
 
   // ---------- screens ----------
 
   private can(p: Principal, perm: string) {
-    return p.kind === "human" && this.auth.policy.has(p, perm);
+    return p.kind === 'human' && this.auth.policy.has(p, perm);
   }
   private async deny(
     p: Principal,
     action: string,
-    why = "not permitted",
+    why = 'not permitted',
   ): Promise<never> {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      outcome: "deny",
-      detail: { why },
+      outcome: 'deny',
+      detail: {why},
     });
-    throw new DomainError("forbidden", "Not permitted", 403);
+    throw new DomainError('forbidden', 'Not permitted', 403);
   }
 
   /** Notices for the security role, newest first. A person never sees notices about themselves here. */
   async notices(p: Principal, open: boolean) {
-    if (!this.can(p, "access:notices"))
-      return this.deny(p, "security.notice.list");
+    if (!this.can(p, 'access:notices'))
+      return this.deny(p, 'security.notice.list');
     return q<any>(
       this.db,
       `SELECT n.id, n.kind, n.signal, n.message, n.happened_at AS "happenedAt", n.created_at AS "createdAt", n.acknowledged_at AS "acknowledgedAt",
@@ -983,37 +983,37 @@ export class AccountWatch {
     );
   }
   async acknowledge(p: Principal, id: string) {
-    if (!this.can(p, "access:review"))
-      return this.deny(p, "security.notice.acknowledge");
+    if (!this.can(p, 'access:review'))
+      return this.deny(p, 'security.notice.acknowledge');
     const n = await one<any>(
       this.db,
-      "SELECT subject_user_id FROM security_notices WHERE id=$1 AND agency_id=$2",
+      'SELECT subject_user_id FROM security_notices WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
     );
-    if (!n) throw new DomainError("not_found", "Notice not found", 404);
+    if (!n) throw new DomainError('not_found', 'Notice not found', 404);
     if (n.subject_user_id === p.id)
       return this.deny(
         p,
-        "security.notice.acknowledge",
-        "notice about the caller",
+        'security.notice.acknowledge',
+        'notice about the caller',
       );
     await this.db.query(
-      "UPDATE security_notices SET acknowledged_at=now(), acknowledged_by=$2 WHERE id=$1 AND acknowledged_at IS NULL",
+      'UPDATE security_notices SET acknowledged_at=now(), acknowledged_by=$2 WHERE id=$1 AND acknowledged_at IS NULL',
       [id, p.id],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "security.notice.acknowledge",
-      resourceType: "security_notice",
+      action: 'security.notice.acknowledge',
+      resourceType: 'security_notice',
       resourceId: id,
-      outcome: "success",
+      outcome: 'success',
     });
   }
 
   async reviewList(p: Principal) {
-    if (!this.can(p, "access:notices"))
-      return this.deny(p, "access_review.list");
+    if (!this.can(p, 'access:notices'))
+      return this.deny(p, 'access_review.list');
     return q<any>(
       this.db,
       `SELECT r.id, r.scope, r.opened_at AS "openedAt", r.due_at AS "dueAt", r.completed_at AS "completedAt",
@@ -1025,14 +1025,14 @@ export class AccountWatch {
     );
   }
   async reviewItems(p: Principal, reviewId: string) {
-    if (!this.can(p, "access:notices"))
-      return this.deny(p, "access_review.read");
+    if (!this.can(p, 'access:notices'))
+      return this.deny(p, 'access_review.read');
     const r = await one<any>(
       this.db,
-      "SELECT id FROM access_reviews WHERE id=$1 AND agency_id=$2",
+      'SELECT id FROM access_reviews WHERE id=$1 AND agency_id=$2',
       [reviewId, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError("not_found", "Review not found", 404);
+    if (!r) throw new DomainError('not_found', 'Review not found', 404);
     return q<any>(
       this.db,
       `SELECT i.user_id AS "userId", u.display_name AS "name", u.email, u.kind, u.status, u.office, i.roles, i.privileged, u.last_active_at AS "lastActiveAt",
@@ -1051,42 +1051,42 @@ export class AccountWatch {
     p: Principal,
     reviewId: string,
     userId: string,
-    decision: "keep" | "remove",
+    decision: 'keep' | 'remove',
     note?: string,
   ) {
-    if (!this.can(p, "access:review"))
-      return this.deny(p, "access_review.decide");
+    if (!this.can(p, 'access:review'))
+      return this.deny(p, 'access_review.decide');
     if (userId === p.id) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: "access_review.decide",
-        resourceType: "user",
+        action: 'access_review.decide',
+        resourceType: 'user',
         resourceId: userId,
-        outcome: "deny",
-        detail: { why: "own account" },
+        outcome: 'deny',
+        detail: {why: 'own account'},
       });
       throw new DomainError(
-        "self",
-        "Someone else must review your own access",
+        'self',
+        'Someone else must review your own access',
         403,
       );
     }
-    if (decision === "remove") {
+    if (decision === 'remove') {
       const win = this.cfg.auth.mfa.stepUpMinutes * 60_000;
       if (p.aal < 2 || !p.mfaAt || Date.now() - p.mfaAt.getTime() > win) {
         await this.audit.append({
           actorId: p.id,
           actorRoles: p.roles,
-          action: "access_review.decide",
-          resourceType: "user",
+          action: 'access_review.decide',
+          resourceType: 'user',
           resourceId: userId,
-          outcome: "deny",
-          detail: { why: "step-up needed" },
+          outcome: 'deny',
+          detail: {why: 'step-up needed'},
         });
         throw new DomainError(
-          "step_up_required",
-          "Confirm it is you before removing access",
+          'step_up_required',
+          'Confirm it is you before removing access',
           401,
         );
       }
@@ -1097,69 +1097,69 @@ export class AccountWatch {
         await this.audit.append({
           actorId: p.id,
           actorRoles: p.roles,
-          action: "access_review.decide",
-          resourceType: "user",
+          action: 'access_review.decide',
+          resourceType: 'user',
           resourceId: userId,
-          outcome: "deny",
-          detail: { why: "too few left to receive security notices" },
+          outcome: 'deny',
+          detail: {why: 'too few left to receive security notices'},
         });
         throw new DomainError(
-          "last_watchers",
-          "Removing this account would leave fewer than two people to receive security notices. Give another person the security manager or security auditor role first.",
+          'last_watchers',
+          'Removing this account would leave fewer than two people to receive security notices. Give another person the security manager or security auditor role first.',
           409,
         );
       }
     }
     const r = await one<any>(
       this.db,
-      "SELECT completed_at FROM access_reviews WHERE id=$1 AND agency_id=$2",
+      'SELECT completed_at FROM access_reviews WHERE id=$1 AND agency_id=$2',
       [reviewId, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError("not_found", "Review not found", 404);
+    if (!r) throw new DomainError('not_found', 'Review not found', 404);
     if (r.completed_at)
-      throw new DomainError("closed", "This review is finished", 409);
+      throw new DomainError('closed', 'This review is finished', 409);
     const hit = await one<any>(
       this.db,
-      "UPDATE access_review_items SET decision=$3, decided_by=$4, decided_at=now(), note=$5 WHERE review_id=$1 AND user_id=$2 AND decision IS NULL RETURNING user_id",
+      'UPDATE access_review_items SET decision=$3, decided_by=$4, decided_at=now(), note=$5 WHERE review_id=$1 AND user_id=$2 AND decision IS NULL RETURNING user_id',
       [reviewId, userId, decision, p.id, note ?? null],
     );
     if (!hit)
       throw new DomainError(
-        "decided",
-        "This account is already decided in this review",
+        'decided',
+        'This account is already decided in this review',
         409,
       );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "access_review.decide",
-      resourceType: "user",
+      action: 'access_review.decide',
+      resourceType: 'user',
       resourceId: userId,
-      outcome: "success",
-      detail: { review: reviewId, decision },
+      outcome: 'success',
+      detail: {review: reviewId, decision},
     });
-    if (decision === "remove")
+    if (decision === 'remove')
       await this.auth.disableAccount(userId, {
         actorId: p.id,
-        reason: `Access review: ${note ?? "access no longer needed"}`,
+        reason: `Access review: ${note ?? 'access no longer needed'}`,
       });
-    const left = await one<{ n: number }>(
+    const left = await one<{n: number}>(
       this.db,
-      "SELECT count(*)::int AS n FROM access_review_items WHERE review_id=$1 AND decision IS NULL",
+      'SELECT count(*)::int AS n FROM access_review_items WHERE review_id=$1 AND decision IS NULL',
       [reviewId],
     );
     if ((left?.n ?? 1) === 0) {
       await this.db.query(
-        "UPDATE access_reviews SET completed_at=now() WHERE id=$1 AND completed_at IS NULL",
+        'UPDATE access_reviews SET completed_at=now() WHERE id=$1 AND completed_at IS NULL',
         [reviewId],
       );
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: "access_review.complete",
-        resourceType: "access_review",
+        action: 'access_review.complete',
+        resourceType: 'access_review',
         resourceId: reviewId,
-        outcome: "success",
+        outcome: 'success',
       });
     }
   }
@@ -1167,7 +1167,7 @@ export class AccountWatch {
     const roles = [...this.am.notifyRoles, ...this.am.fallbackRoles];
     return !!(await one(
       this.db,
-      "SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id = ANY($2)",
+      'SELECT 1 AS x FROM user_roles WHERE user_id=$1 AND role_id = ANY($2)',
       [userId, roles],
     ));
   }

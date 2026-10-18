@@ -9,7 +9,7 @@
  * Data handled: none - aggregate counts and dollars only.
  * Access: none - pure computation.
  */
-import { DomainError } from "./errors.js";
+import {DomainError} from './errors.js';
 
 export interface Band {
   from: number;
@@ -22,17 +22,17 @@ export interface Band {
 
 /** Bands must start at 0, join with no gap or overlap, and end open. A table that does not is refused rather than guessed at. */
 export function checkBands(bands: Band[]): void {
-  if (!bands.length) throw new RangeError("No sample-size bands");
+  if (!bands.length) throw new RangeError('No sample-size bands');
   const b = [...bands].sort((x, y) => x.from - y.from);
   if (b[0].from !== 0)
-    throw new RangeError("Sample-size bands must start at 0");
+    throw new RangeError('Sample-size bands must start at 0');
   for (let i = 0; i < b.length; i++) {
     const last = i === b.length - 1;
     if (last && b[i].to !== undefined)
-      throw new RangeError("The last sample-size band must be open-ended");
+      throw new RangeError('The last sample-size band must be open-ended');
     if (!last && (b[i].to === undefined || b[i + 1].from !== b[i].to! + 1))
       throw new RangeError(
-        "Sample-size bands must join with no gap or overlap",
+        'Sample-size bands must join with no gap or overlap',
       );
     const fixed = b[i].fixed !== undefined,
       sloped =
@@ -41,7 +41,7 @@ export function checkBands(bands: Band[]): void {
         b[i].offset !== undefined;
     if (fixed === sloped)
       throw new RangeError(
-        "Each band is either a fixed size or a base plus slope",
+        'Each band is either a fixed size or a base plus slope',
       );
   }
 }
@@ -51,11 +51,11 @@ export function checkBands(bands: Band[]): void {
 export function requiredSample(bands: Band[], caseload: number): number {
   if (!Number.isInteger(caseload) || caseload < 0)
     throw new RangeError(
-      "Caseload must be a non-negative whole number of households",
+      'Caseload must be a non-negative whole number of households',
     );
   checkBands(bands);
   const band = bands.find(
-    (x) => caseload >= x.from && (x.to === undefined || caseload <= x.to),
+    x => caseload >= x.from && (x.to === undefined || caseload <= x.to),
   )!;
   if (band.fixed !== undefined) return band.fixed;
   const S = 1_000_000;
@@ -95,13 +95,13 @@ export function weightedRate(
 ): WeightedRate {
   const byMonth = new Map<
     string,
-    { n: number; allot: number; over: number; under: number }
+    {n: number; allot: number; over: number; under: number}
   >();
   for (const c of cases) {
     for (const [k, v] of [
-      ["allot", c.allot],
-      ["over", c.over],
-      ["under", c.under],
+      ['allot', c.allot],
+      ['over', c.over],
+      ['under', c.under],
     ] as const)
       if (!Number.isInteger(v) || v < 0)
         throw new RangeError(
@@ -130,11 +130,11 @@ export function weightedRate(
     const u = universe[month];
     if (u === undefined || u <= 0) {
       missing.push(month);
-      months.push({ month, completed: m.n, universe: u ?? null, weight: null });
+      months.push({month, completed: m.n, universe: u ?? null, weight: null});
       continue;
     }
     const w = u / m.n;
-    months.push({ month, completed: m.n, universe: u, weight: w });
+    months.push({month, completed: m.n, universe: u, weight: w});
     wAllot += w * m.allot;
     wOver += w * m.over;
     wUnder += w * m.under;
@@ -162,13 +162,13 @@ export function weightedRate(
 export function fiscalYearOf(sampleMonth: string): number {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(sampleMonth);
   if (!m)
-    throw new DomainError("bad_month", "Sample month must be YYYY-MM", 400);
+    throw new DomainError('bad_month', 'Sample month must be YYYY-MM', 400);
   return Number(m[2]) >= 10 ? Number(m[1]) + 1 : Number(m[1]);
 }
 export function monthsOfFiscalYear(fy: number): string[] {
-  return Array.from({ length: 12 }, (_, i) => {
+  return Array.from({length: 12}, (_, i) => {
     const mm = ((9 + i) % 12) + 1;
     const yy = mm >= 10 ? fy - 1 : fy;
-    return `${yy}-${String(mm).padStart(2, "0")}`;
+    return `${yy}-${String(mm).padStart(2, '0')}`;
   });
 }

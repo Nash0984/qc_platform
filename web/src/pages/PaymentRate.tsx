@@ -11,11 +11,11 @@
  * Data handled: none - aggregate rates only; scenario figures are typed by the user and sent to the server for calculation, not stored.
  * Access: analytics:read:state.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, cite, fmtM } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { useApi } from "@/lib/hooks";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, cite, fmtM} from '@/lib/api';
+import {Button} from '@/components/ui/button';
+import {useApi} from '@/lib/hooks';
 import {
   PageHead,
   Panel,
@@ -26,12 +26,12 @@ import {
   Disclosure,
   Empty,
   SummaryBox,
-} from "@/components/app/bits";
-import { Actions, Form, TextField, useCheck } from "@/components/app/form";
-import { ReviewResults } from "@/components/app/ReviewResults";
-import { ErrorRateForecast } from "@/components/app/ErrorRateForecast";
-import { FederalAgreement } from "@/components/app/FederalAgreement";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from '@/components/app/bits';
+import {Actions, Form, TextField, useCheck} from '@/components/app/form';
+import {ReviewResults} from '@/components/app/ReviewResults';
+import {ErrorRateForecast} from '@/components/app/ErrorRateForecast';
+import {FederalAgreement} from '@/components/app/FederalAgreement';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
   Table,
   TableBody,
@@ -39,19 +39,19 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 
 const fy0 = () => {
   const d = new Date();
   return d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear();
 };
 const pct = (v: number | null | undefined) =>
-  v === null || v === undefined ? "No data" : `${(v * 100).toFixed(2)}%`;
+  v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(2)}%`;
 
 const usd = (cents: number) =>
-  (cents / 100).toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
+  (cents / 100).toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
     maximumFractionDigits: 0,
   });
 type Row = {
@@ -64,9 +64,9 @@ type Row = {
 const blank = (name: string, fy: string): Row => ({
   name,
   fiscalYear: fy,
-  per: "",
-  benefits: "",
-  admin: "",
+  per: '',
+  benefits: '',
+  admin: '',
 });
 /** One box in the what-if table, with an optional "$" before or "%" after in the USWDS input group. The column header names it on screen; aria-label names it for screen readers. */
 const Cell = ({
@@ -78,7 +78,7 @@ const Cell = ({
   label: string;
   pre?: string;
   suf?: string;
-} & React.ComponentProps<"input">) =>
+} & React.ComponentProps<'input'>) =>
   pre || suf ? (
     <div className="usa-input-group margin-top-0 min-w-[8rem]">
       {pre && (
@@ -102,47 +102,47 @@ const Cell = ({
   );
 
 /** Lets budget staff try a different error rate or caseload and see the State's benefit and administrative share, then download the result as a spreadsheet file. */
-function WhatIf({ fy }: { fy: string }) {
+function WhatIf({fy}: {fy: string}) {
   const [rows, setRows] = useState<Row[]>([
-    blank("Current", String(Number(fy) + 1)),
-    blank("What if", String(Number(fy) + 1)),
+    blank('Current', String(Number(fy) + 1)),
+    blank('What if', String(Number(fy) + 1)),
   ]);
   const [out, setOut] = useState<any>(null);
   const set = (i: number, k: keyof Row, v: string) =>
-    setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+    setRows(rows.map((r, j) => (j === i ? {...r, [k]: v} : r)));
   const ready = rows.every(
-    (r) =>
+    r =>
       r.name.trim() &&
       /^\d{4}$/.test(r.fiscalYear) &&
-      r.per !== "" &&
-      r.benefits !== "" &&
-      r.admin !== "",
+      r.per !== '' &&
+      r.benefits !== '' &&
+      r.admin !== '',
   );
   const chk = useCheck([
     [
-      "rows",
+      'rows',
       ready,
-      "Fill in every box for each scenario. The fiscal year has 4 digits, for example 2027",
+      'Fill in every box for each scenario. The fiscal year has 4 digits, for example 2027',
     ],
   ]);
   const run = chk.submit(async () => {
     try {
-      const scenarios = rows.map((r) => ({
+      const scenarios = rows.map(r => ({
         name: r.name.trim(),
         fiscalYear: Number(r.fiscalYear),
         perPercent: Number(r.per),
         benefitCosts: Math.round(Number(r.benefits) * 100),
         adminCosts: Math.round(Number(r.admin) * 100),
       }));
-      setOut(await api("POST", "/api/cost-share/scenarios", { scenarios }));
+      setOut(await api('POST', '/api/cost-share/scenarios', {scenarios}));
     } catch (e) {
       toast.error((e as Error).message);
     }
   });
   const download = () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([out.csv], { type: "text/csv" }));
-    a.download = "cost-share-scenarios.csv";
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([out.csv], {type: 'text/csv'}));
+    a.download = 'cost-share-scenarios.csv';
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -154,16 +154,16 @@ function WhatIf({ fy }: { fy: string }) {
     >
       <Form onSubmit={run} check={chk}>
         <div
-          id={chk.id("rows")}
+          id={chk.id('rows')}
           tabIndex={-1}
           className={
-            chk.err("rows")
-              ? "usa-form-group usa-form-group--error margin-top-0"
+            chk.err('rows')
+              ? 'usa-form-group usa-form-group--error margin-top-0'
               : undefined
           }
         >
-          {chk.err("rows") && (
-            <span className="usa-error-message">Error: {chk.err("rows")}</span>
+          {chk.err('rows') && (
+            <span className="usa-error-message">Error: {chk.err('rows')}</span>
           )}
           <Table aria-label="What-if scenarios to work out">
             <TableHeader>
@@ -185,7 +185,7 @@ function WhatIf({ fy }: { fy: string }) {
                     <Cell
                       label={`Name, scenario ${i + 1}`}
                       value={r.name}
-                      onChange={(e) => set(i, "name", e.target.value)}
+                      onChange={e => set(i, 'name', e.target.value)}
                     />
                   </TableCell>
                   <TableCell>
@@ -193,7 +193,7 @@ function WhatIf({ fy }: { fy: string }) {
                       label={`Fiscal year, scenario ${i + 1}`}
                       inputMode="numeric"
                       value={r.fiscalYear}
-                      onChange={(e) => set(i, "fiscalYear", e.target.value)}
+                      onChange={e => set(i, 'fiscalYear', e.target.value)}
                     />
                   </TableCell>
                   <TableCell>
@@ -204,7 +204,7 @@ function WhatIf({ fy }: { fy: string }) {
                       min={0}
                       step="0.01"
                       value={r.per}
-                      onChange={(e) => set(i, "per", e.target.value)}
+                      onChange={e => set(i, 'per', e.target.value)}
                     />
                   </TableCell>
                   <TableCell>
@@ -214,7 +214,7 @@ function WhatIf({ fy }: { fy: string }) {
                       type="number"
                       min={0}
                       value={r.benefits}
-                      onChange={(e) => set(i, "benefits", e.target.value)}
+                      onChange={e => set(i, 'benefits', e.target.value)}
                     />
                   </TableCell>
                   <TableCell>
@@ -224,7 +224,7 @@ function WhatIf({ fy }: { fy: string }) {
                       type="number"
                       min={0}
                       value={r.admin}
-                      onChange={(e) => set(i, "admin", e.target.value)}
+                      onChange={e => set(i, 'admin', e.target.value)}
                     />
                   </TableCell>
                   <TableCell>
@@ -269,13 +269,13 @@ function WhatIf({ fy }: { fy: string }) {
             <TableHeader>
               <TableRow>
                 {[
-                  "Scenario",
-                  "Benefit share",
-                  "State benefit cost",
-                  "State administrative cost",
-                  "State total",
-                  "Change from first",
-                ].map((h) => (
+                  'Scenario',
+                  'Benefit share',
+                  'State benefit cost',
+                  'State administrative cost',
+                  'State total',
+                  'Change from first',
+                ].map(h => (
                   <TableHead key={h}>{h}</TableHead>
                 ))}
               </TableRow>
@@ -298,8 +298,8 @@ function WhatIf({ fy }: { fy: string }) {
                   </TableCell>
                   <TableCell>
                     {r.changeFromFirst === 0
-                      ? "None"
-                      : `${r.changeFromFirst > 0 ? "+" : "-"}${usd(Math.abs(r.changeFromFirst))}`}
+                      ? 'None'
+                      : `${r.changeFromFirst > 0 ? '+' : '-'}${usd(Math.abs(r.changeFromFirst))}`}
                   </TableCell>
                 </TableRow>
               ))}
@@ -319,26 +319,26 @@ function WhatIf({ fy }: { fy: string }) {
 /** Turns a sample plan field name such as "sampleSize" into "Sample size". */
 const planLabel = (k: string) => {
   const t = k
-    .replace(/([A-Z])/g, " $1")
-    .replace(/_/g, " ")
+    .replace(/([A-Z])/g, ' $1')
+    .replace(/_/g, ' ')
     .trim()
     .toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 /** One line for a cost-share result: no rate yet, not in force, or the State's share and tier. */
 const tierText = (
-  t: { inForce: boolean; sharePct?: number; tier?: string } | null,
+  t: {inForce: boolean; sharePct?: number; tier?: string} | null,
 ) =>
   t === null
-    ? "No rate yet, so no tier applies."
+    ? 'No rate yet, so no tier applies.'
     : !t.inForce
-      ? "Cost sharing is not in force this year."
+      ? 'Cost sharing is not in force this year.'
       : `The State pays ${t.sharePct}% of benefit costs (tier ${t.tier}).`;
 /** Why no rate is shown: the months with no universe count, named, or no finished reviews at all. */
 const noRate = (missing: string[]) =>
   missing.length
-    ? `No rate is shown. ${missing.map(fmtM).join(", ")} ${missing.length === 1 ? "has" : "have"} finished reviews but no universe count (the number of active cases that month). Ask your system admin to load the count for ${missing.length === 1 ? "that month" : "those months"} with the sample frame. A rate built on a guessed count would look right and be wrong.`
-    : "No rate is shown. No finished reviews with benefits issued are on file for this year yet.";
+    ? `No rate is shown. ${missing.map(fmtM).join(', ')} ${missing.length === 1 ? 'has' : 'have'} finished reviews but no universe count (the number of active cases that month). Ask your system admin to load the count for ${missing.length === 1 ? 'that month' : 'those months'} with the sample frame. A rate built on a guessed count would look right and be wrong.`
+    : 'No rate is shown. No finished reviews with benefits issued are on file for this year yet.';
 
 /** The State's own weighted payment error rate beside the published State and national rates, the review results, the cost-share tier, what-if scenarios and the sample plan. */
 export default function PaymentRate() {
@@ -355,17 +355,17 @@ export default function PaymentRate() {
     <>
       <PageHead
         title="Payment error rate"
-        sub={`The State's own error rate from its QC sample (${cite("payment_error_rate")}). The Food and Nutrition Administration (FNA, formerly FNS) sets the official rate.`}
+        sub={`The State's own error rate from its QC sample (${cite('payment_error_rate')}). The Food and Nutrition Administration (FNA, formerly FNS) sets the official rate.`}
       />
       <TextField
         label="Federal fiscal year"
         hint="October to September. For example 2026."
         value={fy}
-        onChange={(e) => setFy(e.target.value)}
+        onChange={e => setFy(e.target.value)}
         className="mb-4 w-48"
         inputMode="numeric"
         error={
-          ok ? undefined : "Enter the fiscal year as 4 digits, for example 2026"
+          ok ? undefined : 'Enter the fiscal year as 4 digits, for example 2026'
         }
       />
       {rate.loading ? (
@@ -382,12 +382,12 @@ export default function PaymentRate() {
               <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat
                   label="State's own rate (overissued plus underissued)"
-                  value={c.rate === null ? "No rate yet" : pct(c.rate)}
-                  tone={c.rate === null ? "warn" : undefined}
+                  value={c.rate === null ? 'No rate yet' : pct(c.rate)}
+                  tone={c.rate === null ? 'warn' : undefined}
                   note={
                     c.rate === null
-                      ? "Reason below"
-                      : `${c.completed} finished ${c.completed === 1 ? "review" : "reviews"}`
+                      ? 'Reason below'
+                      : `${c.completed} finished ${c.completed === 1 ? 'review' : 'reviews'}`
                   }
                 />
                 {c.rate !== null && (
@@ -401,12 +401,12 @@ export default function PaymentRate() {
                   value={
                     r.published.state
                       ? `${r.published.state.pct}%`
-                      : "Not published"
+                      : 'Not published'
                   }
                   note={
                     r.published.national
                       ? `National ${r.published.national.pct}%`
-                      : "National not published"
+                      : 'National not published'
                   }
                 />
               </div>
@@ -417,7 +417,7 @@ export default function PaymentRate() {
                 <p>
                   This is the State's own rate from its sample. FNA sets the
                   official payment error rate after its own re-review (
-                  {cite("payment_error_rate")}(b)(2)).
+                  {cite('payment_error_rate')}(b)(2)).
                 </p>
               </SummaryBox>
               <Disclosure
@@ -432,7 +432,7 @@ export default function PaymentRate() {
                 </p>
                 <p className="mt-2 text-base">
                   FNA then adjusts the State's rate using its own re-review
-                  findings ({cite("payment_error_rate")}(b)(2)). This platform
+                  findings ({cite('payment_error_rate')}(b)(2)). This platform
                   does not hold those findings, so it shows the State's rate
                   before that adjustment.
                 </p>
@@ -492,7 +492,7 @@ export default function PaymentRate() {
             className="grid grid-cols-1 gap-y-1 text-sm sm:grid-cols-[14rem_1fr]"
           >
             {Object.entries<any>(plan.data)
-              .filter(([, v]) => typeof v !== "object")
+              .filter(([, v]) => typeof v !== 'object')
               .map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-muted-foreground">{planLabel(k)}</dt>

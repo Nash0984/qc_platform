@@ -9,12 +9,12 @@
  * Data handled: Email, display name, password, TOTP seed and recovery codes, session and API tokens. Protection: password hashed with PBKDF2-HMAC-SHA-512 (earlier scrypt hashes are replaced at the next sign-in), TOTP seed sealed with AES-256-GCM, recovery codes, session tokens and API keys stored as SHA-256 hashes.
  * Access: none for sign-in; creating users and changing roles is enforced by the caller, and role combinations are refused when duties conflict.
  */
-import { randomUUID } from "node:crypto";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import { type AgencyConfig, rolesFor, roleSql } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
+import {randomUUID} from 'node:crypto';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import {type AgencyConfig, rolesFor, roleSql} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
 import {
   checkPasswordPolicy,
   hashPassword,
@@ -24,8 +24,8 @@ import {
   sha256,
   token,
   verifyPassword,
-} from "./crypto.js";
-import { checkTotp, newRecoveryCodes, newTotp, qrDataUrl } from "./totp.js";
+} from './crypto.js';
+import {checkTotp, newRecoveryCodes, newTotp, qrDataUrl} from './totp.js';
 
 export class AuthError extends Error {
   constructor(
@@ -40,7 +40,7 @@ export class AuthError extends Error {
 export interface SessionInfo {
   idHash: string;
   userId: string;
-  stage: "pending" | "enroll" | "full";
+  stage: 'pending' | 'enroll' | 'full';
   aal: number;
   mfaAt: Date | null;
   csrf: string;
@@ -73,7 +73,7 @@ export class AuthService {
     name: string;
     password?: string;
     roles: string[];
-    kind?: "human" | "service";
+    kind?: 'human' | 'service';
     office?: string;
     staffRef?: string;
     mustChange?: boolean;
@@ -81,52 +81,52 @@ export class AuthService {
     supervisorId?: string;
     viaIdp?: boolean;
     /** Where the account came from. "scim" and "sign_in" accounts belong to the State's identity provider: no platform password, roles from provider groups. */
-    provisionedBy?: "admin" | "sign_in" | "scim" | "seed";
+    provisionedBy?: 'admin' | 'sign_in' | 'scim' | 'seed';
     givenName?: string;
     familyName?: string;
   }) {
-    const kind = a.kind ?? "human";
-    const fromIdp = a.provisionedBy === "scim" || a.provisionedBy === "sign_in";
+    const kind = a.kind ?? 'human';
+    const fromIdp = a.provisionedBy === 'scim' || a.provisionedBy === 'sign_in';
     if (a.supervisorId) {
-      if (!a.roles.some((r) => rolesFor(this.cfg, "reviewer").includes(r)))
+      if (!a.roles.some(r => rolesFor(this.cfg, 'reviewer').includes(r)))
         throw new AuthError(
-          "bad_supervisor",
-          "Only a QC reviewer reports to a supervisor",
+          'bad_supervisor',
+          'Only a QC reviewer reports to a supervisor',
           400,
         );
       const sup = await one(
         this.db,
-        `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, "supervisor")}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
+        `SELECT 1 AS x FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'supervisor')}) WHERE u.id=$1 AND u.agency_id=$2 AND u.status='active'`,
         [a.supervisorId, this.cfg.agencyId],
       );
       if (!sup)
         throw new AuthError(
-          "bad_supervisor",
-          "Supervisor must be an active QC supervisor in this agency",
+          'bad_supervisor',
+          'Supervisor must be an active QC supervisor in this agency',
           400,
         );
     }
     const email = a.email.trim().toLowerCase();
     const conflict = this.policy.rolesAreCompatible(a.roles);
-    if (conflict) throw new AuthError("role_conflict", conflict, 400);
+    if (conflict) throw new AuthError('role_conflict', conflict, 400);
     if (!a.viaIdp) this.refuseIeeRoles(a.roles);
     for (const r of a.roles)
       if (this.cfg.roles[r].kind !== kind)
         throw new AuthError(
-          "role_kind",
+          'role_kind',
           `role ${r} is not a ${kind} role`,
           400,
         );
     let hash: string | null = null;
     if (fromIdp && a.password)
       throw new AuthError(
-        "password_not_allowed",
+        'password_not_allowed',
         "Accounts from the State's identity provider have no password here",
         400,
       );
-    if (kind === "human" && !fromIdp) {
+    if (kind === 'human' && !fromIdp) {
       if (!a.password)
-        throw new AuthError("password_required", "A password is required", 400);
+        throw new AuthError('password_required', 'A password is required', 400);
       const issues = checkPasswordPolicy(
         a.password,
         email,
@@ -134,7 +134,7 @@ export class AuthService {
         this.cfg.auth.password.denyCommon,
       );
       if (issues.length)
-        throw new AuthError("weak_password", issues.join("; "), 400);
+        throw new AuthError('weak_password', issues.join('; '), 400);
       hash = await hashPassword(
         a.password,
         this.cfg.auth.password.pbkdf2Iterations,
@@ -142,7 +142,7 @@ export class AuthService {
     }
     const id = randomUUID();
     await this.db.query(
-      "INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+      'INSERT INTO users (id, agency_id, email, display_name, kind, password_hash, must_change_password, office, supervisor_id, staff_ref, provisioned_by, given_name, family_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
       [
         id,
         this.cfg.agencyId,
@@ -154,23 +154,23 @@ export class AuthService {
         a.office ?? null,
         a.supervisorId ?? null,
         a.staffRef ?? null,
-        a.provisionedBy ?? "admin",
+        a.provisionedBy ?? 'admin',
         a.givenName ?? null,
         a.familyName ?? null,
       ],
     );
     for (const r of a.roles)
       await this.db.query(
-        "INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)",
+        'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)',
         [id, r, a.actorId ?? null],
       );
     await this.audit.append({
       actorId: a.actorId ?? null,
-      action: "user.create",
-      resourceType: "user",
+      action: 'user.create',
+      resourceType: 'user',
       resourceId: id,
-      outcome: "success",
-      detail: { roles: a.roles, kind, via: a.provisionedBy ?? "admin" },
+      outcome: 'success',
+      detail: {roles: a.roles, kind, via: a.provisionedBy ?? 'admin'},
     });
     return id;
   }
@@ -182,16 +182,16 @@ export class AuthService {
   ): Promise<Principal> {
     const u = await one<any>(
       this.db,
-      "SELECT id, kind, office, staff_ref, grade, supervisor_id FROM users WHERE id=$1",
+      'SELECT id, kind, office, staff_ref, grade, supervisor_id FROM users WHERE id=$1',
       [userId],
     );
     const roles = (
-      await q<{ role_id: string }>(
+      await q<{role_id: string}>(
         this.db,
-        "SELECT role_id FROM user_roles WHERE user_id=$1",
+        'SELECT role_id FROM user_roles WHERE user_id=$1',
         [userId],
       )
-    ).map((r) => r.role_id);
+    ).map(r => r.role_id);
     return {
       id: u!.id,
       kind: u!.kind,
@@ -207,11 +207,11 @@ export class AuthService {
 
   /** IEE staff roles belong to the eligibility system's own sign-in. Nobody here may grant them by hand. */
   private refuseIeeRoles(roles: string[]) {
-    const ieeRoles = roles.filter((r) => this.cfg.roles[r]?.staffScoped);
+    const ieeRoles = roles.filter(r => this.cfg.roles[r]?.staffScoped);
     if (ieeRoles.length)
       throw new AuthError(
-        "iee_role_from_idp",
-        `${ieeRoles.join(", ")} comes from the eligibility system sign-in. Ask the eligibility system team to put the person in the matching group.`,
+        'iee_role_from_idp',
+        `${ieeRoles.join(', ')} comes from the eligibility system sign-in. Ask the eligibility system team to put the person in the matching group.`,
         400,
       );
   }
@@ -225,15 +225,15 @@ export class AuthService {
       this.refuseIeeRoles(roles);
       const src = await one<any>(
         this.db,
-        "SELECT provisioned_by FROM users WHERE id=$1 AND agency_id=$2",
+        'SELECT provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
         [userId, this.cfg.agencyId],
       );
       if (
         src &&
-        (src.provisioned_by === "scim" || src.provisioned_by === "sign_in")
+        (src.provisioned_by === 'scim' || src.provisioned_by === 'sign_in')
       )
         throw new AuthError(
-          "role_from_idp",
+          'role_from_idp',
           "This person's roles come from their groups in the State's sign-in system. Ask the identity team to change the groups.",
           400,
         );
@@ -242,48 +242,48 @@ export class AuthService {
     if (conflict) {
       await this.audit.append({
         actorId,
-        action: "user.roles",
-        resourceType: "user",
+        action: 'user.roles',
+        resourceType: 'user',
         resourceId: userId,
-        outcome: "deny",
-        detail: { reason: conflict },
+        outcome: 'deny',
+        detail: {reason: conflict},
       });
-      throw new AuthError("role_conflict", conflict, 400);
+      throw new AuthError('role_conflict', conflict, 400);
     }
     if (
       !(await one(
         this.db,
-        "SELECT 1 AS x FROM users WHERE id=$1 AND agency_id=$2",
+        'SELECT 1 AS x FROM users WHERE id=$1 AND agency_id=$2',
         [userId, this.cfg.agencyId],
       ))
     )
-      throw new AuthError("not_found", "User not found", 404);
+      throw new AuthError('not_found', 'User not found', 404);
     // The change and its audit entry commit together, so the account watch never misses a role change (NIST 800-53 AC-2(h)).
-    const notify = await this.db.transaction(async (tx) => {
+    const notify = await this.db.transaction(async tx => {
       const before = (
-        await q<{ role_id: string }>(
+        await q<{role_id: string}>(
           tx,
-          "SELECT role_id FROM user_roles WHERE user_id=$1",
+          'SELECT role_id FROM user_roles WHERE user_id=$1',
           [userId],
         )
-      ).map((r) => r.role_id);
-      await tx.query("DELETE FROM user_roles WHERE user_id=$1", [userId]);
+      ).map(r => r.role_id);
+      await tx.query('DELETE FROM user_roles WHERE user_id=$1', [userId]);
       for (const r of roles)
         await tx.query(
-          "INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)",
+          'INSERT INTO user_roles (user_id, role_id, granted_by) VALUES ($1,$2,$3)',
           [userId, r, actorId],
         );
       return this.audit.appendIn(tx, {
         actorId,
-        action: "user.roles",
-        resourceType: "user",
+        action: 'user.roles',
+        resourceType: 'user',
         resourceId: userId,
-        outcome: "success",
+        outcome: 'success',
         // Added and removed roles let the security role see a change in need-to-know (NIST 800-53 AC-2(h)(3)).
         detail: {
           roles,
-          added: roles.filter((r) => !before.includes(r)),
-          removed: before.filter((r) => !roles.includes(r)),
+          added: roles.filter(r => !before.includes(r)),
+          removed: before.filter(r => !roles.includes(r)),
         },
       });
     });
@@ -302,7 +302,7 @@ export class AuthService {
   /** Marks one of the person's own notices as read. Nobody can mark another person's. */
   async markNoticeRead(userId: string, id: string) {
     await this.db.query(
-      "UPDATE account_notices SET read_at=now() WHERE id=$1 AND user_id=$2 AND agency_id=$3 AND read_at IS NULL",
+      'UPDATE account_notices SET read_at=now() WHERE id=$1 AND user_id=$2 AND agency_id=$3 AND read_at IS NULL',
       [id, userId, this.cfg.agencyId],
     );
   }
@@ -310,12 +310,12 @@ export class AuthService {
   /** Why a platform-held password may not be used for this email, or null when it may. Decided from configuration alone, so the answer says nothing about which accounts exist. */
   localSignInRefusal(email: string): string | null {
     const mode = this.cfg.auth.localSignIn;
-    if (mode === "demo") return null;
+    if (mode === 'demo') return null;
     const bg = this.cfg.breakGlass?.email.toLowerCase();
-    if (mode === "break_glass_only" && bg && email === bg) return null;
-    return mode === "off"
-      ? "Sign in with your State account. Password sign-in is turned off."
-      : "Sign in with your State account. Password sign-in here is only for the break-glass administrator.";
+    if (mode === 'break_glass_only' && bg && email === bg) return null;
+    return mode === 'off'
+      ? 'Sign in with your State account. Password sign-in is turned off.'
+      : 'Sign in with your State account. Password sign-in here is only for the break-glass administrator.';
   }
 
   // ---------- login ----------
@@ -324,46 +324,46 @@ export class AuthService {
     const why = this.localSignInRefusal(email);
     if (why) {
       await this.audit.append({
-        action: "auth.login",
-        outcome: "deny",
-        detail: { email, why: `localSignIn ${this.cfg.auth.localSignIn}` },
+        action: 'auth.login',
+        outcome: 'deny',
+        detail: {email, why: `localSignIn ${this.cfg.auth.localSignIn}`},
       });
-      throw new AuthError("local_signin_off", why, 403);
+      throw new AuthError('local_signin_off', why, 403);
     }
     const u = await one<any>(
       this.db,
-      "SELECT * FROM users WHERE agency_id=$1 AND email=$2",
+      'SELECT * FROM users WHERE agency_id=$1 AND email=$2',
       [this.cfg.agencyId, email],
     );
     const lockedUntil = u?.locked_until ? new Date(u.locked_until) : null;
     const ok = await verifyPassword(
       password,
-      u?.kind === "human" ? u.password_hash : null,
+      u?.kind === 'human' ? u.password_hash : null,
       this.cfg.auth.password.pbkdf2Iterations,
     );
     const generic = new AuthError(
-      "invalid_credentials",
-      "Email or password is incorrect",
+      'invalid_credentials',
+      'Email or password is incorrect',
       401,
     );
-    if (!u || u.status !== "active") {
+    if (!u || u.status !== 'active') {
       await this.audit.append({
-        action: "auth.login",
-        outcome: "failure",
-        detail: { email, why: "unknown or inactive" },
+        action: 'auth.login',
+        outcome: 'failure',
+        detail: {email, why: 'unknown or inactive'},
       });
       throw generic;
     }
     if (lockedUntil && lockedUntil > new Date()) {
       await this.audit.append({
         actorId: u.id,
-        action: "auth.login",
-        outcome: "deny",
-        detail: { why: "locked" },
+        action: 'auth.login',
+        outcome: 'deny',
+        detail: {why: 'locked'},
       });
       throw new AuthError(
-        "locked",
-        "Account is temporarily locked. Try again later.",
+        'locked',
+        'Account is temporarily locked. Try again later.',
         423,
       );
     }
@@ -374,50 +374,50 @@ export class AuthService {
           ? new Date(Date.now() + this.cfg.auth.lockout.lockMinutes * 60_000)
           : null;
       await this.db.query(
-        "UPDATE users SET failed_attempts=$2, locked_until=$3 WHERE id=$1",
+        'UPDATE users SET failed_attempts=$2, locked_until=$3 WHERE id=$1',
         [u.id, lock ? 0 : n, lock],
       );
       await this.audit.append({
         actorId: u.id,
-        action: "auth.login",
-        outcome: "failure",
-        detail: { why: "bad password", locked: !!lock },
+        action: 'auth.login',
+        outcome: 'failure',
+        detail: {why: 'bad password', locked: !!lock},
       });
       throw generic;
     }
     await this.db.query(
-      "UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1",
+      'UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1',
       [u.id],
     );
     // Replace an earlier scheme (scrypt) or a lower iteration count while the password is in hand.
     const iterations = this.cfg.auth.password.pbkdf2Iterations;
     if (needsRehash(u.password_hash, iterations)) {
-      await this.db.query("UPDATE users SET password_hash=$2 WHERE id=$1", [
+      await this.db.query('UPDATE users SET password_hash=$2 WHERE id=$1', [
         u.id,
         await hashPassword(password, iterations),
       ]);
       await this.audit.append({
         actorId: u.id,
-        action: "auth.password.rehash",
-        outcome: "success",
-        detail: { scheme: "pbkdf2-sha512", iterations },
+        action: 'auth.password.rehash',
+        outcome: 'success',
+        detail: {scheme: 'pbkdf2-sha512', iterations},
       });
     }
     const hasMfa = await this.hasMfa(u.id);
-    const stage: "pending" | "enroll" = hasMfa ? "pending" : "enroll";
+    const stage: 'pending' | 'enroll' = hasMfa ? 'pending' : 'enroll';
     const s = await this.newSession(u.id, stage, ctx);
     await this.audit.append({
       actorId: u.id,
-      action: "auth.password",
-      outcome: "success",
-      detail: { next: stage },
+      action: 'auth.password',
+      outcome: 'success',
+      detail: {next: stage},
     });
-    return { ...s, stage, keyOnly: await this.keyOnly(u.id) };
+    return {...s, stage, keyOnly: await this.keyOnly(u.id)};
   }
 
   /** True when this person's second factor must be a passkey or security key: the break-glass administrator always, and anyone holding a role in auth.mfa.phishingResistantRoles. */
   async keyOnly(userId: string): Promise<boolean> {
-    const u = await one<any>(this.db, "SELECT email FROM users WHERE id=$1", [
+    const u = await one<any>(this.db, 'SELECT email FROM users WHERE id=$1', [
       userId,
     ]);
     const bg = this.cfg.breakGlass?.email.toLowerCase();
@@ -425,23 +425,23 @@ export class AuthService {
     const want = this.cfg.auth.mfa.phishingResistantRoles;
     if (!want.length) return false;
     const roles = (
-      await q<any>(this.db, "SELECT role_id FROM user_roles WHERE user_id=$1", [
+      await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [
         userId,
       ])
-    ).map((r) => r.role_id as string);
-    return roles.some((r) => want.includes(r));
+    ).map(r => r.role_id as string);
+    return roles.some(r => want.includes(r));
   }
   private async refuseIfKeyOnly(userId: string, what: string) {
     if (!(await this.keyOnly(userId))) return;
     await this.audit.append({
       actorId: userId,
-      action: "auth.mfa",
-      outcome: "deny",
-      detail: { why: `${what} not allowed; passkey or security key required` },
+      action: 'auth.mfa',
+      outcome: 'deny',
+      detail: {why: `${what} not allowed; passkey or security key required`},
     });
     throw new AuthError(
-      "phishing_resistant_required",
-      "This account must use a passkey or security key.",
+      'phishing_resistant_required',
+      'This account must use a passkey or security key.',
       403,
     );
   }
@@ -451,17 +451,17 @@ export class AuthService {
     if (await this.keyOnly(userId))
       return !!(await one<any>(
         this.db,
-        "SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1",
+        'SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1',
         [userId],
       ));
     const t = await one<any>(
       this.db,
-      "SELECT 1 AS x FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL",
+      'SELECT 1 AS x FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL',
       [userId],
     );
     const w = await one<any>(
       this.db,
-      "SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1",
+      'SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1',
       [userId],
     );
     return !!(t || w);
@@ -469,7 +469,7 @@ export class AuthService {
 
   async newSession(
     userId: string,
-    stage: "pending" | "enroll" | "full",
+    stage: 'pending' | 'enroll' | 'full',
     ctx: Ctx,
     aal = 1,
     idpProvider?: string,
@@ -480,7 +480,7 @@ export class AuthService {
       Date.now() + this.cfg.auth.session.absoluteHours * 3600_000,
     );
     await this.db.query(
-      "INSERT INTO sessions (id_hash, user_id, absolute_expires, stage, aal, csrf, ip, ua, mfa_at, idp_provider, idp_checked_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+      'INSERT INTO sessions (id_hash, user_id, absolute_expires, stage, aal, csrf, ip, ua, mfa_at, idp_provider, idp_checked_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
       [
         sha256(tok),
         userId,
@@ -489,13 +489,13 @@ export class AuthService {
         aal,
         csrf,
         ctx.ip ?? null,
-        (ctx.ua ?? "").slice(0, 200),
-        stage === "full" ? new Date() : null,
+        (ctx.ua ?? '').slice(0, 200),
+        stage === 'full' ? new Date() : null,
         idpProvider ?? null,
         idpProvider ? new Date() : null,
       ],
     );
-    return { token: tok, csrf };
+    return {token: tok, csrf};
   }
 
   /**
@@ -509,9 +509,9 @@ export class AuthService {
     oldHash: string,
     userId: string,
     providerId: string,
-  ): Promise<{ token: string; csrf: string } | null> {
+  ): Promise<{token: string; csrf: string} | null> {
     const tok = token(32);
-    const r = await one<{ csrf: string }>(
+    const r = await one<{csrf: string}>(
       this.db,
       `UPDATE sessions SET id_hash=$1, idp_checked_at=now(), last_seen=now()
         WHERE id_hash=$2 AND user_id=$3 AND idp_provider=$4 AND stage='full'
@@ -526,7 +526,7 @@ export class AuthService {
         this.cfg.auth.session.idleMinutes,
       ],
     );
-    return r ? { token: tok, csrf: r.csrf } : null;
+    return r ? {token: tok, csrf: r.csrf} : null;
   }
 
   /**
@@ -535,10 +535,10 @@ export class AuthService {
    */
   async disableAccount(
     userId: string,
-    by: { actorId: string; reason: string },
+    by: {actorId: string; reason: string},
   ): Promise<boolean> {
-    const notify = await this.db.transaction(async (tx) => {
-      const hit = await one<{ id: string }>(
+    const notify = await this.db.transaction(async tx => {
+      const hit = await one<{id: string}>(
         tx,
         "UPDATE users SET status='disabled', updated_at=now() WHERE id=$1 AND agency_id=$2 AND status<>'disabled' RETURNING id",
         [userId, this.cfg.agencyId],
@@ -546,16 +546,16 @@ export class AuthService {
       if (!hit) return null;
       // A service account's keys stop working with it.
       await tx.query(
-        "UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
+        'UPDATE api_keys SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
         [userId],
       );
       return this.audit.appendIn(tx, {
         actorId: by.actorId,
-        action: "user.disable",
-        resourceType: "user",
+        action: 'user.disable',
+        resourceType: 'user',
         resourceId: userId,
-        outcome: "success",
-        detail: { reason: by.reason },
+        outcome: 'success',
+        detail: {reason: by.reason},
       });
     });
     if (!notify) return false;
@@ -567,10 +567,10 @@ export class AuthService {
   /** Switches an account back on. Its inactivity clock starts again, so it is not switched off again at once. */
   async enableAccount(
     userId: string,
-    by: { actorId: string; reason: string },
+    by: {actorId: string; reason: string},
   ): Promise<boolean> {
-    const notify = await this.db.transaction(async (tx) => {
-      const hit = await one<{ id: string }>(
+    const notify = await this.db.transaction(async tx => {
+      const hit = await one<{id: string}>(
         tx,
         "UPDATE users SET status='active', failed_attempts=0, locked_until=NULL, last_active_at=now(), updated_at=now() WHERE id=$1 AND agency_id=$2 AND status='disabled' RETURNING id",
         [userId, this.cfg.agencyId],
@@ -578,11 +578,11 @@ export class AuthService {
       if (!hit) return null;
       return this.audit.appendIn(tx, {
         actorId: by.actorId,
-        action: "user.enable",
-        resourceType: "user",
+        action: 'user.enable',
+        resourceType: 'user',
         resourceId: userId,
-        outcome: "success",
-        detail: { reason: by.reason },
+        outcome: 'success',
+        detail: {reason: by.reason},
       });
     });
     if (!notify) return false;
@@ -600,23 +600,23 @@ export class AuthService {
   ): Promise<number> {
     const am = this.cfg.accountManagement;
     const roles = [...am.notifyRoles, ...am.fallbackRoles];
-    const rows = await q<{ id: string }>(
+    const rows = await q<{id: string}>(
       this.db,
       `SELECT DISTINCT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id
         WHERE u.agency_id=$1 AND u.status='active' AND u.kind='human' AND ur.role_id = ANY($2)`,
       [this.cfg.agencyId, roles],
     );
-    const left = rows.filter((r) => r.id !== userId).length;
-    return keepRoles && keepRoles.some((r) => roles.includes(r))
+    const left = rows.filter(r => r.id !== userId).length;
+    return keepRoles && keepRoles.some(r => roles.includes(r))
       ? left + 1
       : left;
   }
 
   /** Ends one session by its stored hash (used when a provider round trip for it fails or returns another person). */
   async endSession(idHash: string): Promise<string | undefined> {
-    const r = await one<{ user_id: string }>(
+    const r = await one<{user_id: string}>(
       this.db,
-      "UPDATE sessions SET revoked_at=now() WHERE id_hash=$1 AND revoked_at IS NULL RETURNING user_id",
+      'UPDATE sessions SET revoked_at=now() WHERE id_hash=$1 AND revoked_at IS NULL RETURNING user_id',
       [idHash],
     );
     return r?.user_id;
@@ -624,11 +624,11 @@ export class AuthService {
 
   async getSession(
     tok: string | undefined,
-  ): Promise<(SessionInfo & { principal: Principal; user: any }) | null> {
+  ): Promise<(SessionInfo & {principal: Principal; user: any}) | null> {
     if (!tok) return null;
     const s = await one<any>(
       this.db,
-      "SELECT * FROM sessions WHERE id_hash=$1 AND revoked_at IS NULL",
+      'SELECT * FROM sessions WHERE id_hash=$1 AND revoked_at IS NULL',
       [sha256(tok)],
     );
     if (!s) return null;
@@ -646,7 +646,7 @@ export class AuthService {
       new Date(s.last_seen).getTime() + idle < now
     ) {
       await this.db.query(
-        "UPDATE sessions SET revoked_at=now() WHERE id_hash=$1",
+        'UPDATE sessions SET revoked_at=now() WHERE id_hash=$1',
         [s.id_hash],
       );
       return null;
@@ -656,20 +656,20 @@ export class AuthService {
       await this.endSession(s.id_hash);
       await this.audit.append({
         actorId: s.user_id,
-        action: "auth.recheck",
-        outcome: "failure",
-        detail: { provider: s.idp_provider, reason: "provider_removed" },
+        action: 'auth.recheck',
+        outcome: 'failure',
+        detail: {provider: s.idp_provider, reason: 'provider_removed'},
       });
       return null;
     }
     // A session waiting for its provider is not in use, so a refused request does not reset the idle clock.
     if (!recheckDue) {
       await this.db.query(
-        "UPDATE sessions SET last_seen=now() WHERE id_hash=$1",
+        'UPDATE sessions SET last_seen=now() WHERE id_hash=$1',
         [s.id_hash],
       );
       // Signed-in use keeps the account active (AC-2(3)(d)). Kept to the hour, so most requests write nothing.
-      if (s.stage === "full") {
+      if (s.stage === 'full') {
         const r = await this.db.query(
           "UPDATE users SET last_active_at=now() WHERE id=$1 AND (last_active_at IS NULL OR last_active_at < now() - interval '1 hour')",
           [s.user_id],
@@ -684,14 +684,14 @@ export class AuthService {
     }
     const user = await one<any>(
       this.db,
-      "SELECT id, email, display_name, office, status FROM users WHERE id=$1",
+      'SELECT id, email, display_name, office, status FROM users WHERE id=$1',
       [s.user_id],
     );
-    if (!user || user.status !== "active") return null;
+    if (!user || user.status !== 'active') return null;
     const mfaAt = s.mfa_at ? new Date(s.mfa_at) : null;
     const principal = await this.principalOf(
       s.user_id,
-      s.stage === "full" ? s.aal : 1,
+      s.stage === 'full' ? s.aal : 1,
       mfaAt,
     );
     return {
@@ -739,105 +739,105 @@ export class AuthService {
 
   async revokeSessions(userId: string) {
     await this.db.query(
-      "UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
+      'UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
       [userId],
     );
   }
   async logout(idHash: string, userId: string) {
     await this.db.query(
-      "UPDATE sessions SET revoked_at=now() WHERE id_hash=$1",
+      'UPDATE sessions SET revoked_at=now() WHERE id_hash=$1',
       [idHash],
     );
     await this.audit.append({
       actorId: userId,
-      action: "auth.logout",
-      outcome: "success",
+      action: 'auth.logout',
+      outcome: 'success',
     });
   }
 
   // ---------- TOTP ----------
   async startTotpEnroll(s: SessionInfo, email: string) {
-    await this.refuseIfKeyOnly(s.userId, "authenticator app");
-    if (s.stage === "pending")
+    await this.refuseIfKeyOnly(s.userId, 'authenticator app');
+    if (s.stage === 'pending')
       throw new AuthError(
-        "mfa_required",
-        "Confirm your current second sign-in step first",
+        'mfa_required',
+        'Confirm your current second sign-in step first',
         403,
       );
-    const { secretBase32, uri } = newTotp(this.cfg.brand.product, email);
+    const {secretBase32, uri} = newTotp(this.cfg.brand.product, email);
     await this.db.query(
-      "INSERT INTO totp_secrets (user_id, secret_enc, confirmed_at, last_counter) VALUES ($1,$2,NULL,NULL) ON CONFLICT (user_id) DO UPDATE SET secret_enc=$2, confirmed_at=NULL, last_counter=NULL WHERE totp_secrets.confirmed_at IS NULL",
+      'INSERT INTO totp_secrets (user_id, secret_enc, confirmed_at, last_counter) VALUES ($1,$2,NULL,NULL) ON CONFLICT (user_id) DO UPDATE SET secret_enc=$2, confirmed_at=NULL, last_counter=NULL WHERE totp_secrets.confirmed_at IS NULL',
       [s.userId, seal(this.key, secretBase32)],
     );
     const row = await one<any>(
       this.db,
-      "SELECT confirmed_at FROM totp_secrets WHERE user_id=$1",
+      'SELECT confirmed_at FROM totp_secrets WHERE user_id=$1',
       [s.userId],
     );
     if (row.confirmed_at)
       throw new AuthError(
-        "already_enrolled",
-        "An authenticator is already registered",
+        'already_enrolled',
+        'An authenticator is already registered',
         409,
       );
-    return { secret: secretBase32, uri, qr: await qrDataUrl(uri) };
+    return {secret: secretBase32, uri, qr: await qrDataUrl(uri)};
   }
 
-  async confirmTotpEnroll(s: SessionInfo, code: string, ctx: Ctx) {
-    await this.refuseIfKeyOnly(s.userId, "authenticator app");
+  async confirmTotpEnroll(s: SessionInfo, code: string, _ctx: Ctx) {
+    await this.refuseIfKeyOnly(s.userId, 'authenticator app');
     const row = await one<any>(
       this.db,
-      "SELECT * FROM totp_secrets WHERE user_id=$1",
+      'SELECT * FROM totp_secrets WHERE user_id=$1',
       [s.userId],
     );
     if (!row || row.confirmed_at)
-      throw new AuthError("no_enrollment", "No enrollment in progress", 400);
+      throw new AuthError('no_enrollment', 'No enrollment in progress', 400);
     const counter = checkTotp(open(this.key, row.secret_enc), code);
     if (counter === null) {
       await this.audit.append({
         actorId: s.userId,
-        action: "auth.mfa.enroll",
-        outcome: "failure",
+        action: 'auth.mfa.enroll',
+        outcome: 'failure',
       });
-      throw new AuthError("bad_code", "That code is not valid", 401);
+      throw new AuthError('bad_code', 'That code is not valid', 401);
     }
     await this.db.query(
-      "UPDATE totp_secrets SET confirmed_at=now(), last_counter=$2 WHERE user_id=$1",
+      'UPDATE totp_secrets SET confirmed_at=now(), last_counter=$2 WHERE user_id=$1',
       [s.userId, counter],
     );
     const codes = newRecoveryCodes(this.cfg.auth.mfa.recoveryCodes);
-    await this.db.query("DELETE FROM recovery_codes WHERE user_id=$1", [
+    await this.db.query('DELETE FROM recovery_codes WHERE user_id=$1', [
       s.userId,
     ]);
     for (const c of codes)
       await this.db.query(
-        "INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1,$2)",
+        'INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1,$2)',
         [s.userId, sha256(c)],
       );
     await this.promote(s.idHash, 2);
     await this.audit.append({
       actorId: s.userId,
-      action: "auth.mfa.enroll",
-      outcome: "success",
-      detail: { method: "totp" },
+      action: 'auth.mfa.enroll',
+      outcome: 'success',
+      detail: {method: 'totp'},
     });
-    return { recoveryCodes: codes };
+    return {recoveryCodes: codes};
   }
 
-  async verifyTotp(s: SessionInfo, code: string, purpose: "login" | "stepup") {
-    await this.refuseIfKeyOnly(s.userId, "authenticator app code");
+  async verifyTotp(s: SessionInfo, code: string, purpose: 'login' | 'stepup') {
+    await this.refuseIfKeyOnly(s.userId, 'authenticator app code');
     const row = await one<any>(
       this.db,
-      "SELECT * FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL",
+      'SELECT * FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL',
       [s.userId],
     );
     const fail = async () => {
       await this.audit.append({
         actorId: s.userId,
         action: `auth.mfa.${purpose}`,
-        outcome: "failure",
+        outcome: 'failure',
       });
-      throw new AuthError("bad_code", "That code is not valid", 401);
+      throw new AuthError('bad_code', 'That code is not valid', 401);
     };
     if (!row) return fail();
     const counter = checkTotp(open(this.key, row.secret_enc), code);
@@ -846,52 +846,52 @@ export class AuthService {
       await this.audit.append({
         actorId: s.userId,
         action: `auth.mfa.${purpose}`,
-        outcome: "failure",
-        detail: { why: "replay" },
+        outcome: 'failure',
+        detail: {why: 'replay'},
       });
       throw new AuthError(
-        "code_reused",
-        "That code was already used. Wait for the next one.",
+        'code_reused',
+        'That code was already used. Wait for the next one.',
         401,
       );
     }
     await this.db.query(
-      "UPDATE totp_secrets SET last_counter=$2 WHERE user_id=$1",
+      'UPDATE totp_secrets SET last_counter=$2 WHERE user_id=$1',
       [s.userId, counter],
     );
     await this.promote(s.idHash, 2);
     await this.audit.append({
       actorId: s.userId,
       action: `auth.mfa.${purpose}`,
-      outcome: "success",
-      detail: { method: "totp" },
+      outcome: 'success',
+      detail: {method: 'totp'},
     });
   }
 
   async verifyRecovery(s: SessionInfo, code: string) {
-    await this.refuseIfKeyOnly(s.userId, "recovery code");
+    await this.refuseIfKeyOnly(s.userId, 'recovery code');
     const h = sha256(code.trim().toLowerCase());
     const row = await one<any>(
       this.db,
-      "SELECT id FROM recovery_codes WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL",
+      'SELECT id FROM recovery_codes WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL',
       [s.userId, h],
     );
     if (!row) {
       await this.audit.append({
         actorId: s.userId,
-        action: "auth.mfa.recovery",
-        outcome: "failure",
+        action: 'auth.mfa.recovery',
+        outcome: 'failure',
       });
-      throw new AuthError("bad_code", "That recovery code is not valid", 401);
+      throw new AuthError('bad_code', 'That recovery code is not valid', 401);
     }
-    await this.db.query("UPDATE recovery_codes SET used_at=now() WHERE id=$1", [
+    await this.db.query('UPDATE recovery_codes SET used_at=now() WHERE id=$1', [
       row.id,
     ]);
     await this.promote(s.idHash, 2);
     await this.audit.append({
       actorId: s.userId,
-      action: "auth.mfa.recovery",
-      outcome: "success",
+      action: 'auth.mfa.recovery',
+      outcome: 'success',
     });
   }
 
@@ -904,34 +904,34 @@ export class AuthService {
 
   // ---------- service principals ----------
   async createApiKey(userId: string, label: string, actorId: string) {
-    const raw = "qcp_" + token(32);
+    const raw = 'qcp_' + token(32);
     await this.db.query(
-      "INSERT INTO api_keys (id, user_id, key_hash, label) VALUES ($1,$2,$3,$4)",
+      'INSERT INTO api_keys (id, user_id, key_hash, label) VALUES ($1,$2,$3,$4)',
       [randomUUID(), userId, sha256(raw), label],
     );
     await this.audit.append({
       actorId,
-      action: "apikey.create",
-      resourceType: "user",
+      action: 'apikey.create',
+      resourceType: 'user',
       resourceId: userId,
-      outcome: "success",
-      detail: { label },
+      outcome: 'success',
+      detail: {label},
     });
     return raw;
   }
   async principalFromApiKey(raw: string): Promise<Principal | null> {
     const k = await one<any>(
       this.db,
-      "SELECT user_id FROM api_keys WHERE key_hash=$1 AND revoked_at IS NULL",
+      'SELECT user_id FROM api_keys WHERE key_hash=$1 AND revoked_at IS NULL',
       [sha256(raw)],
     );
     if (!k) return null;
     const u = await one<any>(
       this.db,
-      "SELECT status, kind FROM users WHERE id=$1",
+      'SELECT status, kind FROM users WHERE id=$1',
       [k.user_id],
     );
-    if (!u || u.status !== "active" || u.kind !== "service") return null;
+    if (!u || u.status !== 'active' || u.kind !== 'service') return null;
     // Last use, to the hour, so keys unused for 90 days can be revoked (AC-2(3)(d) for non-user accounts).
     await this.db.query(
       "UPDATE api_keys SET last_used_at=now() WHERE key_hash=$1 AND (last_used_at IS NULL OR last_used_at < now() - interval '1 hour')",

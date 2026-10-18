@@ -8,8 +8,8 @@
  * Data handled: Settings and code lists only; no case or personal data.
  * Access: a signed-in session; no extra permission.
  */
-import { todayYmd, type Hub } from "./hub.js";
-import { CITES } from "../domain/citations.js";
+import {todayYmd, type Hub} from './hub.js';
+import {CITES} from '../domain/citations.js';
 import {
   CAUSE,
   DISC,
@@ -19,12 +19,12 @@ import {
   FIND,
   NAT,
   OCC,
-} from "../domain/codes.js";
+} from '../domain/codes.js';
 
 export function registerReferenceRoutes(h: Hub): void {
-  const { app, d, qc, need } = h;
+  const {app, d, qc, need} = h;
   // ---------- reference data ----------
-  app.get("/api/reference", async () => ({
+  app.get('/api/reference', async () => ({
     ELEMS,
     ELNAME,
     ELNAT,
@@ -41,7 +41,7 @@ export function registerReferenceRoutes(h: Hub): void {
     cites: CITES,
   }));
 
-  app.get("/api/how-it-works", async (req) => {
+  app.get('/api/how-it-works', async req => {
     need(req);
     return {
       vocabulary: d.cfg.vocabulary,
@@ -71,7 +71,7 @@ export function registerReferenceRoutes(h: Hub): void {
       params: qc.parametersInForce(todayYmd()),
     };
   });
-  app.get("/api/gates", async () => ({
+  app.get('/api/gates', async () => ({
     gates: d.cfg.humanGates,
     sod: d.cfg.separationOfDuties,
   }));

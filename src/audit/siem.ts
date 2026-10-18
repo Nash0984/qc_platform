@@ -9,8 +9,8 @@
  * Data handled: Sends actor, roles, action, resource type and id, outcome and time; never the detail field, which can hold case content. Protection: HTTPS only, optional bearer token.
  * Access: none - started by the server; no user calls it.
  */
-import type { Audit } from "./chain.js";
-import { checkOutbound } from "../outbound.js";
+import type {Audit} from './chain.js';
+import {checkOutbound} from '../outbound.js';
 
 const SECURITY =
   /^(auth\.|user\.|config\.|audit\.|session\.|rule\.|notify\.consent|call\.)/;
@@ -34,15 +34,15 @@ export function startSecurityExport(
 ): () => void {
   if (!/^https:\/\//.test(opts.url))
     throw new Error(
-      "The security event collector address must start with https://",
+      'The security event collector address must start with https://',
     );
   checkOutbound(opts.url, opts.outboundHosts);
   const buf: object[] = [];
   const cap = opts.maxBuffer ?? 10_000;
-  audit.subscribe((r) => {
+  audit.subscribe(r => {
     if (!(
-      r.outcome === "deny" ||
-      r.outcome === "failure" ||
+      r.outcome === 'deny' ||
+      r.outcome === 'failure' ||
       SECURITY.test(r.action)
     ))
       return;
@@ -64,12 +64,12 @@ export function startSecurityExport(
     try {
       checkOutbound(opts.url, opts.outboundHosts);
       const res = await f(opts.url, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "content-type": "application/x-ndjson",
-          ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+          'content-type': 'application/x-ndjson',
+          ...(opts.token ? {authorization: `Bearer ${opts.token}`} : {}),
         },
-        body: batch.map((e) => JSON.stringify(e)).join("\n"),
+        body: batch.map(e => JSON.stringify(e)).join('\n'),
       });
       if (!res.ok) throw new Error(`collector answered ${res.status}`);
     } catch {

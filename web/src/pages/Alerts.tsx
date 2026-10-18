@@ -8,13 +8,13 @@
  * Data handled: Alert messages with case references and dates; no household names. An email-delivery preference is saved, and email is offered only once the State has an email service.
  * Access: alert:own or alert:admin to open the page; the Alert rules tab needs alert:admin. Enforced by App and the server.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has, fmtD } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, fmtD} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group';
 import {
   Table,
   TableBody,
@@ -23,7 +23,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   Actions,
   CheckRow,
@@ -32,7 +32,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Chip,
   Empty,
@@ -41,66 +41,64 @@ import {
   PageHead,
   Panel,
   SummaryBox,
-} from "@/components/app/bits";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from '@/components/app/bits';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 
 const TRIGGER: Record<string, string> = {
-  days_to_deadline: "Days left before the deadline",
-  days_in_stage: "Days a case has sat in one stage",
-  item_missing: "A required item is missing",
-  federal_return: "The Federal office (FNA) sent a case back",
-  returned_mail: "A letter came back undelivered",
-  plan_due_soon: "A corrective action plan is nearly due",
-  plan_overdue: "A corrective action plan is past its due date",
+  days_to_deadline: 'Days left before the deadline',
+  days_in_stage: 'Days a case has sat in one stage',
+  item_missing: 'A required item is missing',
+  federal_return: 'The Federal office (FNA) sent a case back',
+  returned_mail: 'A letter came back undelivered',
+  plan_due_soon: 'A corrective action plan is nearly due',
+  plan_overdue: 'A corrective action plan is past its due date',
   office_dollar_error_rate: "An office's dollar error rate goes over a line",
   office_case_error_rate: "An office's case error rate goes over a line",
-  hearing_decision_due: "Days left before a hearing decision is due",
+  hearing_decision_due: 'Days left before a hearing decision is due',
   hearing_compliance_due:
-    "Days left before a hearing order must be carried out",
-  qa_correction_due: "Days left before a QA correction is due",
-  qa_flag_list: "The daily list of flagged cases is ready",
-  manual_changed: "A policy manual edition or memo is new or changed",
+    'Days left before a hearing order must be carried out',
+  qa_correction_due: 'Days left before a QA correction is due',
+  qa_flag_list: 'The daily list of flagged cases is ready',
+  manual_changed: 'A policy manual edition or memo is new or changed',
 };
 /** Error-rate lines are typed as percents; the server keeps tenths of a percent. */
 const isPct = (t: string) =>
-  t === "office_dollar_error_rate" || t === "office_case_error_rate";
+  t === 'office_dollar_error_rate' || t === 'office_case_error_rate';
 const needsNumber = (t: string) =>
   isPct(t) ||
   [
-    "days_to_deadline",
-    "days_in_stage",
-    "plan_due_soon",
-    "qa_correction_due",
+    'days_to_deadline',
+    'days_in_stage',
+    'plan_due_soon',
+    'qa_correction_due',
   ].includes(t);
 const toShown = (t: string, n: number | null) =>
-  n === null ? "" : isPct(t) ? String(n / 10) : String(n);
+  n === null ? '' : isPct(t) ? String(n / 10) : String(n);
 const toSent = (t: string, v: string) =>
   isPct(t) ? Math.round(Number(v) * 10) : Number(v);
-const unitWord = (t: string) => (isPct(t) ? "percent" : "days");
+const unitWord = (t: string) => (isPct(t) ? 'percent' : 'days');
 const WHO: Record<string, string> = {
-  reviewer: "The QC reviewer on the case",
+  reviewer: 'The QC reviewer on the case',
   supervisor: "That person's supervisor",
-  manager: "Supervisors who get alerts that staff send them",
-  owner: "The person who owns the plan or correction",
-  qa_lead: "QA leads (who manage the QA sample)",
-  decider: "Directors who decide rule changes",
+  manager: 'Supervisors who get alerts that staff send them',
+  owner: 'The person who owns the plan or correction',
+  qa_lead: 'QA leads (who manage the QA sample)',
+  decider: 'Directors who decide rule changes',
 };
 /** Email can be chosen only once the State has connected an email service. */
 const useEmailReady = () => {
-  const dep = useApi<{ openDecisions: { key: string }[] }>(
-    "/api/config/deployment",
+  const dep = useApi<{openDecisions: {key: string}[]}>(
+    '/api/config/deployment',
   );
-  return !dep.data?.openDecisions.some(
-    (o) => o.key === "notification_provider",
-  );
+  return !dep.data?.openDecisions.some(o => o.key === 'notification_provider');
 };
 const NO_EMAIL =
-  "Email is not set up yet. Alerts show in the app only until your technical team connects an email service.";
+  'Email is not set up yet. Alerts show in the app only until your technical team connects an email service.';
 const err = (e: unknown) => toast.error((e as Error).message);
 
 export default function Alerts() {
-  const admin = has("alert:admin");
-  const own = has("alert:own");
+  const admin = has('alert:admin');
+  const own = has('alert:own');
   if (!own)
     return (
       <>
@@ -151,12 +149,12 @@ export default function Alerts() {
 }
 
 function Inbox() {
-  const { data, error, loading, reload } = useApi<any[]>("/api/alerts");
-  const [esc, setEsc] = useState<{ id: string; note: string } | null>(null);
+  const {data, error, loading, reload} = useApi<any[]>('/api/alerts');
+  const [esc, setEsc] = useState<{id: string; note: string} | null>(null);
   const act = async (id: string, what: string, body: object = {}) => {
     try {
-      await api("POST", `/api/alerts/${id}/${what}`, body);
-      reload();
+      await api('POST', `/api/alerts/${id}/${what}`, body);
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -169,53 +167,53 @@ function Inbox() {
         <Empty>You have no open alerts.</Empty>
       ) : (
         <ul className="divide-y">
-          {data.map((a) => (
+          {data.map(a => (
             <li key={a.id} className="py-3">
               <div>
-                {a.message}{" "}
-                {a.status === "snoozed" && (
+                {a.message}{' '}
+                {a.status === 'snoozed' && (
                   <Chip>Snoozed until {fmtD(a.snoozedUntil)}</Chip>
                 )}
               </div>
               <div className="text-sm text-muted-foreground">
-                {a.subjectKind === "plan"
-                  ? "Plan"
-                  : a.subjectKind === "office"
-                    ? "Office"
-                    : a.subjectKind === "manual"
-                      ? "Policy manual"
-                      : a.subjectKind === "hearing"
-                        ? "Hearing"
-                        : "Case"}{" "}
+                {a.subjectKind === 'plan'
+                  ? 'Plan'
+                  : a.subjectKind === 'office'
+                    ? 'Office'
+                    : a.subjectKind === 'manual'
+                      ? 'Policy manual'
+                      : a.subjectKind === 'hearing'
+                        ? 'Hearing'
+                        : 'Case'}{' '}
                 {a.caseRef} · raised {fmtD(a.createdAt)}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => act(a.id, "acknowledge")}
+                  onClick={() => act(a.id, 'acknowledge')}
                 >
                   I have seen this
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => act(a.id, "snooze", { hours: 24 })}
+                  onClick={() => act(a.id, 'snooze', {hours: 24})}
                 >
                   Remind me tomorrow
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setEsc({ id: a.id, note: "" })}
+                  onClick={() => setEsc({id: a.id, note: ''})}
                 >
                   Send to my supervisor
                 </Button>
               </div>
               {esc?.id === a.id && (
                 <EscalateForm
-                  onSend={async (note) => {
-                    await act(a.id, "escalate", { note });
+                  onSend={async note => {
+                    await act(a.id, 'escalate', {note});
                     setEsc(null);
                   }}
                   onClose={() => setEsc(null)}
@@ -236,12 +234,12 @@ function EscalateForm({
   onSend: (note: string) => void;
   onClose: () => void;
 }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState('');
   const chk = useCheck([
     [
-      "note",
+      'note',
       note.trim().length >= 3,
-      "Write at least 3 characters on why you are passing this on",
+      'Write at least 3 characters on why you are passing this on',
     ],
   ]);
   return (
@@ -252,10 +250,10 @@ function EscalateForm({
     >
       <TextField
         label="Tell your supervisor why"
-        id={chk.id("note")}
-        error={chk.err("note")}
+        id={chk.id('note')}
+        error={chk.err('note')}
         value={note}
-        onChange={(e) => setNote(e.target.value)}
+        onChange={e => setNote(e.target.value)}
       />
       <Actions>
         <Button type="submit" size="sm">
@@ -270,16 +268,16 @@ function EscalateForm({
 }
 
 function Prefs() {
-  const [mode, setMode] = useState<"individual" | "digest">("individual");
+  const [mode, setMode] = useState<'individual' | 'digest'>('individual');
   const emailReady = useEmailReady();
   const [email, setEmail] = useState(true);
   const save = async () => {
     try {
-      await api("PUT", "/api/alert-preferences", {
+      await api('PUT', '/api/alert-preferences', {
         mode,
         emailEnabled: emailReady && email,
       });
-      toast.success("Saved");
+      toast.success('Saved');
     } catch (e) {
       err(e);
     }
@@ -290,7 +288,7 @@ function Prefs() {
         <Group legend="How often">
           <RadioGroup
             value={mode}
-            onValueChange={(v) => setMode(v as "individual" | "digest")}
+            onValueChange={v => setMode(v as 'individual' | 'digest')}
           >
             <label className="flex min-h-11 cursor-pointer items-center gap-3">
               <RadioGroupItem value="individual" />
@@ -320,47 +318,47 @@ function Prefs() {
 }
 
 function Rules() {
-  const { data, error, loading, reload } = useApi<any[]>("/api/alert-rules");
+  const {data, error, loading, reload} = useApi<any[]>('/api/alert-rules');
   const emailReady = useEmailReady();
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({
-    name: "",
-    trigger: "days_to_deadline",
-    threshold: "",
-    recipients: ["reviewer"] as string[],
-    channels: ["in_app"] as string[],
+    name: '',
+    trigger: 'days_to_deadline',
+    threshold: '',
+    recipients: ['reviewer'] as string[],
+    channels: ['in_app'] as string[],
     draftsPlan: false,
   });
   const chk = useCheck([
     [
-      "name",
+      'name',
       f.name.trim().length >= 3,
-      "Enter a name of at least 3 characters",
+      'Enter a name of at least 3 characters',
     ],
-    ["who", f.recipients.length > 0, "Choose who gets it"],
-    ["how", f.channels.length > 0, "Choose how it is sent"],
+    ['who', f.recipients.length > 0, 'Choose who gets it'],
+    ['how', f.channels.length > 0, 'Choose how it is sent'],
     [
-      "n",
+      'n',
       !needsNumber(f.trigger) ||
-        (f.threshold !== "" &&
+        (f.threshold !== '' &&
           Number(f.threshold) >= 0 &&
           (!isPct(f.trigger) || Number(f.threshold) <= 40)),
       isPct(f.trigger)
-        ? "Enter a percent from 0 to 40"
-        : "Enter the number of days",
+        ? 'Enter a percent from 0 to 40'
+        : 'Enter the number of days',
     ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const needsN = needsNumber(f.trigger);
-  const tog = (k: "recipients" | "channels", v: string) =>
+  const tog = (k: 'recipients' | 'channels', v: string) =>
     setF({
       ...f,
-      [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v],
+      [k]: f[k].includes(v) ? f[k].filter(x => x !== v) : [...f[k], v],
     });
   const add = async () => {
     try {
-      await api("POST", "/api/alert-rules", {
+      await api('POST', '/api/alert-rules', {
         name: f.name.trim(),
         trigger: f.trigger,
         threshold: needsN ? toSent(f.trigger, f.threshold) : null,
@@ -368,17 +366,17 @@ function Rules() {
         channels: f.channels,
         draftsPlan: isPct(f.trigger) && f.draftsPlan,
       });
-      toast.success("Rule added");
-      setF({ ...f, name: "", threshold: "" });
-      reload();
+      toast.success('Rule added');
+      setF({...f, name: '', threshold: ''});
+      void reload();
     } catch (e) {
       err(e);
     }
   };
   const patch = async (id: string, b: object) => {
     try {
-      await api("PATCH", `/api/alert-rules/${id}`, b);
-      reload();
+      await api('PATCH', `/api/alert-rules/${id}`, b);
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -409,8 +407,8 @@ function Rules() {
             <Button
               onClick={async () => {
                 try {
-                  await api("POST", "/api/alert-rules/defaults", {});
-                  reload();
+                  await api('POST', '/api/alert-rules/defaults', {});
+                  void reload();
                 } catch (e) {
                   err(e);
                 }
@@ -432,7 +430,7 @@ function Rules() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((r) => (
+              {data.map(r => (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.name}</TableCell>
                   <TableCell>{TRIGGER[r.trigger] ?? r.trigger}</TableCell>
@@ -447,18 +445,18 @@ function Rules() {
                           step={isPct(r.trigger) ? 0.1 : 1}
                           className="h-10 w-24"
                           defaultValue={toShown(r.trigger, r.threshold)}
-                          onBlur={(e) =>
-                            e.target.value !== "" &&
+                          onBlur={e =>
+                            e.target.value !== '' &&
                             toSent(r.trigger, e.target.value) !== r.threshold &&
                             patch(r.id, {
                               threshold: toSent(r.trigger, e.target.value),
                             })
                           }
                         />
-                        {isPct(r.trigger) ? "%" : "days"}
+                        {isPct(r.trigger) ? '%' : 'days'}
                       </span>
                     ) : (
-                      ""
+                      ''
                     )}
                   </TableCell>
                   <TableCell>
@@ -466,17 +464,17 @@ function Rules() {
                       <CheckRow
                         label={`Also draft a plan for ${r.name}`}
                         checked={!!r.draftsPlan}
-                        onChange={(v) => patch(r.id, { draftsPlan: v })}
+                        onChange={v => patch(r.id, {draftsPlan: v})}
                       />
                     ) : (
-                      ""
+                      ''
                     )}
                   </TableCell>
                   <TableCell>
                     <CheckRow
                       label={`Turn on ${r.name}`}
                       checked={!!r.enabled}
-                      onChange={(v) => patch(r.id, { enabled: v })}
+                      onChange={v => patch(r.id, {enabled: v})}
                     />
                   </TableCell>
                 </TableRow>
@@ -494,16 +492,16 @@ function Rules() {
           <Form check={chk} onSubmit={chk.submit(add)}>
             <TextField
               label="Name"
-              id={chk.id("name")}
-              error={chk.err("name")}
+              id={chk.id('name')}
+              error={chk.err('name')}
               value={f.name}
-              onChange={(e) => setF({ ...f, name: e.target.value })}
+              onChange={e => setF({...f, name: e.target.value})}
             />
             <PickField
               className="max-w-md"
               label="Send an alert when"
               value={f.trigger}
-              onChange={(v) => setF({ ...f, trigger: v || "days_to_deadline" })}
+              onChange={v => setF({...f, trigger: v || 'days_to_deadline'})}
               options={Object.entries(TRIGGER).map(([value, label]) => ({
                 value,
                 label,
@@ -513,29 +511,29 @@ function Rules() {
               <TextField
                 className="max-w-[10rem]"
                 label={
-                  isPct(f.trigger) ? "Percent (0 to 40)" : "Number of days"
+                  isPct(f.trigger) ? 'Percent (0 to 40)' : 'Number of days'
                 }
                 step={isPct(f.trigger) ? 0.1 : 1}
-                id={chk.id("n")}
-                error={chk.err("n")}
+                id={chk.id('n')}
+                error={chk.err('n')}
                 type="number"
                 min={0}
                 max={400}
                 value={f.threshold}
-                onChange={(e) => setF({ ...f, threshold: e.target.value })}
+                onChange={e => setF({...f, threshold: e.target.value})}
               />
             )}
             <Group
               legend="Who gets it"
-              id={chk.id("who")}
-              error={chk.err("who")}
+              id={chk.id('who')}
+              error={chk.err('who')}
             >
               {Object.entries(WHO).map(([k, l]) => (
                 <CheckRow
                   key={k}
                   label={l}
                   checked={f.recipients.includes(k)}
-                  onChange={() => tog("recipients", k)}
+                  onChange={() => tog('recipients', k)}
                 />
               ))}
             </Group>
@@ -543,19 +541,19 @@ function Rules() {
               <CheckRow
                 label="Also draft a corrective action plan for the office"
                 checked={f.draftsPlan}
-                onChange={(v) => setF({ ...f, draftsPlan: v })}
+                onChange={v => setF({...f, draftsPlan: v})}
               />
             )}
-            <Group legend="How" id={chk.id("how")} error={chk.err("how")}>
+            <Group legend="How" id={chk.id('how')} error={chk.err('how')}>
               {[
-                ["in_app", "In the app"],
-                ...(emailReady ? [["email", "Email"]] : []),
+                ['in_app', 'In the app'],
+                ...(emailReady ? [['email', 'Email']] : []),
               ].map(([k, l]) => (
                 <CheckRow
                   key={k}
                   label={l}
                   checked={f.channels.includes(k)}
-                  onChange={() => tog("channels", k)}
+                  onChange={() => tog('channels', k)}
                 />
               ))}
               {!emailReady && <p className="usa-hint">{NO_EMAIL}</p>}

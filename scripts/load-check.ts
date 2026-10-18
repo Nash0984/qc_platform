@@ -14,22 +14,22 @@
  * calls a reviewer and a supervisor make all day. It prints timings only: the spec leaves the response target to be set, so nothing here passes or fails.
  * Run: npx tsx scripts/load-check.ts [cases]
  */
-import { bootWorld } from "../test/support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { ReviewerTaskService } from "../src/domain/reviewerTasks.js";
+import {bootWorld} from '../test/support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {ReviewerTaskService} from '../src/domain/reviewerTasks.js';
 
 const n = Number(process.argv[2] ?? 320);
-const { cfg, db, audit, auth, svc } = await bootWorld();
+const {cfg, db, audit, auth, svc} = await bootWorld();
 const t0 = performance.now();
 const seeded = await seedDemo(db, cfg, auth, svc, n);
 console.log(`loaded ${n} cases in ${Math.round(performance.now() - t0)} ms`);
 const sup = await auth.principalOf(
-  seeded.ids["supervisor@demo.example"],
+  seeded.ids['supervisor@demo.example'],
   2,
   new Date(),
 );
 const rev = await auth.principalOf(
-  seeded.ids["reviewer1@demo.example"],
+  seeded.ids['reviewer1@demo.example'],
   2,
   new Date(),
 );
@@ -47,9 +47,9 @@ async function time(label: string, fn: () => Promise<unknown>, runs = 5) {
   );
 }
 const list: any[] = await svc.list(sup);
-await time("case list (supervisor)", () => svc.list(sup));
-await time("case list (reviewer)", () => svc.list(rev));
-await time("open one case", () => svc.get(sup, list[0].id));
-await time("reviewer task list", () => tasks.mine(rev));
-await time("analytics", () => svc.analytics(sup));
+await time('case list (supervisor)', () => svc.list(sup));
+await time('case list (reviewer)', () => svc.list(rev));
+await time('open one case', () => svc.get(sup, list[0].id));
+await time('reviewer task list', () => tasks.mine(rev));
+await time('analytics', () => svc.analytics(sup));
 process.exit(0);

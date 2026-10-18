@@ -10,22 +10,22 @@
  * Data handled: a list file name, rule roles, reasons and user ids; no case or personal data. Every step is audited.
  * Access: `second_look:configure` to propose or withdraw (the proposer only); `second_look:configure` or `second_look:read` to view; gate HG-10 to approve or reject.
  */
-import { randomUUID } from "node:crypto";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
-import { DomainError } from "./errors.js";
-import { loadDeliveredList, SECOND_LOOK_DIR } from "./secondLookRules.js";
-import { SecondLookEvidenceService } from "./secondLookEvidence.js";
+import {randomUUID} from 'node:crypto';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {DomainError} from './errors.js';
+import {loadDeliveredList, SECOND_LOOK_DIR} from './secondLookRules.js';
+import {SecondLookEvidenceService} from './secondLookEvidence.js';
 
-export type RuleRoles = "core" | "core,buffer";
+export type RuleRoles = 'core' | 'core,buffer';
 export interface SecondLookSettings {
   version: number;
   enabled: boolean;
   listFile: string;
-  roles: ("core" | "buffer")[];
+  roles: ('core' | 'buffer')[];
   rolesText: RuleRoles;
 }
 export interface SettingsChange {
@@ -38,7 +38,7 @@ export interface SettingsChange {
   reason: string;
   evidenceId: string | null;
   emergency: boolean;
-  status: "proposed" | "active" | "superseded" | "rejected" | "withdrawn";
+  status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn';
   proposedBy: string;
   proposedByName: string | null;
   proposedAt: string;
@@ -65,10 +65,10 @@ const toChange = (r: any): SettingsChange => ({
   decisionNote: r.decision_note,
 });
 const text = (s: unknown, min: number, msg: string) => {
-  const t = String(s ?? "")
+  const t = String(s ?? '')
     .trim()
     .slice(0, 2000);
-  if (t.length < min) throw new DomainError("reason_required", msg, 400);
+  if (t.length < min) throw new DomainError('reason_required', msg, 400);
   return t;
 };
 
@@ -96,13 +96,13 @@ export class SecondLookSettingsService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: "second_look_settings",
+      resourceType: 'second_look_settings',
       resourceId: id,
-      outcome: "deny",
-      detail: { reason: why },
+      outcome: 'deny',
+      detail: {reason: why},
     });
     throw new DomainError(
-      step ? "step_up_required" : "forbidden",
+      step ? 'step_up_required' : 'forbidden',
       why,
       step ? 401 : 403,
     );
@@ -110,10 +110,10 @@ export class SecondLookSettingsService {
   private async row(id: string) {
     const r = await one<any>(
       this.db,
-      "SELECT * FROM second_look_settings WHERE id=$1 AND agency_id=$2",
+      'SELECT * FROM second_look_settings WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
     );
-    if (!r) throw new DomainError("not_found", "Change not found", 404);
+    if (!r) throw new DomainError('not_found', 'Change not found', 404);
     return r;
   }
 
@@ -129,7 +129,7 @@ export class SecondLookSettingsService {
           version: r.version,
           enabled: r.enabled,
           listFile: r.list_file,
-          roles: r.roles.split(",") as ("core" | "buffer")[],
+          roles: r.roles.split(',') as ('core' | 'buffer')[],
           rolesText: r.roles,
         }
       : null;
@@ -141,8 +141,8 @@ export class SecondLookSettingsService {
       loadDeliveredList(this.dir, listFile);
     } catch {
       throw new DomainError(
-        "bad_list",
-        "That rule list is not one of the delivered lists, or it does not match its recorded digest",
+        'bad_list',
+        'That rule list is not one of the delivered lists, or it does not match its recorded digest',
         400,
       );
     }
@@ -157,41 +157,41 @@ export class SecondLookSettingsService {
       reason: string;
       evidenceId?: string;
     },
-  ): Promise<{ id: string }> {
-    if (p.kind !== "human" || !this.policy.has(p, "second_look:configure"))
+  ): Promise<{id: string}> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'second_look:configure'))
       return this.deny(
         p,
-        "second_look.settings.propose",
+        'second_look.settings.propose',
         undefined,
-        "no permission to propose extra check settings",
+        'no permission to propose extra check settings',
       );
-    if (typeof input.enabled !== "boolean")
+    if (typeof input.enabled !== 'boolean')
       throw new DomainError(
-        "bad_settings",
-        "Say whether the extra check list is on or off",
+        'bad_settings',
+        'Say whether the extra check list is on or off',
         400,
       );
-    const roles = (input.roles ?? "core") as RuleRoles;
-    if (roles !== "core" && roles !== "core,buffer")
+    const roles = (input.roles ?? 'core') as RuleRoles;
+    if (roles !== 'core' && roles !== 'core,buffer')
       throw new DomainError(
-        "bad_settings",
-        "Rule roles must be core, or core and buffer",
+        'bad_settings',
+        'Rule roles must be core, or core and buffer',
         400,
       );
-    const listFile = String(input.listFile ?? "");
+    const listFile = String(input.listFile ?? '');
     if (
       !/^([A-Za-z0-9_.-]+budget(05|10)|learned_[a-z0-9_]+)\.csv$/.test(listFile)
     )
       throw new DomainError(
-        "bad_list",
-        "List file name must end in budget05.csv or budget10.csv, or be a learned list",
+        'bad_list',
+        'List file name must end in budget05.csv or budget10.csv, or be a learned list',
         400,
       );
     this.checkList(listFile);
     const why = text(
       input.reason,
       10,
-      "Say why the screen settings are changing (at least 10 characters)",
+      'Say why the screen settings are changing (at least 10 characters)',
     );
     const cur = await this.current();
     const base = cur?.version ?? 0;
@@ -199,8 +199,8 @@ export class SecondLookSettingsService {
     if (input.enabled) {
       if (!input.evidenceId)
         throw new DomainError(
-          "evidence_required",
-          "Turning the extra check list on needs evidence: run the back-test on labelled cases first and name it",
+          'evidence_required',
+          'Turning the extra check list on needs evidence: run the back-test on labelled cases first and name it',
           400,
         );
       const ev = await this.evidence.assertFits(
@@ -209,19 +209,19 @@ export class SecondLookSettingsService {
         roles,
       );
       const failed = this.evidence
-        .check(ev, "pending-approver", cur?.enabled === true)
-        .gates.filter((g) => !g.pass);
+        .check(ev, 'pending-approver', cur?.enabled === true)
+        .gates.filter(g => !g.pass);
       if (failed.length)
         throw new DomainError(
-          "evidence_failing",
-          `The evidence does not pass: ${failed.map((g) => `${g.id} (${g.detail})`).join("; ")}`,
+          'evidence_failing',
+          `The evidence does not pass: ${failed.map(g => `${g.id} (${g.detail})`).join('; ')}`,
           409,
         );
       evidenceId = ev.id;
     }
     const id = randomUUID();
     await this.db.query(
-      "INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, evidence_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      'INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, evidence_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [
         id,
         this.cfg.agencyId,
@@ -237,10 +237,10 @@ export class SecondLookSettingsService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "second_look.settings.propose",
-      resourceType: "second_look_settings",
+      action: 'second_look.settings.propose',
+      resourceType: 'second_look_settings',
       resourceId: id,
-      outcome: "success",
+      outcome: 'success',
       detail: {
         enabled: input.enabled,
         list: listFile,
@@ -249,7 +249,7 @@ export class SecondLookSettingsService {
         evidenceId,
       },
     });
-    return { id };
+    return {id};
   }
 
   async list(p: Principal): Promise<{
@@ -257,24 +257,24 @@ export class SecondLookSettingsService {
     changes: SettingsChange[];
   }> {
     if (
-      p.kind !== "human" ||
+      p.kind !== 'human' ||
       !(
-        this.policy.has(p, "second_look:configure") ||
-        this.policy.has(p, "second_look:read")
+        this.policy.has(p, 'second_look:configure') ||
+        this.policy.has(p, 'second_look:read')
       )
     )
       return this.deny(
         p,
-        "second_look.settings.read",
+        'second_look.settings.read',
         undefined,
-        "no permission to read extra check settings",
+        'no permission to read extra check settings',
       );
     const rows = await q<any>(
       this.db,
-      "SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by WHERE s.agency_id=$1 ORDER BY s.proposed_at DESC, s.id",
+      'SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by WHERE s.agency_id=$1 ORDER BY s.proposed_at DESC, s.id',
       [this.cfg.agencyId],
     );
-    return { current: await this.current(), changes: rows.map(toChange) };
+    return {current: await this.current(), changes: rows.map(toChange)};
   }
 
   async withdraw(p: Principal, id: string): Promise<void> {
@@ -282,9 +282,9 @@ export class SecondLookSettingsService {
     if (r.proposed_by !== p.id)
       return this.deny(
         p,
-        "second_look.settings.withdraw",
+        'second_look.settings.withdraw',
         id,
-        "only the person who proposed a change can withdraw it",
+        'only the person who proposed a change can withdraw it',
       );
     const u = await this.db.query(
       "UPDATE second_look_settings SET status='withdrawn', decided_by=$2, decided_at=now() WHERE id=$1 AND status='proposed'",
@@ -292,17 +292,17 @@ export class SecondLookSettingsService {
     );
     if (!u.affectedRows)
       throw new DomainError(
-        "wrong_state",
-        "This change has already been decided",
+        'wrong_state',
+        'This change has already been decided',
         409,
       );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "second_look.settings.withdraw",
-      resourceType: "second_look_settings",
+      action: 'second_look.settings.withdraw',
+      resourceType: 'second_look_settings',
       resourceId: id,
-      outcome: "success",
+      outcome: 'success',
     });
   }
 
@@ -310,15 +310,12 @@ export class SecondLookSettingsService {
    * Switches the screen off at once. One QC Director with a fresh second factor and a written reason; no second person and no evidence, because stopping a screen cannot raise anyone's risk.
    * Recorded as a new active version flagged `emergency`; turning the screen back on still needs evidence and a second person.
    */
-  async emergencyOff(
-    p: Principal,
-    reason: string,
-  ): Promise<{ version: number }> {
-    const dec = this.policy.canDecide(p, "HG-10");
+  async emergencyOff(p: Principal, reason: string): Promise<{version: number}> {
+    const dec = this.policy.canDecide(p, 'HG-10');
     if (!dec.allow)
       return this.deny(
         p,
-        "second_look.settings.emergency_off",
+        'second_look.settings.emergency_off',
         undefined,
         dec.reason,
         !!dec.needsStepUp,
@@ -326,9 +323,9 @@ export class SecondLookSettingsService {
     const why = text(
       reason,
       10,
-      "Say why the screen is being switched off now (at least 10 characters)",
+      'Say why the screen is being switched off now (at least 10 characters)',
     );
-    const done = await this.db.transaction(async (tx) => {
+    const done = await this.db.transaction(async tx => {
       const cur = (
         await tx.query<any>(
           "SELECT * FROM second_look_settings WHERE agency_id=$1 AND status='active' ORDER BY version DESC LIMIT 1",
@@ -337,19 +334,19 @@ export class SecondLookSettingsService {
       ).rows[0];
       if (!cur || !cur.enabled)
         throw new DomainError(
-          "already_off",
-          "The extra check list is already off",
+          'already_off',
+          'The extra check list is already off',
           409,
         );
       const id = randomUUID();
       const next = (
         await tx.query<any>(
-          "SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1",
+          'SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1',
           [this.cfg.agencyId],
         )
       ).rows[0].v as number;
       await tx.query(
-        "INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)",
+        'INSERT INTO second_look_settings (id, agency_id, base_version, enabled, list_file, roles, reason, proposed_by, emergency) VALUES ($1,$2,$3,false,$4,$5,$6,$7,true)',
         [
           id,
           this.cfg.agencyId,
@@ -371,47 +368,47 @@ export class SecondLookSettingsService {
       const fin = await this.audit.appendIn(tx, {
         actorId: p.id,
         actorRoles: p.roles,
-        action: "second_look.settings.emergency_off",
-        resourceType: "second_look_settings",
+        action: 'second_look.settings.emergency_off',
+        resourceType: 'second_look_settings',
         resourceId: id,
-        outcome: "success",
-        detail: { version: next, list: cur.list_file, replaced: cur.version },
+        outcome: 'success',
+        detail: {version: next, list: cur.list_file, replaced: cur.version},
       });
-      return { fin, next };
+      return {fin, next};
     });
     done.fin();
-    return { version: done.next };
+    return {version: done.next};
   }
 
   async decide(
     p: Principal,
     id: string,
-    b: { approve: boolean; note?: string },
-  ): Promise<{ status: "active" | "rejected"; version?: number }> {
+    b: {approve: boolean; note?: string},
+  ): Promise<{status: 'active' | 'rejected'; version?: number}> {
     const r = await this.row(id);
-    const dec = this.policy.canDecide(p, "HG-10", {
+    const dec = this.policy.canDecide(p, 'HG-10', {
       proposedBy: r.proposed_by,
     });
     if (!dec.allow)
       return this.deny(
         p,
         b.approve
-          ? "second_look.settings.approve"
-          : "second_look.settings.reject",
+          ? 'second_look.settings.approve'
+          : 'second_look.settings.reject',
         id,
         dec.reason,
         !!dec.needsStepUp,
       );
-    if (r.status !== "proposed")
+    if (r.status !== 'proposed')
       throw new DomainError(
-        "wrong_state",
-        "This change has already been decided",
+        'wrong_state',
+        'This change has already been decided',
         409,
       );
     const note = text(
       b.note,
       10,
-      "Say why you are approving or rejecting this change (at least 10 characters)",
+      'Say why you are approving or rejecting this change (at least 10 characters)',
     );
     if (!b.approve) {
       const u = await this.db.query(
@@ -420,31 +417,31 @@ export class SecondLookSettingsService {
       );
       if (!u.affectedRows)
         throw new DomainError(
-          "wrong_state",
-          "This change has already been decided",
+          'wrong_state',
+          'This change has already been decided',
           409,
         );
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: "second_look.settings.reject",
-        resourceType: "second_look_settings",
+        action: 'second_look.settings.reject',
+        resourceType: 'second_look_settings',
         resourceId: id,
-        outcome: "success",
+        outcome: 'success',
       });
-      return { status: "rejected" };
+      return {status: 'rejected'};
     }
     if (((await this.current())?.version ?? 0) !== r.base_version)
       throw new DomainError(
-        "stale",
-        "The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings",
+        'stale',
+        'The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings',
         409,
       );
     if (r.enabled) {
       if (!r.evidence_id)
         throw new DomainError(
-          "evidence_required",
-          "This change turns the extra check list on but names no evidence",
+          'evidence_required',
+          'This change turns the extra check list on but names no evidence',
           409,
         );
       const ev = await this.evidence.assertFits(
@@ -454,23 +451,23 @@ export class SecondLookSettingsService {
       );
       const failed = this.evidence
         .check(ev, p.id, (await this.current())?.enabled === true)
-        .gates.filter((g) => !g.pass);
+        .gates.filter(g => !g.pass);
       if (failed.length) {
-        const why = `The evidence does not pass: ${failed.map((g) => `${g.id} (${g.detail})`).join("; ")}`;
+        const why = `The evidence does not pass: ${failed.map(g => `${g.id} (${g.detail})`).join('; ')}`;
         await this.audit.append({
           actorId: p.id,
           actorRoles: p.roles,
-          action: "second_look.settings.approve",
-          resourceType: "second_look_settings",
+          action: 'second_look.settings.approve',
+          resourceType: 'second_look_settings',
           resourceId: id,
-          outcome: "deny",
-          detail: { reason: why },
+          outcome: 'deny',
+          detail: {reason: why},
         });
-        throw new DomainError("evidence_failing", why, 409);
+        throw new DomainError('evidence_failing', why, 409);
       }
     }
     this.checkList(r.list_file); // checked again at approval: the file may have changed since it was proposed
-    const done = await this.db.transaction(async (tx) => {
+    const done = await this.db.transaction(async tx => {
       const live = (
         await tx.query<any>(
           "SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE agency_id=$1 AND status='active'",
@@ -479,13 +476,13 @@ export class SecondLookSettingsService {
       ).rows[0].v as number;
       if (live !== r.base_version)
         throw new DomainError(
-          "stale",
-          "The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings",
+          'stale',
+          'The extra check list settings have changed since this was proposed. Reject it and propose again from the current settings',
           409,
         );
       const next = (
         await tx.query<any>(
-          "SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1",
+          'SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1',
           [this.cfg.agencyId],
         )
       ).rows[0].v as number;
@@ -499,17 +496,17 @@ export class SecondLookSettingsService {
       );
       if (!u.affectedRows)
         throw new DomainError(
-          "wrong_state",
-          "This change has already been decided",
+          'wrong_state',
+          'This change has already been decided',
           409,
         );
       const fin = await this.audit.appendIn(tx, {
         actorId: p.id,
         actorRoles: p.roles,
-        action: "second_look.settings.approve",
-        resourceType: "second_look_settings",
+        action: 'second_look.settings.approve',
+        resourceType: 'second_look_settings',
         resourceId: id,
-        outcome: "success",
+        outcome: 'success',
         detail: {
           version: next,
           enabled: r.enabled,
@@ -519,9 +516,9 @@ export class SecondLookSettingsService {
           evidenceId: r.evidence_id ?? null,
         },
       });
-      return { fin, next };
+      return {fin, next};
     });
     done.fin();
-    return { status: "active", version: done.next };
+    return {status: 'active', version: done.next};
   }
 }

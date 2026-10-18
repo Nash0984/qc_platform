@@ -12,10 +12,10 @@
  * Data handled: Reviewer names and workload counts, aggregate error figures, the transmittal file with its SHA-256 hash. Reviewer error counts are deliberately not shown.
  * Access: Unit: coaching:read:unit. Transmit: transmit:create, with step-up to approve. Results: analytics:read:state, :office or :unit. Corrective actions: ca:read, and ca:write to add.
  */
-import { Form, PickField, TextField, useCheck } from "@/components/app/form";
-import { useState } from "react";
-import { S, api, money, cite, fmtM, marks } from "@/lib/api";
-import { useApi, useStepUp } from "@/lib/hooks";
+import {Form, PickField, TextField, useCheck} from '@/components/app/form';
+import {useState} from 'react';
+import {S, api, money, cite, fmtM, marks} from '@/lib/api';
+import {useApi, useStepUp} from '@/lib/hooks';
 import {
   PageHead,
   Panel,
@@ -27,7 +27,7 @@ import {
   Chip,
   Banner,
   Disclosure,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Table,
   TableBody,
@@ -35,29 +35,29 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+} from '@/components/ui/table';
+import {Button} from '@/components/ui/button';
 import {
   DialogDescription,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { toast } from "sonner";
+} from '@/components/ui/dialog';
+import {toast} from 'sonner';
 
 export function Unit() {
-  const co = useApi<any[]>("/api/coaching");
-  const cs = useApi<any[]>("/api/cases");
+  const co = useApi<any[]>('/api/coaching');
+  const cs = useApi<any[]>('/api/cases');
   if (co.loading || cs.loading) return <Loading />;
   if (co.error || cs.error) return <ErrorBox e={(co.error || cs.error)!} />;
   const cases = cs.data ?? [];
   const stages: string[] = S.ref.stages;
   const used = stages.map((s, i) => ({
     s,
-    n: cases.filter((c) => c.stage === i).length,
+    n: cases.filter(c => c.stage === i).length,
   }));
-  const empty = used.filter((x) => !x.n).map((x) => x.s);
+  const empty = used.filter(x => !x.n).map(x => x.s);
   return (
     <>
       <PageHead
@@ -75,7 +75,7 @@ export function Unit() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(co.data ?? []).map((c) => (
+            {(co.data ?? []).map(c => (
               <TableRow key={c.id}>
                 <TableHead scope="row" className="font-normal">
                   {c.name}
@@ -89,7 +89,7 @@ export function Unit() {
         </Table>
       </Panel>
       <Panel title="Cases by stage">
-        {used.every((x) => !x.n) ? (
+        {used.every(x => !x.n) ? (
           <Empty>
             No cases yet. Cases appear here when they come in from the sample
             list.
@@ -98,8 +98,8 @@ export function Unit() {
           <>
             <ul className="space-y-1 text-base">
               {used
-                .filter((x) => x.n)
-                .map((x) => (
+                .filter(x => x.n)
+                .map(x => (
                   <li key={x.s}>
                     <b>{x.n}</b> at {x.s}
                   </li>
@@ -107,7 +107,7 @@ export function Unit() {
             </ul>
             {empty.length > 0 && (
               <p className="mt-2 text-sm text-muted-foreground">
-                No cases at {empty.join(", ")}.
+                No cases at {empty.join(', ')}.
               </p>
             )}
           </>
@@ -123,25 +123,25 @@ const thisFy = () => {
   return d.getUTCFullYear() + (d.getUTCMonth() >= 9 ? 1 : 0);
 };
 const STATUS: Record<string, string> = {
-  drafted: "Waiting for approval",
-  released: "Approved",
+  drafted: 'Waiting for approval',
+  released: 'Approved',
 };
 
 export function Transmit() {
-  const { data, error, loading, reload } = useApi<any[]>("/api/transmittals");
+  const {data, error, loading, reload} = useApi<any[]>('/api/transmittals');
   const stepUp = useStepUp();
   const [fy, setFy] = useState(String(thisFy()));
   const [file, setFile] = useState<any>(null);
-  const [fail, setFail] = useState("");
+  const [fail, setFail] = useState('');
   const [busy, setBusy] = useState(false);
-  const chk = useCheck([["fy", fy !== "", "Choose a fiscal year"]]);
+  const chk = useCheck([['fy', fy !== '', 'Choose a fiscal year']]);
   const draft = async () => {
     setBusy(true);
-    setFail("");
+    setFail('');
     try {
-      await api("POST", "/api/transmittals", { fiscalYear: +fy });
-      toast.success("Upload file made. Check it, then approve it.");
-      reload();
+      await api('POST', '/api/transmittals', {fiscalYear: +fy});
+      toast.success('Upload file made. Check it, then approve it.');
+      void reload();
     } catch (e) {
       setFail((e as Error).message);
     }
@@ -150,7 +150,7 @@ export function Transmit() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const stages: string[] = S.ref.stages;
-  const years = [thisFy(), thisFy() - 1, thisFy() - 2].map((y) => ({
+  const years = [thisFy(), thisFy() - 1, thisFy() - 2].map(y => ({
     value: String(y),
     label: `FY${y}`,
   }));
@@ -175,7 +175,7 @@ export function Transmit() {
           <li>Check the file with View file.</li>
           <li>
             Approve the file. You confirm your sign-in again first. Its cases
-            move to the {stages[marks().released] ?? "last"} stage.
+            move to the {stages[marks().released] ?? 'last'} stage.
           </li>
           <li>Send the approved file to SNAP-QCS yourself.</li>
         </ol>
@@ -192,8 +192,8 @@ export function Transmit() {
           <div className="flex flex-wrap items-end gap-3">
             <PickField
               label="Fiscal year"
-              id={chk.id("fy")}
-              error={chk.err("fy")}
+              id={chk.id('fy')}
+              error={chk.err('fy')}
               className="w-40"
               value={fy}
               onChange={setFy}
@@ -206,14 +206,14 @@ export function Transmit() {
         </Form>
       </Panel>
       <div className="space-y-3">
-        {(data ?? []).map((t) => (
+        {(data ?? []).map(t => (
           <Panel key={t.id}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b>
-                {t.review_count} {t.review_count === 1 ? "review" : "reviews"} ·
+                {t.review_count} {t.review_count === 1 ? 'review' : 'reviews'} ·
                 FY{t.fiscal_year} · {t.case_type}
               </b>
-              <Chip tone={t.status === "released" ? "ok" : "warn"}>
+              <Chip tone={t.status === 'released' ? 'ok' : 'warn'}>
                 {STATUS[t.status] ?? t.status}
               </Chip>
             </div>
@@ -223,7 +223,7 @@ export function Transmit() {
                 variant="outline"
                 onClick={async () => {
                   try {
-                    setFile(await api("GET", `/api/transmittals/${t.id}`));
+                    setFile(await api('GET', `/api/transmittals/${t.id}`));
                   } catch (e) {
                     toast.error((e as Error).message);
                   }
@@ -231,18 +231,18 @@ export function Transmit() {
               >
                 View file
               </Button>
-              {t.status === "drafted" && (
+              {t.status === 'drafted' && (
                 <Button
                   size="sm"
                   onClick={async () => {
                     try {
                       await stepUp(() =>
-                        api("POST", `/api/transmittals/${t.id}/approve`, {}),
+                        api('POST', `/api/transmittals/${t.id}/approve`, {}),
                       );
                       toast.success(
-                        "Upload file approved. Send it to SNAP-QCS yourself.",
+                        'Upload file approved. Send it to SNAP-QCS yourself.',
                       );
-                      reload();
+                      void reload();
                     } catch (e) {
                       toast.error((e as Error).message);
                     }
@@ -261,7 +261,7 @@ export function Transmit() {
           </Empty>
         )}
       </div>
-      <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}>
+      <Dialog open={!!file} onOpenChange={o => !o && setFile(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="serif">Federal upload file</DialogTitle>
@@ -285,36 +285,36 @@ export function Transmit() {
   );
 }
 
-const num = (v: string) => Number(v.replace(/[,$%\s]/g, ""));
+const num = (v: string) => Number(v.replace(/[,$%\s]/g, ''));
 function CostShare() {
-  const [per, setPer] = useState("");
-  const [cost, setCost] = useState("");
-  const [fy, setFy] = useState("");
+  const [per, setPer] = useState('');
+  const [cost, setCost] = useState('');
+  const [fy, setFy] = useState('');
   const [r, setR] = useState<any>(null);
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState('');
   const chk = useCheck([
     [
-      "per",
-      per.trim() !== "" && num(per) >= 0 && num(per) <= 100,
-      "Enter the payment error rate as a percent from 0 to 100",
+      'per',
+      per.trim() !== '' && num(per) >= 0 && num(per) <= 100,
+      'Enter the payment error rate as a percent from 0 to 100',
     ],
     [
-      "fy",
+      'fy',
       /^\d{4}$/.test(fy.trim()),
-      "Enter the fiscal year as 4 digits, for example 2028",
+      'Enter the fiscal year as 4 digits, for example 2028',
     ],
     [
-      "cost",
-      cost.trim() !== "" && num(cost) >= 0,
-      "Enter the annual benefit costs in dollars",
+      'cost',
+      cost.trim() !== '' && num(cost) >= 0,
+      'Enter the annual benefit costs in dollars',
     ],
   ]);
   const run = async () => {
     try {
-      setErr("");
+      setErr('');
       setR(
         await api(
-          "GET",
+          'GET',
           `/api/cost-share?per=${encodeURIComponent(num(per))}&benefitCosts=${Math.round(num(cost) * 100)}&fiscalYear=${encodeURIComponent(fy.trim())}`,
         ),
       );
@@ -333,33 +333,33 @@ function CostShare() {
         <div className="flex flex-wrap items-start gap-3">
           <TextField
             label="Payment error rate (%)"
-            id={chk.id("per")}
-            error={chk.err("per")}
+            id={chk.id('per')}
+            error={chk.err('per')}
             hint="Enter your State's official payment error rate. This page does not show the official rate."
             className="w-72"
             inputMode="decimal"
             value={per}
-            onChange={(e) => setPer(e.target.value)}
+            onChange={e => setPer(e.target.value)}
           />
           <TextField
             label="Fiscal year"
-            id={chk.id("fy")}
-            error={chk.err("fy")}
+            id={chk.id('fy')}
+            error={chk.err('fy')}
             hint="For example, 2028"
             className="w-36"
             inputMode="numeric"
             value={fy}
-            onChange={(e) => setFy(e.target.value)}
+            onChange={e => setFy(e.target.value)}
           />
           <TextField
             label="Annual benefit costs ($)"
-            id={chk.id("cost")}
-            error={chk.err("cost")}
+            id={chk.id('cost')}
+            error={chk.err('cost')}
             hint="For example, 150,000,000"
             className="w-56"
             inputMode="decimal"
             value={cost}
-            onChange={(e) => setCost(e.target.value)}
+            onChange={e => setCost(e.target.value)}
           />
         </div>
         <div>
@@ -376,8 +376,8 @@ function CostShare() {
           <div className="usa-summary-box mt-3">
             <div className="usa-summary-box__body">
               <p className="usa-summary-box__text m-0">
-                At {r.per}% (the {r.tier} band) the State pays{" "}
-                <b>{r.sharePct}%</b> of benefit costs:{" "}
+                At {r.per}% (the {r.tier} band) the State pays{' '}
+                <b>{r.sharePct}%</b> of benefit costs:{' '}
                 <b>{money(r.stateCost)}</b> a year.
               </p>
             </div>
@@ -398,14 +398,14 @@ function CostShare() {
 }
 
 const SCOPE: Record<string, string> = {
-  state: "Statewide results",
-  office: "Results for your office",
-  unit: "Results for your unit",
-  self: "Results for your own reviews",
+  state: 'Statewide results',
+  office: 'Results for your office',
+  unit: 'Results for your unit',
+  self: 'Results for your own reviews',
 };
 
 export function Insights() {
-  const { data: a, error, loading } = useApi<any>("/api/analytics");
+  const {data: a, error, loading} = useApi<any>('/api/analytics');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const offices = Object.entries<any>(a.byOffice).sort(
@@ -434,17 +434,17 @@ export function Insights() {
         title="Error results"
         sub={
           a.postTransmissionOnly
-            ? `Shows only reviews already sent to the Federal office (FNA). Results are not shared with the agency before then (${cite("post_transmission_results")}).`
-            : (SCOPE[a.scope] ?? "Results you can see")
+            ? `Shows only reviews already sent to the Federal office (FNA). Results are not shared with the agency before then (${cite('post_transmission_results')}).`
+            : (SCOPE[a.scope] ?? 'Results you can see')
         }
       />
       {a.unratedReviewsByMonth &&
         Object.keys(a.unratedReviewsByMonth).length > 0 && (
           <Banner tone="warn">
-            The error tolerance has not been published for{" "}
+            The error tolerance has not been published for{' '}
             {Object.entries<number>(a.unratedReviewsByMonth)
-              .map(([m, n]) => `${fmtM(m)} (${n} review${n === 1 ? "" : "s"})`)
-              .join(", ")}
+              .map(([m, n]) => `${fmtM(m)} (${n} review${n === 1 ? '' : 's'})`)
+              .join(', ')}
             . Those reviews are counted but not classed as error or no error.
           </Banner>
         )}
@@ -454,8 +454,8 @@ export function Insights() {
         <Stat
           label="Dollar error rate (sample)"
           value={
-            a.dollarErrorRate == null
-              ? "None yet"
+            a.dollarErrorRate === null || a.dollarErrorRate === undefined
+              ? 'None yet'
               : `${(a.dollarErrorRate * 100).toFixed(2)}%`
           }
           note="From the sample. Not the official rate."
@@ -467,10 +467,10 @@ export function Insights() {
       </div>
       {!hasData && (
         <Banner>
-          Results appear here after the first review is cleared.{" "}
+          Results appear here after the first review is cleared.{' '}
           {a.cases
-            ? `${a.cases} ${a.cases === 1 ? "review is" : "reviews are"} counted so far, with no error dollars yet.`
-            : "No review has been cleared yet."}
+            ? `${a.cases} ${a.cases === 1 ? 'review is' : 'reviews are'} counted so far, with no error dollars yet.`
+            : 'No review has been cleared yet.'}
         </Banner>
       )}
       {hasData && (
@@ -490,7 +490,7 @@ export function Insights() {
                         <span className="text-xs text-muted-foreground">
                           {v.issued
                             ? ((100 * v.dollars) / v.issued).toFixed(2)
-                            : "0.00"}
+                            : '0.00'}
                           % · {v.err} of {v.n} reviews
                         </span>
                       </div>
@@ -514,7 +514,7 @@ export function Insights() {
                     <div key={c}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>
-                          {c} {S.ref.CAUSE[c] || ""}
+                          {c} {S.ref.CAUSE[c] || ''}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {v.party} · {v.n} · {money(v.dollars)}
@@ -563,7 +563,7 @@ export function Insights() {
                     <div key={e}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>
-                          {e} {S.ref.ELNAME[e] || ""}
+                          {e} {S.ref.ELNAME[e] || ''}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {v.n} · {money(v.dollars)}

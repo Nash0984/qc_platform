@@ -9,14 +9,14 @@
  * Data handled: synthetic cases made from a fixed pseudo-random sequence; no real data.
  * Access: none - test only.
  */
-import assert from "node:assert/strict";
-import test from "node:test";
-import type { LabelledCase } from "../src/domain/secondLookBacktest.js";
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type {LabelledCase} from '../src/domain/secondLookBacktest.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from "../src/domain/secondLookFeatures.js";
-import { learnRules } from "../src/domain/secondLookTrain.js";
+} from '../src/domain/secondLookFeatures.js';
+import {learnRules} from '../src/domain/secondLookTrain.js';
 
 function rng(seed: number) {
   let s = seed;
@@ -36,15 +36,15 @@ function build(
       const earned = Math.round(r() * 1000);
       const kids = r() < 0.5 ? 1 : 0;
       const f = Object.fromEntries(
-        FEATURE_NAMES.map((n) => [
+        FEATURE_NAMES.map(n => [
           n,
-          n === "HH_size_n"
-            ? { ok: true, value: 2 }
-            : n === "earned_by_hh_size"
-              ? { ok: true, value: earned }
-              : n === "children_i"
-                ? { ok: true, value: kids }
-                : { ok: false, needs: ["x." + n] },
+          n === 'HH_size_n'
+            ? {ok: true, value: 2}
+            : n === 'earned_by_hh_size'
+              ? {ok: true, value: earned}
+              : n === 'children_i'
+                ? {ok: true, value: kids}
+                : {ok: false, needs: ['x.' + n]},
         ]),
       ) as FeatureSet;
       const err = r() < errP(earned, kids, month);
@@ -58,63 +58,63 @@ function build(
     }
   return out;
 }
-const M1 = ["2023-01", "2023-02", "2023-03", "2023-04", "2023-05", "2023-06"];
-const M2 = ["2024-01", "2024-02", "2024-03"];
+const M1 = ['2023-01', '2023-02', '2023-03', '2023-04', '2023-05', '2023-06'];
+const M2 = ['2024-01', '2024-02', '2024-03'];
 
-test("finds a planted pattern and keeps it because it holds on later cases", () => {
+test('finds a planted pattern and keeps it because it holds on later cases', () => {
   const p = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
   const res = learnRules({
     train: build(M1, 200, p, 1),
     validation: build(M2, 200, p, 2),
-    provenance: "real",
+    provenance: 'real',
   });
   assert.ok(res.list.rules.length >= 1);
   assert.ok(
     res.list.rules[0].conditions.some(
-      (c) => c.feature === "earned_by_hh_size" || c.feature === "children_i",
+      c => c.feature === 'earned_by_hh_size' || c.feature === 'children_i',
     ),
   );
-  assert.ok(res.card.rules.every((r) => r.validation.n >= 0));
+  assert.ok(res.card.rules.every(r => r.validation.n >= 0));
   assert.equal(res.card.claimAllowed, true);
 });
 
-test("drops a pattern that vanishes on later cases", () => {
+test('drops a pattern that vanishes on later cases', () => {
   const early = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
   const res = learnRules({
     train: build(M1, 200, early, 3),
     validation: build(M2, 200, () => 0.06, 4),
-    provenance: "real",
+    provenance: 'real',
   });
   assert.equal(res.list.rules.length, 0);
   assert.ok(
-    res.card.rules.some((r) => !r.kept && r.reason.includes("later cases")),
+    res.card.rules.some(r => !r.kept && r.reason.includes('later cases')),
   );
 });
 
-test("finds nothing in noise", () => {
+test('finds nothing in noise', () => {
   const res = learnRules({
     train: build(M1, 200, () => 0.1, 5),
     validation: build(M2, 200, () => 0.1, 6),
-    provenance: "real",
+    provenance: 'real',
   });
   assert.equal(res.list.rules.length, 0);
 });
 
-test("a seeded run cannot support an accuracy claim and says so", () => {
+test('a seeded run cannot support an accuracy claim and says so', () => {
   const p = (e: number, k: number) => (e > 600 && k === 1 ? 0.45 : 0.06);
   const res = learnRules({
     train: build(M1, 100, p, 7),
     validation: build(M2, 100, p, 8),
-    provenance: "seeded",
+    provenance: 'seeded',
   });
   assert.equal(res.card.claimAllowed, false);
-  assert.ok(res.card.warnings.some((w) => w.startsWith("Seeded labels")));
+  assert.ok(res.card.warnings.some(w => w.startsWith('Seeded labels')));
 });
 
-test("seeded case output names no real county or state", async () => {
-  const { seedCases } = await import("../tools/demo/seed.js");
-  const hh = ["WICOMICO COUNTY", "HOWARD COUNTY"].flatMap((county, i) =>
-    Array.from({ length: 5 }, (_, k) => ({
+test('seeded case output names no real county or state', async () => {
+  const {seedCases} = await import('../tools/demo/seed.js');
+  const hh = ['WICOMICO COUNTY', 'HOWARD COUNTY'].flatMap((county, i) =>
+    Array.from({length: 5}, (_, k) => ({
       id: `${i}-${k}`,
       county,
       size: 2,

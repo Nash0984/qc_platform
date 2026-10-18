@@ -5,8 +5,8 @@
     "version": "0.1.0",
     "summary": "The SNAP QC Platform API for SNAP quality control reviews.",
     "description": "Every route except the health check, the sign-in routes and this contract needs a signed-in session or a service key. A session also needs the CSRF header on every change.",
-    "contact": { "name": "Applied Policy Systems LLC" },
-    "license": { "name": "Proprietary", "identifier": "LicenseRef-Proprietary" }
+    "contact": {"name": "Applied Policy Systems LLC"},
+    "license": {"name": "Proprietary", "identifier": "LicenseRef-Proprietary"}
   },
   "components": {
     "securitySchemes": {
@@ -39,7 +39,7 @@
         "description": "The request is not valid.",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" },
+            "schema": {"$ref": "#/components/schemas/Error"},
             "example": {
               "error": "invalid_input",
               "message": "The request is not valid."
@@ -51,7 +51,7 @@
         "description": "Sign in required.",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" },
+            "schema": {"$ref": "#/components/schemas/Error"},
             "example": {
               "error": "unauthenticated",
               "message": "Sign in required."
@@ -63,7 +63,7 @@
         "description": "You do not have permission for this.",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" },
+            "schema": {"$ref": "#/components/schemas/Error"},
             "example": {
               "error": "forbidden",
               "message": "You do not have permission for this."
@@ -75,8 +75,8 @@
         "description": "Not found.",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" },
-            "example": { "error": "not_found", "message": "Not found." }
+            "schema": {"$ref": "#/components/schemas/Error"},
+            "example": {"error": "not_found", "message": "Not found."}
           }
         }
       },
@@ -84,7 +84,7 @@
         "description": "Too many requests. Wait and try again.",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" },
+            "schema": {"$ref": "#/components/schemas/Error"},
             "example": {
               "error": "rate_limited",
               "message": "Too many requests. Wait and try again."
@@ -96,7 +96,7 @@
         "description": "Something went wrong on our side.",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" },
+            "schema": {"$ref": "#/components/schemas/Error"},
             "example": {
               "error": "server_error",
               "message": "Something went wrong on our side."
@@ -148,41 +148,41 @@
       "get": {
         "tags": ["health"],
         "security": [],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/config/deployment": {
       "get": {
         "tags": ["health"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/config/public": {
       "get": {
         "tags": ["health"],
         "security": [],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/providers": {
       "get": {
         "tags": ["auth"],
         "security": [],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/login": {
       "post": {
         "tags": ["auth"],
         "security": [],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/me": {
       "get": {
         "tags": ["auth"],
         "security": [],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/notices/{id}/read": {
@@ -190,67 +190,67 @@
         "tags": ["auth"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/logout": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/mfa/totp/enroll/start": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/mfa/totp/enroll/confirm": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/mfa/verify": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/stepup": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/webauthn/register/options": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/webauthn/register/verify": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/webauthn/auth/options": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/webauthn/auth/verify": {
       "post": {
         "tags": ["auth"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/oidc/{id}/start": {
@@ -259,13 +259,13 @@
         "security": [],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/oidc/{id}/callback": {
@@ -274,13 +274,13 @@
         "security": [],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/oidc/{id}/backchannel-logout": {
@@ -289,13 +289,13 @@
         "security": [],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/saml/{id}/login": {
@@ -304,13 +304,13 @@
         "security": [],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/auth/saml/{id}/acs": {
@@ -319,55 +319,55 @@
         "security": [],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reference": {
       "get": {
         "tags": ["reference"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/how-it-works": {
       "get": {
         "tags": ["health"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/gates": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/intake": {
       "post": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/intake/batch": {
       "post": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/findings/mine": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}": {
@@ -375,25 +375,25 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "patch": {
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/utility-check": {
@@ -401,13 +401,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/assign": {
@@ -415,25 +415,25 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/board": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/board/stream": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/events": {
@@ -441,13 +441,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/move-stage": {
@@ -455,13 +455,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/advance": {
@@ -469,13 +469,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/clearance": {
@@ -483,13 +483,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/contacts": {
@@ -497,13 +497,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/proof": {
@@ -511,13 +511,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/record": {
@@ -525,13 +525,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/letters/{task}": {
@@ -539,25 +539,25 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "task",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hitl": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hitl/{id}/decide": {
@@ -565,19 +565,19 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/disputes": {
       "get": {
         "tags": ["federal"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/disputes/{id}": {
@@ -585,13 +585,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/disputes": {
@@ -599,13 +599,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/disputes/{id}/revised-letter": {
@@ -613,13 +613,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/disputes/{id}/packet": {
@@ -627,13 +627,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/disputes/{id}/arbitration-request": {
@@ -641,13 +641,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/disputes/{id}/decision": {
@@ -655,13 +655,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/disputes/{id}/close": {
@@ -669,13 +669,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/regional-outcomes": {
@@ -683,49 +683,49 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/break-glass": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/break-glass/state": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/break-glass/provision": {
       "post": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/break-glass/requests": {
       "post": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/break-glass/requests/{id}/approve": {
@@ -733,13 +733,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/break-glass/requests/{id}/close": {
@@ -747,23 +747,23 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/transmittals": {
       "get": {
         "tags": ["federal"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["federal"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/transmittals/{id}": {
@@ -771,13 +771,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/transmittals/{id}/approve": {
@@ -785,65 +785,65 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/analytics": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reports/error-rate-forecast": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reports/review-results": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reports/federal-agreement": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cost-share": {
       "get": {
         "tags": ["sample"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cost-share/scenarios": {
       "post": {
         "tags": ["sample"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/coaching": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/admin/users": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/admin/users/{id}/roles": {
@@ -851,13 +851,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/admin/users/{id}/disable": {
@@ -865,13 +865,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/admin/users/{id}/enable": {
@@ -879,13 +879,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/admin/users/{id}/api-key": {
@@ -893,37 +893,37 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/admin/config": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/audit": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/audit/verify": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/security/notices": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/security/notices/{id}/acknowledge": {
@@ -931,19 +931,19 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access-reviews": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access-reviews/{id}": {
@@ -951,13 +951,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access-reviews/{id}/accounts/{userId}": {
@@ -965,31 +965,31 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "userId",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rules": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rules/state-comparison": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rules/{id}/resolved": {
@@ -997,13 +997,13 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rules/{id}": {
@@ -1011,35 +1011,35 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rules/evaluate": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rules/utility-standard": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-documents": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-documents/{id}/review": {
@@ -1047,13 +1047,13 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/assurance/{section}": {
@@ -1061,33 +1061,33 @@
         "tags": ["reports"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "section",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/data-dictionary": {
       "get": {
         "tags": ["reference"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["reference"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/model-sources": {
       "get": {
         "tags": ["reference"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["reference"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/model-sources/{id}/end": {
@@ -1095,58 +1095,58 @@
         "tags": ["reference"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/notifications/consent": {
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/notifications/consent/revoke": {
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/notifications/inbound": {
       "post": {
         "tags": ["letters"],
         "security": [],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/notifications": {
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alert-rules": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alert-rules/defaults": {
       "post": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alert-rules/{id}": {
@@ -1154,19 +1154,19 @@
         "tags": ["reports"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alerts": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alerts/{id}/acknowledge": {
@@ -1174,13 +1174,13 @@
         "tags": ["reports"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alerts/{id}/snooze": {
@@ -1188,13 +1188,13 @@
         "tags": ["reports"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alerts/{id}/escalate": {
@@ -1202,31 +1202,31 @@
         "tags": ["reports"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/alert-preferences": {
       "put": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/languages": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/library": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/languages/{id}": {
@@ -1234,13 +1234,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/languages/{id}/sections": {
@@ -1248,13 +1248,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/languages/{id}/sections/{key}": {
@@ -1262,31 +1262,31 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "key",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/reading-limit": {
       "put": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/terms": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/terms/{id}": {
@@ -1294,13 +1294,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/cases/{id}/preference": {
@@ -1308,35 +1308,35 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/interpreter-requests": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/interpreter-requests/{id}/book": {
@@ -1344,13 +1344,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/interpreter-requests/{id}/status": {
@@ -1358,19 +1358,19 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/interpreter-options": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/interpreter-options/{kind}/{id}": {
@@ -1378,55 +1378,55 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "kind",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/language-access/report": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/notice-settings": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/notices": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings": {
       "get": {
         "tags": ["federal"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["federal"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/guard/{id}": {
@@ -1434,13 +1434,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/opt-out": {
@@ -1448,13 +1448,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/schedule": {
@@ -1462,13 +1462,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/continuances": {
@@ -1476,13 +1476,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearing-continuances/{id}/decide": {
@@ -1490,13 +1490,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/interpreter": {
@@ -1504,13 +1504,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/held": {
@@ -1518,13 +1518,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/decision": {
@@ -1532,13 +1532,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/decision/approve": {
@@ -1546,13 +1546,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/compliance": {
@@ -1560,13 +1560,13 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/hearings/{id}/withdraw": {
@@ -1574,23 +1574,23 @@
         "tags": ["federal"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letter-templates": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letter-templates/{id}": {
@@ -1598,13 +1598,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letter-templates/{id}/approve": {
@@ -1612,13 +1612,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letter-templates/{id}/review": {
@@ -1626,31 +1626,31 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letters/preview": {
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letters/generate": {
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letter-batches": {
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letter-batches/{id}/files": {
@@ -1658,13 +1658,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letters/{id}/address-review": {
@@ -1672,13 +1672,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/letters/{id}/returned": {
@@ -1686,25 +1686,25 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access/changes": {
       "post": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access/changes/{id}/approve": {
@@ -1712,13 +1712,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access/changes/{id}/concur": {
@@ -1726,13 +1726,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access/changes/{id}/reject": {
@@ -1740,13 +1740,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access/changes/{id}/withdraw": {
@@ -1754,13 +1754,13 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/access/changes/{id}/rollback": {
@@ -1768,29 +1768,29 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/help/me": {
       "get": {
         "tags": ["health"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/help/changes": {
       "get": {
         "tags": ["health"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["health"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/help/changes/{id}/decide": {
@@ -1798,13 +1798,13 @@
         "tags": ["health"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/help/changes/{id}/withdraw": {
@@ -1812,25 +1812,25 @@
         "tags": ["health"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee": {
       "get": {
         "tags": ["integrations"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/mappings": {
       "post": {
         "tags": ["integrations"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/mappings/{id}/approve": {
@@ -1838,13 +1838,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/mappings/{id}/reject": {
@@ -1852,13 +1852,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/mappings/{id}/withdraw": {
@@ -1866,29 +1866,29 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/extracts": {
       "post": {
         "tags": ["integrations"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/schedules": {
       "get": {
         "tags": ["integrations"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["integrations"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/schedules/{id}/enable": {
@@ -1896,13 +1896,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/schedules/{id}/run": {
@@ -1910,13 +1910,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/extracts/{id}/rejects": {
@@ -1924,13 +1924,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/extracts/{id}/recompute": {
@@ -1938,13 +1938,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/runs/{id}/resume": {
@@ -1952,13 +1952,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/extracts/{id}/runs": {
@@ -1966,13 +1966,13 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/iee/runs/{id}/results": {
@@ -1980,23 +1980,23 @@
         "tags": ["integrations"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/runs": {
       "get": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/runs/{id}/report": {
@@ -2004,13 +2004,13 @@
         "tags": ["screening"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/runs/{id}/work": {
@@ -2018,13 +2018,13 @@
         "tags": ["screening"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/runs/{id}/work/{pid}/decision": {
@@ -2032,19 +2032,19 @@
         "tags": ["screening"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "pid",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/runs/{id}/work/{pid}/assign": {
@@ -2052,25 +2052,25 @@
         "tags": ["screening"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "pid",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/reviewers": {
       "get": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/cases/{id}": {
@@ -2078,31 +2078,31 @@
         "tags": ["screening"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/lists": {
       "get": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/settings": {
       "get": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/settings/changes": {
       "post": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/settings/changes/{id}/decision": {
@@ -2110,19 +2110,19 @@
         "tags": ["screening"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/settings/emergency-off": {
       "post": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/settings/changes/{id}/withdraw": {
@@ -2130,91 +2130,91 @@
         "tags": ["screening"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/monitoring": {
       "get": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/monitoring/check": {
       "post": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/second-look/evidence": {
       "get": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/pre-approval": {
       "get": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/pre-approval/lookup": {
       "post": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/pre-approval/respond": {
       "post": {
         "tags": ["screening"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/security-review": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/status": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/targets": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/evidence": {
       "post": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/incidents": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/incidents/{id}/updates": {
@@ -2222,29 +2222,29 @@
         "tags": ["reports"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/releases": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/ops/identifier-scan": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/desk-aids": {
@@ -2252,13 +2252,13 @@
         "operationId": "training.deskAidList",
         "summary": "List desk aids and handouts",
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "operationId": "training.deskAidCreate",
         "summary": "Make a desk aid or handout from rules in the rule store",
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/desk-aids/{id}": {
@@ -2268,13 +2268,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string", "maxLength": 80 },
+            "schema": {"type": "string", "maxLength": 80},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules-to-review": {
@@ -2284,13 +2284,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string", "maxLength": 80 },
+            "schema": {"type": "string", "maxLength": 80},
             "in": "query",
             "name": "moduleId",
             "required": false
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules-to-review/{id}/review": {
@@ -2300,23 +2300,23 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string", "maxLength": 80 },
+            "schema": {"type": "string", "maxLength": 80},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules": {
       "get": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}": {
@@ -2324,13 +2324,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/lessons": {
@@ -2338,13 +2338,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/lessons/{id}/verify": {
@@ -2352,13 +2352,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/publish": {
@@ -2366,13 +2366,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/retire": {
@@ -2380,13 +2380,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/attempt": {
@@ -2394,13 +2394,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/read": {
@@ -2408,13 +2408,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/reset": {
@@ -2422,13 +2422,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/push": {
@@ -2436,13 +2436,13 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/modules/{id}/push-log": {
@@ -2450,73 +2450,73 @@
         "tags": ["training"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/mine": {
       "get": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/progress": {
       "get": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/error-trends": {
       "get": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/certificates/mine": {
       "get": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/certificates/refresher-sweep": {
       "post": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/badges": {
       "post": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/training/badges/mine": {
       "get": {
         "tags": ["training"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/calls/menu": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/calls/inbound": {
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/calls/stream": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/calls/{id}/answer": {
@@ -2524,13 +2524,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/calls/{id}/complete": {
@@ -2538,23 +2538,23 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/callbacks": {
       "get": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["letters"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/callbacks/{id}/claim": {
@@ -2562,13 +2562,13 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/callbacks/{id}/finish": {
@@ -2576,172 +2576,172 @@
         "tags": ["letters"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/scim/v2/ServiceProviderConfig": {
       "get": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
-        "responses": { "200": { "description": "Default Response" } }
+        "security": [{"scimToken": []}],
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/scim/v2/ResourceTypes": {
       "get": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
-        "responses": { "200": { "description": "Default Response" } }
+        "security": [{"scimToken": []}],
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/scim/v2/Schemas": {
       "get": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
-        "responses": { "200": { "description": "Default Response" } }
+        "security": [{"scimToken": []}],
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/scim/v2/Users": {
       "get": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
-        "responses": { "200": { "description": "Default Response" } }
+        "security": [{"scimToken": []}],
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
-        "responses": { "200": { "description": "Default Response" } }
+        "security": [{"scimToken": []}],
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/scim/v2/Users/{id}": {
       "get": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "patch": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "delete": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/scim/v2/Groups": {
       "get": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
-        "responses": { "200": { "description": "Default Response" } }
+        "security": [{"scimToken": []}],
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
-        "responses": { "200": { "description": "Default Response" } }
+        "security": [{"scimToken": []}],
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/scim/v2/Groups/{id}": {
       "get": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "patch": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "delete": {
         "tags": ["integrations"],
-        "security": [{ "scimToken": [] }],
+        "security": [{"scimToken": []}],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/grades": {
       "get": {
         "tags": ["admin"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/users/{id}/grade": {
@@ -2749,45 +2749,45 @@
         "tags": ["admin"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/workload": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reports/access": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/profiles": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/books": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/books/{id}": {
@@ -2795,37 +2795,37 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/search": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/compare": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/links": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/links/import": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/links/{id}": {
@@ -2833,23 +2833,23 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/flags": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/manual/flags/{id}/decide": {
@@ -2857,23 +2857,23 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/causes": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/causes/{id}": {
@@ -2881,13 +2881,13 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/reviews/{id}/findings": {
@@ -2895,13 +2895,13 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/reviews/{id}/errors": {
@@ -2909,25 +2909,25 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/errors": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/errors/mine": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/errors/{id}/correction": {
@@ -2935,35 +2935,35 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/accountability": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/report": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/flag-rules": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/flag-rules/{id}": {
@@ -2971,23 +2971,23 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/flag-lists": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/flag-lists/{id}": {
@@ -2995,41 +2995,41 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/audit-settings": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/auditors": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/audits/draw": {
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/audits": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/audits/{id}/auditor": {
@@ -3037,13 +3037,13 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/audits/{id}/result": {
@@ -3051,51 +3051,51 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/feedback": {
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/feedback/report": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/settings": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/pool": {
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/draws": {
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/reviews/{id}/start": {
@@ -3103,37 +3103,37 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/qa/reviews": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/ask": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/ask-stream": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/threads": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/threads/{id}": {
@@ -3141,13 +3141,13 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/exchanges/{id}/decision": {
@@ -3155,19 +3155,19 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/exchanges": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/records/{id}/hold": {
@@ -3177,13 +3177,13 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string", "maxLength": 80 },
+            "schema": {"type": "string", "maxLength": 80},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/records/{id}/release": {
@@ -3193,13 +3193,13 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string", "maxLength": 80 },
+            "schema": {"type": "string", "maxLength": 80},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/records/delete-expired": {
@@ -3207,47 +3207,47 @@
         "operationId": "policyChat.deleteExpired",
         "summary": "Remove filed chat answers past their retention date, off hold, with no open case, appeal or audit",
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/status": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/policy-chat/switch": {
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/sample/frames": {
       "put": {
         "tags": ["sample"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/sample/list": {
       "post": {
         "tags": ["sample"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/sample/plan": {
       "put": {
         "tags": ["sample"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "get": {
         "tags": ["sample"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/payment-error-rate": {
       "get": {
         "tags": ["sample"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/members": {
@@ -3255,25 +3255,25 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "get": {
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/members/{id}/proposals": {
@@ -3281,13 +3281,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/members/{id}/confirm": {
@@ -3295,13 +3295,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/members/{id}/unlink": {
@@ -3309,13 +3309,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/persons/{no}": {
@@ -3323,31 +3323,31 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "no",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reports/reviewers": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reports/monthly": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/reports/error-types": {
       "get": {
         "tags": ["reports"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/documents": {
@@ -3355,31 +3355,31 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "get": {
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-types": {
       "get": {
         "tags": ["reference"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/documents/{id}/content": {
@@ -3387,13 +3387,13 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/document-checklist": {
@@ -3401,13 +3401,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/document-verifications": {
@@ -3415,23 +3415,23 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-requirements": {
       "get": {
         "tags": ["documents"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["documents"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-requirements/{id}/approve": {
@@ -3439,13 +3439,13 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-requirements/{id}/retire": {
@@ -3453,19 +3453,19 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/verification-sources": {
       "get": {
         "tags": ["reference"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/verification-sources/{id}/basis": {
@@ -3473,13 +3473,13 @@
         "tags": ["reference"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/verification-sources/{id}/readiness": {
@@ -3487,13 +3487,13 @@
         "tags": ["reference"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/documents/{id}/retention": {
@@ -3501,13 +3501,13 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/documents/{id}/hold": {
@@ -3515,13 +3515,13 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/documents/{id}/hold/release": {
@@ -3529,19 +3529,19 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-retention/sweep": {
       "post": {
         "tags": ["documents"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/documents/{id}/dispose": {
@@ -3549,13 +3549,13 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-disposals/{id}/decide": {
@@ -3563,19 +3563,19 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-disposals": {
       "get": {
         "tags": ["documents"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/documents/{id}/screen": {
@@ -3583,13 +3583,13 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/document-flags": {
@@ -3597,13 +3597,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-flags/{id}/decision": {
@@ -3611,23 +3611,23 @@
         "tags": ["documents"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/document-screening/measurements": {
       "post": {
         "tags": ["documents"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "get": {
         "tags": ["documents"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/income": {
@@ -3635,25 +3635,25 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/income/import": {
@@ -3661,13 +3661,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/income/{lineId}/verification": {
@@ -3675,35 +3675,35 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "lineId",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/income-settings": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "put": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/income-settings/restricted": {
       "put": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/employer-verification": {
@@ -3711,13 +3711,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/employer-verification/consents": {
@@ -3725,13 +3725,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/employer-verification/consents/{rid}/withdraw": {
@@ -3739,19 +3739,19 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "rid",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/employer-verification/draft": {
@@ -3759,13 +3759,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/employer-verification/requests": {
@@ -3773,13 +3773,13 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/employer-verification/requests/{rid}/response": {
@@ -3787,31 +3787,31 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           },
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "rid",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/wage-data/load": {
       "post": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/wage-data/batches": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/wage-data": {
@@ -3819,31 +3819,31 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/chat-facts/catalogue": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/chat-facts": {
@@ -3851,19 +3851,19 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/chat-facts": {
       "post": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/chat-facts/{id}/decide": {
@@ -3871,19 +3871,19 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/my-tasks": {
       "get": {
         "tags": ["cases"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/cases/{id}/file.pdf": {
@@ -3891,23 +3891,23 @@
         "tags": ["cases"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rule-changes": {
       "get": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["rules"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rule-changes/{id}": {
@@ -3915,13 +3915,13 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rule-changes/{id}/withdraw": {
@@ -3929,13 +3929,13 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/rule-changes/{id}/decide": {
@@ -3943,23 +3943,23 @@
         "tags": ["rules"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/corrective-actions": {
       "get": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       },
       "post": {
         "tags": ["qa"],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/corrective-actions/{id}/move": {
@@ -3967,13 +3967,13 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     },
     "/api/corrective-actions/{id}/history": {
@@ -3981,20 +3981,20 @@
         "tags": ["qa"],
         "parameters": [
           {
-            "schema": { "type": "string" },
+            "schema": {"type": "string"},
             "in": "path",
             "name": "id",
             "required": true
           }
         ],
-        "responses": { "200": { "description": "Default Response" } }
+        "responses": {"200": {"description": "Default Response"}}
       }
     }
   },
   "servers": [
-    { "url": "/", "description": "The State deployment serving this file" }
+    {"url": "/", "description": "The State deployment serving this file"}
   ],
-  "security": [{ "session": [], "csrf": [] }, { "serviceKey": [] }],
+  "security": [{"session": [], "csrf": []}, {"serviceKey": []}],
   "tags": [
     {
       "name": "health",
@@ -4044,7 +4044,7 @@
       "name": "letters",
       "description": "Letters, notices, notifications and language access."
     },
-    { "name": "training", "description": "Training modules and assignments." },
+    {"name": "training", "description": "Training modules and assignments."},
     {
       "name": "reports",
       "description": "Reports, analytics, alerts and operations."

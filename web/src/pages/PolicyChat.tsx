@@ -8,19 +8,19 @@
  * Data handled: Free-text questions and the answers to them; the page warns not to enter a Social Security number and says it is removed before the question is stored. When a case is chosen, only dollar amounts and codes for that case are shown.
  * Access: Any signed-in user; case questions need access to the case; the administrator can turn the feature off.
  */
-import { useEffect, useRef, useState } from "react";
-import { api, S, fmtD, type Case } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
-import { PageHead, Banner, Chip, Loading } from "@/components/app/bits";
-import { Button } from "@/components/ui/button";
+import {useEffect, useRef, useState} from 'react';
+import {api, S, fmtD, type Case} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
+import {PageHead, Banner, Chip, Loading} from '@/components/app/bits';
+import {Button} from '@/components/ui/button';
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { toast } from "sonner";
+} from '@/components/ui/sheet';
+import {toast} from 'sonner';
 
 type Passage = {
   id: string;
@@ -29,7 +29,7 @@ type Passage = {
   citation?: string;
   url?: string;
 };
-type Computed = { id: string; label: string; value: string };
+type Computed = {id: string; label: string; value: string};
 type Turn = {
   key: string;
   id?: string;
@@ -44,19 +44,19 @@ type Turn = {
   computed?: Computed[];
   auditHead?: string;
   decision?: string | null;
-  state: "waiting" | "sources" | "done" | "failed";
+  state: 'waiting' | 'sources' | 'done' | 'failed';
   problem?: string;
 };
 const SUGGESTIONS = [
-  "What is the standard deduction for a household?",
-  "How does the excess shelter deduction work?",
-  "When does an error count toward the error rate?",
-  "What proof can a household give for income?",
+  'What is the standard deduction for a household?',
+  'How does the excess shelter deduction work?',
+  'When does an error count toward the error rate?',
+  'What proof can a household give for income?',
 ];
-const DECISIONS: { key: "used" | "not_useful" | "wrong"; label: string }[] = [
-  { key: "used", label: "Used it" },
-  { key: "not_useful", label: "Not useful" },
-  { key: "wrong", label: "Wrong" },
+const DECISIONS: {key: 'used' | 'not_useful' | 'wrong'; label: string}[] = [
+  {key: 'used', label: 'Used it'},
+  {key: 'not_useful', label: 'Not useful'},
+  {key: 'wrong', label: 'Wrong'},
 ];
 
 /** Reads the server's event stream: sources first, the finished answer last, or a problem. */
@@ -64,12 +64,12 @@ async function askStream(
   body: object,
   on: (event: string, data: any) => void,
 ): Promise<void> {
-  const res = await fetch("/api/policy-chat/ask-stream", {
-    method: "POST",
-    credentials: "same-origin",
+  const res = await fetch('/api/policy-chat/ask-stream', {
+    method: 'POST',
+    credentials: 'same-origin',
     headers: {
-      "content-type": "application/json",
-      ...(S.csrf ? { "x-csrf-token": S.csrf } : {}),
+      'content-type': 'application/json',
+      ...(S.csrf ? {'x-csrf-token': S.csrf} : {}),
     },
     body: JSON.stringify(body),
   });
@@ -81,18 +81,18 @@ async function askStream(
       /* empty */
     }
     throw new Error(
-      j?.message || "The policy chat did not answer. Try again in a minute.",
+      j?.message || 'The policy chat did not answer. Try again in a minute.',
     );
   }
   const reader = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = "";
+  let buf = '';
   for (;;) {
-    const { done, value } = await reader.read();
+    const {done, value} = await reader.read();
     if (done) break;
-    buf += dec.decode(value, { stream: true });
+    buf += dec.decode(value, {stream: true});
     let i: number;
-    while ((i = buf.indexOf("\n\n")) >= 0) {
+    while ((i = buf.indexOf('\n\n')) >= 0) {
       const block = buf.slice(0, i);
       buf = buf.slice(i + 2);
       const event = /^event: (.+)$/m.exec(block)?.[1];
@@ -117,13 +117,13 @@ function SourceChip({
       type="button"
       onClick={() => open(p)}
       title={p.label}
-      aria-label={`Source ${n}: ${p.label.split(" - ")[0]}`}
+      aria-label={`Source ${n}: ${p.label.split(' - ')[0]}`}
       className="inline-flex max-w-full items-center gap-2 rounded-full border bg-card px-3 py-1 text-left text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
         {n}
       </span>
-      <span className="truncate">{p.label.split(" - ")[0]}</span>
+      <span className="truncate">{p.label.split(' - ')[0]}</span>
     </button>
   );
 }
@@ -136,7 +136,7 @@ function Message({
 }: {
   t: Turn;
   open: (p: Passage) => void;
-  decide: (t: Turn, d: "used" | "not_useful" | "wrong") => void;
+  decide: (t: Turn, d: 'used' | 'not_useful' | 'wrong') => void;
   onCopy: (t: Turn) => void;
 }) {
   const hasSources = !!t.passages?.length;
@@ -148,7 +148,7 @@ function Message({
         </p>
       </div>
       <div className="max-w-prose" aria-live="polite">
-        {t.state === "waiting" && (
+        {t.state === 'waiting' && (
           <div
             className="flex items-center gap-2 text-sm text-muted-foreground"
             role="status"
@@ -157,16 +157,16 @@ function Message({
             Looking through the rules and sources…
           </div>
         )}
-        {t.state === "failed" && (
+        {t.state === 'failed' && (
           <Banner tone="bad">
-            {t.problem || "The question could not be answered. Try again."}
+            {t.problem || 'The question could not be answered. Try again.'}
           </Banner>
         )}
-        {(t.state === "sources" || t.state === "done") && (
+        {(t.state === 'sources' || t.state === 'done') && (
           <>
             {t.computed && t.computed.length > 0 && (
               <dl className="mb-3 grid gap-2 sm:grid-cols-2">
-                {t.computed.map((c) => (
+                {t.computed.map(c => (
                   <div
                     key={c.id}
                     className="rounded-lg border bg-card px-3 py-2"
@@ -177,26 +177,26 @@ function Message({
                 ))}
               </dl>
             )}
-            {t.state === "sources" && (
+            {t.state === 'sources' && (
               <p className="mb-2 text-sm text-muted-foreground" role="status">
-                Found {t.passages?.length ?? 0}{" "}
-                {t.passages?.length === 1 ? "source" : "sources"}. Writing the
+                Found {t.passages?.length ?? 0}{' '}
+                {t.passages?.length === 1 ? 'source' : 'sources'}. Writing the
                 answer…
               </p>
             )}
-            {t.state === "done" && t.answer && (
+            {t.state === 'done' && t.answer && (
               <p className="mb-3 whitespace-pre-wrap text-base leading-relaxed">
                 {t.answer}
               </p>
             )}
-            {t.state === "done" && t.mode === "no_answer" && (
+            {t.state === 'done' && t.mode === 'no_answer' && (
               <p className="mb-3 text-base">
                 The answer service failed, so no answer is shown. Try again
                 later, or ask your supervisor.
               </p>
             )}
-            {t.state === "done" &&
-              t.mode !== "no_answer" &&
+            {t.state === 'done' &&
+              t.mode !== 'no_answer' &&
               !t.answer &&
               !hasSources &&
               !t.computed?.length && (
@@ -205,19 +205,19 @@ function Message({
                   answered. Try other words, or ask your supervisor.
                 </p>
               )}
-            {t.state === "done" &&
+            {t.state === 'done' &&
               !t.answer &&
               (hasSources || !!t.computed?.length) && (
                 <p className="mb-3 text-base">
                   {t.modelRejected
-                    ? "The drafted answer did not pass the checks, so only the sources are shown."
-                    : "Here is what the rules and sources say. No summary was written."}
+                    ? 'The drafted answer did not pass the checks, so only the sources are shown.'
+                    : 'Here is what the rules and sources say. No summary was written.'}
                 </p>
               )}
-            {t.state === "done" && !!t.notCoveredBySources?.length && (
+            {t.state === 'done' && !!t.notCoveredBySources?.length && (
               <p className="mb-3 text-base">
-                No stored rule or source covers this part of your question:{" "}
-                {(t.notCoveredBySources ?? []).map((u) => `"${u}"`).join(", ")}.
+                No stored rule or source covers this part of your question:{' '}
+                {(t.notCoveredBySources ?? []).map(u => `"${u}"`).join(', ')}.
                 Ask your supervisor about it.
               </p>
             )}
@@ -228,21 +228,21 @@ function Message({
                 ))}
               </div>
             )}
-            {t.state === "done" && (
+            {t.state === 'done' && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Chip tone={t.mode === "model" ? "info" : "neutral"}>
-                  {t.mode === "model"
-                    ? "Drafted by the policy assistant. Check the sources."
-                    : t.mode === "no_answer"
-                      ? "No answer"
-                      : "Sources only"}
+                <Chip tone={t.mode === 'model' ? 'info' : 'neutral'}>
+                  {t.mode === 'model'
+                    ? 'Drafted by the policy assistant. Check the sources.'
+                    : t.mode === 'no_answer'
+                      ? 'No answer'
+                      : 'Sources only'}
                 </Chip>
                 <span className="text-muted-foreground">Was this right?</span>
-                {DECISIONS.map((d) => (
+                {DECISIONS.map(d => (
                   <Button
                     key={d.key}
                     size="sm"
-                    variant={t.decision === d.key ? "default" : "outline"}
+                    variant={t.decision === d.key ? 'default' : 'outline'}
                     aria-pressed={t.decision === d.key}
                     onClick={() => decide(t, d.key)}
                   >
@@ -254,9 +254,9 @@ function Message({
                 </Button>
               </div>
             )}
-            {t.state === "done" && t.auditHead && (
+            {t.state === 'done' && t.auditHead && (
               <p className="mt-2 text-xs text-muted-foreground">
-                Saved in the audit log (entry{" "}
+                Saved in the audit log (entry{' '}
                 <span className="mono">{t.auditHead.slice(0, 12)}</span>).
                 Advice only: a person decides.
               </p>
@@ -272,58 +272,58 @@ function Message({
 export default function PolicyChat() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [threadId, setThreadId] = useState<string | undefined>();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [caseId, setCaseId] = useState("");
+  const [caseId, setCaseId] = useState('');
   const [src, setSrc] = useState<Passage | null>(null);
   const [showList, setShowList] = useState(false);
   const status = useApi<{
     enabled: boolean;
     provider?: string;
     modelConfigured?: boolean;
-  }>("/api/policy-chat/status");
-  const threads = useApi<any[]>("/api/policy-chat/threads", [
+  }>('/api/policy-chat/status');
+  const threads = useApi<any[]>('/api/policy-chat/threads', [
     threadId,
     turns.length,
   ]);
-  const cases = useApi<Case[]>("/api/cases");
+  const cases = useApi<Case[]>('/api/cases');
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    end.current?.scrollIntoView({behavior: 'smooth', block: 'end'});
   }, [turns]);
   useEffect(() => {
     const el = box.current;
     if (el) {
-      el.style.height = "auto";
-      el.style.height = Math.min(el.scrollHeight, 200) + "px";
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 200) + 'px';
     }
   }, [q]);
   const off = status.data?.enabled === false;
   const patch = (key: string, p: Partial<Turn>) =>
-    setTurns((all) => all.map((t) => (t.key === key ? { ...t, ...p } : t)));
+    setTurns(all => all.map(t => (t.key === key ? {...t, ...p} : t)));
 
   const send = async (text = q) => {
     const question = text.trim();
     if (question.length < 3 || busy || off) return;
     const key = crypto.randomUUID();
-    setQ("");
+    setQ('');
     setBusy(true);
-    setTurns((all) => [...all, { key, question, state: "waiting" }]);
+    setTurns(all => [...all, {key, question, state: 'waiting'}]);
     try {
       await askStream(
-        { question, ...(threadId ? { threadId } : caseId ? { caseId } : {}) },
+        {question, ...(threadId ? {threadId} : caseId ? {caseId} : {})},
         (event, d) => {
-          if (event === "sources")
+          if (event === 'sources')
             patch(key, {
-              state: "sources",
+              state: 'sources',
               passages: d.passages,
               computed: d.computed,
             });
-          else if (event === "answer") {
+          else if (event === 'answer') {
             setThreadId(d.threadId);
             patch(key, {
-              state: "done",
+              state: 'done',
               id: d.id,
               answer: d.answer,
               mode: d.mode,
@@ -334,24 +334,24 @@ export default function PolicyChat() {
               computed: d.computed,
               auditHead: d.auditHead,
             });
-          } else if (event === "problem")
-            patch(key, { state: "failed", problem: d.message });
+          } else if (event === 'problem')
+            patch(key, {state: 'failed', problem: d.message});
         },
       );
     } catch (e) {
-      patch(key, { state: "failed", problem: (e as Error).message });
+      patch(key, {state: 'failed', problem: (e as Error).message});
     }
     setBusy(false);
     box.current?.focus();
   };
-  const decide = async (t: Turn, d: "used" | "not_useful" | "wrong") => {
+  const decide = async (t: Turn, d: 'used' | 'not_useful' | 'wrong') => {
     if (!t.id) return;
     try {
-      await api("POST", `/api/policy-chat/exchanges/${t.id}/decision`, {
+      await api('POST', `/api/policy-chat/exchanges/${t.id}/decision`, {
         decision: d,
       });
-      patch(t.key, { decision: d });
-      toast.success("Your decision is recorded");
+      patch(t.key, {decision: d});
+      toast.success('Your decision is recorded');
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -359,32 +359,32 @@ export default function PolicyChat() {
   const copy = async (t: Turn) => {
     const text = [
       t.answer,
-      ...(t.computed ?? []).map((c) => `${c.label}: ${c.value}`),
+      ...(t.computed ?? []).map(c => `${c.label}: ${c.value}`),
       ...(t.passages ?? []).map(
         (p, i) => `[${i + 1}] ${p.citation ?? p.label}`,
       ),
     ]
       .filter(Boolean)
-      .join("\n");
+      .join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Copied");
+      toast.success('Copied');
     } catch {
-      toast.error("Your browser blocked copying. Select the text and copy it.");
+      toast.error('Your browser blocked copying. Select the text and copy it.');
     }
   };
   const fresh = () => {
     setTurns([]);
     setThreadId(undefined);
-    setQ("");
+    setQ('');
     setShowList(false);
     box.current?.focus();
   };
   const openThread = async (id: string) => {
     try {
-      const t = await api<any>("GET", `/api/policy-chat/threads/${id}`);
+      const t = await api<any>('GET', `/api/policy-chat/threads/${id}`);
       setThreadId(t.id);
-      setCaseId(t.caseId ?? "");
+      setCaseId(t.caseId ?? '');
       setShowList(false);
       setTurns(
         t.exchanges.map((x: any) => ({
@@ -399,7 +399,7 @@ export default function PolicyChat() {
           computed: x.computed,
           auditHead: x.auditHead,
           decision: x.decision,
-          state: "done" as const,
+          state: 'done' as const,
         })),
       );
     } catch (e) {
@@ -424,7 +424,7 @@ export default function PolicyChat() {
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <aside
           aria-label="Your conversations"
-          className={`${showList ? "block" : "hidden"} lg:block`}
+          className={`${showList ? 'block' : 'hidden'} lg:block`}
         >
           <Button className="mb-3 w-full" variant="outline" onClick={fresh}>
             New chat
@@ -437,13 +437,13 @@ export default function PolicyChat() {
             </p>
           ) : (
             <ul className="max-h-[60vh] divide-y overflow-auto rounded-lg border">
-              {threads.data.map((t) => (
+              {threads.data.map(t => (
                 <li key={t.id}>
                   <button
                     type="button"
                     onClick={() => openThread(t.id)}
-                    aria-current={t.id === threadId ? "true" : undefined}
-                    className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${t.id === threadId ? "bg-muted font-bold" : ""}`}
+                    aria-current={t.id === threadId ? 'true' : undefined}
+                    className={`block w-full px-3 py-2 text-left text-sm hover:bg-muted ${t.id === threadId ? 'bg-muted font-bold' : ''}`}
                   >
                     <span className="line-clamp-2">{t.title}</span>
                     <span className="text-xs text-muted-foreground">
@@ -460,9 +460,9 @@ export default function PolicyChat() {
             className="mb-3 lg:hidden"
             variant="outline"
             size="sm"
-            onClick={() => setShowList((v) => !v)}
+            onClick={() => setShowList(v => !v)}
           >
-            {showList ? "Hide conversations" : "Your conversations"}
+            {showList ? 'Hide conversations' : 'Your conversations'}
           </Button>
           {!turns.length ? (
             <div className="mb-6 rounded-lg border bg-card p-6">
@@ -474,7 +474,7 @@ export default function PolicyChat() {
                 figures in view.
               </p>
               <div className="flex flex-wrap gap-2">
-                {SUGGESTIONS.map((s) => (
+                {SUGGESTIONS.map(s => (
                   <Button
                     key={s}
                     variant="outline"
@@ -488,7 +488,7 @@ export default function PolicyChat() {
               </div>
             </div>
           ) : (
-            turns.map((t) => (
+            turns.map(t => (
               <Message
                 key={t.key}
                 t={t}
@@ -500,7 +500,7 @@ export default function PolicyChat() {
           )}
           <div ref={end} />
           <form
-            onSubmit={(e) => {
+            onSubmit={e => {
               e.preventDefault();
               void send();
             }}
@@ -515,11 +515,11 @@ export default function PolicyChat() {
                 ref={box}
                 rows={1}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={e => setQ(e.target.value)}
                 disabled={off}
-                onKeyDown={(e) => {
+                onKeyDown={e => {
                   if (
-                    e.key === "Enter" &&
+                    e.key === 'Enter' &&
                     !e.shiftKey &&
                     !e.nativeEvent.isComposing
                   ) {
@@ -529,8 +529,8 @@ export default function PolicyChat() {
                 }}
                 placeholder={
                   turns.length
-                    ? "Ask a follow-up"
-                    : "Ask about a rule, a deduction, or a case"
+                    ? 'Ask a follow-up'
+                    : 'Ask about a rule, a deduction, or a case'
                 }
                 className="block max-h-52 w-full resize-none bg-transparent px-2 py-1 outline-none"
               />
@@ -542,12 +542,12 @@ export default function PolicyChat() {
                   <select
                     id="chat-case"
                     value={caseId}
-                    onChange={(e) => setCaseId(e.target.value)}
+                    onChange={e => setCaseId(e.target.value)}
                     disabled={!!threadId || off}
                     className="max-w-48 rounded-md border bg-background px-2 py-1"
                   >
                     <option value="">None</option>
-                    {caseList.map((c) => (
+                    {caseList.map(c => (
                       <option key={c.id} value={c.id}>
                         {c.reviewNo}
                       </option>
@@ -558,7 +558,7 @@ export default function PolicyChat() {
                   type="submit"
                   disabled={busy || q.trim().length < 3 || off}
                 >
-                  {busy ? "Working…" : "Ask"}
+                  {busy ? 'Working…' : 'Ask'}
                 </Button>
               </div>
             </div>
@@ -567,16 +567,16 @@ export default function PolicyChat() {
               a Social Security number; it is removed before the question is
               stored. Answers are advice only and never change a case.
               {status.data && !status.data.modelConfigured
-                ? " Answers show sources only. No summary is written."
-                : ""}
+                ? ' Answers show sources only. No summary is written.'
+                : ''}
             </p>
           </form>
         </section>
       </div>
-      <Sheet open={!!src} onOpenChange={(o) => !o && setSrc(null)}>
+      <Sheet open={!!src} onOpenChange={o => !o && setSrc(null)}>
         <SheetContent className="w-full overflow-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>{src?.label.split(" - ")[0]}</SheetTitle>
+            <SheetTitle>{src?.label.split(' - ')[0]}</SheetTitle>
             <SheetDescription>{src?.citation}</SheetDescription>
           </SheetHeader>
           <div className="px-4 pb-6">

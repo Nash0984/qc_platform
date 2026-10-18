@@ -9,17 +9,17 @@
  * Data handled: synthetic test data only (demo users, fabricated households and incidents); the SSN-shaped value in one case is a fabricated pattern used to prove the scan finds it.
  * Access: enforced by the services under test; the tests run as administrator and reviewer roles.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { bootWorld, openTestDb } from "./support.js";
-import { workCase } from "./caseWorkFixture.js";
-import { seedDemo } from "../tools/demo/seed.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {bootWorld, openTestDb} from './support.js';
+import {workCase} from './caseWorkFixture.js';
+import {seedDemo} from '../tools/demo/seed.js';
 import {
   OpsService,
   assertDeployment,
   scanForProductionIdentifiers,
-} from "../src/domain/ops.js";
-import { loadStateConfig } from "../src/config.js";
+} from '../src/domain/ops.js';
+import {loadStateConfig} from '../src/config.js';
 
 const H = 3_600_000;
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -31,181 +31,181 @@ async function world() {
   const ops = new OpsService(w.db, w.cfg, w.audit);
   const P = (email: string) =>
     w.auth.principalOf(seeded.ids[email], 2, new Date());
-  return { ...w, ops, P };
+  return {...w, ops, P};
 }
 const incident = (over: Record<string, unknown> = {}) => ({
   detectedAt: iso(2 * H),
-  severity: "high",
+  severity: 'high',
   involvesClientData: true,
-  summary: "Tabletop exercise: a lost laptop holds a case export.",
+  summary: 'Tabletop exercise: a lost laptop holds a case export.',
   ...over,
 });
 
-test("DE-6.8: an incident is recorded with the time the State must be told, 24 hours after detection by default", async () => {
+test('DE-6.8: an incident is recorded with the time the State must be told, 24 hours after detection by default', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example");
+  const admin = await w.P('admin@demo.example');
   const detected = iso(2 * H);
-  const { id } = await w.ops.openIncident(
+  const {id} = await w.ops.openIncident(
     admin,
-    incident({ detectedAt: detected }),
+    incident({detectedAt: detected}),
   );
   const [row] = await w.ops.incidents(admin);
   assert.equal(row.id, id);
-  assert.equal(row.severity, "high");
+  assert.equal(row.severity, 'high');
   assert.equal(row.involvesClientData, true);
   assert.equal(
     new Date(row.noticeDueAt).getTime() - new Date(detected).getTime(),
     24 * H,
   );
-  assert.equal(row.notice, "Notice due");
+  assert.equal(row.notice, 'Notice due');
   assert.equal(row.closed, false);
   // Left unreported past the deadline, it shows as overdue and counts in the status.
   await w.ops.openIncident(
     admin,
     incident({
       detectedAt: iso(30 * H),
-      summary: "Tabletop exercise: a mailing went to the wrong address.",
+      summary: 'Tabletop exercise: a mailing went to the wrong address.',
     }),
   );
   const rows = await w.ops.incidents(admin);
-  assert.deepEqual(rows.map((r) => r.notice).sort(), [
-    "Notice due",
-    "Notice overdue",
+  assert.deepEqual(rows.map(r => r.notice).sort(), [
+    'Notice due',
+    'Notice overdue',
   ]);
   assert.equal((await w.ops.status(admin)).incidents.overdue, 1);
 });
 
-test("DE-6.8: telling the State in time, or late, is recorded once; a closed incident takes no more updates", async () => {
+test('DE-6.8: telling the State in time, or late, is recorded once; a closed incident takes no more updates', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example");
+  const admin = await w.P('admin@demo.example');
   const a = await w.ops.openIncident(
     admin,
-    incident({ detectedAt: iso(30 * H) }),
+    incident({detectedAt: iso(30 * H)}),
   );
   const b = await w.ops.openIncident(
     admin,
-    incident({ detectedAt: iso(30 * H) }),
+    incident({detectedAt: iso(30 * H)}),
   );
   await w.ops.updateIncident(admin, a.id, {
-    kind: "state_notified",
+    kind: 'state_notified',
     at: iso(20 * H),
-    note: "Told by phone and email to the State contact.",
+    note: 'Told by phone and email to the State contact.',
   });
   await w.ops.updateIncident(admin, b.id, {
-    kind: "state_notified",
+    kind: 'state_notified',
     at: iso(2 * H),
-    note: "Told by phone and email to the State contact.",
+    note: 'Told by phone and email to the State contact.',
   });
   const by = Object.fromEntries(
-    (await w.ops.incidents(admin)).map((r) => [r.id, r.notice]),
+    (await w.ops.incidents(admin)).map(r => [r.id, r.notice]),
   );
   assert.deepEqual(by, {
-    [a.id]: "State told in time",
-    [b.id]: "State told late",
+    [a.id]: 'State told in time',
+    [b.id]: 'State told late',
   });
   assert.equal((await w.ops.status(admin)).incidents.overdue, 0);
   await assert.rejects(
     w.ops.updateIncident(admin, a.id, {
-      kind: "state_notified",
+      kind: 'state_notified',
       at: iso(1 * H),
-      note: "Told them again by letter.",
+      note: 'Told them again by letter.',
     }),
-    (e: any) => e.code === "already_notified",
+    (e: any) => e.code === 'already_notified',
   );
   await w.ops.updateIncident(admin, a.id, {
-    kind: "closed",
+    kind: 'closed',
     at: iso(1 * H),
-    note: "Cause fixed and reviewed.",
+    note: 'Cause fixed and reviewed.',
   });
   await assert.rejects(
     w.ops.updateIncident(admin, a.id, {
-      kind: "note",
+      kind: 'note',
       at: iso(1 * H),
-      note: "A late note after close.",
+      note: 'A late note after close.',
     }),
-    (e: any) => e.code === "closed",
+    (e: any) => e.code === 'closed',
   );
   assert.equal(
-    ((await w.ops.incidents(admin)).find((r) => r.id === a.id) as any).closed,
+    ((await w.ops.incidents(admin)).find(r => r.id === a.id) as any).closed,
     true,
   );
 });
 
-test("DE-6.8: the notice period is a setting; a State that agrees 4 hours gets a 4 hour clock", async () => {
+test('DE-6.8: the notice period is a setting; a State that agrees 4 hours gets a 4 hour clock', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example");
+  const admin = await w.P('admin@demo.example');
   await w.ops.setTarget(admin, {
-    name: "incident_notify_hours",
+    name: 'incident_notify_hours',
     value: 4,
-    agreementRef: "Agreement section 9.2",
-    agreedOn: "2026-09-01",
+    agreementRef: 'Agreement section 9.2',
+    agreedOn: '2026-09-01',
   });
   const detected = iso(5 * H);
-  await w.ops.openIncident(admin, incident({ detectedAt: detected }));
+  await w.ops.openIncident(admin, incident({detectedAt: detected}));
   const [row] = await w.ops.incidents(admin);
   assert.equal(
     new Date(row.noticeDueAt).getTime() - new Date(detected).getTime(),
     4 * H,
   );
-  assert.equal(row.notice, "Notice overdue");
+  assert.equal(row.notice, 'Notice overdue');
 });
 
-test("DE-6.8: a tabletop exercise is recorded as evidence and judged against the notice period and the yearly interval", async () => {
+test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the notice period and the yearly interval', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example");
+  const admin = await w.P('admin@demo.example');
   assert.equal(
     (await w.ops.status(admin)).incidentDrill.status,
-    "no drill on file",
+    'no drill on file',
   );
   const drill = (over: Record<string, unknown> = {}) => ({
-    kind: "incident_drill",
+    kind: 'incident_drill',
     performedOn: today(),
-    performedBy: "Security manager",
-    result: "pass",
+    performedBy: 'Security manager',
+    result: 'pass',
     notifyMinutes: 90,
-    reportRef: "Tabletop report 2026-10",
-    summary: "Tabletop exercise: lost laptop with a case export.",
+    reportRef: 'Tabletop report 2026-10',
+    summary: 'Tabletop exercise: lost laptop with a case export.',
     ...over,
   });
   await w.ops.recordEvidence(admin, drill());
   const ok = (await w.ops.status(admin)).incidentDrill as any;
   assert.equal(ok.notifyMinutes, 90);
-  assert.equal(ok.ref, "Tabletop report 2026-10");
-  assert.equal(ok.status, "meets target (provisional target)");
+  assert.equal(ok.ref, 'Tabletop report 2026-10');
+  assert.equal(ok.status, 'meets target (provisional target)');
   // 1500 minutes is over the 24 hour (1440 minute) limit.
   await w.ops.recordEvidence(
     admin,
-    drill({ notifyMinutes: 1500, reportRef: "Tabletop report 2026-10b" }),
+    drill({notifyMinutes: 1500, reportRef: 'Tabletop report 2026-10b'}),
   );
   assert.equal(
     ((await w.ops.status(admin)).incidentDrill as any).status,
-    "does not meet target (provisional target)",
+    'does not meet target (provisional target)',
   );
   // A drill older than a year is out of date even if it was fast.
   const old = new Date(Date.now() - 400 * 24 * H).toISOString().slice(0, 10);
   const w2 = await world();
   await w2.ops.recordEvidence(
-    await w2.P("admin@demo.example"),
-    drill({ performedOn: old }),
+    await w2.P('admin@demo.example'),
+    drill({performedOn: old}),
   );
   assert.equal(
     (
-      (await w2.ops.status(await w2.P("admin@demo.example")))
+      (await w2.ops.status(await w2.P('admin@demo.example')))
         .incidentDrill as any
     ).status,
-    "does not meet target (provisional target)",
+    'does not meet target (provisional target)',
   );
   // A drill must say how long notice took.
   await assert.rejects(
-    w.ops.recordEvidence(admin, drill({ notifyMinutes: undefined })),
-    (e: any) => e.code === "needs_time",
+    w.ops.recordEvidence(admin, drill({notifyMinutes: undefined})),
+    (e: any) => e.code === 'needs_time',
   );
 });
 
-test("DE-6.8: only an operations manager records incidents; times cannot be in the future or before detection", async () => {
+test('DE-6.8: only an operations manager records incidents; times cannot be in the future or before detection', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example"),
-    rev = await w.P("reviewer1@demo.example");
+  const admin = await w.P('admin@demo.example'),
+    rev = await w.P('reviewer1@demo.example');
   await assert.rejects(
     w.ops.openIncident(rev, incident()),
     (e: any) => e.status === 403,
@@ -214,33 +214,33 @@ test("DE-6.8: only an operations manager records incidents; times cannot be in t
   await assert.rejects(
     w.ops.openIncident(
       admin,
-      incident({ detectedAt: new Date(Date.now() + 3 * H).toISOString() }),
+      incident({detectedAt: new Date(Date.now() + 3 * H).toISOString()}),
     ),
-    (e: any) => e.code === "future",
+    (e: any) => e.code === 'future',
   );
-  const { id } = await w.ops.openIncident(
+  const {id} = await w.ops.openIncident(
     admin,
-    incident({ detectedAt: iso(5 * H) }),
+    incident({detectedAt: iso(5 * H)}),
   );
   await assert.rejects(
     w.ops.updateIncident(admin, id, {
-      kind: "state_notified",
+      kind: 'state_notified',
       at: iso(6 * H),
-      note: "Told before it was found?",
+      note: 'Told before it was found?',
     }),
-    (e: any) => e.code === "before_detected",
+    (e: any) => e.code === 'before_detected',
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
 
 // ---- DE-10.7 ----
 
-test("DE-10.7: the training environment is its own agency, marked training, holding synthetic data only", async () => {
-  const t = loadStateConfig("training");
-  assert.equal(t.environment, "training");
-  assert.equal(t.agencyId, "training-state");
-  const w = await bootWorld(undefined, "training");
-  assert.equal(w.cfg.agencyId, "training-state");
+test('DE-10.7: the training environment is its own agency, marked training, holding synthetic data only', async () => {
+  const t = loadStateConfig('training');
+  assert.equal(t.environment, 'training');
+  assert.equal(t.agencyId, 'training-state');
+  const w = await bootWorld(undefined, 'training');
+  assert.equal(w.cfg.agencyId, 'training-state');
   await seedDemo(w.db, w.cfg, w.auth, w.svc, 6);
   const scan = await scanForProductionIdentifiers(w.db, w.cfg);
   assert.deepEqual(
@@ -252,26 +252,26 @@ test("DE-10.7: the training environment is its own agency, marked training, hold
     ],
     [true, 0, 0, 0],
   );
-  const cases = (await w.db.query<any>("SELECT count(*)::int n FROM cases"))
+  const cases = (await w.db.query<any>('SELECT count(*)::int n FROM cases'))
     .rows[0].n;
   assert.equal(cases, 6);
-  const emails = (await w.db.query<any>("SELECT email FROM users")).rows.map(
-    (r) => r.email as string,
+  const emails = (await w.db.query<any>('SELECT email FROM users')).rows.map(
+    r => r.email as string,
   );
   assert.ok(emails.length > 10);
   assert.ok(
-    emails.every((e) => /@(demo\.example|example\.invalid)$/.test(e)),
-    emails.join(","),
+    emails.every(e => /@(demo\.example|example\.invalid)$/.test(e)),
+    emails.join(','),
   );
   // The scan is not a rubber stamp: a real-looking case number, an SSN-shaped value and a real-looking email each fail it.
   await w.db.query(
-    `UPDATE cases SET case_number='12345678' WHERE id=(SELECT id FROM cases LIMIT 1)`,
+    "UPDATE cases SET case_number='12345678' WHERE id=(SELECT id FROM cases LIMIT 1)",
   );
   await w.db.query(
-    `UPDATE cases SET data = data || ' 123-45-6789' WHERE id=(SELECT id FROM cases ORDER BY id LIMIT 1)`,
+    "UPDATE cases SET data = data || ' 123-45-6789' WHERE id=(SELECT id FROM cases ORDER BY id LIMIT 1)",
   );
   await w.db.query(
-    `UPDATE users SET email='someone@gmail.com' WHERE email='policy@demo.example'`,
+    "UPDATE users SET email='someone@gmail.com' WHERE email='policy@demo.example'",
   );
   const bad = await scanForProductionIdentifiers(w.db, w.cfg);
   assert.equal(bad.clean, false);
@@ -280,19 +280,19 @@ test("DE-10.7: the training environment is its own agency, marked training, hold
   assert.equal(bad.usersWithRealLookingEmail, 1);
 });
 
-test("DE-10.7: a trainee works a case in the training database; no production database is touched and none can be shared", async () => {
-  const w = await bootWorld(undefined, "training");
+test('DE-10.7: a trainee works a case in the training database; no production database is touched and none can be shared', async () => {
+  const w = await bootWorld(undefined, 'training');
   const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 4);
   const trainee = await w.auth.principalOf(
-    seeded.ids["reviewer1@demo.example"],
+    seeded.ids['reviewer1@demo.example'],
     2,
     new Date(),
   );
   const mine = (await w.svc.list(trainee))[0];
   const done = await workCase(w.svc, trainee, mine.id);
-  assert.equal(done.summary.stageName, "Clearance");
+  assert.equal(done.summary.stageName, 'Clearance');
   // Every row the work wrote belongs to the training agency.
-  for (const t of ["users", "cases", "audit_log", "case_events"]) {
+  for (const t of ['users', 'cases', 'audit_log', 'case_events']) {
     const other = (
       await w.db.query<any>(
         `SELECT count(*)::int n FROM ${t} WHERE agency_id <> 'training-state'`,
@@ -303,14 +303,14 @@ test("DE-10.7: a trainee works a case in the training database; no production da
   assert.ok(
     (
       await w.db.query<any>(
-        `SELECT count(*)::int n FROM case_events WHERE case_id=$1`,
+        'SELECT count(*)::int n FROM case_events WHERE case_id=$1',
         [mine.id],
       )
     ).rows[0].n >= 4,
   );
   // A separate production-side database saw none of it.
   const prod = await openTestDb();
-  for (const t of ["users", "cases", "audit_log", "case_events"])
+  for (const t of ['users', 'cases', 'audit_log', 'case_events'])
     assert.equal(
       (await prod.query<any>(`SELECT count(*)::int n FROM ${t}`)).rows[0].n,
       0,
@@ -319,28 +319,28 @@ test("DE-10.7: a trainee works a case in the training database; no production da
   // The training database is marked, and refuses to start under a production configuration.
   const marker = (
     await w.db.query<any>(
-      "SELECT environment, agency_id FROM deployment_marker",
+      'SELECT environment, agency_id FROM deployment_marker',
     )
   ).rows[0];
   assert.deepEqual(
     [marker.environment, marker.agency_id],
-    ["training", "training-state"],
+    ['training', 'training-state'],
   );
   await assert.rejects(
     assertDeployment(w.db, {
       ...w.cfg,
-      environment: "production",
-      agencyId: "de",
+      environment: 'production',
+      agencyId: 'de',
     } as any),
     /Refusing to start: this database is the training database for "training-state"/,
   );
   await assert.rejects(
-    assertDeployment(w.db, { ...w.cfg, environment: "production" } as any),
+    assertDeployment(w.db, {...w.cfg, environment: 'production'} as any),
     /Refusing to start/,
   );
   // And a production-marked database refuses a training configuration.
   await prod.query(
-    `INSERT INTO deployment_marker (environment, agency_id) VALUES ('production','de')`,
+    "INSERT INTO deployment_marker (environment, agency_id) VALUES ('production','de')",
   );
   await assert.rejects(
     assertDeployment(prod, w.cfg),
@@ -350,7 +350,7 @@ test("DE-10.7: a trainee works a case in the training database; no production da
   await assert.rejects(
     seedDemo(
       w.db,
-      { ...w.cfg, environment: "production" } as any,
+      {...w.cfg, environment: 'production'} as any,
       w.auth,
       w.svc,
       1,

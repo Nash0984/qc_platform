@@ -8,16 +8,16 @@
  * Data handled: synthetic test data only (invented utility facts).
  * Access: enforced by the API under test; needs a full session.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { apiEnv } from "./support.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
 
-test("rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace", async () => {
+test('rules API: needs a full session; lists rules with health; shows versions; evaluates with a trace', async () => {
   const e = await apiEnv();
-  assert.equal((await e.call({}, "GET", "/api/rules")).status, 401);
-  const jar = await e.signin("reviewer1@demo.example");
+  assert.equal((await e.call({}, 'GET', '/api/rules')).status, 401);
+  const jar = await e.signin('reviewer1@demo.example');
 
-  const list = await e.call(jar, "GET", "/api/rules");
+  const list = await e.call(jar, 'GET', '/api/rules');
   assert.equal(list.status, 200);
   assert.ok(list.json.rows.length >= 50);
   assert.equal(list.json.health.total, list.json.rows.length);
@@ -25,23 +25,23 @@ test("rules API: needs a full session; lists rules with health; shows versions; 
   assert.equal(list.json.health.lintProblems, 0);
   assert.deepEqual(list.json.health.overlaps, []);
   const tfp = list.json.rows.find(
-    (r: any) => r.id === "snap.param.tfp" && r.inForce,
+    (r: any) => r.id === 'snap.param.tfp' && r.inForce,
   );
-  assert.ok(tfp, "the food plan cost is in force today");
-  assert.equal(tfp.layer, "federal");
-  assert.equal(typeof tfp.tier, "number");
+  assert.ok(tfp, 'the food plan cost is in force today');
+  assert.equal(tfp.layer, 'federal');
+  assert.equal(typeof tfp.tier, 'number');
   assert.ok(
     !list.json.rows.some(
-      (r: any) => r.id === "snap.param.tolerance" && r.inForce,
+      (r: any) => r.id === 'snap.param.tolerance' && r.inForce,
     ),
-    "no tolerance is shown in force until FNS publishes the FY2027 threshold",
+    'no tolerance is shown in force until FNS publishes the FY2027 threshold',
   );
 
-  const one = await e.call(jar, "GET", "/api/rules/snap.param.tolerance");
+  const one = await e.call(jar, 'GET', '/api/rules/snap.param.tolerance');
   assert.equal(one.status, 200);
   assert.ok(
     one.json.versions.length >= 2,
-    "tolerance has several fiscal years",
+    'tolerance has several fiscal years',
   );
   assert.ok(
     one.json.versions.every(
@@ -49,67 +49,67 @@ test("rules API: needs a full session; lists rules with health; shows versions; 
     ),
   );
   assert.equal(
-    (await e.call(jar, "GET", "/api/rules/no.such.rule")).status,
+    (await e.call(jar, 'GET', '/api/rules/no.such.rule')).status,
     404,
   );
 
   // FY2026 tolerance is $58 = 5800 cents (PM 25-04)
-  const ev = await e.call(jar, "POST", "/api/rules/evaluate", {
-    rulesInForceOn: "2026-03-01",
+  const ev = await e.call(jar, 'POST', '/api/rules/evaluate', {
+    rulesInForceOn: '2026-03-01',
     facts: {},
-    targets: ["snap.param.tolerance"],
+    targets: ['snap.param.tolerance'],
   });
   assert.equal(ev.status, 200);
-  assert.equal(ev.json.values["snap.param.tolerance"], 5800);
+  assert.equal(ev.json.values['snap.param.tolerance'], 5800);
   assert.equal(ev.json.trace[0].tier, 0);
 });
 
-test("rules API: bad input is rejected and a missing fact is a 422 that names the rule", async () => {
+test('rules API: bad input is rejected and a missing fact is a 422 that names the rule', async () => {
   const e = await apiEnv();
-  const jar = await e.signin("reviewer1@demo.example");
+  const jar = await e.signin('reviewer1@demo.example');
   assert.equal(
     (
-      await e.call(jar, "POST", "/api/rules/evaluate", {
-        rulesInForceOn: "2026-02-30",
+      await e.call(jar, 'POST', '/api/rules/evaluate', {
+        rulesInForceOn: '2026-02-30',
         facts: {},
-        targets: ["x"],
+        targets: ['x'],
       })
     ).status,
     400,
   );
   assert.equal(
     (
-      await e.call(jar, "POST", "/api/rules/evaluate", {
-        rulesInForceOn: "2026-03-01",
+      await e.call(jar, 'POST', '/api/rules/evaluate', {
+        rulesInForceOn: '2026-03-01',
         facts: {},
         targets: [],
       })
     ).status,
     400,
   );
-  const noRule = await e.call(jar, "POST", "/api/rules/evaluate", {
-    rulesInForceOn: "2026-03-01",
+  const noRule = await e.call(jar, 'POST', '/api/rules/evaluate', {
+    rulesInForceOn: '2026-03-01',
     facts: {},
-    targets: ["no.such.rule"],
+    targets: ['no.such.rule'],
   });
   assert.equal(noRule.status, 422);
-  assert.equal(noRule.json.error, "no_rule");
+  assert.equal(noRule.json.error, 'no_rule');
   const noCsrf = await e.call(
-    { cookie: jar.cookie },
-    "POST",
-    "/api/rules/evaluate",
+    {cookie: jar.cookie},
+    'POST',
+    '/api/rules/evaluate',
     {
-      rulesInForceOn: "2026-03-01",
+      rulesInForceOn: '2026-03-01',
       facts: {},
-      targets: ["snap.param.tolerance"],
+      targets: ['snap.param.tolerance'],
     },
   );
   assert.equal(noCsrf.status, 403);
 });
 
-test("rules API: utility standard resolves from the State rules and says plainly when it cannot", async () => {
+test('rules API: utility standard resolves from the State rules and says plainly when it cannot', async () => {
   const e = await apiEnv();
-  const jar = await e.signin("reviewer1@demo.example");
+  const jar = await e.signin('reviewer1@demo.example');
   const facts = {
     hh: 2,
     ed: true,
@@ -118,40 +118,40 @@ test("rules API: utility standard resolves from the State rules and says plainly
     otherUtility: false,
     phone: false,
   };
-  const ok = await e.call(jar, "POST", "/api/rules/utility-standard", {
-    rulesInForceOn: "2026-10-01",
-    state: "CA",
+  const ok = await e.call(jar, 'POST', '/api/rules/utility-standard', {
+    rulesInForceOn: '2026-10-01',
+    state: 'CA',
     facts,
   });
   assert.equal(ok.status, 200);
   assert.deepEqual(
     [ok.json.status, ok.json.basis, ok.json.amount, ok.json.ruleId],
-    ["resolved", "heating_cooling", 68600, "snap.state.hcsua"],
+    ['resolved', 'heating_cooling', 68600, 'snap.state.hcsua'],
   );
-  const noEd = await e.call(jar, "POST", "/api/rules/utility-standard", {
-    rulesInForceOn: "2026-10-01",
-    state: "CA",
-    facts: { ...facts, ed: false },
+  const noEd = await e.call(jar, 'POST', '/api/rules/utility-standard', {
+    rulesInForceOn: '2026-10-01',
+    state: 'CA',
+    facts: {...facts, ed: false},
   });
   assert.deepEqual(
     [noEd.json.status, noEd.json.basis, noEd.json.amount],
-    ["resolved", "none", 0],
+    ['resolved', 'none', 0],
   );
-  const none = await e.call(jar, "POST", "/api/rules/utility-standard", {
-    rulesInForceOn: "2026-10-01",
-    state: "DE",
-    facts: { ...facts, heatCool: true, energyAssistance: false },
+  const none = await e.call(jar, 'POST', '/api/rules/utility-standard', {
+    rulesInForceOn: '2026-10-01',
+    state: 'DE',
+    facts: {...facts, heatCool: true, energyAssistance: false},
   });
   assert.deepEqual(
     [none.status, none.json.status, none.json.amount],
-    [200, "no_rule", null],
+    [200, 'no_rule', null],
   );
   assert.equal(
     (
-      await e.call(jar, "POST", "/api/rules/utility-standard", {
-        rulesInForceOn: "2026-10-01",
-        state: "CA",
-        facts: { ...facts, hh: 0 },
+      await e.call(jar, 'POST', '/api/rules/utility-standard', {
+        rulesInForceOn: '2026-10-01',
+        state: 'CA',
+        facts: {...facts, hh: 0},
       })
     ).status,
     400,
@@ -159,52 +159,52 @@ test("rules API: utility standard resolves from the State rules and says plainly
   assert.equal(
     (
       await e.call(
-        { cookie: jar.cookie },
-        "POST",
-        "/api/rules/utility-standard",
-        { rulesInForceOn: "2026-10-01", state: "CA", facts },
+        {cookie: jar.cookie},
+        'POST',
+        '/api/rules/utility-standard',
+        {rulesInForceOn: '2026-10-01', state: 'CA', facts},
       )
     ).status,
     403,
   );
 });
 
-test("case utility check: needs the facts, then compares the entered utilities with the State standard", async () => {
-  const e = await apiEnv((c) => {
-    c.brand.stateCode = "CA";
+test('case utility check: needs the facts, then compares the entered utilities with the State standard', async () => {
+  const e = await apiEnv(c => {
+    c.brand.stateCode = 'CA';
   });
-  const rev = await e.signin("reviewer1@demo.example");
-  const mine = (await e.call(rev, "GET", "/api/cases")).json.find(
+  const rev = await e.signin('reviewer1@demo.example');
+  const mine = (await e.call(rev, 'GET', '/api/cases')).json.find(
     (x: any) => x.stage < 99,
   );
-  const c = (await e.call(rev, "GET", `/api/cases/${mine.id}`)).json;
-  const first = await e.call(rev, "GET", `/api/cases/${mine.id}/utility-check`);
+  const c = (await e.call(rev, 'GET', `/api/cases/${mine.id}`)).json;
+  const first = await e.call(rev, 'GET', `/api/cases/${mine.id}/utility-check`);
   assert.equal(first.status, 200);
-  assert.equal(first.json.status, "facts_missing");
+  assert.equal(first.json.status, 'facts_missing');
   const uf = {
     heatCool: true,
     energyAssistance: false,
     otherUtility: false,
     phone: false,
   };
-  const set = await e.call(rev, "PATCH", `/api/cases/${mine.id}`, {
+  const set = await e.call(rev, 'PATCH', `/api/cases/${mine.id}`, {
     version: c.summary.version,
-    patch: { sq: { ...c.data.sq, uf } },
+    patch: {sq: {...c.data.sq, uf}},
   });
   assert.equal(set.status, 200, JSON.stringify(set.json));
-  const chk = (await e.call(rev, "GET", `/api/cases/${mine.id}/utility-check`))
+  const chk = (await e.call(rev, 'GET', `/api/cases/${mine.id}/utility-check`))
     .json;
-  assert.ok(["resolved", "no_rule"].includes(chk.status), JSON.stringify(chk));
+  assert.ok(['resolved', 'no_rule'].includes(chk.status), JSON.stringify(chk));
   assert.equal(chk.entered, c.data.sq.util);
   assert.equal(
     chk.rulesInForceOn,
-    c.summary.sampleMonth + "-01",
+    c.summary.sampleMonth + '-01',
     JSON.stringify(chk),
   );
-  if (chk.status === "resolved")
+  if (chk.status === 'resolved')
     assert.equal(
       chk.relation,
-      chk.amount === chk.entered ? "equals" : "differs",
+      chk.amount === chk.entered ? 'equals' : 'differs',
     );
-  else assert.equal(chk.relation, "unknown");
+  else assert.equal(chk.relation, 'unknown');
 });

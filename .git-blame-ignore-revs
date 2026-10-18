@@ -1,3 +1,5 @@
 # Whole-repo format commits that git blame skips (git config blame.ignoreRevsFile .git-blame-ignore-revs).
 # One formatter per language on default settings, 2026-10-17.
 8ad32236c1022867691fe8a559b9fd2ef74bbd61
+# gts adoption, 2026-10-17: Prettier and eslint --fix reformatted 473 files.
+2e9e083f65b159bbe25c8804c4692ce944c1e174

@@ -9,12 +9,12 @@
  * Data handled: counts, dollar totals and rates per month and office; no household or worker detail; nothing is kept in the browser.
  * Access: whoever can read analytics; the server decides what each person sees.
  */
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { useApi } from "@/lib/hooks";
-import { fmtM } from "@/lib/api";
-import { Empty, ErrorBox, Loading, Panel } from "@/components/app/bits";
-import { TextField } from "@/components/app/form";
+import {useState} from 'react';
+import {Button} from '@/components/ui/button';
+import {useApi} from '@/lib/hooks';
+import {fmtM} from '@/lib/api';
+import {Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
+import {TextField} from '@/components/app/form';
 import {
   Table,
   TableBody,
@@ -22,32 +22,32 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 
 const usd = (c: number) =>
-  (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
-const pc = (v: number | null) => (v === null ? "No data" : `${v.toFixed(2)}%`);
+  (c / 100).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
+const pc = (v: number | null) => (v === null ? 'No data' : `${v.toFixed(2)}%`);
 const ym = /^\d{4}-\d{2}$/;
 
 /** The report panel. */
 export function ReviewResults() {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const bad = (from && !ym.test(from)) || (to && !ym.test(to));
   const q = [
-    from && ym.test(from) ? `from=${from}` : "",
-    to && ym.test(to) ? `to=${to}` : "",
+    from && ym.test(from) ? `from=${from}` : '',
+    to && ym.test(to) ? `to=${to}` : '',
   ]
     .filter(Boolean)
-    .join("&");
-  const { data, error, loading } = useApi<any>(
-    `/api/reports/review-results${q ? `?${q}` : ""}`,
+    .join('&');
+  const {data, error, loading} = useApi<any>(
+    `/api/reports/review-results${q ? `?${q}` : ''}`,
     [q],
   );
   const save = () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([data.csv], { type: "text/csv" }));
-    a.download = `state-review-results${from ? `-from-${from}` : ""}${to ? `-to-${to}` : ""}.csv`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data.csv], {type: 'text/csv'}));
+    a.download = `state-review-results${from ? `-from-${from}` : ''}${to ? `-to-${to}` : ''}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -67,7 +67,7 @@ export function ReviewResults() {
       <p role="status" className="sr-only">
         {!bad && !loading && !error && data?.rows
           ? `${data.rows.length} rows shown`
-          : ""}
+          : ''}
       </p>
       <div className="my-3 flex flex-wrap items-end gap-3">
         <TextField
@@ -78,11 +78,11 @@ export function ReviewResults() {
           hint="Year and month, for example 2026-01"
           error={
             from && !ym.test(from)
-              ? "Enter the month as year and month, for example 2026-01"
+              ? 'Enter the month as year and month, for example 2026-01'
               : undefined
           }
           value={from}
-          onChange={(e) => setFrom(e.target.value.trim())}
+          onChange={e => setFrom(e.target.value.trim())}
           className="w-52"
         />
         <TextField
@@ -93,11 +93,11 @@ export function ReviewResults() {
           hint="Year and month, for example 2026-06"
           error={
             to && !ym.test(to)
-              ? "Enter the month as year and month, for example 2026-06"
+              ? 'Enter the month as year and month, for example 2026-06'
               : undefined
           }
           value={to}
-          onChange={(e) => setTo(e.target.value.trim())}
+          onChange={e => setTo(e.target.value.trim())}
           className="w-52"
         />
       </div>
@@ -135,7 +135,7 @@ export function ReviewResults() {
                   (r: any, i: number, all: any[]) => (
                     <TableRow
                       key={`${r.month}|${r.office}`}
-                      className={i === all.length - 1 ? "font-semibold" : ""}
+                      className={i === all.length - 1 ? 'font-semibold' : ''}
                     >
                       <TableHead scope="row">{fmtM(r.month)}</TableHead>
                       <TableCell>{r.office}</TableCell>
@@ -163,8 +163,8 @@ export function ReviewResults() {
           )}
           {data.unrated.length > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
-              No published error limit is on file for{" "}
-              {data.unrated.map((u: any) => fmtM(u.month)).join(", ")}. Those
+              No published error limit is on file for{' '}
+              {data.unrated.map((u: any) => fmtM(u.month)).join(', ')}. Those
               reviews are counted but cannot be marked as errors.
             </p>
           )}

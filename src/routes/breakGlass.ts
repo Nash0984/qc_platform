@@ -8,32 +8,32 @@
  * Data handled: A sealed account password arrives once in a request body and goes straight to the service.
  * Access: permissions are checked in the break-glass service.
  */
-import type { Hub } from "./hub.js";
-import { z } from "zod";
+import type {Hub} from './hub.js';
+import {z} from 'zod';
 
 export function registerBreakGlassRoutes(h: Hub): void {
-  const { app, bg, principalOf } = h;
-  app.get("/api/break-glass", async (req) => bg.list(await principalOf(req)));
-  app.get("/api/break-glass/state", async (req) =>
+  const {app, bg, principalOf} = h;
+  app.get('/api/break-glass', async req => bg.list(await principalOf(req)));
+  app.get('/api/break-glass/state', async req =>
     bg.state(await principalOf(req)),
   );
-  app.post("/api/break-glass/provision", async (req) =>
+  app.post('/api/break-glass/provision', async req =>
     bg.provision(
       await principalOf(req),
-      z.object({ password: z.string() }).parse(req.body).password,
+      z.object({password: z.string()}).parse(req.body).password,
     ),
   );
-  app.post("/api/break-glass/requests", async (req) =>
+  app.post('/api/break-glass/requests', async req =>
     bg.request(
       await principalOf(req),
-      z.object({ reason: z.string() }).parse(req.body).reason,
+      z.object({reason: z.string()}).parse(req.body).reason,
     ),
   );
-  app.post("/api/break-glass/requests/:id/approve", async (req) =>
+  app.post('/api/break-glass/requests/:id/approve', async req =>
     bg.approve(await principalOf(req), (req.params as any).id),
   );
-  app.post("/api/break-glass/requests/:id/close", async (req) => {
+  app.post('/api/break-glass/requests/:id/close', async req => {
     await bg.close(await principalOf(req), (req.params as any).id);
-    return { ok: true };
+    return {ok: true};
   });
 }

@@ -9,7 +9,7 @@
  * Data handled: builds text from the question, earlier questions, cited passages and case figures (dollar amounts and codes, no names); nothing is stored here.
  * Access: none - pure computation; the caller enforces access.
  */
-import type { ComposeInput, ComposeOutput } from "./provider.js";
+import type {ComposeInput, ComposeOutput} from './provider.js';
 
 export const SYSTEM = `You word answers for state SNAP quality control staff. Use ONLY the passages and computed values supplied. Rules:
 1. Never calculate. Quote computed values exactly as given.
@@ -24,31 +24,31 @@ Reply with one JSON object and nothing else: {"text": "<answer>", "cites": ["<id
 export function materialFor(input: ComposeInput): string {
   return [
     ...(input.earlier?.length
-      ? [`Earlier questions in this conversation: ${input.earlier.join(" | ")}`]
+      ? [`Earlier questions in this conversation: ${input.earlier.join(' | ')}`]
       : []),
     `Question (as of ${input.rulesInForceOn}): ${input.question}`,
     ...(input.notCoveredBySources?.length
       ? [
-          `Not covered by any stored rule, source or manual passage: ${input.notCoveredBySources.join(" | ")}`,
+          `Not covered by any stored rule, source or manual passage: ${input.notCoveredBySources.join(' | ')}`,
         ]
       : []),
-    "Computed values:",
-    ...input.computed.map((c) => `[${c.id}] ${c.label}: ${c.value}`),
-    "Passages:",
-    ...input.passages.map((p) => `[${p.id}] ${p.label}\n${p.text}`),
-  ].join("\n");
+    'Computed values:',
+    ...input.computed.map(c => `[${c.id}] ${c.label}: ${c.value}`),
+    'Passages:',
+    ...input.passages.map(p => `[${p.id}] ${p.label}\n${p.text}`),
+  ].join('\n');
 }
 
 /** Reads the model's reply. Anything that is not the asked-for JSON shape is an engine error, so the chat refuses (X-19.12). */
 export function readModelJson(raw: string): ComposeOutput {
-  const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+  const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
   let out: any;
   try {
     out = JSON.parse(json);
   } catch {
-    throw new Error("The model did not return the JSON shape asked for");
+    throw new Error('The model did not return the JSON shape asked for');
   }
-  if (typeof out.text !== "string" || !Array.isArray(out.cites))
-    throw new Error("The model reply is missing text or cites");
-  return { text: out.text, cites: out.cites.map(String) };
+  if (typeof out.text !== 'string' || !Array.isArray(out.cites))
+    throw new Error('The model reply is missing text or cites');
+  return {text: out.text, cites: out.cites.map(String)};
 }

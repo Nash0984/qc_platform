@@ -9,23 +9,23 @@
  * Data handled: the question and answer are stored in policy_chat_exchanges; SSN-like numbers in the question are replaced before use or storage; case figures are dollar amounts and codes only, with no names; a case is read only through the case service, which enforces visibility.
  * Access: any signed-in person while the chat is enabled; case questions need access to that case; `config:admin` turns the chat on or off; `audit:read` lists everyone's exchanges (others see their own).
  */
-import { createHash, randomUUID } from "node:crypto";
-import { z } from "zod";
-import type { Db } from "../../db/client.js";
-import { one, q } from "../../db/client.js";
-import type { AgencyConfig } from "../../config.js";
-import type { Audit } from "../../audit/chain.js";
-import { Policy, type Principal } from "../../policy/permissions.js";
-import { loadRuleRecords, type RuleRecord } from "../../rules/index.js";
-import { DomainError } from "../errors.js";
-import { hostedProviders } from "./anthropic.js";
+import {createHash, randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import type {Db} from '../../db/client.js';
+import {one, q} from '../../db/client.js';
+import type {AgencyConfig} from '../../config.js';
+import type {Audit} from '../../audit/chain.js';
+import {Policy, type Principal} from '../../policy/permissions.js';
+import {loadRuleRecords, type RuleRecord} from '../../rules/index.js';
+import {DomainError} from '../errors.js';
+import {hostedProviders} from './anthropic.js';
 import {
   checkModelOutput,
   providerFor,
   type ComputedFact,
   type ModelProvider,
   type Passage,
-} from "./provider.js";
+} from './provider.js';
 import {
   citationFor,
   retrieve,
@@ -34,14 +34,14 @@ import {
   sources,
   visibleTo,
   type Chunk,
-} from "./retrieval.js";
-import { uncoveredParts } from "./coverage.js";
-import type { ManualService } from "../manual.js";
+} from './retrieval.js';
+import {uncoveredParts} from './coverage.js';
+import type {ManualService} from '../manual.js';
 
 const usd = (c: number) =>
-  "$" + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
+  '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 const SSN = /\b\d{3}-\d{2}-\d{4}\b|\b\d{9}\b/g;
-const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const AskSchema = z
   .object({
     question: z.string().trim().min(3).max(1000),
@@ -53,7 +53,7 @@ const AskSchema = z
       .optional(),
   })
   .strict();
-export const SWITCH_KEY = "policy_chat";
+export const SWITCH_KEY = 'policy_chat';
 
 export interface ChatAnswer {
   id: string;
@@ -61,7 +61,7 @@ export interface ChatAnswer {
   threadId: string;
   /** 'model' when a configured model worded the answer from the material below; 'retrieval_only' when no model is configured; 'no_answer' when the configured model engine failed,
    *  so nothing is shown in its place (X-19.12). The service writes no sentences of its own. */
-  mode: "retrieval_only" | "model" | "no_answer";
+  mode: 'retrieval_only' | 'model' | 'no_answer';
   /** Present only when a model composed it and it passed the checks. */
   answer: string | null;
   /** What the answer rests on: passages retrieved for the question and values the rules engine computed for the case. */
@@ -82,12 +82,12 @@ export interface ChatAnswer {
 /** Sent to a streaming client as the work proceeds: the sources first (before any model call), then the finished answer. */
 export type ChatEvent =
   | {
-      type: "sources";
-      passages: ChatAnswer["passages"];
+      type: 'sources';
+      passages: ChatAnswer['passages'];
       computed: ComputedFact[];
     }
-  | { type: "answer"; answer: ChatAnswer };
-type CaseReader = { get(p: Principal, id: string): Promise<any> };
+  | {type: 'answer'; answer: ChatAnswer};
+type CaseReader = {get(p: Principal, id: string): Promise<any>};
 
 /**
  * Policy chat. The rules engine computes; stored rules and source text are retrieved and cited; a model, when one is configured, only words
@@ -96,17 +96,17 @@ type CaseReader = { get(p: Principal, id: string): Promise<any> };
 export class PolicyChatService {
   readonly policy: Policy;
   private provider: ModelProvider;
-  private ruleCache?: { fp: string; rules: RuleRecord[] };
+  private ruleCache?: {fp: string; rules: RuleRecord[]};
   /** Rule records, reloaded only when the table changes. The fingerprint (row count, latest update time) costs one small query; every write to a rule row sets updated_at, so a change on any server instance is seen on the next ask. */
   private async rules(): Promise<RuleRecord[]> {
     const f = await one<any>(
       this.db,
-      "SELECT count(*)::int AS n, max(updated_at)::text AS m FROM rule_records",
+      'SELECT count(*)::int AS n, max(updated_at)::text AS m FROM rule_records',
       [],
     );
     const fp = `${f?.n}|${f?.m}`;
     if (this.ruleCache?.fp !== fp)
-      this.ruleCache = { fp, rules: await loadRuleRecords(this.db) };
+      this.ruleCache = {fp, rules: await loadRuleRecords(this.db)};
     return this.ruleCache.rules;
   }
 
@@ -117,10 +117,10 @@ export class PolicyChatService {
     private cases: CaseReader,
     private today: () => string,
     providers: Record<string, () => ModelProvider> = {},
-    private manual?: Pick<ManualService, "chunksFor">,
+    private manual?: Pick<ManualService, 'chunksFor'>,
   ) {
     this.policy = new Policy(cfg);
-    this.provider = providerFor(cfg.policyChat?.provider ?? "placeholder", {
+    this.provider = providerFor(cfg.policyChat?.provider ?? 'placeholder', {
       ...hostedProviders(cfg.policyChat, cfg.outboundHosts),
       ...providers,
     });
@@ -129,7 +129,7 @@ export class PolicyChatService {
   async status() {
     const row = await one<any>(
       this.db,
-      "SELECT enabled, reason, changed_at FROM feature_switches WHERE agency_id=$1 AND key=$2",
+      'SELECT enabled, reason, changed_at FROM feature_switches WHERE agency_id=$1 AND key=$2',
       [this.cfg.agencyId, SWITCH_KEY],
     );
     const configOn = this.cfg.policyChat?.enabled !== false;
@@ -140,32 +140,32 @@ export class PolicyChatService {
       provider: this.provider.id,
       modelConfigured: this.provider.configured(),
       available: Object.entries(hostedProviders(this.cfg.policyChat)).map(
-        ([name, make]) => ({ name, keyPresent: make().configured() }),
+        ([name, make]) => ({name, keyPresent: make().configured()}),
       ),
     };
   }
 
   /** X-10.5: the agency administrator can turn the chat off and on. A reason is required either way, and the change is audited. */
   async setSwitch(p: Principal, enabled: boolean, reason: string) {
-    if (p.kind !== "human" || !this.policy.has(p, "config:admin")) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'config:admin')) {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: "policy_chat.switch",
-        resourceType: "policy_chat",
-        outcome: "deny",
-        detail: { reason: "no permission" },
+        action: 'policy_chat.switch',
+        resourceType: 'policy_chat',
+        outcome: 'deny',
+        detail: {reason: 'no permission'},
       });
       throw new DomainError(
-        "forbidden",
-        "Only a system administrator can turn the policy chat on or off",
+        'forbidden',
+        'Only a system administrator can turn the policy chat on or off',
         403,
       );
     }
     if (reason.trim().length < 5)
       throw new DomainError(
-        "reason_required",
-        "Give a reason for the change",
+        'reason_required',
+        'Give a reason for the change',
         400,
       );
     await this.db.query(
@@ -176,10 +176,10 @@ export class PolicyChatService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "policy_chat.switch",
-      resourceType: "policy_chat",
-      outcome: "success",
-      detail: { enabled, reason: reason.trim() },
+      action: 'policy_chat.switch',
+      resourceType: 'policy_chat',
+      outcome: 'success',
+      detail: {enabled, reason: reason.trim()},
     });
     return this.status();
   }
@@ -190,10 +190,10 @@ export class PolicyChatService {
     emit?: (e: ChatEvent) => void,
   ): Promise<ChatAnswer> {
     const b = AskSchema.parse(input);
-    if (p.kind !== "human")
+    if (p.kind !== 'human')
       throw new DomainError(
-        "forbidden",
-        "Only people can use the policy chat",
+        'forbidden',
+        'Only people can use the policy chat',
         403,
       );
     const st = await this.status();
@@ -201,33 +201,33 @@ export class PolicyChatService {
       await this.audit.append({
         actorId: p.id,
         actorRoles: p.roles,
-        action: "policy_chat.ask",
-        resourceType: "policy_chat",
-        outcome: "deny",
-        detail: { reason: "switched off" },
+        action: 'policy_chat.ask',
+        resourceType: 'policy_chat',
+        outcome: 'deny',
+        detail: {reason: 'switched off'},
       });
-      throw new DomainError("disabled", "The policy chat is turned off", 503);
+      throw new DomainError('disabled', 'The policy chat is turned off', 503);
     }
-    const question = b.question.replace(SSN, "[number removed]");
+    const question = b.question.replace(SSN, '[number removed]');
     let caseId = b.caseId;
     let earlier: string[] = [];
     if (b.threadId) {
       const t = await one<any>(
         this.db,
-        "SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2",
+        'SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2',
         [b.threadId, this.cfg.agencyId],
       );
       if (!t || t.user_id !== p.id)
-        throw new DomainError("not_found", "Conversation not found", 404);
+        throw new DomainError('not_found', 'Conversation not found', 404);
       caseId = t.case_id ?? caseId;
       earlier = (
         await q<any>(
           this.db,
-          "SELECT question FROM policy_chat_exchanges WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 4",
+          'SELECT question FROM policy_chat_exchanges WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 4',
           [b.threadId],
         )
       )
-        .map((r) => r.question)
+        .map(r => r.question)
         .reverse();
     }
     let rulesInForceOn = b.rulesInForceOn ?? this.today();
@@ -243,36 +243,36 @@ export class PolicyChatService {
         computed = [
           {
             id: `case:${caseId}:allotA`,
-            label: "Allotment the State authorized for the sample month",
+            label: 'Allotment the State authorized for the sample month',
             value:
               V.authorizedCents === null || V.authorizedCents === undefined
-                ? "not recorded yet"
+                ? 'not recorded yet'
                 : usd(V.authorizedCents),
           },
           {
             id: `case:${caseId}:allotB`,
-            label: "Allotment from the QC figures",
+            label: 'Allotment from the QC figures',
             value: usd(V.b.allot),
           },
           {
             id: `case:${caseId}:amount`,
-            label: "Error amount",
+            label: 'Error amount',
             value: usd(V.amt),
           },
           {
             id: `case:${caseId}:tolerance`,
-            label: "Error tolerance threshold",
-            value: tol === null ? "not yet published by FNA" : usd(tol),
+            label: 'Error tolerance threshold',
+            value: tol === null ? 'not yet published by FNA' : usd(tol),
           },
           {
             id: `case:${caseId}:counts`,
-            label: "Counts toward the error rate",
+            label: 'Counts toward the error rate',
             value:
-              V.over === null ? "cannot be decided" : V.over ? "yes" : "no",
+              V.over === null ? 'cannot be decided' : V.over ? 'yes' : 'no',
           },
           {
             id: `case:${caseId}:item8`,
-            label: "FNS-380-1 Item 8 code",
+            label: 'FNS-380-1 Item 8 code',
             value: String(V.item8),
           },
         ];
@@ -284,10 +284,10 @@ export class PolicyChatService {
 
     const rules = await this.rules();
     const forced: Passage[] = ruleChunks(
-      rules.filter((r) => traceRuleIds.includes(r.id)),
+      rules.filter(r => traceRuleIds.includes(r.id)),
       rulesInForceOn,
       this.cfg.brand.stateCode,
-    ).map((c) => ({
+    ).map(c => ({
       id: c.id,
       label: `${c.label} - ${c.citation}`,
       text: c.text.slice(0, 900),
@@ -298,13 +298,13 @@ export class PolicyChatService {
       rulesInForceOn,
       this.cfg.brand.stateCode,
       this.cfg.policyChat?.maxPassages ?? 6,
-      earlier.slice(-1).join(" "),
+      earlier.slice(-1).join(' '),
     );
     const max = this.cfg.policyChat?.maxPassages ?? 6;
     const manualHits: Chunk[] = this.manual
       ? await this.manual.chunksFor(question, Math.ceil(max / 2))
       : [];
-    const fromManual: Passage[] = manualHits.map((c) => ({
+    const fromManual: Passage[] = manualHits.map(c => ({
       id: c.id,
       label: `${c.label} - ${c.citation}`,
       text: c.text.slice(0, 900),
@@ -313,36 +313,35 @@ export class PolicyChatService {
       ...forced,
       ...[...found, ...fromManual].filter(
         (f, i, all) =>
-          !forced.some((x) => x.id === f.id) &&
-          all.findIndex((y) => y.id === f.id) === i,
+          !forced.some(x => x.id === f.id) &&
+          all.findIndex(y => y.id === f.id) === i,
       ),
     ].slice(0, max + forced.length + fromManual.length);
 
-    const shown = passages.map((x) => ({
+    const shown = passages.map(x => ({
       ...x,
-      ...(x.id.startsWith("manual:")
+      ...(x.id.startsWith('manual:')
         ? {
             id: x.id,
-            citation: manualHits.find((c) => c.id === x.id)?.citation ?? x.id,
+            citation: manualHits.find(c => c.id === x.id)?.citation ?? x.id,
           }
         : citationFor(x.id, rules)),
     }));
     const manualMax = Math.max(1, Math.ceil(max / 2));
-    const notCoveredBySources = await uncoveredParts(question, async (part) => [
+    const notCoveredBySources = await uncoveredParts(question, async part => [
       ...ruleIndex(rules, rulesInForceOn, this.cfg.brand.stateCode)
         .search(part, max)
-        .map((h) => h.chunk),
+        .map(h => h.chunk),
       ...sources()
         .search(part, max * 8)
-        .filter((h) => visibleTo(h.chunk, this.cfg.brand.stateCode))
+        .filter(h => visibleTo(h.chunk, this.cfg.brand.stateCode))
         .slice(0, max)
-        .map((h) => h.chunk),
+        .map(h => h.chunk),
       ...(this.manual ? await this.manual.chunksFor(part, manualMax) : []),
     ]);
-    emit?.({ type: "sources", passages: shown, computed });
+    emit?.({type: 'sources', passages: shown, computed});
     let answer: string | null = null;
-    let mode: ChatAnswer["mode"] = "retrieval_only";
-    let cites = passages.map((x) => x.id);
+    let mode: ChatAnswer['mode'] = 'retrieval_only';
     let modelRejected: string | undefined;
 
     if (this.provider.configured() && passages.length + computed.length > 0) {
@@ -360,22 +359,21 @@ export class PolicyChatService {
         if (problem) modelRejected = problem;
         else {
           answer = out.text;
-          mode = "model";
-          cites = out.cites;
+          mode = 'model';
         }
       } catch (e: any) {
         // X-19.12: an engine error is a refusal. The sources alone are a weaker answer, so none are shown in its place.
         modelRejected = `provider error: ${String(e?.message ?? e).slice(0, 160)}`;
-        mode = "no_answer";
+        mode = 'no_answer';
       }
     }
-    const refused = mode === "no_answer";
+    const refused = mode === 'no_answer';
 
     const id = randomUUID();
     const threadId = b.threadId ?? randomUUID();
     if (!b.threadId)
       await this.db.query(
-        "INSERT INTO policy_chat_threads (id,agency_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)",
+        'INSERT INTO policy_chat_threads (id,agency_id,user_id,case_id,title) VALUES ($1,$2,$3,$4,$5)',
         [
           threadId,
           this.cfg.agencyId,
@@ -386,12 +384,12 @@ export class PolicyChatService {
       );
     const head =
       (
-        await one<{ hash: string }>(
+        await one<{hash: string}>(
           this.db,
-          "SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1",
+          'SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
           [this.cfg.agencyId],
         )
-      )?.hash ?? "0".repeat(64);
+      )?.hash ?? '0'.repeat(64);
     const computedJson = JSON.stringify(computed);
     const keepDays = this.cfg.policyChat?.keepDays;
     // X-19.14: the State's period, counted from the day asked. With no period set, no date, so the sweep never removes the exchange.
@@ -418,7 +416,7 @@ export class PolicyChatService {
         mode,
         this.provider.id,
         modelRejected ?? null,
-        JSON.stringify(passages.map((x) => ({ id: x.id, label: x.label }))),
+        JSON.stringify(passages.map(x => ({id: x.id, label: x.label}))),
         computedJson,
         sha(computedJson),
         head,
@@ -430,16 +428,16 @@ export class PolicyChatService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "policy_chat.ask",
-      resourceType: caseId ? "case" : "policy_chat",
+      action: 'policy_chat.ask',
+      resourceType: caseId ? 'case' : 'policy_chat',
       resourceId: caseId ?? id,
-      outcome: "success",
+      outcome: 'success',
       detail: {
         exchangeId: id,
         threadId,
         mode,
         provider: this.provider.id,
-        passageIds: passages.map((x) => x.id),
+        passageIds: passages.map(x => x.id),
         computedHash: sha(computedJson),
         modelRejected: modelRejected ?? null,
         notCoveredBySources,
@@ -458,7 +456,7 @@ export class PolicyChatService {
       provider: this.provider.id,
       modelRejected,
     };
-    emit?.({ type: "answer", answer: result });
+    emit?.({type: 'answer', answer: result});
     return result;
   }
 
@@ -469,29 +467,29 @@ export class PolicyChatService {
     decision: unknown,
     note?: string,
   ) {
-    const d = z.enum(["used", "not_useful", "wrong"]).parse(decision);
+    const d = z.enum(['used', 'not_useful', 'wrong']).parse(decision);
     const ex = await one<any>(
       this.db,
-      "SELECT id, asked_by FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2",
+      'SELECT id, asked_by FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2',
       [exchangeId, this.cfg.agencyId],
     );
     if (!ex || ex.asked_by !== p.id)
-      throw new DomainError("not_found", "Answer not found", 404);
+      throw new DomainError('not_found', 'Answer not found', 404);
     const id = randomUUID();
     await this.db.query(
-      "INSERT INTO policy_chat_feedback (id,agency_id,exchange_id,user_id,decision,note) VALUES ($1,$2,$3,$4,$5,$6)",
+      'INSERT INTO policy_chat_feedback (id,agency_id,exchange_id,user_id,decision,note) VALUES ($1,$2,$3,$4,$5,$6)',
       [id, this.cfg.agencyId, exchangeId, p.id, d, note?.slice(0, 500) ?? null],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "policy_chat.decision",
-      resourceType: "policy_chat",
+      action: 'policy_chat.decision',
+      resourceType: 'policy_chat',
       resourceId: exchangeId,
-      outcome: "success",
-      detail: { exchangeId, decision: d },
+      outcome: 'success',
+      detail: {exchangeId, decision: d},
     });
-    return { id, exchangeId, decision: d };
+    return {id, exchangeId, decision: d};
   }
 
   /** Your conversations, newest first. */
@@ -508,10 +506,10 @@ export class PolicyChatService {
   async thread(p: Principal, threadId: string) {
     const t = await one<any>(
       this.db,
-      "SELECT id, title, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2 AND user_id=$3",
+      'SELECT id, title, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2 AND user_id=$3',
       [threadId, this.cfg.agencyId, p.id],
     );
-    if (!t) throw new DomainError("not_found", "Conversation not found", 404);
+    if (!t) throw new DomainError('not_found', 'Conversation not found', 404);
     const rows = await q<any>(
       this.db,
       `SELECT e.id, e.question, e.as_of AS "rulesInForceOn", e.answer, e.mode, e.provider, e.passages, e.computed, e.not_covered_by_sources, e.audit_head AS "auditHead", e.created_at AS "at",
@@ -521,26 +519,26 @@ export class PolicyChatService {
     );
     const rules = await this.rules();
     const textFor = (id: string, rulesInForceOn: string): string | undefined =>
-      (id.startsWith("src:")
+      (id.startsWith('src:')
         ? sources().chunks
         : ruleIndex(rules, rulesInForceOn, this.cfg.brand.stateCode).chunks
-      ).find((c) => c.id === id)?.text;
+      ).find(c => c.id === id)?.text;
     return {
       id: t.id,
       title: t.title,
       caseId: t.case_id,
       // A refused answer shows nothing in its place, now or later (X-19.12); the stored row still holds what reached the engine.
-      exchanges: rows.map((r) => ({
+      exchanges: rows.map(r => ({
         ...r,
         passages:
-          r.mode === "no_answer"
+          r.mode === 'no_answer'
             ? []
             : JSON.parse(r.passages).map((x: any) => ({
                 ...x,
                 ...citationFor(x.id, rules),
                 text: textFor(x.id, r.rulesInForceOn),
               })),
-        computed: r.mode === "no_answer" ? [] : JSON.parse(r.computed),
+        computed: r.mode === 'no_answer' ? [] : JSON.parse(r.computed),
         notCoveredBySources: JSON.parse(r.not_covered_by_sources),
       })),
     };
@@ -548,7 +546,7 @@ export class PolicyChatService {
 
   /** A person sees their own exchanges; an auditor sees all of them. */
   async list(p: Principal, caseId?: string) {
-    const all = this.policy.has(p, "audit:read");
+    const all = this.policy.has(p, 'audit:read');
     return q(
       this.db,
       `SELECT id, asked_by AS "askedBy", case_id AS "caseId", as_of AS "rulesInForceOn", question, answer, mode, provider, model_rejected_reason AS "modelRejected", not_covered_by_sources AS "notCoveredBySources", computed_hash AS "computedHash", audit_head AS "auditHead", to_char(keep_until, 'YYYY-MM-DD') AS "keepUntil", hold AS "hold", hold_reason AS "holdReason", created_at AS "at"

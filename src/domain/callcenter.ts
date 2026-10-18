@@ -8,18 +8,18 @@
  * Data handled: raw phone numbers are never stored (keyed hash only); staff screens show a masked name (first initial and surname); callback needs recorded client consent; every action is audited.
  * Access: `intake:call` (service account) to report calls; `call:handle` (human staff) to subscribe, answer, complete and work callbacks.
  */
-import { randomUUID } from "node:crypto";
-import { z } from "zod";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
-import { DomainError } from "./errors.js";
-import { callerHash } from "./callHash.js";
+import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {DomainError} from './errors.js';
+import {callerHash} from './callHash.js';
 
 export interface PopEvent {
-  type: "screen_pop";
+  type: 'screen_pop';
   callId: string;
   caseId: string | null;
   reviewNo: string | null;
@@ -31,7 +31,7 @@ type Sink = (e: PopEvent) => void;
 
 /** "J. Smith" from "Jane Smith": a first initial and surname, never the full name. */
 export const maskName = (n: string | null | undefined): string | null => {
-  const p = (n ?? "").trim().split(/\s+/).filter(Boolean);
+  const p = (n ?? '').trim().split(/\s+/).filter(Boolean);
   return p.length === 0
     ? null
     : p.length === 1
@@ -53,14 +53,14 @@ export class CallCenterService {
   private on() {
     if (!this.cfg.callCenter?.enabled)
       throw new DomainError(
-        "CALLCENTER_DISABLED",
-        "The call-center module is not enabled for this state.",
+        'CALLCENTER_DISABLED',
+        'The call-center module is not enabled for this state.',
         404,
       );
     if (!process.env.CALL_HASH_KEY)
       throw new DomainError(
-        "CALLCENTER_NOT_CONFIGURED",
-        "The call-center module needs its caller-matching key (CALL_HASH_KEY).",
+        'CALLCENTER_NOT_CONFIGURED',
+        'The call-center module needs its caller-matching key (CALL_HASH_KEY).',
         503,
       );
     return this.cfg.callCenter;
@@ -74,12 +74,12 @@ export class CallCenterService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: "call",
+      resourceType: 'call',
       resourceId: undefined,
-      outcome: "deny",
-      detail: { reason: why },
+      outcome: 'deny',
+      detail: {reason: why},
     });
-    throw new DomainError("forbidden", why, 403);
+    throw new DomainError('forbidden', why, 403);
   }
   private can(p: Principal, perm: string) {
     return this.policy.has(p, perm);
@@ -88,17 +88,17 @@ export class CallCenterService {
   /** What a caller hears first: language choice, and the TTY / relay-service notice. */
   menu() {
     const c = this.on();
-    return { languages: c.languages, ttyNotice: c.ttyNotice };
+    return {languages: c.languages, ttyNotice: c.ttyNotice};
   }
 
   /** The phone system reports an inbound call (service account). The caller is matched by keyed hash; staff see a masked name. */
   async inbound(
     p: Principal,
     input: unknown,
-  ): Promise<{ callId: string; matched: boolean }> {
+  ): Promise<{callId: string; matched: boolean}> {
     const c = this.on();
-    if (!this.can(p, "intake:call"))
-      return this.deny(p, "call.inbound", "no permission to report calls");
+    if (!this.can(p, 'intake:call'))
+      return this.deny(p, 'call.inbound', 'no permission to report calls');
     const b = z
       .object({
         number: z.string().min(7).max(20),
@@ -107,29 +107,29 @@ export class CallCenterService {
       })
       .strict()
       .parse(input);
-    const lang = c.languages.some((l) => l.code === b.language)
+    const lang = c.languages.some(l => l.code === b.language)
       ? b.language!
       : c.languages[0].code;
     const h = callerHash(b.number)!;
     const pref = await one<any>(
       this.db,
-      `SELECT case_ref FROM contact_preferences WHERE agency_id=$1 AND address_hash=$2 AND channel IN ('voice','sms') ORDER BY updated_at DESC LIMIT 1`,
+      "SELECT case_ref FROM contact_preferences WHERE agency_id=$1 AND address_hash=$2 AND channel IN ('voice','sms') ORDER BY updated_at DESC LIMIT 1",
       [this.cfg.agencyId, h],
     );
     const cs = pref
       ? await one<any>(
           this.db,
-          "SELECT id, review_no, data FROM cases WHERE agency_id=$1 AND (review_no=$2 OR case_number=$2)",
+          'SELECT id, review_no, data FROM cases WHERE agency_id=$1 AND (review_no=$2 OR case_number=$2)',
           [this.cfg.agencyId, pref.case_ref],
         )
       : null;
     const callId = randomUUID();
     await this.db.query(
-      "INSERT INTO call_records (id,agency_id,direction,caller_hash,case_id,language,queue) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+      'INSERT INTO call_records (id,agency_id,direction,caller_hash,case_id,language,queue) VALUES ($1,$2,$3,$4,$5,$6,$7)',
       [
         callId,
         this.cfg.agencyId,
-        "inbound",
+        'inbound',
         h,
         cs?.id ?? null,
         lang,
@@ -139,14 +139,14 @@ export class CallCenterService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "call.inbound",
-      resourceType: "call",
+      action: 'call.inbound',
+      resourceType: 'call',
       resourceId: callId,
-      outcome: "success",
-      detail: { matched: !!cs, language: lang },
+      outcome: 'success',
+      detail: {matched: !!cs, language: lang},
     });
     this.pop({
-      type: "screen_pop",
+      type: 'screen_pop',
       callId,
       caseId: cs?.id ?? null,
       reviewNo: cs?.review_no ?? null,
@@ -154,7 +154,7 @@ export class CallCenterService {
       language: lang,
       at: new Date().toISOString(),
     });
-    return { callId, matched: !!cs };
+    return {callId, matched: !!cs};
   }
 
   private pop(e: PopEvent) {
@@ -169,8 +169,8 @@ export class CallCenterService {
   /** Staff screen subscription (server-sent events). Returns an unsubscribe function. */
   async subscribe(p: Principal, sink: Sink): Promise<() => void> {
     this.on();
-    if (p.kind !== "human" || !this.can(p, "call:handle"))
-      return this.deny(p, "call.subscribe", "no permission to take calls");
+    if (p.kind !== 'human' || !this.can(p, 'call:handle'))
+      return this.deny(p, 'call.subscribe', 'no permission to take calls');
     const set = this.sinks.get(this.cfg.agencyId) ?? new Set<Sink>();
     set.add(sink);
     this.sinks.set(this.cfg.agencyId, set);
@@ -182,51 +182,51 @@ export class CallCenterService {
   async answer(
     p: Principal,
     callId: string,
-    recording: "given" | "declined" | "not_asked",
+    recording: 'given' | 'declined' | 'not_asked',
   ) {
     this.on();
-    if (p.kind !== "human" || !this.can(p, "call:handle"))
-      return this.deny(p, "call.answer", "no permission to take calls");
-    z.enum(["given", "declined", "not_asked"]).parse(recording);
+    if (p.kind !== 'human' || !this.can(p, 'call:handle'))
+      return this.deny(p, 'call.answer', 'no permission to take calls');
+    z.enum(['given', 'declined', 'not_asked']).parse(recording);
     const r = await this.db.query(
-      `UPDATE call_records SET status='answered', handled_by=$3, recording_consent=$4 WHERE id=$1 AND agency_id=$2 AND status='ringing' RETURNING id`,
+      "UPDATE call_records SET status='answered', handled_by=$3, recording_consent=$4 WHERE id=$1 AND agency_id=$2 AND status='ringing' RETURNING id",
       [callId, this.cfg.agencyId, p.id, recording],
     );
     if (!r.rows.length)
-      throw new DomainError("wrong_state", "Call is not ringing", 409);
+      throw new DomainError('wrong_state', 'Call is not ringing', 409);
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "call.answer",
-      resourceType: "call",
+      action: 'call.answer',
+      resourceType: 'call',
       resourceId: callId,
-      outcome: "success",
-      detail: { recording },
+      outcome: 'success',
+      detail: {recording},
     });
   }
   /** Recording may only start if consent was given, or the state does not require all-party consent. */
-  recordingAllowed(consent: "given" | "declined" | "not_asked"): boolean {
+  recordingAllowed(consent: 'given' | 'declined' | 'not_asked'): boolean {
     const c = this.on();
     return (
-      consent === "given" ||
-      (consent === "not_asked" && !c.recordingRequiresAllPartyConsent)
+      consent === 'given' ||
+      (consent === 'not_asked' && !c.recordingRequiresAllPartyConsent)
     );
   }
   async complete(p: Principal, callId: string) {
     this.on();
-    if (p.kind !== "human" || !this.can(p, "call:handle"))
-      return this.deny(p, "call.complete", "no permission to take calls");
+    if (p.kind !== 'human' || !this.can(p, 'call:handle'))
+      return this.deny(p, 'call.complete', 'no permission to take calls');
     await this.db.query(
-      `UPDATE call_records SET status='completed', ended_at=now() WHERE id=$1 AND agency_id=$2 AND status='answered' AND handled_by=$3`,
+      "UPDATE call_records SET status='completed', ended_at=now() WHERE id=$1 AND agency_id=$2 AND status='answered' AND handled_by=$3",
       [callId, this.cfg.agencyId, p.id],
     );
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "call.complete",
-      resourceType: "call",
+      action: 'call.complete',
+      resourceType: 'call',
       resourceId: callId,
-      outcome: "success",
+      outcome: 'success',
       detail: {},
     });
   }
@@ -235,35 +235,35 @@ export class CallCenterService {
   async requestCallback(
     p: Principal,
     input: unknown,
-  ): Promise<{ id: string; dueAt: string }> {
+  ): Promise<{id: string; dueAt: string}> {
     const c = this.on();
-    if (p.kind !== "human" || !this.can(p, "call:handle"))
-      return this.deny(p, "call.callback", "no permission to take calls");
+    if (p.kind !== 'human' || !this.can(p, 'call:handle'))
+      return this.deny(p, 'call.callback', 'no permission to take calls');
     const b = z
-      .object({ caseId: z.string(), language: z.string().max(10).optional() })
+      .object({caseId: z.string(), language: z.string().max(10).optional()})
       .strict()
       .parse(input);
     const cs = await one<any>(
       this.db,
-      "SELECT review_no FROM cases WHERE id=$1 AND agency_id=$2",
+      'SELECT review_no FROM cases WHERE id=$1 AND agency_id=$2',
       [b.caseId, this.cfg.agencyId],
     );
-    if (!cs) throw new DomainError("not_found", "Case not found", 404);
+    if (!cs) throw new DomainError('not_found', 'Case not found', 404);
     const ok = await one<any>(
       this.db,
-      `SELECT 1 FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel IN ('voice','sms') AND consent='granted'`,
+      "SELECT 1 FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel IN ('voice','sms') AND consent='granted'",
       [this.cfg.agencyId, cs.review_no],
     );
     if (!ok)
       throw new DomainError(
-        "NO_CONSENT",
-        "The client has not agreed to be called back.",
+        'NO_CONSENT',
+        'The client has not agreed to be called back.',
         409,
       );
     const id = randomUUID(),
       due = new Date(Date.now() + c.callbackWithinHours * 3_600_000);
     await this.db.query(
-      "INSERT INTO callback_requests (id,agency_id,case_id,language,due_at,created_by) VALUES ($1,$2,$3,$4,$5,$6)",
+      'INSERT INTO callback_requests (id,agency_id,case_id,language,due_at,created_by) VALUES ($1,$2,$3,$4,$5,$6)',
       [
         id,
         this.cfg.agencyId,
@@ -276,66 +276,66 @@ export class CallCenterService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "call.callback",
-      resourceType: "call",
+      action: 'call.callback',
+      resourceType: 'call',
       resourceId: id,
-      outcome: "success",
-      detail: { caseId: b.caseId },
+      outcome: 'success',
+      detail: {caseId: b.caseId},
     });
-    return { id, dueAt: due.toISOString() };
+    return {id, dueAt: due.toISOString()};
   }
   async callbacks(p: Principal) {
     this.on();
-    if (p.kind !== "human" || !this.can(p, "call:handle"))
-      return this.deny(p, "call.callbacks", "no permission to take calls");
+    if (p.kind !== 'human' || !this.can(p, 'call:handle'))
+      return this.deny(p, 'call.callbacks', 'no permission to take calls');
     return q(
       this.db,
-      `SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN ('pending','claimed') ORDER BY r.due_at LIMIT 200`,
+      'SELECT r.id, c.review_no AS "reviewNo", r.language, r.due_at AS "dueAt", r.status, r.due_at < now() AS overdue FROM callback_requests r JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.status IN (\'pending\',\'claimed\') ORDER BY r.due_at LIMIT 200',
       [this.cfg.agencyId],
     );
   }
   async claimCallback(p: Principal, id: string) {
     this.on();
-    if (p.kind !== "human" || !this.can(p, "call:handle"))
-      return this.deny(p, "call.claim", "no permission to take calls");
+    if (p.kind !== 'human' || !this.can(p, 'call:handle'))
+      return this.deny(p, 'call.claim', 'no permission to take calls');
     const r = await this.db.query(
-      `UPDATE callback_requests SET status='claimed', claimed_by=$3 WHERE id=$1 AND agency_id=$2 AND status='pending' RETURNING id`,
+      "UPDATE callback_requests SET status='claimed', claimed_by=$3 WHERE id=$1 AND agency_id=$2 AND status='pending' RETURNING id",
       [id, this.cfg.agencyId, p.id],
     );
     if (!r.rows.length)
-      throw new DomainError("wrong_state", "Already claimed or closed", 409);
+      throw new DomainError('wrong_state', 'Already claimed or closed', 409);
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "call.claim",
-      resourceType: "call",
+      action: 'call.claim',
+      resourceType: 'call',
       resourceId: id,
-      outcome: "success",
+      outcome: 'success',
       detail: {},
     });
   }
   async finishCallback(p: Principal, id: string, outcome: string) {
     this.on();
-    if (p.kind !== "human" || !this.can(p, "call:handle"))
-      return this.deny(p, "call.finish", "no permission to take calls");
+    if (p.kind !== 'human' || !this.can(p, 'call:handle'))
+      return this.deny(p, 'call.finish', 'no permission to take calls');
     const o = z.string().trim().min(3).max(300).parse(outcome);
     const r = await this.db.query(
-      `UPDATE callback_requests SET status='done', outcome=$4 WHERE id=$1 AND agency_id=$2 AND status='claimed' AND claimed_by=$3 RETURNING case_id`,
+      "UPDATE callback_requests SET status='done', outcome=$4 WHERE id=$1 AND agency_id=$2 AND status='claimed' AND claimed_by=$3 RETURNING case_id",
       [id, this.cfg.agencyId, p.id, o],
     );
     if (!r.rows.length)
       throw new DomainError(
-        "wrong_state",
-        "Claim it first, and only the person who claimed it can close it",
+        'wrong_state',
+        'Claim it first, and only the person who claimed it can close it',
         409,
       );
     await this.db.query(
-      "INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)",
+      'INSERT INTO contacts (id,agency_id,case_id,kind,outcome,by_user) VALUES ($1,$2,$3,$4,$5,$6)',
       [
         randomUUID(),
         this.cfg.agencyId,
         (r.rows[0] as any).case_id,
-        "Phone call",
+        'Phone call',
         `Callback: ${o}`,
         p.id,
       ],
@@ -343,10 +343,10 @@ export class CallCenterService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "call.finish",
-      resourceType: "call",
+      action: 'call.finish',
+      resourceType: 'call',
       resourceId: id,
-      outcome: "success",
+      outcome: 'success',
       detail: {},
     });
   }

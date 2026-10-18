@@ -9,157 +9,157 @@
  * Data handled: synthetic test data only (fabricated phone numbers and contact preferences); checks that messages hold only the case reference, action and phone.
  * Access: enforced by the application under test; the tests run as administrator and supervisor roles.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { NotificationService } from "../src/domain/notify/service.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {NotificationService} from '../src/domain/notify/service.js';
 import {
   ConsoleProvider,
   registerProvider,
   type Provider,
-} from "../src/domain/notify/providers.js";
-import type { Principal } from "../src/policy/permissions.js";
+} from '../src/domain/notify/providers.js';
+import type {Principal} from '../src/policy/permissions.js';
 
-const SECRET = "inbound-secret";
+const SECRET = 'inbound-secret';
 const console_ = new ConsoleProvider(SECRET);
 registerProvider(console_);
 class Flaky implements Provider {
-  name = "flaky";
+  name = 'flaky';
   calls = 0;
-  async send(): Promise<{ providerRef: string }> {
+  async send(): Promise<{providerRef: string}> {
     this.calls++;
-    throw new Error("carrier down");
+    throw new Error('carrier down');
   }
 }
 const flaky = new Flaky();
 registerProvider(flaky as any);
 
-async function world(provider = "console") {
-  const { cfg, db, audit, auth, svc } = await bootWorld((c) => {
+async function world(provider = 'console') {
+  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     if (c.notifications) c.notifications.provider = provider;
   });
   const seeded = await seedDemo(db, cfg, auth, svc, 2);
   const admin: Principal = await auth.principalOf(
-    seeded.ids["admin@demo.example"],
+    seeded.ids['admin@demo.example'],
     2,
     new Date(),
   );
   const reviewer: Principal = await auth.principalOf(
-    seeded.ids["reviewer1@demo.example"],
+    seeded.ids['reviewer1@demo.example'],
     2,
     new Date(),
   );
   console_.sent.length = 0;
   flaky.calls = 0;
-  return { n: new NotificationService(db, cfg, audit), admin, reviewer, db };
+  return {n: new NotificationService(db, cfg, audit), admin, reviewer, db};
 }
 const consent = (over: Record<string, unknown> = {}) => ({
-  caseRef: "260001",
-  channel: "sms",
-  address: "+13025550123",
-  source: "told the reviewer by phone",
-  language: "en",
-  timezone: "America/New_York",
+  caseRef: '260001',
+  channel: 'sms',
+  address: '+13025550123',
+  source: 'told the reviewer by phone',
+  language: 'en',
+  timezone: 'America/New_York',
   ...over,
 });
 const sched = (over: Record<string, unknown> = {}) => ({
-  caseRef: "260001",
-  channel: "sms",
-  template: "interview",
-  milestone: "interview-7d",
-  action: "Call to book your interview",
+  caseRef: '260001',
+  channel: 'sms',
+  template: 'interview',
+  milestone: 'interview-7d',
+  action: 'Call to book your interview',
   ...over,
 });
 
-test("reminders: nothing is sent without consent; messages hold only the case reference, the action and a phone number", async () => {
+test('reminders: nothing is sent without consent; messages hold only the case reference, the action and a phone number', async () => {
   const w = await world();
   await assert.rejects(w.n.schedule(w.admin, sched()), /not consented/);
   await assert.rejects(
     w.n.grantConsent(w.reviewer, consent()),
-    "only the notification manager records consent",
+    'only the notification manager records consent',
   );
   await w.n.grantConsent(w.admin, consent());
   const s = await w.n.schedule(
     w.admin,
-    sched({ sendAfter: "2026-10-14T15:00:00Z" }),
+    sched({sendAfter: '2026-10-14T15:00:00Z'}),
   );
   await assert.rejects(
-    w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" })),
+    w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'})),
     /already scheduled/,
-    "the same milestone is not sent twice",
+    'the same milestone is not sent twice',
   );
-  const r = await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"));
+  const r = await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'));
   assert.equal(r.sent, 1);
   assert.equal(console_.sent.length, 1);
   assert.equal(
     console_.sent[0].body,
-    "Case 260001: Call to book your interview. Call 555-0100. Reply STOP to opt out.",
+    'Case 260001: Call to book your interview. Call 555-0100. Reply STOP to opt out.',
   );
-  assert.equal(console_.sent[0].to, "+13025550123");
-  const list = (await w.n.list(w.admin, "260001")) as any[];
-  assert.equal(list[0].status, "sent");
+  assert.equal(console_.sent[0].to, '+13025550123');
+  const list = (await w.n.list(w.admin, '260001')) as any[];
+  assert.equal(list[0].status, 'sent');
   assert.ok(s.id);
-  const long = "R".repeat(60);
-  await w.n.grantConsent(w.admin, consent({ caseRef: long }));
+  const long = 'R'.repeat(60);
+  await w.n.grantConsent(w.admin, consent({caseRef: long}));
   await assert.rejects(
     w.n.schedule(
       w.admin,
-      sched({ caseRef: long, milestone: "long", action: "x".repeat(100) }),
+      sched({caseRef: long, milestone: 'long', action: 'x'.repeat(100)}),
     ),
     /limit is 160/,
-    "a text that cannot fit with the opt-out line is refused, never cut",
+    'a text that cannot fit with the opt-out line is refused, never cut',
   );
 });
 
-test("reminders: a STOP reply from the phone ends texts at once, cancels what is waiting, and is logged; a bad signature does nothing", async () => {
+test('reminders: a STOP reply from the phone ends texts at once, cancels what is waiting, and is logged; a bad signature does nothing', async () => {
   const w = await world();
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
-  const body = { from: "+13025550123", text: " stop " };
+  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  const body = {from: '+13025550123', text: ' stop '};
   await assert.rejects(
-    w.n.handleInbound({ "x-signature": "nope" }, body, "http://x"),
+    w.n.handleInbound({'x-signature': 'nope'}, body, 'http://x'),
     /Signature/,
   );
   assert.deepEqual(
     await w.n.handleInbound(
       {
-        "x-signature": createHmac("sha256", SECRET)
-          .update(JSON.stringify({ from: "+13025550123", text: "hello" }))
-          .digest("hex"),
+        'x-signature': createHmac('sha256', SECRET)
+          .update(JSON.stringify({from: '+13025550123', text: 'hello'}))
+          .digest('hex'),
       },
-      { from: "+13025550123", text: "hello" },
-      "http://x",
+      {from: '+13025550123', text: 'hello'},
+      'http://x',
     ),
-    { revoked: 0 },
+    {revoked: 0},
   );
-  const sig = createHmac("sha256", SECRET)
+  const sig = createHmac('sha256', SECRET)
     .update(JSON.stringify(body))
-    .digest("hex");
+    .digest('hex');
   assert.deepEqual(
-    await w.n.handleInbound({ "x-signature": sig }, body, "http://x"),
-    { revoked: 1 },
+    await w.n.handleInbound({'x-signature': sig}, body, 'http://x'),
+    {revoked: 1},
   );
   assert.equal(
-    (await w.n.dispatchDue(new Date("2026-10-14T15:01:00Z"))).sent,
+    (await w.n.dispatchDue(new Date('2026-10-14T15:01:00Z'))).sent,
     0,
   );
-  assert.equal(console_.sent.length, 0, "nothing was sent after STOP");
+  assert.equal(console_.sent.length, 0, 'nothing was sent after STOP');
   assert.equal(
-    ((await w.n.list(w.admin, "260001")) as any[])[0].status,
-    "cancelled",
+    ((await w.n.list(w.admin, '260001')) as any[])[0].status,
+    'cancelled',
   );
   await assert.rejects(
-    w.n.schedule(w.admin, sched({ milestone: "again" })),
+    w.n.schedule(w.admin, sched({milestone: 'again'})),
     /not consented/,
   );
   const ev = (
-    await w.db.query("SELECT event, source FROM consent_events ORDER BY at")
+    await w.db.query('SELECT event, source FROM consent_events ORDER BY at')
   ).rows as any[];
   assert.deepEqual(
-    ev.map((e) => e.event),
-    ["granted", "revoked"],
+    ev.map(e => e.event),
+    ['granted', 'revoked'],
   );
   assert.match(ev[1].source, /STOP/);
 });
@@ -170,76 +170,76 @@ test("reminders: a message due at night waits for the client's next allowed time
   // 03:00Z on 14 Oct is 23:00 in New York: inside quiet hours (21:00 to 08:00). The send moves to 08:00 New York = 12:00Z.
   const s = await w.n.schedule(
     w.admin,
-    sched({ sendAfter: "2026-10-14T03:00:00Z" }),
+    sched({sendAfter: '2026-10-14T03:00:00Z'}),
   );
-  assert.equal(s.sendAfter, "2026-10-14T12:00:00.000Z");
+  assert.equal(s.sendAfter, '2026-10-14T12:00:00.000Z');
   assert.equal(
-    (await w.n.dispatchDue(new Date("2026-10-14T05:00:00Z"))).sent,
+    (await w.n.dispatchDue(new Date('2026-10-14T05:00:00Z'))).sent,
     0,
-    "still night",
+    'still night',
   );
   assert.equal(
-    (await w.n.dispatchDue(new Date("2026-10-14T12:30:00Z"))).sent,
+    (await w.n.dispatchDue(new Date('2026-10-14T12:30:00Z'))).sent,
     1,
   );
   // A client in Los Angeles has a different night: the same instant is 20:00 there, so it goes at once.
   await w.n.grantConsent(
     w.admin,
     consent({
-      caseRef: "260002",
-      address: "+13025550124",
-      timezone: "America/Los_Angeles",
+      caseRef: '260002',
+      address: '+13025550124',
+      timezone: 'America/Los_Angeles',
     }),
   );
   const la = await w.n.schedule(
     w.admin,
     sched({
-      caseRef: "260002",
-      milestone: "la",
-      sendAfter: "2026-10-14T03:00:00Z",
+      caseRef: '260002',
+      milestone: 'la',
+      sendAfter: '2026-10-14T03:00:00Z',
     }),
   );
-  assert.equal(la.sendAfter, "2026-10-14T03:00:00.000Z");
+  assert.equal(la.sendAfter, '2026-10-14T03:00:00.000Z');
 });
 
-test("reminders: a failed send is retried on the set schedule, then shown as failed", async () => {
-  const w = await world("flaky");
+test('reminders: a failed send is retried on the set schedule, then shown as failed', async () => {
+  const w = await world('flaky');
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
-  const t0 = new Date("2026-10-14T15:01:00Z");
+  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
+  const t0 = new Date('2026-10-14T15:01:00Z');
   assert.equal((await w.n.dispatchDue(t0)).failed, 1);
   assert.equal(
     ((await w.n.list(w.admin)) as any[])[0].status,
-    "scheduled",
-    "still waiting for a retry",
+    'scheduled',
+    'still waiting for a retry',
   );
   assert.equal(
     (await w.n.dispatchDue(new Date(t0.getTime() + 60_000))).failed,
     0,
-    "not retried before its wait is over",
+    'not retried before its wait is over',
   );
   assert.equal(
     (await w.n.dispatchDue(new Date(t0.getTime() + 6 * 60_000))).failed,
     1,
-    "second try after 5 minutes",
+    'second try after 5 minutes',
   );
   assert.equal(
     (await w.n.dispatchDue(new Date(t0.getTime() + 60 * 60_000))).failed,
     1,
-    "third and last try",
+    'third and last try',
   );
   const m = ((await w.n.list(w.admin)) as any[])[0];
-  assert.equal(m.status, "failed");
+  assert.equal(m.status, 'failed');
   assert.equal(m.attempts, 3);
   assert.equal(flaky.calls, 3);
 });
 
-test("reminders: an unknown or missing provider fails closed", async () => {
-  const w = await world("not-registered");
+test('reminders: an unknown or missing provider fails closed', async () => {
+  const w = await world('not-registered');
   await w.n.grantConsent(w.admin, consent());
-  await w.n.schedule(w.admin, sched({ sendAfter: "2026-10-14T15:00:00Z" }));
+  await w.n.schedule(w.admin, sched({sendAfter: '2026-10-14T15:00:00Z'}));
   await assert.rejects(
-    w.n.dispatchDue(new Date("2026-10-14T15:01:00Z")),
+    w.n.dispatchDue(new Date('2026-10-14T15:01:00Z')),
     /not registered/,
   );
 });

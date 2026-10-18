@@ -9,34 +9,34 @@
  * Data handled: none - policy text and rules only; the question text is supplied by the caller.
  * Access: none - pure computation; caller enforces access.
  */
-import type { RuleRecord } from "../../rules/types.js";
+import type {RuleRecord} from '../../rules/types.js';
 import {
   loadSourceManifest,
   documentText,
   type SourceDocument,
-} from "../../rules/sources.js";
-import type { Passage } from "./provider.js";
+} from '../../rules/sources.js';
+import type {Passage} from './provider.js';
 
 const STOP = new Set(
-  "a an and are as at be by can do does for from has have how i if in is it its may of on or our shall should that the their there this to was what when where which who will with you your must not".split(
-    " ",
+  'a an and are as at be by can do does for from has have how i if in is it its may of on or our shall should that the their there this to was what when where which who will with you your must not'.split(
+    ' ',
   ),
 );
 export const tokens = (s: string): string[] =>
   s
     .toLowerCase()
-    .normalize("NFKC")
+    .normalize('NFKC')
     .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 1 && !STOP.has(t))
-    .map((t) =>
-      t.length > 3 && t.endsWith("s") && !t.endsWith("ss") ? t.slice(0, -1) : t,
+    .filter(t => t.length > 1 && !STOP.has(t))
+    .map(t =>
+      t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t,
     );
 
 export interface Chunk {
   id: string;
   label: string;
   text: string;
-  kind: "rule" | "source";
+  kind: 'rule' | 'source';
   citation: string;
   url?: string;
   jurisdiction?: string;
@@ -49,7 +49,7 @@ export class Bm25 {
   private avg = 0;
   constructor(readonly chunks: Chunk[]) {
     for (const c of chunks) {
-      const t = tokens(c.label + " " + c.text);
+      const t = tokens(c.label + ' ' + c.text);
       const m = new Map<string, number>();
       for (const w of t) m.set(w, (m.get(w) ?? 0) + 1);
       this.tf.push(m);
@@ -59,10 +59,10 @@ export class Bm25 {
     this.avg =
       this.len.reduce((a, b) => a + b, 0) / Math.max(1, this.len.length);
   }
-  search(query: string, k: number): { chunk: Chunk; score: number }[] {
+  search(query: string, k: number): {chunk: Chunk; score: number}[] {
     const qs = [...new Set(tokens(query))];
     const N = this.chunks.length;
-    const out: { chunk: Chunk; score: number }[] = [];
+    const out: {chunk: Chunk; score: number}[] = [];
     for (let i = 0; i < N; i++) {
       let s = 0;
       for (const w of qs) {
@@ -75,7 +75,7 @@ export class Bm25 {
           (idf * (f * 2.5)) /
           (f + 1.5 * (0.25 + (0.75 * this.len[i]) / this.avg));
       }
-      if (s > 0) out.push({ chunk: this.chunks[i], score: s });
+      if (s > 0) out.push({chunk: this.chunks[i], score: s});
     }
     return out
       .sort((a, b) => b.score - a.score || a.chunk.id.localeCompare(b.chunk.id))
@@ -87,7 +87,7 @@ export class Bm25 {
 export const visibleTo = (c: Chunk, state?: string): boolean =>
   !c.jurisdiction || c.jurisdiction === state;
 const inForce = (r: RuleRecord, rulesInForceOn: string) =>
-  r.status === "active" &&
+  r.status === 'active' &&
   r.effective.from <= rulesInForceOn &&
   (!r.effective.to || r.effective.to >= rulesInForceOn);
 
@@ -100,7 +100,7 @@ export function ruleIndex(
 ): Bm25 {
   let byKey = ruleIndexes.get(rules);
   if (!byKey) ruleIndexes.set(rules, (byKey = new Map()));
-  const key = `${rulesInForceOn}|${state ?? ""}`;
+  const key = `${rulesInForceOn}|${state ?? ''}`;
   let idx = byKey.get(key);
   if (!idx) {
     if (byKey.size >= 24) byKey.clear();
@@ -116,21 +116,21 @@ export function ruleChunks(
 ): Chunk[] {
   return rules
     .filter(
-      (r) =>
+      r =>
         inForce(r, rulesInForceOn) &&
-        (r.layer === "federal" || r.jurisdiction === state),
+        (r.layer === 'federal' || r.jurisdiction === state),
     )
-    .map((r) => ({
+    .map(r => ({
       id: `rule:${r.id}`,
-      kind: "rule" as const,
-      label: `${r.title} (${r.layer === "federal" ? "federal" : r.jurisdiction} rule, tier ${r.source.tier})`,
+      kind: 'rule' as const,
+      label: `${r.title} (${r.layer === 'federal' ? 'federal' : r.jurisdiction} rule, tier ${r.source.tier})`,
       text: [
         r.title,
-        r.source.snippet ?? "",
-        r.kind === "parameter" ? `value ${JSON.stringify(r.value)}` : "",
+        r.source.snippet ?? '',
+        r.kind === 'parameter' ? `value ${JSON.stringify(r.value)}` : '',
       ]
         .filter(Boolean)
-        .join(". "),
+        .join('. '),
       citation: r.source.citation,
       url: r.source.url,
     }));
@@ -149,24 +149,24 @@ export function sourceChunks(
     } catch {
       continue;
     }
-    let buf = "";
+    let buf = '';
     let n = 0;
     const flush = () => {
       if (buf.trim().length > 60)
         out.push({
           id: `src:${d.id}#${n++}`,
-          kind: "source",
+          kind: 'source',
           label: `${d.title}`,
           text: buf.trim(),
           citation: d.citation,
           url: d.url,
           jurisdiction: d.jurisdiction,
         });
-      buf = "";
+      buf = '';
     };
     for (const para of text.split(/(?<=[.;:])\s{1,}(?=[A-Z(§0-9])/)) {
       if (buf.length + para.length > 900) flush();
-      buf += (buf ? " " : "") + para;
+      buf += (buf ? ' ' : '') + para;
     }
     flush();
   }
@@ -184,10 +184,10 @@ export function sources(): Bm25 {
 export interface VectorIndex {
   id: string;
   configured(): boolean;
-  search(question: string, max: number): { id: string; score: number }[];
+  search(question: string, max: number): {id: string; score: number}[];
 }
 export const PlaceholderVectorIndex: VectorIndex = {
-  id: "placeholder",
+  id: 'placeholder',
   configured: () => false,
   search: () => [],
 };
@@ -204,8 +204,8 @@ export function retrieve(
   rulesInForceOn: string,
   state: string | undefined,
   max: number,
-  extraTerms = "",
-): Passage[] & { _meta?: never } {
+  extraTerms = '',
+): Passage[] & {_meta?: never} {
   const q = `${question} ${extraTerms}`;
   const r = ruleIndex(rules, rulesInForceOn, state).search(
     q,
@@ -213,29 +213,29 @@ export function retrieve(
   );
   const s = sources()
     .search(q, max * 8)
-    .filter((x) => visibleTo(x.chunk, state))
+    .filter(x => visibleTo(x.chunk, state))
     .slice(0, max);
-  let picked = [...r, ...s.filter((x) => x.score > 0)].sort(
+  let picked = [...r, ...s.filter(x => x.score > 0)].sort(
     (a, b) => b.score - a.score,
   );
   if (vectorIndex.configured()) {
     const known = new Map(
       [
         ...ruleIndex(rules, rulesInForceOn, state).chunks,
-        ...sources().chunks.filter((c) => visibleTo(c, state)),
-      ].map((c) => [c.id, c]),
+        ...sources().chunks.filter(c => visibleTo(c, state)),
+      ].map(c => [c.id, c]),
     );
-    const seen = new Set(picked.map((p) => p.chunk.id));
+    const seen = new Set(picked.map(p => p.chunk.id));
     for (const v of vectorIndex.search(q, max)) {
       const c = known.get(v.id);
       if (c && !seen.has(v.id)) {
-        picked.push({ chunk: c, score: v.score });
+        picked.push({chunk: c, score: v.score});
         seen.add(v.id);
       }
     }
   }
   picked = picked.slice(0, max);
-  return picked.map(({ chunk }) => ({
+  return picked.map(({chunk}) => ({
     id: chunk.id,
     label: `${chunk.label} - ${chunk.citation}`,
     text: chunk.text.slice(0, 900),
@@ -244,11 +244,11 @@ export function retrieve(
 export function citationFor(
   id: string,
   rules: RuleRecord[],
-): { id: string; citation: string; url?: string } {
-  if (id.startsWith("rule:")) {
-    const r = rules.find((x) => x.id === id.slice(5));
-    return { id, citation: r?.source.citation ?? id, url: r?.source.url };
+): {id: string; citation: string; url?: string} {
+  if (id.startsWith('rule:')) {
+    const r = rules.find(x => x.id === id.slice(5));
+    return {id, citation: r?.source.citation ?? id, url: r?.source.url};
   }
-  const c = sources().chunks.find((x) => x.id === id);
-  return { id, citation: c?.citation ?? id, url: c?.url };
+  const c = sources().chunks.find(x => x.id === id);
+  return {id, citation: c?.citation ?? id, url: c?.url};
 }

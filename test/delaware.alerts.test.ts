@@ -9,47 +9,47 @@
  * Data handled: synthetic test data only; checks that alert email carries the case reference but no client name, number or amount.
  * Access: enforced by the application under test; the tests run as administrator, supervisor and reviewer roles.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { AlertService } from "../src/domain/alerts.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {AlertService} from '../src/domain/alerts.js';
 import {
   ConsoleProvider,
   registerProvider,
-} from "../src/domain/notify/providers.js";
-import type { Principal } from "../src/policy/permissions.js";
+} from '../src/domain/notify/providers.js';
+import type {Principal} from '../src/policy/permissions.js';
 
-const mail = new ConsoleProvider("test-secret");
+const mail = new ConsoleProvider('test-secret');
 registerProvider(mail);
 
 async function world() {
-  const { cfg, db, audit, auth, svc } = await bootWorld();
+  const {cfg, db, audit, auth, svc} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, 4);
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
   mail.sent.length = 0;
-  return { alerts: new AlertService(db, cfg, audit), svc, db, P };
+  return {alerts: new AlertService(db, cfg, audit), svc, db, P};
 }
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 const rule = (over: Record<string, unknown> = {}) => ({
-  name: "Deadline within 30 days",
-  trigger: "days_to_deadline",
+  name: 'Deadline within 30 days',
+  trigger: 'days_to_deadline',
   threshold: 30,
-  recipients: ["reviewer", "supervisor"],
-  channels: ["in_app", "email"],
+  recipients: ['reviewer', 'supervisor'],
+  channels: ['in_app', 'email'],
   ...over,
 });
 
-test("alerts: an administrator defines a rule and it fires on the cases it should, to the people it names, once", async () => {
+test('alerts: an administrator defines a rule and it fires on the cases it should, to the people it names, once', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example"),
-    r1 = await w.P("reviewer1@demo.example"),
-    r2 = await w.P("reviewer2@demo.example"),
-    sup = await w.P("supervisor@demo.example");
+  const admin = await w.P('admin@demo.example'),
+    r1 = await w.P('reviewer1@demo.example'),
+    r2 = await w.P('reviewer2@demo.example'),
+    sup = await w.P('supervisor@demo.example');
   await assert.rejects(
     w.alerts.createRule(r1, rule()),
-    "a reviewer cannot define rules",
+    'a reviewer cannot define rules',
   );
   await w.alerts.createRule(admin, rule());
   // Seeded cases are due in the past or near future depending on their sample month; evaluate at a fixed later date so every case is within 30 days.
@@ -60,97 +60,97 @@ test("alerts: an administrator defines a rule and it fires on the cases it shoul
     boss = await w.alerts.inbox(sup);
   assert.ok(
     mine.length > 0 && theirs.length > 0 && boss.length >= mine.length,
-    "reviewers see their own cases; the supervisor sees both reviewers",
+    'reviewers see their own cases; the supervisor sees both reviewers',
   );
   const mineRefs = new Set(mine.map((a: any) => a.caseRef));
   const caseIds = (await w.svc.list(r1)).map((c: any) => c.reviewNo);
   assert.deepEqual(
     [...mineRefs].sort(),
     caseIds.sort(),
-    "reviewer 1 is alerted for exactly their own cases",
+    'reviewer 1 is alerted for exactly their own cases',
   );
   const again = await w.alerts.evaluate(days(200));
-  assert.equal(again.created, 0, "running the check again creates no repeats");
+  assert.equal(again.created, 0, 'running the check again creates no repeats');
 });
 
-test("alerts: the shipped default rules stay off until the state sets a threshold", async () => {
+test('alerts: the shipped default rules stay off until the state sets a threshold', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example"),
-    r1 = await w.P("reviewer1@demo.example");
+  const admin = await w.P('admin@demo.example'),
+    r1 = await w.P('reviewer1@demo.example');
   assert.equal((await w.alerts.installDefaults(admin)).installed, 16);
   assert.equal(
     (await w.alerts.installDefaults(admin)).installed,
     0,
-    "installing twice adds nothing",
+    'installing twice adds nothing',
   );
   assert.equal(
     (await w.alerts.evaluate(days(200))).created,
     0,
-    "defaults do nothing before configuration",
+    'defaults do nothing before configuration',
   );
   const rules = ((await w.alerts.listRules(admin)) as any[]).filter(
-    (x) => x.trigger === "days_to_deadline",
+    x => x.trigger === 'days_to_deadline',
   );
   await assert.rejects(
-    w.alerts.setRule(admin, rules[0].id, { enabled: true }),
+    w.alerts.setRule(admin, rules[0].id, {enabled: true}),
     /threshold/i,
-    "cannot be switched on without a threshold",
+    'cannot be switched on without a threshold',
   );
-  await w.alerts.setRule(admin, rules[0].id, { enabled: true, threshold: 30 });
+  await w.alerts.setRule(admin, rules[0].id, {enabled: true, threshold: 30});
   assert.ok((await w.alerts.evaluate(days(200))).created > 0);
   assert.ok((await w.alerts.inbox(r1)).length >= 0);
 });
 
-test("alerts: email carries the case reference but no client name, number or amount; a user can choose a daily digest instead", async () => {
+test('alerts: email carries the case reference but no client name, number or amount; a user can choose a daily digest instead', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example"),
-    r1 = await w.P("reviewer1@demo.example");
-  await w.alerts.createRule(admin, rule({ recipients: ["reviewer"] }));
+  const admin = await w.P('admin@demo.example'),
+    r1 = await w.P('reviewer1@demo.example');
+  await w.alerts.createRule(admin, rule({recipients: ['reviewer']}));
   await w.alerts.evaluate(days(200));
-  const individual = mail.sent.filter((m) => m.to === "reviewer1@demo.example");
-  assert.ok(individual.length > 0, "individual emails went to the reviewer");
-  const names = (await w.db.query("SELECT data FROM cases")).rows.map(
+  const individual = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
+  assert.ok(individual.length > 0, 'individual emails went to the reviewer');
+  const names = (await w.db.query('SELECT data FROM cases')).rows.map(
     (r: any) => JSON.parse(r.data).face.head as string,
   );
   for (const m of individual) {
     assert.match(m.body, /Case \d{6}/);
     for (const n of names)
-      assert.ok(!m.body.includes(n), "no client name in the email");
+      assert.ok(!m.body.includes(n), 'no client name in the email');
     assert.doesNotMatch(
       m.body,
       /\$\s?\d|SYN-\d/,
-      "no amount or case number in the email",
+      'no amount or case number in the email',
     );
   }
   // Digest mode: new alerts do not email individually; one digest lists them all.
-  await w.alerts.setPreference(r1, { mode: "digest", emailEnabled: true });
+  await w.alerts.setPreference(r1, {mode: 'digest', emailEnabled: true});
   mail.sent.length = 0;
   await w.alerts.createRule(
     admin,
-    rule({ name: "Second rule", threshold: 60, recipients: ["reviewer"] }),
+    rule({name: 'Second rule', threshold: 60, recipients: ['reviewer']}),
   );
   await w.alerts.evaluate(days(200));
   assert.equal(
-    mail.sent.filter((m) => m.to === "reviewer1@demo.example").length,
+    mail.sent.filter(m => m.to === 'reviewer1@demo.example').length,
     0,
-    "digest mode sends nothing per alert",
+    'digest mode sends nothing per alert',
   );
   const sent = await w.alerts.sendDigests();
   assert.ok(sent.sent >= 1);
-  const digest = mail.sent.filter((m) => m.to === "reviewer1@demo.example");
+  const digest = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
   assert.equal(digest.length, 1);
   assert.match(digest[0].body, /Open alerts \(\d+\)/);
 });
 
-test("alerts: acknowledge, snooze (and wake) and escalate are each logged; an unanswered alert escalates to the manager after the set time", async () => {
+test('alerts: acknowledge, snooze (and wake) and escalate are each logged; an unanswered alert escalates to the manager after the set time', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example"),
-    r1 = await w.P("reviewer1@demo.example"),
-    r2 = await w.P("reviewer2@demo.example"),
-    dir = await w.P("director@demo.example");
+  const admin = await w.P('admin@demo.example'),
+    r1 = await w.P('reviewer1@demo.example'),
+    r2 = await w.P('reviewer2@demo.example'),
+    dir = await w.P('director@demo.example');
   const made = await w.alerts.createRule(
     admin,
-    rule({ recipients: ["reviewer"], channels: ["in_app"] }),
+    rule({recipients: ['reviewer'], channels: ['in_app']}),
   );
   await w.alerts.evaluate(days(200));
   const [a1, a2] = (await w.alerts.inbox(r1)) as any[];
@@ -163,37 +163,37 @@ test("alerts: acknowledge, snooze (and wake) and escalate are each logged; an un
   await assert.rejects(w.alerts.snooze(r1, a2.id, 500), /Snooze between/);
   await w.alerts.snooze(r1, a2.id, 2);
   const acts = (
-    await w.db.query("SELECT action FROM alert_actions ORDER BY id")
+    await w.db.query('SELECT action FROM alert_actions ORDER BY id')
   ).rows
     .map((r: any) => r.action)
     .sort();
-  assert.deepEqual(acts, ["acknowledge", "snooze"]);
+  assert.deepEqual(acts, ['acknowledge', 'snooze']);
   assert.equal(
     (await w.alerts.evaluate(new Date())).woken,
     0,
-    "still snoozed now",
+    'still snoozed now',
   );
   assert.ok(
     (await w.alerts.evaluate(new Date(Date.now() + 3 * 3600_000))).woken >= 1,
-    "woken after the snooze ends",
+    'woken after the snooze ends',
   );
 
-  await w.alerts.setRule(admin, made.id, { escalateAfterHours: 24 });
+  await w.alerts.setRule(admin, made.id, {escalateAfterHours: 24});
   // Unacknowledged alerts of reviewer 2 escalate to the manager after 24 hours, with the escalation logged.
   const before = (await w.alerts.inbox(dir)).length;
   const later = await w.alerts.evaluate(new Date(Date.now() + 26 * 3600_000));
-  assert.ok(later.created > 0, "manager receives escalated alerts");
+  assert.ok(later.created > 0, 'manager receives escalated alerts');
   assert.ok((await w.alerts.inbox(dir)).length > before);
   const esc = (
     await w.db.query(
-      `SELECT note FROM alert_actions WHERE action='escalate' AND actor_id='system'`,
+      "SELECT note FROM alert_actions WHERE action='escalate' AND actor_id='system'",
     )
   ).rows as any[];
   assert.ok(esc.length > 0 && /24h/.test(esc[0].note));
   // The audit chain recorded the escalation.
   const au = (
     await w.db.query(
-      `SELECT action FROM audit_log WHERE action='alert.escalate'`,
+      "SELECT action FROM audit_log WHERE action='alert.escalate'",
     )
   ).rows;
   assert.ok(au.length > 0);

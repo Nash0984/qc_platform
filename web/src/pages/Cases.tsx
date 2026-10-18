@@ -8,11 +8,11 @@
  * Data handled: Household head name, review number and office. The view choice is kept in browser local storage.
  * Access: case:read:assigned, case:read:unit or case:read:all to see cases; assigning a reviewer needs case:assign.
  */
-import type React from "react";
-import { ReassignDialog } from "@/pages/CaseExtras";
-import { useEffect, useMemo, useState } from "react";
-import { dueSoonDays, S, api, has, isOpen, isDueSoon, isLate } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
+import type React from 'react';
+import {ReassignDialog} from '@/pages/CaseExtras';
+import {useEffect, useMemo, useState} from 'react';
+import {dueSoonDays, S, api, has, isOpen, isDueSoon, isLate} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
 import {
   PageHead,
   Panel,
@@ -22,16 +22,16 @@ import {
   DueChip,
   Empty,
   CaseRow,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { PickField, TextField } from "@/components/app/form";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+} from '@/components/ui/select';
+import {PickField, TextField} from '@/components/app/form';
+import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
   Table,
   TableBody,
@@ -39,44 +39,44 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { toast } from "sonner";
-import { plural } from "@/lib/terms";
+} from '@/components/ui/table';
+import {toast} from 'sonner';
+import {plural} from '@/lib/terms';
 
-export default function Cases({ go }: { go: (t: string) => void }) {
-  const { data, error, loading, reload } = useApi<any[]>("/api/cases");
+export default function Cases({go}: {go: (t: string) => void}) {
+  const {data, error, loading, reload} = useApi<any[]>('/api/cases');
   const [view, setView] = useState(() => {
     try {
-      return localStorage.getItem("view") || "list";
+      return localStorage.getItem('view') || 'list';
     } catch {
-      return "list";
+      return 'list';
     }
   });
-  const [f, setF] = useState({ stage: "", office: "", q: "" });
+  const [f, setF] = useState({stage: '', office: '', q: ''});
   const [people, setPeople] = useState<Record<string, string>>({});
-  const [re, setRe] = useState<{ c: any; v: string } | null>(null);
+  const [re, setRe] = useState<{c: any; v: string} | null>(null);
   const assignTo = async (c: any, v: string, reason?: string) => {
     try {
-      await api("POST", `/api/cases/${c.id}/assign`, {
+      await api('POST', `/api/cases/${c.id}/assign`, {
         reviewerId: v,
-        ...(reason ? { reason } : {}),
+        ...(reason ? {reason} : {}),
       });
-      toast.success("Case assigned");
+      toast.success('Case assigned');
       setRe(null);
-      reload();
+      void reload();
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
   const mineOnly =
-    has("case:read:assigned") &&
-    !has("case:read:unit") &&
-    !has("case:read:all");
+    has('case:read:assigned') &&
+    !has('case:read:unit') &&
+    !has('case:read:all');
   useEffect(() => {
-    if (has("case:assign"))
-      api("GET", "/api/coaching")
+    if (has('case:assign'))
+      api('GET', '/api/coaching')
         .then((u: any[]) =>
-          setPeople(Object.fromEntries(u.map((x) => [x.id, x.name]))),
+          setPeople(Object.fromEntries(u.map(x => [x.id, x.name]))),
         )
         .catch(() => {});
   }, []);
@@ -84,9 +84,9 @@ export default function Cases({ go }: { go: (t: string) => void }) {
     () =>
       (data ?? [])
         .filter(
-          (c) =>
-            (f.stage === "" || String(c.stage) === f.stage) &&
-            (f.office === "" || c.office === f.office) &&
+          c =>
+            (f.stage === '' || String(c.stage) === f.stage) &&
+            (f.office === '' || c.office === f.office) &&
             (!f.q.trim() ||
               `${c.head} ${c.reviewNo}`
                 .toLowerCase()
@@ -99,7 +99,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
   if (error) return <ErrorBox e={error} />;
   const all = data ?? [];
   const stages: string[] = S.ref.stages;
-  const offices = [...new Set(all.map((c) => c.office))];
+  const offices = [...new Set(all.map(c => c.office))];
   const open = all.filter(isOpen);
   const soon = open.filter(isDueSoon).length;
   const late = open.filter(isLate).length;
@@ -107,7 +107,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
     if (!v) return;
     setView(v);
     try {
-      localStorage.setItem("view", v);
+      localStorage.setItem('view', v);
     } catch {
       /* ignore */
     }
@@ -137,14 +137,14 @@ export default function Cases({ go }: { go: (t: string) => void }) {
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
         <Stat label="Open cases" value={open.length} />
         <Stat
-          label={`Due within ${plural(dueSoonDays(), "day")}`}
+          label={`Due within ${plural(dueSoonDays(), 'day')}`}
           value={soon}
-          tone={soon ? "warn" : undefined}
+          tone={soon ? 'warn' : undefined}
         />
         <Stat
           label={`Past the ${S.ref.dispositionDays}-day limit`}
           value={late}
-          tone={late ? "bad" : undefined}
+          tone={late ? 'bad' : undefined}
         />
       </div>
       <div className="mb-4 flex flex-wrap items-end gap-4">
@@ -153,32 +153,32 @@ export default function Cases({ go }: { go: (t: string) => void }) {
           hint="Household name or review number"
           className="w-64"
           value={f.q}
-          onChange={(e) => setF({ ...f, q: e.target.value })}
+          onChange={e => setF({...f, q: e.target.value})}
         />
         <PickField
           label="Stage"
           placeholder="All stages"
           className="w-48"
           value={f.stage}
-          onChange={(v) => setF({ ...f, stage: v })}
-          options={stages.map((s, i) => ({ value: String(i), label: s }))}
+          onChange={v => setF({...f, stage: v})}
+          options={stages.map((s, i) => ({value: String(i), label: s}))}
         />
         <PickField
           label="Office"
           placeholder="All offices"
           className="w-48"
           value={f.office}
-          onChange={(v) => setF({ ...f, office: v })}
-          options={offices.map((o) => ({ value: o, label: o }))}
+          onChange={v => setF({...f, office: v})}
+          options={offices.map(o => ({value: o, label: o}))}
         />
       </div>
-      {view === "board" ? (
+      {view === 'board' ? (
         <div
           className="grid grid-cols-1 gap-3 pb-2 md:overflow-x-auto md:[grid-template-columns:repeat(var(--n),minmax(190px,1fr))]"
-          style={{ "--n": stages.length } as React.CSSProperties}
+          style={{'--n': stages.length} as React.CSSProperties}
         >
           {stages.map((s, i) => {
-            const col = list.filter((c) => c.stage === i);
+            const col = list.filter(c => c.stage === i);
             return (
               <div key={s} className="rounded-md bg-secondary/60 p-2">
                 <h2 className="mb-2 flex justify-between px-1 text-sm font-semibold text-muted-foreground">
@@ -186,7 +186,7 @@ export default function Cases({ go }: { go: (t: string) => void }) {
                   <span>{col.length}</span>
                 </h2>
                 <div className="space-y-2">
-                  {col.map((c) => (
+                  {col.map(c => (
                     <CaseRow
                       key={c.id}
                       onOpen={() => go(`/case/${c.id}`)}
@@ -218,8 +218,8 @@ export default function Cases({ go }: { go: (t: string) => void }) {
           {all.length === 0 ? (
             <Empty>
               {mineOnly
-                ? "You have no cases yet. A supervisor assigns cases to you from the sample."
-                : "No cases yet. Cases appear here when they come in from the sample list."}
+                ? 'You have no cases yet. A supervisor assigns cases to you from the sample.'
+                : 'No cases yet. Cases appear here when they come in from the sample list.'}
             </Empty>
           ) : list.length === 0 ? (
             <Empty>
@@ -235,11 +235,11 @@ export default function Cases({ go }: { go: (t: string) => void }) {
                   <TableHead>Office</TableHead>
                   <TableHead>Stage</TableHead>
                   <TableHead>Due</TableHead>
-                  {has("case:assign") && <TableHead>Reviewer</TableHead>}
+                  {has('case:assign') && <TableHead>Reviewer</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {list.map((c) => (
+                {list.map(c => (
                   <TableRow key={c.id}>
                     <TableCell className="mono">
                       <a className="underline" href={`#/case/${c.id}`}>
@@ -252,19 +252,19 @@ export default function Cases({ go }: { go: (t: string) => void }) {
                     <TableCell>
                       <DueChip due={c.due} stage={c.stage} />
                     </TableCell>
-                    {has("case:assign") && (
+                    {has('case:assign') && (
                       <TableCell>
                         <Select
-                          value={c.reviewerId ?? ""}
-                          onValueChange={(v) => {
+                          value={c.reviewerId ?? ''}
+                          onValueChange={v => {
                             if (c.reviewerId && c.reviewerId !== v)
-                              setRe({ c, v });
-                            else assignTo(c, v);
+                              setRe({c, v});
+                            else void assignTo(c, v);
                           }}
                         >
                           <SelectTrigger className="w-40" aria-label="Reviewer">
                             <SelectValue
-                              placeholder={people[c.reviewerId] ?? "Unassigned"}
+                              placeholder={people[c.reviewerId] ?? 'Unassigned'}
                             />
                           </SelectTrigger>
                           <SelectContent>
@@ -287,9 +287,9 @@ export default function Cases({ go }: { go: (t: string) => void }) {
       {re && (
         <ReassignDialog
           caseNo={re.c.reviewNo}
-          toName={people[re.v] ?? "reviewer"}
+          toName={people[re.v] ?? 'reviewer'}
           onCancel={() => setRe(null)}
-          onSubmit={(r) => assignTo(re.c, re.v, r)}
+          onSubmit={r => assignTo(re.c, re.v, r)}
         />
       )}
     </>

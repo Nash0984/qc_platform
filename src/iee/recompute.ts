@@ -9,20 +9,20 @@
  * Data handled: keyed case digests and whole-cent amounts, including earned and unearned income (recomputed and agency-certified); never names, case numbers or addresses.
  * Access: iee:load to run or resume (qc_director), iee:read to read results; every refusal is audited. The agency figure is only compared, never an input.
  */
-import { randomUUID } from "node:crypto";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
-import { DomainError } from "../domain/errors.js";
-import { calc, type Inputs } from "../domain/calc.js";
-import { RuleError } from "../rules/types.js";
-import { loadRuleSet } from "../rules/store.js";
-import { QcRules } from "../domain/qcRules.js";
-import { caseSchema } from "./canonical.js";
-import { compareAllotment } from "./toEngine.js";
-import { withStateParameters } from "./parameters.js";
+import {randomUUID} from 'node:crypto';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {DomainError} from '../domain/errors.js';
+import {calc, type Inputs} from '../domain/calc.js';
+import {RuleError} from '../rules/types.js';
+import {loadRuleSet} from '../rules/store.js';
+import {QcRules} from '../domain/qcRules.js';
+import {caseSchema} from './canonical.js';
+import {compareAllotment} from './toEngine.js';
+import {withStateParameters} from './parameters.js';
 
 export interface RunRow {
   id: string;
@@ -56,16 +56,16 @@ export class IeeRecompute {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: "iee_recompute",
-      outcome: "deny",
-      detail: { reason: why },
+      resourceType: 'iee_recompute',
+      outcome: 'deny',
+      detail: {reason: why},
     });
-    throw new DomainError("forbidden", why, 403);
+    throw new DomainError('forbidden', why, 403);
   }
   private canRun = (p: Principal) =>
-    p.kind === "human" && this.policy.has(p, "iee:load");
+    p.kind === 'human' && this.policy.has(p, 'iee:load');
   private canRead = (p: Principal) =>
-    p.kind === "human" && this.policy.has(p, "iee:read");
+    p.kind === 'human' && this.policy.has(p, 'iee:read');
 
   /** Starts a new run over every case of the extract, then works through it. */
   async start(
@@ -75,17 +75,17 @@ export class IeeRecompute {
     sampleMonth: string,
   ): Promise<RunRow> {
     if (!this.canRun(p))
-      return this.deny(p, "iee.recompute", "no permission to run a recompute");
+      return this.deny(p, 'iee.recompute', 'no permission to run a recompute');
     if (!/^[A-Za-z]{2}$/.test(stateCode))
-      throw new DomainError("invalid", "Give the two-letter State code", 400);
+      throw new DomainError('invalid', 'Give the two-letter State code', 400);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth))
-      throw new DomainError("invalid", "Give the sample month as YYYY-MM", 400);
+      throw new DomainError('invalid', 'Give the sample month as YYYY-MM', 400);
     const ex = await one<any>(
       this.db,
-      "SELECT * FROM iee_extracts WHERE id=$1 AND agency_id=$2",
+      'SELECT * FROM iee_extracts WHERE id=$1 AND agency_id=$2',
       [extractId, this.cfg.agencyId],
     );
-    if (!ex) throw new DomainError("not_found", "No such extract", 404);
+    if (!ex) throw new DomainError('not_found', 'No such extract', 404);
     const state = stateCode.toUpperCase();
     const reg = await one<any>(
       this.db,
@@ -94,16 +94,16 @@ export class IeeRecompute {
     );
     if (reg && reg.state_code !== state)
       throw new DomainError(
-        "state_mismatch",
+        'state_mismatch',
         `This extract was read under ${reg.state_code}'s mapping, not ${state}'s`,
         409,
       );
     await this.assertRulesInForce(p, extractId, state, sampleMonth);
     const id = randomUUID();
     await this.db
-      .transaction(async (tx) => {
+      .transaction(async tx => {
         await tx.query(
-          "INSERT INTO iee_recompute_runs (id, agency_id, extract_id, state_code, sample_month, n_cases, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+          'INSERT INTO iee_recompute_runs (id, agency_id, extract_id, state_code, sample_month, n_cases, run_by) VALUES ($1,$2,$3,$4,$5,$6,$7)',
           [
             id,
             this.cfg.agencyId,
@@ -117,14 +117,14 @@ export class IeeRecompute {
         return this.audit.appendIn(tx, {
           actorId: p.id,
           actorRoles: p.roles,
-          action: "iee.recompute.start",
-          resourceType: "iee_recompute",
+          action: 'iee.recompute.start',
+          resourceType: 'iee_recompute',
           resourceId: id,
-          outcome: "success",
-          detail: { extract: extractId, state, sampleMonth, cases: ex.n_cases },
+          outcome: 'success',
+          detail: {extract: extractId, state, sampleMonth, cases: ex.n_cases},
         });
       })
-      .then((n) => n());
+      .then(n => n());
     return this.resume(p, id);
   }
 
@@ -157,20 +157,20 @@ export class IeeRecompute {
     try {
       calc(probe, {
         rules: rs,
-        scope: { rulesInForceOn, state },
+        scope: {rulesInForceOn, state},
         enforceTier: false,
       });
     } catch (e) {
       if (!(e instanceof RuleError)) throw e;
-      missing.push("federal benefit rules");
+      missing.push('federal benefit rules');
     }
     const stateRules = rs
       .all()
       .filter(
-        (r) =>
-          r.layer === "state" &&
+        r =>
+          r.layer === 'state' &&
           r.jurisdiction === state &&
-          r.status === "active" &&
+          r.status === 'active' &&
           r.effective.from <= rulesInForceOn &&
           (!r.effective.to || rulesInForceOn <= r.effective.to),
       );
@@ -179,14 +179,14 @@ export class IeeRecompute {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "iee.recompute.start",
-      resourceType: "iee_recompute",
-      outcome: "deny",
-      detail: { extract: extractId, state, sampleMonth, missing },
+      action: 'iee.recompute.start',
+      resourceType: 'iee_recompute',
+      outcome: 'deny',
+      detail: {extract: extractId, state, sampleMonth, missing},
     });
     throw new DomainError(
-      "no_rules_in_force",
-      `Nothing was computed: the platform has no ${missing.join(" and no ")} in force for ${sampleMonth}. Enter and approve them for that month first`,
+      'no_rules_in_force',
+      `Nothing was computed: the platform has no ${missing.join(' and no ')} in force for ${sampleMonth}. Enter and approve them for that month first`,
       409,
     );
   }
@@ -194,25 +194,25 @@ export class IeeRecompute {
   /** Computes whichever cases of the run have no result yet, in batches; safe to call again after an interruption. */
   async resume(p: Principal, runId: string): Promise<RunRow> {
     if (!this.canRun(p))
-      return this.deny(p, "iee.recompute", "no permission to run a recompute");
+      return this.deny(p, 'iee.recompute', 'no permission to run a recompute');
     const run = await one<any>(
       this.db,
-      "SELECT * FROM iee_recompute_runs WHERE id=$1 AND agency_id=$2",
+      'SELECT * FROM iee_recompute_runs WHERE id=$1 AND agency_id=$2',
       [runId, this.cfg.agencyId],
     );
-    if (!run) throw new DomainError("not_found", "No such run", 404);
+    if (!run) throw new DomainError('not_found', 'No such run', 404);
     const rules = await QcRules.fromDb(this.db, run.state_code);
     const ctx = rules.context(run.sample_month);
     for (;;) {
       const todo = await q<any>(
         this.db,
-        "SELECT c.case_key, c.canonical FROM iee_cases c WHERE c.extract_id=$1 AND NOT EXISTS (SELECT 1 FROM iee_recompute_results r WHERE r.run_id=$2 AND r.case_key=c.case_key) ORDER BY c.case_key LIMIT $3",
+        'SELECT c.case_key, c.canonical FROM iee_cases c WHERE c.extract_id=$1 AND NOT EXISTS (SELECT 1 FROM iee_recompute_results r WHERE r.run_id=$2 AND r.case_key=c.case_key) ORDER BY c.case_key LIMIT $3',
         [run.extract_id, runId, BATCH],
       );
       if (!todo.length) break;
-      await this.db.transaction(async (tx) => {
+      await this.db.transaction(async tx => {
         for (const t of todo) {
-          let status = "error",
+          let status = 'error',
             rec: number | null = null,
             ag: number | null = null,
             diff: number | null = null,
@@ -222,19 +222,19 @@ export class IeeRecompute {
               caseSchema.parse(JSON.parse(t.canonical)),
               ctx,
             );
-            const r = compareAllotment(c, (i) => calc(i, ctx).allot);
+            const r = compareAllotment(c, i => calc(i, ctx).allot);
             status = r.status;
-            if (r.status === "unavailable") detail = r.needs.join(",");
+            if (r.status === 'unavailable') detail = r.needs.join(',');
             else {
               rec = r.recomputedCents;
               ag = r.agencyCents;
               diff = r.differenceCents;
             }
           } catch (e) {
-            detail = e instanceof Error ? e.message.slice(0, 300) : "unknown";
+            detail = e instanceof Error ? e.message.slice(0, 300) : 'unknown';
           }
           await tx.query(
-            "INSERT INTO iee_recompute_results (id, run_id, case_key, status, recomputed_cents, agency_cents, difference_cents, detail) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+            'INSERT INTO iee_recompute_results (id, run_id, case_key, status, recomputed_cents, agency_cents, difference_cents, detail) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
             [randomUUID(), runId, t.case_key, status, rec, ag, diff, detail],
           );
         }
@@ -246,10 +246,10 @@ export class IeeRecompute {
   private async shape(run: any): Promise<RunRow> {
     const rows = await q<any>(
       this.db,
-      "SELECT status, count(*)::int n FROM iee_recompute_results WHERE run_id=$1 GROUP BY status",
+      'SELECT status, count(*)::int n FROM iee_recompute_results WHERE run_id=$1 GROUP BY status',
       [run.id],
     );
-    const counts = Object.fromEntries(rows.map((r) => [r.status, r.n]));
+    const counts = Object.fromEntries(rows.map(r => [r.status, r.n]));
     const done = rows.reduce((a, r) => a + r.n, 0);
     return {
       id: run.id,
@@ -268,15 +268,15 @@ export class IeeRecompute {
     if (!this.canRead(p))
       return this.deny(
         p,
-        "iee.recompute.read",
-        "no permission to read recompute runs",
+        'iee.recompute.read',
+        'no permission to read recompute runs',
       );
     const rows = await q<any>(
       this.db,
-      "SELECT * FROM iee_recompute_runs WHERE extract_id=$1 AND agency_id=$2 ORDER BY run_at DESC, id",
+      'SELECT * FROM iee_recompute_runs WHERE extract_id=$1 AND agency_id=$2 ORDER BY run_at DESC, id',
       [extractId, this.cfg.agencyId],
     );
-    return Promise.all(rows.map((r) => this.shape(r)));
+    return Promise.all(rows.map(r => this.shape(r)));
   }
 
   /** Variances and cases that could not be recomputed come first; matches are counted, not listed. */
@@ -296,15 +296,15 @@ export class IeeRecompute {
     if (!this.canRead(p))
       return this.deny(
         p,
-        "iee.recompute.read",
-        "no permission to read recompute runs",
+        'iee.recompute.read',
+        'no permission to read recompute runs',
       );
     const rows = await q<any>(
       this.db,
       "SELECT r.* FROM iee_recompute_results r JOIN iee_recompute_runs u ON u.id=r.run_id WHERE r.run_id=$1 AND u.agency_id=$2 AND r.status<>'match' ORDER BY r.status, abs(coalesce(r.difference_cents,0)) DESC, r.case_key LIMIT 1000",
       [runId, this.cfg.agencyId],
     );
-    return rows.map((r) => ({
+    return rows.map(r => ({
       caseKey: r.case_key,
       status: r.status,
       recomputedCents: r.recomputed_cents,

@@ -9,46 +9,46 @@
  * Data handled: Facts the user types, which are sent to the server for evaluation and not saved.
  * Access: Enforced by the server; the tab is part of the Rules page.
  */
-import { useState } from "react";
-import { api, money, S } from "@/lib/api";
-import { Banner, Chip, Panel } from "@/components/app/bits";
-import { Button } from "@/components/ui/button";
+import {useState} from 'react';
+import {api, money, S} from '@/lib/api';
+import {Banner, Chip, Panel} from '@/components/app/bits';
+import {Button} from '@/components/ui/button';
 import {
   Form,
   Actions,
   TextField,
   AreaField,
   useCheck,
-} from "@/components/app/form";
-import { showValue, span } from "./ruleDisplay";
-import { TierChip } from "./TierChip";
-import { parseFacts } from "./parseFacts";
+} from '@/components/app/form';
+import {showValue, span} from './ruleDisplay';
+import {TierChip} from './TierChip';
+import {parseFacts} from './parseFacts';
 
 /** What-if evaluation against the live rules, with the same trace the review screens use. Read-only. */
-export function TryIt({ ids }: { ids: string[] }) {
+export function TryIt({ids}: {ids: string[]}) {
   const [rulesInForceOn, setRulesInForceOn] = useState(() =>
     new Date().toISOString().slice(0, 10),
   );
-  const [state, setState] = useState(S.pub?.brand?.stateCode ?? "");
-  const [targets, setTargets] = useState("snap.param.tolerance");
+  const [state, setState] = useState(S.pub?.brand?.stateCode ?? '');
+  const [targets, setTargets] = useState('snap.param.tolerance');
   const [facts, setFacts] = useState(
-    "# one input per line, money in whole cents\n",
+    '# one input per line, money in whole cents\n',
   );
   const [out, setOut] = useState<any>(null);
-  const [err, setErr] = useState<{ message: string; ruleId?: string } | null>(
+  const [err, setErr] = useState<{message: string; ruleId?: string} | null>(
     null,
   );
   const [busy, setBusy] = useState(false);
   const chk = useCheck([
     [
-      "asof",
+      'asof',
       /^\d{4}-\d{2}-\d{2}$/.test(rulesInForceOn),
-      "Enter the date to evaluate on",
+      'Enter the date to evaluate on',
     ],
     [
-      "tg",
-      targets.split(",").some((t) => t.trim()),
-      "Enter at least one rule id",
+      'tg',
+      targets.split(',').some(t => t.trim()),
+      'Enter at least one rule id',
     ],
   ]);
   const run = async () => {
@@ -56,24 +56,24 @@ export function TryIt({ ids }: { ids: string[] }) {
     setOut(null);
     const p = parseFacts(facts);
     if (p.errors.length) {
-      setErr({ message: p.errors.join(" ") });
+      setErr({message: p.errors.join(' ')});
       return;
     }
     setBusy(true);
     try {
       setOut(
-        await api("POST", "/api/rules/evaluate", {
+        await api('POST', '/api/rules/evaluate', {
           rulesInForceOn,
-          ...(state ? { state: state.toUpperCase() } : {}),
+          ...(state ? {state: state.toUpperCase()} : {}),
           facts: p.facts,
           targets: targets
-            .split(",")
-            .map((t) => t.trim())
+            .split(',')
+            .map(t => t.trim())
             .filter(Boolean),
         }),
       );
     } catch (e: any) {
-      setErr({ message: e.message, ruleId: e.detail?.ruleId });
+      setErr({message: e.message, ruleId: e.detail?.ruleId});
     } finally {
       setBusy(false);
     }
@@ -87,11 +87,11 @@ export function TryIt({ ids }: { ids: string[] }) {
         <Form check={chk} onSubmit={chk.submit(run)}>
           <TextField
             label="As of"
-            id={chk.id("asof")}
-            error={chk.err("asof")}
+            id={chk.id('asof')}
+            error={chk.err('asof')}
             type="date"
             value={rulesInForceOn}
-            onChange={(e) => setRulesInForceOn(e.target.value)}
+            onChange={e => setRulesInForceOn(e.target.value)}
           />
           <TextField
             optional
@@ -100,20 +100,20 @@ export function TryIt({ ids }: { ids: string[] }) {
             maxLength={2}
             className="max-w-32"
             value={state}
-            onChange={(e) => setState(e.target.value)}
+            onChange={e => setState(e.target.value)}
           />
           <div className="field-mono">
             <TextField
               label="Rules to evaluate"
-              id={chk.id("tg")}
-              error={chk.err("tg")}
+              id={chk.id('tg')}
+              error={chk.err('tg')}
               hint="Rule ids, separated by commas."
               list="rule-ids"
               value={targets}
-              onChange={(e) => setTargets(e.target.value)}
+              onChange={e => setTargets(e.target.value)}
             />
             <datalist id="rule-ids">
-              {ids.map((i) => (
+              {ids.map(i => (
                 <option key={i} value={i} />
               ))}
             </datalist>
@@ -126,12 +126,12 @@ export function TryIt({ ids }: { ids: string[] }) {
               rows={6}
               spellCheck={false}
               value={facts}
-              onChange={(e) => setFacts(e.target.value)}
+              onChange={e => setFacts(e.target.value)}
             />
           </div>
           <Actions>
             <Button type="submit" disabled={busy}>
-              {busy ? "Evaluating" : "Evaluate"}
+              {busy ? 'Evaluating' : 'Evaluate'}
             </Button>
           </Actions>
         </Form>
@@ -164,8 +164,8 @@ export function TryIt({ ids }: { ids: string[] }) {
                 {Object.entries<any>(out.values)
                   .filter(([k]) =>
                     targets
-                      .split(",")
-                      .map((t) => t.trim())
+                      .split(',')
+                      .map(t => t.trim())
                       .includes(k),
                   )
                   .map(([k, v]) => (
@@ -204,19 +204,19 @@ export function TryIt({ ids }: { ids: string[] }) {
                       <TierChip tier={t.tier} />
                       {t.overrides?.length > 0 && (
                         <Chip tone="info">
-                          Overrides{" "}
-                          {t.overrides.map((o: any) => o.layer).join(", ")}
+                          Overrides{' '}
+                          {t.overrides.map((o: any) => o.layer).join(', ')}
                         </Chip>
                       )}
                     </div>
                     <div className="mt-1 text-muted-foreground">
-                      {t.layer === "federal" ? "Federal" : t.jurisdiction} ·{" "}
-                      {span({ from: t.effectiveFrom, to: t.effectiveTo })}
+                      {t.layer === 'federal' ? 'Federal' : t.jurisdiction} ·{' '}
+                      {span({from: t.effectiveFrom, to: t.effectiveTo})}
                     </div>
                     <div className="mt-1">
-                      ={" "}
+                      ={' '}
                       <span className="mono break-all">
-                        {t.unit === "cents" && typeof t.value === "number"
+                        {t.unit === 'cents' && typeof t.value === 'number'
                           ? money(t.value) + ` (${t.value})`
                           : showValue(t.value, t.unit)}
                       </span>

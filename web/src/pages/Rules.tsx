@@ -9,34 +9,34 @@
  * Data handled: none - rule configuration only.
  * Access: Open to any signed-in user; the Changes tab needs config:read or param:propose. The server enforces the rest.
  */
-import { useState } from "react";
-import { useApi } from "@/lib/hooks";
-import { PageHead, Loading, ErrorBox } from "@/components/app/bits";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { RulesList } from "./rules/RulesList";
-import { RuleDetail } from "./rules/RuleDetail";
-import { TryIt } from "./rules/TryIt";
-import { Codes } from "./rules/Codes";
-import { ChangeForm } from "./rules/ChangeForm";
-import { ChangesTab } from "./rules/ChangesTab";
-import { has, hasAny } from "@/lib/api";
-import type { Health, RuleRow } from "./rules/ruleDisplay";
+import {useState} from 'react';
+import {useApi} from '@/lib/hooks';
+import {PageHead, Loading, ErrorBox} from '@/components/app/bits';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {RulesList} from './rules/RulesList';
+import {RuleDetail} from './rules/RuleDetail';
+import {TryIt} from './rules/TryIt';
+import {Codes} from './rules/Codes';
+import {ChangeForm} from './rules/ChangeForm';
+import {ChangesTab} from './rules/ChangesTab';
+import {has, hasAny} from '@/lib/api';
+import type {Health, RuleRow} from './rules/ruleDisplay';
 
 /** Rules workspace: what is in force, how well each rule is sourced, a what-if evaluator, and the reviewer code lists. */
 export default function Rules() {
-  const { data, error, loading, reload } = useApi<{
+  const {data, error, loading, reload} = useApi<{
     rows: RuleRow[];
     health: Health;
-  }>("/api/rules");
+  }>('/api/rules');
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState("rules");
+  const [tab, setTab] = useState('rules');
   const [form, setForm] = useState<{
-    mode: "revise" | "new";
+    mode: 'revise' | 'new';
     base: any;
   } | null>(null);
-  const canSee = hasAny("config:read", "param:propose");
+  const canSee = hasAny('config:read', 'param:propose');
   const pending = useApi<any[]>(
-    canSee ? "/api/rule-changes?status=proposed" : null,
+    canSee ? '/api/rule-changes?status=proposed' : null,
   );
   void has;
   if (loading) return <Loading />;
@@ -54,7 +54,7 @@ export default function Rules() {
           <TabsTrigger value="try">Try it</TabsTrigger>
           {canSee && (
             <TabsTrigger value="changes">
-              Changes{pending.data?.length ? ` (${pending.data.length})` : ""}
+              Changes{pending.data?.length ? ` (${pending.data.length})` : ''}
             </TabsTrigger>
           )}
           <TabsTrigger value="el">Elements</TabsTrigger>
@@ -65,14 +65,14 @@ export default function Rules() {
           <RulesList rows={data.rows} health={data.health} onOpen={setOpen} />
         </TabsContent>
         <TabsContent value="try">
-          <TryIt ids={[...new Set(data.rows.map((r) => r.id))].sort()} />
+          <TryIt ids={[...new Set(data.rows.map(r => r.id))].sort()} />
         </TabsContent>
         {canSee && (
           <TabsContent value="changes">
             <ChangesTab
               onChanged={() => {
-                reload();
-                pending.reload();
+                void reload();
+                void pending.reload();
               }}
             />
           </TabsContent>
@@ -92,7 +92,7 @@ export default function Rules() {
         onClose={() => setOpen(null)}
         onPropose={(mode, base) => {
           setOpen(null);
-          setForm({ mode, base });
+          setForm({mode, base});
         }}
       />
       {form && (
@@ -102,8 +102,8 @@ export default function Rules() {
           onClose={() => setForm(null)}
           onDone={() => {
             setForm(null);
-            setTab("changes");
-            pending.reload();
+            setTab('changes');
+            void pending.reload();
           }}
         />
       )}

@@ -13,8 +13,8 @@
  * The reviewer's own task list: every open review task, missing document and waiting decision across their cases.
  * Tasks sit under one section per case, so the household and its due date show once.
  */
-import { useApi } from "@/lib/hooks";
-import { daysLeft, fmtD } from "@/lib/api";
+import {useApi} from '@/lib/hooks';
+import {daysLeft, fmtD} from '@/lib/api';
 import {
   Chip,
   Disclosure,
@@ -23,7 +23,7 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Table,
   TableBody,
@@ -31,8 +31,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { daysText } from "@/lib/terms";
+} from '@/components/ui/table';
+import {daysText} from '@/lib/terms';
 
 type Task = {
   key: string;
@@ -43,35 +43,35 @@ type Task = {
   label: string;
   status: string;
   due: string;
-  dueFrom: "task" | "case";
+  dueFrom: 'task' | 'case';
 };
 
 /** One short status per task: what kind of item it is and where it stands. */
 const STATUS = (
   t: Task,
-): { text: string; tone: "bad" | "warn" | "neutral" | "info" } => {
-  if (t.kind === "document")
-    return t.status === "Missing"
-      ? { text: "Document missing", tone: "warn" }
-      : { text: "Document asked for", tone: "neutral" };
-  if (t.kind === "decision") return { text: "Decision waiting", tone: "info" };
-  return t.status === "Scheduled"
-    ? { text: "Scheduled", tone: "neutral" }
-    : { text: "To do", tone: "neutral" };
+): {text: string; tone: 'bad' | 'warn' | 'neutral' | 'info'} => {
+  if (t.kind === 'document')
+    return t.status === 'Missing'
+      ? {text: 'Document missing', tone: 'warn'}
+      : {text: 'Document asked for', tone: 'neutral'};
+  if (t.kind === 'decision') return {text: 'Decision waiting', tone: 'info'};
+  return t.status === 'Scheduled'
+    ? {text: 'Scheduled', tone: 'neutral'}
+    : {text: 'To do', tone: 'neutral'};
 };
 
-export default function MyTasks({ go }: { go: (t: string) => void }) {
-  const { data, error, loading } = useApi<Task[]>("/api/my-tasks");
+export default function MyTasks({go}: {go: (t: string) => void}) {
+  const {data, error, loading} = useApi<Task[]>('/api/my-tasks');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const groups = new Map<string, Task[]>();
   for (const t of data ?? [])
     groups.set(t.caseId, [...(groups.get(t.caseId) ?? []), t]);
   const cases = [...groups.values()]
-    .map((ts) => ({
+    .map(ts => ({
       ts,
       first: ts[0],
-      caseDue: ts.find((t) => t.dueFrom === "case")?.due ?? ts[0].due,
+      caseDue: ts.find(t => t.dueFrom === 'case')?.due ?? ts[0].due,
     }))
     .sort(
       (a, b) =>
@@ -91,19 +91,19 @@ export default function MyTasks({ go }: { go: (t: string) => void }) {
             assigned to you.
           </Empty>
         ) : (
-          cases.map(({ ts, first, caseDue }) => {
+          cases.map(({ts, first, caseDue}) => {
             const d = daysLeft(caseDue);
             const when = d < 0 ? daysText(d) : `due ${fmtD(caseDue)}`;
             return (
               <Disclosure
                 key={first.caseId}
-                summary={`${first.head}, review ${first.reviewNo}: ${ts.length} open ${ts.length === 1 ? "task" : "tasks"}, ${when}`}
+                summary={`${first.head}, review ${first.reviewNo}: ${ts.length} open ${ts.length === 1 ? 'task' : 'tasks'}, ${when}`}
               >
                 <p className="mb-2 text-base">
                   <a
                     className="usa-link"
                     href={`#/case/${first.caseId}`}
-                    onClick={(e) => {
+                    onClick={e => {
                       e.preventDefault();
                       go(`/case/${first.caseId}`);
                     }}
@@ -112,7 +112,7 @@ export default function MyTasks({ go }: { go: (t: string) => void }) {
                   </a>
                   {d < 0 && (
                     <>
-                      {" "}
+                      {' '}
                       <Chip tone="bad">{daysText(d)}</Chip>
                     </>
                   )}
@@ -131,7 +131,7 @@ export default function MyTasks({ go }: { go: (t: string) => void }) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {ts.map((t) => {
+                    {ts.map(t => {
                       const s = STATUS(t);
                       return (
                         <TableRow key={t.key}>
@@ -140,9 +140,9 @@ export default function MyTasks({ go }: { go: (t: string) => void }) {
                             <Chip tone={s.tone}>{s.text}</Chip>
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
-                            {t.dueFrom === "task"
+                            {t.dueFrom === 'task'
                               ? fmtD(t.due)
-                              : "With the case"}
+                              : 'With the case'}
                           </TableCell>
                         </TableRow>
                       );
