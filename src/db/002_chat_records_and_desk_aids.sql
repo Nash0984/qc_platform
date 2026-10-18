@@ -100,14 +100,11 @@ CREATE TABLE IF NOT EXISTS training_modules_to_review (
 );
 CREATE INDEX IF NOT EXISTS training_modules_to_review_open ON training_modules_to_review (agency_id, module_id, status);
 
--- Row rules and reporting reads for the two new tables, as the baseline gives every table that names an agency.
+-- Login grants for the two new tables, as the baseline gives every table that names an agency.
 DO $$
 DECLARE t TEXT;
 BEGIN
   FOREACH t IN ARRAY ARRAY['desk_aids','training_modules_to_review'] LOOP
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS own_agency ON %I', t);
-    EXECUTE format('CREATE POLICY own_agency ON %I TO qcp_app, qcp_reporting, qcp_audit_read USING (agency_id = (SELECT qcp_current_agency())) WITH CHECK (agency_id = (SELECT qcp_current_agency()))', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO qcp_app', t);
     EXECUTE format('GRANT SELECT ON %I TO qcp_reporting', t);
   END LOOP;

@@ -2484,8 +2484,9 @@ CREATE TABLE IF NOT EXISTS job_state (
 );
 
 -- ===== Agency separation (NIST SP 800-53 AC-3, AC-6; CMS ARC-AMPE AC-03; IRS Pub 1075 3.3.1).
--- Each administering agency (the "State agency" of 7 CFR 271.2) has its own database. Inside it, every row
--- names its agency, and row-level security limits each database login to its own agency's rows.
+-- Each administering agency (the "State agency" of 7 CFR 271.2) has its own database, and that database is the
+-- separation: a login reaches one database only. Inside it, every row still names its agency, so rows can be
+-- exported or linked across agencies later without guessing where they came from.
 -- The agency comes from the login itself (session_user), which only the database owner can map and which
 -- the application cannot change (SET ROLE changes current_user only; SET SESSION AUTHORIZATION needs a superuser).
 CREATE TABLE IF NOT EXISTS db_login_agency (
@@ -2534,19 +2535,7 @@ DO $$ BEGIN
   EXECUTE (SELECT format('GRANT SELECT (%s) ON users TO qcp_reporting', string_agg(quote_ident(column_name), ', '))
            FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name <> 'password_hash');
 END $$;
--- Tables added by later migrations get the same grants (row rules are added by each migration).
+-- Tables added by later migrations get the same grants.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO qcp_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO qcp_app;
 GRANT SELECT ON audit_log TO qcp_audit_read;
-
--- Row rules on every table that names an agency. The owner (migrations) is not subject to them.
-DO $$
-DECLARE t TEXT;
-BEGIN
-  FOR t IN SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables x USING (table_schema, table_name)
-           WHERE c.table_schema = 'public' AND c.column_name = 'agency_id' AND x.table_type = 'BASE TABLE' AND c.table_name <> 'db_login_agency' LOOP
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS own_agency ON %I', t);
-    EXECUTE format('CREATE POLICY own_agency ON %I TO qcp_app, qcp_reporting, qcp_audit_read USING (agency_id = (SELECT qcp_current_agency())) WITH CHECK (agency_id = (SELECT qcp_current_agency()))', t);
-  END LOOP;
-END $$;
