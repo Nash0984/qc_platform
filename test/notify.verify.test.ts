@@ -26,7 +26,7 @@ import {
 import {
   OpenSourceProvider,
   openProviderFromEnv,
-} from '../src/domain/notify/openProviders.js';
+} from '../src/domain/notify/open_providers.js';
 
 const consoleP = new ConsoleProvider('unused-secret');
 registerProvider(consoleP);

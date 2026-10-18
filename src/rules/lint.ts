@@ -10,7 +10,7 @@
  * Access: none - pure computation.
  */
 import {reads} from './expr.js';
-import {exprProblems} from './exprShape.js';
+import {exprProblems} from './rule_expression_check.js';
 import type {RuleSet} from './ruleset.js';
 import {OVERRIDE_AUTHORITIES, type RuleRecord} from './types.js';
 

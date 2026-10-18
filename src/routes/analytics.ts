@@ -15,17 +15,20 @@ import {q} from '../db/client.js';
 import {AuthError} from '../auth/service.js';
 import {stageMarks} from '../domain/stages.js';
 import {costShare} from '../domain/costshare.js';
-import {reviewResults, reviewResultsCsv} from '../domain/stateReviewReport.js';
-import {forecastErrorRate} from '../domain/errorRateForecast.js';
+import {
+  reviewResults,
+  reviewResultsCsv,
+} from '../domain/state_review_report.js';
+import {forecastErrorRate} from '../domain/error_rate_forecast.js';
 import {
   federalAgreement,
   federalAgreementCsv,
-} from '../domain/federalAgreement.js';
+} from '../domain/federal_agreement.js';
 import {
   ScenarioListSchema,
   runScenarios,
   scenariosCsv,
-} from '../domain/costScenarios.js';
+} from '../domain/cost_scenarios.js';
 
 export function registerAnalyticsRoutes(h: Hub): void {
   const {app, d, audit, auth, qc, svc, principalOf} = h;

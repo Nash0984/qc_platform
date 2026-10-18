@@ -5,8 +5,8 @@ Run one file at a time (each takes under 2 seconds):
     node --import tsx --test test/calc.edge.test.ts
     node --import tsx --test test/variance.test.ts
     node --import tsx --test test/findings.test.ts
-    node --import tsx --test test/secondLookRules.test.ts
-    node --import tsx --test test/secondLookService.test.ts
+    node --import tsx --test test/second_look_rules.test.ts
+    node --import tsx --test test/second_look_service.test.ts
     node --import tsx --test test/policy.test.ts
     node --import tsx --test test/rules.hardening.test.ts
 

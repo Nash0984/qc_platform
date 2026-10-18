@@ -220,9 +220,9 @@ Not available to us: the Connecticut analysis plan and models are restricted. No
 
 ## Built so far (2026-10-13)
 
-Slice 1, `src/domain/secondLookFeatures.ts`: 19 features from the agency's certified figures only, in dollars; each is a number or `unavailable` with the inputs it needed. Review fixes: a household-member list shorter than the household is unavailable (never padded); a null or non-numeric rent or utility is unavailable and named; ratios are never infinite. An empty list of income and deduction amounts means "the record was read and has none" and counts as zero; callers pass `null` when the record has not been loaded.
+Slice 1, `src/domain/second_look_features.ts`: 19 features from the agency's certified figures only, in dollars; each is a number or `unavailable` with the inputs it needed. Review fixes: a household-member list shorter than the household is unavailable (never padded); a null or non-numeric rent or utility is unavailable and named; ratios are never infinite. An empty list of income and deduction amounts means "the record was read and has none" and counts as zero; callers pass `null` when the record has not been loaded.
 
-Slice 2, `src/domain/secondLookRules.ts`: reads a rule as `feature op number` terms joined by `&` (four operators, no `eval`), checks the file's SHA-256 against `MANIFEST.json`, and screens a case. Rules:
+Slice 2, `src/domain/second_look_rules.ts`: reads a rule as `feature op number` terms joined by `&` (four operators, no `eval`), checks the file's SHA-256 against `MANIFEST.json`, and screens a case. Rules:
 
 - A rule that fired is certain, whatever else is missing. A rule with one definitely-false condition is false even if another input is missing.
 - `not_flagged` only when at least one active rule exists for the household's size band, every one could be checked, and none fired. Otherwise `unavailable`, naming the inputs.
@@ -235,7 +235,7 @@ Until the case-record plumbing supplies months since certification, expedited st
 
 Review of slices 1 and 2: an independent test file written only from the upstream README, data dictionary and rows (199 tests) found one disagreement with the implementation (an empty band, resolved above); an adversarial security pass found 11 items, all fixed or recorded here; a CodeRabbit-style review found the member-list padding and the missing loader tests, both fixed. CodeRabbit may rate-limit, so it runs once per slice, not per edit.
 
-Slice 3, `src/db/001_baseline.sql` and `src/domain/secondLookService.ts`: scoring a sampled case writes one row to `second_look_predictions` and nothing else except, when flagged, one HG-2 suggestion.
+Slice 3, `src/db/001_baseline.sql` and `src/domain/second_look_service.ts`: scoring a sampled case writes one row to `second_look_predictions` and nothing else except, when flagged, one HG-2 suggestion.
 
 - The table is append-only: updates, deletes and truncates are refused by database triggers. Each row records the model id and version, list file, list SHA-256, budget, roles, result (`flagged`, `not_flagged`, `unavailable`), the reason when unavailable, fired ranks, what was missing, the features used, and `provenance = unvalidated_prior`. A check keeps `unavailable` and its reason together.
 - A flagged case opens one HG-2 task of kind `second-look` for the case's reviewer, with the plain-language note "This case matches a pattern seen in past payment errors. It is a reason to look closely, not a finding." A second run on the same list does not open a second task. Only a qc_reviewer can accept or reject, a reason is required, and an open suggestion blocks the case from moving past determination.
@@ -244,7 +244,7 @@ Slice 3, `src/db/001_baseline.sql` and `src/domain/secondLookService.ts`: scorin
 - Case-record facts (months since certification, ABAWD, expedited and so on) come from `certFacts()`, which now reads the case's canonical IEE record (`data.iee`, see `docs/IEE_ADAPTERS_DESIGN.md`) when it has one and returns nothing otherwise, so a case with no IEE record still reads `unavailable` for those features. Routes and screens for loading extracts are not built yet.
 - CodeRabbit is signed out on this machine (needs `coderabbit auth login`). Review for this slice used the engineering code-review skill and an independent test pass instead.
 
-Slice 4, `src/db/001_baseline.sql`, `src/domain/secondLookService.ts`, `src/domain/secondLookRules.ts`: whole-file scoring and a supervisor work list. Service only; no routes or screens yet.
+Slice 4, `src/db/001_baseline.sql`, `src/domain/second_look_service.ts`, `src/domain/second_look_rules.ts`: whole-file scoring and a supervisor work list. Service only; no routes or screens yet.
 
 - Speed: rules are indexed once by household band (`indexRules`, `secondLookIndexed`; `secondLookCase` gives the same answers). A checked list is reused only while the list file and manifest keep the same inode, size and modification time; any change re-checks the digest.
 - `scoreFile(month, model, runBy)` scores every case in a sample month as a `file_run` row in `second_look_predictions` (no per-case HG-2 tasks) and builds the work list: every flagged case plus an equal number of randomly chosen not-flagged cases (the comparison group), in shuffled order so position says nothing about risk. `unavailable` cases are never listed. If fewer unflagged cases exist than flagged, the group is whatever there is and the counts show the shortfall. The seed is stored, so the same run reproduces.
@@ -253,16 +253,16 @@ Slice 4, `src/db/001_baseline.sql`, `src/domain/secondLookService.ts`, `src/doma
 - Permissions (Graham, 2026-10-13), added to `config/policy/base.json`: `second_look:run` (State QC Director; the scoring job runs under its own service account), `second_look:work` (QC Supervisor and QC Reviewer), `second_look:read` (State QC Director, policy staff, FNS reviewer; named `read` because the config check lets a read-only role hold only permissions with a `read` segment), `second_look:configure` (System admin proposes, Director signs off; used in slice 5). Denials are audited.
 - Delegation: a supervisor (`second_look:work` plus `case:assign`) gives individual cases to a QC reviewer who reports to them (`second_look_assignments`, append-only, newest wins). A reviewer sees and decides only the cases given to them and stays blind to the group until they decide. Report readers see the whole list unblinded but cannot decide or assign.
 - Open: a supervisor sees the whole list, not only their own unit's cases; routes and UI are slice 8.
-- 16 tests in `test/secondLookWorklist.test.ts`.
+- 16 tests in `test/second_look_worklist.test.ts`.
 
-Slice 5, `src/db/001_baseline.sql`, `src/domain/secondLookSettings.ts`: the list's on/off switch, rule list and rule roles are a governed, versioned setting. Service only; no routes or screens yet.
+Slice 5, `src/db/001_baseline.sql`, `src/domain/second_look_settings.ts`: the list's on/off switch, rule list and rule roles are a governed, versioned setting. Service only; no routes or screens yet.
 
 - With nothing approved the list is off. Both `SecondLookService.runAs` (a person with `second_look:run`) and `runJob` (the scheduled job, which must be named `job:...`) refuse to run unless the active settings say enabled, and each run records the settings version it ran under (`second_look_runs.settings_version`). `scoreFile` stays as the low-level call that tests and the back-test (slice 6) use with an explicit model.
 - Propose: System admin (`second_look:configure`), with `enabled`, a delivered list file (its name must match the budget pattern and it must load and match its manifest digest), `core` or `core,buffer`, and a reason of at least 10 characters.
 - Approve or reject: new gate HG-10 (State QC Director, human, AAL2, step-up, note of at least 10 characters). SOD-5: the proposer cannot decide. The list is checked again at approval. Approval is refused as `stale` if the active version moved since the proposal; the active version becomes `superseded` and the new one takes the next version number in one transaction. Rolling back is a new proposal. Only the proposer can withdraw.
 - `second_look_settings` is append-only in the way that matters: a trigger refuses any edit to the settings columns, deletes and truncates, and allows status to move only forward (proposed to active, rejected or withdrawn; active to superseded).
 - Open: there is no fast "off" for an emergency; it takes a proposal and a Director's step-up approval. If Graham wants an immediate switch-off by one role, it needs its own decision (and its own audit). Budget is taken from the list file name, so there is no separate budget setting. Routes and UI are slice 8.
-- 8 tests in `test/secondLookSettings.test.ts`; `test/policy.test.ts` now expects ten gates.
+- 8 tests in `test/second_look_settings.test.ts`; `test/policy.test.ts` now expects ten gates.
 
 ### Code-review findings still open (engineering code-review skill, 2026-10-13)
 

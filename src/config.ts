@@ -15,7 +15,7 @@ import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 import {stageProblems} from './domain/stages.js';
 import {OutboundHost, hostAllowed} from './outbound.js';
-import {hostedProviderUrl} from './domain/policyChat/anthropic.js';
+import {hostedProviderUrl} from './domain/policy_chat/anthropic.js';
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
 const USWDS_COLORS = new Set<string>(

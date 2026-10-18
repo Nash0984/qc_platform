@@ -18,7 +18,7 @@ import type {Audit} from '../../audit/chain.js';
 import type {Principal} from '../../policy/permissions.js';
 import {DomainError} from '../errors.js';
 import type {DocumentService} from './service.js';
-import {FLAG_CODES, screenFile, type Flag} from './screenFile.js';
+import {FLAG_CODES, screenFile, type Flag} from './screen_file.js';
 
 const Decision = z
   .object({

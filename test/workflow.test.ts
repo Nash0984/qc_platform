@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, testParams, variance} from './support.js';
-import {workCase as workCaseFor} from './caseWorkFixture.js';
+import {workCase as workCaseFor} from './case_work_fixture.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import type {Principal} from '../src/policy/permissions.js';
 

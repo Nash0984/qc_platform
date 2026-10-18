@@ -20,7 +20,11 @@ import {
   ExtractRefused,
 } from '../src/iee/readers.js';
 import {mappingSchema, mapExtract, dollarsToCents} from '../src/iee/mapping.js';
-import {toInputs, toCertFacts, compareAllotment} from '../src/iee/toEngine.js';
+import {
+  toInputs,
+  toCertFacts,
+  compareAllotment,
+} from '../src/iee/case_for_recompute.js';
 import {generate, CASE_COLUMNS, MEMBER_COLUMNS} from './iee/composite.js';
 
 const mapping = mappingSchema.parse(
@@ -256,13 +260,13 @@ import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv} from './support.js';
-import {IeeExtractStore} from '../src/iee/extractStore.js';
+import {IeeExtractStore} from '../src/iee/saved_extracts.js';
 import {
   SecondLookService,
   MODEL_ID,
   type SecondLookModel,
-} from '../src/domain/secondLookService.js';
-import {loadRuleList} from '../src/domain/secondLookRules.js';
+} from '../src/domain/second_look_service.js';
+import {loadRuleList} from '../src/domain/second_look_rules.js';
 import type {Principal} from '../src/policy/permissions.js';
 
 async function world() {
@@ -494,7 +498,11 @@ test('PROOF: nothing under src/iee names the sample tables or sampling code, and
       /sample_frames|sample_plans|sample_list|sampleService|sampling|SampleService/i,
       f,
     );
-    if (!/(extractStore|mappingRegistry|recompute|schedule)\.ts$/.test(f))
+    if (
+      !/(saved_extracts|field_mapping_approvals|recompute|schedule)\.ts$/.test(
+        f,
+      )
+    )
       assert.doesNotMatch(
         src,
         /\.query\(|from '\.\.\/db\//,

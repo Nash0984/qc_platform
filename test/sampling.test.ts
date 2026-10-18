@@ -14,8 +14,8 @@ import assert from 'node:assert/strict';
 import {q} from '../src/db/client.js';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {SampleService} from '../src/domain/sampleService.js';
-import {OfficialRates} from '../src/domain/officialRates.js';
+import {SampleService} from '../src/domain/sample_service.js';
+import {OfficialRates} from '../src/domain/official_rates.js';
 import {
   checkBands,
   fiscalYearOf,

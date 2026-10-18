@@ -14,8 +14,8 @@ import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {LetterService} from '../src/domain/letters.js';
-import {LanguageAccessService} from '../src/domain/languageAccess.js';
-import {NoticeClockService} from '../src/domain/noticeClocks.js';
+import {LanguageAccessService} from '../src/domain/language_access.js';
+import {NoticeClockService} from '../src/domain/notice_clocks.js';
 import {AlertService} from '../src/domain/alerts.js';
 import type {Principal} from '../src/policy/permissions.js';
 
