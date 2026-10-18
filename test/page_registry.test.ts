@@ -25,8 +25,8 @@ const screens = new Set(
   [
     ...block
       .slice(0, block.indexOf('\n  };'))
-      .matchAll(/^ {4}("[^"]*"|[a-z-]+): [A-Za-z]+,/gm),
-  ].map(m => m[1].replace(/"/g, '')),
+      .matchAll(/^ {4}('[^']*'|[a-z-]+): [A-Za-z]+,/gm),
+  ].map(m => m[1].replace(/'/g, '')),
 );
 screens.add('case');
 
