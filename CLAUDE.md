@@ -22,9 +22,6 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 
 ## Git
 
-- Work on a branch named `<topic>-YYYY-MM-DD`. Commit each finished, verified step, and push it.
-- `main` changes only through a pull request that the owner merges with "Create a merge commit". Never push to `main`, never force-push.
-- After a merge, delete the merged branch both here and on GitHub.
 - The pre-commit hook (`.githooks/pre-commit`) refuses a commit when a check fails or a lint tool is missing. Fix the cause and never skip the hook.
 
 ## Deliverables
