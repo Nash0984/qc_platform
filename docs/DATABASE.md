@@ -44,7 +44,7 @@ Known limits, from the 2026-10-16 review:
 ### Add an agency login
 
 1. Do not make the login in Neon's console: those logins join `neon_superuser`, which skips row rules. The server refuses them.
-2. With the owner login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL and maps it.
+2. With the owner login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL, grants its group role and maps it in one transaction. The password becomes a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password.
 3. Put that login's pooled address in the server's `DATABASE_URL`.
 
 ## Federal tax information
@@ -56,7 +56,7 @@ IRS data may reach household records (for example unearned income from the IEVS 
 - Before launch there is one file, `src/db/001_baseline.sql`, and it is edited in place. Every database is rebuilt from it after a change.
 - After the first database holds data that must be kept, the baseline is frozen. Each change goes in a new numbered file that runs once. An applied file is never edited.
 - Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file has changed since it ran, the server stops with a message that says to rebuild.
-- `npm run db:check` compares a hosted database with a fresh one built from the files (columns, constraints, indexes, triggers, functions). It reads the catalog only.
+- `npm run db:check` compares a hosted database with a fresh one built from the files (columns, constraints, indexes, triggers, functions, views, sequences, row-level security policies, which tables have row-level security on and forced, and the grants to the three group roles). It also lists parts that exist only in the hosted database. It reads the catalog only.
 
 ## Data loaded at start
 

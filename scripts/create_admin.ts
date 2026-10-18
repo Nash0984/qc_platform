@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates the first system administrator of a new deployment, on purpose and only once: it refuses if any user already exists. It prints a one-time password, which the administrator must change at first sign-in, and the sign-in then asks them to enrol a second factor.
+ * @file Creates the first system administrator of one agency, on purpose and only once: it refuses if that agency already has a user. Other agencies in the same database do not count, because the owner login it runs as is not held to the row rules. It prints a one-time password, which the administrator must change at first sign-in, and the sign-in then asks them to enrol a second factor.
  * @module scripts/create_admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -11,55 +11,76 @@
  */
 import {randomBytes} from 'node:crypto';
 import {loadStateConfig} from '../src/config.js';
-import {openDbFromEnv} from '../src/db/client.js';
+import {openDbFromEnv, type Queryable} from '../src/db/client.js';
 import {bindAgency} from '../src/db/agency.js';
 import {loadDataKey} from '../src/auth/crypto.js';
 import {Audit} from '../src/audit/chain.js';
 import {AuthService} from '../src/auth/service.js';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
-const arg = (name: string) => {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
-};
-const email = arg('email'),
-  name = arg('name');
-if (!email || !name) {
-  console.error(
-    'usage: npm run admin:create -- --email <address> --name "<full name>"',
-  );
-  process.exit(2);
+/** How many users one agency has. Filtered by agency, because the owner login sees every agency's rows. */
+export async function usersInAgency(
+  db: Queryable,
+  agencyId: string,
+): Promise<number> {
+  const r = (
+    await db.query<{n: number}>(
+      'SELECT COUNT(*)::int AS n FROM users WHERE agency_id = $1',
+      [agencyId],
+    )
+  ).rows[0];
+  return Number(r?.n ?? 0);
 }
-const cfg = loadStateConfig();
-const db = await openDbFromEnv();
-// The first administrator may be made with the owner login on a new database; the row rules still apply to the app login afterwards.
-await bindAgency(db, cfg.agencyId, {allowOwner: true});
-const n = (
-  (await db.query('SELECT COUNT(*)::int AS n FROM users')).rows[0] as {
-    n: number;
+
+// Run only when started as a script, not when a test imports it. fileURLToPath decodes spaces and other escaped characters in the path.
+if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
+  const arg = (name: string) => {
+    const i = process.argv.indexOf(`--${name}`);
+    return i > 0 ? process.argv[i + 1] : undefined;
+  };
+  const email = arg('email'),
+    name = arg('name');
+  if (!email || !name) {
+    console.error(
+      'usage: npm run admin:create -- --email <address> --name "<full name>"',
+    );
+    process.exit(2);
   }
-).n;
-if (n > 0) {
-  console.error(
-    `Refusing: this database already has ${n} users. The first administrator can only be created in an empty database; use the administrator screens after that.`,
-  );
-  await db.close();
-  process.exit(1);
+  const cfg = loadStateConfig();
+  const db = await openDbFromEnv();
+  try {
+    // The first administrator may be made with the owner login on a new database; the row rules still apply to the app login afterwards.
+    await bindAgency(db, cfg.agencyId, {allowOwner: true});
+    const n = await usersInAgency(db, cfg.agencyId);
+    if (n > 0) {
+      console.error(
+        `Refusing: agency ${cfg.agencyId} already has ${n} users. Its first administrator can only be created when it has none; use the administrator screens after that.`,
+      );
+      process.exitCode = 1;
+    } else {
+      const password = randomBytes(18).toString('base64url');
+      const auth = new AuthService(
+        db,
+        cfg,
+        new Audit(db, cfg.agencyId),
+        loadDataKey(),
+      );
+      await auth.createUser({
+        email,
+        name,
+        password,
+        roles: ['system_admin'],
+        mustChange: true,
+      });
+      console.log(
+        `Created system administrator ${email}.\nOne-time password (shown once, change it at first sign-in): ${password}`,
+      );
+    }
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exitCode = 1;
+  } finally {
+    await db.close();
+  }
 }
-const password = randomBytes(18).toString('base64url');
-const auth = new AuthService(
-  db,
-  cfg,
-  new Audit(db, cfg.agencyId),
-  loadDataKey(),
-);
-await auth.createUser({
-  email,
-  name,
-  password,
-  roles: ['system_admin'],
-  mustChange: true,
-});
-console.log(
-  `Created system administrator ${email}.\nOne-time password (shown once, change it at first sign-in): ${password}`,
-);
-await db.close();
