@@ -21,29 +21,29 @@ Keep these values in a secret store or in `qcp-secrets.env` (made by `scripts/fi
 The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2): a State's agency with its local offices, or an approved Indian tribal organization. `agency_id` names the agency that owns a row. `jurisdiction` names a geographic or legal unit (US, DE, DC, NYC, VI); one agency can cover several.
 
 - Each agency has its own Neon project. This is the "maximum extent possible" separation that CMS ARC-AMPE AC-03 and IRS Pub 1075 §3.3.1 ask for.
-- Inside each database, every table but `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data) carries `agency_id` and has row-level security.
+- The database is the separation. A login reaches one database, so it cannot read another agency's rows. Decision D-28 (2026-10-18) dropped row-level security: with one agency per database it had nothing to separate.
+- Inside each database, every table but `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data) still carries `agency_id`, so rows can be exported or linked across agencies later.
 - The agency comes from the login (`session_user`), through the owner-only table `db_login_agency`. The app cannot change it: `SET ROLE` changes `current_user` only, and switching the session login needs a superuser.
 - Group roles, one per purpose (NIST SP 800-53 AC-6):
 
-| Group            | Can do                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| `qcp_app`        | Read and write its agency's rows. Cannot change or delete the audit log (AU-9) or the login map. |
-| `qcp_reporting`  | Read its agency's rows. No writes.                                                               |
-| `qcp_audit_read` | Read its agency's audit log. Nothing else.                                                       |
-| owner            | Runs migrations. Not subject to row rules. The server refuses to run as the owner in production. |
+| Group            | Can do                                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| `qcp_app`        | Read and write the agency's tables. Cannot change or delete the audit log (AU-9) or the login map. |
+| `qcp_reporting`  | Read the agency's tables except sign-in secrets. No writes.                                        |
+| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                         |
+| owner            | Runs migrations and can change anything. The server refuses to run as the owner in production.     |
 
 - At start the server checks its login belongs to its configured agency (`src/db/agency.ts`) and stops otherwise.
-- `test/agency_separation.test.ts` proves each rule with real logins (8 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
+- `test/agency_separation.test.ts` proves each grant with real logins (7 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
 
 Known limits, from the 2026-10-16 review:
 
-- Foreign keys are checked without row rules, so an app login could learn whether another agency's user id exists from an insert error. With one database per agency, the other agency's rows are not in the database.
 - The baseline adds `agency_id` to 18 tables with no backfill, so it runs only on an empty database. That holds before launch. After launch, a numbered migration must backfill from the parent row.
 - Reporting logins read every table except sign-in secrets (`totp_secrets`, `recovery_codes`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys`, `users.password_hash`) and the login map.
 
 ### Add an agency login
 
-1. Do not make the login in Neon's console: those logins join `neon_superuser`, which skips row rules. The server refuses them.
+1. Do not make the login in Neon's console: those logins join `neon_superuser`, which holds more rights than the app needs. Make it with `npm run db:login`, which refuses a login with superuser rights.
 2. With the owner login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL and maps it.
 3. Put that login's pooled address in the server's `DATABASE_URL`.
 

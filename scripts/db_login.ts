@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Makes a database login with SQL (so it does not join neon_superuser and skip row rules), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role. Run once per login with the owner login; the password comes from DB_LOGIN_PASSWORD and is never printed.
+ * @file Makes a database login with SQL (so it does not join neon_superuser and gain more rights than its purpose), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role. Run once per login with the owner login; the password comes from DB_LOGIN_PASSWORD and is never printed.
  * @module scripts/db_login
  * @see S-22
  * @see docs/DATABASE.md
@@ -39,14 +39,14 @@ if (
 const db = await openDbFromEnv();
 try {
   const found = (
-    await db.query<{bypass: boolean}>(
-      'SELECT rolbypassrls OR rolsuper AS bypass FROM pg_roles WHERE rolname = $1',
+    await db.query<{superuser: boolean}>(
+      'SELECT rolsuper AS superuser FROM pg_roles WHERE rolname = $1',
       [login],
     )
   ).rows[0];
-  if (found?.bypass)
+  if (found?.superuser)
     throw new Error(
-      `${login} skips row rules (it was probably made in Neon's console, which adds it to neon_superuser). Remove it and run this script with a new name.`,
+      `${login} has superuser rights, which an agency login must not have. Remove it and run this script with a new name.`,
     );
   if (!found) {
     const pw = process.env.DB_LOGIN_PASSWORD;
@@ -55,7 +55,7 @@ try {
         'Set DB_LOGIN_PASSWORD (at least 24 characters) for the new login.',
       );
     await db.exec(
-      `CREATE ROLE ${login} LOGIN NOBYPASSRLS PASSWORD '${pw.replace(/'/g, "''")}'`,
+      `CREATE ROLE ${login} LOGIN PASSWORD '${pw.replace(/'/g, "''")}'`,
     );
   }
   await db.transaction(async tx => {
@@ -66,9 +66,7 @@ try {
       [login, agency, purpose],
     );
   });
-  console.log(
-    `${login} now reads and writes only agency ${agency} rows, as ${purpose}.`,
-  );
+  console.log(`${login} is now agency ${agency}'s ${purpose} login.`);
 } catch (e) {
   console.error((e as Error).message);
   process.exitCode = 1;
