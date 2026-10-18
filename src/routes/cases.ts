@@ -131,7 +131,7 @@ export function registerCaseRoutes(h: Hub): void {
         {hh: sq.hh, ed: sq.ed, ...sq.uf},
         {
           rules: new RuleSet(await loadRuleRecords(d.db)),
-          scope: {rulesInForceOn, state},
+          scope: {rulesInForceOn, jurisdiction: state},
         },
       );
       return {

@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -38,7 +37,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -75,7 +73,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -112,7 +109,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -149,7 +145,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -186,7 +181,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -223,7 +217,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -260,7 +253,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -297,7 +289,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -334,7 +325,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -371,7 +361,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -408,7 +397,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -445,7 +433,6 @@
       "notes": ""
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "draft",
@@ -482,7 +469,6 @@
       "notes": "CONFLICT, not used by the engine (status draft). Printed $2,000 is the pre-2008 federal limit; the current federal limit is higher (7 CFR 273.8(b)) and New York applies broad-based categorical eligibility, so the resource test is not applied to categorically eligible households. Printed text only: New York applies the indexed federal limit (see the 2025-10-01 rule of the same id)."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -503,7 +489,6 @@
       "notes": "OTDA's own notice sets the FFY2026 limits at $3,000 and $4,500 effective 2025-10-01. The notice is not stored here (otda.ny.gov is not reachable from the shell), so this is tier 2. FFY2027: federal $3,000 and $4,750; no OTDA notice found yet. Categorically eligible households have no resource test. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "draft",
@@ -540,7 +525,6 @@
       "notes": "CONFLICT, not used by the engine (status draft). Printed $3,000 is the pre-2008 federal limit; see the general limit note. Printed text only: New York applies the indexed federal limit (see the 2025-10-01 rule of the same id)."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -561,7 +545,6 @@
       "notes": "OTDA's own notice sets the FFY2026 limits at $3,000 and $4,500 effective 2025-10-01. The notice is not stored here (otda.ny.gov is not reachable from the shell), so this is tier 2. FFY2027: federal $3,000 and $4,750; no OTDA notice found yet. Categorically eligible households have no resource test. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "retired",
@@ -598,7 +581,6 @@
       "notes": "Retired 2026-10-14: not a conflict. $4,650 is the figure in the federal statute and rule (7 U.S.C. 2014(g)(2)(B)(iv); 7 CFR 273.8(f)(1)(ii)) and is not indexed, so the printed text is correct. The earlier note calling it stale was wrong. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",

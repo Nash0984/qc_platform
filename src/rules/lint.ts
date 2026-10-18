@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Static checks run before a rule can be approved: citation and quote, dates, layer and jurisdiction, override authority, declared inputs; also finds overlapping versions.
+ * @file Static checks run before a rule can be approved: citation and quote, dates, issuing jurisdiction, override authority, declared inputs; also finds overlapping versions.
  * @module rules/lint
  * @see DE-9.1 and DE-9.5 (docs/TEST_MAP.md)
  * @remarks
@@ -17,8 +17,8 @@ import {OVERRIDE_AUTHORITIES, type RuleRecord} from './types.js';
 const isoDate = (d: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(d) &&
   new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
-/** Kinds that decide who may do what. Only the Federal layer may define them; a State or office rule that reuses the id would loosen a control. */
-const FEDERAL_ONLY_KINDS = new Set(['gate', 'permission', 'transition']);
+/** Kinds that decide who may do what. Only a root jurisdiction may define them; a rule from a jurisdiction below that reuses the id would loosen a control. */
+const ROOT_ONLY_KINDS = new Set(['gate', 'permission', 'transition']);
 
 /** Static checks that run before a rule can be approved. Returns problems; empty means the rule record is well formed. */
 export function lintRule(r: RuleRecord, rules: RuleSet): string[] {
@@ -34,44 +34,52 @@ export function lintRule(r: RuleRecord, rules: RuleSet): string[] {
     p.push(`Effective end "${r.effective.to}" is not a real YYYY-MM-DD date`);
   if (r.effective.to && r.effective.to < r.effective.from)
     p.push('Effective end is before the start');
-  if (r.layer === 'office' && !r.office?.trim())
-    p.push('An office rule must name its office');
-  if (r.layer !== 'office' && r.office)
-    p.push('Only an office rule may name an office');
-  if (r.layer === 'federal' && r.jurisdiction !== 'US')
-    p.push('A Federal rule must have jurisdiction "US"');
-  if (r.layer !== 'federal' && r.jurisdiction === 'US')
-    p.push('A State or office rule needs a State code, not "US"');
-  if (r.layer !== 'federal' && FEDERAL_ONLY_KINDS.has(r.kind))
+  const known = rules.tree.has(r.jurisdiction);
+  if (!known)
     p.push(
-      `A ${r.kind} rule can only be Federal; State and office rules may not override it`,
+      `Jurisdiction "${r.jurisdiction}" is not in the jurisdiction list, so no rule from it can apply`,
     );
-  if (r.authority && r.layer === 'federal')
-    p.push('Only a State or office rule carries an authority label');
-  if (r.federalId !== undefined) {
-    if (r.layer === 'federal')
-      p.push('Only a State or office rule names a Federal counterpart');
-    else if (r.federalId === r.id)
-      p.push(
-        'A rule that reuses the Federal id is already paired with it; leave federalId out',
-      );
-    else if (!rules.versions(r.federalId).some(x => x.layer === 'federal'))
-      p.push(`federalId "${r.federalId}" is not a Federal rule`);
-  }
-  const overridesFederal =
-    r.layer !== 'federal' &&
-    rules.versions(r.id).some(x => x.layer === 'federal');
-  if (overridesFederal && !r.authority)
+  const above = known
+    ? rules.tree
+        .chain(r.jurisdiction)
+        .filter(l => l.distance > 0)
+        .map(l => l.id)
+    : [];
+  const isRoot = known && !above.length;
+  const heldAbove = (id: string) =>
+    rules.versions(id).some(x => above.includes(x.jurisdiction));
+  if (known && !isRoot && ROOT_ONLY_KINDS.has(r.kind))
     p.push(
-      'A State or office rule that reuses a Federal rule id must say what authority lets it differ (option, demonstration, waiver, state_only or state_set_fns_approved)',
+      `A ${r.kind} rule can only come from a top jurisdiction; a jurisdiction below it may not override it`,
+    );
+  if (r.authority && isRoot)
+    p.push(
+      'A top jurisdiction has no rule above it, so it carries no authority label',
+    );
+  if (r.floorId !== undefined) {
+    if (isRoot)
+      p.push('A top jurisdiction has no rule above it, so it names no floorId');
+    else if (r.floorId === r.id)
+      p.push(
+        'A rule that reuses the id of the rule above is already paired with it; leave floorId out',
+      );
+    else if (known && !heldAbove(r.floorId))
+      p.push(
+        `floorId "${r.floorId}" is not a rule from a jurisdiction above ${r.jurisdiction}`,
+      );
+  }
+  const overridesAbove = known && !isRoot && heldAbove(r.id);
+  if (overridesAbove && !r.authority)
+    p.push(
+      'A rule that reuses the id of a rule above must say what authority lets it differ (option, demonstration, waiver, state_only or state_set_fns_approved)',
     );
   if (
-    overridesFederal &&
+    overridesAbove &&
     r.authority &&
     !OVERRIDE_AUTHORITIES.includes(r.authority)
   )
     p.push(
-      `Authority "${r.authority}" records a federal requirement; it cannot override the Federal rule "${r.id}"`,
+      `Authority "${r.authority}" records a requirement from above; it cannot override the rule "${r.id}"`,
     );
   if (r.kind === 'parameter') {
     if (r.value === undefined) p.push('A parameter needs a value');
@@ -100,13 +108,13 @@ export function lintRule(r: RuleRecord, rules: RuleSet): string[] {
   return p;
 }
 
-/** Two active versions of one rule (same id, layer, jurisdiction and office) whose date ranges overlap: which one applies would depend on start dates alone. */
+/** Two active versions of one rule (same id and jurisdiction) whose date ranges overlap: which one applies would depend on start dates alone. */
 export function overlaps(rules: RuleSet): {id: string; a: string; b: string}[] {
   const out: {id: string; a: string; b: string}[] = [];
   for (const id of rules.ids()) {
     const groups = new Map<string, RuleRecord[]>();
     for (const r of rules.versions(id).filter(x => x.status === 'active')) {
-      const k = `${r.layer}|${r.jurisdiction}|${r.office ?? ''}`;
+      const k = r.jurisdiction;
       groups.set(k, [...(groups.get(k) ?? []), r]);
     }
     for (const g of groups.values()) {
@@ -123,14 +131,18 @@ export function overlaps(rules: RuleSet): {id: string; a: string; b: string}[] {
 
 export function lintAll(
   rules: RuleSet,
-): {id: string; layer: string; problems: string[]}[] {
-  const found: {id: string; layer: string; problems: string[]}[] = rules
+): {id: string; jurisdiction: string; problems: string[]}[] {
+  const found: {id: string; jurisdiction: string; problems: string[]}[] = rules
     .all()
-    .map(r => ({id: r.id, layer: r.layer, problems: lintRule(r, rules)}));
+    .map(r => ({
+      id: r.id,
+      jurisdiction: r.jurisdiction,
+      problems: lintRule(r, rules),
+    }));
   for (const o of overlaps(rules))
     found.push({
       id: o.id,
-      layer: 'any',
+      jurisdiction: 'any',
       problems: [
         `Versions starting ${o.a} and ${o.b} overlap; end the earlier one the day before the later one starts`,
       ],

@@ -28,7 +28,7 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
     (r: any) => r.id === 'snap.param.tfp' && r.inForce,
   );
   assert.ok(tfp, 'the food plan cost is in force today');
-  assert.equal(tfp.layer, 'federal');
+  assert.equal(tfp.jurisdiction, 'US');
   assert.equal(typeof tfp.tier, 'number');
   assert.ok(
     !list.json.rows.some(
@@ -120,7 +120,7 @@ test('rules API: utility standard resolves from the State rules and says plainly
   };
   const ok = await e.call(jar, 'POST', '/api/rules/utility-standard', {
     rulesInForceOn: '2026-10-01',
-    state: 'CA',
+    jurisdiction: 'CA',
     facts,
   });
   assert.equal(ok.status, 200);
@@ -130,7 +130,7 @@ test('rules API: utility standard resolves from the State rules and says plainly
   );
   const noEd = await e.call(jar, 'POST', '/api/rules/utility-standard', {
     rulesInForceOn: '2026-10-01',
-    state: 'CA',
+    jurisdiction: 'CA',
     facts: {...facts, ed: false},
   });
   assert.deepEqual(
@@ -139,7 +139,7 @@ test('rules API: utility standard resolves from the State rules and says plainly
   );
   const none = await e.call(jar, 'POST', '/api/rules/utility-standard', {
     rulesInForceOn: '2026-10-01',
-    state: 'DE',
+    jurisdiction: 'DE',
     facts: {...facts, heatCool: true, energyAssistance: false},
   });
   assert.deepEqual(
@@ -150,7 +150,7 @@ test('rules API: utility standard resolves from the State rules and says plainly
     (
       await e.call(jar, 'POST', '/api/rules/utility-standard', {
         rulesInForceOn: '2026-10-01',
-        state: 'CA',
+        jurisdiction: 'CA',
         facts: {...facts, hh: 0},
       })
     ).status,
@@ -162,7 +162,7 @@ test('rules API: utility standard resolves from the State rules and says plainly
         {cookie: jar.cookie},
         'POST',
         '/api/rules/utility-standard',
-        {rulesInForceOn: '2026-10-01', state: 'CA', facts},
+        {rulesInForceOn: '2026-10-01', jurisdiction: 'CA', facts},
       )
     ).status,
     403,

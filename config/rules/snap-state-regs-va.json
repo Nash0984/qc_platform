@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -50,7 +49,6 @@
       "notes": "Virginia has one standard utility allowance (no separate limited allowance). A household may use it only if it has a heating or cooling expense or receives energy assistance; from November 1, 2025 energy assistance qualifies a household only if it has an elderly or disabled member (P.L. 119-21, Transmittal 36). The separately posted Part X PDF still showed $369 and $467 on 2026-10-12; the entire manual effective 10/1/2025 and Transmittal 36 agree on $375 and $476. FFY2027: Virginia had not posted a Transmittal 37 on 2026-10-12."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -99,7 +97,6 @@
       "notes": "Virginia has one standard utility allowance (no separate limited allowance). A household may use it only if it has a heating or cooling expense or receives energy assistance; from November 1, 2025 energy assistance qualifies a household only if it has an elderly or disabled member (P.L. 119-21, Transmittal 36). The separately posted Part X PDF still showed $369 and $467 on 2026-10-12; the entire manual effective 10/1/2025 and Transmittal 36 agree on $375 and $476. FFY2027: Virginia had not posted a Transmittal 37 on 2026-10-12."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -148,7 +145,6 @@
       "notes": "The utility standard includes the basic telephone fee, so the telephone standard applies only to households using actual utility costs."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -186,7 +182,6 @@
       "notes": "FFY2025 value, kept so cases with a sample month from October 2024 to September 2025 are read against the allowance in force then. Superseded October 1, 2025 (Transmittal 36)."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -224,7 +219,6 @@
       "notes": "FFY2025 value, kept so cases with a sample month from October 2024 to September 2025 are read against the allowance in force then. Superseded October 1, 2025 (Transmittal 36)."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -262,7 +256,6 @@
       "notes": "FFY2025 value, kept so cases with a sample month from October 2024 to September 2025 are read against the allowance in force then. Superseded October 1, 2025 (Transmittal 36)."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -300,7 +293,6 @@
       "notes": "Households with more than $235 a month in allowable medical expenses may opt out and claim actual expenses. Text of Virginia Part X (10/24)."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -338,7 +330,6 @@
       "notes": "The deduction is $200. The manual (eff. 10/1/2025) says a standard of $235 has been established, that a household must verify more than $35 of monthly medical expenses to get a medical deduction of $200, and that a household with more than $235 may opt out and claim actual expenses; $235 is the opt-out threshold, not a second deduction, as in the 10/24 text. Written confirmation from Virginia DSS has not been received. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -386,7 +377,6 @@
       "notes": "Same sentence in the 10/24 Part X and the 10/1/2025 manual."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -423,7 +413,6 @@
       "notes": "State internal procedure, not a federal rule. Failure to respond within the time frame defaults to concurrence with the error finding."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -460,7 +449,6 @@
       "notes": "State internal procedure. The committee is the SNAP Corrective Action Coordinator, the QC Supervisor, Benefit Programs Training staff and other designated staff."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -508,7 +496,6 @@
       "notes": "Transmittal 36 raised the VaCAP amounts from $87 and $157 to $128 and $198 for October 1, 2025. VaCAP participants receive a set benefit, not a computed allotment."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -556,7 +543,6 @@
       "notes": "Transmittal 36 raised the VaCAP amounts from $87 and $157 to $128 and $198 for October 1, 2025. VaCAP participants receive a set benefit, not a computed allotment."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",

@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -50,7 +49,6 @@
       "notes": "Unit is hours. Work, community service, work programs and school hours can be added together (FAQ Q19; 1396a(xx)(2)(E) combines (A) to (D) only). Income is a separate way to qualify (1396a(xx)(2)(F)) and is not added to hours; that is a reading of the text, not a DMAS statement. Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -99,7 +97,6 @@
       "notes": "$580 = federal minimum wage $7.25 x 80 hours (1396a(xx)(2)(F) refers to FLSA section 6). The value moves if the federal minimum wage changes. Which income counts is not listed in the sources. Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -148,7 +145,6 @@
       "notes": "Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -197,7 +193,6 @@
       "notes": "Federal range is 1 to 3 consecutive months, chosen by the State. Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -246,7 +241,6 @@
       "notes": "At a member's first renewal under the rule the lookback can cover the whole prior 12-month coverage period (FAQ Q11 example). Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -295,7 +289,6 @@
       "notes": "Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -344,7 +337,6 @@
       "notes": "Whether the federal date allows a renewal-based phase-in is not stated in the sources read. Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -393,7 +385,6 @@
       "notes": "Section 71107 is in the raw copy of the law, not in the stored section 71119 text. American Indians and Alaska Natives are exempt from 6-month renewals (DMAS bulletin, September 4, 2026). Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -442,7 +433,6 @@
       "notes": "Unit is years of age. The DMAS web page says \"a child under 14\", which is the same group. Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -491,7 +481,6 @@
       "notes": "Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",
@@ -540,7 +529,6 @@
       "notes": "The test is the lesser of 8 percent or 1.5 times the national rate; this card holds the 8 percent. Which localities qualify is not published in the sources read. Draft until Graham signs off."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "Medicaid",
       "status": "draft",

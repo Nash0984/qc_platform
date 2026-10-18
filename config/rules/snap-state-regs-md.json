@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "draft",
@@ -38,7 +37,6 @@
       "notes": "Inert record of what COMAR 07.03.17.23 prints (last amended 2010-11-15). Federal law since P.L. 119-21 covers ages 18 to 64 (effective 2025-07-04, FNS implementation memo 2025-10-03); Maryland DHS applies it from 2025-11-01 (AT 26-09). The current value is in the 2025-11-01 rule of the same id. "
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -58,7 +56,6 @@
       "notes": "Maryland's COMAR text still reads 47; the federal age band changed on 2025-07-04 and Maryland applies it from 2025-11-01. Neither the memo nor the transmittal is stored here, so this is tier 2. Wording to confirm with Maryland: AT 26-09 answers once say the limit 'extends to age 65'. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -95,7 +92,6 @@
       "notes": "Adopted 2000-12-25; no later amendment is listed. The BBCE income limit for the TANF/MOE route is in snap-state-bbce.json (FNA chart). Households must have all members receiving or authorized to receive; exclusions in .12D and .12E not encoded here."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",

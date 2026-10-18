@@ -2,7 +2,6 @@
   "$comment": "SNAP QC sample sizes, 7 CFR 275.11(b). Tier 2: read from the stored regulation text by the build, awaiting a person's sign-off through the rule change gate (HG-7). Bands are inclusive whole-household caseload ranges.",
   "rules": [
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -43,7 +42,6 @@
       "notes": "n is the average monthly reviewable caseload. Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -84,7 +82,6 @@
       "notes": "Allowed only when the sampling plan carries the statement in 275.11(a)(2)(iii). Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -125,7 +122,6 @@
       "notes": "n is the average monthly reviewable negative caseload. Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -166,7 +162,6 @@
       "notes": "Allowed only when the sampling plan carries the statement in 275.11(a)(2)(iv). Effective date is not stated in the stored text; set to the earliest date and to be confirmed. Result is rounded up, since the rule states a minimum number of cases."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -188,7 +183,6 @@
       "notes": "Effective date to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -210,7 +204,6 @@
       "notes": "One draw per month, each for active and negative. Approximately one-twelfth of the required sample unless FNS approved other numbers in the plan. Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -232,7 +225,6 @@
       "notes": "Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -254,7 +246,6 @@
       "notes": "Negative actions: a household selected more than once for separate and distinct denial, suspension or termination instances is also reviewed each time. Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -276,7 +267,6 @@
       "notes": "Cases added to compensate must be randomly selected from the entire frame. Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -298,7 +288,6 @@
       "notes": "Cases dropped must be a random subsample of all cases selected and reported as not subject to review; every adjustment must be documented for FNS review. Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -320,7 +309,6 @@
       "notes": "Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -342,7 +330,6 @@
       "notes": "The proposal must show equal-or-better predicted precision than simple random samples of the required sizes. Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -364,7 +351,6 @@
       "notes": "Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -386,7 +372,6 @@
       "notes": "Effective date is not stated in the stored text; set to the earliest date and to be confirmed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",

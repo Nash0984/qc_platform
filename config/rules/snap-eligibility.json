@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -40,7 +39,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Earliest eCFR version available is 2016-12-22. Fact hh.lives_in_state is true when the household lives in the State where it filed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -84,7 +82,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Exception for residents of a shelter for battered women and children is not modelled; set the fact to false for them."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -138,7 +135,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. True means the individual cannot be split into a separate household. Exceptions in 273.1(b)(1) are not modelled."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -182,7 +178,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -232,7 +227,6 @@
       "notes": "Start date is the enactment date of P.L. 119-21 (2025-07-04) shown in the statute notes. FNS implementation guidance for the changed alien provisions is not stored, so the date FNS made it operative for state agencies is unverified."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -301,7 +295,6 @@
       "notes": "The statute as amended by P.L. 119-21 limits eligibility to citizens or nationals, lawful permanent residents, Cuban and Haitian entrants, and Compact of Free Association residents. The stored 7 CFR 273.4 text lists more categories and has not been amended to match, so this rule follows the statute. The 5-year bar and 40-quarter rules in 273.4 are not modelled. Start date is enactment; FNS operative-date guidance is not stored."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -355,7 +348,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Disqualification applies to the individual, not the household; their income and resources still count under 273.11(c)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -468,7 +460,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The student exemptions listed are those in 7 U.S.C. 2015(e)(1)-(8). Facts are true when the exemption applies."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -534,7 +525,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Statute exemptions (A)-(F) only. The additional exemptions in 7 CFR 273.7(b) are not yet modelled."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -662,7 +652,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. True means the individual passes. The subparagraph (A) conditions are shown as facts; good cause is decided by the State agency."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -701,7 +690,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Ends at the later of the date the individual complies or the minimum; the State agency sets a date up to the maximum."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -740,7 +728,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -780,7 +767,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The State agency may choose permanent disqualification."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -817,7 +803,6 @@
       "notes": "Lower bound 18 follows the statute (7 USC 2015(o)(3)(A), under 18) and the FNS memo (ages 18-64). Tier 3 with its pair snap.abawd.age_over_exempt until the memo is stored. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -854,7 +839,6 @@
       "notes": "Changed from 65 after reading the FNS implementation memo (through a fetch summary, not a stored copy): the time limit applies to ages 18-64, so a 65-year-old is excepted. The statute text stored in usc-7-2015 reads \"over 65\"; the two disagree for age 65 only. Tier 3 until the memo is stored; the earlier tier 1 version followed the statute text. An individual is exempt when age is greater than this value. Corroborated independently by the Axiom Foundation corpus changelog (18-64 subject, 65+ excepted). Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -890,7 +874,6 @@
       "notes": "Start date is enactment of P.L. 119-21 sec. 10102(a)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -999,7 +982,6 @@
       "notes": "P.L. 119-21 sec. 10102(a) replaced the former exceptions. Veterans, homeless individuals and former foster youth are no longer in the list. Waivers under (o)(4) are applied by the State agency per area and are not modelled here. Start date is enactment."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1062,7 +1044,6 @@
       "notes": "countable_months_in_window is the count of months in the preceding 36 where benefits were received without working or participating 20 hours, without an exception, and not under a (o)(2)(D) month. Start date is enactment because the exceptions changed then; the 3-in-36 rule itself is older."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1098,7 +1079,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1134,7 +1114,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. A first court finding of trading a controlled substance for benefits also carries 2 years. Third occasion is permanent."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1189,7 +1168,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1255,7 +1233,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The State agency must follow the verification process in 7 CFR 273.11(n) before treating the fact as true."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1299,7 +1276,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Does not apply to households receiving transitional benefits."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1335,7 +1311,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. The State agency sets the period up to this maximum."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1379,7 +1354,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1427,7 +1401,6 @@
       "notes": "Fiscal year 2027 only. Earlier years need the FNS COLA notices for those years, which are not stored."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1475,7 +1448,6 @@
       "notes": "Fiscal year 2027 only. Earlier years need the FNS COLA notices for those years, which are not stored."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1522,7 +1494,6 @@
       "notes": "Start date is the date the regulation text itself gives."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1637,7 +1608,6 @@
       "notes": "Amounts in cents. v.excluded covers the 273.8(e)(3) exclusions; v.exempt_from_equity_test covers 273.8(f)(2)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1673,7 +1643,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Federal baseline is false. A State rule with the same id turns the option on. The option still needs FNS approval for some programs."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1761,7 +1730,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. General assistance households (7 U.S.C. 2014(a)) are eligible only where the program meets the standards the Secretary set; model that through hh.all_members_receive_qualifying_tanf_services or a State rule."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1842,7 +1810,6 @@
       "notes": "Limited to the fiscal year the limit parameters are stored for. Resources are in cents."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1878,7 +1845,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. This quoted passage is the rule for extending a period; the base period rules are in the same paragraph."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1914,7 +1880,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1950,7 +1915,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1986,7 +1950,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Start date is not proven from the stored statute text (it has no date); the earliest eCFR date is used as the conservative bound."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2022,7 +1985,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2058,7 +2020,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2171,7 +2132,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. Amounts in cents. The three tests are 273.2(i)(1)(i)-(iii)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2207,7 +2167,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. "
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2334,7 +2293,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation. This is a reference list of the statutory exclusions as read on 2026-10-11, summarized, not a calculation. The regulation adds detail for each; it is not yet modelled item by item."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2416,7 +2374,6 @@
       "notes": "Start date is the latest start date among the rules it combines."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2486,7 +2443,6 @@
       "notes": "Limited to the fiscal year of the resource limits. Income tests are in snap.eligible."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2522,7 +2478,6 @@
       "notes": "Also permanent: second court finding of trading a controlled substance for benefits, first finding of trading firearms, ammunition or explosives, and a conviction under 2024(b) or (c) involving $500 or more. Two years: first court finding of trading a controlled substance (2015(b)(1)(ii)(II)). Companion to snap.ipv.first_months and snap.ipv.second_months."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2558,7 +2513,6 @@
       "notes": "10 years = 120 months. Applies as a member of any household."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2594,7 +2548,6 @@
       "notes": "Federal default false (not required). Good cause for noncooperation is in 2015(l)(2). A State layer sets true."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2630,7 +2583,6 @@
       "notes": "Federal default false. A State layer sets true."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2666,7 +2618,6 @@
       "notes": "Federal default false. Exceptions: a court allows delay, or the individual follows an approved payment plan (2015(n)(2))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2726,7 +2677,6 @@
       "notes": "Listed offenses: aggravated sexual abuse, murder, chapter 110 title 18 offenses, sexual assault, and State offenses the Attorney General finds substantially similar. Verification is in 7 CFR 273.11(s)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2770,7 +2720,6 @@
       "notes": "The bar lasts until the household meets the resource and income tests again (2015(s)(2)). The Secretary defines 'substantial'; the fact is supplied by the State's determination."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2806,7 +2755,6 @@
       "notes": "Each adjustment uses the unrounded prior-year amount (273.8(b)(2))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2845,7 +2793,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2881,7 +2828,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2936,7 +2882,6 @@
       "notes": "If only a portion is accessible, that portion counts. Inaccessible when it cannot practically be subdivided and access depends on a refusing joint owner. Battered-women shelter residents: inaccessible when jointly owned with former household members."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2975,7 +2920,6 @@
       "notes": "Stays exempt while temporarily unoccupied for employment, training, illness or casualty if the household intends to return. A lot where the household is building a permanent home is also excluded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3014,7 +2958,6 @@
       "notes": "Covers IRC 401(a), 403(a), 403(b), 408, 408A, 457(b), 501(c)(18), 529A ABLE, and the Federal Thrift Savings Fund. Also excluded: household goods, personal effects, cash value of life insurance, one burial plot and one funeral agreement per member."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3053,7 +2996,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3092,7 +3034,6 @@
       "notes": "Includes rental and vacation homes."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3131,7 +3072,6 @@
       "notes": "Farming property stays excluded for one year after the member stops farm self-employment."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3170,7 +3110,6 @@
       "notes": "Examples: irrevocable trusts meeting (e)(8)(i)-(iv), security deposits, property in probate, real property under a good-faith effort to sell at a reasonable price."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3206,7 +3145,6 @@
       "notes": "Counts the month after receipt; total two months including the month of receipt."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3242,7 +3180,6 @@
       "notes": "A break of one month or less for administrative reasons, such as a late recertification or missing monthly report, does not count as nonparticipation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3294,7 +3231,6 @@
       "notes": "Recipient includes benefits authorized but not received, suspended, recouped, or unpaid because below a minimum. Medicaid-only individuals are not recipients."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3330,7 +3266,6 @@
       "notes": "Does not apply to stocks, bonds and negotiable financial instruments. Also applies to vehicles (273.8(e)(3)(i)(G))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3366,7 +3301,6 @@
       "notes": "Federal default false. State plan entry required. Cannot exclude licensed vehicles not excluded under 2014(g)(2)(C)-(D), cash on hand or readily available bank, certificate, stock or bond holdings. May exclude IDA deposits."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3420,7 +3354,6 @@
       "notes": "One licensed vehicle per adult household member (or ineligible alien or disqualified member whose resources count), regardless of use. Also a vehicle a member under 18 drives to commute to work, training or education, or to seek employment, including during temporary unemployment."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3456,7 +3389,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3492,7 +3424,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3528,7 +3459,6 @@
       "notes": "Self-employed students need weekly earnings at least the Federal minimum wage times 20 hours."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3564,7 +3494,6 @@
       "notes": "Federal default false. State plan entry required, naming the averaging period. Hours accrued in academic breaks up to one month may be excluded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3600,7 +3529,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3636,7 +3564,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3672,7 +3599,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3708,7 +3634,6 @@
       "notes": "Summer school is excluded when judging whether the student will register for the next term."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3744,7 +3669,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3780,7 +3704,6 @@
       "notes": "Good cause must be shown monthly. Once an application is filed the member may continue pending SSA notice. Delays due to illness, lack of transportation or temporary absence are not good cause."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3816,7 +3739,6 @@
       "notes": "Spouses are always combined (273.1(b)(1)(i)). A child under 18 under the parental control of another household member is also combined (b)(1)(iii), except a foster child."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3852,7 +3774,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3888,7 +3809,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3924,7 +3844,6 @@
       "notes": "Others' income excludes the income of the elderly or disabled individual and spouse."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3960,7 +3879,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3996,7 +3914,6 @@
       "notes": "Exactly two-thirds, stored to four decimals."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4032,7 +3949,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4103,7 +4019,6 @@
       "notes": "Exceptions (A)-(E): subsidized elderly housing, drug or alcohol treatment, disabled or blind group living, battered women shelter (temporary), nonprofit homeless shelters. Treatment-center exception covers the children but not the spouse."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4139,7 +4054,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4175,7 +4089,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4211,7 +4124,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4247,7 +4159,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4311,7 +4222,6 @@
       "notes": "Felony with possession, use or distribution of a controlled substance as an element. If the State legislature limited the period, ineligibility lasts that long. Income and resources are treated under 273.11(c)(1)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4347,7 +4257,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4383,7 +4292,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4441,7 +4349,6 @@
       "notes": "Underlying crime must be a felony where the person is fleeing from (a high misdemeanor in New Jersey). Alternative test (n)(1)(ii): a warrant with NCIC code 4901, 4902 or 4999 presented by law enforcement. The State must say in its plan which test it uses."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4477,7 +4384,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4513,7 +4419,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4549,7 +4454,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4585,7 +4489,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4621,7 +4524,6 @@
       "notes": "Federal default false. Mandatory for FDPIR intentional program violation disqualifications (253.8). State picks the programs and disqualification types."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4671,7 +4573,6 @@
       "notes": "The elderly/disabled limit applies to all households. Only the household member's share of a shared ticket counts. Eligibility resumes when the household meets the resource and income tests (273.11(r)(1))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4707,7 +4608,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4743,7 +4643,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4779,7 +4678,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4815,7 +4713,6 @@
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying. Quarters in which the alien received Federal means-tested benefits or SNAP after 1996-12-31 are not creditable (unless the 40th quarter was earned before applying)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4851,7 +4748,6 @@
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying. The 5 years may be consecutive or not."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4887,7 +4783,6 @@
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4923,7 +4818,6 @@
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4959,7 +4853,6 @@
       "notes": "Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4995,7 +4888,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5031,7 +4923,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5067,7 +4958,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5103,7 +4993,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5139,7 +5028,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5175,7 +5063,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite. Income and resources of the ineligible alien still count under 273.11(c) (excluding deemed sponsor amounts)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5227,7 +5114,6 @@
       "notes": "Deeming ends at citizenship, 40 qualifying quarters, or the sponsor's death. Exemptions: member of the sponsor's SNAP household, group-sponsored, no sponsor required, indigent (partial), battered, child exemptions. Stored 273.4 text predates P.L. 119-21; check against snap.elig.member.alien_status_ok before applying."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5271,7 +5157,6 @@
       "notes": "True means the one-person rule applies. Application is through an authorized representative employed and designated by the center; the State may require designating the center as AR for receiving and using the allotment. Before certifying residents the State verifies the center is FNS-authorized as a retailer or falls under Part B of title XIX of the Public Health Service Act."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5321,7 +5206,6 @@
       "notes": "Otherwise residents are certified as any other household, with the same notice and fair hearing rights; the center reports changes as in 273.12(a)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5360,7 +5244,6 @@
       "notes": "True means the one-person rule applies. The GLA decides whether a resident may apply on their own behalf from physical and mental ability to handle affairs; residents of one GLA may use either path. The GLA must be FNS-authorized or State-certified as a nonprofit. If FNS disqualifies the GLA as a retailer, a resident applying on their own behalf still participates if otherwise eligible."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5410,7 +5293,6 @@
       "notes": "Certified on own income, resources and responsible expenses without the former household's; jointly held resources are inaccessible (273.8); room payments to the shelter are shelter expenses. The State documents that the shelter meets the 271.2 definition; shelters FNS-authorized to redeem at wholesalers are treated as meeting it."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5446,7 +5328,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5482,7 +5363,6 @@
       "notes": "The SNAP allotment may not increase because of the reduced income. The 25% is applied to the allotment computed on actual (reduced) income. Time limits reached, family caps, failure to reapply, inability to perform, and similar reductions are not within the rule."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5532,7 +5412,6 @@
       "notes": "Certified under 273.1(e), 273.2(c),(g),(i),(j),(k) and 273.10(a) as appropriate."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5568,7 +5447,6 @@
       "notes": "Does not displace the permanent penalty for a third intentional program violation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5613,7 +5491,6 @@
       "notes": "First occasion: 24 months (snap.ipv.controlled_substance_sale_first_months). The penalties also apply to deferred adjudication when the court finds the conduct (273.16(b)(6)); periods apply to findings made on or after 1994-09-01 regardless of conduct date ((b)(9))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5652,7 +5529,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",

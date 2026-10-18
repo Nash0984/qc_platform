@@ -157,7 +157,7 @@ export class IeeRecompute {
     try {
       calc(probe, {
         rules: rs,
-        scope: {rulesInForceOn, state},
+        scope: {rulesInForceOn, jurisdiction: state},
         enforceTier: false,
       });
     } catch (e) {
@@ -168,7 +168,6 @@ export class IeeRecompute {
       .all()
       .filter(
         r =>
-          r.layer === 'state' &&
           r.jurisdiction === state &&
           r.status === 'active' &&
           r.effective.from <= rulesInForceOn &&

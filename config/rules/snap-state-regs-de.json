@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -36,10 +35,9 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "START DATE APPROXIMATE (2004-07-01), not proven: set by instruction as a plausible past date from the only dated entry in the stored DSSM 9000 history (the 9068.1 note, effective 2004-07-01). Replace it when the real adoption date is found. ",
-      "federalId": "snap.cert.max_months_standard"
+      "floorId": "snap.cert.max_months_standard"
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -74,10 +72,9 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "START DATE APPROXIMATE (2004-07-01), not proven: set by instruction as a plausible past date from the only dated entry in the stored DSSM 9000 history (the 9068.1 note, effective 2004-07-01). Replace it when the real adoption date is found. ",
-      "federalId": "snap.cert.max_months_elderly_disabled"
+      "floorId": "snap.cert.max_months_elderly_disabled"
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -114,7 +111,6 @@
       "notes": "Adopted 2004-07-01 per the section history (8 DE Reg. 114)."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -151,7 +147,6 @@
       "notes": "START DATE APPROXIMATE (2004-07-01), not proven: set by instruction as a plausible past date from the only dated entry in the stored DSSM 9000 history (the 9068.1 note, effective 2004-07-01). Replace it when the real adoption date is found. "
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -186,10 +181,9 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "START DATE APPROXIMATE (2004-07-01), not proven: set by instruction as a plausible past date from the only dated entry in the stored DSSM 9000 history (the 9068.1 note, effective 2004-07-01). Replace it when the real adoption date is found. ",
-      "federalId": "snap.change.report_days"
+      "floorId": "snap.change.report_days"
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "draft",
@@ -224,10 +218,9 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "The 2004-07-01 date used before was wrong: it came from an unrelated order (8 DE Reg 113, certification period length, effective 2004-07-10). NO PROVEN ADOPTION DATE. 2008-10-01 is the date federal indexing of the resource limit began (7 CFR 273.8(b)); it is used only as the date from which the printed figure stopped matching federal law, not as an adoption date. About eight Register orders from 2004 to 2014 were checked and none amends DSSM 9045. CONFLICT, not used by the engine (status draft). The printed $2,000 is the older federal figure; the federal limit is indexed (7 U.S.C. 2014(g), stored). The section itself exempts categorically eligible households from the resource test. ",
-      "federalId": "snap.param.resource_limit"
+      "floorId": "snap.param.resource_limit"
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "draft",
@@ -262,10 +255,9 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "The 2004-07-01 date used before was wrong: it came from an unrelated order (8 DE Reg 113, certification period length, effective 2004-07-10). NO PROVEN ADOPTION DATE. 2008-10-01 is the date federal indexing began (7 CFR 273.8(b)); used only as the date the printed figure stopped matching federal law, not as an adoption date. CONFLICT, not used by the engine (status draft); see the general-household rule. ",
-      "federalId": "snap.param.resource_limit_ed"
+      "floorId": "snap.param.resource_limit_ed"
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "draft",
@@ -300,10 +292,9 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "The 2004-07-01 date used before was wrong: it came from an unrelated order (8 DE Reg 113, certification period length, effective 2004-07-10). Adopted as new policy by Final Order #10-12, 13 DE Reg 1464, 'final effective May 10, 2010', and re-adopted unchanged by Final Order #14-36, 18 DE Reg 231, effective 2014-09-10. The printed $143 is below the FNS-indexed amount ($198.99 FFY2026), so which figure Delaware pays is unverified. CONFLICT, not used by the engine (status draft). The federal homeless shelter deduction is held separately (snap.param.homeless_ded) and is adjusted each year. ",
-      "federalId": "snap.param.homeless_ded"
+      "floorId": "snap.param.homeless_ded"
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",

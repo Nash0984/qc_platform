@@ -94,6 +94,11 @@ export class JurisdictionTree {
       .map(j => j.id);
   }
 
+  /** Steps from the jurisdiction to its farthest root. A root is 0. Used to list rule versions from the top of the tree down. */
+  depth(id: string): number {
+    return Math.max(...this.chain(id).map(l => l.distance));
+  }
+
   /** The jurisdiction itself, then everything above it, nearest first. Jurisdictions at the same distance keep the order their children listed their parents. */
   chain(id: string): ChainLink[] {
     this.get(id);
@@ -127,4 +132,10 @@ export function loadJurisdictions(
   if (!Array.isArray(j.jurisdictions))
     throw new JurisdictionError('Expected a "jurisdictions" array');
   return new JurisdictionTree(j.jurisdictions as Jurisdiction[]);
+}
+
+let delivered: JurisdictionTree | undefined;
+/** The delivered tree, read once. */
+export function deliveredJurisdictions(): JurisdictionTree {
+  return (delivered ??= loadJurisdictions());
 }

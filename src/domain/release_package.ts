@@ -19,9 +19,7 @@ const sha256 = (text: string): string =>
 /** One rule edition the release carries: one rule record for one effective period. */
 export type ReleaseEdition = {
   id: string;
-  layer: string;
   jurisdiction: string;
-  office: string | null;
   file: string;
   effectiveFrom: string;
   effectiveTo: string | null;
@@ -76,9 +74,7 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
         const snippet = r.source?.snippet;
         editions.push({
           id: r.id,
-          layer: r.layer,
           jurisdiction: r.jurisdiction,
-          office: r.office ?? null,
           file,
           effectiveFrom: r.effective.from,
           effectiveTo: r.effective.to ?? null,
@@ -90,7 +86,7 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
       return {file, sha256: sha256(text), editions: j.rules.length};
     });
   const key = (e: ReleaseEdition) =>
-    [e.id, e.layer, e.jurisdiction, e.office ?? '', e.effectiveFrom].join('|');
+    [e.id, e.jurisdiction, e.effectiveFrom].join('|');
   editions.sort((a, b) => key(a).localeCompare(key(b)));
   for (let i = 1; i < editions.length; i++)
     if (key(editions[i]) === key(editions[i - 1]))

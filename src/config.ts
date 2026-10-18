@@ -9,6 +9,7 @@
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
  * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the State's grades and never lets a grade read itself.
  */
+import {deliveredJurisdictions} from './rules/jurisdictions.js';
 import {readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -623,6 +624,10 @@ export function validateInvariants(c: AgencyConfig): string[] {
   if (c.brand.federalOnly && c.brand.stateCode)
     errs.push(
       'brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only',
+    );
+  if (c.brand.stateCode && !deliveredJurisdictions().has(c.brand.stateCode))
+    errs.push(
+      `brand.stateCode ${c.brand.stateCode} is not in the jurisdiction list (config/jurisdictions); rules cannot be read for it`,
     );
   if (c.workflow.clearance.enabled && !c.humanGates.some(g => g.id === 'HG-3'))
     errs.push('clearance enabled but gate HG-3 is missing');
