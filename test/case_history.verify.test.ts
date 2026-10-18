@@ -178,14 +178,15 @@ test("DE-2.3: the board shows each case's stage, hours in stage and days left to
   const sup = await w.P('supervisor@demo.example');
   const rows = (await w.svc.list(sup)).map(c => c.id);
   assert.equal(rows.length, 2);
+  // The board counts days from the UTC date, so the test sets deadlines from the UTC date too; the local date differs each evening.
   await w.db.query(
-    "UPDATE cases SET due_date = (now()::date + 10), stage_entered_at = now() - interval '5 hours' WHERE id=$1",
+    "UPDATE cases SET due_date = ((now() at time zone 'utc')::date + 10), stage_entered_at = now() - interval '5 hours' WHERE id=$1",
     [rows[0]],
   );
   // A trigger restarts the stage clock on a stage change, so the stage moves first and the clock is set after.
   await w.db.query('UPDATE cases SET stage=2 WHERE id=$1', [rows[1]]);
   await w.db.query(
-    "UPDATE cases SET due_date = (now()::date - 3), stage_entered_at = now() - interval '49 hours' WHERE id=$1",
+    "UPDATE cases SET due_date = ((now() at time zone 'utc')::date - 3), stage_entered_at = now() - interval '49 hours' WHERE id=$1",
     [rows[1]],
   );
   const b = await w.svc.board(sup);
