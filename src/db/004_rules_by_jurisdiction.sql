@@ -6,7 +6,7 @@
 -- @see docs/rules-layout.md; config/jurisdictions/jurisdictions.json
 -- @remarks
 -- Data handled: rule records and rule change proposals only (rules, sources, dates); no personal data. Rows keep their agency_id.
--- Access: runs once as the database owner. Rows of rule_start_corrections are append-only history and keep their old keys.
+-- Access: runs once as the migration login. Rows of rule_start_corrections are append-only history and keep their old keys.
 CREATE OR REPLACE FUNCTION pg_temp.rule_key_by_jurisdiction(k TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE AS $$
   SELECT split_part(k, '|', 1) || '|'
       || CASE WHEN split_part(k, '|', 2) = 'office' THEN split_part(k, '|', 4) ELSE split_part(k, '|', 3) END

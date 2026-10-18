@@ -219,7 +219,7 @@ export async function openTestDb(): Promise<TestDb> {
   current.push(d);
   // The test login owns the tables; map it to the demo agency so new rows get an agency (bootWorld re-maps it to the configured one).
   await d.query(
-    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'owner') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
+    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
   );
   return d;
 }

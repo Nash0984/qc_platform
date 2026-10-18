@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Makes a database login with SQL (so it does not join neon_superuser and gain more rights than its purpose), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role. Run once per login with the owner login; the password comes from DB_LOGIN_PASSWORD and is never printed.
+ * @file Makes a database login with SQL (so it does not join neon_superuser and gain more rights than its purpose), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role. Run once per login with the migration login; the password comes from DB_LOGIN_PASSWORD and is never printed.
  * @module scripts/db_login
  * @see S-22
  * @see docs/DATABASE.md
  * @remarks
  * Data handled: none - writes the login-to-agency map (a role name and an agency id) and a login password read from the environment; no household data.
- * Access: the database owner only; the app, reporting and audit-read logins cannot change the map.
+ * Access: the migration login only; the app, reporting and audit-read logins cannot change the map.
  */
 import {openDbFromEnv} from '../src/db/client.js';
 
