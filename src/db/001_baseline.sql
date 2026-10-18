@@ -3,11 +3,11 @@
 
 -- @file Creates the whole database schema in one file: users and sign-in, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, and operations records. Every statement is safe to run again.
 -- @module db/001_baseline
--- @see DE-6.2; DE-6.5; DE-6.7; DE-6.8; DE-10.1
+-- @see DE-2.1; DE-2.4; DE-6.2; DE-6.5; DE-6.7; DE-6.8; DE-10.1; X-19.12; X-19.13; X-19.14; S-11
 -- @remarks
 -- Data handled: the structures that hold case, household, staff and audit data; the file itself holds none and inserts no rows.
 -- Access: database constraints and triggers that apply to every writer; append-only tables refuse UPDATE and DELETE.
--- History: replaces the first 38 migration files, which were joined before anything shipped. New changes after the first release go in new numbered files.
+-- History: replaces the first 38 migration files, which were joined before anything shipped. The former files 002 (policy chat records and desk aids) and 003 (Regional Office case history) were joined on 2026-10-18, also before anything shipped. New changes after the first release go in new numbered files.
 -- ===== Creates the base schema: users and their sign-in factors, sessions, the hash-chained audit log, cases, clearances, review tasks, transmittal
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
@@ -2539,3 +2539,111 @@ END $$;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO qcp_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO qcp_app;
 GRANT SELECT ON audit_log TO qcp_audit_read;
+
+-- ===== Policy chat records and desk aids (X-19.12, X-19.13, X-19.14, S-11). Access: database constraints and triggers that apply to every writer.
+-- A chat exchange can change only in its retention and hold fields, and can be removed only by the retention sweep, past its date, off hold, with no case, appeal or audit open.
+-- ===== X-19.12: an exchange can be a refusal, and records the parts of the question the rules do not cover
+ALTER TABLE policy_chat_exchanges DROP CONSTRAINT IF EXISTS policy_chat_exchanges_mode_check;
+ALTER TABLE policy_chat_exchanges ADD CONSTRAINT policy_chat_exchanges_mode_check CHECK (mode IN ('retrieval_only','model','no_answer'));
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS not_covered_by_sources TEXT NOT NULL DEFAULT '[]';   -- JSON list of the question parts no rule, source or manual passage covers
+
+-- ===== X-19.14: retention date and hold on each filed exchange
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS keep_until DATE;                   -- NULL until the State sets a period (policyChat.keepDays); never removed while NULL
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold_reason TEXT;
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold_by TEXT;
+ALTER TABLE policy_chat_exchanges ADD COLUMN IF NOT EXISTS hold_at TIMESTAMPTZ;
+ALTER TABLE policy_chat_exchanges DROP CONSTRAINT IF EXISTS policy_chat_exchanges_hold_reason;
+ALTER TABLE policy_chat_exchanges ADD CONSTRAINT policy_chat_exchanges_hold_reason CHECK (NOT hold OR (hold_reason IS NOT NULL AND hold_by IS NOT NULL));
+CREATE INDEX IF NOT EXISTS policy_chat_retention ON policy_chat_exchanges (agency_id, keep_until) WHERE NOT hold;
+
+-- True while the case an exchange concerned is still open: not yet transmitted, a dispute not closed, a hearing not decided or withdrawn, or a QA audit not done (S-11).
+CREATE OR REPLACE FUNCTION chat_record_case_still_open(cid TEXT) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT cid IS NOT NULL AND (
+    EXISTS (SELECT 1 FROM cases WHERE id = cid AND transmitted_at IS NULL)
+    OR EXISTS (SELECT 1 FROM disputes WHERE case_id = cid AND status <> 'Closed')
+    OR EXISTS (SELECT 1 FROM hearings WHERE case_id = cid AND status NOT IN ('decided','withdrawn'))
+    OR EXISTS (SELECT 1 FROM qa_audits WHERE case_id = cid AND status = 'drawn'))
+$$;
+-- Why an exchange cannot be removed now, or NULL when it can. The sweep sets qc.chat_retention_sweep to 'on' for its own transaction only.
+CREATE OR REPLACE FUNCTION chat_record_why_kept(e policy_chat_exchanges) RETURNS TEXT LANGUAGE sql STABLE AS $$
+  SELECT CASE
+    WHEN coalesce(current_setting('qc.chat_retention_sweep', true), '') <> 'on' THEN 'policy chat exchanges cannot be changed or removed'
+    WHEN e.hold THEN 'a policy chat exchange on hold cannot be removed'
+    WHEN e.keep_until IS NULL OR e.keep_until >= current_date THEN 'a policy chat exchange cannot be removed before its retention date'
+    WHEN chat_record_case_still_open(e.case_id) THEN 'a policy chat exchange cannot be removed while its case, appeal or audit is open'
+  END
+$$;
+-- Keeps the immutability rule: every column but the retention date and the hold fields is fixed, and only the sweep removes a row.
+CREATE OR REPLACE FUNCTION policy_chat_exchange_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  open_fields CONSTANT TEXT[] := ARRAY['keep_until','hold','hold_reason','hold_by','hold_at'];
+  why TEXT;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF (to_jsonb(NEW) - open_fields) IS DISTINCT FROM (to_jsonb(OLD) - open_fields) THEN
+      RAISE EXCEPTION 'policy chat exchanges cannot be changed or removed' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  why := chat_record_why_kept(OLD);
+  IF why IS NOT NULL THEN RAISE EXCEPTION '%', why USING ERRCODE = 'check_violation'; END IF;
+  RETURN OLD;
+END $$;
+DROP TRIGGER IF EXISTS policy_chat_no_change ON policy_chat_exchanges;
+CREATE TRIGGER policy_chat_no_change BEFORE UPDATE OR DELETE ON policy_chat_exchanges FOR EACH ROW EXECUTE FUNCTION policy_chat_exchange_guard();
+-- A decision on an answer is never changed. It is removed only with its exchange, under the same conditions.
+CREATE OR REPLACE FUNCTION policy_chat_feedback_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE why TEXT;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION 'policy chat exchanges cannot be changed or removed' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT chat_record_why_kept(e) INTO why FROM policy_chat_exchanges e WHERE e.id = OLD.exchange_id;
+  IF why IS NOT NULL THEN RAISE EXCEPTION '%', why USING ERRCODE = 'check_violation'; END IF;
+  RETURN OLD;
+END $$;
+DROP TRIGGER IF EXISTS policy_chat_feedback_no_change ON policy_chat_feedback;
+CREATE TRIGGER policy_chat_feedback_no_change BEFORE UPDATE OR DELETE ON policy_chat_feedback FOR EACH ROW EXECUTE FUNCTION policy_chat_feedback_guard();
+
+-- ===== X-19.13: desk aids and handouts generated from the rule store, and the flag a rule change raises on the training module that uses one
+CREATE TABLE IF NOT EXISTS desk_aids (
+  id          TEXT PRIMARY KEY,
+  agency_id   TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('desk_aid','handout')),
+  title       TEXT NOT NULL,
+  rule_ids    TEXT NOT NULL,                       -- JSON list of rule ids the aid prints
+  module_id   TEXT REFERENCES training_modules(id), -- the training module that uses it (X-17.1)
+  edition     TEXT NOT NULL,                       -- edition last generated: a hash of each rule's edition and manual section
+  rule_editions TEXT NOT NULL,                     -- JSON map of rule id to that rule's edition when last generated
+  created_by  TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  generated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS desk_aids_module ON desk_aids (agency_id, module_id);
+CREATE TABLE IF NOT EXISTS training_modules_to_review (
+  id           TEXT PRIMARY KEY,
+  agency_id    TEXT NOT NULL,
+  module_id    TEXT NOT NULL REFERENCES training_modules(id),
+  desk_aid_id  TEXT NOT NULL REFERENCES desk_aids(id),
+  old_edition  TEXT NOT NULL,
+  new_edition  TEXT NOT NULL,
+  rule_ids     TEXT NOT NULL,                      -- JSON list of the rules whose edition changed
+  status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed')),
+  raised_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS training_modules_to_review_open ON training_modules_to_review (agency_id, module_id, status);
+
+-- Login grants for the two new tables, as the baseline gives every table that names an agency.
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['desk_aids','training_modules_to_review'] LOOP
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO qcp_app', t);
+    EXECUTE format('GRANT SELECT ON %I TO qcp_reporting', t);
+  END LOOP;
+END $$;
+
+-- ===== Case history runs past release to the Regional Office outcome (DE-2.1, DE-2.4): case_events may hold kind 'regional_office'; the table stays append-only.
+ALTER TABLE case_events DROP CONSTRAINT IF EXISTS case_events_kind_check;
+ALTER TABLE case_events ADD CONSTRAINT case_events_kind_check CHECK (kind IN ('stage','assignment','regional_office'));
