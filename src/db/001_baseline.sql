@@ -2487,12 +2487,12 @@ CREATE TABLE IF NOT EXISTS job_state (
 -- Each administering agency (the "State agency" of 7 CFR 271.2) has its own database, and that database is the
 -- separation: a login reaches one database only. Inside it, every row still names its agency, so rows can be
 -- exported or linked across agencies later without guessing where they came from.
--- The agency comes from the login itself (session_user), which only the database owner can map and which
+-- The agency comes from the login itself (session_user), which only the migration login can map and which
 -- the application cannot change (SET ROLE changes current_user only; SET SESSION AUTHORIZATION needs a superuser).
 CREATE TABLE IF NOT EXISTS db_login_agency (
   role_name  TEXT PRIMARY KEY,
   agency_id  TEXT NOT NULL,
-  purpose    TEXT NOT NULL CHECK (purpose IN ('owner','app','reporting','audit_read')),
+  purpose    TEXT NOT NULL CHECK (purpose IN ('migration','app','reporting','audit_read')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 -- SECURITY DEFINER with a fixed search_path: a login cannot shadow the map with a temporary table of the same name,

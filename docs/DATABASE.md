@@ -7,7 +7,7 @@ The product runs on Postgres 18. Development and tests use an embedded copy (PGl
 | Setting               | Value                                                                                                                                                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`        | The agency's **app login**, at Neon's pooled address (host ends in `-pooler`). The running server uses it.                                                                                                                                                          |
-| `DATABASE_URL_DIRECT` | The **owner login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the owner, and the migration lock needs one fixed connection.                                                                                                  |
+| `DATABASE_URL_DIRECT` | The **migration login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the migration login, and the migration lock needs one fixed connection.                                                                                    |
 | `DATABASE_TRANSPORT`  | `tcp` (default): node-postgres over port 5432, Neon's advice for a long-running server ([Neon, choosing a connection method](https://neon.com/docs/connect/choose-connection)). `websocket`: Neon's driver over port 443, for a network that allows only HTTPS out. |
 | `DATABASE_POOL_MAX`   | Connections this server keeps open. Default 10.                                                                                                                                                                                                                     |
 | `QCP_DATA_KEY`        | 64 hex characters. Encrypts TOTP seeds and other secrets at rest. Every server for one database must use the same key.                                                                                                                                              |
@@ -23,15 +23,15 @@ The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr
 - Each agency has its own Neon project. This is the "maximum extent possible" separation that CMS ARC-AMPE AC-03 and IRS Pub 1075 §3.3.1 ask for.
 - The database is the separation. A login reaches one database, so it cannot read another agency's rows. Decision D-28 (2026-10-18) dropped row-level security: with one agency per database it had nothing to separate.
 - Inside each database, every table but `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data) still carries `agency_id`, so rows can be exported or linked across agencies later.
-- The agency comes from the login (`session_user`), through the owner-only table `db_login_agency`. The app cannot change it: `SET ROLE` changes `current_user` only, and switching the session login needs a superuser.
+- The agency comes from the login (`session_user`), through the table only the migration login can change, `db_login_agency`. The app cannot change it: `SET ROLE` changes `current_user` only, and switching the session login needs a superuser.
 - Group roles, one per purpose (NIST SP 800-53 AC-6):
 
-| Group            | Can do                                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `qcp_app`        | Read and write the agency's tables. Cannot change or delete the audit log (AU-9) or the login map. |
-| `qcp_reporting`  | Read the agency's tables except sign-in secrets. No writes.                                        |
-| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                         |
-| owner            | Runs migrations and can change anything. The server refuses to run as the owner in production.     |
+| Group            | Can do                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `qcp_app`        | Read and write the agency's tables. Cannot change or delete the audit log (AU-9) or the login map.       |
+| `qcp_reporting`  | Read the agency's tables except sign-in secrets. No writes.                                              |
+| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                               |
+| migration        | Runs migrations and can change anything. The server refuses to run as the migration login in production. |
 
 - At start the server checks its login belongs to its configured agency (`src/db/agency.ts`) and stops otherwise.
 - `test/agency_separation.test.ts` proves each grant with real logins (7 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
@@ -44,7 +44,7 @@ Known limits, from the 2026-10-16 review:
 ### Add an agency login
 
 1. Do not make the login in Neon's console: those logins join `neon_superuser`, which holds more rights than the app needs. Make it with `npm run db:login`, which refuses a login with superuser rights.
-2. With the owner login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL and maps it.
+2. With the migration login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL and maps it.
 3. Put that login's pooled address in the server's `DATABASE_URL`.
 
 ## Federal tax information

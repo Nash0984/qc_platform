@@ -8,7 +8,7 @@
  * @see docs/DATABASE.md
  * @remarks
  * Data handled: synthetic users and audit rows for two invented agency names; no real data.
- * Access: none - switches database logins directly, as a database owner would, to test the grants.
+ * Access: none - switches database logins directly, as the migration login would, to test the grants.
  */
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,14 +17,14 @@ import {openLocalDb} from '../src/db/client.js';
 import {bindAgency, AgencyLoginError} from '../src/db/agency.js';
 
 let db: PGlite;
-let owner = '';
-/** Runs statements as a given login. SET SESSION AUTHORIZATION changes session_user, as logging in would. PGlite does not honour RESET here, so the owner is named. */
+let migrationLogin = '';
+/** Runs statements as a given login. SET SESSION AUTHORIZATION changes session_user, as logging in would. PGlite does not honour RESET here, so the migration login is named. */
 async function as<T>(login: string, fn: () => Promise<T>): Promise<T> {
   await db.exec(`SET SESSION AUTHORIZATION ${login}`);
   try {
     return await fn();
   } finally {
-    await db.exec(`RESET ROLE; SET SESSION AUTHORIZATION ${owner}`);
+    await db.exec(`RESET ROLE; SET SESSION AUTHORIZATION ${migrationLogin}`);
   }
 }
 const rows = async (sql: string) =>
@@ -32,7 +32,8 @@ const rows = async (sql: string) =>
 
 before(async () => {
   db = await openLocalDb();
-  owner = (await db.query<{u: string}>('SELECT session_user AS u')).rows[0]!.u;
+  migrationLogin = (await db.query<{u: string}>('SELECT session_user AS u'))
+    .rows[0]!.u;
   await db.exec(`
     CREATE ROLE app_a; CREATE ROLE app_b; CREATE ROLE report_a; CREATE ROLE auditor_a; CREATE ROLE stray;
     GRANT qcp_app TO app_a, app_b; GRANT qcp_reporting TO report_a; GRANT qcp_audit_read TO auditor_a; GRANT qcp_app TO stray;
@@ -142,7 +143,7 @@ test('a login cannot fake its agency with a temporary table, and reporting canno
   });
 });
 
-test('the start-up check accepts the right login and refuses a wrong one, a stray one, and the owner in production', async () => {
+test('the start-up check accepts the right login and refuses a wrong one, a stray one, and the migration login in production', async () => {
   assert.equal(
     await as('app_a', () => bindAgency(db, 'agency-a', {allowOwner: false})),
     'bound',
@@ -163,7 +164,7 @@ test('the start-up check accepts the right login and refuses a wrong one, a stra
   );
   await assert.rejects(
     bindAgency(db, 'agency-a', {allowOwner: false}),
-    /owner login/,
+    /migration login/,
   );
   assert.equal(
     await bindAgency(db, 'agency-a', {allowOwner: true}),
