@@ -15,7 +15,7 @@ import {Audit} from '../../src/audit/chain.js';
 import {AuthService} from '../../src/auth/service.js';
 import {seedRules} from '../../src/rules/store.js';
 import {bindAgency} from '../../src/db/agency.js';
-import {QcRules} from '../../src/domain/qcRules.js';
+import {QcRules} from '../../src/domain/qc_rules.js';
 import {CaseService} from '../../src/domain/cases.js';
 import {loadDataKey} from '../../src/auth/crypto.js';
 import {calc, type Inputs} from '../../src/domain/calc.js';
@@ -25,18 +25,18 @@ import {
   backtest,
   wilson,
   type LabelledCase,
-} from '../../src/domain/secondLookBacktest.js';
+} from '../../src/domain/second_look_backtest.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../../src/domain/secondLookFeatures.js';
-import {indexRules} from '../../src/domain/secondLookRules.js';
-import {learnRules} from '../../src/domain/secondLookTrain.js';
+} from '../../src/domain/second_look_features.js';
+import {indexRules} from '../../src/domain/second_look_rules.js';
+import {learnRules} from '../../src/domain/second_look_train.js';
 import {
   ELEMENT_CODES,
   learnElementRules,
-} from '../../src/domain/secondLookElements.js';
-import {publishLearned} from '../../src/domain/secondLookPublish.js';
+} from '../../src/domain/second_look_elements.js';
+import {publishLearned} from '../../src/domain/second_look_publish.js';
 
 export const DEMO_PASSWORD = 'Demo-Passphrase-2026!';
 /** Eligibility-system staff. Their roles come from the eligibility system's own sign-in and cannot be granted by hand, so the seed creates them the way that sign-in does (`viaIdp`), with a staff id and a manager id. */

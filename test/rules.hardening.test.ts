@@ -364,7 +364,7 @@ test('every checked (tier 0/1) shipped rule that quotes a source carries a match
 
 test('every seeded rule file entry passes the strict proposal schema (no unknown fields, valid kinds, units, dates, sources)', async () => {
   const {readRuleFiles} = await import('../src/rules/store.js');
-  const {ProposedRuleSchema} = await import('../src/domain/ruleChanges.js');
+  const {ProposedRuleSchema} = await import('../src/domain/rule_changes.js');
   const files = readRuleFiles();
   assert.ok(files.length > 50, 'rule files were found');
   const bad = files
@@ -382,7 +382,7 @@ test('every seeded rule file entry passes the strict proposal schema (no unknown
 });
 
 test('FY2027 tolerance: not published, so a review in October 2026 fails with a clear error while FY2026 still resolves', async () => {
-  const {QcRules} = await import('../src/domain/qcRules.js');
+  const {QcRules} = await import('../src/domain/qc_rules.js');
   const {seedRuleSet} = await import('../src/rules/load.js');
   const q = new QcRules(seedRuleSet());
   assert.equal(q.toleranceCents('2026-09'), 5800);
@@ -396,7 +396,7 @@ test('FY2027 tolerance: not published, so a review in October 2026 fails with a 
 });
 
 test('FY2027 tolerance: not published, so a review in October 2026 fails with a clear error while FY2026 still resolves', async () => {
-  const {QcRules} = await import('../src/domain/qcRules.js');
+  const {QcRules} = await import('../src/domain/qc_rules.js');
   const {seedRuleSet} = await import('../src/rules/load.js');
   const q = new QcRules(seedRuleSet());
   assert.equal(q.toleranceCents('2026-09'), 5800);

@@ -26,12 +26,12 @@ import {
 } from './calc.js';
 import {proveResult} from '../rules/smt.js';
 import {eligibilitySchema} from './eligibility.js';
-import {QcRules} from './qcRules.js';
+import {QcRules} from './qc_rules.js';
 import {lineLabels} from './lines.js';
 import {disposalDeadline, diffDays} from './deadlines.js';
 import {findingProblems, type Finding} from './findings.js';
 import {AGENCY_C, CLIENT_C} from './codes.js';
-import {workerFlags} from './caseFlags.js';
+import {workerFlags} from './case_flags.js';
 import {
   buildUpload,
   validateExport,

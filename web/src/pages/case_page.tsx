@@ -1,0 +1,1862 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart and utility-standard check, error findings, narratives, second-party clearance, and a record preview.
+ * @module pages/case_page
+ * @see 7 CFR 273.9(d)(6)(iii)
+ * @see P.L. 119-21
+ * @see FNS-380-1 items 12-19
+ * @see Handbook steps 211-214
+ * @see QC PM 09-02
+ * @remarks
+ * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
+ * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before clearance; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
+ */
+import CaseChatFacts from '@/components/app/case_chat_facts';
+import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
+import {useEffect, useState} from 'react';
+import {Textarea} from '@/components/ui/textarea';
+import {S, api, has, money, fmtD, fmtM, marks, saveFile, cite} from '@/lib/api';
+import {useApi, useStepUp} from '@/lib/hooks';
+import {
+  Banner,
+  DueChip,
+  ErrorBox,
+  Loading,
+  Panel,
+  PageHead,
+} from '@/components/app/bits';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Label} from '@/components/ui/label';
+import {Checkbox} from '@/components/ui/checkbox';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  DialogDescription,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {cn} from '@/lib/utils';
+import {CaseHistory, RegionalPanel} from '@/pages/case_extras';
+import {PeoplePanel} from '@/pages/people';
+import {SecondLookCasePanel} from '@/pages/second_look_case_panel';
+import {CaseDocuments} from '@/components/app/case_documents';
+import {toast} from 'sonner';
+import {
+  TERMS,
+  clearanceStage,
+  fmtDateTime,
+  fmtLong,
+  inSentence,
+  plural,
+} from '@/lib/terms';
+
+const utilityFacts = (): [string, string, string][] => [
+  [
+    'heatCool',
+    'Pays its own heating or cooling cost, separate from rent',
+    `Gives the heating and cooling standard (${cite('heating_cooling_standard')}).`,
+  ],
+  [
+    'energyAssistance',
+    'Energy-assistance payment of more than $20 in this or the last 12 months',
+    'LIHEAP or a similar program, paid to or for the household. Qualifies for the heating and cooling standard only with an elderly or disabled member (P.L. 119-21).',
+  ],
+  [
+    'otherUtility',
+    'Pays another utility (electric, gas, water, sewer, trash)',
+    'Gives the limited standard where the State has one.',
+  ],
+  ['phone', 'Pays for a telephone', 'Gives the telephone standard.'],
+];
+/** Clearance decisions as the history shows them. */
+const DECISION: Record<string, string> = {
+  cleared: 'Cleared',
+  returned: 'Returned to the reviewer',
+};
+/** The parts of the record a supervisor can change during clearance. */
+const AMEND: Record<string, string> = {
+  narrE: 'Case narrative',
+  narrF: 'Worksheet narrative',
+};
+const BASIS: Record<string, string> = {
+  heating_cooling: 'State heating and cooling standard',
+  non_heating: 'State limited utility standard',
+  phone_only: 'State telephone standard',
+};
+/** The State's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
+function UtilityCheck({
+  id,
+  sq,
+  editable,
+  version,
+  patch,
+}: {
+  id: string;
+  sq: any;
+  editable: boolean;
+  version: number;
+  patch: (p: object) => Promise<void>;
+}) {
+  const [r, setR] = useState<any>(null);
+  const key = JSON.stringify([sq.uf, sq.util, sq.hh, sq.ed, version]);
+  useEffect(() => {
+    let on = true;
+    api('GET', `/api/cases/${id}/utility-check`)
+      .then(x => on && setR(x))
+      .catch(
+        () =>
+          on && setR({status: 'error', reason: 'The check could not be run'}),
+      );
+    return () => {
+      on = false;
+    };
+  }, [id, key]);
+  const uf = sq.uf ?? {
+    heatCool: false,
+    energyAssistance: false,
+    otherUtility: false,
+    phone: false,
+  };
+  const msg = !r
+    ? 'Checking'
+    : r.status === 'facts_missing'
+      ? 'Record the utility facts to see the State standard.'
+      : r.status === 'resolved'
+        ? r.basis === 'none'
+          ? 'No qualifying utility cost, so no standard applies.'
+          : `${BASIS[r.basis] ?? 'State utility standard'}: ${money(r.amount)}.`
+        : r.status === 'needs_rule'
+          ? 'The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources.'
+          : r.status === 'no_rule'
+            ? `No ${(BASIS[r.basis] ?? 'State utility standard').replace(/^State /, '')} is in force for this date. See Rules and sources.`
+            : 'The check could not be run. Reload the page to try again.';
+  return (
+    <Panel title="Utility standard">
+      <div className="space-y-2">
+        {utilityFacts().map(([k, l, h]) => (
+          <label key={k} className="flex items-start gap-2 text-sm">
+            <Checkbox
+              disabled={!editable}
+              checked={!!uf[k]}
+              onCheckedChange={c => patch({sq: {...sq, uf: {...uf, [k]: !!c}}})}
+              aria-label={l}
+              className="mt-0.5"
+            />
+            <span>
+              {l}
+              <span className="block text-xs text-muted-foreground">{h}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-3 text-sm" role="status">
+        <b>{msg}</b>
+      </p>
+      {r?.status === 'resolved' && r.basis !== 'none' && (
+        <p
+          className={cn(
+            'text-xs',
+            r.relation === 'differs' ? 'text-bad' : 'text-muted-foreground',
+          )}
+        >
+          {r.relation === 'equals'
+            ? 'The utilities entered above match it.'
+            : `The utilities entered above are ${money(r.entered)}. A different amount is allowed only if the household uses its actual costs.`}{' '}
+          Rule: {r.ruleId}.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+const FIND = ['', '', 'Overissuance', 'Underissuance', 'Ineligible'];
+const INPUTS: [string, string, 'n' | 'b'][] = [
+  ['hh', 'Household size', 'n'],
+  ['earned', 'Gross earned income', 'n'],
+  ['unearned', 'Gross unearned income', 'n'],
+  ['medical', 'Medical expenses', 'n'],
+  ['depcare', 'Dependent care', 'n'],
+  ['child', 'Child support paid', 'n'],
+  ['rent', 'Rent / mortgage', 'n'],
+  ['util', 'Utilities', 'n'],
+  ['ed', 'Elderly or disabled member', 'b'],
+  ['cat', 'Categorically eligible', 'b'],
+  ['homeless', 'Homeless', 'b'],
+  ['homelessActual', 'Homeless household chose actual shelter costs', 'b'],
+];
+
+function Waterfall({V}: {V: any}) {
+  const A = V.a.L,
+    B = V.b.L;
+  const steps = (
+    [
+      ['Gross income', A[9], B[9], 't'],
+      ['Earned deduction', A[11], B[11], 'd'],
+      ['Standard deduction', A[13], B[13], 'd'],
+      ['Medical', A[15], B[15], 'd'],
+      ['Dependent care', A[17], B[17], 'd'],
+      ['Child support', A[19], B[19], 'd'],
+      ['Homeless shelter', A[21], B[21], 'd'],
+      ['Shelter', A[29], B[29], 'd'],
+      ['Net income', A[30], B[30], 't'],
+    ] as [string, number, number, string][]
+  ).filter(s => s[3] === 't' || s[1] || s[2]);
+  const pos: [number, number][][] = [[], []];
+  [A, B].forEach((L, si) => {
+    let r = L[9];
+    steps.forEach(s => {
+      const v = s[1 + si] as number;
+      if (s[3] === 't') pos[si].push([0, v]);
+      else {
+        const to = Math.max(0, r - v);
+        pos[si].push([to, r]);
+        r = to;
+      }
+    });
+  });
+  const W = 720,
+    H = 300,
+    mL = 52,
+    mR = 10,
+    mT = 30,
+    mB = 52,
+    gw = (W - mL - mR) / steps.length,
+    bw = Math.min(30, gw * 0.34);
+  const mx = Math.max(A[9], B[9], 1) * 1.08;
+  const y = (v: number) => mT + (1 - v / mx) * (H - mT - mB);
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      width="100%"
+      role="img"
+      aria-label="Income waterfall from gross income to net income, State figure and QC figure"
+    >
+      {[0, 1, 2, 3, 4].map(g => {
+        const v = (mx * g) / 4;
+        return (
+          <g key={g}>
+            <line
+              x1={mL}
+              x2={W - mR}
+              y1={y(v)}
+              y2={y(v)}
+              stroke="var(--border)"
+              strokeDasharray={g ? '2 3' : '0'}
+            />
+            <text
+              x={mL - 6}
+              y={y(v) + 4}
+              textAnchor="end"
+              fontSize={12}
+              fill="var(--muted-foreground)"
+            >
+              {money(Math.round(v / 50) * 50)}
+            </text>
+          </g>
+        );
+      })}
+      {steps.map((st, i) => {
+        const gx = mL + gw * i,
+          x1 = gx + gw / 2 - bw - 1.5,
+          x2 = gx + gw / 2 + 1.5,
+          d = st[2] - st[1];
+        const w = st[0].split(' '),
+          l1 =
+            w.length > 1
+              ? w.slice(0, Math.ceil(w.length / 2)).join(' ')
+              : st[0],
+          l2 = w.length > 1 ? w.slice(Math.ceil(w.length / 2)).join(' ') : '';
+        return (
+          <g key={st[0]}>
+            {[0, 1].map(si => {
+              const [lo, hi] = pos[si][i];
+              const top = y(hi),
+                h = Math.max(1.5, y(lo) - top);
+              const x = si ? x2 : x1;
+              return (
+                <g key={si}>
+                  <rect
+                    x={x}
+                    y={top}
+                    width={bw}
+                    height={h}
+                    rx={2}
+                    fill={
+                      si === 0
+                        ? 'var(--secondary)'
+                        : st[3] === 't'
+                          ? 'var(--primary)'
+                          : 'var(--info)'
+                    }
+                    stroke={si === 0 ? 'var(--muted-foreground)' : 'none'}
+                    strokeDasharray="3 2"
+                  />
+                  {si === 1 && (
+                    <text
+                      x={x + bw / 2}
+                      y={top - 5}
+                      textAnchor="middle"
+                      fontSize={12}
+                      fill="var(--foreground)"
+                    >
+                      {st[3] === 'd' ? '−' : ''}
+                      {money(st[2])}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+            {Math.abs(d) >= 100 && (
+              <text
+                x={gx + gw / 2}
+                y={13}
+                textAnchor="middle"
+                fontSize={12.5}
+                fontWeight={600}
+                fill="var(--bad)"
+              >
+                {d > 0 ? '+' : '−'}
+                {money(Math.abs(d))}
+              </text>
+            )}
+            <text
+              x={gx + gw / 2}
+              y={H - mB + 18}
+              textAnchor="middle"
+              fontSize={12.5}
+              fill="var(--muted-foreground)"
+            >
+              {l1}
+            </text>
+            {l2 && (
+              <text
+                x={gx + gw / 2}
+                y={H - mB + 31}
+                textAnchor="middle"
+                fontSize={12.5}
+                fill="var(--muted-foreground)"
+              >
+                {l2}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function RecordPreview({id}: {id: string}) {
+  const {data, error, loading} = useApi<any>(`/api/cases/${id}/record`);
+  if (loading) return <Loading />;
+  if (error) return <ErrorBox e={error} />;
+  return (
+    <Panel
+      title="Case record preview"
+      hint="Preview only. Nothing is sent from this page."
+    >
+      <pre
+        tabIndex={0}
+        aria-label="Scrollable text"
+        className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs"
+      >
+        {JSON.stringify(data.record, null, 2)}
+      </pre>
+      <p className="mt-2 text-xs text-muted-foreground">
+        The FNS-380-1 record layout is not verified. Household characteristics,
+        members and income sections are not filled in. Item 8, item 10 and items
+        12 to 19 follow the Handbook code tables.
+      </p>
+    </Panel>
+  );
+}
+
+export default function CasePage({
+  id,
+  go,
+}: {
+  id: string;
+  go: (t: string) => void;
+}) {
+  const {data: C, error, loading, reload} = useApi<any>(`/api/cases/${id}`);
+  const stepUp = useStepUp();
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState(() => {
+    try {
+      return sessionStorage.getItem('tab:' + id) || 'overview';
+    } catch {
+      return 'overview';
+    }
+  });
+  const [addF, setAddF] = useState(false);
+  const [savedAt, setSavedAt] = useState<Record<string, string>>({});
+  const [comment, setComment] = useState('');
+  const [am, setAm] = useState({field: '', text: '', reason: ''});
+  const [letter, setLetter] = useState<string | null>(null);
+  const [ct, setCt] = useState({
+    kind: 'Phone call',
+    outcome: '',
+    source: '',
+    infoDate: '',
+  });
+  const ctChk = useCheck([
+    [
+      'outcome',
+      ct.outcome.trim().length >= 3,
+      'Write who was contacted and what came of it',
+    ],
+  ]);
+  const amChk = useCheck([
+    ['text', !am.field || am.text.trim().length >= 5, 'Write the new text'],
+    [
+      'reason',
+      !am.field || am.reason.trim().length >= 5,
+      'Write the reason for the change',
+    ],
+  ]);
+  // Each case gets its own browser tab title, so two open cases can be told apart.
+  useEffect(() => {
+    if (!C?.summary) return;
+    const brand =
+      document.title.split(' · ').slice(1).join(' · ') || 'QC Platform';
+    document.title = `${C.summary.head}, review ${C.summary.reviewNo} · ${brand}`;
+  }, [C]);
+  if (loading && !C) return <Loading />;
+  if (error && !C) return <ErrorBox e={error} />;
+  if (!C) return <Loading />;
+  const s = C.summary,
+    stages: string[] = S.ref.stages,
+    R = S.ref,
+    V = C.variance;
+  const editable =
+    has('case:work:assigned') &&
+    s.reviewerId === S.me.user.id &&
+    s.stage < marks().clearance;
+  const canClear = has('case:clear') && s.stage === marks().clearance;
+  const clearedOn: string | undefined = [...(C.clearances ?? [])]
+    .reverse()
+    .find((c: any) => c.decision === 'cleared')?.at;
+  /** Saves a change; true when it was saved. */
+  const patchOk = async (p: object): Promise<boolean> => {
+    try {
+      await api('PATCH', `/api/cases/${id}`, {version: s.version, patch: p});
+      await reload();
+      return true;
+    } catch (e: any) {
+      toast.error(e.message);
+      if (e.status === 409) void reload();
+      return false;
+    }
+  };
+  const patch = async (p: object) => {
+    await patchOk(p);
+  };
+  const advance = async () => {
+    try {
+      await api('POST', `/api/cases/${id}/advance`, {version: s.version});
+      await reload();
+      toast.success(`Moved to ${stages[s.stage + 1] ?? 'the next stage'}`);
+    } catch (e: any) {
+      toast.error(
+        e.code === 'gate_open'
+          ? 'Finish the items marked To do, then move the case on.'
+          : e.message,
+      );
+      void reload();
+    }
+  };
+  const decide = async (decision: 'cleared' | 'returned') => {
+    if (busy) return;
+    setBusy(true);
+    const amendments = am.field
+      ? [
+          {
+            field: am.field,
+            from: C.data[am.field],
+            to: am.text,
+            reason: am.reason,
+          },
+        ]
+      : [];
+    try {
+      await stepUp(() =>
+        api('POST', `/api/cases/${id}/clearance`, {
+          decision,
+          comment,
+          amendments,
+        }),
+      );
+      toast.success(
+        decision === 'cleared'
+          ? `Case cleared. It is ready for the ${TERMS.uploadFile}.`
+          : 'Case returned to the reviewer',
+      );
+      go('/review');
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lbl = [
+    'Begin review',
+    'Complete field work',
+    'Complete determination',
+    `Send to ${inSentence(clearanceStage())}`,
+  ][s.stage];
+  const wc = (t: string) =>
+    (t || '').trim().split(/\s+/).filter(Boolean).length;
+
+  return (
+    <>
+      <Button
+        variant="link"
+        className="mb-2 h-auto p-0"
+        onClick={() => go('/cases')}
+      >
+        Back to all cases
+      </Button>
+      <PageHead
+        title={s.head}
+        sub={
+          <>
+            <span className="mono">Review {s.reviewNo}</span> · case{' '}
+            <span className="mono">{s.caseNumber}</span> · {s.office} · sample
+            month {fmtM(s.sampleMonth)}
+          </>
+        }
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                saveFile(`/api/cases/${id}/file.pdf`, 'case-file.pdf').catch(
+                  e => toast.error(e.message),
+                )
+              }
+            >
+              Print case file (PDF)
+            </Button>
+            <span className="text-base">
+              Due {fmtLong(s.due)}, {S.ref.dispositionDays}-day limit
+            </span>
+            <DueChip due={s.due} stage={s.stage} />
+          </>
+        }
+      />
+      <div
+        className="usa-step-indicator usa-step-indicator--counters-sm mb-4"
+        aria-label="Review stages"
+      >
+        <ol className="usa-step-indicator__segments">
+          {stages.map((n, i) => (
+            <li
+              key={n}
+              className={cn(
+                'usa-step-indicator__segment',
+                i < s.stage && 'usa-step-indicator__segment--complete',
+                i === s.stage && 'usa-step-indicator__segment--current',
+              )}
+              aria-current={i === s.stage ? 'step' : undefined}
+            >
+              <span className="usa-step-indicator__segment-label">
+                {n}{' '}
+                <span className="usa-sr-only">
+                  {i < s.stage
+                    ? 'completed'
+                    : i === s.stage
+                      ? 'current step'
+                      : 'not completed'}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="usa-step-indicator__header">
+          <h2 className="usa-step-indicator__heading">
+            <span className="usa-step-indicator__heading-counter">
+              <span className="usa-sr-only">Step</span>
+              <span className="usa-step-indicator__current-step">
+                {s.stage + 1}
+              </span>{' '}
+              <span className="usa-step-indicator__total-steps">
+                of {stages.length}
+              </span>
+            </span>
+            <span className="usa-step-indicator__heading-text">
+              {stages[s.stage]}
+            </span>
+          </h2>
+        </div>
+      </div>
+      {!editable && s.stage < marks().clearance && (
+        <Banner>
+          {s.reviewerId
+            ? 'Only the assigned reviewer can change this case. You can read it.'
+            : 'No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page.'}
+        </Banner>
+      )}
+      {s.stage === marks().clearance && has('case:work:assigned') && (
+        <Banner>
+          Sent to {inSentence(clearanceStage())}. The case is locked until a
+          supervisor clears it or returns it.
+        </Banner>
+      )}
+      {s.stage > marks().clearance && (
+        <Banner>
+          {clearedOn
+            ? `Cleared on ${fmtLong(clearedOn)}. The case is closed for changes.`
+            : 'Cleared. The case is closed for changes.'}
+        </Banner>
+      )}
+      {(C.flags ?? []).map((f: any) => (
+        <Banner key={f.code} tone="warn">
+          <b>
+            {f.code === 'dormant_ebt'
+              ? 'Dormant EBT account:'
+              : 'Frozen decision:'}
+          </b>{' '}
+          {f.text}
+        </Banner>
+      ))}
+      {C.data.returnComment && s.stage < marks().clearance && (
+        <Banner tone="warn">
+          <b>Returned by supervisor:</b> {C.data.returnComment}
+        </Banner>
+      )}
+
+      {(editable ||
+        s.stage >= marks().clearance ||
+        C.gate.items.some((i: any) => !i.ok)) && (
+        <Panel
+          className="mb-4"
+          title={
+            s.stage < marks().clearance
+              ? 'To finish this step'
+              : s.stage === marks().clearance
+                ? clearanceStage()
+                : 'Status'
+          }
+          actions={
+            editable && lbl ? (
+              <Button
+                onClick={() =>
+                  C.gate.ok
+                    ? advance()
+                    : toast.error(
+                        'Finish the items marked To do, then move the case on.',
+                      )
+                }
+              >
+                {lbl}
+              </Button>
+            ) : undefined
+          }
+        >
+          <ul className="space-y-1 text-sm">
+            {C.gate.items.map((i: any) => (
+              <li
+                key={i.text}
+                className={i.ok ? 'text-ok' : 'text-muted-foreground'}
+              >
+                {i.ok ? 'Done:' : 'To do:'} {i.text}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {(canClear || C.clearances.length > 0) && (
+        <Panel
+          className="mb-4"
+          title={clearanceStage()}
+          hint="A supervisor's second-party review. FNS-380-1 Section A records the supervisor and the date cleared."
+        >
+          {C.clearances.map((c: any, i: number) => (
+            <div key={i} className="text-xs text-muted-foreground">
+              {fmtD(c.at)} · <b>{DECISION[c.decision] ?? c.decision}</b>
+              {c.comment ? `: ${c.comment}` : ''}
+              {c.amendments.length
+                ? ` · ${plural(c.amendments.length, 'amendment')}: ${c.amendments.map((a: any) => `${AMEND[a.field] ?? 'Record text'} (${a.reason})`).join(', ')}`
+                : ''}
+            </div>
+          ))}
+          {canClear && (
+            <div className="mt-3 space-y-3">
+              <Banner tone="warn">
+                Review every case, whether or not it has an error. When you
+                decide, the app asks for your {TERMS.secondStep}: your
+                authenticator code or security key. You cannot clear a case you
+                reviewed yourself.
+              </Banner>
+              <AreaField
+                label="Comment (required if returning)"
+                value={comment}
+                onChange={e => setComment(e.target.value)}
+              />
+              <details>
+                <summary className="cursor-pointer text-sm">
+                  Record an amendment (changes you make must be written into the
+                  review record)
+                </summary>
+                <div className="mt-2 space-y-2">
+                  <Label htmlFor={`am-field-${id}`}>
+                    Part of the record you changed
+                  </Label>
+                  <Select
+                    value={am.field || 'none'}
+                    onValueChange={v =>
+                      setAm({...am, field: v === 'none' ? '' : v})
+                    }
+                  >
+                    <SelectTrigger id={`am-field-${id}`} className="w-60">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="narrE">{AMEND.narrE}</SelectItem>
+                      <SelectItem value="narrF">{AMEND.narrF}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <AreaField
+                    id={amChk.id('text')}
+                    label="New text"
+                    error={amChk.err('text')}
+                    value={am.text}
+                    onChange={e => setAm({...am, text: e.target.value})}
+                  />
+                  <TextField
+                    id={amChk.id('reason')}
+                    label="Reason for the change"
+                    error={amChk.err('reason')}
+                    value={am.reason}
+                    onChange={e => setAm({...am, reason: e.target.value})}
+                  />
+                </div>
+              </details>
+              <div className="flex gap-2">
+                <Button
+                  disabled={busy}
+                  onClick={amChk.submit(() => decide('cleared'))}
+                >
+                  Clear the case
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={amChk.submit(() => decide('returned'))}
+                >
+                  Return to reviewer
+                </Button>
+              </div>
+            </div>
+          )}
+        </Panel>
+      )}
+
+      <Tabs
+        value={tab}
+        onValueChange={v => {
+          setTab(v);
+          try {
+            sessionStorage.setItem('tab:' + id, v);
+          } catch {
+            /* ignore */
+          }
+        }}
+      >
+        <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
+          {[
+            ['overview', 'Overview'],
+            ['field', 'Field work'],
+            ['comp', 'Computation'],
+            ['findings', 'Findings'],
+            ['narr', 'Narrative'],
+            ['docs', 'Documents and income'],
+            ['record', 'Case record'],
+          ].map(([k, l]) => (
+            <TabsTrigger key={k} value={k}>
+              {l}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel title="Result so far">
+              {s.stage === 0 ? (
+                <>
+                  <div className="serif text-3xl">Not started</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    The result appears after you begin the review and enter the
+                    QC figures.
+                  </div>
+                </>
+              ) : V ? (
+                <>
+                  <div className="serif text-3xl">
+                    {V.over
+                      ? `${FIND[V.item8]} ${money(V.amt)}`
+                      : 'No error above the threshold'}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {TERMS.stateFigure}{' '}
+                    {V.authorizedCents === null ||
+                    V.authorizedCents === undefined
+                      ? 'not recorded yet'
+                      : money(V.authorizedCents)}
+                    . {TERMS.qcFigure} {money(V.b.allot)}. Error threshold:{' '}
+                    {C.toleranceCents === null || C.toleranceCents === undefined
+                      ? 'not yet published by the Food and Nutrition Administration (FNA, formerly FNS)'
+                      : money(C.toleranceCents)}
+                    . See Rules and sources for its status.
+                  </div>
+                </>
+              ) : (
+                '—'
+              )}
+            </Panel>
+            <Panel title="Case details">
+              <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
+                <dt className="text-muted-foreground">Case type</dt>
+                <dd>{s.type}</dd>
+                <dt className="text-muted-foreground">Program</dt>
+                <dd>{C.data.face.program}</dd>
+                <dt className="text-muted-foreground">Household</dt>
+                <dd>
+                  {C.data.face.hh} {C.data.face.hh === 1 ? 'person' : 'people'}{' '}
+                  · {C.data.face.participation}
+                </dd>
+                <dt className="text-muted-foreground">Address</dt>
+                <dd>{C.data.face.address ?? 'Not on file'}</dd>
+              </dl>
+            </Panel>
+          </div>
+          <PeoplePanel id={id} />
+          <SecondLookCasePanel id={id} />
+          <CaseHistory
+            key={`${s.stage}:${s.version}`}
+            id={id}
+            log={C.data.history}
+          />
+          {(has('regional:record') ||
+            has('case:read:all') ||
+            has('case:read:state')) && (
+            <RegionalPanel id={id} released={s.stage >= marks().released} />
+          )}
+        </TabsContent>
+
+        <TabsContent value="field" className="space-y-4">
+          <Panel
+            title="Review tasks"
+            hint={
+              <>
+                {cite('review_steps')} ·{' '}
+                <a className="underline" href={`#/manual/${id}`}>
+                  Open the policy manual for this case
+                </a>
+              </>
+            }
+            className="overflow-x-auto"
+          >
+            <Table aria-label="Review tasks on this case">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Task</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {C.data.tasks.map((t: any, i: number) => (
+                  <TableRow key={i}>
+                    <TableCell>
+                      {t.label}
+                      {!t.req && (
+                        <span className="text-xs text-muted-foreground">
+                          {' '}
+                          (optional)
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {!editable ? (
+                        t.st
+                      ) : (
+                        <Select
+                          value={t.st}
+                          onValueChange={v =>
+                            patch({
+                              tasks: C.data.tasks.map((x: any, j: number) =>
+                                j === i ? {...x, st: v} : x,
+                              ),
+                            })
+                          }
+                        >
+                          <SelectTrigger className="w-36" aria-label={t.label}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {['Open', 'Scheduled', 'Done', 'N/A'].map(o => (
+                              <SelectItem key={o} value={o}>
+                                {o === 'N/A' ? 'Not needed' : o}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {editable &&
+                        /interview|contact|rent|utilit|verify/i.test(
+                          t.label,
+                        ) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              try {
+                                const r: any = await api(
+                                  'GET',
+                                  `/api/cases/${id}/letters/${t.k}`,
+                                );
+                                setLetter(r.body);
+                              } catch (e: any) {
+                                toast.error(e.message);
+                              }
+                            }}
+                          >
+                            Draft letter
+                          </Button>
+                        )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Panel>
+          <Panel
+            title="Contact log"
+            hint="Calls, letters, interviews, collateral contacts, data matches"
+          >
+            {editable && (
+              <Form
+                className="mb-3"
+                check={ctChk}
+                onSubmit={ctChk.submit(async () => {
+                  try {
+                    await api('POST', `/api/cases/${id}/contacts`, ct);
+                    setCt({...ct, outcome: '', source: '', infoDate: ''});
+                    await reload();
+                  } catch (e: any) {
+                    toast.error(e.message);
+                  }
+                })}
+              >
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="ct-kind">Type</Label>
+                    <Select
+                      value={ct.kind}
+                      onValueChange={v => setCt({...ct, kind: v})}
+                    >
+                      <SelectTrigger id="ct-kind" className="w-44">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          'Phone call',
+                          'Letter drafted',
+                          'Email',
+                          'Interview',
+                          'Collateral contact',
+                          'Data match',
+                          'Household document',
+                          'State system record',
+                        ].map(o => (
+                          <SelectItem key={o} value={o}>
+                            {o}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <TextField
+                    id={ctChk.id('outcome')}
+                    className="min-w-60 flex-1"
+                    label="Who was contacted and what came of it"
+                    hint="For example: Employer payroll confirmed 38 hours a week"
+                    error={ctChk.err('outcome')}
+                    value={ct.outcome}
+                    onChange={e => setCt({...ct, outcome: e.target.value})}
+                  />
+                  <TextField
+                    className="min-w-48"
+                    label="Source"
+                    hint="For example: State eligibility system, pay stub, the client"
+                    optional
+                    value={ct.source}
+                    onChange={e => setCt({...ct, source: e.target.value})}
+                  />
+                  <TextField
+                    className="max-w-[12rem]"
+                    label="Information is from"
+                    type="date"
+                    optional
+                    value={ct.infoDate}
+                    onChange={e => setCt({...ct, infoDate: e.target.value})}
+                  />
+                  <Button type="submit">Record contact</Button>
+                </div>
+              </Form>
+            )}
+            {C.contacts?.length ? (
+              <Table aria-label="Contacts recorded on this case">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>When</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>By</TableHead>
+                    <TableHead>Outcome</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead>Information from</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {C.contacts.map((c: any) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="text-xs">
+                        {fmtDateTime(c.at)}
+                      </TableCell>
+                      <TableCell>{c.kind}</TableCell>
+                      <TableCell>{c.by}</TableCell>
+                      <TableCell>{c.outcome}</TableCell>
+                      <TableCell>{c.source ?? ''}</TableCell>
+                      <TableCell>
+                        {c.infoDate ? fmtD(c.infoDate) : ''}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No contacts recorded yet. Use Record contact to add a call,
+                letter or visit.
+              </p>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              Letters drafted here are not sent. To print and mail letters, use
+              the Letters page.
+            </p>
+          </Panel>
+          <CaseChatFacts
+            caseId={id}
+            canWork={editable}
+            members={(C.data.sq.elig?.members ?? []).map((m: any) => m.id)}
+            onApplied={reload}
+          />
+          <Dialog
+            open={letter !== null}
+            onOpenChange={o => !o && setLetter(null)}
+          >
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Draft letter</DialogTitle>
+                <DialogDescription>
+                  This is sample wording. Notice language, response deadlines
+                  and rights text must come from your State's approved QC
+                  letters. Nothing has been sent.
+                </DialogDescription>
+              </DialogHeader>
+              <pre
+                tabIndex={0}
+                aria-label="Scrollable text"
+                className="mono max-h-96 overflow-auto whitespace-pre-wrap rounded bg-secondary p-3 text-xs"
+              >
+                {letter}
+              </pre>
+              <Button
+                onClick={async () => {
+                  try {
+                    await api('POST', `/api/cases/${id}/contacts`, {
+                      kind: 'Letter drafted',
+                      outcome: 'Draft letter prepared; not sent',
+                    });
+                    setLetter(null);
+                    await reload();
+                  } catch (e: any) {
+                    toast.error(e.message);
+                  }
+                }}
+              >
+                Record in contact log
+              </Button>
+            </DialogContent>
+          </Dialog>
+          <Panel
+            title="Verification documents by element number"
+            hint="QC PM 09-02 file order"
+            className="overflow-x-auto"
+          >
+            <Table aria-label="Verification documents by element number">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Element</TableHead>
+                  <TableHead>Document</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {C.data.docs.map((d: any, i: number) => (
+                  <TableRow key={i}>
+                    <TableCell className="mono">{d.elem}</TableCell>
+                    <TableCell>{d.label}</TableCell>
+                    <TableCell>
+                      {!editable ? (
+                        d.st
+                      ) : (
+                        <Select
+                          value={d.st}
+                          onValueChange={v =>
+                            patch({
+                              docs: C.data.docs.map((x: any, j: number) =>
+                                j === i ? {...x, st: v} : x,
+                              ),
+                            })
+                          }
+                        >
+                          <SelectTrigger className="w-36" aria-label={d.label}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {['Filed', 'Requested', 'Missing'].map(o => (
+                              <SelectItem key={o} value={o}>
+                                {o}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="comp" className="space-y-4">
+          {!V ? (
+            <Panel>
+              This page cannot yet show negative-case determinations (FNS-245).
+            </Panel>
+          ) : (
+            <>
+              <AuthorizedPanel
+                data={C.data}
+                V={V}
+                editable={editable}
+                patch={patch}
+              />
+              <Panel
+                title="QC findings for the sample month"
+                className="overflow-x-auto"
+              >
+                <Table aria-label="QC findings for the sample month">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Item</TableHead>
+                      <TableHead
+                        className="text-right"
+                        title="What the eligibility worker authorized"
+                      >
+                        {TERMS.stateFigure}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {TERMS.qcFigure}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {INPUTS.map(([k, l, t]) => {
+                      const ev = C.data.ew[k],
+                        sv = C.data.sq[k];
+                      return (
+                        <TableRow
+                          key={k}
+                          className={ev !== sv ? 'bg-warn-soft' : ''}
+                        >
+                          <TableCell>{l}</TableCell>
+                          <TableCell className="mono text-right">
+                            {t === 'n'
+                              ? k === 'hh'
+                                ? ev
+                                : money(ev)
+                              : ev
+                                ? 'Yes'
+                                : 'No'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {t === 'n' ? (
+                              editable ? (
+                                <Input
+                                  key={`${k}:${sv}`}
+                                  type="number"
+                                  min={0}
+                                  step={1}
+                                  defaultValue={k === 'hh' ? sv : sv / 100}
+                                  aria-label={l}
+                                  className="ml-auto w-28 text-right"
+                                  onBlur={e => {
+                                    const n =
+                                      k === 'hh'
+                                        ? +e.target.value
+                                        : Math.round(+e.target.value * 100);
+                                    if (n !== sv)
+                                      void patch({sq: {...C.data.sq, [k]: n}});
+                                  }}
+                                />
+                              ) : (
+                                <span className="mono">
+                                  {k === 'hh' ? sv : money(sv)}
+                                </span>
+                              )
+                            ) : editable ? (
+                              <Checkbox
+                                aria-label={l}
+                                checked={!!sv}
+                                onCheckedChange={c =>
+                                  patch({sq: {...C.data.sq, [k]: !!c}})
+                                }
+                              />
+                            ) : sv ? (
+                              'Yes'
+                            ) : (
+                              'No'
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+                {editable ? (
+                  <label className="mt-3 flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={!!C.data.compReviewed}
+                      onCheckedChange={c => patch({compReviewed: !!c})}
+                    />{' '}
+                    I have reviewed this computation and accept it
+                  </label>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Computation{' '}
+                    {C.data.compReviewed ? 'accepted' : 'not yet accepted'} by
+                    the reviewer.
+                  </p>
+                )}
+              </Panel>
+              <ComparisonTwoPanel
+                data={C.data}
+                V={V}
+                editable={editable}
+                patch={patch}
+              />
+              <UtilityCheck
+                id={id}
+                sq={C.data.sq}
+                editable={editable}
+                version={s.version}
+                patch={patch}
+              />
+              <Panel
+                title="From gross income to net income"
+                actions={
+                  <div className="flex gap-3 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-3 w-3 border-2 border-foreground"
+                      />
+                      {TERMS.stateFigure}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-primary">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-3 w-3 bg-primary"
+                      />
+                      QC total
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-info">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-3 w-3 bg-info"
+                      />
+                      QC deduction
+                    </span>
+                  </div>
+                }
+              >
+                <Waterfall V={V} />
+              </Panel>
+              <Panel title="What that does to the allotment">
+                {[
+                  [TERMS.stateFigure, V.a],
+                  [TERMS.qcFigure, V.b],
+                ].map(([n, r]: any) => {
+                  const mx = Math.max(V.a.L[32], V.b.L[32], 1);
+                  return (
+                    <div
+                      key={n}
+                      className="mb-2 grid grid-cols-[96px_1fr_70px] items-center gap-3 text-sm"
+                    >
+                      <span>{n}</span>
+                      <div className="h-2 rounded-sm bg-secondary">
+                        <div
+                          className={cn(
+                            'h-full rounded-sm',
+                            n === TERMS.qcFigure
+                              ? 'bg-primary'
+                              : 'bg-muted-foreground/50',
+                          )}
+                          style={{
+                            width: `${Math.round((100 * r.allot) / mx)}%`,
+                          }}
+                        />
+                      </div>
+                      <b className="mono text-right">
+                        {r.elig ? money(r.allot) : '$0'}
+                      </b>
+                    </div>
+                  );
+                })}
+                {!V.b.elig && (
+                  <p className="text-sm text-bad">
+                    QC finds the household ineligible: {V.b.reason}.
+                  </p>
+                )}
+                {V.over && V.code !== 4 && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    The difference is over the threshold. Complete the{' '}
+                    <b>Comparison II</b> panel on this tab.
+                  </p>
+                )}
+              </Panel>
+              <details className="rounded-md border bg-card">
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+                  Computation sheet lines 1-34
+                </summary>
+                <div className="overflow-x-auto px-4 pb-4">
+                  <Table aria-label="Computation sheet lines 1 to 34">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Line</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead
+                          className="text-right"
+                          title="What the eligibility worker authorized"
+                        >
+                          {TERMS.stateFigure}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {TERMS.qcFigure}
+                        </TableHead>
+                        <TableHead className="text-right">Difference</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {C.lines.map(([n, l]: [number, string]) => {
+                        const x = V.a.L[n],
+                          y = V.b.L[n],
+                          d = y - x;
+                        return (
+                          <TableRow key={n}>
+                            <TableCell className="mono">{n}</TableCell>
+                            <TableCell>{l}</TableCell>
+                            <TableCell className="mono text-right">
+                              {money(x)}
+                            </TableCell>
+                            <TableCell className="mono text-right">
+                              {money(y)}
+                            </TableCell>
+                            <TableCell className="mono text-right text-xs">
+                              {d ? (d > 0 ? '+' : '') + money(d) : ''}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </details>
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="findings" className="space-y-3">
+          <Panel
+            title="Error findings (FNS-380-1 items 12-19)"
+            hint={
+              V?.over
+                ? `Computed: ${R.FIND[V.item8]} · ${money(V.amt)}. A single finding carries the full error amount.`
+                : 'The computation shows no error above the threshold.'
+            }
+            actions={
+              editable ? (
+                <Button size="sm" onClick={() => setAddF(true)}>
+                  Add a finding
+                </Button>
+              ) : undefined
+            }
+          >
+            <span />
+          </Panel>
+          {C.data.findings.map((f: any, i: number) => (
+            <Panel
+              key={i}
+              title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ''}`}
+              actions={
+                editable ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Remove finding ${i + 1}, element ${f.elem}? This cannot be undone.`,
+                        )
+                      )
+                        void patch({
+                          findings: C.data.findings.filter(
+                            (_: any, j: number) => j !== i,
+                          ),
+                        });
+                    }}
+                  >
+                    Remove finding {i + 1}
+                  </Button>
+                ) : undefined
+              }
+            >
+              <div className="text-sm text-muted-foreground">
+                Nature {f.nature}: {R.NAT[f.nature]}
+                <br />
+                Cause {f.cause}: {R.CAUSE[f.cause]}
+                <br />
+                {R.FIND[f.finding]} · {money(f.amount)}
+                <br />
+                Discovery (item 17) {f.discovery}: {R.DISC[f.discovery]}
+                <br />
+                Verified (item 18) {f.verified}: {R.DISC[f.verified]}
+                <br />
+                Occurrence (item 19) {f.occurrence}: {R.OCC[f.occurrence]}
+                {f.note && (
+                  <>
+                    <br />
+                    {f.note}
+                  </>
+                )}
+              </div>
+            </Panel>
+          ))}
+          {!C.data.findings.length && (
+            <Panel>
+              <span className="text-sm text-muted-foreground">
+                No findings yet. Add one if the review found an error.
+              </span>
+            </Panel>
+          )}
+          {addF && (
+            <FindingDialog
+              C={C}
+              onClose={() => setAddF(false)}
+              onSave={f => {
+                setAddF(false);
+                void patch({findings: [...C.data.findings, f]});
+              }}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="docs" className="space-y-4">
+          {tab === 'docs' && <CaseDocuments id={id} />}
+        </TabsContent>
+        <TabsContent value="record" className="space-y-4">
+          {tab === 'record' && <RecordPreview id={id} />}
+        </TabsContent>
+
+        <TabsContent value="narr" className="space-y-4">
+          {(
+            [
+              ['narrE', 'Case narrative'],
+              ['narrF', 'Worksheet narrative'],
+            ] as const
+          ).map(([k, t]) => (
+            <Panel key={k} title={t}>
+              <Textarea
+                aria-label={t}
+                key={C.data[k]}
+                defaultValue={C.data[k]}
+                readOnly={!editable}
+                className="min-h-40"
+                onBlur={async e => {
+                  if (editable && e.target.value !== C.data[k]) {
+                    if (await patchOk({[k]: e.target.value}))
+                      setSavedAt(x => ({
+                        ...x,
+                        [k]: new Date().toISOString(),
+                      }));
+                  }
+                }}
+              />
+              <p
+                className="mt-1 text-xs text-muted-foreground"
+                aria-live="polite"
+              >
+                {plural(wc(C.data[k]), 'word')}
+                {editable && ' · Saves when you leave the box.'}
+                {savedAt[k] && ` Saved ${fmtDateTime(savedAt[k])}.`}
+              </p>
+            </Panel>
+          ))}
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}
+
+function FindingDialog({
+  C,
+  onClose,
+  onSave,
+}: {
+  C: any;
+  onClose: () => void;
+  onSave: (f: any) => void;
+}) {
+  const R = S.ref,
+    V = C.variance;
+  const [v, setV] = useState({
+    elem: 311,
+    nature: 0,
+    cause: 1,
+    finding: V?.item8 ?? 2,
+    amount: V?.over ? V.amt : 0,
+    discovery: 4,
+    verified: 4,
+    occurrence: 2,
+    note: '',
+  });
+  const allowed: string[] = R.ELNAT[v.elem]
+    ? R.ELNAT[v.elem].map(String)
+    : Object.keys(R.NAT);
+  const nat = allowed.includes(String(v.nature)) ? v.nature : +allowed[0];
+  const pick = (k: keyof typeof v, label: string, opts: [string, string][]) => (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Select
+        value={String(k === 'nature' ? nat : v[k])}
+        onValueChange={x => setV({...v, [k]: +x})}
+      >
+        <SelectTrigger aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-72">
+          {opts.map(([a, b]) => (
+            <SelectItem key={a} value={a}>
+              {a} {String(b).slice(0, 60)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  const obj = (o: Record<string, string>): [string, string][] =>
+    Object.entries(o);
+  return (
+    <Dialog open onOpenChange={o => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="serif">Add a finding</DialogTitle>
+          <DialogDescription>
+            Record the element, nature, cause and dollar effect.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {pick(
+            'elem',
+            'Element (item 12)',
+            R.ELEMS.flatMap((g: any) =>
+              g[1].map((e: any) => [String(e[0]), e[1]] as [string, string]),
+            ),
+          )}
+          {pick(
+            'nature',
+            'Nature (item 13)',
+            allowed.map(k => [k, R.NAT[k]] as [string, string]),
+          )}
+          {pick('cause', 'Cause (item 14)', obj(R.CAUSE))}
+          {pick(
+            'finding',
+            'Finding (item 15)',
+            [2, 3, 4].map(k => [String(k), R.FIND[k]] as [string, string]),
+          )}
+          <TextField
+            label="Amount (item 16)"
+            type="number"
+            min={0}
+            step={0.01}
+            value={v.amount / 100}
+            onChange={e =>
+              setV({...v, amount: Math.round(+e.target.value * 100)})
+            }
+          />
+          {pick('discovery', 'Discovery (item 17)', obj(R.DISC))}
+          {pick('verified', 'Verified (item 18)', obj(R.DISC))}
+          {pick('occurrence', 'Occurrence (item 19)', obj(R.OCC))}
+        </div>
+        <TextField
+          label="Note"
+          value={v.note}
+          onChange={e => setV({...v, note: e.target.value})}
+        />
+        <div className="flex gap-2">
+          <Button onClick={() => onSave({...v, nature: nat})}>
+            Save finding
+          </Button>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The allotment the State authorized for the sample month: what both comparisons are measured against (7 CFR 275.10(a); Handbook 310 s.231). */
+function AuthorizedPanel({
+  data,
+  V,
+  editable,
+  patch,
+}: {
+  data: any;
+  V: any;
+  editable: boolean;
+  patch: (p: object) => void;
+}) {
+  const a = data.authorized as
+    | {cents: number; restoredCents: number; source: string; note?: string}
+    | undefined;
+  const save = (cents: number, restoredCents: number) => {
+    if (
+      !Number.isFinite(cents) ||
+      cents < 0 ||
+      !Number.isFinite(restoredCents) ||
+      restoredCents < 0
+    )
+      return;
+    patch({authorized: {cents, restoredCents, source: 'reviewer'}});
+  };
+  return (
+    <Panel title={`${TERMS.stateFigure}: the allotment the State authorized`}>
+      <p className="text-sm text-muted-foreground">
+        Enter the full amount the State authorized for the sample month, from
+        the issuance record. Use the amount before any recoupment or claim
+        payment. If part of it is restored or back benefits, enter that part
+        too. QC leaves it out.
+      </p>
+      {editable ? (
+        <div className="mt-3 flex flex-wrap gap-4">
+          <label className="grid gap-1 text-sm">
+            Amount authorized ($)
+            <Input
+              key={`a:${a?.cents ?? ''}`}
+              type="number"
+              min={0}
+              step={1}
+              className="w-36 text-right"
+              defaultValue={a ? a.cents / 100 : ''}
+              onBlur={e => {
+                if (e.target.value === '') return;
+                const c = Math.round(+e.target.value * 100);
+                if (c !== a?.cents) save(c, a?.restoredCents ?? 0);
+              }}
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Restored or back benefits in it ($)
+            <Input
+              key={`r:${a?.restoredCents ?? ''}`}
+              type="number"
+              min={0}
+              step={1}
+              className="w-36 text-right"
+              defaultValue={a ? a.restoredCents / 100 : 0}
+              disabled={!a}
+              onBlur={e => {
+                if (!a) return;
+                const r = Math.round(+e.target.value * 100);
+                if (r !== a.restoredCents) save(a.cents, r);
+              }}
+            />
+          </label>
+        </div>
+      ) : null}
+      <p className="mt-2 text-sm">
+        {a
+          ? `Amount QC reviews: ${money(a.cents - a.restoredCents)}${a.restoredCents ? ` (${money(a.cents)} less ${money(a.restoredCents)} restored)` : ''}. Recorded at ${a.source === 'intake' ? 'case intake' : 'review'}.`
+          : 'Not recorded yet. The review cannot go past the determination step without it.'}
+      </p>
+      {V &&
+      V.authorizedCents !== null &&
+      V.authorizedCents !== undefined &&
+      V.a.allot !== V.authorizedCents ? (
+        <p className="mt-1 text-sm">
+          The worker's own figures give {money(V.a.allot)}, but the State
+          authorized {money(V.authorizedCents)}. Check for a computation error.
+        </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** Comparison II: the reviewer's verified budget-month figures, needed only when Comparison I is over the threshold (Handbook 310 s.621.4, s.622). */
+function ComparisonTwoPanel({
+  data,
+  V,
+  editable,
+  patch,
+}: {
+  data: any;
+  V: any;
+  editable: boolean;
+  patch: (p: object) => void;
+}) {
+  if (
+    !V ||
+    (V.comparisonII !== 'required' &&
+      V.comparisonII !== 'done' &&
+      V.comparisonII !== 'ineligible_unresolved' &&
+      !data.cmp2)
+  )
+    return null;
+  const c2 = data.cmp2 ?? null;
+  return (
+    <Panel
+      title="Comparison II: budget month figures"
+      className="overflow-x-auto"
+    >
+      <p className="text-sm text-muted-foreground">
+        The QC figure is more than the threshold away from the State figure.
+        Enter the verified budget month figures, leaving out the differences
+        policy tells you to exclude. The smaller of the two errors is used.
+      </p>
+      {!c2 ? (
+        editable ? (
+          <Button className="mt-3" onClick={() => patch({cmp2: {...data.sq}})}>
+            Start Comparison II from the QC figures
+          </Button>
+        ) : (
+          <p className="mt-2 text-sm">Not entered yet.</p>
+        )
+      ) : (
+        <Table aria-label="Comparison II budget month figures">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Item</TableHead>
+              <TableHead className="text-right">QC sample month</TableHead>
+              <TableHead className="text-right">Budget month</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {INPUTS.map(([k, l, t]) => (
+              <TableRow key={k}>
+                <TableCell>{l}</TableCell>
+                <TableCell className="mono text-right">
+                  {t === 'n'
+                    ? k === 'hh'
+                      ? data.sq[k]
+                      : money(data.sq[k])
+                    : data.sq[k]
+                      ? 'Yes'
+                      : 'No'}
+                </TableCell>
+                <TableCell className="text-right">
+                  {t === 'n' ? (
+                    editable ? (
+                      <Input
+                        key={`c2:${k}:${c2[k]}`}
+                        type="number"
+                        min={0}
+                        step={1}
+                        aria-label={`${l}, budget month`}
+                        className="ml-auto w-28 text-right"
+                        defaultValue={k === 'hh' ? c2[k] : c2[k] / 100}
+                        onBlur={e => {
+                          const n =
+                            k === 'hh'
+                              ? +e.target.value
+                              : Math.round(+e.target.value * 100);
+                          if (n !== c2[k]) patch({cmp2: {...c2, [k]: n}});
+                        }}
+                      />
+                    ) : (
+                      <span className="mono">
+                        {k === 'hh' ? c2[k] : money(c2[k])}
+                      </span>
+                    )
+                  ) : editable ? (
+                    <Checkbox
+                      aria-label={`${l}, budget month`}
+                      checked={!!c2[k]}
+                      onCheckedChange={v => patch({cmp2: {...c2, [k]: !!v}})}
+                    />
+                  ) : c2[k] ? (
+                    'Yes'
+                  ) : (
+                    'No'
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {V.comparisonII === 'done' ? (
+        <p className="mt-2 text-sm">
+          Allotment test code {V.item71}:{' '}
+          {V.item71 === 3
+            ? 'Comparison II used'
+            : V.item71 === 4
+              ? 'both comparisons gave the same result'
+              : 'Comparison I used'}
+          .
+        </p>
+      ) : null}
+    </Panel>
+  );
+}

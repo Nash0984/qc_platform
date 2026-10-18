@@ -14,7 +14,7 @@ The product runs on Postgres 18. Development and tests use an embedded copy (PGl
 
 With no `DATABASE_URL`, the server uses the embedded database in `QCP_DB_DIR` (default `data/pgdata`).
 
-Keep these values in a secret store or in `qcp-secrets.env` (made by `scripts/first-admin.sh`, never committed). Connection strings carry a password.
+Keep these values in a secret store or in `qcp-secrets.env` (made by `scripts/first_admin.sh`, never committed). Connection strings carry a password.
 
 ## Keeping agencies apart
 
@@ -33,7 +33,7 @@ The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr
 | owner            | Runs migrations. Not subject to row rules. The server refuses to run as the owner in production. |
 
 - At start the server checks its login belongs to its configured agency (`src/db/agency.ts`) and stops otherwise.
-- `test/agencySeparation.test.ts` proves each rule with real logins (8 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
+- `test/agency_separation.test.ts` proves each rule with real logins (8 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
 
 Known limits, from the 2026-10-16 review:
 
@@ -76,7 +76,7 @@ IRS data may reach household records (for example unearned income from the IEVS 
 1. In Neon, take a snapshot of the branch (Backup and restore, then Create snapshot).
 2. In Neon's SQL editor, remove the `public` schema with CASCADE, then create it again owned by `qcplatform_owner`.
 3. Start the server once with the database settings above. It runs the schema files and loads the delivered rules.
-4. Map the app login (`npm run db:login`), then run `scripts/first-admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses.
+4. Map the app login (`npm run db:login`), then run `scripts/first_admin.sh "Full Name" email` with the same `QCP_DATA_KEY` the server uses.
 5. Run `npm run db:check`.
 
 ## Needs a paid Neon plan

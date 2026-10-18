@@ -46,7 +46,7 @@ The historical case data for a State is not ours and not available to us. It liv
                                   Extract store  (append-only: digest, mapping version, load time, counts,
                                    |              allowed-field raw copy) -> reproduces the worker's view (X-4.2)
                                    v
-                                  toEngine    -> calc Inputs + EligibilityBlock (recompute)
+                                  case_for_recompute -> calc Inputs + EligibilityBlock (recompute)
                                               -> CertFacts (extra check list)
                                               -> agency-certified figures (to compare against the recompute)
 ```
@@ -124,7 +124,7 @@ Provenance key: **S** = seen in a real reference layout; **J** = seen in JAWN's 
 
 Anything marked R has **no seen layout**. The example IEE fills it, labelled as invented-for-test. A real State's mapping must supply it or the field is `unavailable` and the dependent checks say so.
 
-### toEngine
+### case_for_recompute
 
 Pure functions: `toInputs(case, rulesInForceOn, stateConfig) -> Inputs | Unavailable`, `toEligibilityBlock(...)`, `toCertFacts(...)`, `toAgencyFigures(...)`. They convert the canonical case into the exact shapes `calc()`, `evaluateEligibility()` and `secondLookFeatures()` already take. If a field the engine needs is `unavailable`, the result lists what is missing and which downstream results are therefore `unavailable`; the screen's evidence contract (missing is never low) carries through unchanged.
 
@@ -247,7 +247,7 @@ Built and tested: items 1 to 3 below, the extract store (in the baseline schema)
 ## Build order (this increment)
 
 1. `docs/IEE_ADAPTERS_DESIGN.md` (this file). _Task 201._
-2. `src/iee/canonical.ts` (zod, versioned, integer cents, provenance map) and `src/iee/toEngine.ts`, with tests: canonical case to `Inputs`, `EligibilityBlock` and `CertFacts`; unavailable propagation; recompute independent of the agency figure. _Task 202._
+2. `src/iee/canonical.ts` (zod, versioned, integer cents, provenance map) and `src/iee/case_for_recompute.ts`, with tests: canonical case to `Inputs`, `EligibilityBlock` and `CertFacts`; unavailable propagation; recompute independent of the agency figure. _Task 202._
 3. `src/iee/mapping.ts`, `src/iee/readers.ts` (delimited, fixed-width, JSON lines), `src/iee/rejects.ts`, extract digest, policy field exclusion, with tests. _Task 203._
 4. `src/iee/parameters.ts` (resolver and scope registry) and the baseline schema (extract store, append-only). _Task 203 continued._
 5. Composite example IEE config, fixtures, deterministic generator under `test/` and `tools/`; conformance suite with failure injection. _Task 204._

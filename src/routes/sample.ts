@@ -11,7 +11,7 @@
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
-import type {SampleService} from '../domain/sampleService.js';
+import type {SampleService} from '../domain/sample_service.js';
 
 const FY = z.object({
   fy: z.coerce.number().int().min(2000).max(2100),

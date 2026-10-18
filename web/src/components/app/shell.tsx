@@ -1,0 +1,491 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Page frame: side navigation grouped by task, environment notice, the hourly State sign-in check notice, account notices, header, footer, and the badge counts for open, late, review and unread items.
+ * @module components/app/shell
+ * @remarks
+ * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
+ * Access: Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
+ */
+import {toast} from 'sonner';
+import {useEffect, useState, type ReactNode} from 'react';
+import {
+  S,
+  api,
+  has,
+  clearanceQueue,
+  isOpen,
+  isLate,
+  roleName,
+  canOpen,
+  type PageView,
+} from '@/lib/api';
+import {cn} from '@/lib/utils';
+import {loadNotes, unreadCount} from '@/pages/notifications';
+import {JumpTo} from '@/components/app/jump_to';
+import {AccountNotices} from '@/components/app/account_notices';
+import {RecheckSignIn} from '@/components/app/recheck_sign_in';
+import {HelpButton, HelpDrawer, openHelp} from '@/components/app/help_drawer';
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetDescription,
+} from '@/components/ui/sheet';
+import {
+  Menu,
+  LayoutGrid,
+  ClipboardCheck,
+  Users,
+  Send,
+  BarChart3,
+  ListChecks,
+  UserCog,
+  ScrollText,
+  BookOpen,
+  Settings,
+  Gauge,
+  Gavel,
+  Clock,
+  Home,
+  Bell,
+  GraduationCap,
+  Library,
+  KeyRound,
+  ShieldAlert,
+  AlarmClock,
+  Columns3,
+  Upload,
+  Phone,
+  Percent,
+  Languages,
+  CircleHelp,
+  User,
+  Activity,
+  Database,
+} from 'lucide-react';
+
+type Item = {
+  to: string;
+  label: string;
+  icon: ReactNode;
+  show: boolean;
+  badge?: number;
+};
+export const canCases = () => canOpen('cases');
+
+const ICONS: Record<string, ReactNode> = {
+  '': <Home size={16} />,
+  cases: <LayoutGrid size={16} />,
+  'my-tasks': <ListChecks size={16} />,
+  'pre-approval': <ClipboardCheck size={16} />,
+  review: <ClipboardCheck size={16} />,
+  board: <Columns3 size={16} />,
+  alerts: <AlarmClock size={16} />,
+  notifications: <Bell size={16} />,
+  letters: <Send size={16} />,
+  manual: <BookOpen size={16} />,
+  hearings: <Gavel size={16} />,
+  'language-access': <Languages size={16} />,
+  calls: <Phone size={16} />,
+  transmittal: <Upload size={16} />,
+  disputes: <Gavel size={16} />,
+  'qa-reviews': <ClipboardCheck size={16} />,
+  'qa-follow-up': <ListChecks size={16} />,
+  'document-checks': <ClipboardCheck size={16} />,
+  'qa-audits': <ClipboardCheck size={16} />,
+  'qa-flagged': <ShieldAlert size={16} />,
+  qc: <Gauge size={16} />,
+  timeliness: <Clock size={16} />,
+  'payment-error-rate': <Percent size={16} />,
+  results: <BarChart3 size={16} />,
+  'corrective-actions': <ListChecks size={16} />,
+  'my-findings': <ListChecks size={16} />,
+  training: <GraduationCap size={16} />,
+  reports: <BarChart3 size={16} />,
+  'unit-workload': <Users size={16} />,
+  chat: <BookOpen size={16} />,
+  rules: <Library size={16} />,
+  'how-it-works': <CircleHelp size={16} />,
+  configuration: <Settings size={16} />,
+  accounts: <UserCog size={16} />,
+  staff: <Users size={16} />,
+  audit: <ScrollText size={16} />,
+  'eligibility-system': <Database size={16} />,
+  'second-look': <Gauge size={16} />,
+  access: <KeyRound size={16} />,
+  emergency: <ShieldAlert size={16} />,
+  ops: <Activity size={16} />,
+  account: <User size={16} />,
+};
+
+/** Menu badge counts by page key. */
+const badgeFor = (
+  key: string,
+  counts: Record<string, number>,
+): number | undefined =>
+  (
+    ({
+      cases: counts.open,
+      review: counts.review,
+      notifications: counts.unread,
+      timeliness: counts.late,
+    }) as Record<string, number | undefined>
+  )[key];
+
+/** The menu: the pages the server says this user may open, grouped as the server's page registry orders them. */
+export function navGroups(
+  counts: Record<string, number>,
+): {group: string; items: Item[]}[] {
+  const out: {group: string; items: Item[]}[] = [];
+  for (const p of (S.me?.pages ?? []) as PageView[]) {
+    if (!p.group) continue;
+    let g = out.find(x => x.group === p.group);
+    if (!g) out.push((g = {group: p.group, items: []}));
+    g.items.push({
+      to: '/' + p.key,
+      label: p.label,
+      icon: ICONS[p.key],
+      show: true,
+      badge: badgeFor(p.key, counts),
+    });
+  }
+  return out;
+}
+
+/** Readable text color on the State's accent color: white or near-black, whichever has more contrast. */
+function onAccent(hex: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return '#ffffff';
+  const [r, g, b] = [0, 2, 4].map(i => {
+    const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0505 ? '#ffffff' : '#1b1b1b';
+}
+
+/** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
+function BrandMark() {
+  const b = S.pub?.brand ?? {};
+  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent : '#162e51';
+  const fg = onAccent(bg);
+  const initials = String(b.agency ?? b.product ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w: string) => w[0])
+    .join('')
+    .toUpperCase();
+  return (
+    <div
+      className="flex items-center gap-3 px-4 py-3"
+      style={{background: bg, color: fg}}
+    >
+      {b.logoUrl ? (
+        <img
+          src={b.logoUrl}
+          alt=""
+          className="h-10 w-10 shrink-0 rounded bg-white object-contain p-1"
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 text-sm font-bold"
+          style={{borderColor: fg}}
+        >
+          {initials}
+        </span>
+      )}
+      <div className="min-w-0 leading-tight">
+        <div className="truncate text-sm font-bold">{b.product}</div>
+        <div className="line-clamp-3 text-xs opacity-90">{b.agency}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Shell({
+  route,
+  go,
+  children,
+}: {
+  route: string;
+  go: (to: string) => void;
+  children: ReactNode;
+}) {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [tick, setTick] = useState(0);
+  const [menu, setMenu] = useState(false);
+  const [jump, setJump] = useState(false);
+  useEffect(() => {
+    const f = () => setTick(t => t + 1);
+    window.addEventListener('qc:notes', f);
+    return () => window.removeEventListener('qc:notes', f);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      if (!canCases()) return;
+      const unread = unreadCount(await loadNotes().catch(() => []));
+      const cases: any[] = await api('GET', '/api/cases').catch(() => []);
+      const tasks: any[] = has('case:clear')
+        ? await api('GET', '/api/hitl').catch(() => [])
+        : [];
+      const open = cases.filter(isOpen);
+      if (live)
+        setCounts({
+          unread,
+          open: open.length,
+          review: clearanceQueue(tasks, cases).length,
+          late: open.filter(isLate).length,
+        });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [route, tick]);
+  useEffect(() => {
+    setMenu(false);
+  }, [route]);
+  // The menu scrolls inside its own column; keep the current page's link in view after every page change.
+  useEffect(() => {
+    document
+      .querySelector('nav a[aria-current="page"]')
+      ?.scrollIntoView({block: 'nearest'});
+  }, [route]);
+  const active = (to: string) =>
+    to === '/' ? route === '/' : route === to || route.startsWith(to + '/');
+  const navBody = (
+    <div className="flex-1 overflow-y-auto px-2 pb-4">
+      {navGroups(counts).map(g => {
+        const items = g.items.filter(x => x.show);
+        if (!items.length) return null;
+        return (
+          <div key={g.group} className="margin-top-2">
+            <p className="font-sans-xs text-base-dark text-bold margin-0 padding-x-2 padding-y-1">
+              {g.group}
+            </p>
+            <ul className="usa-sidenav [&_a]:!py-2">
+              {items.map(x => (
+                <li key={x.to} className={cn('usa-sidenav__item')}>
+                  <a
+                    href={'#' + x.to}
+                    onClick={e => {
+                      e.preventDefault();
+                      go(x.to);
+                    }}
+                    className={cn(active(x.to) && 'usa-current')}
+                    aria-current={active(x.to) ? 'page' : undefined}
+                  >
+                    <span className="display-flex flex-align-center">
+                      <span className="flex-1">{x.label}</span>
+                      {!!x.badge && (
+                        <span className="usa-tag margin-left-1">{x.badge}</span>
+                      )}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+  const navFoot = (
+    <div className="border-t p-3 text-sm">
+      <div className="font-medium">{S.me?.user?.name}</div>
+      <div>{S.me?.user?.roles?.map(roleName).join(', ')}</div>
+      <a
+        href="#/account"
+        onClick={e => {
+          e.preventDefault();
+          go('/account');
+        }}
+        aria-current={route.startsWith('/account') ? 'page' : undefined}
+        className="usa-link margin-top-1 block"
+      >
+        My account
+      </a>
+      <HelpButton className="usa-button usa-button--unstyled margin-top-1 text-left" />
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await api('POST', '/api/auth/logout', {});
+              location.hash = '';
+              location.reload();
+            } catch (e) {
+              toast.error((e as Error).message);
+            }
+          }}
+          className="usa-button usa-button--outline margin-top-1"
+        >
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="flex min-h-screen">
+      <a
+        href="#main"
+        onClick={e => {
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
+      <nav
+        aria-label="Main"
+        className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-background text-foreground md:flex"
+      >
+        <BrandMark />
+        <button
+          type="button"
+          onClick={() => setJump(true)}
+          className="usa-button usa-button--outline margin-x-2 margin-y-1 flex w-auto items-center justify-between whitespace-nowrap"
+          aria-keyshortcuts="Control+K Meta+K"
+        >
+          <span>Find a page or case</span>
+          <kbd className="font-sans text-xs">Ctrl K</kbd>
+        </button>
+        {navBody}
+        {navFoot}
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <aside
+          aria-label="Environment notice"
+          className="usa-alert usa-alert--warning usa-alert--slim"
+          style={{margin: 0}}
+        >
+          <div className="usa-alert__body">
+            <p className="usa-alert__text">
+              {S.pub?.environment === 'production' ? (
+                <>
+                  <b>Production.</b> Live cases.
+                </>
+              ) : (
+                <>
+                  <b>
+                    {S.pub?.environment === 'training'
+                      ? 'Training environment.'
+                      : 'Test environment.'}
+                  </b>{' '}
+                  Synthetic cases only.
+                  <span className="hidden md:inline">
+                    {' '}
+                    Nothing here is a real case or is sent to the Federal
+                    office.{' '}
+                    {S.ref?.figures?.unchecked
+                      ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} benefit figures in the rules are not yet checked against their source. See Rules and sources.`
+                      : 'All benefit figures in the rules are checked against their source.'}
+                  </span>
+                </>
+              )}
+            </p>
+          </div>
+        </aside>
+        <header className="flex items-center gap-2 border-b bg-background px-2 py-1 text-foreground md:hidden">
+          <button
+            type="button"
+            onClick={() => setMenu(true)}
+            aria-expanded={menu}
+            aria-haspopup="dialog"
+            aria-label="Open menu"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded px-2 hover:bg-muted"
+          >
+            <Menu size={20} />
+            <span className="text-sm font-bold">Menu</span>
+          </button>
+          <span className="truncate text-sm font-semibold">
+            {S.pub?.brand?.product}
+          </span>
+        </header>
+        <Sheet open={menu} onOpenChange={setMenu}>
+          <SheetContent
+            side="left"
+            className="flex w-72 flex-col border-0 bg-background p-0 text-foreground"
+          >
+            <SheetTitle className="px-4 pt-4 text-sm font-bold text-foreground">
+              Menu
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              Pages you can open
+            </SheetDescription>
+            <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
+              {navBody}
+            </nav>
+            {navFoot}
+          </SheetContent>
+        </Sheet>
+        <JumpTo go={go} open={jump} onOpenChange={setJump} />
+        <main
+          id="main"
+          tabIndex={-1}
+          className="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8"
+        >
+          <RecheckSignIn />
+          <AccountNotices />
+          {children}
+        </main>
+        <footer
+          aria-label="Site identifier"
+          className="border-t bg-muted px-4 py-3 text-sm text-muted-foreground md:px-8"
+        >
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1">
+            <p>
+              <span className="font-bold text-foreground">
+                {S.pub?.brand?.agency}
+              </span>
+              {S.pub?.environment === 'production' ? (
+                S.pub?.brand?.legalFooter && <> · {S.pub.brand.legalFooter}</>
+              ) : (
+                <>
+                  {' '}
+                  · {S.pub?.environment === 'training'
+                    ? 'Training'
+                    : 'Test'}{' '}
+                  environment
+                </>
+              )}
+              {S.pub?.brand?.showVendor && S.pub?.brand?.vendorName && (
+                <> · Provided by {S.pub.brand.vendorName}</>
+              )}
+            </p>
+            <p className="flex flex-wrap items-center gap-x-4">
+              {S.pub?.brand?.helpPhone && (
+                <span>Need help? {S.pub.brand.helpPhone}</span>
+              )}
+              {S.pub?.brand?.accessibilityUrl && (
+                <a className="underline" href={S.pub.brand.accessibilityUrl}>
+                  Accessibility
+                </a>
+              )}
+              {S.pub?.brand?.privacyUrl && (
+                <a className="underline" href={S.pub.brand.privacyUrl}>
+                  Privacy
+                </a>
+              )}
+              {S.pub?.environment === 'production' &&
+                S.pub?.brand?.webAddress && (
+                  <a className="underline" href={S.pub.brand.webAddress}>
+                    {S.pub.brand.webAddress.replace(/^https:\/\//, '')}
+                  </a>
+                )}
+              <button type="button" className="underline" onClick={openHelp}>
+                Help and contacts
+              </button>
+            </p>
+          </div>
+        </footer>
+        <HelpDrawer />
+      </div>
+    </div>
+  );
+}

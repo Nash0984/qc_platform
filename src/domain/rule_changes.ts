@@ -1,0 +1,645 @@
+// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
+// SPDX-License-Identifier: LicenseRef-Proprietary
+
+/**
+ * @file Governed changes to rule records: anyone with permission may propose, a director with a fresh second factor approves (never their own proposal), and approval re-checks the rule and writes it in one statement, then has the desk aids that print the rule regenerated.
+ * @module domain/rule_changes
+ * @see HG-7; SOD-4; X-19.13
+ * @remarks
+ * Data handled: rule records and reasons only (policy data, not personal data); proposers and deciders are recorded by user id; every step is audited.
+ * Access: `param:propose` to propose; `config:read` or `param:propose` to view; the proposer to withdraw; HG-7 gate (director, step-up, separation of duties) to approve or reject.
+ */
+import {createHash, randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {DomainError} from './errors.js';
+import type {QcRules} from './qc_rules.js';
+import {
+  RuleSet,
+  lintRule,
+  overlaps,
+  loadRuleRecords,
+  ruleKey,
+  hashSnippet,
+  governingProblems,
+  GOVERNING_ROLES,
+  AUTHORITIES,
+  type RuleRecord,
+} from '../rules/index.js';
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(
+    d => new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d,
+    'Not a real date',
+  );
+const text = (max: number) => z.string().trim().max(max);
+const KINDS = [
+  'parameter',
+  'computation',
+  'test',
+  'validation',
+  'deadline',
+  'gate',
+  'transition',
+  'permission',
+] as const;
+const UNITS = [
+  'cents',
+  'percent',
+  'count',
+  'days',
+  'months',
+  'bool',
+  'code',
+  'text',
+  'date',
+  'json',
+] as const;
+
+/** The shape of a proposed rule record. Evidence and fields the server owns (hash, who changed it) are set by the server, not trusted from the caller. */
+export const ProposedRuleSchema = z
+  .object({
+    id: z
+      .string()
+      .regex(
+        /^[a-z][a-z0-9_.]{2,100}$/,
+        'Rule ids are lower-case words joined by dots, such as snap.param.tolerance',
+      ),
+    layer: z.enum(['federal', 'state', 'office']),
+    jurisdiction: z
+      .string()
+      .regex(/^[A-Z]{2}$/, 'Use US for Federal or a 2-letter State code'),
+    office: text(80).optional(),
+    program: text(40).min(1),
+    kind: z.enum(KINDS),
+    title: text(200).min(3),
+    description: text(2000).optional(),
+    effective: z.object({from: isoDate, to: isoDate.optional()}),
+    unit: z.enum(UNITS),
+    value: z.unknown().optional(),
+    expr: z.unknown().optional(),
+    inputs: z.array(text(160)).max(100).optional(),
+    source: z.object({
+      citation: text(500).min(3),
+      snippet: text(4000).optional(),
+      url: text(500).optional(),
+      tier: z.number().int().min(0).max(3),
+      verifiedBy: text(200).optional(),
+      verifiedAt: isoDate.optional(),
+      governing: z
+        .array(
+          z
+            .object({
+              identity: text(80),
+              citation: text(500),
+              documentType: text(40),
+              url: text(500),
+              sha256: text(80).optional(),
+              readOnline: z.boolean().optional(),
+              retrievedAt: isoDate,
+              reviewedBy: text(200),
+              role: z.enum(GOVERNING_ROLES),
+              roleExplanation: text(1000),
+            })
+            .strict(),
+        )
+        .max(30)
+        .optional(),
+    }),
+    status: z.enum(['active', 'draft', 'retired']),
+    notes: text(2000).optional(),
+    authority: z.enum(AUTHORITIES).optional(),
+    federalId: z
+      .string()
+      .regex(/^[a-z][a-z0-9_.]{2,100}$/)
+      .optional(),
+    /** Set by the server on approval. Accepted so a record copied from the rules screen can be sent back, then ignored. */
+    changedBy: z.unknown().optional(),
+    changedAt: z.unknown().optional(),
+    reason: z.unknown().optional(),
+  })
+  .strict();
+
+const canon = (v: unknown): string =>
+  v === null || typeof v !== 'object'
+    ? JSON.stringify(v ?? null)
+    : Array.isArray(v)
+      ? '[' + v.map(canon).join(',') + ']'
+      : '{' +
+        Object.keys(v as object)
+          .sort()
+          .map(k => JSON.stringify(k) + ':' + canon((v as any)[k]))
+          .join(',') +
+        '}';
+
+/** Digest of a proposed record, taken when it is proposed and checked again at approval, so the record a director approves is the record that was proposed. */
+export const proposalDigest = (rec: unknown): string =>
+  createHash('sha256').update(canon(rec)).digest('hex');
+
+export interface FieldChange {
+  field: string;
+  from: unknown;
+  to: unknown;
+}
+const FIELDS: [string, (r: RuleRecord) => unknown][] = [
+  ['title', r => r.title],
+  ['description', r => r.description],
+  ['program', r => r.program],
+  ['kind', r => r.kind],
+  ['unit', r => r.unit],
+  ['status', r => r.status],
+  ['effective.to', r => r.effective.to],
+  ['value', r => r.value],
+  ['expr', r => r.expr],
+  ['inputs', r => r.inputs],
+  ['source.citation', r => r.source.citation],
+  ['source.snippet', r => r.source.snippet],
+  ['source.url', r => r.source.url],
+  ['source.tier', r => r.source.tier],
+  ['source.governing', r => r.source.governing],
+  ['source.verifiedBy', r => r.source.verifiedBy],
+  ['source.verifiedAt', r => r.source.verifiedAt],
+  ['notes', r => r.notes],
+  ['authority', r => r.authority],
+];
+export function diffRules(from: RuleRecord, to: RuleRecord): FieldChange[] {
+  return FIELDS.filter(([, get]) => canon(get(from)) !== canon(get(to))).map(
+    ([field, get]) => ({field, from: get(from) ?? null, to: get(to) ?? null}),
+  );
+}
+
+const reason = (v: unknown, what: string, min = 5) => {
+  const t = String(v ?? '').trim();
+  if (t.length < min) throw new DomainError('text_required', what, 400);
+  return t.slice(0, 2000);
+};
+const ymd = (d = new Date()) => d.toISOString().slice(0, 10);
+
+export class RuleChangeService {
+  readonly policy: Policy;
+  constructor(
+    private db: Db,
+    private cfg: AgencyConfig,
+    private audit: Audit,
+    private qc: QcRules,
+    private today: () => string = ymd,
+    /** X-19.13: told the id of each rule an approval changes, so desk aids that print it get a new edition and flag their training module. */
+    private onRuleChanged?: (
+      ruleId: string,
+      actorId: string,
+    ) => Promise<unknown>,
+  ) {
+    this.policy = new Policy(cfg);
+  }
+
+  private async deny(
+    p: Principal,
+    action: string,
+    id: string | undefined,
+    why: string,
+    step = false,
+  ): Promise<never> {
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action,
+      resourceType: 'rule_change',
+      resourceId: id,
+      outcome: 'deny',
+      detail: {reason: why},
+    });
+    throw new DomainError(
+      step ? 'step_up_required' : 'forbidden',
+      why,
+      step ? 401 : 403,
+    );
+  }
+  private async row(id: string) {
+    const r = await one<any>(
+      this.db,
+      'SELECT * FROM rule_changes WHERE id=$1 AND agency_id=$2',
+      [id, this.cfg.agencyId],
+    );
+    if (!r) throw new DomainError('not_found', 'Change not found', 404);
+    return r;
+  }
+  private readable(p: Principal) {
+    return (
+      p.kind === 'human' &&
+      (this.policy.has(p, 'config:read') || this.policy.has(p, 'param:propose'))
+    );
+  }
+
+  /** Problems that would stop this record from being approved, checked against a rule set with the record applied. */
+  private problemsWith(rec: RuleRecord, others: RuleRecord[]): string[] {
+    const key = ruleKey(rec);
+    const set = new RuleSet([...others.filter(r => ruleKey(r) !== key), rec]);
+    return [
+      ...lintRule(rec, set),
+      ...overlaps(set)
+        .filter(o => o.id === rec.id)
+        .map(
+          o =>
+            `Versions starting ${o.a} and ${o.b} overlap; end the earlier one the day before the later one starts`,
+        ),
+    ];
+  }
+
+  async propose(
+    p: Principal,
+    input: {record: unknown; reason: string},
+  ): Promise<{id: string; kind: 'new' | 'revise'; changes: FieldChange[]}> {
+    if (p.kind !== 'human' || !this.policy.has(p, 'param:propose'))
+      return this.deny(
+        p,
+        'rule.propose',
+        undefined,
+        'no permission to propose rule changes',
+      );
+    const {
+      changedBy: _a,
+      changedAt: _b,
+      reason: _c,
+      ...parsed
+    } = ProposedRuleSchema.parse(input.record);
+    const why = reason(
+      input.reason,
+      'Say why the rule is changing and what source supports it',
+    );
+    if (parsed.layer === 'federal' && parsed.jurisdiction !== 'US')
+      throw new DomainError(
+        'bad_scope',
+        'A Federal rule has jurisdiction US',
+        400,
+      );
+    if (parsed.layer !== 'federal') {
+      const own = this.cfg.brand.stateCode;
+      if (!own)
+        throw new DomainError(
+          'no_state_configured',
+          'This installation has no State code set, so State and office rules cannot be changed here',
+          409,
+        );
+      if (parsed.jurisdiction !== own)
+        throw new DomainError(
+          'bad_scope',
+          `State and office rules here belong to ${own}`,
+          403,
+        );
+    }
+    const s = parsed.source;
+    if (s.tier <= 1) {
+      const missing = [
+        !s.snippet && 'the quoted passage',
+        !s.verifiedBy && 'who checked it',
+        !s.verifiedAt && 'the date it was checked',
+      ].filter(Boolean);
+      if (missing.length)
+        throw new DomainError(
+          'evidence_required',
+          `A tier ${s.tier} rule must record ${missing.join(', ')}`,
+          400,
+        );
+      if (s.verifiedAt! > this.today())
+        throw new DomainError(
+          'evidence_required',
+          'The check date cannot be in the future',
+          400,
+        );
+      const gp = governingProblems(s.governing);
+      if (gp.length)
+        throw new DomainError(
+          'governing_sources_required',
+          `A tier ${s.tier} rule must name its governing sources: ${gp.join('; ')}`,
+          400,
+          {problems: gp},
+        );
+    }
+    const rec: RuleRecord = {
+      ...parsed,
+      effective: parsed.effective,
+      status: parsed.status,
+      kind: parsed.kind,
+      layer: parsed.layer,
+      unit: parsed.unit,
+      source: {
+        ...s,
+        tier: s.tier as 0 | 1 | 2 | 3,
+        ...(s.snippet ? {snippetHash: hashSnippet(s.snippet)} : {}),
+      },
+    } as RuleRecord;
+    const all = await loadRuleRecords(this.db);
+    const key = ruleKey(rec);
+    const base = all.find(r => ruleKey(r) === key);
+    const changes = base ? diffRules(base, rec) : [];
+    if (base && !changes.length)
+      throw new DomainError(
+        'no_change',
+        'Nothing differs from the rule as it is now',
+        400,
+      );
+    if (
+      base &&
+      base.source.tier <= 1 &&
+      changes.some(c => c.field === 'value' || c.field === 'expr') &&
+      rec.source.verifiedAt === base.source.verifiedAt
+    )
+      throw new DomainError(
+        'evidence_required',
+        'A checked rule whose value changes needs a new check date',
+        400,
+      );
+    const problems = this.problemsWith(rec, all);
+    if (problems.length)
+      throw new DomainError(
+        'lint_failed',
+        'The rule has problems that must be fixed first',
+        422,
+        {problems},
+      );
+    if (
+      await one(
+        this.db,
+        "SELECT 1 FROM rule_changes WHERE rule_key=$1 AND status='proposed'",
+        [key],
+      )
+    )
+      throw new DomainError(
+        'open_proposal',
+        'This rule version already has a change waiting for a decision',
+        409,
+      );
+
+    const id = randomUUID();
+    const kind = base ? 'revise' : 'new';
+    await this.db.query(
+      'INSERT INTO rule_changes (id,agency_id,rule_key,kind,proposed,base,changes,reason,proposed_by,proposed_digest) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9,$10)',
+      [
+        id,
+        this.cfg.agencyId,
+        key,
+        kind,
+        JSON.stringify(rec),
+        base ? JSON.stringify(base) : null,
+        JSON.stringify(changes),
+        why,
+        p.id,
+        proposalDigest(rec),
+      ],
+    );
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'rule.propose',
+      resourceType: 'rule_change',
+      resourceId: id,
+      outcome: 'success',
+      detail: {rule: rec.id, key, kind, fields: changes.map(c => c.field)},
+    });
+    return {id, kind, changes};
+  }
+
+  async list(p: Principal, status?: string) {
+    if (!this.readable(p))
+      return this.deny(
+        p,
+        'rule.change.list',
+        undefined,
+        'no permission to view rule changes',
+      );
+    return q(
+      this.db,
+      `SELECT rc.id, rc.rule_key AS "ruleKey", rc.kind, rc.status, rc.reason, rc.changes, rc.proposed->>'id' AS "ruleId", rc.proposed->>'title' AS title,
+        rc.proposed_by AS "proposedById", pu.display_name AS "proposedBy", rc.proposed_at AS "proposedAt", du.display_name AS "decidedBy", rc.decided_at AS "decidedAt", rc.decision_note AS "decisionNote"
+      FROM rule_changes rc LEFT JOIN users pu ON pu.id = rc.proposed_by LEFT JOIN users du ON du.id = rc.decided_by
+      WHERE rc.agency_id=$1 AND ($2::text IS NULL OR rc.status=$2) ORDER BY rc.proposed_at DESC LIMIT 200`,
+      [this.cfg.agencyId, status ?? null],
+    );
+  }
+
+  async get(p: Principal, id: string) {
+    if (!this.readable(p))
+      return this.deny(
+        p,
+        'rule.change.read',
+        id,
+        'no permission to view rule changes',
+      );
+    const r = await this.row(id);
+    const names = await q<{id: string; display_name: string}>(
+      this.db,
+      'SELECT id, display_name FROM users WHERE id = ANY($1::text[])',
+      [[r.proposed_by, r.decided_by].filter(Boolean)],
+    );
+    const nm = (x?: string) =>
+      names.find(n => n.id === x)?.display_name ?? null;
+    const live =
+      r.status === 'proposed'
+        ? this.problemsWith(r.proposed, await loadRuleRecords(this.db))
+        : [];
+    const stale = r.status === 'proposed' ? await this.isStale(r) : false;
+    const gate = this.policy.canDecide(p, 'HG-7', {
+      proposedBy: r.proposed_by,
+    });
+    return {
+      id: r.id,
+      ruleKey: r.rule_key,
+      kind: r.kind,
+      status: r.status,
+      reason: r.reason,
+      changes: r.changes,
+      proposed: r.proposed,
+      base: r.base,
+      proposedById: r.proposed_by,
+      proposedBy: nm(r.proposed_by),
+      proposedAt: r.proposed_at,
+      decidedBy: nm(r.decided_by),
+      decidedAt: r.decided_at,
+      decisionNote: r.decision_note,
+      problems: live,
+      stale,
+      canDecide: gate.allow || !!gate.needsStepUp,
+      decideBlockedBy: gate.allow ? null : gate.reason,
+    };
+  }
+
+  private async isStale(r: any): Promise<boolean> {
+    const cur = (await loadRuleRecords(this.db)).find(
+      x => ruleKey(x) === r.rule_key,
+    );
+    return r.kind === 'revise' ? !cur || canon(cur) !== canon(r.base) : !!cur;
+  }
+
+  async withdraw(p: Principal, id: string): Promise<void> {
+    const r = await this.row(id);
+    if (r.proposed_by !== p.id)
+      return this.deny(
+        p,
+        'rule.change.withdraw',
+        id,
+        'only the person who proposed a change can withdraw it',
+      );
+    if (r.status !== 'proposed')
+      throw new DomainError(
+        'wrong_state',
+        'This change has already been decided',
+        409,
+      );
+    const u = await this.db.query(
+      "UPDATE rule_changes SET status='withdrawn', decided_by=$2, decided_at=now() WHERE id=$1 AND status='proposed'",
+      [id, p.id],
+    );
+    if (!u.affectedRows)
+      throw new DomainError(
+        'wrong_state',
+        'This change has already been decided',
+        409,
+      );
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'rule.change.withdraw',
+      resourceType: 'rule_change',
+      resourceId: id,
+      outcome: 'success',
+    });
+  }
+
+  async decide(
+    p: Principal,
+    id: string,
+    b: {approve: boolean; note?: string},
+  ): Promise<{status: 'approved' | 'rejected'}> {
+    const r = await this.row(id);
+    const dec = this.policy.canDecide(p, 'HG-7', {proposedBy: r.proposed_by});
+    if (!dec.allow)
+      return this.deny(
+        p,
+        b.approve ? 'rule.change.approve' : 'rule.change.reject',
+        id,
+        dec.reason,
+        !!dec.needsStepUp,
+      );
+    if (r.status !== 'proposed')
+      throw new DomainError(
+        'wrong_state',
+        'This change has already been decided',
+        409,
+      );
+    const note = b.approve
+      ? String(b.note ?? '')
+          .trim()
+          .slice(0, 2000)
+      : reason(b.note, 'Say why the change is rejected');
+
+    if (!b.approve) {
+      const u = await this.db.query(
+        "UPDATE rule_changes SET status='rejected', decided_by=$2, decided_at=now(), decision_note=$3 WHERE id=$1 AND status='proposed'",
+        [id, p.id, note],
+      );
+      if (!u.affectedRows)
+        throw new DomainError(
+          'wrong_state',
+          'This change has already been decided',
+          409,
+        );
+      await this.audit.append({
+        actorId: p.id,
+        actorRoles: p.roles,
+        action: 'rule.change.reject',
+        resourceType: 'rule_change',
+        resourceId: id,
+        outcome: 'success',
+        detail: {rule: r.proposed.id},
+      });
+      return {status: 'rejected'};
+    }
+
+    if (r.proposed_digest && proposalDigest(r.proposed) !== r.proposed_digest)
+      throw new DomainError(
+        'proposal_altered',
+        'The proposed rule no longer matches what was submitted for review. Reject it and propose again',
+        409,
+      );
+    const all = await loadRuleRecords(this.db);
+    if (await this.isStale(r))
+      throw new DomainError(
+        'stale',
+        'The rule has changed since this was proposed. Withdraw it and propose again from the current version',
+        409,
+      );
+    const rec: RuleRecord = {
+      ...(r.proposed as RuleRecord),
+      changedBy: r.proposed_by,
+      changedAt: this.today(),
+      reason: r.reason,
+    };
+    const problems = [
+      ...this.problemsWith(rec, all),
+      ...(rec.source.tier <= 1 ? governingProblems(rec.source.governing) : []),
+    ];
+    if (problems.length)
+      throw new DomainError(
+        'lint_failed',
+        'The rule no longer passes its checks',
+        422,
+        {problems},
+      );
+
+    // One statement: the change is marked approved and the rule record written together, or neither happens.
+    const u = await this.db.query(
+      `WITH d AS (UPDATE rule_changes SET status='approved', decided_by=$2, decided_at=now(), decision_note=$3, proposed=$4::jsonb WHERE id=$1 AND status='proposed' RETURNING id)
+       INSERT INTO rule_records (rule_key,id,layer,jurisdiction,office,program,kind,status,tier,effective_from,effective_to,record)
+       SELECT $5::text,$6::text,$7::text,$8::text,$9::text,$10::text,$11::text,$12::text,$13::int,$14::date,$15::date,$4::jsonb FROM d
+       ON CONFLICT (rule_key) DO UPDATE SET program=EXCLUDED.program, kind=EXCLUDED.kind, status=EXCLUDED.status, tier=EXCLUDED.tier, effective_to=EXCLUDED.effective_to, record=EXCLUDED.record, updated_at=now()`,
+      [
+        id,
+        p.id,
+        note,
+        JSON.stringify(rec),
+        r.rule_key,
+        rec.id,
+        rec.layer,
+        rec.jurisdiction,
+        rec.office ?? '',
+        rec.program,
+        rec.kind,
+        rec.status,
+        rec.source.tier,
+        rec.effective.from,
+        rec.effective.to ?? null,
+      ],
+    );
+    if (!u.affectedRows)
+      throw new DomainError(
+        'wrong_state',
+        'This change has already been decided',
+        409,
+      );
+    await this.audit.append({
+      actorId: p.id,
+      actorRoles: p.roles,
+      action: 'rule.change.approve',
+      resourceType: 'rule_change',
+      resourceId: id,
+      outcome: 'success',
+      detail: {
+        rule: rec.id,
+        key: r.rule_key,
+        kind: r.kind,
+        proposedBy: r.proposed_by,
+        fields: (r.changes as FieldChange[]).map(c => c.field),
+        tier: rec.source.tier,
+      },
+    });
+    await this.qc.reload(this.db);
+    await this.onRuleChanged?.(rec.id, p.id);
+    return {status: 'approved'};
+  }
+}

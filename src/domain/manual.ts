@@ -30,7 +30,7 @@ import {
   type ManualPage,
   type SplitProfile,
 } from '../manual/pages.js';
-import {Bm25, type Chunk} from './policyChat/retrieval.js';
+import {Bm25, type Chunk} from './policy_chat/retrieval.js';
 import type {AlertService} from './alerts.js';
 
 const text = (max: number) => z.string().trim().max(max);
@@ -436,7 +436,7 @@ export class ManualService {
   }
 
   /**
-   * Links tests and screens to pages in bulk from the candidates file (tools/manual-link-candidates.ts). A section links only when exactly one page in a current manual has that section number; none or several are reported back and nothing is guessed.
+   * Links tests and screens to pages in bulk from the candidates file (tools/list_manual_links.ts). A section links only when exactly one page in a current manual has that section number; none or several are reported back and nothing is guessed.
    */
   async importLinks(
     p: Principal,

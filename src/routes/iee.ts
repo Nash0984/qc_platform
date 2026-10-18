@@ -12,11 +12,11 @@
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
-import type {MappingRegistry} from '../iee/mappingRegistry.js';
-import type {IeeExtractStore} from '../iee/extractStore.js';
+import type {MappingRegistry} from '../iee/field_mapping_approvals.js';
+import type {IeeExtractStore} from '../iee/saved_extracts.js';
 import type {IeeRecompute} from '../iee/recompute.js';
 import type {IeeScheduleService} from '../iee/schedule.js';
-import {prepareLoad} from '../iee/loadRun.js';
+import {prepareLoad} from '../iee/load_extract.js';
 import {ExtractRefused} from '../iee/readers.js';
 import {DomainError} from '../domain/errors.js';
 

@@ -12,8 +12,8 @@
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
-import type {QaSamplingService} from '../domain/qaSampling.js';
-import type {QaReviewService} from '../domain/qaReviews.js';
+import type {QaSamplingService} from '../domain/qa_sampling.js';
+import type {QaReviewService} from '../domain/qa_reviews.js';
 
 /** Pre-sample QA: reviews of cases that were not drawn for the QC sample. */
 export function registerQaRoutes(

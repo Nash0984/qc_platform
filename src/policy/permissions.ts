@@ -11,7 +11,7 @@
  */
 import {stageMarks, type StageMarks} from '../domain/stages.js';
 import type {AgencyConfig} from '../config.js';
-import {GRADE_READ, readsByGrade} from './gradeReads.js';
+import {GRADE_READ, readsByGrade} from './read_lower_grade_cases.js';
 
 export interface Principal {
   id: string;

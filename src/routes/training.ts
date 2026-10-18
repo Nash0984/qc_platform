@@ -13,7 +13,7 @@ import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
 import type {TrainingService} from '../domain/training.js';
-import type {DeskAidService} from '../domain/deskAids.js';
+import type {DeskAidService} from '../domain/desk_aids.js';
 
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
 

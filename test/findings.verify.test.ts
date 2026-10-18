@@ -12,8 +12,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, apiEnv} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {workCase} from './caseWorkFixture.js';
-import {everyoneModel, FullFacts} from './secondLookFlaggedFixture.js';
+import {workCase} from './case_work_fixture.js';
+import {everyoneModel, FullFacts} from './second_look_flagged_fixture.js';
 import type {Principal} from '../src/policy/permissions.js';
 
 async function world() {

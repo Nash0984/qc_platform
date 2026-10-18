@@ -19,9 +19,9 @@ import {DomainError} from '../domain/errors.js';
 import {calc, type Inputs} from '../domain/calc.js';
 import {RuleError} from '../rules/types.js';
 import {loadRuleSet} from '../rules/store.js';
-import {QcRules} from '../domain/qcRules.js';
+import {QcRules} from '../domain/qc_rules.js';
 import {caseSchema} from './canonical.js';
-import {compareAllotment} from './toEngine.js';
+import {compareAllotment} from './case_for_recompute.js';
 import {withStateParameters} from './parameters.js';
 
 export interface RunRow {

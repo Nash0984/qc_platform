@@ -17,7 +17,7 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './cases.js';
 import {stageMarks} from './stages.js';
-import type {QcRules} from './qcRules.js';
+import type {QcRules} from './qc_rules.js';
 import {
   arbitrationDeadline,
   daysLate,

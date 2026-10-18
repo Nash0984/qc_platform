@@ -22,7 +22,7 @@ SQL files use `-- ` lines, and Python and shell files use `# ` lines, in the sam
 
 Rules:
 
-- `@module` is the path below its source root with no extension: `src/domain/identity.ts` is `domain/identity`, `test/headers.test.ts` is `headers.test`, `scripts/scan-secrets.ts` is `scripts/scan-secrets`.
+- `@module` is the path below its source root with no extension: `src/domain/identity.ts` is `domain/identity`, `test/headers.test.ts` is `headers.test`, `scripts/scan_secrets.ts` is `scripts/scan_secrets`.
 - `@file` says what the file is for today. When what a file does changes, change its header in the same commit.
 - `Access:` must name every permission the file checks. The checker compares it with the permission ids in `config/policy/base.json` and fails if the code uses one the header does not mention.
 - Never invent an `@see`. No reference is better than a wrong one. The checker fails any `@see` spec id (prefixes DB, DE, DO, DQ, S, X) that is not a row or section in `config/spec/row-ids.json`, and any `HG-` gate id not in `config/policy/base.json`. Other codes (NIST controls such as AC-2, forms such as FNS-380) are not checked. `config/spec/row-ids.json` is a snapshot of the spec's first-cell row ids: refresh it when rows are added or renumbered.
@@ -43,22 +43,22 @@ For a new file, run `npm run headers:fix -- path/to/file`. It adds the license l
 
 ## Scripts
 
-`package.json` is the one list of scripts. Every shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/` or `ml_pipeline/` is run by a `package.json` script, imported by one that is, or named in `HELPERS` in `scripts/check-scripts.ts` with the program that imports it.
+`package.json` is the one list of scripts. Every shell, Python, TypeScript or JavaScript file under `scripts/`, `tools/`, `design/` or `ml_pipeline/` is run by a `package.json` script, imported by one that is, or named in `HELPERS` in `scripts/check_scripts.ts` with the program that imports it.
 
 1. Put a new script in `scripts/` (checks and admin jobs) or `tools/` (developer tools). Give it top matter like any source file.
 2. Add a `package.json` script for it, named `area:action` (`db:check`, `perf:load`). Pass arguments after `--`: `npm run perf:check -- 80`.
 3. A one-off job is deleted after it runs. Git history keeps it, and `docs/CHANGELOG.md` says what it did.
 4. Scripts written during analysis or a chat session stay out of the repo unless they get a `package.json` script.
 
-| Check                                                                         | Command                                 | Runs in                                                                                         |
-| ----------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Every script file is listed                                                   | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                  |
-| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript | `npm run format:check`                  | `npm run verify`, `git commit`                                                                  |
-| Python lint and format (Ruff, `ruff.toml`)                                    | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                  |
-| Shell lint and format (ShellCheck, shfmt)                                     | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                  |
-| Unused files, exports and dependencies (knip, `knip.json`)                    | `npm run lint:dead`                     | `npm run verify`                                                                                |
-| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)   | `npm run check:api`, `npm run lint:api` | `npm test` (`test/apiContract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
-| All of the above                                                              | `npm run lint`                          | by hand                                                                                         |
+| Check                                                                         | Command                                 | Runs in                                                                                          |
+| ----------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Every script file is listed                                                   | `npm run check:scripts`                 | `npm run verify`, `git commit`                                                                   |
+| Format: Prettier for all of those, ESLint (gts) for TypeScript and JavaScript | `npm run format:check`                  | `npm run verify`, `git commit`                                                                   |
+| Python lint and format (Ruff, `ruff.toml`)                                    | `npm run lint:py`                       | `npm run verify`, `git commit`                                                                   |
+| Shell lint and format (ShellCheck, shfmt)                                     | `npm run lint:sh`                       | `npm run verify`, `git commit`                                                                   |
+| Unused files, exports and dependencies (knip, `knip.json`)                    | `npm run lint:dead`                     | `npm run verify`                                                                                 |
+| API contract is current and passes Redocly (`openapi.json`, `redocly.yaml`)   | `npm run check:api`, `npm run lint:api` | `npm test` (`test/api_contract.test.ts`), `npm run verify` (Redocly), `git commit` (`check:api`) |
+| All of the above                                                              | `npm run lint`                          | by hand                                                                                          |
 
 Ruff, ShellCheck and shfmt are Python-packaged tools, installed like `reuse`: `pipx install ruff shellcheck-py shfmt-py`. knip and Prettier are dev dependencies. The commit hook refuses a commit when any of Ruff, ShellCheck, shfmt or `reuse` is missing, so no check is skipped.
 
@@ -75,6 +75,12 @@ TypeScript and JavaScript follow Google's style guide through gts 7.0.0 (https:/
 - `.prettierignore` lists generated, vendored and data files that keep their own layout: lock files, `public/`, `data/`, `test/data/`, the copied upstream screening lists, `research/` and the SQL migrations.
 - Run `npm run format` to fix every file. The commit that applied the formats to the whole repo is listed in `.git-blame-ignore-revs`, so `git blame` skips it (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 
+## Names
+
+- Files and folders use snake_case made of plain words: `access_settings.ts`, `policy_chat/`. A test file keeps the name of the file it tests, then `.test.ts`.
+- Variables and functions use camelCase, types and classes use PascalCase, constants use UPPER_SNAKE_CASE. gts has no rule for names, so a person checks them in review.
+- The owner approves every new or renamed file, folder, permission id, table and setting name before it is made.
+
 ## API contract
 
 `openapi.json` is the platform's OpenAPI 3.2.1 contract, built from the routes. The GSA API Standards ask for public documentation and an OpenAPI file; NIST SP 800-228 asks for a spec in a standard language (REC-API-2), request and reply schemas with field rules (REC-API-3, REC-API-5), and validation of every request and reply before business logic (REC-API-13).
@@ -83,7 +89,7 @@ TypeScript and JavaScript follow Google's style guide through gts 7.0.0 (https:/
 2. Each operation has an `operationId` named `area.action` (`cases.assign`), a one-line `summary` in plain words, and the tag of its area. A route with no `tags` gets its area's tag from its path (`src/api/openapi.ts`).
 3. Errors use the shared `Error` schema and responses in `src/api/openapi.ts`: `{error, message}`, where `error` is a stable code.
 4. Security follows the gate: the public list lives once in `isPublicPath` (`src/api/openapi.ts`), and the gate reads it.
-5. After a route change, run `npm run api:spec` and commit `openapi.json`. `npm run check:api` and `test/apiContract.test.ts` fail when the file is out of date, and `npm run lint:api` runs Redocly CLI with the rules in `redocly.yaml`.
+5. After a route change, run `npm run api:spec` and commit `openapi.json`. `npm run check:api` and `test/api_contract.test.ts` fail when the file is out of date, and `npm run lint:api` runs Redocly CLI with the rules in `redocly.yaml`.
 6. The checked-in file names no State. A deployment fills in its own name, contact and address when it serves `/api/openapi.json` and `/api/docs`. A State turns both off with `apiDocs.public: false`.
 
 ## State settings

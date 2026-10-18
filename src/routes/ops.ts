@@ -14,7 +14,7 @@ import {type OpsService, scanForProductionIdentifiers} from '../domain/ops.js';
 import {
   renderReviewMarkdown,
   type SecurityReviewService,
-} from '../domain/securityReview.js';
+} from '../domain/security_review.js';
 import type {Db} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 

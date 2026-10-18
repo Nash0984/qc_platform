@@ -16,7 +16,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
-import {callerHash} from './callHash.js';
+import {callerHash} from './call_hash.js';
 
 export interface PopEvent {
   type: 'screen_pop';

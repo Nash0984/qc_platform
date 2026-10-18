@@ -16,11 +16,11 @@ import type {Audit} from '../audit/chain.js';
 import type {AuthService} from '../auth/service.js';
 import type {Federation} from '../auth/federation.js';
 import type {WebAuthn} from '../auth/webauthn.js';
-import type {BreakGlassService} from '../auth/breakGlass.js';
+import type {BreakGlassService} from '../auth/break_glass.js';
 import type {CaseService} from '../domain/cases.js';
-import type {QcRules} from '../domain/qcRules.js';
+import type {QcRules} from '../domain/qc_rules.js';
 import type {DisputeService} from '../domain/disputes.js';
-import type {AccessSettingsService} from '../domain/accessSettings.js';
+import type {AccessSettingsService} from '../domain/access_settings.js';
 
 declare module 'fastify' {
   interface FastifyRequest {

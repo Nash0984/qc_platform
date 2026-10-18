@@ -11,7 +11,7 @@
 import {mkdirSync} from 'node:fs';
 import {buildApp} from './app.js';
 import {registerProvider, ConsoleProvider} from './domain/notify/providers.js';
-import {openProviderFromEnv} from './domain/notify/openProviders.js';
+import {openProviderFromEnv} from './domain/notify/open_providers.js';
 import {loadStateConfig} from './config.js';
 import {openDbFromEnv} from './db/client.js';
 import {seedRules} from './rules/store.js';

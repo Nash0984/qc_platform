@@ -20,7 +20,7 @@ import {
   type Inputs,
 } from './support.js';
 import {variance as varianceC} from '../src/domain/calc.js';
-import {QcRules} from '../src/domain/qcRules.js';
+import {QcRules} from '../src/domain/qc_rules.js';
 import {seedRuleSet} from '../src/rules/load.js';
 
 /**
