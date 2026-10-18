@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that malformed rules are rejected rather than evaluated: unknown operators, wrong operand counts, non-boolean logic, over-precise rates, fractional cents, unit checks, and lint of dates and office scope.
+ * @file Tests that malformed rules are rejected rather than evaluated: unknown operators, wrong operand counts, non-boolean logic, over-precise rates, fractional cents, unit checks, and lint of dates and issuing jurisdiction.
  * @module rules.hardening.test
  * @remarks
  * Data handled: none (rule definitions only).
@@ -24,7 +24,6 @@ import {
 
 const src = {citation: 'test', snippet: 'q', tier: 0 as const};
 const base = {
-  layer: 'federal',
   jurisdiction: 'US',
   program: 'SNAP',
   effective: {from: '2000-01-01'},
@@ -200,49 +199,28 @@ test('lint: dates must be real ISO dates', () => {
   );
   assert.deepEqual(lintRule(C('x', 1), rs), []);
 });
-test('lint: an office rule names its office; other layers do not', () => {
+test('lint: a rule must come from a jurisdiction in the list', () => {
   const rs = new RuleSet();
   assert.ok(
-    lintRule(C('x', 1, [], {layer: 'office', jurisdiction: 'PA'}), rs).some(p =>
-      /name its office/.test(p),
+    lintRule(C('x', 1, [], {jurisdiction: 'ZZ'}), rs).some(p =>
+      /not in the jurisdiction list/.test(p),
     ),
   );
+  assert.deepEqual(lintRule(C('x', 1, [], {jurisdiction: 'NYC'}), rs), []);
+});
+test('lint: a top jurisdiction carries no authority label; a rule below it may', () => {
+  const rs = new RuleSet();
   assert.ok(
-    lintRule(
-      C('x', 1, [], {
-        layer: 'state',
-        jurisdiction: 'PA',
-        office: 'Philadelphia',
-      }),
-      rs,
-    ).some(p => /Only an office rule/.test(p)),
+    lintRule(C('x', 1, [], {authority: 'option'}), rs).some(p =>
+      /no authority label/.test(p),
+    ),
   );
   assert.deepEqual(
-    lintRule(
-      C('x', 1, [], {
-        layer: 'office',
-        jurisdiction: 'PA',
-        office: 'Philadelphia',
-      }),
-      rs,
-    ),
+    lintRule(C('x', 1, [], {jurisdiction: 'PA', authority: 'option'}), rs),
     [],
   );
 });
-test('lint: layer and jurisdiction agree', () => {
-  const rs = new RuleSet();
-  assert.ok(
-    lintRule(C('x', 1, [], {jurisdiction: 'PA'}), rs).some(p =>
-      /must have jurisdiction "US"/.test(p),
-    ),
-  );
-  assert.ok(
-    lintRule(C('x', 1, [], {layer: 'state', jurisdiction: 'US'}), rs).some(p =>
-      /State code/.test(p),
-    ),
-  );
-});
-test('lint: State and office layers may not define gates, permissions or transitions', () => {
+test('lint: a jurisdiction below the top may not define gates, permissions or transitions', () => {
   const rs = new RuleSet();
   for (const kind of ['gate', 'permission', 'transition'] as const) {
     assert.ok(
@@ -250,18 +228,17 @@ test('lint: State and office layers may not define gates, permissions or transit
         C('x', true, [], {
           kind,
           unit: 'bool',
-          layer: 'state',
           jurisdiction: 'PA',
         }),
         rs,
-      ).some(p => /can only be Federal/.test(p)),
+      ).some(p => /only come from a top jurisdiction/.test(p)),
       kind,
     );
     assert.ok(
       !lintRule(C('x', true, [], {kind, unit: 'bool'}), rs).some(p =>
-        /can only be Federal/.test(p),
+        /only come from a top jurisdiction/.test(p),
       ),
-      `${kind} at federal level is fine`,
+      `${kind} at the top is fine`,
     );
   }
 });
@@ -281,20 +258,19 @@ test('lint: overlapping active versions of one rule are reported', () => {
     open.some(x => x.problems.some(p => /overlap/.test(p))),
     'an open-ended version overlaps any later one',
   );
-  const differentLayers = lintAll(
+  const differentJurisdictions = lintAll(
     new RuleSet([
       P('r', 1),
       P('r', 2, {
-        layer: 'state',
         jurisdiction: 'PA',
         authority: 'state_only',
       }),
     ]),
   );
   assert.deepEqual(
-    differentLayers,
+    differentJurisdictions,
     [],
-    'a State rule overriding Federal is not an overlap',
+    'a rule overriding the one above is not an overlap',
   );
 });
 

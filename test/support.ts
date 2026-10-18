@@ -110,13 +110,12 @@ export function variance(
   };
 }
 
-/** The same rules with a State-layer override of the tolerance threshold, read as that State. */
+/** The same rules with a State override of the tolerance threshold, read as that State. */
 export function withTolerance(base: TestCtx, dollars: number): TestCtx {
   const cur = base.rules.resolve('snap.param.tolerance', base.scope).rule;
   const rules = new RuleSet(base.rules.all());
   rules.add({
     ...cur,
-    layer: 'state',
     jurisdiction: 'MD',
     value: Math.round(dollars * 100),
     effective: {from: '2000-01-01'},
@@ -124,7 +123,7 @@ export function withTolerance(base: TestCtx, dollars: number): TestCtx {
   return {
     ...base,
     rules,
-    scope: {...base.scope, state: 'MD'},
+    scope: {...base.scope, jurisdiction: 'MD'},
     thresh: dollars,
   };
 }

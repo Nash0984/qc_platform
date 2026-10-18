@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for the read-only rules workspace: list rules with lint and hash status, versions, state comparison, which rule applies on a date, what-if evaluation with its trace, and the state utility allowance.
+ * @file HTTP routes for the read-only rules workspace: list rules with lint and hash status, versions, comparison with the rules above a jurisdiction, which rule applies on a date, what-if evaluation with its trace, and the state utility allowance.
  * @module routes/rules
  * @see DE-9.4 (named in this file)
  * @remarks
@@ -21,6 +21,7 @@ import {
   loadRuleRecords,
   hashSnippet,
   type RuleRecord,
+  deliveredJurisdictions,
 } from '../rules/index.js';
 import {utilityStandard} from '../domain/utility.js';
 
@@ -49,9 +50,7 @@ export function summarize(records: RuleRecord[], rulesInForceOn: string) {
   const rows = records.map(r => ({
     id: r.id,
     title: r.title,
-    layer: r.layer,
     jurisdiction: r.jurisdiction,
-    office: r.office ?? null,
     program: r.program,
     kind: r.kind,
     status: r.status,
@@ -93,8 +92,7 @@ const rulesInForceOnSchema = z
   );
 const evalBody = z.object({
   rulesInForceOn: rulesInForceOnSchema,
-  state: z.string().length(2).optional(),
-  office: z.string().max(80).optional(),
+  jurisdiction: z.string().max(40).optional(),
   facts: z
     .record(
       z.string().max(80),
@@ -106,8 +104,7 @@ const evalBody = z.object({
 
 const utilityBody = z.object({
   rulesInForceOn: rulesInForceOnSchema,
-  state: z.string().length(2),
-  office: z.string().max(80).optional(),
+  jurisdiction: z.string().max(40),
   facts: z.object({
     hh: z.number().int().min(1).max(40),
     ed: z.boolean(),
@@ -134,17 +131,17 @@ export function registerRuleRoutes(
   });
 
   // DE-9.4: the State's rules beside the Federal rules they stand in for.
-  app.get('/api/rules/state-comparison', async (req, reply) => {
+  app.get('/api/rules/jurisdiction-comparison', async (req, reply) => {
     d.need(req);
     const qs = req.query as {
-      state?: string;
-      office?: string;
+      jurisdiction?: string;
       rulesInForceOn?: string;
     };
-    if (!/^[A-Z]{2}$/.test(qs.state ?? ''))
-      return reply
-        .status(400)
-        .send({error: 'bad_state', message: 'Give a 2-letter State code'});
+    if (!qs.jurisdiction || !deliveredJurisdictions().has(qs.jurisdiction))
+      return reply.status(400).send({
+        error: 'bad_jurisdiction',
+        message: 'Give a jurisdiction id from the jurisdiction list',
+      });
     const rulesInForceOn = qs.rulesInForceOn ?? d.today();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(rulesInForceOn))
       return reply.status(400).send({
@@ -152,41 +149,35 @@ export function registerRuleRoutes(
         message: 'rulesInForceOn must be YYYY-MM-DD',
       });
     return {
-      state: qs.state,
+      jurisdiction: qs.jurisdiction,
       rulesInForceOn,
       rules: new RuleSet(await loadRuleRecords(d.db)).compare({
         rulesInForceOn,
-        state: qs.state,
-        office: qs.office,
+        jurisdiction: qs.jurisdiction,
       }),
     };
   });
-  // Which version applies to a state (and office) on a date, and the lower-layer versions it overrides (DE-9.4).
+  // Which version applies to a jurisdiction on a date, and the versions from farther up the tree that it overrides (DE-9.4).
   app.get('/api/rules/:id/resolved', async (req, reply) => {
     d.need(req);
     const id = (req.params as {id: string}).id;
     const qs = req.query as {
-      state?: string;
-      office?: string;
+      jurisdiction?: string;
       rulesInForceOn?: string;
     };
     const set = new RuleSet(await loadRuleRecords(d.db));
     try {
       const {rule, overrides} = set.resolve(id, {
         rulesInForceOn: qs.rulesInForceOn ?? d.today(),
-        state: qs.state,
-        office: qs.office,
+        jurisdiction: qs.jurisdiction,
       });
       return {
         applies: {
-          layer: rule.layer,
           jurisdiction: rule.jurisdiction,
-          office: rule.office ?? null,
           effectiveFrom: rule.effective.from,
           rule,
         },
         overrides: overrides.map(o => ({
-          layer: o.layer,
           jurisdiction: o.jurisdiction,
           effectiveFrom: o.effective.from,
           rule: o,
@@ -235,7 +226,7 @@ export function registerRuleRoutes(
       return evaluate(
         set,
         b.facts,
-        {rulesInForceOn: b.rulesInForceOn, state: b.state, office: b.office},
+        {rulesInForceOn: b.rulesInForceOn, jurisdiction: b.jurisdiction},
         b.targets,
       );
     } catch (e) {
@@ -259,8 +250,7 @@ export function registerRuleRoutes(
         rules: set,
         scope: {
           rulesInForceOn: b.rulesInForceOn,
-          state: b.state,
-          office: b.office,
+          jurisdiction: b.jurisdiction,
         },
       });
     } catch (e) {

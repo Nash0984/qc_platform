@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -39,7 +38,6 @@
       "notes": "Households that have heating and cooling costs separate from their rent or mortgage are eligible for the SUA. California's 'SUA' is the heating and cooling allowance."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -77,7 +75,6 @@
       "notes": "Applies to households that do not qualify for the SUA but incur expenses for at least two separate utilities other than heating and cooling."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -115,7 +112,6 @@
       "notes": "Applies to a household that is not eligible for the SUA or LUA but incurs a telephone expense or an equivalent form of communication."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -153,7 +149,6 @@
       "notes": "Households that have heating and cooling costs separate from their rent or mortgage are eligible for the SUA. California's 'SUA' is the heating and cooling allowance."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -191,7 +186,6 @@
       "notes": "Applies to households that do not qualify for the SUA but incur expenses for at least two separate utilities other than heating and cooling."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -229,7 +223,6 @@
       "notes": "Applies to a household that is not eligible for the SUA or LUA but incurs a telephone expense or an equivalent form of communication."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -267,7 +260,6 @@
       "notes": "Households that have heating and cooling costs separate from their rent or mortgage are eligible for the SUA. California's 'SUA' is the heating and cooling allowance."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -305,7 +297,6 @@
       "notes": "Applies to households that do not qualify for the SUA but incur expenses for at least two separate utilities other than heating and cooling."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -343,7 +334,6 @@
       "notes": "Applies to a household that is not eligible for the SUA or LUA but incurs a telephone expense or an equivalent form of communication."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -380,7 +370,6 @@
       "notes": "Set by ACL 14-66 (2014) at $20.01, just above the federal minimum energy assistance payment of more than $20. ACL 14-66 describes it as a payment during each certification period; later county material describes it as annual. ACL 25-68 (2025) keeps the program but does not restate the amount. Households receiving it can claim the SUA."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "draft",
@@ -417,7 +406,6 @@
       "notes": "DRAFT, effective date not fixed by the State: ACL 25-68 says the limit applies 'upon completion of automation' at initial certification and at the next recertification for ongoing cases, and does not give a date. 2025-11-01 is the date FNS's 120-day hold-harmless for the federal change ended (named in the letter), used here only as a placeholder. The engine does not apply energy assistance rules. An ongoing household keeps the SUA during the certification period even if its only elderly or disabled member leaves."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -454,7 +442,6 @@
       "notes": "Dated at the letter, which says California has done this 'for more than 10 years'; an earlier start date is not stated."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -491,7 +478,6 @@
       "notes": "Dated at the letter, which says California has done this 'for more than 10 years'; an earlier start date is not stated."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -529,7 +515,6 @@
       "notes": "Trial for the remainder of FFY 2026, starting with the December 2025 sample. Before this, the 19 Performance Measurement Counties (about 90% of the caseload) reviewed their own cases and CDSS reviewed the other 39 counties. CDSS will assess the trial at the end of the federal fiscal year; whether it continues in FFY2027 is not stated in the letter."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -567,7 +552,6 @@
       "notes": "Applies to households with an elderly or disabled member that verify medical expenses from $35.01 to $185.00 a month; they receive $150 instead of actual expenses over $35. Households above $185 may claim actual expenses over $35. This is a federally approved demonstration project (7 CFR 273.2(f)(1)(iv) waiver authority named in the letter). Raised from $120 on October 1, 2024. The letter says the project runs through September 30, 2025."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -605,7 +589,6 @@
       "notes": "CDSS ACL 26-04 (read from the CDSS PDF 2026-10-14): FNS authorized the project from October 1, 2025 through September 30, 2029; households verifying $35.01 to $185.00 of monthly medical expenses receive $150; above $185.00 they may verify and claim actual expenses over $35. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -643,7 +626,6 @@
       "notes": "Households with verified expenses of $35.01 to $185.00 get the SMD; the floor is the federal $35 threshold."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",

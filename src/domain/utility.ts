@@ -102,10 +102,10 @@ export function utilityStandard(
   ctx: UtilityContext,
 ): UtilityStandard {
   const {rules, scope} = ctx;
-  if (!scope.state)
+  if (!scope.jurisdiction)
     throw new RuleError(
       'bad_rule',
-      'A utility standard is read for one State; the scope names none',
+      'A utility standard is read for one jurisdiction; the scope names none',
     );
   const opts = {minTier: ctx.minTier, enforceTier: ctx.enforceTier};
   let basis: UtilityBasis;
@@ -143,7 +143,7 @@ export function utilityStandard(
       reason: 'No utility cost that qualifies for a standard',
       trace: [],
     };
-  const id = candidates(basis, f, scope.state).find(c =>
+  const id = candidates(basis, f, scope.jurisdiction).find(c =>
     inForce(rules, c, scope),
   );
   if (!id)
@@ -151,7 +151,7 @@ export function utilityStandard(
       status: 'no_rule',
       basis,
       amount: null,
-      reason: `No ${basis.replace('_', '/')} utility standard rule is in force for ${scope.state} on ${scope.rulesInForceOn}`,
+      reason: `No ${basis.replace('_', '/')} utility standard rule is in force for ${scope.jurisdiction} on ${scope.rulesInForceOn}`,
       trace: [],
     };
   const ev = evaluate(rules, {}, scope, [id], opts);
@@ -160,7 +160,7 @@ export function utilityStandard(
     basis,
     amount: ev.values[id] as number,
     ruleId: id,
-    reason: `${id} for ${scope.state} as of ${scope.rulesInForceOn}`,
+    reason: `${id} for ${scope.jurisdiction} as of ${scope.rulesInForceOn}`,
     trace: ev.trace,
   };
 }

@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -39,7 +38,6 @@
       "notes": "Maine's 'Full Standard Utility Allowance' is the heating/cooling allowance. This is a historical row in the current chart; the adopting filing for that year is not held. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -77,7 +75,6 @@
       "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. This is a historical row in the current chart; the adopting filing for that year is not held. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -115,7 +112,6 @@
       "notes": "Maine's 'Phone Only Utility Allowance'. This is a historical row in the current chart; the adopting filing for that year is not held. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -153,7 +149,6 @@
       "notes": "Maine's 'Full Standard Utility Allowance' is the heating/cooling allowance. This is a historical row in the current chart; the adopting filing for that year is not held. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -191,7 +186,6 @@
       "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. This is a historical row in the current chart; the adopting filing for that year is not held. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -229,7 +223,6 @@
       "notes": "Maine's 'Phone Only Utility Allowance'. This is a historical row in the current chart; the adopting filing for that year is not held. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -267,7 +260,6 @@
       "notes": "Maine's 'Full Standard Utility Allowance' is the heating/cooling allowance. Adopted by Rule #244A (effective May 17, 2026), retroactive to October 1, 2025. The Basis Statement says FNS approved the Maine utility allowances on April 21, 2026, and that the allowances are reset every 5 years from typical low-income Maine utility expenses and indexed to the CPI for fuel and utilities in the years between. The FFY2026 non-heat and phone figures are far above the FFY2025 ones ($598 vs $353, $114 vs $60); the rule gives no reason. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -305,7 +297,6 @@
       "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. Adopted by Rule #244A (effective May 17, 2026), retroactive to October 1, 2025. The Basis Statement says FNS approved the Maine utility allowances on April 21, 2026, and that the allowances are reset every 5 years from typical low-income Maine utility expenses and indexed to the CPI for fuel and utilities in the years between. The FFY2026 non-heat and phone figures are far above the FFY2025 ones ($598 vs $353, $114 vs $60); the rule gives no reason. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -343,7 +334,6 @@
       "notes": "Maine's 'Phone Only Utility Allowance'. Adopted by Rule #244A (effective May 17, 2026), retroactive to October 1, 2025. The Basis Statement says FNS approved the Maine utility allowances on April 21, 2026, and that the allowances are reset every 5 years from typical low-income Maine utility expenses and indexed to the CPI for fuel and utilities in the years between. The FFY2026 non-heat and phone figures are far above the FFY2025 ones ($598 vs $353, $114 vs $60); the rule gives no reason. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "draft",
@@ -381,7 +371,6 @@
       "notes": "Maine's 'Full Standard Utility Allowance' is the heating/cooling allowance. DRAFT: PROPOSED Rule #248P (posted 2026-09-30, comments to 2026-11-02, no hearing), not yet adopted. It would be retroactive to October 1, 2026 and says the allowances are based on CPI increases and approved by FNS. Make active when the adoption notice and filing number are found. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "draft",
@@ -419,7 +408,6 @@
       "notes": "Maine's 'Non-Heat Utility Allowance'; the engine's limited-allowance slot. DRAFT: PROPOSED Rule #248P (posted 2026-09-30, comments to 2026-11-02, no hearing), not yet adopted. It would be retroactive to October 1, 2026 and says the allowances are based on CPI increases and approved by FNS. Make active when the adoption notice and filing number are found. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "draft",
@@ -457,7 +445,6 @@
       "notes": "Maine's 'Phone Only Utility Allowance'. DRAFT: PROPOSED Rule #248P (posted 2026-09-30, comments to 2026-11-02, no hearing), not yet adopted. It would be retroactive to October 1, 2026 and says the allowances are based on CPI increases and approved by FNS. Make active when the adoption notice and filing number are found. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -495,7 +482,6 @@
       "notes": "The adopted Chart 7 prints $233 for a household of 4 in FFY2026; that is a typographical error. The FNS FY2026 table (stored) gives $223 and Maine's own Rule #248P fact sheet says it corrects the figure to $223. The $233 is kept here only as this record of what was printed. Rule #248P is still proposed (comments to 2026-11-02), so the correction is not yet adopted. Approved by graham.oneill@gmail.com 2026-10-14 (rule-change approval given in session)."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -532,7 +518,6 @@
       "notes": "START DATE APPROXIMATE (2020-01-01), not proven: set by instruction as a plausible past date from a round date chosen by Graham's instruction; nothing in the stored text dates the paragraph. Replace it when the real adoption date is found. Authority: FNS WAIVER (7 CFR 272.3(c)); the FNS State Options Report 17th ed. lists Maine under the 'Elderly/disabled recertification interview waiver'. The interview is otherwise required by 7 CFR 273.14, so the State cannot drop it without the waiver. Exceptions: unclear renewal form information, or a result of ineligibility; the interview is held if the household asks.  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -569,7 +554,6 @@
       "notes": "START DATE APPROXIMATE (2020-01-01), not proven: set by instruction as a plausible past date from a round date chosen by Graham's instruction; nothing in the stored text dates the paragraph. Replace it when the real adoption date is found. Authority: STATE OPTION, reporting system (Food and Nutrition Act s. 6(c); 7 CFR 273.12(a)(5)). The FNS State Options Report lists Maine as 'Simplified reporting only'. All other Maine households must file a six-month report, due before the end of the fifth month; failing to return it by the end of the sixth month closes the case.  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -606,7 +590,6 @@
       "notes": "START DATE APPROXIMATE (2020-01-01), not proven: set by instruction as a plausible past date from a round date chosen by Graham's instruction; nothing in the stored text dates the paragraph. Replace it when the real adoption date is found. Authority: STATE-ONLY (State-funded benefit outside federal SNAP). The federal asset limits and the federal rules for a federally funded case do not change; only who pays does. Federal QC covers the federally funded caseload, so a State-funded case should not be in the federal QC universe: needs a check against how the case file marks funding.  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -643,7 +626,6 @@
       "notes": "START DATE APPROXIMATE (2020-01-01), not proven: set by instruction as a plausible past date from a round date chosen by Graham's instruction; nothing in the stored text dates the paragraph. Replace it when the real adoption date is found. Authority: FEDERAL MANDATORY (7 U.S.C. 2014(e)(6)(C)(iv)(I), as amended by P.L. 119-21); the State has no option to widen it. This is a restatement. It matters for QC because a household with a LIHEAP payment and no elderly or disabled member cannot use the FSUA by that route, and may still qualify on its actual heating or cooling costs (para. 7.B(1)(b)).  Effective date is the date of the stored chapter text (amended 2026-10-10, filing 2026-217); the chapter does not date each section, so the provision may be older. "
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",

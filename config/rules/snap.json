@@ -2,7 +2,6 @@
   "$comment": "SNAP FNS-380 computation, QC variance and benefit parameters. Money in whole cents. Layer federal. Edited only through the rule change gate (HG-7).",
   "rules": [
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -40,7 +39,6 @@
       "notes": "Figure for the 48 contiguous states and DC. The document states the effective period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -78,7 +76,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -117,7 +114,6 @@
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -155,7 +151,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -193,7 +188,6 @@
       "notes": "Figure for the 48 contiguous states and DC. The document states the effective period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -231,7 +225,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -276,7 +269,6 @@
       "notes": "Figure for the 48 contiguous states and DC. The document states the effective period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -321,7 +313,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -368,7 +359,6 @@
       "notes": "Figure for the 48 contiguous states and DC. The document states the effective period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -415,7 +405,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -453,7 +442,6 @@
       "notes": "Figure for the 48 contiguous states and DC. The document states the effective period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -491,7 +479,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -539,7 +526,6 @@
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -586,7 +572,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -625,7 +610,6 @@
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -663,7 +647,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -711,7 +694,6 @@
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -758,7 +740,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -797,7 +778,6 @@
       "notes": "FNS memo \"SNAP - Fiscal Year 2026 Cost-of-Living Adjustments\", issued 2025-08-13 by FNS, effective October 1, 2025. Read through the copy Alaska DHSS posts; the FNS-hosted PDF was not fetched. The first column (48 States, D.C., Guam, Virgin Islands) was read for all eight sizes. Read online 2026-10-12 through a fetch tool; no stored copy."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -835,7 +815,6 @@
       "notes": "Figure for the 48 contiguous states and DC, read from the FNA COLA page. Start and end dates are stated on the page."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -873,7 +852,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -911,7 +889,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -959,7 +936,6 @@
       "notes": "Start date: the same quoted text is in the earliest eCFR version available (2016-12-22), checked 2026-10-11. The rate itself is older; earlier text is not stored."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -996,7 +972,6 @@
       "notes": "Tier 1: the quoted source was found in the uploaded primary text, but the start date is not yet verified from version history and the change has not been approved through the rule-change flow."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1044,7 +1019,6 @@
       "notes": "Start date: the same quoted text is in the earliest eCFR version available (2016-12-22), checked 2026-10-11. The rate itself is older; earlier text is not stored."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1081,7 +1055,6 @@
       "notes": "Start date: the same quoted text is in the earliest eCFR version available (2016-12-22), checked 2026-10-11. The rate itself is older; earlier text is not stored."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1110,7 +1083,6 @@
       "notes": "Tier 2: Implementation helper (household size is at least 1). No source text states it, so it is not a quoted rule."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1149,7 +1121,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1196,7 +1167,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1241,7 +1211,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1309,7 +1278,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1357,7 +1325,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1404,7 +1371,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1448,7 +1414,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1487,7 +1452,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1549,7 +1513,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1588,7 +1551,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1627,7 +1589,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1693,7 +1654,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1765,7 +1725,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1839,7 +1798,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1901,7 +1859,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1940,7 +1897,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1993,7 +1949,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2032,7 +1987,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2090,7 +2044,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2126,7 +2079,6 @@
       "notes": "Each State uses either (A) whole-dollar rounding, half up, or (B) the rounding procedure of its TANF program, which may keep cents. Federal baseline is false (cents kept). A State rule with the same id turns whole-dollar rounding on. Only net income is rounded here; the regulation says 'each income and allotment calculation', and how far (A) reaches into intermediate lines is not modelled. Allotment rounding is handled separately and is the same under both options. Effective date follows the other long-standing 273.10 rules (2000-01-01) and has not been traced further."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2221,7 +2173,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2266,7 +2217,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2326,7 +2276,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2371,7 +2320,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2418,7 +2366,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2471,7 +2418,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2572,7 +2518,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2608,7 +2553,6 @@
       "notes": "Applies in an initial month only. Effective date follows the other long-standing 273.10 rules (2000-01-01) and has not been traced to an earlier or later date. Proration of an initial month under 273.10(a)(1) is not modelled."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2737,7 +2681,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2769,7 +2712,6 @@
       "notes": "Tier 2: Implementation helper (allotment is 0 when ineligible). No single source passage states it; the FNS-380 computation sheet stops at the income line for an ineligible household."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2822,7 +2764,6 @@
       "notes": "Tier 2: Display text naming the first failing test. Not a quoted rule."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -2937,7 +2878,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3048,7 +2988,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3109,7 +3048,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3172,7 +3110,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3235,7 +3172,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3293,7 +3229,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3443,7 +3378,6 @@
       "notes": "Selection follows Handbook 310 s.622.4: the figures with the least quantitative error, and Comparison I if both results are equal (s.1220). Comparison II when it is done and the household is ineligible on the budget-month facts is not covered by the Handbook text we hold, so it is left undetermined (0)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3499,7 +3433,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3555,7 +3488,6 @@
       }
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP-QC",
       "status": "active",
@@ -3586,7 +3518,6 @@
       "notes": "Tier 2: Sign convention (reviewer minus state) is this platform's, not a published rule. The Handbook defines the comparison only as the difference between the allotments."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3624,7 +3555,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3662,7 +3592,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3700,7 +3629,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3738,7 +3666,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3776,7 +3703,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3814,7 +3740,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3852,7 +3777,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3890,7 +3814,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3928,7 +3851,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3966,7 +3888,6 @@
       "notes": "Threshold amount and policy memo number from the FNA page. The page does not state the start date; it is the start of the federal fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4004,7 +3925,6 @@
       "notes": "Threshold amount from the FNA page (2014 $37 FR Notice); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4042,7 +3962,6 @@
       "notes": "Threshold amount from the FNA page (2013 $50); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4080,7 +3999,6 @@
       "notes": "Threshold amount from the FNA page (2012 $50); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4118,7 +4036,6 @@
       "notes": "Threshold amount from the FNA page (2010-2011 $25); the page gives no policy memo for this year. The page does not state the start date; it is the start of the federal fiscal year. Earlier rows on the page (2009 six months, 2000 to part of 2009, 1979-1999) give no dates and are not recorded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4154,7 +4071,6 @@
       "notes": "Farm losses are prorated and offset first against other self-employment income, then against total earned and unearned income after the earned income deduction. Offsetting needs the engine to prorate; not encoded as a computation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4190,7 +4106,6 @@
       "notes": "Income is averaged over the period the business has operated and the monthly amount projected for the coming year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4226,7 +4141,6 @@
       "notes": "Applies to households that by contract (other than hourly or piecework) or self-employment earn their annual income in under a year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4269,7 +4183,6 @@
       "notes": "Codes stand for the six items listed in (b)(2)(i)-(iv). Work-related personal expenses are covered by the 20 percent earned income deduction."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4305,7 +4218,6 @@
       "notes": "Even when only 50 percent is taxed federally."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4341,7 +4253,6 @@
       "notes": "Applies to benefit level, standard deduction, income standards and resource limits. The member's income and resources still count in full and all household deductions still apply (273.11(c)(1)(i)). For SSN, ABAWD and similar disqualifications only a pro rata share of income is counted (273.11(c)(2)); that needs division the engine does not have and is not encoded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4377,7 +4288,6 @@
       "notes": "Federal default 'all'; a State may choose 'all_but_pro_rata', and may count all income for the gross test while counting all but a pro rata share for the net test and benefit level. Categories listed in (c)(3)(i)(A)-(G) use (c)(3)(ii) instead. Sponsor income and resources are not counted (c)(3)(v)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4413,7 +4323,6 @@
       "notes": "Cash payments from the nonhousehold member are income; vendor payments are excluded; shared expenses count only the household's own share."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4449,7 +4358,6 @@
       "notes": "Numeric form of the item already listed in snap.income.statutory_exclusions; amounts above $30 in the quarter count."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4485,7 +4393,6 @@
       "notes": "Numeric form of the item already listed in snap.income.statutory_exclusions. Start date follows the stored statute text, which does not prove an earlier date."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4521,7 +4428,6 @@
       "notes": "Requires standards with and without heating and cooling and an FNS finding of no added cost. Federal default false."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4557,7 +4463,6 @@
       "notes": "Applies only when snap.opt.sua_mandatory is false."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4593,7 +4498,6 @@
       "notes": "Applies to assistance under the Low-Income Home Energy Assistance Act of 1981."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4640,7 +4544,6 @@
       "notes": "Effective 2025-07-04, enactment of P.L. 119-21 (stored usc-7-2014 amendment note: 'Pub. L. 119-21, s. 10103(a), inserted \"with an elderly or disabled member\" after \"households\"', and the Code prints no delayed-effective-date note). FNS's memo of 2025-08-29 (WebFetch summary, not stored verbatim) says s. 10103 was effective upon enactment and gives States a 120-day quality control variance exclusion ending 2025-11-01; the stored CDSS ACL 25-68 repeats both dates. OPEN: store the FNS memo (usda.gov guidance document fns.SNAP-admin-energy-assistance-payments.pdf; the shell cannot fetch it) so the effective date rests on a stored primary. Before the amendment the LIHEAP route applied to any household (7 CFR 273.9(d)(6)(iii)). Households without an elderly or disabled member can still use the heating/cooling allowance on their own heating or cooling costs. No State in the stored sources has elected a separate allowance for these households under 7 U.S.C. 2014(e)(6)(C)(iv)(II)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4676,7 +4579,6 @@
       "notes": "Added by P.L. 119-21 sec. 10104; effective 2025-07-04 per the FNS OBBB implementation memoranda, which are not stored. Check that State SUA tables exclude internet costs."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4712,7 +4614,6 @@
       "notes": "Federal default false. snap.l21 applies the standard homeless deduction; this option and the household election to claim actual costs (D)(i)(III) are not modelled there."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4748,7 +4649,6 @@
       "notes": "Rounded up to the nearest whole dollar. Subject to the minimum deduction levels in (d)(1)(iii); published tables are in snap.param.std_ded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4784,7 +4684,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4848,7 +4747,6 @@
       "notes": "Persons on emergency SSI based on presumptive eligibility are eligible. Special diets are excluded from medical expenses."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4884,7 +4782,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4934,7 +4831,6 @@
       "notes": "The allotment used is the one in effect at initial certification; updating at recertification is required, earlier at State option. Attendant costs that fit both medical and dependent care are deducted once, under either, not both."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4978,7 +4874,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5014,7 +4909,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5050,7 +4944,6 @@
       "notes": "Federal default false (exclusion). Requires State plan of operation entry. Alimony is not included. Arrearage payments count."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5105,7 +4998,6 @@
       "notes": "A State option (State plan entry). Household receiving it cannot also claim (d)(6)(ii) or (iii) costs, but may claim verified actual costs instead if higher."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5141,7 +5033,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5177,7 +5068,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5213,7 +5103,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5249,7 +5138,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5285,7 +5173,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5321,7 +5208,6 @@
       "notes": "All other loans are excluded from income; deferred educational loans are excluded under (c)(3)(i)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5360,7 +5246,6 @@
       "notes": "Includes loans from private individuals and commercial institutions. Educational loans with deferred repayment are excluded through (c)(3)(i)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5414,7 +5299,6 @@
       "notes": "Value is true when the reimbursement is excludable (up to actual expense). Reimbursements for rent, mortgage, personal clothing or food eaten at home are a gain or benefit."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5468,7 +5352,6 @@
       "notes": "Exclusion continues through semester and vacation breaks if enrollment will resume. If the child's earnings cannot be separated, total earnings are prorated equally among working members."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5507,7 +5390,6 @@
       "notes": "Counted as a resource under 273.8(c) in the month received unless another Federal law excludes it."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5557,7 +5439,6 @@
       "notes": "When the payment covers household and nonhousehold beneficiaries and the portion is not identifiable, it is prorated evenly and the exclusion is the lesser of the pro rata share or the amount actually used."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5607,7 +5488,6 @@
       "notes": "Payments a court order or binding agreement directs to a third party rather than the household are excluded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5646,7 +5526,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5698,7 +5577,6 @@
       "notes": "Also excluded: a one-time weatherization or emergency furnace repair payment applied for on an as-needed basis (a down payment plus final payment counts as one)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5753,7 +5631,6 @@
       "notes": "Linked to snap.opt.child_support_deduction_instead_of_exclusion. The excluded earnings still count in gross earned income for the 20 percent earned income deduction."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5792,7 +5669,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5828,7 +5704,6 @@
       "notes": "Federal default false. State plan entry required. The use-based tests in (c)(3)(ii)-(iv) do not apply to income excluded this way."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5864,7 +5739,6 @@
       "notes": "Federal default false. State plan entry required."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5900,7 +5774,6 @@
       "notes": "Federal default false. Cannot exclude wages, self-employment gross income, SSA or SSI or TANF benefits, regular government payments, workers compensation, support or alimony received, pensions, disability or survivor benefits, or trust withdrawals."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5958,7 +5831,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5994,7 +5866,6 @@
       "notes": "4.3 expressed as 430 percent. State may instead use its PA conversion standard or the exact monthly figure. Also applies to expenses billed weekly or biweekly (273.10(d)(5))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6030,7 +5901,6 @@
       "notes": "2.15 expressed as 215 percent."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6066,7 +5936,6 @@
       "notes": "Not used when changes have occurred or can be anticipated; a longer or seasonal period may be used when income fluctuates."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6110,7 +5979,6 @@
       "notes": "True means the income may be counted. Only the portion that can be anticipated with reasonable certainty counts."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6160,7 +6028,6 @@
       "notes": "No dependent care deduction when a household member provides the care or compensation is in kind."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6204,7 +6071,6 @@
       "notes": "True means deductible. The non-reimbursable part of a medical expense is deductible. Dependent care paid by JOBS or Transitional Child Care is not deductible."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6268,7 +6134,6 @@
       "notes": "Household may elect to average fluctuating or less-than-monthly expenses (273.10(d)(3))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6304,7 +6169,6 @@
       "notes": "Expenses reported after the 12th month are deducted in one month or averaged over the remaining months, at the household option."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6354,7 +6218,6 @@
       "notes": "Applies if the household incurs the expenses. Restored benefits use the earlier of the SSI payment start, original application date or 1985-12-23 (later of those)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6404,7 +6267,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6440,7 +6302,6 @@
       "notes": "Legal formula; the published dollar amount is snap.param.min_benefit. No minimum during an initial month."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6476,7 +6337,6 @@
       "notes": "Option B prorates over the exact length of the calendar or fiscal month. Which option applies is a State choice; the engine has no division operator yet, so proration is not computed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6512,7 +6372,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6548,7 +6407,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6584,7 +6442,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6620,7 +6477,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6656,7 +6512,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6706,7 +6561,6 @@
       "notes": "Destitute households get expedited service and are budgeted using only income received between the first of the month and the date of application (273.10(e)(3)(iv)). Applies at initial application and recertification, first month only."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6742,7 +6596,6 @@
       "notes": "Separate poverty levels apply to Alaska and Hawaii; the 48-State level also applies to Guam and the Virgin Islands. Monthly tables (snap.param.gross_limit) are revised each October 1."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6778,7 +6631,6 @@
       "notes": "Households with an elderly or disabled member meet only the net test."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6814,7 +6666,6 @@
       "notes": "For households above eight persons the per-person increment is converted the same way and rounded upward."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6850,7 +6701,6 @@
       "notes": "Otherwise rental income less the cost of doing business is unearned income (273.9(b)(2)(ii))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6900,7 +6750,6 @@
       "notes": "Ownership of rental property is a self-employment enterprise either way."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6955,7 +6804,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7007,7 +6855,6 @@
       "notes": "Other government vocational and rehabilitative training allowances count as earned income to the extent they are not a reimbursement. WIA is the pre-2014 name; successor programs are under WIOA."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7062,7 +6909,6 @@
       "notes": "Earnings include monies paid under the Act and monies paid by the employer."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7101,7 +6947,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7156,7 +7001,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7206,7 +7050,6 @@
       "notes": "Dividends the household may take as income or reinvest count in the month they become available."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7256,7 +7099,6 @@
       "notes": "Members disqualified for SSN refusal or as ineligible aliens: income is counted less a pro rata share for that individual (273.11(c))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7295,7 +7137,6 @@
       "notes": "Deeming rules in 273.4(c)(2)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7359,7 +7200,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7398,7 +7238,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7442,7 +7281,6 @@
       "notes": "Vendor payments are counted or excluded by type; PA vendor payments count unless for medical, child care, energy, migrant emergency, housing authority, or emergency and special assistance."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",

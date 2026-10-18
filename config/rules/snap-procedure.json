@@ -2,7 +2,6 @@
   "$comment": "SNAP claims (273.18), change reporting (273.12) and ABAWD time-limit constants (273.24). Tier 1: Cornell LII mirror of the CFR, not eCFR. ABAWD age range, exemptions and waiver rules are NOT here: the mirror shows pre-2025 text and P.L. 119-21 changes are unchecked (see rules/_staging). Money in whole cents. Edited only through the rule change gate (HG-7).",
   "rules": [
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -38,7 +37,6 @@
       "notes": "IPV claims go back to the month the act first occurred. JAWN's 3-year lookback is not in this text. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -74,7 +72,6 @@
       "notes": "Years. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -110,7 +107,6 @@
       "notes": "Per the page summary; confirm exact paragraph before filing a QC finding that depends on it. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -146,7 +142,6 @@
       "notes": "Collections from unemployment compensation retain 35% (not modelled). Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -182,7 +177,6 @@
       "notes": "No retention on agency error claims. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -229,7 +223,6 @@
       "notes": "Exception: household currently participating. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -265,7 +258,6 @@
       "notes": "The reduction is the greater of this amount and the percent rule. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -301,7 +293,6 @@
       "notes": "See minimum. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -337,7 +328,6 @@
       "notes": "The $10 figure is an allotment-reduction floor, not a household installment minimum as JAWN labels it. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -373,7 +363,6 @@
       "notes": "See minimum. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -431,7 +420,6 @@
       "notes": "Calendar days. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -467,7 +455,6 @@
       "notes": "Calendar days. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -503,7 +490,6 @@
       "notes": "Quarters. The state must also dispose of 90 percent of referrals within that time unless it has an approved alternative plan. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -550,7 +536,6 @@
       "notes": "Simplified reporting households: 10 days from the end of the month of the change. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -586,7 +571,6 @@
       "notes": "Calendar days. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -622,7 +606,6 @@
       "notes": "Unless a 273.13 exemption applies; mass changes do not use adverse notice. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -658,7 +641,6 @@
       "notes": "State picks fixed or rolling clock. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -694,7 +676,6 @@
       "notes": "Months. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -741,7 +722,6 @@
       "notes": "Equals 80 hours a month. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -777,7 +757,6 @@
       "notes": "Also the amount needed to regain eligibility within 30 consecutive days. Start date of the rule was not checked; the text was read as of 2026-10-10."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -813,7 +792,6 @@
       "notes": "Stored statute text is as amended by P.L. 119-21 sec. 10102(b); effective 2025-07-04 per the FNS Q&A of 2026-06-11. 'Over' means strictly greater."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -849,7 +827,6 @@
       "notes": "150 percent = 1.5 times. Noncontiguous excludes Guam and the Virgin Islands (2015(o)(4)(C))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -885,7 +862,6 @@
       "notes": "Applies to working, a work program (hours as a State agency determines), or a section 2029 or comparable program."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -921,7 +897,6 @@
       "notes": "Consecutive-day wording is in 7 CFR 273.24(d); statute says a 30-day period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -957,7 +932,6 @@
       "notes": "Statute text: exemption expires not later than December 31, 2028 (P.L. 119-21 sec. 10102(c)). FNS Q&A #1 (2026-06-11) Q17 says the same."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -994,7 +968,6 @@
       "notes": "Ages 60-64 remain subject to the time limit unless another exception applies (Q4). Voluntary E&T allowed. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1030,7 +1003,6 @@
       "notes": "A household postponement of up to 30 days extends the limit by the days postponed (273.15(c)(4)). The 60-day figure was confirmed by Graham O'Neill on 2026-10-14 (note only; the source and sign-off above are unchanged)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1066,7 +1038,6 @@
       "notes": "The same 45 days applies to a State-level review of a local decision (273.15(c)(3))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1102,7 +1073,6 @@
       "notes": "The decision deadline extends by the number of days postponed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1138,7 +1108,6 @@
       "notes": "A State may instead use the normal issuance cycle if issuance falls within 60 days of the hearing request."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1174,7 +1143,6 @@
       "notes": "Unit is working days, not calendar days. Waived if the household asks for a later date or declines."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1210,7 +1178,6 @@
       "notes": "Households certified for one month, or in the second month of a two-month period, have 15 days from receipt of the notice of expiration (273.14(c)(1))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1246,7 +1213,6 @@
       "notes": "Applies to households certified for one month, or in the second month of a two-month certification period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1282,7 +1248,6 @@
       "notes": "Requires the household to have met all required application procedures."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1318,7 +1283,6 @@
       "notes": "A denial of restoration of benefits lost more than 90 days but less than a year before the request is also an action. A current-benefit-level dispute may be raised any time in a certification period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1354,7 +1318,6 @@
       "notes": "Measured back from the earlier of the household's request or the date the State agency is notified or discovers the loss. Restoration applies even if the household is now ineligible (273.17(a)(3))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1422,7 +1385,6 @@
       "notes": "Also excluded from monthly reporting only: households on an Indian reservation with no monthly reporting system on 1994-03-25 (273.21(b)(2)). Establishing MRRB is a State option."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1458,7 +1420,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1494,7 +1455,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1530,7 +1490,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1566,7 +1525,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1602,7 +1560,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1638,7 +1595,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1674,7 +1630,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1710,7 +1665,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1746,7 +1700,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1782,7 +1735,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1818,7 +1770,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1854,7 +1805,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1890,7 +1840,6 @@
       "notes": "Not required for households certified longer than 12 months. State may waive or substitute under (e)(2)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1926,7 +1875,6 @@
       "notes": "If the household contacts the State within the 30-day period, the State must schedule a second interview; an eligible household then gets prorated benefits from the date of application."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1962,7 +1910,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1998,7 +1945,6 @@
       "notes": "The State must provide benefits no later than 30 days after application if it did not give a reasonable opportunity by day 30 and the household is otherwise eligible."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2034,7 +1980,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2070,7 +2015,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2106,7 +2050,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2142,7 +2085,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2178,7 +2120,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2214,7 +2155,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2250,7 +2190,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2286,7 +2225,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2322,7 +2260,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2358,7 +2295,6 @@
       "notes": "Excludes time transporting a child to and from child care."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2394,7 +2330,6 @@
       "notes": "Children under 6 are covered by the caregiver exemption. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2430,7 +2365,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2466,7 +2400,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2502,7 +2435,6 @@
       "notes": "Lesser of the individual disqualification period or 180 days. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2538,7 +2470,6 @@
       "notes": "Voluntary participants paid at least minimum wage for all hours are not subject to the household-level cap in (e)(4)(ii)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2574,7 +2505,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2610,7 +2540,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2646,7 +2575,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2682,7 +2610,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2718,7 +2645,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2754,7 +2680,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2790,7 +2715,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2826,7 +2750,6 @@
       "notes": "Adjusted each year from FY2018 and rounded to the nearest $25 (273.12(a)(1)(i)(D)). Does not apply to PA or GA changes where those cases are jointly processed."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2862,7 +2785,6 @@
       "notes": "One of the State's alternative reporting options (C)(1) or (C)(2)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2898,7 +2820,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2934,7 +2855,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2970,7 +2890,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3006,7 +2925,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3042,7 +2960,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3078,7 +2995,6 @@
       "notes": "Where certified 13 to 24 months, one periodic report a year is required."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3114,7 +3030,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3150,7 +3065,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3186,7 +3100,6 @@
       "value": "The household size used is the size at the most recent certification or recertification, regardless of later changes."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3222,7 +3135,6 @@
       "notes": "In no event later than the month after the report. If reported after the 20th and too late to adjust, the State issues a supplement by the 10th of the next month or the normal issuance date, whichever is later."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3258,7 +3170,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3294,7 +3205,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3330,7 +3240,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3366,7 +3275,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3402,7 +3310,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3438,7 +3345,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3474,7 +3380,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3510,7 +3415,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3546,7 +3450,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3582,7 +3485,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3618,7 +3520,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3654,7 +3555,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3690,7 +3590,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3726,7 +3625,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3762,7 +3660,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3798,7 +3695,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3834,7 +3730,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3870,7 +3765,6 @@
       "notes": "Unit is working days."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3906,7 +3800,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3942,7 +3835,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3978,7 +3870,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite. Unit is working days."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4014,7 +3905,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4050,7 +3940,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4086,7 +3975,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4122,7 +4010,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4158,7 +4045,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4194,7 +4080,6 @@
       "notes": "Pinpoint of paragraph (a) is the opening paragraph of the section; confirm."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4230,7 +4115,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4266,7 +4150,6 @@
       "notes": "Household leaving before the 16th: center ensures half the monthly allotment is in the EBT account (unless semi-monthly issuance has not posted the second half). On or after the 16th: DAA State option to require a portion back; GLA household gets nothing if benefits were already debited and used. If nothing was spent, the full debited value is returned at any time of the month."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4302,7 +4185,6 @@
       "notes": "The center or GLA stops being the authorized representative once the household leaves and must return unissued EBT cards to the State at month end. Same 10 days in 273.11(f)(6)(iv)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4338,7 +4220,6 @@
       "notes": "List carries a signed attestation by a responsible center official. State performs periodic random on-site visits. GLAs acting as authorized representative follow the same rule with a periodic list (273.11(f)(2)-(3)). The State may issue DAA allotments semimonthly."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4382,7 +4263,6 @@
       "notes": "Not applicable to GLA residents who applied on their own behalf (they are responsible under 273.18). If FNS disqualifies the center as a retailer the State suspends its authorized representative status for the same period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4441,7 +4321,6 @@
       "notes": "Work includes paid work, in-kind work and unpaid work verified under State standards. Work programs: WIOA title I, Trade Act section 236, qualifying E&T (job search under half the requirement), veterans programs of DOL or VA, and workforce partnerships. Workfare under 273.7(m) or a comparable program."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4477,7 +4356,6 @@
       "notes": "Strictly less than half."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4531,7 +4409,6 @@
       "notes": "Good cause under 273.7(i) for mandatory E&T carries over, except 273.7(i)(4) good cause, which excuses only E&T participation and not the work requirement."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4567,7 +4444,6 @@
       "notes": "Starts when the individual first notifies the State of non-fulfillment (or when the State notifies a person who was in a work or workfare program). Available no more than once in any three-year period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4622,7 +4498,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4677,7 +4552,6 @@
       "notes": "True means the month counts."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4768,7 +4642,6 @@
       "notes": "Exemption categories are superseded by P.L. 119-21 (see snap.elig.member.abawd_exempt). The State may track the three-year period on a fixed or rolling clock, consistently for similarly situated individuals; it cannot include any period before the earlier of 1996-11-22 or the date the State notified recipients of PRWORA section 824."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4804,7 +4677,6 @@
       "notes": "Workfare regainers whose obligation uses an estimated allotment prorated to application must be prorated back to that date. There is no limit on how many times an individual may regain eligibility."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4840,7 +4712,6 @@
       "notes": "Optional. Regaining eligibility also occurs on becoming exempt."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4887,7 +4758,6 @@
       "notes": "273.12(a)(1)(viii). The State may count unreported work as work. All ABAWDs are told of the requirement and time limit in writing and orally (273.7(c)(1)(ii)-(iii))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4923,7 +4793,6 @@
       "notes": "Results go to FNS within six months of implementation (next rule). Impact on error rates is reported annually."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4959,7 +4828,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -4995,7 +4863,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5031,7 +4898,6 @@
       "notes": "A face-to-face interview and modified application may be required on the normal certification-period schedule (273.10(f)); non-compliance or changed information is handled under 273.13 notice of adverse action."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5067,7 +4933,6 @@
       "notes": "If categorical eligibility cannot be established in 30 days, normal SNAP procedures apply and benefits are issued within 30 days if eligible. Expedited households follow 273.2(i), and may use simplified procedures only if the categorical application can be processed within the expedited period."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5106,7 +4971,6 @@
       "notes": "Special QC procedures are State developed and FNS approved. The annual project error-rate report is due with the annual QC report (275.21(d))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5142,7 +5006,6 @@
       "notes": "Benefits are prorated from the date of application if the household is then found eligible. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5178,7 +5041,6 @@
       "notes": "Reapplication after 125 days (qc.refusal.reapply_ineligibility_days) means the household is not held ineligible for the refusal. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5214,7 +5076,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5250,7 +5111,6 @@
       "notes": "If the State failed to give the household sufficient time (at least 10 days) the household is entitled to restoration of benefits back to the month of application. A standard utility allowance is used when actual utility costs cannot be verified in 30 days and the household is entitled to the standard. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5286,7 +5146,6 @@
       "notes": "The State does not verify income if the source is unchanged and the amount is unchanged or changed by $50 or less, unless the information is incomplete, inaccurate, inconsistent or outdated. Same $50 for changes reported during the certification period (273.2(f)(8)(ii)). Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5322,7 +5181,6 @@
       "notes": "Unchanged expenses or changes of $25 or less are not verified unless information is incomplete, inaccurate, inconsistent or outdated. Same $25 for mid-certification changes. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5358,7 +5216,6 @@
       "notes": "State chooses whether to contact the household; if so it must be in writing, stating the information received. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5394,7 +5251,6 @@
       "notes": "Applies to prerelease applicants under 273.11(i). Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5430,7 +5286,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5466,7 +5321,6 @@
       "notes": "The State may instead hold the application pending only 30 days from the initial request for the missing verification and then close it. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5502,7 +5356,6 @@
       "notes": "Benefits run from the month of application when the first-period delay was the State's fault; if the household was at fault in the first period benefits start the month after application. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5538,7 +5391,6 @@
       "notes": "Same 7-day standard as other expedited households. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5574,7 +5426,6 @@
       "notes": "After the 15th the State may assign a two-month certification period or a normal certification period of no more than 12 months. Notice of eligibility may be combined with notice of expiration. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5610,7 +5461,6 @@
       "notes": "Not before the first day of the month. Applies when the certification is longer than two months and verification was postponed. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5646,7 +5496,6 @@
       "notes": "Applies to households in which all members receive non-cash or in-kind benefits or services from the program (excluding those barred in 273.2(j)(2)(vii)). The State option for programs funded less than 50 percent needs FNS approval. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5682,7 +5531,6 @@
       "notes": "SSA approves, denies or comments on FNS-approved State applications within 30 days of submission. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5718,7 +5566,6 @@
       "notes": "A public-institution resident who applied jointly gets 30 days from release. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5754,7 +5601,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5790,7 +5636,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5826,7 +5671,6 @@
       "notes": "Written notice goes to the household and the representative 30 days before the disqualification (next rule). Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5862,7 +5706,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5898,7 +5741,6 @@
       "notes": "One-month certifications and the second month of two-month certifications get the notice at certification. Jointly processed PA/GA households recertified together need no separate SNAP notice."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5934,7 +5776,6 @@
       "notes": "A missed interview gets a Notice of Missed Interview, which may be combined with the denial; if the household asks, a second interview is scheduled."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -5970,7 +5811,6 @@
       "notes": "Applies if eligible; benefits cannot be prorated in this case."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6006,7 +5846,6 @@
       "notes": "Interim recertifications within the 12 months need not include an interview. The requirement can be waived under 273.2(e)(2). A PA/GA household recertified more than once in 12 months needs one face-to-face interview; other recertifications may be by telephone, home visit or mail."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6057,7 +5896,6 @@
       "notes": "A currently participating household must still get a notice before reduction or termination when a disqualified-recipient match shows an IPV disqualification from another State. Voluntary withdrawal: the State sends a confirmation letter that gives the right to request a hearing but not the other adverse-action rights. If the household will not reside in the project area, termination must be communicated no later than the next scheduled issuance date and cannot be delayed to give advance notice."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6093,7 +5931,6 @@
       "notes": "Action before the end: reopen with a full month's benefits for the first month of the new period. Action within the 30 days after: reopen with benefits from the date the action was taken. The State may deny at filing, at certification end, or at 30 days."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6146,7 +5983,6 @@
       "notes": "If the State's fault delayed the application past the first of the month of the would-be new period, benefits are prorated from the new application date and restored back to the date the new period should have begun."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6200,7 +6036,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6268,7 +6103,6 @@
       "notes": "Advice includes at minimum a list of available E&T services, electronic or printed. Criteria use the most recently reported household information."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6307,7 +6141,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6343,7 +6176,6 @@
       "notes": "Local-level hearings themselves also have a 45-day limit (snap.hearing.local_level_days)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6379,7 +6211,6 @@
       "notes": "Current benefit level can be disputed at any time in the certification period. Lost-benefit restoration requests reach back up to one year. (Hearing request window itself is snap.hearing.request_window_days; this rule records the restoration-denial extension.)"
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6415,7 +6246,6 @@
       "notes": "The notice offers the chance to request or reinstate the hearing within 10 days of receipt (next rule). Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6451,7 +6281,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6487,7 +6316,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6542,7 +6370,6 @@
       "notes": "Individual hearing rules still apply; each household may present its own case or have a representative do so."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6586,7 +6413,6 @@
       "notes": "The State must offer a conference to households contesting an expedited service denial."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6622,7 +6448,6 @@
       "notes": "Failure to file a summary is not considered in deciding the case. Section-level cite; paragraph not confirmed (in the local hearing appeal provisions)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6658,7 +6483,6 @@
       "notes": "A one-time match of the whole participating caseload against active disqualifications may be used in lieu of the recertification match. Applicants are matched before certification."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6694,7 +6518,6 @@
       "notes": "Court-ordered restoration: not more than 12 months before the court action began, or before the earliest of the State's receipt of a restoration request or the discovery date (snap.restore.max_months). Section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6730,7 +6553,6 @@
       "notes": "A household that disputes the restoration amount may also request a hearing. Section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6766,7 +6588,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6802,7 +6623,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6838,7 +6658,6 @@
       "notes": "Does not apply if other claims against the household aggregate to more than $25. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6874,7 +6693,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6910,7 +6728,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6946,7 +6763,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -6982,7 +6798,6 @@
       "notes": "Applies only if the decision that produced the disqualification is reversed. The amount per month is the allotment that would have been issued without the disqualified member's exclusion minus what the household received. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7018,7 +6833,6 @@
       "notes": "An EBT card or PIN mailed on the 29th or 30th day does not meet the standard. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7054,7 +6868,6 @@
       "notes": "Same limit applies when a household moves between issuance systems. Does not apply when a recipient action such as a missed monthly report disrupts benefits. If more than 40 days could elapse the new issuance is split into two parts. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7090,7 +6903,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7126,7 +6938,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7162,7 +6973,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7198,7 +7008,6 @@
       "notes": "State must also act on adjustments that debit a household account within 10 business days of the error, by placing a hold. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7234,7 +7043,6 @@
       "notes": "The household must dispute within 10 days of the notice; with no request in 10 days the hold is released to the retailer's account. The household has 90 days from the notice to request a fair hearing. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7270,7 +7078,6 @@
       "notes": "Written notice goes to the household up to 10 days before or at the time of the action; stored benefits not yet expunged are reinstated within 48 hours of reapplication or contact. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7306,7 +7113,6 @@
       "notes": "The State also expunges individual allotments 274 days after issuance regardless of activity. Notice that benefits are approaching expungement is due not later than 30 days before expungement begins. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7342,7 +7148,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7378,7 +7183,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7414,7 +7218,6 @@
       "notes": "Replacement is limited to the amount of the loss, up to one month's allotment (restored benefits are replaced up to their amount); replacements are provided within 10 days of the report or 2 working days of the signed statement, whichever is later. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7450,7 +7253,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7486,7 +7288,6 @@
       "notes": "The State may instead withhold the replacement card until the household makes contact. Trafficking thresholds may not be set below four cards in 12 months absent other evidence. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7522,7 +7323,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7570,7 +7370,6 @@
       "notes": "A lesser re-presentment amount must be applied to all households. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7606,7 +7405,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7642,7 +7440,6 @@
       "notes": "Workpapers are made available within 30 days of a written FNS, OIG or GAO request. Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7678,7 +7475,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7714,7 +7510,6 @@
       "notes": "Pinpoint paragraph not confirmed; Part-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7750,7 +7545,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7786,7 +7580,6 @@
       "notes": "Unit is years."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7822,7 +7615,6 @@
       "notes": "Unit is years of age. Rule text: retained indefinitely until reliable information of death or FNS advice tied to the individual's 80th birthday."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7858,7 +7650,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7894,7 +7685,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2(e)). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7930,7 +7720,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2(e)). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -7966,7 +7755,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8002,7 +7790,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2(d)). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8038,7 +7825,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2(d)). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8074,7 +7860,6 @@
       "notes": "Outer limit of March 1 also stated in the text; not encoded. Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8110,7 +7895,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.2). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8146,7 +7930,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.6). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8182,7 +7965,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.4). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8218,7 +8000,6 @@
       "notes": "Part-level cite; text is in the Part 272 copy but the paragraph is not confirmed. Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8254,7 +8035,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.4). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8290,7 +8070,6 @@
       "notes": "Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.4). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8326,7 +8105,6 @@
       "notes": "Unit is working days. Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.4). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8362,7 +8140,6 @@
       "notes": "Section-level cite; later completion is allowed in stated cases not encoded. Part-level cite; paragraph not confirmed (was drafted as 7 CFR 272.8). Source text 2026-03-23 eCFR."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8398,7 +8175,6 @@
       "notes": "Unit is years. Retention is extended until resolution when litigation, a claim, or an audit starts before the period ends (277.12(a)(1))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8434,7 +8210,6 @@
       "notes": "Unit is years. FNS may extend if litigation, an audit, or a claim is unresolved. Pinpoint paragraph unconfirmed in stored copy (follows the SF-425 deadline in (c)(4))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8470,7 +8245,6 @@
       "notes": "Unit is years. Extendable by written notice from the cognizant agency. Pinpoint unconfirmed in stored copy."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -8506,7 +8280,6 @@
       "notes": "Month number; the year ends September 30."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",

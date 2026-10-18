@@ -533,31 +533,31 @@ test('the State utility anchor comes from the platform rules for that State and 
   )!;
   const ca = withStateParameters(c, {
     rules,
-    scope: {rulesInForceOn: '2026-10-01', state: 'CA'},
+    scope: {rulesInForceOn: '2026-10-01', jurisdiction: 'CA'},
   });
   assert.deepEqual(ca.suaAnchorCents, {ok: true, value: 68600});
   assert.deepEqual(
     withStateParameters(c, {
       rules,
-      scope: {rulesInForceOn: '2026-09-30', state: 'CA'},
+      scope: {rulesInForceOn: '2026-09-30', jurisdiction: 'CA'},
     }).suaAnchorCents,
     {ok: true, value: 66300},
   );
-  assert.deepEqual(
-    (
+  assert.throws(
+    () =>
       withStateParameters(c, {
         rules,
-        scope: {rulesInForceOn: '2026-10-01', state: 'ZZ'},
-      }).suaAnchorCents as any
-    ).reason,
-    'no_rule',
+        scope: {rulesInForceOn: '2026-10-01', jurisdiction: 'ZZ'},
+      }),
+    (e: any) => e.code === 'unknown_jurisdiction',
+    'a jurisdiction that is not in the list stops the run; it is never treated as an empty rule set',
   );
   const planted = {...c, suaAnchorCents: {ok: true as const, value: 1}};
   assert.equal(
     (
       withStateParameters(planted, {
         rules,
-        scope: {rulesInForceOn: '2026-10-01', state: 'CA'},
+        scope: {rulesInForceOn: '2026-10-01', jurisdiction: 'CA'},
       }).suaAnchorCents as any
     ).value,
     1,
@@ -566,7 +566,7 @@ test('the State utility anchor comes from the platform rules for that State and 
   assert.deepEqual(
     withStateParameters(noHh, {
       rules,
-      scope: {rulesInForceOn: '2026-10-01', state: 'CA'},
+      scope: {rulesInForceOn: '2026-10-01', jurisdiction: 'CA'},
     }).suaAnchorCents,
     {ok: false, reason: 'household_size_unavailable'},
   );

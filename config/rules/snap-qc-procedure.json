@@ -2,7 +2,6 @@
   "$comment": "QC procedure parameters read from the October 2026 Handbook 310, 5 U.S.C. 6103 and FNS-380-1.",
   "rules": [
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -38,7 +37,6 @@
       "notes": "Also 7 CFR 275.21(b)(2) (not read this session). Start date of the 115-day rule not checked; unchanged in the 2021 edition. Tier 1: the quoted source was found in the uploaded primary text, but the start date is not yet verified from version history and the change has not been approved through the rule-change flow."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -74,7 +72,6 @@
       "notes": "Late disposition shortens the period day for day (Section 1423, read in the 2021 edition; not re-read in 2026). Weekend, Federal or State holiday on the last day: runs to the end of the next workday (Section 1433). Tier 1: the quoted source was found in the uploaded primary text, but the start date is not yet verified from version history and the change has not been approved through the rule-change flow."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -150,7 +147,6 @@
       "notes": "fixed = [month, day]; nth = month, weekday (0=Sunday), n-th occurrence (-1 = last). Saturday holidays are also observed on the Friday before (6103(b)(1)); Sunday observed on Monday is applied by the code and is not stated in 6103(b)(1) as read. Juneteenth in force since 2021-06-17; this rule applies it to all dates, which only matters for sample months before 2021."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -186,7 +182,6 @@
       "notes": "The form's OMB expiration date (2026-09-30) has passed; renewal noticed in the Federal Register 2026-05-18. Tier 1: the quoted source was found in the uploaded primary text, but the start date is not yet verified from version history and the change has not been approved through the rule-change flow."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -224,7 +219,6 @@
       "notes": "Read through a fetch summary, not a stored copy. Scope detail (which action dates qualify, late-implementing States) should be confirmed from the memo text. Not wired into variance calculation. Read online 2026-10-12 through a fetch tool; no stored copy of the document, so the quoted passage is not matched against a file."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -262,7 +256,6 @@
       "notes": "Read through a fetch summary, not a stored copy. Not wired into variance calculation. Confirm the end date against the memo text. Read online 2026-10-12 through a fetch tool; no stored copy, so the quoted passage is not matched against a file."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -348,7 +341,6 @@
       "notes": "N is the average monthly reviewable caseload during the annual review period. The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -434,7 +426,6 @@
       "notes": "Requires the sampling-plan statement in 275.11(a)(2)(iii). The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -520,7 +511,6 @@
       "notes": "N is the average monthly negative caseload. The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -606,7 +596,6 @@
       "notes": "Requires the sampling-plan statement in 275.11(a)(2)(iv). The quoted text does not say how the bracketed amount is rounded; ceil is used so the sample is never short. Confirm with FNS."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -642,7 +631,6 @@
       "notes": "Below 20 percent, FNS does not penalize a State that does not adjust its sample size."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -678,7 +666,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -714,7 +701,6 @@
       "notes": "Extends automatically if FNS extends the 275.21(b)(2) disposition time frame."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -750,7 +736,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -786,7 +771,6 @@
       "notes": "Reviewer must still check whether the household has merely failed rather than refused. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -822,7 +806,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -858,7 +841,6 @@
       "notes": "Also 30 days from the appeal decision where the following-year liability is not reduced to $0. Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -894,7 +876,6 @@
       "notes": "Pinpoint paragraph not confirmed; section-level cite."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -930,7 +911,6 @@
       "notes": "Not applied by the variance calculation yet; flagged in ledger."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -966,7 +946,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1020,7 +999,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis. Without conclusive documentation (a list of attempts and why they failed) nothing is excluded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1079,7 +1057,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis. A residency deficiency, basis-of-issuance computation mistake, participant identification mistake or incorrect expedited income accounting is still included."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1143,7 +1120,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis. If the change was reported and the State did not act under 273.12(c) or 273.21(j), the variance is included."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1198,7 +1174,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis. If the household later gives the verification and the State does not redetermine benefits under 273.12(c), the variance is included."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1248,7 +1223,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis. An appropriate Federal source verifies income it pays directly, expenses it bills directly, or circumstances it defines. Timely means the most current information available at the worker's action."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1302,7 +1276,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1356,7 +1329,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1415,7 +1387,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis. The period starts on the required date, or on an earlier State implementation date if the State told the FNS Regional Office in writing beforehand. It ends on the 120th day after the required date regardless. A State that implemented after the period cannot exclude. Implementation is the date of written statewide notice to workers. See qc.variance_exclusion.new_provision_days."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1465,7 +1436,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis. Written Federal policy includes regulations, notices, handbooks, category three and four Policy Interpretation Response System memoranda, regional memoranda issued under them, and FNS letters commenting on the State manual."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1515,7 +1485,6 @@
       "notes": "Value is true when the variance is excluded from the error analysis."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1551,7 +1520,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1587,7 +1555,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1623,7 +1590,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1659,7 +1625,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1709,7 +1674,6 @@
       "notes": "Contact with the household or a collateral is permitted only when the record cannot verify the action. Unverifiable for the specific reason given means invalid."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1771,7 +1735,6 @@
       "notes": "Needs the alien name, alien status, and either the ASVI Query Verification Number or the annotated INS Form G-845. Value true means the variance is excluded."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1835,7 +1798,6 @@
       "notes": "Late processing alone does not make a case not completed unless FNS approved in advance."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1885,7 +1847,6 @@
       "notes": "These are in addition to the 275.11(f)(2) reasons."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1948,7 +1909,6 @@
       "notes": "Findings on 380-1 must be substantiated by information recorded on 380."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1984,7 +1944,6 @@
       "notes": "More frequent if a regular review reveals serious ME deficiencies."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2020,7 +1979,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2056,7 +2014,6 @@
       "notes": "Failure lets FNS select a lower federal subsample. Same 10-day rule in 275.3(d)(3)(i)(A)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2092,7 +2049,6 @@
       "notes": "Caseload (N) is the State's minimum active sample size per 275.11(b)(1), per (d)(1)(i)(E)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2128,7 +2084,6 @@
       "notes": "Same floor of 150 in option (iii) at 275.3(d)(1)(i)(B)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2169,7 +2124,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2213,7 +2167,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2257,7 +2210,6 @@
       "notes": "Regulation leaves N = 500 unaddressed (gap between 'Under 500' and '501 to'); implement as the floor and flag for FNS clarification."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2293,7 +2245,6 @@
       "notes": "Individual household information is safeguarded per FNS disclosure policy."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2351,7 +2302,6 @@
       "notes": "Forms are FNS-380, FNS-380-1 and FNS-245."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2387,7 +2337,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2423,7 +2372,6 @@
       "notes": "Report gives the reason, progress to date and the completion date. Extended with any FNS extension of (b)(2)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2478,7 +2426,6 @@
       "notes": "Many overdue cases can lead FNS to find the QC system inefficient or ineffective and suspend or disallow federal administrative funds under 7 CFR 276.4."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2532,7 +2479,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2571,7 +2517,6 @@
       "notes": "Technical changes to results after reporting need FNS approval on State request."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2618,7 +2563,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2654,7 +2598,6 @@
       "notes": "Corrections of individual-case errors are not part of the corrective action plan."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2690,7 +2633,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2726,7 +2668,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2827,7 +2768,6 @@
       "notes": "Also covers deficiencies from FNS reviews, GAO or USDA audits or reports on major changes (except isolated cases as indicated by FNS), and underissuances, improper denials, suspensions or terminations caused by State rules, practices or procedures (275.16(b)(3),(5))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2863,7 +2803,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2899,7 +2838,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2953,7 +2891,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3027,7 +2964,6 @@
       "notes": "Plan is open-ended and stays in effect until deficiencies are substantially reduced or eliminated. Inclusion of a deficiency in the plan does not prevent an FNS warning under Part 276 (275.17(d))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3063,7 +2999,6 @@
       "notes": "Removing a deficiency needs written notice to the State agency with documented reasons, and is subject to State agency and FNS review and validation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3104,7 +3039,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3164,7 +3098,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3204,7 +3137,6 @@
       "notes": "Size uses the most current active monthly caseload when the schedule is developed. FNS may require additional on-site reviews for serious problems that could cause substantial dollar or service loss."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3240,7 +3172,6 @@
       "notes": "Approval needs a written request with a justification that less-frequently reviewed areas perform adequately and have few or corrected problems. Until FNS approves, the standard frequency applies."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3276,7 +3207,6 @@
       "notes": "FNS notifies the minimum program areas at least 90 days before the review year (qc.fns_notice_target_areas_days) and adds national target areas mid-year only for deficiencies of national scope."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3335,7 +3265,6 @@
       "notes": "FNS has final authority over approval and changes. The request lists geographic coverage, participation (persons and households), certification offices, issuance units, allotment dollars and other relevant information."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3395,7 +3324,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -3457,7 +3385,6 @@
       "notes": "Non-discrimination review indication is optional. Plans are kept in order and given to FNS on request."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",

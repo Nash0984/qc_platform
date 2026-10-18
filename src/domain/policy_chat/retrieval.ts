@@ -9,6 +9,7 @@
  * Data handled: none - policy text and rules only; the question text is supplied by the caller.
  * Access: none - pure computation; caller enforces access.
  */
+import {deliveredJurisdictions} from '../../rules/jurisdictions.js';
 import type {RuleRecord} from '../../rules/types.js';
 import {
   loadSourceManifest,
@@ -112,18 +113,20 @@ export function ruleIndex(
 export function ruleChunks(
   rules: RuleRecord[],
   rulesInForceOn: string,
-  state?: string,
+  jurisdiction?: string,
 ): Chunk[] {
+  const tree = deliveredJurisdictions();
+  const reach = new Set(
+    jurisdiction && tree.has(jurisdiction)
+      ? tree.chain(jurisdiction).map(l => l.id)
+      : tree.roots(),
+  );
   return rules
-    .filter(
-      r =>
-        inForce(r, rulesInForceOn) &&
-        (r.layer === 'federal' || r.jurisdiction === state),
-    )
+    .filter(r => inForce(r, rulesInForceOn) && reach.has(r.jurisdiction))
     .map(r => ({
       id: `rule:${r.id}`,
       kind: 'rule' as const,
-      label: `${r.title} (${r.layer === 'federal' ? 'federal' : r.jurisdiction} rule, tier ${r.source.tier})`,
+      label: `${r.title} (${tree.has(r.jurisdiction) ? tree.get(r.jurisdiction).name : r.jurisdiction} rule, tier ${r.source.tier})`,
       text: [
         r.title,
         r.source.snippet ?? '',

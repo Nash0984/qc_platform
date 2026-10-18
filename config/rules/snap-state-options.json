@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -37,7 +36,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -73,7 +71,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -109,7 +106,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -145,7 +141,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -181,7 +176,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -217,7 +211,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -253,7 +246,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -289,7 +281,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -325,7 +316,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -361,7 +351,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -397,7 +386,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -433,7 +421,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -469,7 +456,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -505,7 +491,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -541,7 +526,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -577,7 +561,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -613,7 +596,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -649,7 +631,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -685,7 +666,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -721,7 +701,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -757,7 +736,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -793,7 +771,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -829,7 +806,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -865,7 +841,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -901,7 +876,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -937,7 +911,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -973,7 +946,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1009,7 +981,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1045,7 +1016,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1081,7 +1051,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1117,7 +1086,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1153,7 +1121,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1189,7 +1156,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1225,7 +1191,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1261,7 +1226,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1297,7 +1261,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1333,7 +1296,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1369,7 +1331,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -1405,7 +1366,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1441,7 +1401,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1477,7 +1436,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1513,7 +1471,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1549,7 +1506,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1585,7 +1541,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1621,7 +1576,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1657,7 +1611,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1693,7 +1646,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1729,7 +1681,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1765,7 +1716,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1801,7 +1751,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1837,7 +1786,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -1873,7 +1821,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -1909,7 +1856,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -1945,7 +1891,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -1981,7 +1926,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2017,7 +1961,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2053,7 +1996,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2089,7 +2031,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2125,7 +2066,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2161,7 +2101,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2197,7 +2136,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2233,7 +2171,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2269,7 +2206,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2305,7 +2241,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -2341,7 +2276,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2377,7 +2311,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2413,7 +2346,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2449,7 +2381,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2485,7 +2416,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2521,7 +2451,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2557,7 +2486,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2593,7 +2521,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2629,7 +2556,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2665,7 +2591,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2701,7 +2626,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2737,7 +2661,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2773,7 +2696,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -2809,7 +2731,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -2845,7 +2766,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -2881,7 +2801,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -2917,7 +2836,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -2953,7 +2871,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -2989,7 +2906,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3025,7 +2941,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3061,7 +2976,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3097,7 +3011,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3133,7 +3046,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3169,7 +3081,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3205,7 +3116,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3241,7 +3151,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "MO",
       "program": "SNAP",
       "status": "active",
@@ -3277,7 +3186,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3313,7 +3221,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3349,7 +3256,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3385,7 +3291,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3421,7 +3326,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3457,7 +3361,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3493,7 +3396,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3529,7 +3431,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3565,7 +3466,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3601,7 +3501,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3637,7 +3536,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3673,7 +3571,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3709,7 +3606,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -3745,7 +3641,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -3781,7 +3676,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -3817,7 +3711,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -3853,7 +3746,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -3889,7 +3781,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -3925,7 +3816,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -3961,7 +3851,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -3997,7 +3886,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -4033,7 +3921,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -4069,7 +3956,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -4105,7 +3991,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -4141,7 +4026,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -4177,7 +4061,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -4213,7 +4096,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4249,7 +4131,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4285,7 +4166,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4321,7 +4201,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4357,7 +4236,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4393,7 +4271,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4429,7 +4306,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4465,7 +4341,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4501,7 +4376,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4537,7 +4411,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4573,7 +4446,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4609,7 +4481,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4645,7 +4516,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -4681,7 +4551,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4717,7 +4586,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4753,7 +4621,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4789,7 +4656,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4825,7 +4691,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4861,7 +4726,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4897,7 +4761,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4933,7 +4796,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -4969,7 +4831,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -5005,7 +4866,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -5041,7 +4901,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -5077,7 +4936,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
@@ -5113,7 +4971,6 @@
       "notes": "Report data is as of October 2024. Changes since then are not checked. Percent income limits are not in this report."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",

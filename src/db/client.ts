@@ -35,6 +35,7 @@ const MIGRATIONS = [
   '001_baseline.sql',
   '002_chat_records_and_desk_aids.sql',
   '003_case_history_regional_office.sql',
+  '004_rules_by_jurisdiction.sql',
 ];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

@@ -222,9 +222,7 @@ test('X-21.3: a release is a versioned package that lists the rule editions it c
     const ed = m.editions.filter(
       x =>
         x.id === rule.id &&
-        x.layer === rule.layer &&
         x.jurisdiction === rule.jurisdiction &&
-        x.office === (rule.office ?? null) &&
         x.effectiveFrom === rule.effective.from,
     );
     assert.equal(ed.length, 1, `${rule.id} ${rule.effective.from}`);

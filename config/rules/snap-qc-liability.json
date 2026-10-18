@@ -2,7 +2,6 @@
   "$comment": "SNAP QC sanction liability, 7 CFR 275.23(d)-(e). Tier 1. Edited only through the rule change gate (HG-7).",
   "rules": [
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -49,7 +48,6 @@
       "notes": "Also needs a 95 percent statistical probability. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -96,7 +94,6 @@
       "notes": "Liability starts in the second year. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -132,7 +129,6 @@
       "notes": "Amount = value of all allotments issued x (state PER - 6%) x 10%. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -168,7 +164,6 @@
       "notes": "See base error rate. Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -204,7 +199,6 @@
       "notes": "Both limits are 50 percent (275.23(e)(1)). Pre-2025 sanction framework (7 USC 2025(c)); separate from the P.L. 119-21 state cost-share."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -257,7 +251,6 @@
       "notes": "Applies beginning fiscal year 2028. Lower bounds are inclusive: a PER of exactly 8 percent is in the 10 percent share tier, and exactly 10 percent in the 15 percent tier. NOT MODELLED: the FY2028 election to use the FY2025 or FY2026 PER; FY2029 onward uses the PER of the third preceding fiscal year; delayed implementation to FY2029 (FY2025 PER x 1.5 at or above 20 percent) or FY2030 (FY2026 PER x 1.5 at or above 20 percent) under (a)(2)(B)(iii). An earlier JAWN extraction put exactly 8 and 10 percent in the lower tier, which the statute text contradicts."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -293,7 +286,6 @@
       "notes": "State share is the remainder (75 percent) from fiscal year 2027, subject to 2025(k). The federal share was 50 percent through fiscal year 2026; no earlier effective date is recorded here."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -361,7 +353,6 @@
       "notes": "Stratified designs use stratum-weighted averages and a combined coefficient with weights summing to 1.0 proportional to estimated stratum caseloads. r1' = y1'/u needs a division operator the engine lacks (open item)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -429,7 +420,6 @@
       "notes": "r2' = y2'/u needs division (open item). The paragraph quotes an unclosed parenthesis in the printed regulation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -465,7 +455,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -515,7 +504,6 @@
       "notes": "sample_completion_pct is C expressed as a percent (C=0.97 is 97)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -607,7 +595,6 @@
       "notes": "Rates and standard error in percent units (6 = 6%, consistent with snap.qc.liability.*); C as a decimal fraction. The adjustment applies only when completion is below 98 percent; at full completion the regressed rate is used unchanged."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -699,7 +686,6 @@
       "notes": "Same conventions as the overpayment adjustment."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -749,7 +735,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -785,7 +770,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -821,7 +805,6 @@
       "notes": "Not binding when late State QC data prevents calculation. Notice of potential liability also goes to the State's chief executive officer and legislature."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -876,7 +859,6 @@
       "notes": "Assigned rate is used in liability after consultation; State may appeal under Part 283."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -912,7 +894,6 @@
       "notes": "Applies to FY2003 and later."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -980,7 +961,6 @@
       "notes": "consecutive_years_over counts consecutive fiscal years in which the 95 percent probability of exceeding 105 percent of the national performance measure holds. Whether the probability condition holds is a statistical test on the state rate and its standard error and is supplied as a fact."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1060,7 +1040,6 @@
       "notes": "Applies only when qc.liability.established is true. Rounding of the dollar amount is not specified."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1099,7 +1078,6 @@
       "notes": "Uses the most recent issuance data available when the State is notified. Announced by June 30 after the fiscal year; not subject to administrative or judicial appeal. The weighted sum is supplied as a fact because the engine has no per-State aggregation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1154,7 +1132,6 @@
       "notes": "True means the billing is permissible. QC liability is also not subject to the 276.4(d) warning process."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1209,7 +1186,6 @@
       "notes": "Appeals follow Part 283. A State may still raise good-cause matters from the immediately prior fiscal year that affected the current year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1245,7 +1221,6 @@
       "notes": "FNS may combine new-investment and at-risk options (up to 50 percent each, 100 percent combined). At-risk amounts are not negotiable and the percentage determination is not appealable."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1313,7 +1288,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1367,7 +1341,6 @@
       "notes": "Relief is only for the portion of the error rate or liability attributable to the event. Occurrence of an event alone does not establish good cause. File an appeal with the ALJ under Part 283."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1409,7 +1382,6 @@
       "notes": "Program changes and other circumstances count only to the extent not common to all States. A strike means State agency staff necessary to determine eligibility and process changes."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1476,7 +1448,6 @@
       "notes": "affected_county_issuance_share is Ia/Ib: affected counties' issuance over State total issuance for the first full month before the event (excluding FNS-authorized disaster-certification issuances). duration_fraction is M/12 (months in the subject fiscal year with adverse impact), or Mp/18 (months in April-September of the prior year) when the event carried over. Used only when the State gave insufficient information for factual analysis; strikes use the same formula per (f)(2)(iii). No more than 100 percent of the liability is waived. Ratios are supplied as facts because the engine has no division operator. Effects ending before the second half of the prior fiscal year are ignored unless a direct uncontrollable impact is shown."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1531,7 +1502,6 @@
       "notes": "True means the event is not considered. Same limit for strikes ((f)(2)(iii)) and caseload growth ((f)(3)(ii))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1567,7 +1537,6 @@
       "notes": "Growth that historically rises in certain periods of the year is not unusual."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1603,7 +1572,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1639,7 +1607,6 @@
       "notes": "Comparison period is any twelve consecutive months from April of the prior fiscal year through June of the current year (Step 2)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1703,7 +1670,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1794,7 +1760,6 @@
       "notes": "Five steps: base-period average households; percent increase over the comparison period; percent by which the State error rate exceeds the national performance measure; quotient of steps 2 and 3 (supplied as growth_over_excess_quotient since the engine has no division); multiply by the fiscal year liability. No more than 100 percent of the liability is waived."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1833,7 +1798,6 @@
       "notes": "Judicial review per 7 CFR 283.17 and 283.20."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1869,7 +1833,6 @@
       "notes": "If neither side wholly prevails, the original waiver, new-investment and at-risk percentages apply to the appeal-established liability; State spending above the new required amount is matched ((g)(3)). If FNS wholly prevails the State invests the designated amount or pays it to the Federal government ((g)(2))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -1950,7 +1913,6 @@
       "notes": "Demonstration, research and evaluation projects under Act sections 17(a)-(c) are excluded; a waiver request cannot be a plan component. A previous initiative qualifies only if entirely State funded, an increase in spending, and with no remaining Federal funds earmarked. Spending above the settled amount may be matched."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2016,7 +1978,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2070,7 +2031,6 @@
       "notes": "Reports follow the schedule in the approved plan. Plan modifications need prior Department approval. Undocumented funds may be recovered after the State is given a chance to supply documentation; interest applies under 275.23(j)."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2106,7 +2066,6 @@
       "notes": "Interest runs from the date the notification was received if unpaid after 30 days."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2161,7 +2120,6 @@
       "notes": "Due within 30 days of the final billing (see qc.liability.at_risk_payment_days) or, where the subsequent liability is appealed, within 30 days of the appeal decision. Payment is held in abeyance during the appeal. Collection by letter-of-credit offset (277.16(c)), direct bill or Debt Collection Improvement Act mechanisms."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2197,7 +2155,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2233,7 +2190,6 @@
       "notes": "Secretary uses the 365-day investment rate in simple interest. The rate is a time series from Treasury data, not a constant. A State paying early and later winning gets a refund with interest from the date received until returned ((j)(2))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2269,7 +2225,6 @@
       "notes": "Categories: payment accuracy $24M, negative error rate $6M, program access index $12M, application timeliness $6M. Statutory authority (7 U.S.C. 2036a) is not in the stored sources; confirm bonuses are still authorized before relying on any bonus rule."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2305,7 +2260,6 @@
       "notes": "The rest is divided among the States in the category in proportion to average monthly households in the performance year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2341,7 +2295,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2380,7 +2333,6 @@
       "notes": "True means ineligible. Bonus awards are not subject to administrative or judicial review (275.24(a)(4))."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2416,7 +2368,6 @@
       "notes": "Uses validated QC payment error rates for the performance year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2452,7 +2403,6 @@
       "notes": "Compares the performance year to the previous fiscal year."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2488,7 +2438,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2524,7 +2473,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2560,7 +2508,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2596,7 +2543,6 @@
       "notes": "PAI is participants divided by persons below 125 percent of poverty (CPS March Supplement), with FDPIR and California SSI adjustments. FNS may substitute ACS data or a 130 percent poverty count for all States."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2632,7 +2578,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2668,7 +2613,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2733,7 +2677,6 @@
       "notes": "Only applications filed on or after the start of the performance fiscal year count. Opportunity to participate is defined in 7 CFR 274.2. Data come from QC."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
@@ -2792,7 +2735,6 @@
       "notes": "Start date: the earliest date proven by a stored source; see the citation."
     },
     {
-      "layer": "federal",
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",

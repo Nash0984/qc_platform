@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "layer": "state",
       "jurisdiction": "AZ",
       "program": "SNAP",
       "status": "active",
@@ -38,7 +37,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
@@ -75,7 +73,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "DE",
       "program": "SNAP",
       "status": "active",
@@ -112,7 +109,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "IL",
       "program": "SNAP",
       "status": "active",
@@ -149,7 +145,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "ME",
       "program": "SNAP",
       "status": "active",
@@ -197,7 +192,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules. Corroborated by the Maine rule itself (10-144 CMR ch. 301, Chart 4 footnote 2: 'This test changed from 185% to 200% July of 2022') and by the Rule #244A basis statement. The FNA chart date above is not the date Maine adopted the limit; the Maine rule puts it at July 2022."
     },
     {
-      "layer": "state",
       "jurisdiction": "MD",
       "program": "SNAP",
       "status": "active",
@@ -234,7 +228,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "NJ",
       "program": "SNAP",
       "status": "active",
@@ -271,7 +264,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -308,7 +300,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "NY",
       "program": "SNAP",
       "status": "active",
@@ -345,7 +336,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "PA",
       "program": "SNAP",
       "status": "active",
@@ -382,7 +372,6 @@
       "notes": "Percent of the federal poverty guideline. Effective date is the date the chart was last updated; the chart does not state when this State adopted the limit. Households that fail the TANF/MOE limit can still qualify under regular rules."
     },
     {
-      "layer": "state",
       "jurisdiction": "VA",
       "program": "SNAP",
       "status": "active",
