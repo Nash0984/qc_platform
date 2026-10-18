@@ -17,12 +17,12 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
-import {checkAddress} from './addressCheck.js';
+import {checkAddress} from './address_check.js';
 import {addDays, nextWorkDay, toYmd} from './deadlines.js';
 import {createHash} from 'node:crypto';
-import {gradeLevel} from './readingLevel.js';
-import type {LanguageAccessService} from './languageAccess.js';
-import type {NoticeClockService} from './noticeClocks.js';
+import {gradeLevel} from './reading_level.js';
+import type {LanguageAccessService} from './language_access.js';
+import type {NoticeClockService} from './notice_clocks.js';
 
 /** A date column comes back from the database as a Date; letters and files must show it as YYYY-MM-DD. */
 const ymd = (v: unknown): string =>

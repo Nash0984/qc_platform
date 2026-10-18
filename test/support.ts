@@ -22,7 +22,7 @@ import {
 import {seedRuleSet} from '../src/rules/load.js';
 import {evaluate} from '../src/rules/evaluate.js';
 import {RuleSet} from '../src/rules/ruleset.js';
-import {QcRules} from '../src/domain/qcRules.js';
+import {QcRules} from '../src/domain/qc_rules.js';
 import {seedRules} from '../src/rules/store.js';
 import type {Db} from '../src/db/client.js';
 

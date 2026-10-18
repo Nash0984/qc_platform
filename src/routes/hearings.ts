@@ -12,7 +12,7 @@
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import type {Principal} from '../policy/permissions.js';
 import type {HearingService} from '../domain/hearings.js';
-import type {NoticeClockService} from '../domain/noticeClocks.js';
+import type {NoticeClockService} from '../domain/notice_clocks.js';
 
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
 const body = (req: FastifyRequest) => req.body as any;

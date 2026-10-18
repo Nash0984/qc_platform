@@ -12,7 +12,7 @@
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
-import {ReviewerReportService} from '../domain/reviewerReports.js';
+import {ReviewerReportService} from '../domain/reviewer_reports.js';
 
 const Per = z.object({from: z.string(), to: z.string()});
 

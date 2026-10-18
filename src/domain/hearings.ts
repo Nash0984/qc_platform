@@ -18,8 +18,8 @@ import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {addDays, diffDays, toYmd} from './deadlines.js';
-import type {NoticeClockService} from './noticeClocks.js';
-import type {LanguageAccessService} from './languageAccess.js';
+import type {NoticeClockService} from './notice_clocks.js';
+import type {LanguageAccessService} from './language_access.js';
 
 const Ymd = z
   .string()

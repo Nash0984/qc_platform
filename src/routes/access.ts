@@ -11,7 +11,7 @@
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import type {Principal} from '../policy/permissions.js';
-import type {AccessSettingsService} from '../domain/accessSettings.js';
+import type {AccessSettingsService} from '../domain/access_settings.js';
 
 export function registerAccessRoutes(
   app: FastifyInstance,

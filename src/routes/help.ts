@@ -10,7 +10,7 @@
  */
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import type {Principal} from '../policy/permissions.js';
-import type {HelpContentService} from '../domain/helpContent.js';
+import type {HelpContentService} from '../domain/help_content.js';
 
 export function registerHelpRoutes(
   app: FastifyInstance,

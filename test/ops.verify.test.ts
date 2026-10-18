@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, openTestDb} from './support.js';
-import {workCase} from './caseWorkFixture.js';
+import {workCase} from './case_work_fixture.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {
   OpsService,

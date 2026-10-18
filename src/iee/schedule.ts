@@ -27,10 +27,10 @@ import {
   type FetchLike,
   type IeeConnector,
 } from './connector.js';
-import {prepareLoad} from './loadRun.js';
+import {prepareLoad} from './load_extract.js';
 import {ExtractRefused} from './readers.js';
-import type {MappingRegistry} from './mappingRegistry.js';
-import type {IeeExtractStore} from './extractStore.js';
+import type {MappingRegistry} from './field_mapping_approvals.js';
+import type {IeeExtractStore} from './saved_extracts.js';
 
 const MAX_BYTES = 64 * 1024 * 1024,
   TIMEOUT_MS = 60_000,

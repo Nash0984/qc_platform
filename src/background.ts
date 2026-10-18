@@ -11,14 +11,14 @@
 import type {FastifyInstance} from 'fastify';
 import type {AgencyConfig} from './config.js';
 import type {Audit} from './audit/chain.js';
-import type {BreakGlassService} from './auth/breakGlass.js';
-import type {AccessSettingsService} from './domain/accessSettings.js';
+import type {BreakGlassService} from './auth/break_glass.js';
+import type {AccessSettingsService} from './domain/access_settings.js';
 import type {NotificationService} from './domain/notify/service.js';
 import type {AlertService} from './domain/alerts.js';
-import type {QaFlagService} from './domain/qaFlags.js';
+import type {QaFlagService} from './domain/qa_flags.js';
 import type {TrainingService} from './domain/training.js';
-import type {PreApprovalService} from './domain/preApproval.js';
-import type {AccountWatch} from './domain/accountWatch.js';
+import type {PreApprovalService} from './domain/pre_approval.js';
+import type {AccountWatch} from './domain/account_watch.js';
 import {startSecurityExport} from './audit/siem.js';
 
 export function startBackground(

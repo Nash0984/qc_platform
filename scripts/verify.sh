@@ -23,8 +23,8 @@ step() { # name, seconds, command...
     exit 1
   fi
 }
-step "headers" 60 npx tsx scripts/check-headers.ts
-step "scripts-listed" 60 npx tsx scripts/check-scripts.ts
+step "headers" 60 npx tsx scripts/check_headers.ts
+step "scripts-listed" 60 npx tsx scripts/check_scripts.ts
 for tool in ruff shellcheck shfmt; do command -v "$tool" >/dev/null 2>&1 || {
   echo "FAIL  lint: $tool is not installed (pipx install ruff shellcheck-py shfmt-py)"
   exit 1
