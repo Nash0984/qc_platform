@@ -9,12 +9,12 @@
  * Data handled: Role and permission names, user ids and free-text reasons. No case or personal data.
  * Access: Open the page with access:read. Proposing and rolling back need access:propose; approving needs access:approve with step-up; agreeing (concurring) needs policy:concur with step-up. The server checks the same permissions and the legal floor; this page only mirrors the floor to save a round trip.
  */
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { ApiError, api, has, fmtD, S, roleName } from "@/lib/api";
-import { useApi, useStepUp } from "@/lib/hooks";
-import { permissionGroupLabel, permissionLabel } from "@/lib/permissionLabels";
-import { Button } from "@/components/ui/button";
+import {useMemo, useState} from 'react';
+import {toast} from 'sonner';
+import {ApiError, api, has, fmtD, S, roleName} from '@/lib/api';
+import {useApi, useStepUp} from '@/lib/hooks';
+import {permissionGroupLabel, permissionLabel} from '@/lib/permissionLabels';
+import {Button} from '@/components/ui/button';
 import {
   Actions,
   AreaField,
@@ -23,7 +23,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Chip,
   Disclosure,
@@ -33,7 +33,7 @@ import {
   PageHead,
   Panel,
   SummaryBox,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Table,
   TableBody,
@@ -41,23 +41,17 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 
 /** Permissions as plain words. The permission name stays in the tooltip for administrators. */
-const Perms = ({
-  list,
-  none = "nothing",
-}: {
-  list: string[];
-  none?: string;
-}) =>
+const Perms = ({list, none = 'nothing'}: {list: string[]; none?: string}) =>
   list.length === 0 ? (
     <>{none}</>
   ) : (
     <>
       {list.map((p, i) => (
         <span key={p} title={p}>
-          {i > 0 ? ", " : ""}
+          {i > 0 ? ', ' : ''}
           {permissionLabel(p)}
         </span>
       ))}
@@ -68,13 +62,13 @@ type Role = {
   permissions: string[];
   casework: boolean;
   postTransmissionOnly?: boolean;
-  duties?: { text: string; source: string }[];
+  duties?: {text: string; source: string}[];
 };
 type Change = {
   id: string;
   version: number | null;
   status: string;
-  changes: { role: string; add: string[]; remove: string[] }[];
+  changes: {role: string; add: string[]; remove: string[]}[];
   reason: string;
   basis_kind: string;
   basis_text: string;
@@ -93,78 +87,78 @@ type View = {
   changes: Change[];
 };
 
-const TONE: Record<string, "ok" | "warn" | "bad" | "neutral" | "info"> = {
-  proposed: "warn",
-  approved: "info",
-  scheduled: "info",
-  active: "ok",
-  rejected: "bad",
-  withdrawn: "neutral",
-  superseded: "neutral",
+const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral' | 'info'> = {
+  proposed: 'warn',
+  approved: 'info',
+  scheduled: 'info',
+  active: 'ok',
+  rejected: 'bad',
+  withdrawn: 'neutral',
+  superseded: 'neutral',
 };
 const WORDS: Record<string, string> = {
-  proposed: "Waiting for director approval",
-  approved: "Waiting for security manager",
-  scheduled: "Approved, starts on its date",
-  active: "In force",
-  rejected: "Rejected",
-  withdrawn: "Withdrawn",
-  superseded: "No longer in force",
+  proposed: 'Waiting for director approval',
+  approved: 'Waiting for security manager',
+  scheduled: 'Approved, starts on its date',
+  active: 'In force',
+  rejected: 'Rejected',
+  withdrawn: 'Withdrawn',
+  superseded: 'No longer in force',
 };
 /** Permissions the editor never changes (the server refuses them too). They are shown, not offered. */
 const LOCKED = (p: string) =>
   /^(access|breakglass|audit):/.test(p) ||
-  p === "policy:concur" ||
-  p === "user:admin" ||
-  p === "config:admin";
+  p === 'policy:concur' ||
+  p === 'user:admin' ||
+  p === 'config:admin';
 const err = (e: unknown) => {
-  const d = (e as ApiError).detail as { problems?: string[] } | undefined;
+  const d = (e as ApiError).detail as {problems?: string[]} | undefined;
   toast.error(
     d?.problems?.length
-      ? `${(e as Error).message} ${d.problems.join("; ")}`
+      ? `${(e as Error).message} ${d.problems.join('; ')}`
       : (e as Error).message,
   );
 };
 
 /** Roles, as the State's files set them and as they stand now, with every change signed off by three different people. */
 export default function AccessSettings() {
-  const { data, error, loading, reload } = useApi<View>("/api/access");
+  const {data, error, loading, reload} = useApi<View>('/api/access');
   const stepUp = useStepUp();
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState('');
   const [want, setWant] = useState<Record<string, boolean>>({});
-  const [reason, setReason] = useState("");
-  const [kind, setKind] = useState("operational");
-  const [basis, setBasis] = useState("");
-  const [when, setWhen] = useState("");
+  const [reason, setReason] = useState('');
+  const [kind, setKind] = useState('operational');
+  const [basis, setBasis] = useState('');
+  const [when, setWhen] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
   const catalog = useMemo(() => data?.catalog ?? [], [data]);
   const current = new Set(data?.effective[role]?.permissions ?? []);
   const diff = {
-    add: catalog.filter((p) => want[p] && !current.has(p)),
-    remove: catalog.filter((p) => want[p] === false && current.has(p)),
+    add: catalog.filter(p => want[p] && !current.has(p)),
+    remove: catalog.filter(p => want[p] === false && current.has(p)),
   };
   const chk = useCheck([
-    ["role", !!role, "Choose a role"],
+    ['role', !!role, 'Choose a role'],
     [
-      "perms",
+      'perms',
       !role || diff.add.length + diff.remove.length > 0,
-      "Change at least one item this role may do",
+      'Change at least one item this role may do',
     ],
     [
-      "reason",
+      'reason',
       reason.trim().length >= 10,
-      "Write at least 10 characters on why this is needed",
+      'Write at least 10 characters on why this is needed',
     ],
     [
-      "basis",
+      'basis',
       basis.trim().length >= 10,
-      "Write at least 10 characters on the basis",
+      'Write at least 10 characters on the basis',
     ],
   ]);
   const groups = useMemo(() => {
     const g: Record<string, string[]> = {};
-    for (const p of catalog) (g[p.split(":")[0]] ??= []).push(p);
+    for (const p of catalog) (g[p.split(':')[0]] ??= []).push(p);
     return Object.entries(g);
   }, [catalog]);
   if (loading) return <Loading />;
@@ -175,7 +169,7 @@ export default function AccessSettings() {
     setRole(r);
     setWant(
       Object.fromEntries(
-        (data.effective[r]?.permissions ?? []).map((p) => [p, true]),
+        (data.effective[r]?.permissions ?? []).map(p => [p, true]),
       ),
     );
   };
@@ -183,68 +177,68 @@ export default function AccessSettings() {
 
   const propose = chk.submit(async () => {
     try {
-      await api("POST", "/api/access/changes", {
-        changes: [{ role, ...diff }],
+      await api('POST', '/api/access/changes', {
+        changes: [{role, ...diff}],
         reason: reason.trim(),
         basisKind: kind,
         basisText: basis.trim(),
-        ...(when ? { effectiveAt: new Date(when).toISOString() } : {}),
+        ...(when ? {effectiveAt: new Date(when).toISOString()} : {}),
       });
-      toast.success("Proposed. The State QC director approves next.");
+      toast.success('Proposed. The State QC director approves next.');
       setOpen(false);
-      setRole("");
+      setRole('');
       setWant({});
-      setReason("");
-      setBasis("");
-      setWhen("");
-      reload();
+      setReason('');
+      setBasis('');
+      setWhen('');
+      void reload();
     } catch (e) {
       err(e);
     }
   });
-  const noteFor = (id: string) => (notes[id] ?? "").trim();
-  const decide = async (id: string, what: "approve" | "concur" | "reject") => {
+  const noteFor = (id: string) => (notes[id] ?? '').trim();
+  const decide = async (id: string, what: 'approve' | 'concur' | 'reject') => {
     if (noteFor(id).length < 10) {
-      toast.error("Write at least 10 characters in the note for your decision");
+      toast.error('Write at least 10 characters in the note for your decision');
       return;
     }
     try {
       await stepUp(() =>
-        api("POST", `/api/access/changes/${id}/${what}`, { note: noteFor(id) }),
+        api('POST', `/api/access/changes/${id}/${what}`, {note: noteFor(id)}),
       );
       toast.success(
-        what === "reject"
-          ? "Rejected"
-          : what === "approve"
-            ? "Approved. The security manager agrees or rejects next."
-            : "Agreed",
+        what === 'reject'
+          ? 'Rejected'
+          : what === 'approve'
+            ? 'Approved. The security manager agrees or rejects next.'
+            : 'Agreed',
       );
-      setNotes({ ...notes, [id]: "" });
-      reload();
+      setNotes({...notes, [id]: ''});
+      void reload();
     } catch (e) {
       err(e);
     }
   };
-  const simple = async (id: string, what: "withdraw" | "rollback") => {
+  const simple = async (id: string, what: 'withdraw' | 'rollback') => {
     try {
       await api(
-        "POST",
+        'POST',
         `/api/access/changes/${id}/${what}`,
-        what === "rollback"
+        what === 'rollback'
           ? {
-              reason: noteFor(id) || "Rolled back by the administrator",
-              basisKind: "operational",
-              basisText: noteFor(id) || "Rolled back by the administrator",
+              reason: noteFor(id) || 'Rolled back by the administrator',
+              basisKind: 'operational',
+              basisText: noteFor(id) || 'Rolled back by the administrator',
             }
           : {},
       );
       toast.success(
-        what === "withdraw"
-          ? "Withdrawn"
-          : "Rollback proposed. It needs the same approvals.",
+        what === 'withdraw'
+          ? 'Withdrawn'
+          : 'Rollback proposed. It needs the same approvals.',
       );
-      setNotes({ ...notes, [id]: "" });
-      reload();
+      setNotes({...notes, [id]: ''});
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -253,16 +247,16 @@ export default function AccessSettings() {
     const b = new Set(data.baseline[r]?.permissions ?? []),
       c = new Set(data.effective[r]?.permissions ?? []);
     return {
-      add: [...c].filter((p) => !b.has(p)),
-      remove: [...b].filter((p) => !c.has(p)),
+      add: [...c].filter(p => !b.has(p)),
+      remove: [...b].filter(p => !c.has(p)),
     };
   };
 
   const canAct = (c: Change) =>
-    (c.status === "proposed" && has("access:approve")) ||
-    (c.status === "approved" && has("policy:concur"));
+    (c.status === 'proposed' && has('access:approve')) ||
+    (c.status === 'approved' && has('policy:concur'));
 
-  const anyChanged = Object.keys(data.effective).some((r) => {
+  const anyChanged = Object.keys(data.effective).some(r => {
     const c = changed(r);
     return c.add.length + c.remove.length > 0;
   });
@@ -287,7 +281,7 @@ export default function AccessSettings() {
         <TableBody>
           {Object.keys(data.effective)
             .sort((a, b) => roleName(a).localeCompare(roleName(b)))
-            .map((r) => {
+            .map(r => {
               const c = changed(r);
               const n = data.effective[r].permissions.length;
               return (
@@ -303,7 +297,7 @@ export default function AccessSettings() {
                   </TableCell>
                   <TableCell>
                     <Disclosure
-                      summary={n === 1 ? "1 permission" : `${n} permissions`}
+                      summary={n === 1 ? '1 permission' : `${n} permissions`}
                     >
                       <p className="break-words text-sm">
                         <Perms
@@ -314,7 +308,7 @@ export default function AccessSettings() {
                   </TableCell>
                   <TableCell className="break-words text-sm">
                     {c.add.length + c.remove.length === 0 ? (
-                      "No"
+                      'No'
                     ) : (
                       <>
                         <Chip tone="info">Changed</Chip>
@@ -339,7 +333,7 @@ export default function AccessSettings() {
     </Panel>
   );
 
-  const proposeForm = has("access:propose") && (
+  const proposeForm = has('access:propose') && (
     <Panel
       title="Propose a change"
       hint="Nothing changes until the director approves and the security manager agrees."
@@ -352,24 +346,24 @@ export default function AccessSettings() {
       ) : (
         <Form onSubmit={propose} check={chk}>
           <PickField
-            id={chk.id("role")}
-            error={chk.err("role")}
+            id={chk.id('role')}
+            error={chk.err('role')}
             label="Role"
             value={role}
             onChange={pick}
             options={Object.keys(data.effective)
               .sort()
-              .map((r) => ({ value: r, label: roleName(r) }))}
+              .map(r => ({value: r, label: roleName(r)}))}
             className="max-w-sm"
           />
           {role && (
-            <fieldset id={chk.id("perms")} tabIndex={-1} className="mb-4">
+            <fieldset id={chk.id('perms')} tabIndex={-1} className="mb-4">
               <legend className="font-semibold">
                 What {roleName(role)} may do
               </legend>
-              {chk.err("perms") && (
+              {chk.err('perms') && (
                 <span className="usa-error-message">
-                  Error: {chk.err("perms")}
+                  Error: {chk.err('perms')}
                 </span>
               )}
               <p className="text-sm text-muted-foreground">
@@ -378,10 +372,8 @@ export default function AccessSettings() {
               </p>
               <div className="mt-2 space-y-2">
                 {groups.map(([g, perms]) => {
-                  const held = perms.filter((p) => want[p]).length;
-                  const edited = perms.some(
-                    (p) => !!want[p] !== current.has(p),
-                  );
+                  const held = perms.filter(p => want[p]).length;
+                  const edited = perms.some(p => !!want[p] !== current.has(p));
                   return (
                     <details
                       key={g}
@@ -389,14 +381,14 @@ export default function AccessSettings() {
                       className="rounded border p-2"
                     >
                       <summary className="min-h-11 cursor-pointer py-2 font-semibold">
-                        {permissionGroupLabel(g)}{" "}
+                        {permissionGroupLabel(g)}{' '}
                         <span className="font-normal text-muted-foreground">
                           ({held} of {perms.length} held
-                          {edited ? ", changed" : ""})
+                          {edited ? ', changed' : ''})
                         </span>
                       </summary>
                       <div className="grid gap-x-6 sm:grid-cols-2">
-                        {perms.map((p) =>
+                        {perms.map(p =>
                           LOCKED(p) ? (
                             <span
                               key={p}
@@ -404,10 +396,10 @@ export default function AccessSettings() {
                             >
                               <span aria-hidden>🔒</span>
                               <span className="sr-only">
-                                Locked, cannot be changed here:{" "}
+                                Locked, cannot be changed here:{' '}
                               </span>
                               <span title={p}>{permissionLabel(p)}</span>
-                              {current.has(p) ? " (held)" : ""}
+                              {current.has(p) ? ' (held)' : ''}
                             </span>
                           ) : (
                             <CheckRow
@@ -415,7 +407,7 @@ export default function AccessSettings() {
                               label={permissionLabel(p)}
                               title={p}
                               checked={!!want[p]}
-                              onChange={(v) => setWant({ ...want, [p]: v })}
+                              onChange={v => setWant({...want, [p]: v})}
                             />
                           ),
                         )}
@@ -429,46 +421,46 @@ export default function AccessSettings() {
           {role && (
             <p role="status" className="mb-3 text-sm">
               {diff.add.length + diff.remove.length === 0 ? (
-                "You have not changed anything yet."
+                'You have not changed anything yet.'
               ) : (
                 <>
-                  Adds: <Perms list={diff.add} />. Removes:{" "}
+                  Adds: <Perms list={diff.add} />. Removes:{' '}
                   <Perms list={diff.remove} />.
                 </>
               )}
             </p>
           )}
           <AreaField
-            id={chk.id("reason")}
-            error={chk.err("reason")}
+            id={chk.id('reason')}
+            error={chk.err('reason')}
             label="Why is this needed?"
             hint="At least 10 characters."
             rows={2}
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={e => setReason(e.target.value)}
           />
           <PickField
             label="Basis"
             value={kind}
             onChange={setKind}
             options={[
-              { value: "legal", label: "Legal (cite the rule)" },
-              { value: "operational", label: "Operational" },
+              {value: 'legal', label: 'Legal (cite the rule)'},
+              {value: 'operational', label: 'Operational'},
             ]}
             className="max-w-sm"
           />
           <AreaField
-            id={chk.id("basis")}
-            error={chk.err("basis")}
+            id={chk.id('basis')}
+            error={chk.err('basis')}
             label={
-              kind === "legal"
-                ? "Which rule requires it?"
-                : "What operational need does it meet?"
+              kind === 'legal'
+                ? 'Which rule requires it?'
+                : 'What operational need does it meet?'
             }
             hint="At least 10 characters."
             rows={2}
             value={basis}
-            onChange={(e) => setBasis(e.target.value)}
+            onChange={e => setBasis(e.target.value)}
           />
           <TextField
             label="Starts on"
@@ -477,7 +469,7 @@ export default function AccessSettings() {
             type="date"
             className="max-w-sm"
             value={when}
-            onChange={(e) => setWhen(e.target.value)}
+            onChange={e => setWhen(e.target.value)}
           />
           <Actions>
             <Button type="submit">Send for approval</Button>
@@ -507,27 +499,27 @@ export default function AccessSettings() {
         </Empty>
       ) : (
         <ul className="divide-y text-sm">
-          {data.changes.map((c) => (
+          {data.changes.map(c => (
             <li key={c.id} className="py-3">
-              <Chip tone={TONE[c.status] ?? "neutral"}>
+              <Chip tone={TONE[c.status] ?? 'neutral'}>
                 {WORDS[c.status] ?? c.status}
               </Chip>
-              {c.version != null && (
+              {c.version !== null && c.version !== undefined && (
                 <span className="ml-2 text-xs">Version {c.version}</span>
               )}
               {c.rollback_of && <span className="ml-2 text-xs">Rollback</span>}
-              {c.changes.map((x) => (
+              {c.changes.map(x => (
                 <div key={x.role} className="mt-1">
                   <b>{roleName(x.role)}</b>
                   {x.add.length > 0 && (
                     <>
-                      {" "}
+                      {' '}
                       adds <Perms list={x.add} />
                     </>
                   )}
                   {x.remove.length > 0 && (
                     <>
-                      {" "}
+                      {' '}
                       · removes <Perms list={x.remove} />
                     </>
                   )}
@@ -535,38 +527,36 @@ export default function AccessSettings() {
               ))}
               <div className="mt-1">{c.reason}</div>
               <div className="text-xs text-muted-foreground">
-                {c.basis_kind === "legal" ? "Legal basis" : "Operational basis"}
-                : {c.basis_text} · Proposed {fmtD(c.proposed_at)} · Starts{" "}
+                {c.basis_kind === 'legal' ? 'Legal basis' : 'Operational basis'}
+                : {c.basis_text} · Proposed {fmtD(c.proposed_at)} · Starts{' '}
                 {fmtD(c.effective_at)}
-                {c.decision_note ? ` · Note: ${c.decision_note}` : ""}
+                {c.decision_note ? ` · Note: ${c.decision_note}` : ''}
               </div>
               {(canAct(c) ||
-                (c.status === "active" && has("access:propose"))) && (
+                (c.status === 'active' && has('access:propose'))) && (
                 <AreaField
                   label={
-                    c.status === "active"
-                      ? "Why roll this back?"
-                      : "Note for your decision"
+                    c.status === 'active'
+                      ? 'Why roll this back?'
+                      : 'Note for your decision'
                   }
                   hint="At least 10 characters."
                   rows={2}
                   className="mt-2 max-w-xl"
-                  value={notes[c.id] ?? ""}
-                  onChange={(e) =>
-                    setNotes({ ...notes, [c.id]: e.target.value })
-                  }
+                  value={notes[c.id] ?? ''}
+                  onChange={e => setNotes({...notes, [c.id]: e.target.value})}
                 />
               )}
               <div className="mt-2 flex flex-wrap gap-2">
-                {c.status === "proposed" &&
-                  has("access:approve") &&
+                {c.status === 'proposed' &&
+                  has('access:approve') &&
                   c.proposed_by !== mine && (
-                    <Button size="sm" onClick={() => decide(c.id, "approve")}>
+                    <Button size="sm" onClick={() => decide(c.id, 'approve')}>
                       Approve
                     </Button>
                   )}
-                {c.status === "approved" && has("policy:concur") && (
-                  <Button size="sm" onClick={() => decide(c.id, "concur")}>
+                {c.status === 'approved' && has('policy:concur') && (
+                  <Button size="sm" onClick={() => decide(c.id, 'concur')}>
                     Agree
                   </Button>
                 )}
@@ -574,33 +564,33 @@ export default function AccessSettings() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => decide(c.id, "reject")}
+                    onClick={() => decide(c.id, 'reject')}
                   >
                     Reject
                   </Button>
                 )}
-                {["proposed", "approved"].includes(c.status) &&
+                {['proposed', 'approved'].includes(c.status) &&
                   c.proposed_by === mine && (
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => simple(c.id, "withdraw")}
+                      onClick={() => simple(c.id, 'withdraw')}
                     >
                       Withdraw
                     </Button>
                   )}
-                {c.status === "active" && has("access:propose") && (
+                {c.status === 'active' && has('access:propose') && (
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => {
                       if (noteFor(c.id).length < 10) {
                         toast.error(
-                          "Write at least 10 characters on why this is being rolled back",
+                          'Write at least 10 characters on why this is being rolled back',
                         );
                         return;
                       }
-                      simple(c.id, "rollback");
+                      void simple(c.id, 'rollback');
                     }}
                   >
                     Propose rollback
@@ -631,7 +621,7 @@ export default function AccessSettings() {
           <li>A reviewer cannot clear their own case.</li>
         </ul>
       </SummaryBox>
-      {has("access:propose") ? (
+      {has('access:propose') ? (
         <>
           {roles}
           {proposeForm}

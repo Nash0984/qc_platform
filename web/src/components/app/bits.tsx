@@ -9,22 +9,22 @@
  * Data handled: none - shows whatever values the calling page passes in.
  * Access: none - presentation only.
  */
-import { useEffect, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import { TableLabel } from "@/components/ui/table";
-import { S, daysLeft, dueSoonDays, marks } from "@/lib/api";
-import { daysText } from "@/lib/terms";
+import {useEffect, type ReactNode} from 'react';
+import {cn} from '@/lib/utils';
+import {TableLabel} from '@/components/ui/table';
+import {S, daysLeft, dueSoonDays, marks} from '@/lib/api';
+import {daysText} from '@/lib/terms';
 
-type Tone = "ok" | "warn" | "bad" | "info" | "neutral";
+type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
 const tones: Record<Tone, string> = {
-  ok: "bg-ok-soft text-ok border border-ok",
-  warn: "bg-warn-soft text-warn border border-warn",
-  bad: "bg-bad-soft text-bad border border-bad",
-  info: "bg-info-soft text-info border border-info",
-  neutral: "bg-secondary text-foreground border border-input",
+  ok: 'bg-ok-soft text-ok border border-ok',
+  warn: 'bg-warn-soft text-warn border border-warn',
+  bad: 'bg-bad-soft text-bad border border-bad',
+  info: 'bg-info-soft text-info border border-info',
+  neutral: 'bg-secondary text-foreground border border-input',
 };
 export const Chip = ({
-  tone = "neutral",
+  tone = 'neutral',
   children,
   className,
 }: {
@@ -34,7 +34,7 @@ export const Chip = ({
 }) => (
   <span
     className={cn(
-      "usa-tag text-sm font-bold whitespace-nowrap",
+      'usa-tag text-sm font-bold whitespace-nowrap',
       tones[tone],
       className,
     )}
@@ -42,12 +42,12 @@ export const Chip = ({
     {children}
   </span>
 );
-export const DueChip = ({ due, stage }: { due: string; stage: number }) => {
+export const DueChip = ({due, stage}: {due: string; stage: number}) => {
   if (stage >= marks().cleared)
-    return <Chip tone="ok">{S.ref?.stages?.[stage] ?? "Cleared"}</Chip>;
+    return <Chip tone="ok">{S.ref?.stages?.[stage] ?? 'Cleared'}</Chip>;
   const d = daysLeft(due);
   return (
-    <Chip tone={d < 0 ? "bad" : d <= dueSoonDays() ? "warn" : "neutral"}>
+    <Chip tone={d < 0 ? 'bad' : d <= dueSoonDays() ? 'warn' : 'neutral'}>
       {daysText(d)}
     </Chip>
   );
@@ -65,7 +65,7 @@ export const PageHead = ({
   // The browser tab names the page with the same words as its heading, so each page has one name.
   useEffect(() => {
     const brand =
-      document.title.split(" · ").slice(1).join(" · ") || "QC Platform";
+      document.title.split(' · ').slice(1).join(' · ') || 'QC Platform';
     document.title = `${title} · ${brand}`;
   }, [title]);
   return (
@@ -94,7 +94,7 @@ export const Panel = ({
   className?: string;
   actions?: ReactNode;
 }) => (
-  <section className={cn("border-2 border-border bg-card", className)}>
+  <section className={cn('border-2 border-border bg-card', className)}>
     {(title || actions) && (
       <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-border px-4 py-3">
         <div>
@@ -113,29 +113,29 @@ export const Panel = ({
 );
 
 const statTop: Record<Tone, string> = {
-  ok: "border-ok",
-  warn: "border-warn",
-  bad: "border-bad",
-  info: "border-info",
-  neutral: "border-primary",
+  ok: 'border-ok',
+  warn: 'border-warn',
+  bad: 'border-bad',
+  info: 'border-info',
+  neutral: 'border-primary',
 };
 /** A case that opens when chosen: one button used by the home list, the board and the prevention list so they look and behave the same. `row` is a line in a list; `card` is a box on the board. */
 export const CaseRow = ({
   onOpen,
-  variant = "row",
+  variant = 'row',
   children,
 }: {
   onOpen: () => void;
-  variant?: "row" | "card";
+  variant?: 'row' | 'card';
   children: ReactNode;
 }) => (
   <button
     type="button"
     onClick={onOpen}
     className={cn(
-      variant === "card"
-        ? "block w-full rounded-md border bg-card p-3 text-left shadow-sm hover:border-primary"
-        : "flex w-full items-center gap-3 py-3 text-left hover:bg-accent/50",
+      variant === 'card'
+        ? 'block w-full rounded-md border bg-card p-3 text-left shadow-sm hover:border-primary'
+        : 'flex w-full items-center gap-3 py-3 text-left hover:bg-accent/50',
     )}
   >
     {children}
@@ -154,8 +154,8 @@ export const Stat = ({
 }) => (
   <div
     className={cn(
-      "min-w-0 border-t-4 bg-secondary px-4 py-3",
-      statTop[tone ?? "neutral"],
+      'min-w-0 border-t-4 bg-secondary px-4 py-3',
+      statTop[tone ?? 'neutral'],
     )}
   >
     <div className="text-sm text-muted-foreground">{label}</div>
@@ -165,23 +165,23 @@ export const Stat = ({
 );
 
 const alertKind: Record<Tone, string> = {
-  ok: "success",
-  warn: "warning",
-  bad: "error",
-  info: "info",
-  neutral: "info",
+  ok: 'success',
+  warn: 'warning',
+  bad: 'error',
+  info: 'info',
+  neutral: 'info',
 };
 /** U.S. Web Design System alert. Errors are announced at once; the others are read in their place. */
 export const Banner = ({
-  tone = "info",
+  tone = 'info',
   children,
 }: {
   tone?: Tone;
   children: ReactNode;
 }) => (
   <div
-    role={tone === "bad" ? "alert" : undefined}
-    className={cn("usa-alert mb-4", `usa-alert--${alertKind[tone]}`)}
+    role={tone === 'bad' ? 'alert' : undefined}
+    className={cn('usa-alert mb-4', `usa-alert--${alertKind[tone]}`)}
   >
     <div className="usa-alert__body">
       <div className="usa-alert__text">{children}</div>
@@ -199,7 +199,7 @@ export const SummaryBox = ({
   children: ReactNode;
   className?: string;
 }) => (
-  <section aria-label={title} className={cn("usa-summary-box mb-4", className)}>
+  <section aria-label={title} className={cn('usa-summary-box mb-4', className)}>
     <div className="usa-summary-box__body">
       <h2 className="usa-summary-box__heading">{title}</h2>
       <div className="usa-summary-box__text">{children}</div>
@@ -217,7 +217,7 @@ export const Disclosure = ({
   children: ReactNode;
   className?: string;
 }) => (
-  <details className={cn("group border-t border-border", className)}>
+  <details className={cn('group border-t border-border', className)}>
     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-base font-bold text-primary underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
       <span
         aria-hidden
@@ -233,18 +233,18 @@ export const Disclosure = ({
 
 export const Bar = ({
   pct,
-  tone = "primary",
+  tone = 'primary',
 }: {
   pct: number;
-  tone?: "primary" | "warn" | "bad";
+  tone?: 'primary' | 'warn' | 'bad';
 }) => (
   <div className="h-2 w-full overflow-hidden rounded-sm bg-secondary">
     <div
       className={cn(
-        "h-full",
-        tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-warn" : "bg-primary",
+        'h-full',
+        tone === 'bad' ? 'bg-bad' : tone === 'warn' ? 'bg-warn' : 'bg-primary',
       )}
-      style={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
+      style={{width: `${Math.max(0, Math.min(100, pct))}%`}}
     />
   </div>
 );
@@ -256,12 +256,12 @@ export const Loading = () => (
 );
 export const ErrorBox = ({
   e,
-  what = "page",
+  what = 'page',
   retry,
 }: {
-  e: { status?: number; message: string };
+  e: {status?: number; message: string};
   /** The part that failed: "page" for a whole screen, "section" for one panel. */
-  what?: "page" | "section";
+  what?: 'page' | 'section';
   /** Loads the part again. Without it, Try again reloads the page. */
   retry?: () => void;
 }) => (
@@ -275,8 +275,8 @@ export const ErrorBox = ({
       <p className="usa-alert__text">
         {e.message}
         {e.status === 403
-          ? " Ask a supervisor if you need access."
-          : " Select Try again. If it keeps happening, tell your supervisor."}
+          ? ' Ask a supervisor if you need access.'
+          : ' Select Try again. If it keeps happening, tell your supervisor.'}
       </p>
       {e.status !== 403 && (
         <button
@@ -290,6 +290,6 @@ export const ErrorBox = ({
     </div>
   </div>
 );
-export const Empty = ({ children }: { children: ReactNode }) => (
+export const Empty = ({children}: {children: ReactNode}) => (
   <div className="px-2 py-6 text-center text-muted-foreground">{children}</div>
 );

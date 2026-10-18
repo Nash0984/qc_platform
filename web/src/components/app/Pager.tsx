@@ -8,8 +8,8 @@
  * Data handled: none - shows page numbers only.
  * Access: none - presentation only.
  */
-import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import {useEffect, useState} from 'react';
+import {cn} from '@/lib/utils';
 
 /** Splits a list into pages of `size`. Goes back to page 1 whenever `reset` changes (for example when a filter changes). */
 export function usePages<T>(rows: T[], size: number, reset: unknown) {
@@ -30,7 +30,7 @@ export function usePages<T>(rows: T[], size: number, reset: unknown) {
 /** Which page numbers to show: the first, the last, and the ones next to the current page. Null marks a gap. */
 const slots = (page: number, pages: number): (number | null)[] => {
   const want = new Set(
-    [1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages),
+    [1, pages, page - 1, page, page + 1].filter(n => n >= 1 && n <= pages),
   );
   const list = [...want].sort((a, b) => a - b);
   const out: (number | null)[] = [];
@@ -41,7 +41,7 @@ const slots = (page: number, pages: number): (number | null)[] => {
   return out;
 };
 
-const btn = "usa-pagination__button cursor-pointer bg-transparent";
+const btn = 'usa-pagination__button cursor-pointer bg-transparent';
 
 /** USWDS pagination. `label` names the list for screen readers ("Rules pages"). Nothing shows when there is one page. */
 export function Pager({
@@ -58,7 +58,7 @@ export function Pager({
   if (pages <= 1) return null;
   const go = (n: number) => {
     onPage(n);
-    window.scrollTo({ top: 0 });
+    window.scrollTo({top: 0});
   };
   return (
     <nav aria-label={label} className="usa-pagination">
@@ -91,9 +91,9 @@ export function Pager({
             >
               <button
                 type="button"
-                className={cn(btn, n === page && "usa-current")}
+                className={cn(btn, n === page && 'usa-current')}
                 aria-label={n === pages ? `Last page, page ${n}` : `Page ${n}`}
-                aria-current={n === page ? "page" : undefined}
+                aria-current={n === page ? 'page' : undefined}
                 onClick={() => go(n)}
               >
                 {n}

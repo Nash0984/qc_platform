@@ -9,14 +9,14 @@
  * Data handled: none - rule records only.
  * Access: none - reads local files.
  */
-import { RuleSet } from "./ruleset.js";
-import { readRuleFiles } from "./store.js";
-import { assertSnippetsIntact } from "./integrity.js";
-import type { RuleRecord } from "./types.js";
+import {RuleSet} from './ruleset.js';
+import {readRuleFiles} from './store.js';
+import {assertSnippetsIntact} from './integrity.js';
+import type {RuleRecord} from './types.js';
 
 /** Every rule in config/rules/*.json. These files only seed the database; the application reads rules from the database (store.ts). */
 export function loadRuleFiles(dir?: URL): RuleRecord[] {
-  const rules = readRuleFiles(dir).map((x) => x.rule);
+  const rules = readRuleFiles(dir).map(x => x.rule);
   assertSnippetsIntact(rules);
   return rules;
 }

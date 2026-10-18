@@ -9,17 +9,17 @@
  * Data handled: email, names, the provider's subject and external id, group names, staff id and account status; notices to the person about their own account. Audit entries carry the user id, roles and reasons, not names or emails.
  * Access: called by sign-in (before any session exists) and by the SCIM routes (bearer token). It never grants a role a group does not map to, and refuses role combinations the State excludes.
  */
-import { randomUUID } from "node:crypto";
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { AuthError, type AuthService } from "./service.js";
+import {randomUUID} from 'node:crypto';
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {AuthError, type AuthService} from './service.js';
 
 /** A sign-in provider as the account model sees it. */
 export interface ProviderRef {
   id: string;
-  kind: "oidc" | "saml";
+  kind: 'oidc' | 'saml';
   /** OIDC issuer, or the SAML identity provider's entity id. */
   issuer: string;
   jitProvision?: boolean;
@@ -28,7 +28,7 @@ export interface ProviderRef {
    * "subject" (default): only an account already bound to the issuer and subject; for SCIM, the externalId is the subject and is bound when provisioned.
    * "verified_email": once, by an email the provider marks verified; the account is then bound and the person is told.
    */
-  accountResolution?: "subject" | "verified_email";
+  accountResolution?: 'subject' | 'verified_email';
 }
 /** What a provider says about a person at sign-in. */
 export interface Asserted {
@@ -42,7 +42,7 @@ export interface Asserted {
 }
 export interface RoleResult {
   roles: string[];
-  withheld: { role: string; why: string }[];
+  withheld: {role: string; why: string}[];
 }
 
 export class Provisioning {
@@ -62,23 +62,23 @@ export class Provisioning {
   scimProvider(): ProviderRef | null {
     const id = this.cfg.auth.scim?.provider;
     if (!id) return null;
-    const o = (this.cfg.auth.oidc.providers as any[]).find((p) => p.id === id);
+    const o = (this.cfg.auth.oidc.providers as any[]).find(p => p.id === id);
     if (o)
       return {
         id,
-        kind: "oidc",
+        kind: 'oidc',
         issuer: String(o.issuer),
         jitProvision: !!o.jitProvision,
-        accountResolution: o.accountResolution ?? "subject",
+        accountResolution: o.accountResolution ?? 'subject',
       };
-    const s = (this.cfg.auth.saml.providers as any[]).find((p) => p.id === id);
+    const s = (this.cfg.auth.saml.providers as any[]).find(p => p.id === id);
     if (s)
       return {
         id,
-        kind: "saml",
+        kind: 'saml',
         issuer: samlIssuerOf(s),
         jitProvision: !!s.jitProvision,
-        accountResolution: s.accountResolution ?? "subject",
+        accountResolution: s.accountResolution ?? 'subject',
       };
     return null;
   }
@@ -93,50 +93,50 @@ export class Provisioning {
     for (const g of groups)
       for (const r of this.cfg.auth.idpRoleMapping.map[g] ?? []) want.add(r);
     const roles: string[] = [];
-    const withheld: RoleResult["withheld"] = [];
+    const withheld: RoleResult['withheld'] = [];
     for (const r of [...want].sort()) {
       const def = this.cfg.roles[r];
-      if (!def) withheld.push({ role: r, why: "not a role in this State" });
-      else if (def.kind !== "human")
-        withheld.push({ role: r, why: "not a staff role" });
+      if (!def) withheld.push({role: r, why: 'not a role in this State'});
+      else if (def.kind !== 'human')
+        withheld.push({role: r, why: 'not a staff role'});
       else if (def.staffScoped && !staffRef)
-        withheld.push({ role: r, why: "needs the person's staff id" });
+        withheld.push({role: r, why: "needs the person's staff id"});
       else roles.push(r);
     }
-    return { roles, withheld };
+    return {roles, withheld};
   }
 
   /** Sets a person's roles from their provider groups. Refuses (and logs) a combination the State excludes; logs any role withheld. */
   async applyGroups(
     userId: string,
     groups: string[],
-    via: "scim" | "sign_in",
+    via: 'scim' | 'sign_in',
   ): Promise<string[]> {
     const u = await one<any>(
       this.db,
-      "SELECT staff_ref FROM users WHERE id=$1 AND agency_id=$2",
+      'SELECT staff_ref FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
     );
-    if (!u) throw new AuthError("not_found", "User not found", 404);
-    const { roles, withheld } = this.rolesFor(groups, u.staff_ref);
+    if (!u) throw new AuthError('not_found', 'User not found', 404);
+    const {roles, withheld} = this.rolesFor(groups, u.staff_ref);
     for (const w of withheld)
       await this.audit.append({
         actorId: via,
-        actorRoles: ["service"],
-        action: "user.roles.withheld",
-        resourceType: "user",
+        actorRoles: ['service'],
+        action: 'user.roles.withheld',
+        resourceType: 'user',
         resourceId: userId,
-        outcome: "deny",
+        outcome: 'deny',
         detail: w,
       });
     const cur = (
-      await q<any>(this.db, "SELECT role_id FROM user_roles WHERE user_id=$1", [
+      await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [
         userId,
       ])
     )
-      .map((r) => r.role_id as string)
+      .map(r => r.role_id as string)
       .sort();
-    if (cur.join(",") !== roles.join(","))
+    if (cur.join(',') !== roles.join(','))
       await this.auth.setRoles(userId, roles, via, true);
     return roles;
   }
@@ -146,11 +146,11 @@ export class Provisioning {
     const names = (
       await q<any>(
         this.db,
-        "SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.agency_id=$2",
+        'SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.agency_id=$2',
         [userId, this.cfg.agencyId],
       )
-    ).map((r) => r.display_name as string);
-    return this.applyGroups(userId, names, "scim");
+    ).map(r => r.display_name as string);
+    return this.applyGroups(userId, names, 'scim');
   }
 
   /**
@@ -161,21 +161,21 @@ export class Provisioning {
   async setActive(
     userId: string,
     active: boolean,
-    via: "scim" | "admin",
+    via: 'scim' | 'admin',
   ): Promise<void> {
     const u = await one<any>(
       this.db,
-      "SELECT status, scim_external_id, idp_subject FROM users WHERE id=$1 AND agency_id=$2",
+      'SELECT status, scim_external_id, idp_subject FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
     );
-    if (!u) throw new AuthError("not_found", "User not found", 404);
-    const to = active ? "active" : "disabled";
+    if (!u) throw new AuthError('not_found', 'User not found', 404);
+    const to = active ? 'active' : 'disabled';
     if (u.status === to) return;
     const p = active ? this.scimProvider() : undefined;
     const rebind =
-      active && p && p.accountResolution === "subject" && u.scim_external_id;
+      active && p && p.accountResolution === 'subject' && u.scim_external_id;
     // The change and its audit entry commit together, so the account watch never misses it (NIST 800-53 AC-2(h)).
-    const notify = await this.db.transaction(async (tx) => {
+    const notify = await this.db.transaction(async tx => {
       if (!active)
         await tx.query(
           "UPDATE users SET status='disabled', idp_issuer=NULL, idp_subject=NULL, updated_at=now() WHERE id=$1",
@@ -189,12 +189,12 @@ export class Provisioning {
         );
       return this.audit.appendIn(tx, {
         actorId: via,
-        actorRoles: ["service"],
-        action: active ? "user.enable" : "user.disable",
-        resourceType: "user",
+        actorRoles: ['service'],
+        action: active ? 'user.enable' : 'user.disable',
+        resourceType: 'user',
         resourceId: userId,
-        outcome: "success",
-        detail: { via },
+        outcome: 'success',
+        detail: {via},
       });
     });
     notify();
@@ -204,8 +204,8 @@ export class Provisioning {
       if (u.idp_subject)
         await this.notify(
           userId,
-          "identity_removed",
-          "Your account here was turned off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.",
+          'identity_removed',
+          'Your account here was turned off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.',
         );
     } else if (rebind) await this.bind(userId, p!.issuer, u.scim_external_id);
   }
@@ -214,17 +214,17 @@ export class Provisioning {
   async bind(userId: string, issuer: string, subject: string): Promise<void> {
     const other = await one<any>(
       this.db,
-      "SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3 AND id<>$4",
+      'SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3 AND id<>$4',
       [this.cfg.agencyId, issuer, subject, userId],
     );
     if (other)
       throw new AuthError(
-        "identity_in_use",
-        "That sign-in identity already belongs to another account",
+        'identity_in_use',
+        'That sign-in identity already belongs to another account',
         409,
       );
     await this.db.query(
-      "UPDATE users SET idp_issuer=$2, idp_subject=$3, updated_at=now() WHERE id=$1",
+      'UPDATE users SET idp_issuer=$2, idp_subject=$3, updated_at=now() WHERE id=$1',
       [userId, issuer, subject],
     );
   }
@@ -233,14 +233,14 @@ export class Provisioning {
   async notify(
     userId: string,
     kind:
-      | "identity_linked"
-      | "identity_removed"
-      | "account_disabled"
-      | "account_enabled",
+      | 'identity_linked'
+      | 'identity_removed'
+      | 'account_disabled'
+      | 'account_enabled',
     message: string,
   ): Promise<void> {
     await this.db.query(
-      "INSERT INTO account_notices (id, agency_id, user_id, kind, message) VALUES ($1,$2,$3,$4,$5)",
+      'INSERT INTO account_notices (id, agency_id, user_id, kind, message) VALUES ($1,$2,$3,$4,$5)',
       [randomUUID(), this.cfg.agencyId, userId, kind, message],
     );
   }
@@ -256,16 +256,16 @@ export class Provisioning {
     const scim = this.scimManages(p.id);
     let u = await one<any>(
       this.db,
-      "SELECT * FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3",
+      'SELECT * FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3',
       [this.cfg.agencyId, p.issuer, a.sub],
     );
     if (
       !u &&
-      p.accountResolution === "verified_email" &&
+      p.accountResolution === 'verified_email' &&
       a.email &&
       a.emailVerified
     ) {
-      const bg = this.cfg.breakGlass?.email.toLowerCase() ?? "";
+      const bg = this.cfg.breakGlass?.email.toLowerCase() ?? '';
       const cand = await one<any>(
         this.db,
         "SELECT * FROM users WHERE agency_id=$1 AND lower(email)=lower($2) AND lower(email)<>$3 AND kind='human' AND idp_subject IS NULL AND status='active'",
@@ -275,40 +275,40 @@ export class Provisioning {
         await this.bind(cand.id, p.issuer, a.sub);
         await this.notify(
           cand.id,
-          "identity_linked",
-          "Your account here is now linked to your State sign-in. If you did not just sign in, tell your supervisor and the help desk.",
+          'identity_linked',
+          'Your account here is now linked to your State sign-in. If you did not just sign in, tell your supervisor and the help desk.',
         );
         await this.audit.append({
           actorId: cand.id,
-          action: "user.identity_link",
-          resourceType: "user",
+          action: 'user.identity_link',
+          resourceType: 'user',
           resourceId: cand.id,
-          outcome: "success",
-          detail: { provider: p.id, by: "verified_email" },
+          outcome: 'success',
+          detail: {provider: p.id, by: 'verified_email'},
         });
-        u = { ...cand, idp_issuer: p.issuer, idp_subject: a.sub };
+        u = {...cand, idp_issuer: p.issuer, idp_subject: a.sub};
       }
     }
     if (!u && !scim && p.jitProvision && a.email && a.groups) {
-      const { roles } = this.rolesFor(a.groups, a.staffRef);
+      const {roles} = this.rolesFor(a.groups, a.staffRef);
       if (roles.length) {
         const taken = await one<any>(
           this.db,
-          "SELECT 1 AS x FROM users WHERE agency_id=$1 AND lower(email)=lower($2)",
+          'SELECT 1 AS x FROM users WHERE agency_id=$1 AND lower(email)=lower($2)',
           [this.cfg.agencyId, a.email],
         );
         if (taken) {
           await this.audit.append({
-            action: "auth.federated",
-            outcome: "deny",
+            action: 'auth.federated',
+            outcome: 'deny',
             detail: {
               provider: p.id,
-              why: "email already belongs to another account",
+              why: 'email already belongs to another account',
             },
           });
           throw new AuthError(
-            "no_account",
-            "Your account is not set up for this system. Contact your administrator.",
+            'no_account',
+            'Your account is not set up for this system. Contact your administrator.',
             403,
           );
         }
@@ -317,60 +317,60 @@ export class Provisioning {
           email: a.email,
           name,
           roles: [],
-          kind: "human",
+          kind: 'human',
           staffRef: a.staffRef,
           viaIdp: true,
-          provisionedBy: "sign_in",
+          provisionedBy: 'sign_in',
         });
         await this.bind(id, p.issuer, a.sub);
-        u = await one<any>(this.db, "SELECT * FROM users WHERE id=$1", [id]);
+        u = await one<any>(this.db, 'SELECT * FROM users WHERE id=$1', [id]);
       }
     }
     if (!u) {
       await this.audit.append({
-        action: "auth.federated",
-        outcome: "deny",
+        action: 'auth.federated',
+        outcome: 'deny',
         detail: {
           provider: p.id,
           why: scim
-            ? "no account provisioned for this identity"
-            : "no account and no provisioning rule",
+            ? 'no account provisioned for this identity'
+            : 'no account and no provisioning rule',
         },
       });
       throw new AuthError(
-        "no_account",
-        "Your account is not set up for this system. Contact your administrator.",
+        'no_account',
+        'Your account is not set up for this system. Contact your administrator.',
         403,
       );
     }
-    if (u.status !== "active") {
+    if (u.status !== 'active') {
       await this.audit.append({
         actorId: u.id,
-        action: "auth.federated",
-        outcome: "deny",
-        detail: { provider: p.id, why: "disabled" },
+        action: 'auth.federated',
+        outcome: 'deny',
+        detail: {provider: p.id, why: 'disabled'},
       });
-      throw new AuthError("disabled", "Account is disabled", 403);
+      throw new AuthError('disabled', 'Account is disabled', 403);
     }
     if (!scim && a.staffRef && a.staffRef !== u.staff_ref)
       await this.db.query(
-        "UPDATE users SET staff_ref=$2, updated_at=now() WHERE id=$1",
+        'UPDATE users SET staff_ref=$2, updated_at=now() WHERE id=$1',
         [u.id, a.staffRef],
       );
-    if (!scim && a.groups) await this.applyGroups(u.id, a.groups, "sign_in");
+    if (!scim && a.groups) await this.applyGroups(u.id, a.groups, 'sign_in');
     const n = (
-      await q<any>(this.db, "SELECT 1 FROM user_roles WHERE user_id=$1", [u.id])
+      await q<any>(this.db, 'SELECT 1 FROM user_roles WHERE user_id=$1', [u.id])
     ).length;
     if (!n) {
       await this.audit.append({
         actorId: u.id,
-        action: "auth.federated",
-        outcome: "deny",
-        detail: { provider: p.id, why: "no mapped group" },
+        action: 'auth.federated',
+        outcome: 'deny',
+        detail: {provider: p.id, why: 'no mapped group'},
       });
       throw new AuthError(
-        "no_role",
-        "Your sign-in groups do not give you a role in this system. Contact your administrator.",
+        'no_role',
+        'Your sign-in groups do not give you a role in this system. Contact your administrator.',
         403,
       );
     }
@@ -379,6 +379,6 @@ export class Provisioning {
 }
 
 /** The SAML identity provider's entity id when configured; otherwise a stable name for the provider. */
-export function samlIssuerOf(p: { id: string; idpEntityId?: string }): string {
+export function samlIssuerOf(p: {id: string; idpEntityId?: string}): string {
   return p.idpEntityId ?? `saml:${p.id}`;
 }

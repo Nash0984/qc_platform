@@ -9,9 +9,9 @@
  * Data handled: the sign-in provider's display name and the time the check is due, for the signed-in person only. No case data.
  * Access: any signed-in person whose session came from a State sign-in; shows nothing for other sessions. The server enforces the check.
  */
-import { useEffect, useState } from "react";
-import { recheck, recheckSoon, recheckTrip } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {useEffect, useState} from 'react';
+import {recheck, recheckSoon, recheckTrip} from '@/lib/api';
+import {Button} from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -19,18 +19,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
 
 /** "2:30 pm EDT": the viewer's time with its zone named. */
 const time = (iso: string) =>
   new Date(iso)
-    .toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZoneName: "short",
+    .toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
     })
-    .replace(" AM", " am")
-    .replace(" PM", " pm");
+    .replace(' AM', ' am')
+    .replace(' PM', ' pm');
 
 /**
  * The hourly check with the State's sign-in (DE-7.4).
@@ -44,19 +44,19 @@ export function RecheckSignIn() {
   useEffect(() => {
     if (!r) return;
     // Re-render when the notice should appear and when the check falls due; the 30-second tick covers a sleeping laptop.
-    const at = [r.earlyAt, r.dueAt].map((x) =>
+    const at = [r.earlyAt, r.dueAt].map(x =>
       setTimeout(
-        () => tick((n) => n + 1),
+        () => tick(n => n + 1),
         Math.max(0, Date.parse(x) - Date.now()) + 500,
       ),
     );
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    const t = setInterval(() => tick(n => n + 1), 30_000);
     const on = () => setBlocked(true);
-    window.addEventListener("qc:reauth", on);
+    window.addEventListener('qc:reauth', on);
     return () => {
       at.forEach(clearTimeout);
       clearInterval(t);
-      window.removeEventListener("qc:reauth", on);
+      window.removeEventListener('qc:reauth', on);
     };
   }, [r]);
   if (!r) return null;
@@ -68,10 +68,10 @@ export function RecheckSignIn() {
             <div className="usa-alert__body flex flex-wrap items-center justify-between gap-3">
               <p className="usa-alert__text">
                 Once an hour, {r.label} checks that your account is still
-                active.{" "}
+                active.{' '}
                 {Date.now() >= Date.parse(r.dueAt)
-                  ? "The check is due now."
-                  : `The next check is at ${time(r.dueAt)}.`}{" "}
+                  ? 'The check is due now.'
+                  : `The next check is at ${time(r.dueAt)}.`}{' '}
                 Save your work, then select Check now. It takes a few seconds
                 and brings you back here.
               </p>

@@ -9,35 +9,34 @@
  * Data handled: synthetic test data only (demo users, fabricated households, fabricated finding amounts in cents).
  * Access: enforced by the services under test; the tests run as the demo supervisor and reviewers, and as the director for the refusal.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { q } from "../src/db/client.js";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { CaseService } from "../src/domain/cases.js";
-import { ReviewerTaskService } from "../src/domain/reviewerTasks.js";
-import { AGENCY_C, CAUSE, CLIENT_C } from "../src/domain/codes.js";
-import type { Principal } from "../src/policy/permissions.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {q} from '../src/db/client.js';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {ReviewerTaskService} from '../src/domain/reviewerTasks.js';
+import {AGENCY_C, CAUSE, CLIENT_C} from '../src/domain/codes.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 async function world(n = 8) {
-  const { cfg, db, auth, svc, audit } = await bootWorld();
+  const {cfg, db, auth, svc, audit} = await bootWorld();
   const seeded = await seedDemo(db, cfg, auth, svc, n);
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
-  return { cfg, db, svc, audit, P, seeded };
+  return {cfg, db, svc, audit, P, seeded};
 }
 const byReviewNo = (db: any) =>
-  q<any>(db, "SELECT id, review_no, data FROM cases ORDER BY review_no");
+  q<any>(db, 'SELECT id, review_no, data FROM cases ORDER BY review_no');
 
 // ---------- DB-6 ----------
-test("DB-6.1: errors by element, cause, office and month add up to the case list", async () => {
+test('DB-6.1: errors by element, cause, office and month add up to the case list', async () => {
   const w = await world();
-  const sup = await w.P("supervisor@demo.example");
+  const sup = await w.P('supervisor@demo.example');
   const agency = AGENCY_C[0],
     client = CLIENT_C[0],
     neither = Number(
       Object.keys(CAUSE).find(
-        (k) => !AGENCY_C.includes(Number(k)) && !CLIENT_C.includes(Number(k)),
+        k => !AGENCY_C.includes(Number(k)) && !CLIENT_C.includes(Number(k)),
       ),
     );
   const [A, B] = [311, 363]; // two element codes
@@ -64,13 +63,13 @@ test("DB-6.1: errors by element, cause, office and month add up to the case list
     const d = JSON.parse(rows[i].data);
     d.findings = findings;
     await w.db.query(
-      "UPDATE cases SET stage=4, item8=2, error_amount=$2, data=$3 WHERE id=$1",
+      'UPDATE cases SET stage=4, item8=2, error_amount=$2, data=$3 WHERE id=$1',
       [rows[i].id, amt, JSON.stringify(d)],
     );
   }
   // One completed review with no error, one still open, one completed Negative review: none of these may add error dollars.
   await w.db.query(
-    "UPDATE cases SET stage=4, item8=1, error_amount=0 WHERE id=$1",
+    'UPDATE cases SET stage=4, item8=1, error_amount=0 WHERE id=$1',
     [rows[3].id],
   );
   await w.db.query(
@@ -80,7 +79,7 @@ test("DB-6.1: errors by element, cause, office and month add up to the case list
 
   const a = await w.svc.analytics(sup);
   const done = (await w.svc.list(sup)).filter(
-    (c: any) => c.stage >= 4 && c.type === "Active",
+    (c: any) => c.stage >= 4 && c.type === 'Active',
   );
   // The report counts the same reviews the case list shows.
   assert.equal(a.cases, 4);
@@ -107,13 +106,13 @@ test("DB-6.1: errors by element, cause, office and month add up to the case list
   assert.deepEqual(a.byCause[agency], {
     n: 2,
     dollars: 21000,
-    party: "agency",
+    party: 'agency',
   });
-  assert.deepEqual(a.byCause[client], { n: 1, dollars: 8000, party: "client" });
+  assert.deepEqual(a.byCause[client], {n: 1, dollars: 8000, party: 'client'});
   assert.deepEqual(a.byCause[neither], {
     n: 1,
     dollars: 15000,
-    party: "other",
+    party: 'other',
   });
   const elemTotal = Object.values(a.byElem).reduce(
     (t: number, e: any) => t + e.dollars,
@@ -126,24 +125,24 @@ test("DB-6.1: errors by element, cause, office and month add up to the case list
   assert.equal(
     elemTotal,
     a.errorDollars,
-    "element totals equal the error dollars",
+    'element totals equal the error dollars',
   );
   assert.equal(
     causeTotal,
     a.errorDollars,
-    "cause totals equal the error dollars",
+    'cause totals equal the error dollars',
   );
 
   // By office and by month, against the case list.
   const sum = (o: Record<string, any>, k: string) =>
     Object.values(o).reduce((t: number, b: any) => t + b[k], 0);
-  for (const key of ["n", "err", "dollars"])
+  for (const key of ['n', 'err', 'dollars'])
     assert.equal(
       sum(a.byOffice, key),
       sum(a.byMonth, key),
       `office and month agree on ${key}`,
     );
-  assert.equal(sum(a.byOffice, "n"), done.length);
+  assert.equal(sum(a.byOffice, 'n'), done.length);
   const officesInList = [...new Set(done.map((c: any) => c.office))].sort();
   assert.deepEqual(Object.keys(a.byOffice).sort(), officesInList);
   for (const c of done) {
@@ -158,113 +157,113 @@ test("DB-6.1: errors by element, cause, office and month add up to the case list
       `${c.sampleMonth} count`,
     );
   }
-  assert.equal(a.byOffice["Riverside County"].dollars, 20000);
-  assert.equal(a.byOffice["Lakeview County"].dollars, 9000);
-  assert.equal(a.byOffice["Harbor City"].dollars, 15000);
-  assert.equal(a.byOffice["Ridgeway County"].dollars, 0);
+  assert.equal(a.byOffice['Riverside County'].dollars, 20000);
+  assert.equal(a.byOffice['Lakeview County'].dollars, 9000);
+  assert.equal(a.byOffice['Harbor City'].dollars, 15000);
+  assert.equal(a.byOffice['Ridgeway County'].dollars, 0);
   assert.equal(
-    a.byOffice["Ridgeway County"].n,
+    a.byOffice['Ridgeway County'].n,
     1,
-    "a clean review counts as reviewed",
+    'a clean review counts as reviewed',
   );
-  assert.equal(a.byMonth["2026-05"].dollars, 20000);
-  assert.equal(a.byMonth["2026-08"].err, 0);
+  assert.equal(a.byMonth['2026-05'].dollars, 20000);
+  assert.equal(a.byMonth['2026-08'].err, 0);
   assert.equal(
-    a.byOffice["Summit County"],
+    a.byOffice['Summit County'],
     undefined,
-    "the Negative review is not in the report",
+    'the Negative review is not in the report',
   );
 });
 
 // ---------- DB-7 ----------
-test("DB-7.1: a state-system record, a household document and a client interview are stored with source and date and listed on the case", async () => {
+test('DB-7.1: a state-system record, a household document and a client interview are stored with source and date and listed on the case', async () => {
   const w = await world(4);
-  const rev = await w.P("reviewer1@demo.example");
+  const rev = await w.P('reviewer1@demo.example');
   const mine = (await w.svc.list(rev))[0];
   const add = (kind: string, outcome: string, info?: object) =>
     w.svc.addContact(rev, mine.id, kind, outcome, info);
-  await add("State system record", "Wage match shows 38 hours a week", {
-    source: "State wage database",
-    infoDate: "2026-09-30",
+  await add('State system record', 'Wage match shows 38 hours a week', {
+    source: 'State wage database',
+    infoDate: '2026-09-30',
   });
-  await add("Household document", "Pay stub for the week of 9/12", {
-    source: "Paper stub from the household",
-    infoDate: "2026-09-12",
+  await add('Household document', 'Pay stub for the week of 9/12', {
+    source: 'Paper stub from the household',
+    infoDate: '2026-09-12',
   });
-  await add("Interview", "Head of household confirmed two children at home", {
-    source: "Client interview by phone",
-    infoDate: "2026-10-05",
+  await add('Interview', 'Head of household confirmed two children at home', {
+    source: 'Client interview by phone',
+    infoDate: '2026-10-05',
   });
   const got = await w.svc.get(rev, mine.id);
   assert.equal(got.contacts.length, 3);
   const pick = (k: string) => got.contacts.find((c: any) => c.kind === k)!;
   assert.deepEqual(
-    [pick("State system record").source, pick("State system record").infoDate],
-    ["State wage database", "2026-09-30"],
+    [pick('State system record').source, pick('State system record').infoDate],
+    ['State wage database', '2026-09-30'],
   );
   assert.deepEqual(
-    [pick("Household document").source, pick("Household document").infoDate],
-    ["Paper stub from the household", "2026-09-12"],
+    [pick('Household document').source, pick('Household document').infoDate],
+    ['Paper stub from the household', '2026-09-12'],
   );
   assert.deepEqual(
-    [pick("Interview").source, pick("Interview").infoDate],
-    ["Client interview by phone", "2026-10-05"],
+    [pick('Interview').source, pick('Interview').infoDate],
+    ['Client interview by phone', '2026-10-05'],
   );
   for (const c of got.contacts)
-    assert.ok(c.at, "each record carries the time it was added");
+    assert.ok(c.at, 'each record carries the time it was added');
   assert.equal(
-    pick("Interview").outcome,
-    "Head of household confirmed two children at home",
+    pick('Interview').outcome,
+    'Head of household confirmed two children at home',
   );
-  assert.equal(pick("Interview").by, "Rosa Alvarez");
+  assert.equal(pick('Interview').by, 'Rosa Alvarez');
 });
 
 // ---------- DB-9 ----------
 test("DB-9.1: a reviewer's list shows every open task, missing document and nothing from another reviewer's cases", async () => {
   const w = await world(8);
   const tasks = new ReviewerTaskService(w.db, w.cfg, w.audit);
-  const rev = await w.P("reviewer1@demo.example"),
-    other = await w.P("reviewer2@demo.example");
+  const rev = await w.P('reviewer1@demo.example'),
+    other = await w.P('reviewer2@demo.example');
   const mine = new Set((await w.svc.list(rev)).map((c: any) => c.id));
   const mineAll = await q<any>(
     w.db,
-    "SELECT id, review_no FROM cases WHERE reviewer_id=$1 ORDER BY review_no",
+    'SELECT id, review_no FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
     [rev.id],
   );
   // The demo gives reviewer 1 cases 260001, 260003, 260005 and 260007: 3 + 3 + 4 + 3 open tasks and 2 + 2 + 3 + 2 missing documents.
   assert.deepEqual(
     mineAll.map((c: any) => c.review_no),
-    ["260001", "260003", "260005", "260007"],
+    ['260001', '260003', '260005', '260007'],
   );
   const list = await tasks.mine(rev);
   assert.equal(list.length, 22);
-  assert.equal(list.filter((t) => t.kind === "review_task").length, 13);
-  assert.equal(list.filter((t) => t.kind === "document").length, 9);
+  assert.equal(list.filter(t => t.kind === 'review_task').length, 13);
+  assert.equal(list.filter(t => t.kind === 'document').length, 9);
   assert.deepEqual(
-    [...new Set(list.map((t) => t.reviewNo))].sort(),
-    ["260001", "260003", "260005", "260007"],
+    [...new Set(list.map(t => t.reviewNo))].sort(),
+    ['260001', '260003', '260005', '260007'],
     "every one of the reviewer's cases is on the list",
   );
-  assert.ok(list.every((t) => mine.has(t.caseId)));
+  assert.ok(list.every(t => mine.has(t.caseId)));
   assert.ok(
-    list.every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.due)),
-    "each item has a due date",
+    list.every(t => /^\d{4}-\d{2}-\d{2}$/.test(t.due)),
+    'each item has a due date',
   );
   assert.deepEqual(
-    list.map((t) => t.due),
+    list.map(t => t.due),
     list
-      .map((t) => t.due)
+      .map(t => t.due)
       .slice()
       .sort(),
-    "the list runs from the earliest date",
+    'the list runs from the earliest date',
   );
   assert.equal(
-    new Set(list.map((t) => t.key)).size,
+    new Set(list.map(t => t.key)).size,
     22,
-    "each row has its own key",
+    'each row has its own key',
   );
   // The other reviewer sees their own 28 items and none of these.
   const theirs = await tasks.mine(other);
   assert.equal(theirs.length, 28);
-  assert.equal(theirs.filter((t) => mine.has(t.caseId)).length, 0);
+  assert.equal(theirs.filter(t => mine.has(t.caseId)).length, 0);
 });

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC
 # SPDX-License-Identifier: LicenseRef-Proprietary
 
-# @file Refuses a commit when a check tool is missing or a check fails: top matter, the script list, the API contract, formatting, Ruff, ShellCheck, shfmt, license lines (reuse lint) and the secrets scan.
+# @file Refuses a commit when a check tool is missing or a check fails: top matter, the script list, the API contract, formatting, code style (ESLint with the gts rules), Ruff, ShellCheck, shfmt, license lines (reuse lint) and the secrets scan.
 # @module .githooks/pre-commit
 # @remarks
 # Data handled: none; it runs code checks on the working tree.
@@ -24,6 +24,10 @@ npm run --silent check:api >/dev/null || {
 }
 npx prettier --check . >/dev/null || {
   echo "prettier: files are not formatted; run npm run format"
+  exit 1
+}
+npx eslint --config code_style_guide.js --quiet . || {
+  echo "eslint: code style errors; run npm run format, then fix what is left"
   exit 1
 }
 npm run --silent lint:py || exit 1

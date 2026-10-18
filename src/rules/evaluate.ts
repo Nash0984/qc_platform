@@ -9,8 +9,8 @@
  * Data handled: Household facts passed in by the caller, such as income and expense amounts, held in memory only. Protection: none; nothing is stored.
  * Access: none - pure computation.
  */
-import { evalExpr } from "./expr.js";
-import type { RuleSet } from "./ruleset.js";
+import {evalExpr} from './expr.js';
+import type {RuleSet} from './ruleset.js';
 import {
   RuleError,
   type Evaluation,
@@ -18,47 +18,47 @@ import {
   type Scope,
   type Tier,
   type TraceEntry,
-} from "./types.js";
+} from './types.js';
 
 /** Money is whole cents everywhere; a rule that yields anything else is a defect, not a rounding question. */
 function assertUnit(unit: string, v: unknown, id: string): void {
   const wholeCents = (x: unknown): boolean =>
-    typeof x === "number"
+    typeof x === 'number'
       ? Number.isSafeInteger(x)
       : x !== null &&
-        typeof x === "object" &&
+        typeof x === 'object' &&
         !Array.isArray(x) &&
         Object.values(x).every(
-          (y) => typeof y === "number" && Number.isSafeInteger(y),
+          y => typeof y === 'number' && Number.isSafeInteger(y),
         );
-  if (unit === "cents" && !wholeCents(v))
+  if (unit === 'cents' && !wholeCents(v))
     throw new RuleError(
-      "bad_type",
+      'bad_type',
       `Rule "${id}" is in cents but produced ${JSON.stringify(v)}`,
       id,
     );
   if (
-    unit === "percent" &&
-    typeof v === "number" &&
+    unit === 'percent' &&
+    typeof v === 'number' &&
     (!Number.isFinite(v) || Math.round(v * 10_000) / 10_000 !== v)
   )
     throw new RuleError(
-      "bad_type",
+      'bad_type',
       `Rule "${id}" is a percent with more than 4 decimals: ${v}`,
       id,
     );
-  if (unit === "bool" && typeof v !== "boolean")
+  if (unit === 'bool' && typeof v !== 'boolean')
     throw new RuleError(
-      "bad_type",
+      'bad_type',
       `Rule "${id}" is a boolean but produced ${JSON.stringify(v)}`,
       id,
     );
   if (
-    (unit === "count" || unit === "days" || unit === "months") &&
-    !(typeof v === "number" && Number.isSafeInteger(v))
+    (unit === 'count' || unit === 'days' || unit === 'months') &&
+    !(typeof v === 'number' && Number.isSafeInteger(v))
   )
     throw new RuleError(
-      "bad_type",
+      'bad_type',
       `Rule "${id}" is a whole number but produced ${JSON.stringify(v)}`,
       id,
     );
@@ -86,14 +86,14 @@ export function evaluate(
   const ref = (id: string): unknown => {
     if (id in values) return values[id];
     if (active.has(id))
-      throw new RuleError("cycle", `Rule "${id}" depends on itself`, id);
+      throw new RuleError('cycle', `Rule "${id}" depends on itself`, id);
     active.add(id);
     try {
-      const { rule, overrides } = rules.resolve(id, scope);
+      const {rule, overrides} = rules.resolve(id, scope);
       const below = rule.source.tier > minTier;
       if (below && opt.enforceTier)
         throw new RuleError(
-          "tier",
+          'tier',
           `Rule "${id}" is evidence tier ${rule.source.tier}; at most ${minTier} is allowed here`,
           id,
         );
@@ -102,7 +102,7 @@ export function evaluate(
         fact: (k: string) => {
           if (!(k in facts))
             throw new RuleError(
-              "missing_fact",
+              'missing_fact',
               `Input "${k}" was not provided`,
               id,
             );
@@ -116,13 +116,13 @@ export function evaluate(
         },
       };
       const v =
-        rule.kind === "parameter"
+        rule.kind === 'parameter'
           ? rule.value
           : evalExpr(
               rule.expr ??
                 (() => {
                   throw new RuleError(
-                    "bad_rule",
+                    'bad_rule',
                     `Rule "${id}" has no expression`,
                     id,
                   );
@@ -145,7 +145,7 @@ export function evaluate(
         citation: rule.source.citation,
         tier: rule.source.tier,
         belowTier: below,
-        overrides: overrides.map((o) => ({
+        overrides: overrides.map(o => ({
           layer: o.layer,
           jurisdiction: o.jurisdiction,
         })),
@@ -156,7 +156,7 @@ export function evaluate(
     }
   };
   for (const t of targets) ref(t);
-  return { values, trace };
+  return {values, trace};
 }
 
 /**
@@ -169,7 +169,7 @@ export function flipPoint(
   scope: Scope,
   target: string,
   factKey: string,
-  opt: { step?: number; limit?: number } = {},
+  opt: {step?: number; limit?: number} = {},
 ) {
   const step = opt.step ?? 100;
   const limit = opt.limit ?? 10_000_000;
@@ -179,7 +179,7 @@ export function flipPoint(
     const v = start + d;
     if (v < 0) return false;
     return (
-      evaluate(rules, { ...facts, [factKey]: v }, scope, [target]).values[
+      evaluate(rules, {...facts, [factKey]: v}, scope, [target]).values[
         target
       ] !== base
     );
@@ -199,10 +199,10 @@ export function flipPoint(
       delta: dir * hi,
       value: start + dir * hi,
       from: base,
-      to: evaluate(rules, { ...facts, [factKey]: start + dir * hi }, scope, [
+      to: evaluate(rules, {...facts, [factKey]: start + dir * hi}, scope, [
         target,
       ]).values[target],
     };
   };
-  return { base, up: search(1), down: search(-1) };
+  return {base, up: search(1), down: search(-1)};
 }

@@ -9,21 +9,20 @@
  * Data handled: synthetic test data only (demo staff accounts and invented lesson text).
  * Access: enforced by the application under test; the tests run as policy staff, supervisor, administrator and reviewer roles.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { apiEnv } from "./support.js";
-import { TrainingService } from "../src/domain/training.js";
-import { AlertService } from "../src/domain/alerts.js";
-import type { Principal } from "../src/policy/permissions.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
+import {TrainingService} from '../src/domain/training.js';
+import {AlertService} from '../src/domain/alerts.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 async function world() {
   const env = await apiEnv();
-  const { db, cfg, audit, auth } = env;
+  const {db, cfg, audit, auth} = env;
   const ids = Object.fromEntries(
-    ((await db.query("SELECT id, email FROM users")) as any).rows.map(
+    ((await db.query('SELECT id, email FROM users')) as any).rows.map(
       (r: any) => [r.email, r.id],
     ),
   ) as Record<string, string>;
@@ -31,31 +30,31 @@ async function world() {
     auth.principalOf(ids[email], 2, new Date());
   const alerts = new AlertService(db, cfg, audit);
   const training = new TrainingService(db, cfg, audit, alerts);
-  const author = await P("policy@demo.example");
-  const checker = await P("supervisor@demo.example");
-  const learner = await P("reviewer1@demo.example");
+  const author = await P('policy@demo.example');
+  const checker = await P('supervisor@demo.example');
+  const learner = await P('reviewer1@demo.example');
   const lesson = (over: Record<string, unknown> = {}) => ({
-    title: "Counting earned income",
-    body: "Earned income is counted before the deduction is applied. Check the pay stubs for the month.",
-    citations: ["7 CFR 273.9(b)(1)", "Handbook 310 s.621"],
+    title: 'Counting earned income',
+    body: 'Earned income is counted before the deduction is applied. Check the pay stubs for the month.',
+    citations: ['7 CFR 273.9(b)(1)', 'Handbook 310 s.621'],
     questions: [
       {
-        prompt: "Is earned income counted gross?",
-        options: ["Yes", "No"],
+        prompt: 'Is earned income counted gross?',
+        options: ['Yes', 'No'],
         correct: 0,
       },
       {
-        prompt: "Which month is reviewed?",
-        options: ["Sample", "Budget", "Next"],
+        prompt: 'Which month is reviewed?',
+        options: ['Sample', 'Budget', 'Next'],
         correct: 0,
       },
     ],
     ...over,
   });
   const mod = async (over: Record<string, unknown> = {}) => {
-    const { id } = await training.createModule(author, {
-      code: "T1",
-      title: "Earned income basics",
+    const {id} = await training.createModule(author, {
+      code: 'T1',
+      title: 'Earned income basics',
       passScore: 70,
       maxAttempts: 2,
       validMonths: 12,
@@ -73,10 +72,10 @@ async function world() {
       await training.verifyLesson(
         checker,
         l.id,
-        "Checked against the cited sections",
+        'Checked against the cited sections',
       );
     await training.publish(checker, id);
-    return { id, lessons: g.lessons.map((l: any) => l.id as string) };
+    return {id, lessons: g.lessons.map((l: any) => l.id as string)};
   };
   return {
     ...env,
@@ -95,80 +94,80 @@ async function world() {
 const rows = async (w: any, sql: string, args: unknown[] = []) =>
   ((await w.db.query(sql, args)) as any).rows;
 
-test("X-17.1: a lesson keeps its cited sources, and a lesson with no cited source cannot be verified", async () => {
+test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited source cannot be verified', async () => {
   const w = await world();
   const id = await w.mod({
     lessons: [
       w.lesson(),
-      w.lesson({ title: "A lesson with no source", citations: [] }),
+      w.lesson({title: 'A lesson with no source', citations: []}),
     ],
   });
   const g = await w.training.get(w.author, id);
   assert.deepEqual(g.lessons[0].citations, [
-    "7 CFR 273.9(b)(1)",
-    "Handbook 310 s.621",
+    '7 CFR 273.9(b)(1)',
+    'Handbook 310 s.621',
   ]);
   assert.deepEqual(g.lessons[1].citations, []);
   await assert.rejects(
     w.training.verifyLesson(
       w.checker,
       g.lessons[1].id,
-      "Checked against nothing at all",
+      'Checked against nothing at all',
     ),
     (e: any) =>
-      e.code === "no_citations" && /cannot be verified/.test(e.message),
+      e.code === 'no_citations' && /cannot be verified/.test(e.message),
   );
   assert.equal(
     (await w.training.get(w.author, id)).lessons[1].verification,
-    "pending",
+    'pending',
   );
   await w.training.verifyLesson(
     w.checker,
     g.lessons[0].id,
-    "Checked against the cited sections",
+    'Checked against the cited sections',
   );
   assert.equal(
     (await w.training.get(w.author, id)).lessons[0].verification,
-    "verified",
+    'verified',
   );
   await assert.rejects(
     w.training.verifyLesson(
       w.author,
       g.lessons[0].id,
-      "Checked my own lesson twice",
+      'Checked my own lesson twice',
     ),
-    (e: any) => e.code === "forbidden",
-    "the author cannot verify their own lesson",
+    (e: any) => e.code === 'forbidden',
+    'the author cannot verify their own lesson',
   );
   await assert.rejects(
     w.training.createModule(w.learner, {
-      code: "X",
-      title: "Not allowed",
+      code: 'X',
+      title: 'Not allowed',
       lessons: [],
     }),
-    (e: any) => e.code === "forbidden",
+    (e: any) => e.code === 'forbidden',
   );
 });
 
-test("X-17.4: the server scores the answers: a posted score is ignored", async () => {
+test('X-17.4: the server scores the answers: a posted score is ignored', async () => {
   const w = await world();
-  const { id, lessons } = await w.published();
-  const jar = await w.signin("reviewer1@demo.example");
-  const r = await w.call(jar, "POST", `/api/training/modules/${id}/attempt`, {
-    answers: { [lessons[0]]: [0, 1] },
+  const {id, lessons} = await w.published();
+  const jar = await w.signin('reviewer1@demo.example');
+  const r = await w.call(jar, 'POST', `/api/training/modules/${id}/attempt`, {
+    answers: {[lessons[0]]: [0, 1]},
     score: 100,
     passed: true,
   });
   assert.equal(r.status, 200);
-  assert.equal(r.json.score, 50, "one of two answers is right");
+  assert.equal(r.json.score, 50, 'one of two answers is right');
   assert.equal(r.json.passed, false);
   assert.equal(r.json.passScore, 70);
   const done = await rows(
     w,
-    "SELECT status, best_score, attempts FROM training_completions",
+    'SELECT status, best_score, attempts FROM training_completions',
   );
   assert.equal(done.length, 1);
-  assert.equal(done[0].status, "failed");
+  assert.equal(done[0].status, 'failed');
   assert.equal(done[0].best_score, 50);
   assert.equal(done[0].attempts, 1);
   // The learner's view of the lessons holds no answers.
@@ -176,33 +175,33 @@ test("X-17.4: the server scores the answers: a posted score is ignored", async (
   assert.equal(view.lessons[0].questions[0].correct, undefined);
   assert.equal(
     view.lessons[0].questions[0].prompt,
-    "Is earned income counted gross?",
+    'Is earned income counted gross?',
   );
 });
 
-test("X-17.4: the pass score decides, and a failed last attempt blocks another try until a supervisor resets it", async () => {
+test('X-17.4: the pass score decides, and a failed last attempt blocks another try until a supervisor resets it', async () => {
   const w = await world();
-  const { id, lessons } = await w.published();
-  const wrong = { [lessons[0]]: [1, 1] };
-  const half = { [lessons[0]]: [0, 1] };
-  const all = { [lessons[0]]: [0, 0] };
+  const {id, lessons} = await w.published();
+  const wrong = {[lessons[0]]: [1, 1]};
+  const half = {[lessons[0]]: [0, 1]};
+  const all = {[lessons[0]]: [0, 0]};
   assert.equal((await w.training.attempt(w.learner, id, wrong)).score, 0);
   const second = await w.training.attempt(w.learner, id, half);
   assert.equal(second.score, 50);
   assert.equal(second.passed, false);
   await assert.rejects(
     w.training.attempt(w.learner, id, all),
-    (e: any) => e.code === "no_attempts",
-    "two attempts are the limit, so a perfect third try is refused",
+    (e: any) => e.code === 'no_attempts',
+    'two attempts are the limit, so a perfect third try is refused',
   );
   assert.equal(
-    (await rows(w, "SELECT attempts FROM training_completions"))[0].attempts,
+    (await rows(w, 'SELECT attempts FROM training_completions'))[0].attempts,
     2,
   );
   await assert.rejects(
     w.training.resetAttempts(w.learner, id, w.learner.id),
-    (e: any) => e.code === "forbidden",
-    "a learner cannot reset their own attempts",
+    (e: any) => e.code === 'forbidden',
+    'a learner cannot reset their own attempts',
   );
   await w.training.resetAttempts(w.checker, id, w.learner.id);
   const pass = await w.training.attempt(w.learner, id, all);
@@ -210,26 +209,26 @@ test("X-17.4: the pass score decides, and a failed last attempt blocks another t
   assert.equal(pass.passed, true);
   await assert.rejects(
     w.training.attempt(w.learner, id, all),
-    (e: any) => e.code === "already_passed",
+    (e: any) => e.code === 'already_passed',
   );
 });
 
-test("X-17.5: an expired test certificate triggers a refresher reminder, once, and not before the window", async () => {
+test('X-17.5: an expired test certificate triggers a refresher reminder, once, and not before the window', async () => {
   const w = await world();
-  const admin = await w.P("admin@demo.example");
+  const admin = await w.P('admin@demo.example');
   await w.alerts.createRule(admin, {
-    name: "Training refresher",
-    trigger: "training_refresher",
+    name: 'Training refresher',
+    trigger: 'training_refresher',
     threshold: null,
-    recipients: ["reviewer"],
-    channels: ["in_app"],
+    recipients: ['reviewer'],
+    channels: ['in_app'],
   });
-  const { id, lessons } = await w.published();
-  await w.training.attempt(w.learner, id, { [lessons[0]]: [0, 0] });
+  const {id, lessons} = await w.published();
+  await w.training.attempt(w.learner, id, {[lessons[0]]: [0, 0]});
   const cert = (
     await rows(
       w,
-      "SELECT id, expires_on::text AS exp FROM training_certificates",
+      'SELECT id, expires_on::text AS exp FROM training_certificates',
     )
   )[0];
   const exp = new Date(`${cert.exp}T00:00:00Z`);
@@ -238,7 +237,7 @@ test("X-17.5: an expired test certificate triggers a refresher reminder, once, a
   assert.equal(
     (await w.training.refresherSweep(on(-31))).reminded,
     0,
-    "31 days out is too early",
+    '31 days out is too early',
   );
   assert.equal((await w.alerts.inbox(w.learner)).length, 0);
   assert.equal((await w.training.refresherSweep(on(-30))).reminded, 1);
@@ -251,81 +250,81 @@ test("X-17.5: an expired test certificate triggers a refresher reminder, once, a
   assert.equal(
     (await w.training.refresherSweep(on(-10))).reminded,
     0,
-    "one reminder per certificate",
+    'one reminder per certificate',
   );
   // A certificate that has already run out also gets its reminder, in its own words.
   await w.db.query(
-    "UPDATE training_certificates SET refresher_sent_on=NULL, expires_on=$2 WHERE id=$1",
-    [cert.id, "2020-01-31"],
+    'UPDATE training_certificates SET refresher_sent_on=NULL, expires_on=$2 WHERE id=$1',
+    [cert.id, '2020-01-31'],
   );
   await w.db.query("UPDATE alerts SET resolved_at=now(), status='resolved'");
-  assert.equal((await w.training.refresherSweep("2020-02-15")).reminded, 1);
+  assert.equal((await w.training.refresherSweep('2020-02-15')).reminded, 1);
   assert.equal(
-    (await rows(w, "SELECT message FROM alerts WHERE resolved_at IS NULL"))[0]
+    (await rows(w, 'SELECT message FROM alerts WHERE resolved_at IS NULL'))[0]
       .message,
-    "Training T1: your training certificate ran out on 2020-01-31. Take the module again.",
+    'Training T1: your training certificate ran out on 2020-01-31. Take the module again.',
   );
   // Taking the module again replaces the certificate and closes the reminder.
-  await w.training.attempt(w.learner, id, { [lessons[0]]: [0, 0] });
+  await w.training.attempt(w.learner, id, {[lessons[0]]: [0, 0]});
   const certs = await rows(
     w,
-    "SELECT status FROM training_certificates ORDER BY issued_on, status",
+    'SELECT status FROM training_certificates ORDER BY issued_on, status',
   );
   assert.deepEqual(certs.map((c: any) => c.status).sort(), [
-    "current",
-    "superseded",
+    'current',
+    'superseded',
   ]);
   assert.equal(
-    (await rows(w, "SELECT 1 FROM alerts WHERE resolved_at IS NULL")).length,
+    (await rows(w, 'SELECT 1 FROM alerts WHERE resolved_at IS NULL')).length,
     0,
   );
 });
 
-test("X-17.7: an unchecked lesson shows as pending, and the module cannot be published until every lesson is checked", async () => {
+test('X-17.7: an unchecked lesson shows as pending, and the module cannot be published until every lesson is checked', async () => {
   const w = await world();
   const id = await w.mod({
-    lessons: [w.lesson(), w.lesson({ title: "Second lesson on income" })],
+    lessons: [w.lesson(), w.lesson({title: 'Second lesson on income'})],
   });
   const draft = await w.training.get(w.author, id);
   assert.deepEqual(
     draft.lessons.map((l: any) => l.verification),
-    ["pending", "pending"],
+    ['pending', 'pending'],
   );
   await assert.rejects(
     w.training.publish(w.checker, id),
     (e: any) =>
-      e.code === "unverified" &&
-      e.message === "Every lesson must be verified before publishing",
+      e.code === 'unverified' &&
+      e.message === 'Every lesson must be verified before publishing',
   );
   await w.training.verifyLesson(
     w.checker,
     draft.lessons[0].id,
-    "Checked against the cited sections",
+    'Checked against the cited sections',
   );
   assert.deepEqual(
     (await w.training.get(w.author, id)).lessons.map(
       (l: any) => l.verification,
     ),
-    ["verified", "pending"],
+    ['verified', 'pending'],
   );
   await assert.rejects(
     w.training.publish(w.checker, id),
-    (e: any) => e.code === "unverified",
+    (e: any) => e.code === 'unverified',
   );
   await assert.rejects(
     w.training.get(w.learner, id),
-    (e: any) => e.code === "not_found",
-    "learners never see an unpublished module",
+    (e: any) => e.code === 'not_found',
+    'learners never see an unpublished module',
   );
   await w.training.verifyLesson(
     w.checker,
     draft.lessons[1].id,
-    "Checked against the cited sections",
+    'Checked against the cited sections',
   );
   await w.training.publish(w.checker, id);
   const live = await w.training.get(w.learner, id);
   assert.deepEqual(
     live.lessons.map((l: any) => l.verification),
-    ["verified", "verified"],
+    ['verified', 'verified'],
   );
 });

@@ -14,7 +14,7 @@
 export function citedSections(see: string): string[] {
   const out: string[] = [];
   const add = (s: string) => {
-    const t = s.replace(/\.$/, "");
+    const t = s.replace(/\.$/, '');
     if (t && !out.includes(t)) out.push(t);
   };
   for (const m of see.matchAll(/Handbook\s+\d{3}\s+ss?\.\s*([\d.,\s]+)/g))
@@ -28,9 +28,9 @@ export function citedSections(see: string): string[] {
 export function seeText(source: string): string {
   const head = source.slice(
     0,
-    source.indexOf("*/") > 0 ? source.indexOf("*/") : 4000,
+    source.indexOf('*/') > 0 ? source.indexOf('*/') : 4000,
   );
   return [...head.matchAll(/^\s*\*\s*@see\s+(.+)$/gm)]
-    .map((m) => m[1]!)
-    .join("; ");
+    .map(m => m[1]!)
+    .join('; ');
 }

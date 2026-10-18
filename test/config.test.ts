@@ -9,110 +9,108 @@
  * Data handled: none (configuration files only).
  * Access: none - pure computation.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {
   AgencyConfigSchema,
   loadStateConfig,
   mergeConfig,
-} from "../src/config.js";
+} from '../src/config.js';
 
-test("Delaware starts from its own files: its identity, the shared roles, and no invented choices", () => {
-  const de = loadStateConfig("de"),
-    demo = loadStateConfig("demo");
-  assert.equal(de.brand.stateCode, "DE");
-  assert.equal(de.brand.stateFips, "10");
-  assert.equal(de.agencyId, "delaware");
-  assert.deepEqual(de.roles, demo.roles, "the shared starting roles");
+test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
+  const de = loadStateConfig('de'),
+    demo = loadStateConfig('demo');
+  assert.equal(de.brand.stateCode, 'DE');
+  assert.equal(de.brand.stateFips, '10');
+  assert.equal(de.agencyId, 'delaware');
+  assert.deepEqual(de.roles, demo.roles, 'the shared starting roles');
   assert.equal(
     de.workflow.returnedReopensAt,
     undefined,
-    "Delaware has not chosen where a Regional Office return reopens, so none is set",
+    'Delaware has not chosen where a Regional Office return reopens, so none is set',
   );
   assert.equal(
     de.documents?.keepDays,
     undefined,
-    "no retention period until Delaware sets one, so nothing is ever scheduled for disposal",
+    'no retention period until Delaware sets one, so nothing is ever scheduled for disposal',
   );
   assert.notEqual(de.brand.agency, demo.brand.agency);
 });
-test("merging: objects change one value, arrays are replaced whole; a loop, a missing folder or both brand modes are refused", () => {
+test('merging: objects change one value, arrays are replaced whole; a loop, a missing folder or both brand modes are refused', () => {
   assert.deepEqual(
-    mergeConfig({ a: { x: 1, y: 2 }, l: [1, 2] }, { a: { y: 3 }, l: [9] }),
-    { a: { x: 1, y: 3 }, l: [9] },
+    mergeConfig({a: {x: 1, y: 2}, l: [1, 2]}, {a: {y: 3}, l: [9]}),
+    {a: {x: 1, y: 3}, l: [9]},
   );
   assert.throws(
-    () => loadStateConfig("nowhere"),
+    () => loadStateConfig('nowhere'),
     /Cannot load the configuration/,
   );
   assert.throws(
-    () => loadStateConfig("../etc"),
+    () => loadStateConfig('../etc'),
     /not a State folder name|Cannot load/,
   );
-  const d = mkdtempSync(join(tmpdir(), "st-"));
+  const d = mkdtempSync(join(tmpdir(), 'st-'));
   writeFileSync(
-    join(d, "policy.json"),
-    JSON.stringify({ extends: "./policy.json" }),
+    join(d, 'policy.json'),
+    JSON.stringify({extends: './policy.json'}),
   );
-  writeFileSync(join(d, "deployment.json"), "{}");
+  writeFileSync(join(d, 'deployment.json'), '{}');
   assert.throws(() => loadStateConfig(d), /loop/);
-  const e = mkdtempSync(join(tmpdir(), "st-"));
+  const e = mkdtempSync(join(tmpdir(), 'st-'));
   writeFileSync(
-    join(e, "policy.json"),
-    JSON.stringify({ extends: join(process.cwd(), "config/policy/base.json") }),
+    join(e, 'policy.json'),
+    JSON.stringify({extends: join(process.cwd(), 'config/policy/base.json')}),
   );
   writeFileSync(
-    join(e, "deployment.json"),
+    join(e, 'deployment.json'),
     JSON.stringify({
-      agencyId: "x",
-      environment: "test",
+      agencyId: 'x',
+      environment: 'test',
       brand: {
-        product: "p",
-        agency: "a",
-        stateFips: "10",
-        stateName: "S",
-        stateCode: "DE",
+        product: 'p',
+        agency: 'a',
+        stateFips: '10',
+        stateName: 'S',
+        stateCode: 'DE',
         federalOnly: true,
-        accent: "#1b1b1b",
+        accent: '#1b1b1b',
       },
     }),
   );
   assert.throws(() => loadStateConfig(e), /federalOnly/);
 });
 
-import { openDecisions } from "../src/domain/deployment.js";
-test("open decisions are read from the configuration: Delaware lists what it has not chosen, and a decided value drops off the list", () => {
-  const de = loadStateConfig("de");
-  const keys = openDecisions(de).map((d) => d.key);
+import {openDecisions} from '../src/domain/deployment.js';
+test('open decisions are read from the configuration: Delaware lists what it has not chosen, and a decided value drops off the list', () => {
+  const de = loadStateConfig('de');
+  const keys = openDecisions(de).map(d => d.key);
   for (const k of [
-    "identity_provider",
-    "break_glass",
-    "returned_reopens_at",
-    "retention",
-    "holidays",
-    "notification_provider",
-    "return_address",
-    "environment",
+    'identity_provider',
+    'break_glass',
+    'returned_reopens_at',
+    'retention',
+    'holidays',
+    'notification_provider',
+    'return_address',
+    'environment',
   ])
     assert.ok(keys.includes(k), k);
-  assert.ok(!keys.includes("state_code"));
-  de.workflow.returnedReopensAt = "determination";
-  assert.ok(!openDecisions(de).some((d) => d.key === "returned_reopens_at"));
+  assert.ok(!keys.includes('state_code'));
+  de.workflow.returnedReopensAt = 'determination';
+  assert.ok(!openDecisions(de).some(d => d.key === 'returned_reopens_at'));
   assert.ok(
-    openDecisions(de).find((d) => d.key === "identity_provider")!.blocksGoLive,
+    openDecisions(de).find(d => d.key === 'identity_provider')!.blocksGoLive,
   );
 });
 
-test("the API contract is public by default, a State can turn it off, and a non-yes-or-no value is refused", () => {
-  assert.equal(loadStateConfig("demo").apiDocs.public, true);
+test('the API contract is public by default, a State can turn it off, and a non-yes-or-no value is refused', () => {
+  assert.equal(loadStateConfig('demo').apiDocs.public, true);
   assert.equal(
-    AgencyConfigSchema.shape.apiDocs.parse({ public: false }).public,
+    AgencyConfigSchema.shape.apiDocs.parse({public: false}).public,
     false,
   );
-  assert.throws(() =>
-    AgencyConfigSchema.shape.apiDocs.parse({ public: "yes" }),
-  );
+  assert.throws(() => AgencyConfigSchema.shape.apiDocs.parse({public: 'yes'}));
 });

@@ -9,36 +9,36 @@
  * Data handled: synthetic test data only (a made-up question, a fake model, demo cases and the rule files).
  * Access: runs as the demo reviewer.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { apiEnv } from "./support.js";
-import { readFileSync, readdirSync } from "node:fs";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
+import {readFileSync, readdirSync} from 'node:fs';
 import {
   AgencyConfigSchema,
   loadStateConfig,
   validateInvariants,
-} from "../src/config.js";
-import { guardFetch } from "../src/outbound.js";
+} from '../src/config.js';
+import {guardFetch} from '../src/outbound.js';
 import {
   bookInterpreter,
   registerInterpreterProvider,
-} from "../src/domain/interpreterVendor.js";
-import { readRuleFiles } from "../src/rules/store.js";
-import { workCase } from "./caseWorkFixture.js";
-import { PolicyChatService } from "../src/domain/policyChat/service.js";
-import type { ModelProvider } from "../src/domain/policyChat/provider.js";
+} from '../src/domain/interpreterVendor.js';
+import {readRuleFiles} from '../src/rules/store.js';
+import {workCase} from './caseWorkFixture.js';
+import {PolicyChatService} from '../src/domain/policyChat/service.js';
+import type {ModelProvider} from '../src/domain/policyChat/provider.js';
 
-async function chatWith(compose: ModelProvider["compose"]) {
+async function chatWith(compose: ModelProvider['compose']) {
   const e = await apiEnv();
   const provider: ModelProvider = {
-    id: "fake-model-1",
+    id: 'fake-model-1',
     configured: () => true,
     compose,
   };
   (e.cfg as any).policyChat = {
     ...(e.cfg as any).policyChat,
     enabled: true,
-    provider: "fake",
+    provider: 'fake',
     maxPassages: 6,
   };
   const chat = new PolicyChatService(
@@ -46,64 +46,64 @@ async function chatWith(compose: ModelProvider["compose"]) {
     e.cfg,
     e.audit,
     e.svc,
-    () => "2026-10-15",
-    { fake: () => provider },
+    () => '2026-10-15',
+    {fake: () => provider},
   );
   const id = (
-    await e.db.query<{ id: string }>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
   ).rows[0].id;
-  return { e, chat, p: await e.auth.principalOf(id, 2, new Date()) };
+  return {e, chat, p: await e.auth.principalOf(id, 2, new Date())};
 }
 
-test("X-19.12: a half-covered question names the part the rules do not cover", async () => {
-  const w = await chatWith(async (i) => ({
-    text: "The standard deduction is in the cited passage.",
+test('X-19.12: a half-covered question names the part the rules do not cover', async () => {
+  const w = await chatWith(async i => ({
+    text: 'The standard deduction is in the cited passage.',
     cites: [i.passages[0].id],
   }));
   const r: any = await w.chat.ask(w.p, {
     question:
-      "What is the standard deduction for a household, and what is the bus fare in Atlantis?",
+      'What is the standard deduction for a household, and what is the bus fare in Atlantis?',
   });
-  assert.match(JSON.stringify(r.notCoveredBySources ?? ""), /bus fare/i);
+  assert.match(JSON.stringify(r.notCoveredBySources ?? ''), /bus fare/i);
 });
 
-test("X-19.12: when the model engine fails, the chat refuses and gives no weaker answer", async () => {
+test('X-19.12: when the model engine fails, the chat refuses and gives no weaker answer', async () => {
   const w = await chatWith(async () => {
-    throw new Error("engine down");
+    throw new Error('engine down');
   });
   const r: any = await w.chat.ask(w.p, {
-    question: "What is the standard deduction for a household?",
+    question: 'What is the standard deduction for a household?',
   });
-  assert.equal(r.mode, "no_answer");
+  assert.equal(r.mode, 'no_answer');
   assert.equal(r.passages.length, 0);
 });
 
-test("X-19.13: desk aids come from a generator that prints the rule edition and manual section", async () => {
-  const m = await import("../src/domain/deskAids.js" as string);
-  assert.equal(typeof m.generateDeskAid, "function");
+test('X-19.13: desk aids come from a generator that prints the rule edition and manual section', async () => {
+  const m = await import('../src/domain/deskAids.js' as string);
+  assert.equal(typeof m.generateDeskAid, 'function');
 });
 
-test("X-19.14: filed chat exchanges carry a retention date and a hold", async () => {
+test('X-19.14: filed chat exchanges carry a retention date and a hold', async () => {
   const e = await apiEnv();
   const cols = (
-    await e.db.query<{ column_name: string }>(
+    await e.db.query<{column_name: string}>(
       "SELECT column_name FROM information_schema.columns WHERE table_name='policy_chat_exchanges'",
     )
-  ).rows.map((r) => r.column_name);
-  assert.ok(cols.includes("keep_until"));
-  assert.ok(cols.includes("hold"));
+  ).rows.map(r => r.column_name);
+  assert.ok(cols.includes('keep_until'));
+  assert.ok(cols.includes('hold'));
 });
 
-test("X-21.1: the deployment file lists the outbound hosts the deployment may call", async () => {
-  assert.ok("outboundHosts" in AgencyConfigSchema.shape);
+test('X-21.1: the deployment file lists the outbound hosts the deployment may call', async () => {
+  assert.ok('outboundHosts' in AgencyConfigSchema.shape);
   // Nothing may leave until the State lists a host.
-  assert.deepEqual(loadStateConfig("demo").outboundHosts, []);
+  assert.deepEqual(loadStateConfig('demo').outboundHosts, []);
   for (const bad of [
-    "https://api.state.example",
-    "*.state.example",
-    "api.state.example/v1",
+    'https://api.state.example',
+    '*.state.example',
+    'api.state.example/v1',
   ])
     assert.equal(
       AgencyConfigSchema.shape.outboundHosts.safeParse([bad]).success,
@@ -111,78 +111,77 @@ test("X-21.1: the deployment file lists the outbound hosts the deployment may ca
       bad,
     );
   // Start-up check: a named AI provider whose host is not listed is refused.
-  const c = loadStateConfig("demo");
-  c.policyChat = { ...c.policyChat!, enabled: true, provider: "anthropic" };
-  assert.ok(validateInvariants(c).some((m) => m.includes("api.anthropic.com")));
-  c.outboundHosts = ["api.anthropic.com"];
-  assert.ok(!validateInvariants(c).some((m) => m.includes("outboundHosts")));
+  const c = loadStateConfig('demo');
+  c.policyChat = {...c.policyChat!, enabled: true, provider: 'anthropic'};
+  assert.ok(validateInvariants(c).some(m => m.includes('api.anthropic.com')));
+  c.outboundHosts = ['api.anthropic.com'];
+  assert.ok(!validateInvariants(c).some(m => m.includes('outboundHosts')));
   // The interpreter service gets a fetch that refuses an unlisted host, so nothing is sent and the request stays open.
   let vendorCalls = 0;
   registerInterpreterProvider({
-    name: "x21-vendor",
+    name: 'x21-vendor',
     async book(_req, ctx) {
-      await ctx.fetch("https://interpreters.vendor.example/book");
+      await ctx.fetch('https://interpreters.vendor.example/book');
       vendorCalls++;
-      return { result: "booked", reference: "R1", scheduledFor: null };
+      return {result: 'booked', reference: 'R1', scheduledFor: null};
     },
   });
   const req = {
-    language: "es",
-    serviceType: "phone",
-    context: "interview",
+    language: 'es',
+    serviceType: 'phone',
+    context: 'interview',
     neededOn: null,
   };
   assert.equal(
     (
       await bookInterpreter(req, {
-        provider: "x21-vendor",
+        provider: 'x21-vendor',
         production: false,
-        outboundHosts: ["llm.state.example"],
+        outboundHosts: ['llm.state.example'],
       })
     ).result,
-    "unavailable",
+    'unavailable',
   );
   assert.equal(vendorCalls, 0);
   // With every host blocked except the State's list, a case runs a full review cycle through release.
-  const listed = "llm.state.example";
+  const listed = 'llm.state.example';
   const sent: string[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = guardFetch([listed], (async (u: unknown) => {
     sent.push(String(u));
-    return new Response("{}");
+    return new Response('{}');
   }) as typeof fetch);
   try {
-    const e = await apiEnv((cfg) => {
+    const e = await apiEnv(cfg => {
       cfg.outboundHosts = [listed];
     });
     const id = async (m: string) =>
       (
-        await e.db.query<{ id: string }>(
-          "SELECT id FROM users WHERE email=$1",
-          [m],
-        )
+        await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+          m,
+        ])
       ).rows[0].id;
     const P = async (m: string) =>
       e.auth.principalOf(await id(m), 2, new Date());
-    const rev = await P("reviewer1@demo.example"),
-      sup = await P("supervisor@demo.example"),
-      dir = await P("director@demo.example");
-    const caseId = (await e.svc.list(rev)).find((x) => x.stage === 0)!.id;
+    const rev = await P('reviewer1@demo.example'),
+      sup = await P('supervisor@demo.example'),
+      dir = await P('director@demo.example');
+    const caseId = (await e.svc.list(rev)).find(x => x.stage === 0)!.id;
     await workCase(e.svc, rev, caseId);
-    await e.svc.clearance(sup, caseId, { decision: "cleared" });
+    await e.svc.clearance(sup, caseId, {decision: 'cleared'});
     const t = await e.svc.draftTransmittal(dir, 2026);
     await e.svc.approveTransmittal(dir, t.id);
     const row = (
-      await e.db.query<{ transmitted_at: unknown }>(
-        "SELECT transmitted_at FROM cases WHERE id=$1",
+      await e.db.query<{transmitted_at: unknown}>(
+        'SELECT transmitted_at FROM cases WHERE id=$1',
         [caseId],
       )
     ).rows[0];
-    assert.ok(row.transmitted_at, "the case is released");
-    assert.deepEqual(sent, [], "the review cycle called no outside host");
+    assert.ok(row.transmitted_at, 'the case is released');
+    assert.deepEqual(sent, [], 'the review cycle called no outside host');
     await assert.rejects(
-      globalThis.fetch("https://vendor.example/collect"),
-      (err: any) => err.code === "OUTBOUND_HOST_BLOCKED",
+      globalThis.fetch('https://vendor.example/collect'),
+      (err: any) => err.code === 'OUTBOUND_HOST_BLOCKED',
     );
     await globalThis.fetch(`https://${listed}/v1/messages`);
     assert.deepEqual(sent, [`https://${listed}/v1/messages`]);
@@ -191,37 +190,36 @@ test("X-21.1: the deployment file lists the outbound hosts the deployment may ca
   }
 });
 
-test("X-21.3: a release is a versioned package that lists the rule editions it carries", async () => {
-  const { buildReleasePackage } =
-    await import("../src/domain/releasePackage.js");
-  const rulesDir = new URL("../config/rules/", import.meta.url);
+test('X-21.3: a release is a versioned package that lists the rule editions it carries', async () => {
+  const {buildReleasePackage} = await import('../src/domain/releasePackage.js');
+  const rulesDir = new URL('../config/rules/', import.meta.url);
   const version = JSON.parse(
-    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
   ).version;
   const input = {
     version,
-    commit: "0123456789abcdef0123456789abcdef01234567",
+    commit: '0123456789abcdef0123456789abcdef01234567',
     ruleFiles: readdirSync(rulesDir)
-      .filter((f) => f.endsWith(".json"))
-      .map((file) => ({
+      .filter(f => f.endsWith('.json'))
+      .map(file => ({
         file,
-        text: readFileSync(new URL(file, rulesDir), "utf8"),
+        text: readFileSync(new URL(file, rulesDir), 'utf8'),
       })),
     changeNotes: {
-      file: "docs/CHANGELOG.md",
-      text: "## 2026-10-17 Release\n\n- A change.\n",
+      file: 'docs/CHANGELOG.md',
+      text: '## 2026-10-17 Release\n\n- A change.\n',
     },
   };
   const m = buildReleasePackage(input);
   assert.equal(m.version, version);
   assert.equal(m.commit, input.commit);
-  assert.equal(m.changeNotes.latest, "2026-10-17 Release");
+  assert.equal(m.changeNotes.latest, '2026-10-17 Release');
   // Every rule edition in config/rules, once, with its effective dates and source hash.
   const rules = readRuleFiles();
   assert.equal(m.editions.length, rules.length);
-  for (const { file, rule } of rules) {
+  for (const {file, rule} of rules) {
     const ed = m.editions.filter(
-      (x) =>
+      x =>
         x.id === rule.id &&
         x.layer === rule.layer &&
         x.jurisdiction === rule.jurisdiction &&
@@ -239,23 +237,23 @@ test("X-21.3: a release is a versioned package that lists the rule editions it c
   assert.deepEqual(buildReleasePackage(input), m);
   const first = input.ruleFiles[0];
   const j = JSON.parse(first.text);
-  j.rules[0].effective.to = "2099-12-31";
+  j.rules[0].effective.to = '2099-12-31';
   const changed = buildReleasePackage({
     ...input,
     ruleFiles: [
-      { file: first.file, text: JSON.stringify(j) },
+      {file: first.file, text: JSON.stringify(j)},
       ...input.ruleFiles.slice(1),
     ],
   });
   assert.notEqual(
-    changed.ruleFiles.find((f) => f.file === first.file)!.sha256,
-    m.ruleFiles.find((f) => f.file === first.file)!.sha256,
+    changed.ruleFiles.find(f => f.file === first.file)!.sha256,
+    m.ruleFiles.find(f => f.file === first.file)!.sha256,
   );
   assert.equal(
-    changed.editions.filter((x) => x.effectiveTo === "2099-12-31").length,
+    changed.editions.filter(x => x.effectiveTo === '2099-12-31').length,
     1,
   );
   // A package without a version or a full commit id is refused.
-  assert.throws(() => buildReleasePackage({ ...input, version: "latest" }));
-  assert.throws(() => buildReleasePackage({ ...input, commit: "abc123" }));
+  assert.throws(() => buildReleasePackage({...input, version: 'latest'}));
+  assert.throws(() => buildReleasePackage({...input, commit: 'abc123'}));
 });

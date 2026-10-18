@@ -9,14 +9,14 @@
  * Data handled: synthetic test data only (a demo case with a made-up income change).
  * Access: runs as the demo reviewer who works the case.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { apiEnv } from "./support.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
 
-test("X-22.18: lines 1 to 34 carry both figures, and a 100 dollar QC income change shows as that difference", async () => {
+test('X-22.18: lines 1 to 34 carry both figures, and a 100 dollar QC income change shows as that difference', async () => {
   const e = await apiEnv();
   const id = (
-    await e.db.query<{ id: string }>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
   ).rows[0].id;
@@ -26,7 +26,7 @@ test("X-22.18: lines 1 to 34 carry both figures, and a 100 dollar QC income chan
   await e.svc.update(
     r1,
     c.id,
-    { sq: { ...g.data.sq, unearned: g.data.ew.unearned + 10000 } },
+    {sq: {...g.data.sq, unearned: g.data.ew.unearned + 10000}},
     g.summary.version,
   );
   const V = (await e.svc.get(r1, c.id)).variance!;
@@ -40,13 +40,13 @@ test("X-22.18: lines 1 to 34 carry both figures, and a 100 dollar QC income chan
   );
   const diff: Record<number, number> = {};
   for (const n of shown) {
-    assert.equal(typeof V.a.L[n], "number", `worker figure on line ${n}`);
-    assert.equal(typeof V.b.L[n], "number", `QC figure on line ${n}`);
+    assert.equal(typeof V.a.L[n], 'number', `worker figure on line ${n}`);
+    assert.equal(typeof V.b.L[n], 'number', `QC figure on line ${n}`);
     diff[n] = V.b.L[n] - V.a.L[n];
   }
   // QC income is 10000 cents higher, so total gross income (line 9) and income after earned deduction (line 12) rise by it.
   assert.equal(diff[9], 10000);
   assert.equal(diff[12], 10000);
-  assert.equal(diff[1], 0, "earned income did not change");
-  assert.equal(diff[13], 0, "the standard deduction did not change");
+  assert.equal(diff[1], 0, 'earned income did not change');
+  assert.equal(diff[13], 0, 'the standard deduction did not change');
 });

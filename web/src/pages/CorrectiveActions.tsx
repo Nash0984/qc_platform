@@ -9,10 +9,10 @@
  * Data handled: plan titles, offices, elements, owners and notes; no client data.
  * Access: Viewing needs ca:read; adding and moving need ca:write. The server enforces both, including that a plan's writer cannot approve it.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, has, fmtD, S } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, has, fmtD, S} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
 import {
   TextField,
   AreaField,
@@ -21,7 +21,7 @@ import {
   PickField,
   Actions as FormActions,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   PageHead,
   Panel,
@@ -29,7 +29,7 @@ import {
   ErrorBox,
   Empty,
   Chip,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Table,
   TableBody,
@@ -37,8 +37,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+} from '@/components/ui/table';
+import {Button} from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -46,8 +46,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { daysText } from "@/lib/terms";
+} from '@/components/ui/dialog';
+import {daysText} from '@/lib/terms';
 
 type Plan = {
   id: string;
@@ -59,60 +59,60 @@ type Plan = {
   due?: string | null;
   status: string;
   daysLeft: number | null;
-  flag: "overdue" | "due_soon" | null;
+  flag: 'overdue' | 'due_soon' | null;
   moves: string[];
 };
 const STATUS: Record<string, string> = {
-  draft: "Draft",
-  submitted: "Waiting for approval",
-  approved: "Approved",
-  in_progress: "In progress",
-  closed: "Closed",
-  withdrawn: "Withdrawn",
+  draft: 'Draft',
+  submitted: 'Waiting for approval',
+  approved: 'Approved',
+  in_progress: 'In progress',
+  closed: 'Closed',
+  withdrawn: 'Withdrawn',
 };
 const MOVE: Record<string, string> = {
-  submitted: "Submit for approval",
-  approved: "Approve",
-  draft: "Return to draft",
-  in_progress: "Start work",
-  closed: "Close",
-  withdrawn: "Withdraw",
+  submitted: 'Submit for approval',
+  approved: 'Approve',
+  draft: 'Return to draft',
+  in_progress: 'Start work',
+  closed: 'Close',
+  withdrawn: 'Withdraw',
 };
-const NEEDS_NOTE = ["draft", "withdrawn"];
+const NEEDS_NOTE = ['draft', 'withdrawn'];
 
 /** Corrective action plans. */
 export default function CorrectiveActions() {
-  const { data, error, loading, reload } = useApi<Plan[]>(
-    "/api/corrective-actions",
+  const {data, error, loading, reload} = useApi<Plan[]>(
+    '/api/corrective-actions',
   );
   const [f, setF] = useState({
-    title: "",
-    office: "",
-    element: "",
-    owner: "",
-    due: "",
-    description: "",
+    title: '',
+    office: '',
+    element: '',
+    owner: '',
+    due: '',
+    description: '',
   });
   const [moving, setMoving] = useState<Plan | null>(null);
   const [seeing, setSeeing] = useState<Plan | null>(null);
   const chk = useCheck([
     [
-      "title",
+      'title',
       f.title.trim().length >= 3,
-      "Enter a title of at least 3 characters",
+      'Enter a title of at least 3 characters',
     ],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setF({ ...f, [k]: e.target.value });
+    setF({...f, [k]: e.target.value});
   // Element codes come from FNS Handbook 310; each is listed with its plain name so nobody has to know the number.
   const elOpts = (S.ref?.ELEMS ?? []).flatMap((g: any) =>
-    g[1].map((e: any) => ({ value: String(e[0]), label: `${e[0]} ${e[1]}` })),
+    g[1].map((e: any) => ({value: String(e[0]), label: `${e[0]} ${e[1]}`})),
   );
   const elName = (code?: string | null) =>
-    code ? `${code} ${S.ref?.ELNAME?.[code] ?? ""}`.trim() : "";
-  const late = (data ?? []).filter((p) => p.flag === "overdue").length;
+    code ? `${code} ${S.ref?.ELNAME?.[code] ?? ''}`.trim() : '';
+  const late = (data ?? []).filter(p => p.flag === 'overdue').length;
   return (
     <>
       <PageHead
@@ -121,49 +121,49 @@ export default function CorrectiveActions() {
       />
       {late > 0 && (
         <p role="status" className="mb-4 border-2 border-bad p-3 font-bold">
-          {late} {late === 1 ? "plan is" : "plans are"} past the due date.
+          {late} {late === 1 ? 'plan is' : 'plans are'} past the due date.
         </p>
       )}
-      {has("ca:write") && (
+      {has('ca:write') && (
         <Panel title="New plan" className="mb-4">
           <Form
             check={chk}
             onSubmit={chk.submit(async () => {
               try {
-                const b: Record<string, string> = { title: f.title.trim() };
+                const b: Record<string, string> = {title: f.title.trim()};
                 (
-                  ["office", "element", "owner", "due", "description"] as const
-                ).forEach((k) => f[k] && (b[k] = f[k].trim()));
-                await api("POST", "/api/corrective-actions", b);
+                  ['office', 'element', 'owner', 'due', 'description'] as const
+                ).forEach(k => f[k] && (b[k] = f[k].trim()));
+                await api('POST', '/api/corrective-actions', b);
                 setF({
-                  title: "",
-                  office: "",
-                  element: "",
-                  owner: "",
-                  due: "",
-                  description: "",
+                  title: '',
+                  office: '',
+                  element: '',
+                  owner: '',
+                  due: '',
+                  description: '',
                 });
-                toast.success("Plan added as a draft");
-                reload();
+                toast.success('Plan added as a draft');
+                void reload();
               } catch (e) {
                 toast.error((e as Error).message);
               }
             })}
           >
             <TextField
-              id={chk.id("title")}
+              id={chk.id('title')}
               className="max-w-xl"
               label="Title"
               value={f.title}
-              onChange={set("title")}
-              error={chk.err("title")}
+              onChange={set('title')}
+              error={chk.err('title')}
             />
             <TextField
               className="max-w-md"
               label="Office"
               optional
               value={f.office}
-              onChange={set("office")}
+              onChange={set('office')}
             />
             <PickField
               className="max-w-xl"
@@ -171,7 +171,7 @@ export default function CorrectiveActions() {
               optional
               hint="The part of a case the plan fixes, such as wages or shelter costs (FNS Handbook 310 element)."
               value={f.element}
-              onChange={(v) => setF({ ...f, element: v })}
+              onChange={v => setF({...f, element: v})}
               placeholder="Choose an element"
               options={elOpts}
             />
@@ -181,7 +181,7 @@ export default function CorrectiveActions() {
               optional
               hint="You can add it later. A plan needs one before you submit it for approval."
               value={f.owner}
-              onChange={set("owner")}
+              onChange={set('owner')}
             />
             <TextField
               className="max-w-[12rem]"
@@ -190,7 +190,7 @@ export default function CorrectiveActions() {
               hint="You can add it later. A plan needs one before you submit it for approval."
               type="date"
               value={f.due}
-              onChange={set("due")}
+              onChange={set('due')}
             />
             <FormActions>
               <Button type="submit">Add plan</Button>
@@ -201,40 +201,40 @@ export default function CorrectiveActions() {
       <Panel title="Plans" className="overflow-x-auto">
         {!data?.length ? (
           <Empty>
-            {has("ca:write")
-              ? "No plans yet. Add the first one with the form above."
-              : "No plans yet. A person who can write plans adds them here."}
+            {has('ca:write')
+              ? 'No plans yet. Add the first one with the form above.'
+              : 'No plans yet. A person who can write plans adds them here.'}
           </Empty>
         ) : (
           <Table aria-label="Corrective action plans">
             <TableHeader>
               <TableRow>
                 {[
-                  "Plan",
-                  "Office",
-                  "Element",
-                  "Owner",
-                  "Due",
-                  "Status",
-                  "Actions",
-                ].map((h) => (
+                  'Plan',
+                  'Office',
+                  'Element',
+                  'Owner',
+                  'Due',
+                  'Status',
+                  'Actions',
+                ].map(h => (
                   <TableHead key={h}>{h}</TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(data ?? []).map((p) => (
+              {(data ?? []).map(p => (
                 <TableRow key={p.id}>
                   <TableCell>{p.title}</TableCell>
                   <TableCell>{p.office}</TableCell>
                   <TableCell>{elName(p.element)}</TableCell>
-                  <TableCell>{p.owner || "No owner named"}</TableCell>
+                  <TableCell>{p.owner || 'No owner named'}</TableCell>
                   <TableCell>
-                    {p.due ? fmtD(p.due) : ""}{" "}
-                    {p.flag === "overdue" && (
+                    {p.due ? fmtD(p.due) : ''}{' '}
+                    {p.flag === 'overdue' && (
                       <Chip tone="bad">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
-                    {p.flag === "due_soon" && (
+                    {p.flag === 'due_soon' && (
                       <Chip tone="warn">{daysText(p.daysLeft ?? 0)}</Chip>
                     )}
                   </TableCell>
@@ -243,12 +243,12 @@ export default function CorrectiveActions() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      {p.moves.map((m) => (
+                      {p.moves.map(m => (
                         <Button
                           key={m}
                           size="sm"
                           variant="outline"
-                          onClick={() => setMoving({ ...p, moves: [m] })}
+                          onClick={() => setMoving({...p, moves: [m]})}
                         >
                           {MOVE[m]}
                           <span className="sr-only"> {p.title}</span>
@@ -272,9 +272,9 @@ export default function CorrectiveActions() {
       {moving && (
         <MovePlan
           p={moving}
-          onClose={(done) => {
+          onClose={done => {
             setMoving(null);
-            if (done) reload();
+            if (done) void reload();
           }}
         />
       )}
@@ -283,32 +283,26 @@ export default function CorrectiveActions() {
   );
 }
 
-function MovePlan({
-  p,
-  onClose,
-}: {
-  p: Plan;
-  onClose: (done: boolean) => void;
-}) {
+function MovePlan({p, onClose}: {p: Plan; onClose: (done: boolean) => void}) {
   const to = p.moves[0];
-  const [note, setNote] = useState("");
-  const [due, setDue] = useState(p.due ?? "");
+  const [note, setNote] = useState('');
+  const [due, setDue] = useState(p.due ?? '');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState('');
   const need = NEEDS_NOTE.includes(to);
-  const askDue = to === "submitted";
+  const askDue = to === 'submitted';
   // A plan needs an owner before it goes for approval (X-2.7).
   const askOwner = askDue && !p.owner;
-  const [owner, setOwner] = useState("");
+  const [owner, setOwner] = useState('');
   const chk = useCheck([
-    ["note", !need || note.trim().length >= 5, "Write at least 5 characters"],
-    ["due", !askDue || due !== "", "Enter a due date"],
-    ["owner", !askOwner || owner.trim() !== "", "Enter who owns the plan"],
+    ['note', !need || note.trim().length >= 5, 'Write at least 5 characters'],
+    ['due', !askDue || due !== '', 'Enter a due date'],
+    ['owner', !askOwner || owner.trim() !== '', 'Enter who owns the plan'],
   ]);
   const go = async () => {
     setBusy(true);
     try {
-      await api("POST", `/api/corrective-actions/${p.id}/move`, {
+      await api('POST', `/api/corrective-actions/${p.id}/move`, {
         to,
         note: note.trim() || undefined,
         due: askDue ? due : undefined,
@@ -322,7 +316,7 @@ function MovePlan({
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose(false)}>
+    <Dialog open onOpenChange={o => !o && onClose(false)}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{MOVE[to]}</DialogTitle>
@@ -338,32 +332,32 @@ function MovePlan({
         )}
         {askDue && (
           <TextField
-            id={chk.id("due")}
+            id={chk.id('due')}
             label="Due date"
             type="date"
             value={due}
-            onChange={(e) => setDue(e.target.value)}
-            error={chk.err("due")}
+            onChange={e => setDue(e.target.value)}
+            error={chk.err('due')}
           />
         )}
         {askOwner && (
           <TextField
-            id={chk.id("owner")}
+            id={chk.id('owner')}
             label="Owner"
             hint="The person who answers for this plan."
             value={owner}
-            onChange={(e) => setOwner(e.target.value)}
-            error={chk.err("owner")}
+            onChange={e => setOwner(e.target.value)}
+            error={chk.err('owner')}
           />
         )}
         <AreaField
-          label={need ? "Reason" : "Note"}
+          label={need ? 'Reason' : 'Note'}
           optional={!need}
-          id={chk.id("note")}
-          error={chk.err("note")}
+          id={chk.id('note')}
+          error={chk.err('note')}
           rows={3}
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={e => setNote(e.target.value)}
         />
         <DialogFooter>
           <Button disabled={busy} onClick={chk.submit(go)}>
@@ -378,8 +372,8 @@ function MovePlan({
   );
 }
 
-function History({ p, onClose }: { p: Plan; onClose: () => void }) {
-  const { data, error, loading } = useApi<
+function History({p, onClose}: {p: Plan; onClose: () => void}) {
+  const {data, error, loading} = useApi<
     {
       from: string | null;
       to: string;
@@ -389,7 +383,7 @@ function History({ p, onClose }: { p: Plan; onClose: () => void }) {
     }[]
   >(`/api/corrective-actions/${p.id}/history`, [p.id]);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>History</DialogTitle>
@@ -406,9 +400,9 @@ function History({ p, onClose }: { p: Plan; onClose: () => void }) {
                 <b>{STATUS[e.to] ?? e.to}</b>
                 {e.from
                   ? ` (from ${(STATUS[e.from] ?? e.from).toLowerCase()})`
-                  : ""}
-                , {e.byName ?? "someone"}, {fmtD(e.at)}
-                {e.note ? `. ${e.note}` : ""}
+                  : ''}
+                , {e.byName ?? 'someone'}, {fmtD(e.at)}
+                {e.note ? `. ${e.note}` : ''}
               </li>
             ))}
           </ol>

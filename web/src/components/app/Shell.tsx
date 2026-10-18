@@ -8,8 +8,8 @@
  * Data handled: Shows the signed-in user's name and roles. Counts come from the case list and the decision queue; no case details are shown here.
  * Access: Each navigation entry appears only when has()/hasAny() allows it (for example case:clear, transmit:create, user:admin, audit:read, ops:read). The server enforces the same permissions.
  */
-import { toast } from "sonner";
-import { useEffect, useState, type ReactNode } from "react";
+import {toast} from 'sonner';
+import {useEffect, useState, type ReactNode} from 'react';
 import {
   S,
   api,
@@ -20,19 +20,19 @@ import {
   roleName,
   canOpen,
   type PageView,
-} from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { loadNotes, unreadCount } from "@/pages/Notifications";
-import { JumpTo } from "@/components/app/JumpTo";
-import { AccountNotices } from "@/components/app/AccountNotices";
-import { RecheckSignIn } from "@/components/app/RecheckSignIn";
-import { HelpButton, HelpDrawer, openHelp } from "@/components/app/HelpDrawer";
+} from '@/lib/api';
+import {cn} from '@/lib/utils';
+import {loadNotes, unreadCount} from '@/pages/Notifications';
+import {JumpTo} from '@/components/app/JumpTo';
+import {AccountNotices} from '@/components/app/AccountNotices';
+import {RecheckSignIn} from '@/components/app/RecheckSignIn';
+import {HelpButton, HelpDrawer, openHelp} from '@/components/app/HelpDrawer';
 import {
   Sheet,
   SheetContent,
   SheetTitle,
   SheetDescription,
-} from "@/components/ui/sheet";
+} from '@/components/ui/sheet';
 import {
   Menu,
   LayoutGrid,
@@ -64,7 +64,7 @@ import {
   User,
   Activity,
   Database,
-} from "lucide-react";
+} from 'lucide-react';
 
 type Item = {
   to: string;
@@ -73,13 +73,13 @@ type Item = {
   show: boolean;
   badge?: number;
 };
-export const canCases = () => canOpen("cases");
+export const canCases = () => canOpen('cases');
 
 const ICONS: Record<string, ReactNode> = {
-  "": <Home size={16} />,
+  '': <Home size={16} />,
   cases: <LayoutGrid size={16} />,
-  "my-tasks": <ListChecks size={16} />,
-  "pre-approval": <ClipboardCheck size={16} />,
+  'my-tasks': <ListChecks size={16} />,
+  'pre-approval': <ClipboardCheck size={16} />,
   review: <ClipboardCheck size={16} />,
   board: <Columns3 size={16} />,
   alerts: <AlarmClock size={16} />,
@@ -87,33 +87,33 @@ const ICONS: Record<string, ReactNode> = {
   letters: <Send size={16} />,
   manual: <BookOpen size={16} />,
   hearings: <Gavel size={16} />,
-  "language-access": <Languages size={16} />,
+  'language-access': <Languages size={16} />,
   calls: <Phone size={16} />,
   transmittal: <Upload size={16} />,
   disputes: <Gavel size={16} />,
-  "qa-reviews": <ClipboardCheck size={16} />,
-  "qa-follow-up": <ListChecks size={16} />,
-  "document-checks": <ClipboardCheck size={16} />,
-  "qa-audits": <ClipboardCheck size={16} />,
-  "qa-flagged": <ShieldAlert size={16} />,
+  'qa-reviews': <ClipboardCheck size={16} />,
+  'qa-follow-up': <ListChecks size={16} />,
+  'document-checks': <ClipboardCheck size={16} />,
+  'qa-audits': <ClipboardCheck size={16} />,
+  'qa-flagged': <ShieldAlert size={16} />,
   qc: <Gauge size={16} />,
   timeliness: <Clock size={16} />,
-  "payment-error-rate": <Percent size={16} />,
+  'payment-error-rate': <Percent size={16} />,
   results: <BarChart3 size={16} />,
-  "corrective-actions": <ListChecks size={16} />,
-  "my-findings": <ListChecks size={16} />,
+  'corrective-actions': <ListChecks size={16} />,
+  'my-findings': <ListChecks size={16} />,
   training: <GraduationCap size={16} />,
   reports: <BarChart3 size={16} />,
-  "unit-workload": <Users size={16} />,
+  'unit-workload': <Users size={16} />,
   chat: <BookOpen size={16} />,
   rules: <Library size={16} />,
-  "how-it-works": <CircleHelp size={16} />,
+  'how-it-works': <CircleHelp size={16} />,
   configuration: <Settings size={16} />,
   accounts: <UserCog size={16} />,
   staff: <Users size={16} />,
   audit: <ScrollText size={16} />,
-  "eligibility-system": <Database size={16} />,
-  "second-look": <Gauge size={16} />,
+  'eligibility-system': <Database size={16} />,
+  'second-look': <Gauge size={16} />,
   access: <KeyRound size={16} />,
   emergency: <ShieldAlert size={16} />,
   ops: <Activity size={16} />,
@@ -137,14 +137,14 @@ const badgeFor = (
 /** The menu: the pages the server says this user may open, grouped as the server's page registry orders them. */
 export function navGroups(
   counts: Record<string, number>,
-): { group: string; items: Item[] }[] {
-  const out: { group: string; items: Item[] }[] = [];
+): {group: string; items: Item[]}[] {
+  const out: {group: string; items: Item[]}[] = [];
   for (const p of (S.me?.pages ?? []) as PageView[]) {
     if (!p.group) continue;
-    let g = out.find((x) => x.group === p.group);
-    if (!g) out.push((g = { group: p.group, items: [] }));
+    let g = out.find(x => x.group === p.group);
+    if (!g) out.push((g = {group: p.group, items: []}));
     g.items.push({
-      to: "/" + p.key,
+      to: '/' + p.key,
       label: p.label,
       icon: ICONS[p.key],
       show: true,
@@ -157,31 +157,31 @@ export function navGroups(
 /** Readable text color on the State's accent color: white or near-black, whichever has more contrast. */
 function onAccent(hex: string): string {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return "#ffffff";
-  const [r, g, b] = [0, 2, 4].map((i) => {
+  if (!m) return '#ffffff';
+  const [r, g, b] = [0, 2, 4].map(i => {
     const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0505 ? "#ffffff" : "#1b1b1b";
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0505 ? '#ffffff' : '#1b1b1b';
 }
 
 /** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
 function BrandMark() {
   const b = S.pub?.brand ?? {};
-  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? "") ? b.accent : "#162e51";
+  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent : '#162e51';
   const fg = onAccent(bg);
-  const initials = String(b.agency ?? b.product ?? "")
+  const initials = String(b.agency ?? b.product ?? '')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((w: string) => w[0])
-    .join("")
+    .join('')
     .toUpperCase();
   return (
     <div
       className="flex items-center gap-3 px-4 py-3"
-      style={{ background: bg, color: fg }}
+      style={{background: bg, color: fg}}
     >
       {b.logoUrl ? (
         <img
@@ -193,7 +193,7 @@ function BrandMark() {
         <span
           aria-hidden="true"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 text-sm font-bold"
-          style={{ borderColor: fg }}
+          style={{borderColor: fg}}
         >
           {initials}
         </span>
@@ -220,18 +220,18 @@ export function Shell({
   const [menu, setMenu] = useState(false);
   const [jump, setJump] = useState(false);
   useEffect(() => {
-    const f = () => setTick((t) => t + 1);
-    window.addEventListener("qc:notes", f);
-    return () => window.removeEventListener("qc:notes", f);
+    const f = () => setTick(t => t + 1);
+    window.addEventListener('qc:notes', f);
+    return () => window.removeEventListener('qc:notes', f);
   }, []);
   useEffect(() => {
     let live = true;
-    (async () => {
+    void (async () => {
       if (!canCases()) return;
       const unread = unreadCount(await loadNotes().catch(() => []));
-      const cases: any[] = await api("GET", "/api/cases").catch(() => []);
-      const tasks: any[] = has("case:clear")
-        ? await api("GET", "/api/hitl").catch(() => [])
+      const cases: any[] = await api('GET', '/api/cases').catch(() => []);
+      const tasks: any[] = has('case:clear')
+        ? await api('GET', '/api/hitl').catch(() => [])
         : [];
       const open = cases.filter(isOpen);
       if (live)
@@ -253,14 +253,14 @@ export function Shell({
   useEffect(() => {
     document
       .querySelector('nav a[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest" });
+      ?.scrollIntoView({block: 'nearest'});
   }, [route]);
   const active = (to: string) =>
-    to === "/" ? route === "/" : route === to || route.startsWith(to + "/");
+    to === '/' ? route === '/' : route === to || route.startsWith(to + '/');
   const navBody = (
     <div className="flex-1 overflow-y-auto px-2 pb-4">
-      {navGroups(counts).map((g) => {
-        const items = g.items.filter((x) => x.show);
+      {navGroups(counts).map(g => {
+        const items = g.items.filter(x => x.show);
         if (!items.length) return null;
         return (
           <div key={g.group} className="margin-top-2">
@@ -268,16 +268,16 @@ export function Shell({
               {g.group}
             </p>
             <ul className="usa-sidenav [&_a]:!py-2">
-              {items.map((x) => (
-                <li key={x.to} className={cn("usa-sidenav__item")}>
+              {items.map(x => (
+                <li key={x.to} className={cn('usa-sidenav__item')}>
                   <a
-                    href={"#" + x.to}
-                    onClick={(e) => {
+                    href={'#' + x.to}
+                    onClick={e => {
                       e.preventDefault();
                       go(x.to);
                     }}
-                    className={cn(active(x.to) && "usa-current")}
-                    aria-current={active(x.to) ? "page" : undefined}
+                    className={cn(active(x.to) && 'usa-current')}
+                    aria-current={active(x.to) ? 'page' : undefined}
                   >
                     <span className="display-flex flex-align-center">
                       <span className="flex-1">{x.label}</span>
@@ -297,14 +297,14 @@ export function Shell({
   const navFoot = (
     <div className="border-t p-3 text-sm">
       <div className="font-medium">{S.me?.user?.name}</div>
-      <div>{S.me?.user?.roles?.map(roleName).join(", ")}</div>
+      <div>{S.me?.user?.roles?.map(roleName).join(', ')}</div>
       <a
         href="#/account"
-        onClick={(e) => {
+        onClick={e => {
           e.preventDefault();
-          go("/account");
+          go('/account');
         }}
-        aria-current={route.startsWith("/account") ? "page" : undefined}
+        aria-current={route.startsWith('/account') ? 'page' : undefined}
         className="usa-link margin-top-1 block"
       >
         My account
@@ -315,8 +315,8 @@ export function Shell({
           type="button"
           onClick={async () => {
             try {
-              await api("POST", "/api/auth/logout", {});
-              location.hash = "";
+              await api('POST', '/api/auth/logout', {});
+              location.hash = '';
               location.reload();
             } catch (e) {
               toast.error((e as Error).message);
@@ -333,9 +333,9 @@ export function Shell({
     <div className="flex min-h-screen">
       <a
         href="#main"
-        onClick={(e) => {
+        onClick={e => {
           e.preventDefault();
-          document.getElementById("main")?.focus();
+          document.getElementById('main')?.focus();
         }}
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
       >
@@ -362,29 +362,29 @@ export function Shell({
         <aside
           aria-label="Environment notice"
           className="usa-alert usa-alert--warning usa-alert--slim"
-          style={{ margin: 0 }}
+          style={{margin: 0}}
         >
           <div className="usa-alert__body">
             <p className="usa-alert__text">
-              {S.pub?.environment === "production" ? (
+              {S.pub?.environment === 'production' ? (
                 <>
                   <b>Production.</b> Live cases.
                 </>
               ) : (
                 <>
                   <b>
-                    {S.pub?.environment === "training"
-                      ? "Training environment."
-                      : "Test environment."}
-                  </b>{" "}
+                    {S.pub?.environment === 'training'
+                      ? 'Training environment.'
+                      : 'Test environment.'}
+                  </b>{' '}
                   Synthetic cases only.
                   <span className="hidden md:inline">
-                    {" "}
+                    {' '}
                     Nothing here is a real case or is sent to the Federal
-                    office.{" "}
+                    office.{' '}
                     {S.ref?.figures?.unchecked
                       ? `${S.ref.figures.unchecked} of ${S.ref.figures.inForce} benefit figures in the rules are not yet checked against their source. See Rules and sources.`
-                      : "All benefit figures in the rules are checked against their source."}
+                      : 'All benefit figures in the rules are checked against their source.'}
                   </span>
                 </>
               )}
@@ -443,14 +443,14 @@ export function Shell({
               <span className="font-bold text-foreground">
                 {S.pub?.brand?.agency}
               </span>
-              {S.pub?.environment === "production" ? (
+              {S.pub?.environment === 'production' ? (
                 S.pub?.brand?.legalFooter && <> · {S.pub.brand.legalFooter}</>
               ) : (
                 <>
-                  {" "}
-                  · {S.pub?.environment === "training"
-                    ? "Training"
-                    : "Test"}{" "}
+                  {' '}
+                  · {S.pub?.environment === 'training'
+                    ? 'Training'
+                    : 'Test'}{' '}
                   environment
                 </>
               )}
@@ -472,10 +472,10 @@ export function Shell({
                   Privacy
                 </a>
               )}
-              {S.pub?.environment === "production" &&
+              {S.pub?.environment === 'production' &&
                 S.pub?.brand?.webAddress && (
                   <a className="underline" href={S.pub.brand.webAddress}>
-                    {S.pub.brand.webAddress.replace(/^https:\/\//, "")}
+                    {S.pub.brand.webAddress.replace(/^https:\/\//, '')}
                   </a>
                 )}
               <button type="button" className="underline" onClick={openHelp}>

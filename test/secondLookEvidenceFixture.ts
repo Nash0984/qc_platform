@@ -9,66 +9,63 @@
  * Data handled: synthetic counts built from invented cases; no real data.
  * Access: none - test support only.
  */
-import { randomUUID } from "node:crypto";
-import type { Db } from "../src/db/client.js";
-import {
-  backtest,
-  type LabelledCase,
-} from "../src/domain/secondLookBacktest.js";
-import { defaultPolicy } from "../src/domain/secondLookEvidence.js";
-import { fairnessReport } from "../src/domain/secondLookFairness.js";
+import {randomUUID} from 'node:crypto';
+import type {Db} from '../src/db/client.js';
+import {backtest, type LabelledCase} from '../src/domain/secondLookBacktest.js';
+import {defaultPolicy} from '../src/domain/secondLookEvidence.js';
+import {fairnessReport} from '../src/domain/secondLookFairness.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from "../src/domain/secondLookFeatures.js";
+} from '../src/domain/secondLookFeatures.js';
 import {
   STRATA,
   type RuleIndex,
   type SecondLookRule,
-} from "../src/domain/secondLookRules.js";
+} from '../src/domain/secondLookRules.js';
 
-const v = (value: number) => ({ ok: true as const, value });
+const v = (value: number) => ({ok: true as const, value});
 const feats = (kids: number): FeatureSet =>
   Object.fromEntries(
-    FEATURE_NAMES.map((n) => [
+    FEATURE_NAMES.map(n => [
       n,
-      n === "HH_size_n"
+      n === 'HH_size_n'
         ? v(2)
-        : n === "children_i"
+        : n === 'children_i'
           ? v(kids)
-          : { ok: false, needs: ["x." + n] },
+          : {ok: false, needs: ['x.' + n]},
     ]),
   ) as FeatureSet;
 const rule = (stratum: (typeof STRATA)[number]): SecondLookRule => ({
   rank: 1,
-  role: "core",
+  role: 'core',
   stratum,
-  pool: "national",
-  conditions: [{ feature: "children_i", op: ">=", value: 1 }],
-  text: "children_i >= 1",
+  pool: 'national',
+  conditions: [{feature: 'children_i', op: '>=', value: 1}],
+  text: 'children_i >= 1',
   precisionTrain: 0.5,
   precisionTrainLcb: 0.4,
   dollarsPerFlagTrain: 100,
   nFlaggedState: 10,
 });
 const idx: RuleIndex = {
-  byStratum: new Map(STRATA.map((s) => [s, [rule(s)]])),
+  byStratum: new Map(STRATA.map(s => [s, [rule(s)]])),
 };
 
 export function syntheticCases(
-  opts: { perGroup?: number; flaggedPrecision?: number; skewB?: boolean } = {},
+  opts: {perGroup?: number; flaggedPrecision?: number; skewB?: boolean} = {},
 ): LabelledCase[] {
   const n = opts.perGroup ?? 1000;
   const out: LabelledCase[] = [];
   let k = 0;
   for (const [g, year] of [
-    ["A", "2023"],
-    ["B", "2024"],
-    ["A", "2024"],
-    ["B", "2023"],
+    ['A', '2023'],
+    ['B', '2024'],
+    ['A', '2024'],
+    ['B', '2023'],
   ] as const) {
     const flagged =
-      g === "B" && opts.skewB ? Math.floor(n * 0.6) : Math.floor(n * 0.2);
+      g === 'B' && opts.skewB ? Math.floor(n * 0.6) : Math.floor(n * 0.2);
     for (let i = 0; i < n; i++) {
       const f = i < flagged;
       const err = f
@@ -80,7 +77,7 @@ export function syntheticCases(
         features: feats(f ? 1 : 0),
         error: err,
         errorDollars: err ? 20 : 0,
-        groups: { g },
+        groups: {g},
       });
     }
   }
@@ -92,13 +89,13 @@ export async function insertEvidence(
   db: Db,
   agencyId: string,
   listFile: string,
-  roles: "core" | "core,buffer",
+  roles: 'core' | 'core,buffer',
   preparedBy: string,
   o: {
     failAccuracy?: boolean;
     skewB?: boolean;
     requireHealth?: boolean;
-    health?: { labelled: number; rollingPrecision: number | null } | null;
+    health?: {labelled: number; rollingPrecision: number | null} | null;
     preparedAt?: string;
   } = {},
 ): Promise<string> {
@@ -106,25 +103,25 @@ export async function insertEvidence(
     flaggedPrecision: o.failAccuracy ? 0.05 : 0.6,
     skewB: o.skewB,
   });
-  const hold = cases.filter((c) => c.month.startsWith("2024"));
+  const hold = cases.filter(c => c.month.startsWith('2024'));
   const id = randomUUID();
   await db.query(
-    "INSERT INTO second_look_evidence (id, agency_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by, prepared_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14::timestamptz, now()))",
+    'INSERT INTO second_look_evidence (id, agency_id, list_file, roles, cases_sha256, n_cases, group_name, policy, backtest, holdout, fairness, health, prepared_by, prepared_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14::timestamptz, now()))',
     [
       id,
       agencyId,
       listFile,
       roles,
-      "a".repeat(64),
+      'a'.repeat(64),
       cases.length,
-      "g",
+      'g',
       JSON.stringify(defaultPolicy(o.requireHealth === true)),
       JSON.stringify(backtest(cases, idx)),
       JSON.stringify(backtest(hold, idx)),
-      JSON.stringify(fairnessReport(cases, idx, "g")),
+      JSON.stringify(fairnessReport(cases, idx, 'g')),
       JSON.stringify(
         o.health === undefined
-          ? { labelled: 300, rollingPrecision: 0.6 }
+          ? {labelled: 300, rollingPrecision: 0.6}
           : o.health,
       ),
       preparedBy,

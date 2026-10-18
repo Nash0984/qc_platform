@@ -9,11 +9,11 @@
  * Data handled: none; configuration values only (product name, help email, web address).
  * Access: none; read by the app at start and by scripts/api-spec.ts.
  */
-import { readFileSync } from "node:fs";
-import { z } from "zod";
-import type { AgencyConfig } from "../config.js";
+import {readFileSync} from 'node:fs';
+import {z} from 'zod';
+import type {AgencyConfig} from '../config.js';
 
-declare module "fastify" {
+declare module 'fastify' {
   interface FastifyContextConfig {
     /** The route answers without a session or service key. The gate and the API contract both read this flag. */
     public?: boolean;
@@ -21,105 +21,99 @@ declare module "fastify" {
 }
 
 /** The latest published OpenAPI Specification on 2026-10-17 (spec.openapis.org/oas/v3.2.1). */
-export const OPENAPI_VERSION = "3.2.1";
+export const OPENAPI_VERSION = '3.2.1';
 
 const pkg = JSON.parse(
-  readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
-) as { version: string };
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+) as {version: string};
 
 /** Route areas, each a tag in the document. Every route's `tags` must name one of these. */
 export const TAGS = [
   {
-    name: "health",
+    name: 'health',
     description:
-      "Whether the service is up, and the settings the sign-in page needs.",
+      'Whether the service is up, and the settings the sign-in page needs.',
   },
   {
-    name: "auth",
+    name: 'auth',
     description:
-      "Signing in and out, multi-factor sign-in, passkeys, and State identity providers.",
+      'Signing in and out, multi-factor sign-in, passkeys, and State identity providers.',
   },
   {
-    name: "admin",
+    name: 'admin',
     description:
-      "Accounts, roles, service keys, break-glass access and account reviews.",
+      'Accounts, roles, service keys, break-glass access and account reviews.',
   },
   {
-    name: "reference",
-    description: "Codes, lists and other fixed reference data.",
+    name: 'reference',
+    description: 'Codes, lists and other fixed reference data.',
   },
   {
-    name: "cases",
+    name: 'cases',
     description:
-      "QC review cases: intake, assignment, review work, findings and clearance.",
+      'QC review cases: intake, assignment, review work, findings and clearance.',
   },
   {
-    name: "documents",
-    description: "Files attached to a case and the checks run on them.",
+    name: 'documents',
+    description: 'Files attached to a case and the checks run on them.',
   },
   {
-    name: "sample",
-    description: "The monthly QC sample list and payment error rates.",
+    name: 'sample',
+    description: 'The monthly QC sample list and payment error rates.',
   },
   {
-    name: "federal",
+    name: 'federal',
     description:
-      "Transmittals to FNS, federal re-review, disputes and arbitration.",
+      'Transmittals to FNS, federal re-review, disputes and arbitration.',
   },
   {
-    name: "qa",
+    name: 'qa',
     description:
-      "Quality assurance reviews, audits, follow-up and corrective actions.",
+      'Quality assurance reviews, audits, follow-up and corrective actions.',
   },
   {
-    name: "screening",
-    description: "The extra check list, pre-approval checks and flag lists.",
+    name: 'screening',
+    description: 'The extra check list, pre-approval checks and flag lists.',
   },
   {
-    name: "rules",
+    name: 'rules',
     description:
-      "The rule store, rule changes, the policy manual and policy chat.",
+      'The rule store, rule changes, the policy manual and policy chat.',
   },
   {
-    name: "letters",
-    description: "Letters, notices, notifications and language access.",
+    name: 'letters',
+    description: 'Letters, notices, notifications and language access.',
   },
-  { name: "training", description: "Training modules and assignments." },
+  {name: 'training', description: 'Training modules and assignments.'},
   {
-    name: "reports",
-    description: "Reports, analytics, alerts and operations.",
+    name: 'reports',
+    description: 'Reports, analytics, alerts and operations.',
   },
   {
-    name: "integrations",
+    name: 'integrations',
     description:
-      "Connections to State systems: eligibility extracts and SCIM provisioning.",
+      'Connections to State systems: eligibility extracts and SCIM provisioning.',
   },
 ] as const;
 
 /** The reply the gate and the routes send for a refused or failed request. `error` is a stable code; `message` is for people. Registered as the "Error" component. */
-const ErrorReply = z
-  .object({
-    error: z
-      .string()
-      .describe(
-        "Stable machine code, such as unauthenticated or invalid_input.",
-      ),
-    message: z
-      .string()
-      .describe("Plain-language reason, safe to show a person."),
-    detail: z
-      .unknown()
-      .optional()
-      .describe("Extra structured detail some errors carry."),
-  })
-  .meta({ id: "Error" });
+z.object({
+  error: z
+    .string()
+    .describe('Stable machine code, such as unauthenticated or invalid_input.'),
+  message: z.string().describe('Plain-language reason, safe to show a person.'),
+  detail: z
+    .unknown()
+    .optional()
+    .describe('Extra structured detail some errors carry.'),
+}).meta({id: 'Error'});
 
 const errorResponse = (description: string, code: string) => ({
   description,
   content: {
-    "application/json": {
-      schema: { $ref: "#/components/schemas/Error" },
-      example: { error: code, message: description },
+    'application/json': {
+      schema: {$ref: '#/components/schemas/Error'},
+      example: {error: code, message: description},
     },
   },
 });
@@ -132,65 +126,63 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
       version: pkg.version,
       summary: `The ${cfg.brand.product} API for SNAP quality control reviews.`,
       description:
-        "Every route except the health check, the sign-in routes and this contract needs a signed-in session or a service key. A session also needs the CSRF header on every change.",
+        'Every route except the health check, the sign-in routes and this contract needs a signed-in session or a service key. A session also needs the CSRF header on every change.',
       contact: {
         name: cfg.brand.agency,
-        ...(cfg.brand.helpEmail ? { email: cfg.brand.helpEmail } : {}),
-        ...(cfg.brand.webAddress ? { url: cfg.brand.webAddress } : {}),
+        ...(cfg.brand.helpEmail ? {email: cfg.brand.helpEmail} : {}),
+        ...(cfg.brand.webAddress ? {url: cfg.brand.webAddress} : {}),
       },
-      license: { name: "Proprietary", identifier: "LicenseRef-Proprietary" },
+      license: {name: 'Proprietary', identifier: 'LicenseRef-Proprietary'},
     },
-    servers: [
-      { url: new URL(baseUrl).origin, description: cfg.brand.stateName },
-    ],
-    tags: TAGS.map((t) => ({ ...t })),
+    servers: [{url: new URL(baseUrl).origin, description: cfg.brand.stateName}],
+    tags: TAGS.map(t => ({...t})),
     // A session needs both the cookie and the CSRF header; a service uses its key alone.
-    security: [{ session: [], csrf: [] }, { serviceKey: [] }],
+    security: [{session: [], csrf: []}, {serviceKey: []}],
     components: {
       securitySchemes: {
         session: {
-          type: "apiKey",
-          in: "cookie",
+          type: 'apiKey',
+          in: 'cookie',
           name: cfg.auth.session.cookie,
           description:
-            "HttpOnly session cookie set at sign-in (NIST SP 800-63B-4 sec. 5). Over https it takes the __Host- prefix.",
+            'HttpOnly session cookie set at sign-in (NIST SP 800-63B-4 sec. 5). Over https it takes the __Host- prefix.',
         },
         csrf: {
-          type: "apiKey",
-          in: "header",
-          name: "x-csrf-token",
+          type: 'apiKey',
+          in: 'header',
+          name: 'x-csrf-token',
           description:
-            "The CSRF token returned at sign-in. Required with the session on every request that is not GET or HEAD.",
+            'The CSRF token returned at sign-in. Required with the session on every request that is not GET or HEAD.',
         },
         serviceKey: {
-          type: "http",
-          scheme: "bearer",
-          bearerFormat: "qcp_ service key",
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'qcp_ service key',
           description:
-            "A service key issued by an administrator (RFC 6750 bearer token). Not accepted on /api/auth routes.",
+            'A service key issued by an administrator (RFC 6750 bearer token). Not accepted on /api/auth routes.',
         },
         scimToken: {
-          type: "http",
-          scheme: "bearer",
+          type: 'http',
+          scheme: 'bearer',
           description:
-            "The SCIM provisioning token for the State identity provider (RFC 7644). Used on /scim/v2 only.",
+            'The SCIM provisioning token for the State identity provider (RFC 7644). Used on /scim/v2 only.',
         },
       },
       responses: {
-        BadRequest: errorResponse("The request is not valid.", "invalid_input"),
-        Unauthenticated: errorResponse("Sign in required.", "unauthenticated"),
+        BadRequest: errorResponse('The request is not valid.', 'invalid_input'),
+        Unauthenticated: errorResponse('Sign in required.', 'unauthenticated'),
         Forbidden: errorResponse(
-          "You do not have permission for this.",
-          "forbidden",
+          'You do not have permission for this.',
+          'forbidden',
         ),
-        NotFound: errorResponse("Not found.", "not_found"),
+        NotFound: errorResponse('Not found.', 'not_found'),
         RateLimited: errorResponse(
-          "Too many requests. Wait and try again.",
-          "rate_limited",
+          'Too many requests. Wait and try again.',
+          'rate_limited',
         ),
         ServerError: errorResponse(
-          "Something went wrong on our side.",
-          "server_error",
+          'Something went wrong on our side.',
+          'server_error',
         ),
       },
     },
@@ -198,85 +190,85 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
 }
 
 /** The first path segment after /api/ (or "scim") for each tag. A route may set its own `tags` instead. */
-const AREA: Record<string, (typeof TAGS)[number]["name"]> = {
-  health: "health",
-  config: "health",
-  "how-it-works": "health",
-  help: "health",
-  auth: "auth",
-  access: "admin",
-  "access-reviews": "admin",
-  admin: "admin",
-  audit: "admin",
-  "break-glass": "admin",
-  users: "admin",
-  security: "admin",
-  grades: "admin",
-  gates: "admin",
-  reference: "reference",
-  "document-types": "reference",
-  "data-dictionary": "reference",
-  "verification-sources": "reference",
-  "model-sources": "reference",
-  cases: "cases",
-  board: "cases",
-  intake: "cases",
-  members: "cases",
-  persons: "cases",
-  findings: "cases",
-  "chat-facts": "cases",
-  "my-tasks": "cases",
-  hitl: "cases",
-  workload: "cases",
-  "wage-data": "cases",
-  "income-settings": "cases",
-  documents: "documents",
-  "document-disposals": "documents",
-  "document-flags": "documents",
-  "document-requirements": "documents",
-  "document-retention": "documents",
-  "document-screening": "documents",
-  sample: "sample",
-  "payment-error-rate": "sample",
-  "cost-share": "sample",
-  transmittals: "federal",
-  disputes: "federal",
-  hearings: "federal",
-  "hearing-continuances": "federal",
-  qa: "qa",
-  "corrective-actions": "qa",
-  coaching: "qa",
-  "second-look": "screening",
-  "pre-approval": "screening",
-  rules: "rules",
-  "rule-changes": "rules",
-  manual: "rules",
-  "policy-chat": "rules",
-  "policy-documents": "rules",
-  letters: "letters",
-  "letter-batches": "letters",
-  "letter-templates": "letters",
-  notices: "letters",
-  "notice-settings": "letters",
-  notifications: "letters",
-  "language-access": "letters",
-  calls: "letters",
-  callbacks: "letters",
-  training: "training",
-  reports: "reports",
-  analytics: "reports",
-  alerts: "reports",
-  "alert-rules": "reports",
-  "alert-preferences": "reports",
-  ops: "reports",
-  assurance: "reports",
-  iee: "integrations",
-  scim: "integrations",
+const AREA: Record<string, (typeof TAGS)[number]['name']> = {
+  health: 'health',
+  config: 'health',
+  'how-it-works': 'health',
+  help: 'health',
+  auth: 'auth',
+  access: 'admin',
+  'access-reviews': 'admin',
+  admin: 'admin',
+  audit: 'admin',
+  'break-glass': 'admin',
+  users: 'admin',
+  security: 'admin',
+  grades: 'admin',
+  gates: 'admin',
+  reference: 'reference',
+  'document-types': 'reference',
+  'data-dictionary': 'reference',
+  'verification-sources': 'reference',
+  'model-sources': 'reference',
+  cases: 'cases',
+  board: 'cases',
+  intake: 'cases',
+  members: 'cases',
+  persons: 'cases',
+  findings: 'cases',
+  'chat-facts': 'cases',
+  'my-tasks': 'cases',
+  hitl: 'cases',
+  workload: 'cases',
+  'wage-data': 'cases',
+  'income-settings': 'cases',
+  documents: 'documents',
+  'document-disposals': 'documents',
+  'document-flags': 'documents',
+  'document-requirements': 'documents',
+  'document-retention': 'documents',
+  'document-screening': 'documents',
+  sample: 'sample',
+  'payment-error-rate': 'sample',
+  'cost-share': 'sample',
+  transmittals: 'federal',
+  disputes: 'federal',
+  hearings: 'federal',
+  'hearing-continuances': 'federal',
+  qa: 'qa',
+  'corrective-actions': 'qa',
+  coaching: 'qa',
+  'second-look': 'screening',
+  'pre-approval': 'screening',
+  rules: 'rules',
+  'rule-changes': 'rules',
+  manual: 'rules',
+  'policy-chat': 'rules',
+  'policy-documents': 'rules',
+  letters: 'letters',
+  'letter-batches': 'letters',
+  'letter-templates': 'letters',
+  notices: 'letters',
+  'notice-settings': 'letters',
+  notifications: 'letters',
+  'language-access': 'letters',
+  calls: 'letters',
+  callbacks: 'letters',
+  training: 'training',
+  reports: 'reports',
+  analytics: 'reports',
+  alerts: 'reports',
+  'alert-rules': 'reports',
+  'alert-preferences': 'reports',
+  ops: 'reports',
+  assurance: 'reports',
+  iee: 'integrations',
+  scim: 'integrations',
 };
 
 export function tagFor(url: string): string | undefined {
-  const seg = url.startsWith("/scim/") ? "scim" : url.split("/")[2];
-  return AREA[seg ?? ""];
+  const seg = url.startsWith('/scim/') ? 'scim' : url.split('/')[2];
+  return AREA[seg ?? ''];
 }
 
 /**
@@ -289,16 +281,16 @@ export function withContractDefaults<T extends (arg: any) => any>(
   return (arg: Parameters<T>[0]) => {
     const isPublic = arg.route?.config?.public === true;
     const out = transform(arg);
-    const schema = { ...(out.schema ?? {}) };
+    const schema = {...(out.schema ?? {})};
     const url: string = out.url ?? arg.url;
     if (!schema.tags) {
       const tag = tagFor(url);
       if (tag) schema.tags = [tag];
     }
     if (schema.security === undefined) {
-      if (url.startsWith("/scim/")) schema.security = [{ scimToken: [] }];
+      if (url.startsWith('/scim/')) schema.security = [{scimToken: []}];
       else if (isPublic) schema.security = [];
     }
-    return { ...out, schema };
+    return {...out, schema};
   };
 }

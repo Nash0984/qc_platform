@@ -9,13 +9,13 @@
  * Data handled: Uses ids, roles and case assignment only; no names, SSN, DOB, addresses or income. Protection: none needed.
  * Access: none - pure computation; it is the check that other code calls. It decides case read scope from `case:read:all`, `case:read:state`, `case:read:unit`, `case:read:assigned`, `case:read:grade` (DQ-1, read only and only where the caller asks for review reads), `case:work:assigned` and `case:read:transmitted`, analytics scope from `analytics:read:state`, `analytics:read:office`, `analytics:read:unit` and `analytics:read:self`, and separation of duties from `case:clear`, `param:decide`, `second_look:configure`, `iee:configure` and `help:propose`.
  */
-import { stageMarks, type StageMarks } from "../domain/stages.js";
-import type { AgencyConfig } from "../config.js";
-import { GRADE_READ, readsByGrade } from "./gradeReads.js";
+import {stageMarks, type StageMarks} from '../domain/stages.js';
+import type {AgencyConfig} from '../config.js';
+import {GRADE_READ, readsByGrade} from './gradeReads.js';
 
 export interface Principal {
   id: string;
-  kind: "human" | "service";
+  kind: 'human' | 'service';
   roles: string[];
   office?: string | null;
   /** The person's id in the eligibility system, set for IEE staff so their own and their team's cases can be found. */
@@ -68,32 +68,32 @@ export class Policy {
   canReadCase(
     p: Principal,
     c: CaseRef,
-    opts: { review?: boolean } = {},
+    opts: {review?: boolean} = {},
   ): Decision {
     const perms = this.permissionsOf(p);
-    if (perms.has("case:read:all"))
+    if (perms.has('case:read:all'))
       return {
         allow: true,
-        reason: "federal or full read access",
-        rule: "case:read:all",
+        reason: 'federal or full read access',
+        rule: 'case:read:all',
       };
-    if (perms.has("case:read:state"))
+    if (perms.has('case:read:state'))
       return {
         allow: true,
-        reason: "statewide QC access",
-        rule: "case:read:state",
+        reason: 'statewide QC access',
+        rule: 'case:read:state',
       };
     // A supervisor's unit is the reviewers who report to them, plus the unassigned pool (supervisors assign it).
     if (
-      perms.has("case:read:unit") &&
+      perms.has('case:read:unit') &&
       (c.reviewer_id === null || c.reviewer_supervisor_id === p.id)
     )
-      return { allow: true, reason: "QC unit access", rule: "case:read:unit" };
-    if (perms.has("case:read:assigned") && c.reviewer_id === p.id)
+      return {allow: true, reason: 'QC unit access', rule: 'case:read:unit'};
+    if (perms.has('case:read:assigned') && c.reviewer_id === p.id)
       return {
         allow: true,
-        reason: "assigned reviewer",
-        rule: "case:read:assigned",
+        reason: 'assigned reviewer',
+        rule: 'case:read:assigned',
       };
     if (opts.review && perms.has(GRADE_READ) && readsByGrade(this.cfg, p, c))
       return {
@@ -107,51 +107,54 @@ export class Policy {
         const role = this.cfg.roles[r];
         if (
           role?.postTransmissionOnly &&
-          role.permissions.includes("case:read:transmitted") &&
-          (!role.officeScoped || (p.office != null && c.office === p.office))
+          role.permissions.includes('case:read:transmitted') &&
+          (!role.officeScoped ||
+            (p.office !== null &&
+              p.office !== undefined &&
+              c.office === p.office))
         )
           return {
             allow: true,
-            reason: "transmitted case, read only",
-            rule: "case:read:transmitted",
+            reason: 'transmitted case, read only',
+            rule: 'case:read:transmitted',
           };
       }
     }
-    return { allow: false, reason: "no case read permission for this case" };
+    return {allow: false, reason: 'no case read permission for this case'};
   }
 
   canWorkCase(p: Principal, c: CaseRef): Decision {
-    if (!this.has(p, "case:work:assigned"))
-      return { allow: false, reason: "role cannot work cases" };
+    if (!this.has(p, 'case:work:assigned'))
+      return {allow: false, reason: 'role cannot work cases'};
     if (c.reviewer_id !== p.id)
       return {
         allow: false,
-        reason: "case is assigned to a different reviewer",
+        reason: 'case is assigned to a different reviewer',
       };
     if (c.stage >= this.marks.clearance)
       return {
         allow: false,
-        reason: "case is locked after submission for clearance",
+        reason: 'case is locked after submission for clearance',
       };
-    return { allow: true, reason: "assigned reviewer, case open" };
+    return {allow: true, reason: 'assigned reviewer, case open'};
   }
 
   gate(id: string) {
-    return this.cfg.humanGates.find((g) => g.id === id)!;
+    return this.cfg.humanGates.find(g => g.id === id)!;
   }
 
   /** Evaluates a human-gate decision: right role, human principal, AAL2, fresh step-up, and separation of duties. */
   canDecide(
     p: Principal,
     gateId: string,
-    ctx: { case?: CaseRef; now?: Date; proposedBy?: string } = {},
+    ctx: {case?: CaseRef; now?: Date; proposedBy?: string} = {},
   ): Decision {
     const g = this.gate(gateId);
-    if (!g) return { allow: false, reason: `unknown gate ${gateId}` };
-    if (p.kind !== "human")
+    if (!g) return {allow: false, reason: `unknown gate ${gateId}`};
+    if (p.kind !== 'human')
       return {
         allow: false,
-        reason: "only a human may make this decision",
+        reason: 'only a human may make this decision',
         rule: g.id,
       };
     if (!p.roles.includes(g.requiredRole))
@@ -163,7 +166,7 @@ export class Policy {
     if (p.aal < 2)
       return {
         allow: false,
-        reason: "multi-factor authentication required",
+        reason: 'multi-factor authentication required',
         rule: g.id,
       };
     if (g.stepUp) {
@@ -172,24 +175,24 @@ export class Policy {
       if (!p.mfaAt || now - p.mfaAt.getTime() > win)
         return {
           allow: false,
-          reason: "recent multi-factor confirmation required",
+          reason: 'recent multi-factor confirmation required',
           rule: g.id,
           needsStepUp: true,
         };
     }
-    if (ctx.case && gateId === "HG-3") {
-      const sod = this.sod(p, "case:clear", ctx.case);
+    if (ctx.case && gateId === 'HG-3') {
+      const sod = this.sod(p, 'case:clear', ctx.case);
       if (!sod.allow) return sod;
     }
     const sodAction =
-      gateId === "HG-7"
-        ? "param:decide"
-        : gateId === "HG-10"
-          ? "second_look:configure"
-          : gateId === "HG-11"
-            ? "iee:configure"
-            : gateId === "HG-12"
-              ? "help:propose"
+      gateId === 'HG-7'
+        ? 'param:decide'
+        : gateId === 'HG-10'
+          ? 'second_look:configure'
+          : gateId === 'HG-11'
+            ? 'iee:configure'
+            : gateId === 'HG-12'
+              ? 'help:propose'
               : null;
     if (sodAction) {
       const sod = this.sod(p, sodAction, undefined, {
@@ -197,54 +200,54 @@ export class Policy {
       });
       if (!sod.allow) return sod;
     }
-    return { allow: true, reason: "human gate satisfied", rule: g.id };
+    return {allow: true, reason: 'human gate satisfied', rule: g.id};
   }
 
   sod(
     p: Principal,
     action: string,
     c?: CaseRef,
-    extra: { proposedBy?: string } = {},
+    extra: {proposedBy?: string} = {},
   ): Decision {
     for (const r of this.cfg.separationOfDuties.filter(
-      (x) => x.action === action,
+      x => x.action === action,
     )) {
       if (
-        r.rule === "actor-is-not-case-reviewer" &&
+        r.rule === 'actor-is-not-case-reviewer' &&
         c &&
         c.reviewer_id === p.id
       )
-        return { allow: false, reason: r.text, rule: r.id };
+        return {allow: false, reason: r.text, rule: r.id};
       if (
-        r.rule === "actor-is-not-proposer" &&
+        r.rule === 'actor-is-not-proposer' &&
         extra.proposedBy &&
         extra.proposedBy === p.id
       )
-        return { allow: false, reason: r.text, rule: r.id };
+        return {allow: false, reason: r.text, rule: r.id};
     }
-    return { allow: true, reason: "no separation-of-duties conflict" };
+    return {allow: true, reason: 'no separation-of-duties conflict'};
   }
 
   /** Statewide roles flagged postTransmissionOnly may only see results for transmitted cases. */
-  analyticsScope(p: Principal): "state" | "office" | "unit" | "self" | "none" {
+  analyticsScope(p: Principal): 'state' | 'office' | 'unit' | 'self' | 'none' {
     const perms = this.permissionsOf(p);
-    if (perms.has("analytics:read:state")) return "state";
-    if (perms.has("analytics:read:unit")) return "unit";
-    if (perms.has("analytics:read:office")) return "office";
-    if (perms.has("analytics:read:self")) return "self";
-    return "none";
+    if (perms.has('analytics:read:state')) return 'state';
+    if (perms.has('analytics:read:unit')) return 'unit';
+    if (perms.has('analytics:read:office')) return 'office';
+    if (perms.has('analytics:read:self')) return 'self';
+    return 'none';
   }
   /** IEE staff see results about their own cases ('self') or their team's ('team'). Anyone else gets null. */
-  staffScope(p: Principal): "self" | "team" | null {
+  staffScope(p: Principal): 'self' | 'team' | null {
     const scopes = new Set(
-      p.roles.map((r) => this.cfg.roles[r]?.staffScoped).filter(Boolean),
+      p.roles.map(r => this.cfg.roles[r]?.staffScoped).filter(Boolean),
     );
-    return scopes.has("team") ? "team" : scopes.has("self") ? "self" : null;
+    return scopes.has('team') ? 'team' : scopes.has('self') ? 'self' : null;
   }
   postTransmissionOnly(p: Principal): boolean {
     return (
       p.roles.length > 0 &&
-      p.roles.every((r) => !!this.cfg.roles[r]?.postTransmissionOnly)
+      p.roles.every(r => !!this.cfg.roles[r]?.postTransmissionOnly)
     );
   }
 
@@ -252,8 +255,8 @@ export class Policy {
     for (const [a, b] of this.cfg.roleExclusions)
       if (roles.includes(a) && roles.includes(b))
         return `${a} and ${b} cannot be held by the same person`;
-    const kinds = new Set(roles.map((r) => this.cfg.roles[r]?.kind));
-    if (kinds.size > 1) return "human and service roles cannot be combined";
+    const kinds = new Set(roles.map(r => this.cfg.roles[r]?.kind));
+    if (kinds.size > 1) return 'human and service roles cannot be combined';
     for (const r of roles) if (!this.cfg.roles[r]) return `unknown role ${r}`;
     return null;
   }

@@ -9,7 +9,7 @@
  * Data handled: the question text supplied by the caller and policy passages; nothing is stored.
  * Access: none - pure computation; the caller enforces access.
  */
-import { tokens, type Chunk } from "./retrieval.js";
+import {tokens, type Chunk} from './retrieval.js';
 
 /** Joins between two questions in one sentence: "..., and what is ...", "...; also how ...". */
 const JOIN =
@@ -19,8 +19,8 @@ const JOIN =
 export function questionParts(question: string): string[] {
   return question
     .split(JOIN)
-    .map((s) => s.trim())
-    .filter((s) => tokens(s).length > 0);
+    .map(s => s.trim())
+    .filter(s => tokens(s).length > 0);
 }
 
 const chunkWords = new WeakMap<Chunk, Set<string>>();
@@ -47,9 +47,9 @@ export async function uncoveredParts(
     const need = Math.ceil(want.length / 2);
     const hits = await find(part);
     const covered = hits.some(
-      (c) => want.filter((w) => wordsOf(c).has(w)).length >= need,
+      c => want.filter(w => wordsOf(c).has(w)).length >= need,
     );
-    if (!covered) out.push(part.replace(/[\s,.]+$/, ""));
+    if (!covered) out.push(part.replace(/[\s,.]+$/, ''));
   }
   return out;
 }

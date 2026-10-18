@@ -9,14 +9,14 @@
  * Data handled: reads source files only; no personal data. It holds the words SSN, date of birth, address, name and income only as labels to look for in code.
  * Access: run by a developer, the commit hook, the test suite or CI from the repository root; needs read access (write access with --fix) and no credentials.
  */
-import { execSync, spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import ts from "typescript-api";
+import {execSync, spawnSync} from 'node:child_process';
+import {readFileSync, writeFileSync} from 'node:fs';
+import ts from 'typescript-api';
 
 /** How a file type writes a comment: a line prefix, or an opening and closing mark around a block. */
-type Syntax = { line: string } | { open: string; close: string };
-const SLASH: Syntax = { line: "//" };
-const HASH: Syntax = { line: "#" };
+type Syntax = {line: string} | {open: string; close: string};
+const SLASH: Syntax = {line: '//'};
+const HASH: Syntax = {line: '#'};
 const COMMENT: Record<string, Syntax> = {
   ts: SLASH,
   tsx: SLASH,
@@ -25,28 +25,28 @@ const COMMENT: Record<string, Syntax> = {
   js: SLASH,
   mjs: SLASH,
   cjs: SLASH,
-  sql: { line: "--" },
+  sql: {line: '--'},
   py: HASH,
   sh: HASH,
-  css: { open: "/*", close: "*/" },
-  html: { open: "<!--", close: "-->" },
+  css: {open: '/*', close: '*/'},
+  html: {open: '<!--', close: '-->'},
 };
 // Built from parts so the REUSE tool does not mistake these constants for this file's own license tags.
-const TAG = "SPDX-";
-const OWN_LICENSE = `LicenseRef-${"Proprietary"}`;
+const TAG = 'SPDX-';
+const OWN_LICENSE = `LicenseRef-${'Proprietary'}`;
 const COPYRIGHT = `${TAG}FileCopyrightText: 2026 Applied Policy Systems LLC`;
 const LICENSE = `${TAG}License-Identifier: ${OWN_LICENSE}`;
 
 /** The comment syntax of a file: by extension, or "#" for a file with no extension that starts with a shebang (a git hook, say). */
 export function syntaxOf(file: string, text?: string): Syntax | undefined {
-  const name = file.split("/").pop()!;
-  if (name.includes(".")) return COMMENT[name.split(".").pop()!];
-  const first = (text ?? readFileSync(file, "utf8")).split("\n", 1)[0]!;
-  return first.startsWith("#!") ? HASH : undefined;
+  const name = file.split('/').pop()!;
+  if (name.includes('.')) return COMMENT[name.split('.').pop()!];
+  const first = (text ?? readFileSync(file, 'utf8')).split('\n', 1)[0]!;
+  return first.startsWith('#!') ? HASH : undefined;
 }
 
-type Licensing = { value: string; source_type: string };
-type ReuseFile = { path: string; spdx_expressions: Licensing[] };
+type Licensing = {value: string; source_type: string};
+type ReuseFile = {path: string; spdx_expressions: Licensing[]};
 let reuseCache: Map<string, Licensing[]> | undefined;
 /**
  * Each file's license expressions and where each was found (its own header or REUSE.toml), from `reuse lint --json`.
@@ -55,8 +55,8 @@ let reuseCache: Map<string, Licensing[]> | undefined;
 export function licensing(): Map<string, Licensing[]> {
   if (reuseCache) return reuseCache;
   // reuse lint exits 1 when a file lacks license lines; the JSON report is complete either way.
-  const run = spawnSync("reuse", ["lint", "--json"], {
-    encoding: "utf8",
+  const run = spawnSync('reuse', ['lint', '--json'], {
+    encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
   if (run.error || !run.stdout)
@@ -64,7 +64,7 @@ export function licensing(): Map<string, Licensing[]> {
       `reuse lint did not run (${run.error?.message ?? run.stderr}). Install it: pipx install reuse`,
     );
   reuseCache ??= new Map(
-    (JSON.parse(run.stdout) as { files: ReuseFile[] }).files.map((f) => [
+    (JSON.parse(run.stdout) as {files: ReuseFile[]}).files.map(f => [
       f.path,
       f.spdx_expressions,
     ]),
@@ -73,37 +73,37 @@ export function licensing(): Map<string, Licensing[]> {
 }
 /** Third-party: REUSE gives the file a license other than this project's. Such files keep their own top matter, if any. */
 const thirdParty = (lic: Licensing[] | undefined) =>
-  !!lic?.length && !lic.some((l) => l.value === OWN_LICENSE);
+  !!lic?.length && !lic.some(l => l.value === OWN_LICENSE);
 
-export type Problem = { file: string; message: string };
+export type Problem = {file: string; message: string};
 
 /**
  * Personal data the "Data handled" line must name when the code touches it. `uses` matches a code identifier (a variable, a property, an object key or a
  * one-word string key); prose in comments, JSX text and sentences in strings never counts. `named` is what the header must say for that kind of data.
  */
-export const PERSONAL_DATA: { kind: string; uses: RegExp; named: RegExp }[] = [
+export const PERSONAL_DATA: {kind: string; uses: RegExp; named: RegExp}[] = [
   {
-    kind: "SSN",
+    kind: 'SSN',
     uses: /^(ssn\w*|socialSecurity\w*)$/i,
     named: /SSN|Social Security/i,
   },
   {
-    kind: "date of birth",
+    kind: 'date of birth',
     uses: /^(dob|dateOfBirth|birthDate|date_of_birth|birth_date)$/,
     named: /date of birth|birth ?date|\bDOB\b/i,
   },
   {
-    kind: "address",
+    kind: 'address',
     uses: /^(address|street|streetAddress|zip|zipCode|postalCode)$/,
     named: /address/i,
   },
   {
-    kind: "name",
+    kind: 'name',
     uses: /^(firstName|lastName|middleName|fullName|first_name|last_name|full_name)$/,
     named: /name/i,
   },
   {
-    kind: "income",
+    kind: 'income',
     uses: /^(earned|unearned|wages|earnedCents|unearnedCents|grossIncome|earnedIncome|unearnedIncome)$/,
     named: /income|earn|wage/i,
   },
@@ -116,7 +116,7 @@ export function codeWords(file: string, text: string): Set<string> {
     text,
     ts.ScriptTarget.Latest,
     false,
-    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const out = new Set<string>();
   const visit = (n: ts.Node): void => {
@@ -138,37 +138,37 @@ export function knownReferences(): {
   ids: Set<string>;
   gates: Set<string>;
 } {
-  const spec = JSON.parse(readFileSync("config/spec/row-ids.json", "utf8")) as {
+  const spec = JSON.parse(readFileSync('config/spec/row-ids.json', 'utf8')) as {
     prefixes: string[];
     ids: string[];
   };
   const gates = new Set<string>();
   const walk = (v: unknown) => {
-    if (typeof v === "string") {
+    if (typeof v === 'string') {
       if (/^HG-\d+$/.test(v)) gates.add(v);
     } else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === "object") {
+    else if (v && typeof v === 'object') {
       for (const [k, x] of Object.entries(v)) {
         if (/^HG-\d+$/.test(k)) gates.add(k);
         walk(x);
       }
     }
   };
-  walk(JSON.parse(readFileSync("config/policy/base.json", "utf8")));
-  return { prefixes: new Set(spec.prefixes), ids: new Set(spec.ids), gates };
+  walk(JSON.parse(readFileSync('config/policy/base.json', 'utf8')));
+  return {prefixes: new Set(spec.prefixes), ids: new Set(spec.ids), gates};
 }
 
 /** A spec id is real when it is a row id, or a section whose rows exist (X-10 for X-10.1 to X-10.9). */
 export function specIdExists(id: string, ids: Set<string>): boolean {
   if (ids.has(id)) return true;
-  for (const x of ids) if (x.startsWith(id + ".")) return true;
+  for (const x of ids) if (x.startsWith(id + '.')) return true;
   return false;
 }
 
 /** The @module a file must declare: its path below its source root, no extension. Scripts and tools keep their folder name. */
 export function expectedModule(file: string): string {
-  const p = file.replace(/\.[^./]+$/, "");
-  for (const r of ["src/", "test/", "web/src/"])
+  const p = file.replace(/\.[^./]+$/, '');
+  for (const r of ['src/', 'test/', 'web/src/'])
     if (p.startsWith(r)) return p.slice(r.length);
   return p;
 }
@@ -176,26 +176,24 @@ export function expectedModule(file: string): string {
 /** Every source file git tracks (or would track), except third-party files, which keep their own license (REUSE.toml). */
 export function sourceFiles(): string[] {
   const lic = licensing();
-  return execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
-    .split("\n")
-    .filter((f) => f && syntaxOf(f) && !thirdParty(lic.get(f)));
+  return execSync('git ls-files -co --exclude-standard', {encoding: 'utf8'})
+    .split('\n')
+    .filter(f => f && syntaxOf(f) && !thirdParty(lic.get(f)));
 }
 
 /** REUSE.toml carries license lines only for files that are not source code. A source file it also covers has two places to keep current. */
 export function reuseOverlaps(files = sourceFiles()): Problem[] {
   const lic = licensing();
   return files
-    .filter((f) =>
+    .filter(f =>
       lic
         .get(f)
-        ?.some(
-          (l) => l.value === OWN_LICENSE && l.source_type === "reuse-toml",
-        ),
+        ?.some(l => l.value === OWN_LICENSE && l.source_type === 'reuse-toml'),
     )
-    .map((file) => ({
+    .map(file => ({
       file,
       message:
-        "is source code, so it carries its own license lines; take it out of the REUSE.toml annotation",
+        'is source code, so it carries its own license lines; take it out of the REUSE.toml annotation',
     }));
 }
 
@@ -203,22 +201,22 @@ export function reuseOverlaps(files = sourceFiles()): Problem[] {
 function knownPermissions(): Set<string> {
   const out = new Set<string>();
   const walk = (v: unknown) => {
-    if (typeof v === "string") {
+    if (typeof v === 'string') {
       if (/^[a-z][a-z_]*:[a-z_:]+$/.test(v)) out.add(v);
     } else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
-  walk(JSON.parse(readFileSync("config/policy/base.json", "utf8")));
+  walk(JSON.parse(readFileSync('config/policy/base.json', 'utf8')));
   return out;
 }
 
 /** The leading comment region: everything after any shebang up to the first line of code. */
 function leading(text: string, c: Syntax): string {
-  const open = "line" in c ? "/**" : c.open;
-  const close = "line" in c ? "*/" : c.close;
+  const open = 'line' in c ? '/**' : c.open;
+  const close = 'line' in c ? '*/' : c.close;
   const out: string[] = [];
   let inBlock = false;
-  for (const l of text.split("\n")) {
+  for (const l of text.split('\n')) {
     const t = l.trim();
     if (inBlock) {
       out.push(l);
@@ -226,21 +224,21 @@ function leading(text: string, c: Syntax): string {
       continue;
     }
     if (
-      t === "" ||
-      t.startsWith("#!") ||
-      ("line" in c && t.startsWith(c.line))
+      t === '' ||
+      t.startsWith('#!') ||
+      ('line' in c && t.startsWith(c.line))
     ) {
       out.push(l);
       continue;
     }
-    if ((!("line" in c) || c.line === "//") && t.startsWith(open)) {
+    if ((!('line' in c) || c.line === '//') && t.startsWith(open)) {
       out.push(l);
       if (!t.slice(open.length).includes(close)) inBlock = true;
       continue;
     }
     break;
   }
-  return out.join("\n");
+  return out.join('\n');
 }
 
 export function checkFile(
@@ -248,22 +246,22 @@ export function checkFile(
   perms: Set<string>,
   refs = knownReferences(),
 ): Problem[] {
-  const text = readFileSync(file, "utf8");
+  const text = readFileSync(file, 'utf8');
   const c = syntaxOf(file, text)!;
   const head = leading(text, c);
-  const bad = (message: string): Problem => ({ file, message });
+  const bad = (message: string): Problem => ({file, message});
   const out: Problem[] = [];
   const tag = (name: string) =>
-    new RegExp(`^[ \\t]*(?:\\*|//|--|#)?[ \\t]*@${name}\\b[ \\t]*(.*)`, "m")
+    new RegExp(`^[ \\t]*(?:\\*|//|--|#)?[ \\t]*@${name}\\b[ \\t]*(.*)`, 'm')
       .exec(head)?.[1]
-      ?.replace(/(\*\/|-->)\s*$/, "")
+      ?.replace(/(\*\/|-->)\s*$/, '')
       .trim();
-  const f = tag("file");
-  if (!f || /^TODO/i.test(f)) out.push(bad("@file is missing or still a TODO"));
-  const m = tag("module");
+  const f = tag('file');
+  if (!f || /^TODO/i.test(f)) out.push(bad('@file is missing or still a TODO'));
+  const m = tag('module');
   if (m !== expectedModule(file))
     out.push(
-      bad(`@module is "${m ?? ""}", expected "${expectedModule(file)}"`),
+      bad(`@module is "${m ?? ''}", expected "${expectedModule(file)}"`),
     );
   const data = /Data handled:\s*(\S.*)/.exec(head)?.[1];
   if (!data || /^TODO/i.test(data))
@@ -272,24 +270,24 @@ export function checkFile(
   if (!access || /^TODO/i.test(access))
     out.push(bad('"Access:" is missing or still a TODO'));
   // A permission the code names but the header does not is a header that has gone stale.
-  if (!file.startsWith("test/") && !file.startsWith("web/")) {
+  if (!file.startsWith('test/') && !file.startsWith('web/')) {
     const body = text.slice(head.length);
     const used = new Set<string>();
     for (const x of body.matchAll(/['"`]([a-z][a-z_]*:[a-z_:]+)['"`]/g))
       if (perms.has(x[1])) used.add(x[1]);
-    const missing = [...used].filter((p) => !head.includes(p));
+    const missing = [...used].filter(p => !head.includes(p));
     if (missing.length)
       out.push(
         bad(
-          `the code checks ${missing.join(", ")} but Access does not mention it`,
+          `the code checks ${missing.join(', ')} but Access does not mention it`,
         ),
       );
   }
   // Every spec or gate id on an @see line must exist: a reference to a row that is not in the spec is worse than none.
-  for (const line of head.split("\n").filter((l) => /@see\b/.test(l))) {
+  for (const line of head.split('\n').filter(l => /@see\b/.test(l))) {
     for (const x of line.matchAll(/\b([A-Z]{1,3})-(\d+(?:\.\d+)?)\b/g)) {
       const id = `${x[1]}-${x[2]}`;
-      if (x[1] === "HG") {
+      if (x[1] === 'HG') {
         if (!refs.gates.has(id))
           out.push(
             bad(
@@ -305,15 +303,15 @@ export function checkFile(
     }
   }
   // Personal data the code touches must be named on the "Data handled" line. Tests use synthetic data and are not checked.
-  if (data && /\.(ts|tsx)$/.test(file) && !file.startsWith("test/")) {
+  if (data && /\.(ts|tsx)$/.test(file) && !file.startsWith('test/')) {
     const words = codeWords(file, text.slice(head.length));
     const missing = PERSONAL_DATA.filter(
-      (k) => [...words].some((w) => k.uses.test(w)) && !k.named.test(data),
-    ).map((k) => k.kind);
+      k => [...words].some(w => k.uses.test(w)) && !k.named.test(data),
+    ).map(k => k.kind);
     if (missing.length)
       out.push(
         bad(
-          `the code touches ${missing.join(", ")} but "Data handled" does not name it`,
+          `the code touches ${missing.join(', ')} but "Data handled" does not name it`,
         ),
       );
   }
@@ -323,37 +321,37 @@ export function checkFile(
 export function checkHeaders(files = sourceFiles()): Problem[] {
   const perms = knownPermissions();
   const refs = knownReferences();
-  return files.flatMap((f) => checkFile(f, perms, refs));
+  return files.flatMap(f => checkFile(f, perms, refs));
 }
 
 /** Adds what can be added mechanically. Anything that needs a person's judgment is left as a TODO that fails the check. */
 function fix(file: string): void {
-  let text = readFileSync(file, "utf8");
+  let text = readFileSync(file, 'utf8');
   const c = syntaxOf(file, text)!;
-  const sb = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + 1) : "";
+  const sb = text.startsWith('#!') ? text.slice(0, text.indexOf('\n') + 1) : '';
   text = text.slice(sb.length);
   const lines = [
-    "@file TODO: one or two plain-language sentences on what this file is for.",
+    '@file TODO: one or two plain-language sentences on what this file is for.',
     `@module ${expectedModule(file)}`,
-    "@remarks",
+    '@remarks',
     'Data handled: TODO: personal data touched and how it is protected, or "none".',
     'Access: TODO: the permission or role required, or "none - pure computation".',
   ];
-  if ("line" in c) {
+  if ('line' in c) {
     if (!text.includes(`${c.line} ${LICENSE}`))
       text = `${c.line} ${COPYRIGHT}\n${c.line} ${LICENSE}\n\n${text}`;
     if (!/@file\b/.test(leading(text, c))) {
-      const cut = text.indexOf("\n\n") + 2; // the block goes right after the license lines
+      const cut = text.indexOf('\n\n') + 2; // the block goes right after the license lines
       const block =
-        c.line === "//"
-          ? `/**\n${lines.map((l) => ` * ${l}`).join("\n")}\n */\n`
-          : `${lines.map((l) => `${c.line} ${l}`).join("\n")}\n`;
+        c.line === '//'
+          ? `/**\n${lines.map(l => ` * ${l}`).join('\n')}\n */\n`
+          : `${lines.map(l => `${c.line} ${l}`).join('\n')}\n`;
       text = text.slice(0, cut) + block + text.slice(cut);
     }
   } else if (!/@file\b/.test(leading(text, c))) {
     // A block-comment file (CSS, HTML) carries the license lines and the top matter in one block.
-    const body = [COPYRIGHT, LICENSE, "", ...lines];
-    text = `${c.open}\n${body.map((l) => (l ? ` * ${l}` : " *")).join("\n")}\n ${c.close}\n${text}`;
+    const body = [COPYRIGHT, LICENSE, '', ...lines];
+    text = `${c.open}\n${body.map(l => (l ? ` * ${l}` : ' *')).join('\n')}\n ${c.close}\n${text}`;
   }
   text = text.replace(
     /^([ \t]*(?:\/\/|#|--|\*)[ \t]*)@module\b[ \t]*\S*/m,
@@ -362,10 +360,10 @@ function fix(file: string): void {
   writeFileSync(file, sb + text);
 }
 
-if (process.argv[1]?.endsWith("check-headers.ts")) {
-  const files = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+if (process.argv[1]?.endsWith('check-headers.ts')) {
+  const files = process.argv.slice(2).filter(a => !a.startsWith('--'));
   const list = files.length ? files : sourceFiles();
-  if (process.argv.includes("--fix")) for (const f of list) fix(f);
+  if (process.argv.includes('--fix')) for (const f of list) fix(f);
   const problems = [
     ...checkHeaders(list),
     ...(files.length ? [] : reuseOverlaps(list)),
@@ -373,7 +371,7 @@ if (process.argv[1]?.endsWith("check-headers.ts")) {
   for (const p of problems) console.error(`${p.file}: ${p.message}`);
   console.log(
     problems.length
-      ? `${problems.length} header problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s). Fix the header, or run: npm run headers:fix -- <file>`
+      ? `${problems.length} header problem(s) in ${new Set(problems.map(p => p.file)).size} file(s). Fix the header, or run: npm run headers:fix -- <file>`
       : `headers ok (${list.length} files)`,
   );
   process.exit(problems.length ? 1 : 0);

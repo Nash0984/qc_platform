@@ -9,12 +9,12 @@
  * Data handled: staff names and email addresses (personnel data, not client data), stored in the clear in the users table; access report is audited.
  * Access: `user:admin` or `case:assign` to set grades (supervisors only for their own unit, nobody for themselves, because a grade can widen case reads under `gradeReads`); `case:assign` or `case:read:state` for workload, which lists the people whose role holds `case:work:assigned`; `audit:read` or `user:admin` for the access report.
  */
-import type { Db } from "../db/client.js";
-import { one, q } from "../db/client.js";
-import type { AgencyConfig } from "../config.js";
-import type { Audit } from "../audit/chain.js";
-import { Policy, type Principal } from "../policy/permissions.js";
-import { DomainError } from "./errors.js";
+import type {Db} from '../db/client.js';
+import {one, q} from '../db/client.js';
+import type {AgencyConfig} from '../config.js';
+import type {Audit} from '../audit/chain.js';
+import {Policy, type Principal} from '../policy/permissions.js';
+import {DomainError} from './errors.js';
 
 export class StaffService {
   readonly policy: Policy;
@@ -35,12 +35,12 @@ export class StaffService {
       actorId: p.id,
       actorRoles: p.roles,
       action,
-      resourceType: "user",
+      resourceType: 'user',
       resourceId: undefined,
-      outcome: "deny",
-      detail: { reason: why },
+      outcome: 'deny',
+      detail: {reason: why},
     });
-    throw new DomainError("forbidden", why, 403);
+    throw new DomainError('forbidden', why, 403);
   }
 
   grades() {
@@ -53,54 +53,54 @@ export class StaffService {
     grade: string | null,
   ): Promise<void> {
     if (
-      p.kind !== "human" ||
-      !(this.policy.has(p, "user:admin") || this.policy.has(p, "case:assign"))
+      p.kind !== 'human' ||
+      !(this.policy.has(p, 'user:admin') || this.policy.has(p, 'case:assign'))
     )
-      return this.deny(p, "user.grade", "no permission to set reviewer grades");
+      return this.deny(p, 'user.grade', 'no permission to set reviewer grades');
     if (grade !== null && !this.cfg.grades.includes(grade))
       throw new DomainError(
-        "bad_grade",
-        `Grade must be one of: ${this.cfg.grades.join(", ") || "(none set for this state)"}`,
+        'bad_grade',
+        `Grade must be one of: ${this.cfg.grades.join(', ') || '(none set for this state)'}`,
         400,
       );
     const u = await one<any>(
       this.db,
-      "SELECT id, supervisor_id FROM users WHERE id=$1 AND agency_id=$2",
+      'SELECT id, supervisor_id FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
     );
-    if (!u) throw new DomainError("not_found", "User not found", 404);
+    if (!u) throw new DomainError('not_found', 'User not found', 404);
     // A grade can open other reviewers' cases (DQ-1, gradeReads), so nobody sets their own.
     if (userId === p.id)
-      return this.deny(p, "user.grade", "you cannot set your own grade");
+      return this.deny(p, 'user.grade', 'you cannot set your own grade');
     // A supervisor may grade only the reviewers in their own unit; an administrator may grade anyone.
-    if (!this.policy.has(p, "user:admin") && u.supervisor_id !== p.id)
-      return this.deny(p, "user.grade", "this reviewer is not in your unit");
-    await this.db.query("UPDATE users SET grade=$2 WHERE id=$1", [
+    if (!this.policy.has(p, 'user:admin') && u.supervisor_id !== p.id)
+      return this.deny(p, 'user.grade', 'this reviewer is not in your unit');
+    await this.db.query('UPDATE users SET grade=$2 WHERE id=$1', [
       userId,
       grade,
     ]);
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "user.grade",
-      resourceType: "user",
+      action: 'user.grade',
+      resourceType: 'user',
       resourceId: userId,
-      outcome: "success",
-      detail: { grade },
+      outcome: 'success',
+      detail: {grade},
     });
   }
 
   /** Each reviewer's open cases by stage, with their grade. Counts come from the same case rows the case list reads. */
   async workload(p: Principal, grade?: string) {
     const all =
-      p.kind === "human" &&
-      (this.policy.has(p, "case:read:state") ||
-        this.policy.has(p, "user:admin"));
-    if (p.kind !== "human" || !(all || this.policy.has(p, "case:assign")))
+      p.kind === 'human' &&
+      (this.policy.has(p, 'case:read:state') ||
+        this.policy.has(p, 'user:admin'));
+    if (p.kind !== 'human' || !(all || this.policy.has(p, 'case:assign')))
       return this.deny(
         p,
-        "staff.workload",
-        "no permission to view assignments",
+        'staff.workload',
+        'no permission to view assignments',
       );
     const rows = await q<any>(
       this.db,
@@ -113,7 +113,7 @@ export class StaffService {
       [
         this.cfg.agencyId,
         Object.entries(this.cfg.roles)
-          .filter(([, r]) => r.permissions.includes("case:work:assigned"))
+          .filter(([, r]) => r.permissions.includes('case:work:assigned'))
           .map(([id]) => id),
         grade ?? null,
         all,
@@ -149,13 +149,13 @@ export class StaffService {
   /** Every user, their roles, status and last sign-in, for the periodic access review. */
   async accessReport(p: Principal) {
     if (
-      p.kind !== "human" ||
-      !(this.policy.has(p, "audit:read") || this.policy.has(p, "user:admin"))
+      p.kind !== 'human' ||
+      !(this.policy.has(p, 'audit:read') || this.policy.has(p, 'user:admin'))
     )
       return this.deny(
         p,
-        "staff.access_report",
-        "no permission to run the access review",
+        'staff.access_report',
+        'no permission to run the access review',
       );
     const rows = await q<any>(
       this.db,
@@ -169,11 +169,11 @@ export class StaffService {
     await this.audit.append({
       actorId: p.id,
       actorRoles: p.roles,
-      action: "staff.access_report",
-      resourceType: "user",
+      action: 'staff.access_report',
+      resourceType: 'user',
       resourceId: undefined,
-      outcome: "success",
-      detail: { users: rows.length },
+      outcome: 'success',
+      detail: {users: rows.length},
     });
     return rows;
   }

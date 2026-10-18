@@ -8,36 +8,36 @@
  * Data handled: none (rules only).
  * Access: none - test code.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { openLocalDb } from "../src/db/client.js";
-import { seedRules } from "../src/rules/store.js";
-import { bindAgency } from "../src/db/agency.js";
-import { syncWorkflowMarks } from "../src/domain/stages.js";
-import { loadStateConfig } from "../src/config.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openLocalDb} from '../src/db/client.js';
+import {seedRules} from '../src/rules/store.js';
+import {bindAgency} from '../src/db/agency.js';
+import {syncWorkflowMarks} from '../src/domain/stages.js';
+import {loadStateConfig} from '../src/config.js';
 
-test("restart: a database with the shipped rules (including read-online sources) opens again and still refuses bad rule sources", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "qcp-"));
+test('restart: a database with the shipped rules (including read-online sources) opens again and still refuses bad rule sources', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qcp-'));
   const cfg = loadStateConfig();
   let db = await openLocalDb(dir);
-  await bindAgency(db, cfg.agencyId, { allowOwner: true });
+  await bindAgency(db, cfg.agencyId, {allowOwner: true});
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
-  const n = (await db.query<any>("SELECT count(*)::int n FROM rule_records"))
+  const n = (await db.query<any>('SELECT count(*)::int n FROM rule_records'))
     .rows[0].n;
   assert.ok(n > 100);
   await db.close();
   db = await openLocalDb(dir);
   assert.equal(
-    (await db.query<any>("SELECT count(*)::int n FROM rule_records")).rows[0].n,
+    (await db.query<any>('SELECT count(*)::int n FROM rule_records')).rows[0].n,
     n,
   );
   await assert.rejects(
     db.query(
-      `UPDATE rule_records SET record = jsonb_set(record,'{source,governing}','[]'::jsonb) WHERE id=(SELECT id FROM rule_records WHERE tier=0 LIMIT 1)`,
+      "UPDATE rule_records SET record = jsonb_set(record,'{source,governing}','[]'::jsonb) WHERE id=(SELECT id FROM rule_records WHERE tier=0 LIMIT 1)",
     ),
     /governing_check/,
   );

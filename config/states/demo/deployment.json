@@ -10,5 +10,5 @@
     "accent": "#2c608a"
   },
   "environment": "test",
-  "auth": { "localSignIn": "demo" }
+  "auth": {"localSignIn": "demo"}
 }

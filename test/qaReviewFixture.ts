@@ -8,7 +8,7 @@
  * Data handled: synthetic test data only.
  * Access: none - test helper.
  */
-import type { Principal } from "../src/policy/permissions.js";
+import type {Principal} from '../src/policy/permissions.js';
 
 const QA_EW = {
   hh: 2,
@@ -27,29 +27,29 @@ const QA_EW = {
 export async function startQaReview(
   w: {
     P: (email: string) => Promise<Principal>;
-    qa: { reviews(p: Principal, period: string): Promise<{ reviews: any[] }> };
+    qa: {reviews(p: Principal, period: string): Promise<{reviews: any[]}>};
     reviews: {
-      start(p: Principal, id: string, b: unknown): Promise<{ caseId: string }>;
+      start(p: Principal, id: string, b: unknown): Promise<{caseId: string}>;
     };
-    seeded: { ids: Record<string, string> };
+    seeded: {ids: Record<string, string>};
   },
   period: string,
   caseRef: string,
-  office = "North",
+  office = 'North',
 ) {
-  const sup = await w.P("supervisor@demo.example");
+  const sup = await w.P('supervisor@demo.example');
   const rv = (await w.qa.reviews(sup, period)).reviews.find(
-    (r) => r.caseRef === caseRef,
+    r => r.caseRef === caseRef,
   )!;
-  const { caseId } = await w.reviews.start(sup, rv.id, {
-    reviewerId: w.seeded.ids["reviewer1@demo.example"],
+  const {caseId} = await w.reviews.start(sup, rv.id, {
+    reviewerId: w.seeded.ids['reviewer1@demo.example'],
     caseNumber: caseRef,
-    type: "Active",
+    type: 'Active',
     office,
-    head: "Synthetic household",
-    program: "SNAP",
-    participation: "Participating",
+    head: 'Synthetic household',
+    program: 'SNAP',
+    participation: 'Participating',
     ew: QA_EW,
   });
-  return { caseId, reviewId: rv.id as string };
+  return {caseId, reviewId: rv.id as string};
 }

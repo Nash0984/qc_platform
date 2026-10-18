@@ -9,39 +9,31 @@
  * Data handled: labels the State chooses; no personal data. Nothing is kept in the browser.
  * Access: shown to anyone with language:manage; the server enforces it.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { api, errText } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Actions, CheckRow, Form, TextField } from "@/components/app/form";
-import { Panel } from "@/components/app/bits";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {api, errText} from '@/lib/api';
+import {Button} from '@/components/ui/button';
+import {Actions, CheckRow, Form, TextField} from '@/components/app/form';
+import {Panel} from '@/components/app/bits';
 
 const LISTS: [string, string, string][] = [
-  ["serviceTypes", "service_type", "Kinds of help"],
-  ["contexts", "context", "Places an interpreter is used"],
-  ["statuses", "status", "Steps a request moves through"],
+  ['serviceTypes', 'service_type', 'Kinds of help'],
+  ['contexts', 'context', 'Places an interpreter is used'],
+  ['statuses', 'status', 'Steps a request moves through'],
 ];
 const err = (e: unknown) => toast.error(errText(e));
 
-function Row({
-  kind,
-  o,
-  reload,
-}: {
-  kind: string;
-  o: any;
-  reload: () => void;
-}) {
+function Row({kind, o, reload}: {kind: string; o: any; reload: () => void}) {
   const [label, setLabel] = useState(o.label);
   const [order, setOrder] = useState(String(o.sortOrder));
   const save = async (enabled: boolean) => {
     try {
       await api(
-        "PUT",
+        'PUT',
         `/api/language-access/interpreter-options/${kind}/${o.code}`,
-        { label: label.trim(), enabled, sortOrder: Number(order) || 0 },
+        {label: label.trim(), enabled, sortOrder: Number(order) || 0},
       );
-      toast.success("Saved");
+      toast.success('Saved');
       reload();
     } catch (e) {
       err(e);
@@ -52,23 +44,23 @@ function Row({
       <TextField
         label={`Name (code: ${o.code})`}
         value={label}
-        onChange={(e) => setLabel(e.target.value)}
+        onChange={e => setLabel(e.target.value)}
       />
       <TextField
         label="Order"
         inputMode="numeric"
         className="w-24"
         value={order}
-        onChange={(e) => setOrder(e.target.value)}
+        onChange={e => setOrder(e.target.value)}
       />
       <CheckRow
         label={
           o.locked
-            ? "Can be picked (the program relies on this one)"
-            : "Can be picked"
+            ? 'Can be picked (the program relies on this one)'
+            : 'Can be picked'
         }
         checked={o.enabled}
-        onChange={(v) => !o.locked && save(v)}
+        onChange={v => !o.locked && save(v)}
       />
       <Button
         size="sm"
@@ -82,16 +74,16 @@ function Row({
   );
 }
 
-function Add({ kind, reload }: { kind: string; reload: () => void }) {
-  const [f, setF] = useState({ code: "", label: "" });
+function Add({kind, reload}: {kind: string; reload: () => void}) {
+  const [f, setF] = useState({code: '', label: ''});
   const add = async () => {
     try {
       await api(
-        "PUT",
+        'PUT',
         `/api/language-access/interpreter-options/${kind}/${f.code.trim()}`,
-        { label: f.label.trim(), enabled: true, sortOrder: 50 },
+        {label: f.label.trim(), enabled: true, sortOrder: 50},
       );
-      setF({ code: "", label: "" });
+      setF({code: '', label: ''});
       reload();
     } catch (e) {
       err(e);
@@ -104,12 +96,12 @@ function Add({ kind, reload }: { kind: string; reload: () => void }) {
           label="New code"
           hint="Lowercase letters, numbers and underscores. It cannot be changed later."
           value={f.code}
-          onChange={(e) => setF({ ...f, code: e.target.value })}
+          onChange={e => setF({...f, code: e.target.value})}
         />
         <TextField
           label="New name"
           value={f.label}
-          onChange={(e) => setF({ ...f, label: e.target.value })}
+          onChange={e => setF({...f, label: e.target.value})}
         />
         <Actions>
           <Button

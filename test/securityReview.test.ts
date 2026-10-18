@@ -9,35 +9,35 @@
  * Data handled: synthetic test data only; evidence records are fabricated test entries.
  * Access: enforced by the service under test; the tests act as the demo security manager and a reviewer.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
 import {
   loadControls,
   renderReviewMarkdown,
   SecurityReviewService,
-} from "../src/domain/securityReview.js";
-import { OpsService } from "../src/domain/ops.js";
-import { renderControlMap } from "../scripts/compliance-docs.js";
-import { readFileSync } from "node:fs";
+} from '../src/domain/securityReview.js';
+import {OpsService} from '../src/domain/ops.js';
+import {renderControlMap} from '../scripts/compliance-docs.js';
+import {readFileSync} from 'node:fs';
 
-const ROOT = join(import.meta.dirname, "..");
+const ROOT = join(import.meta.dirname, '..');
 const OPS_KINDS = [
-  "dependency_scan",
-  "code_scan",
-  "pen_test",
-  "restore_test",
-  "incident_drill",
-  "tls_scan",
-  "encryption_check",
-  "backup_run",
+  'dependency_scan',
+  'code_scan',
+  'pen_test',
+  'restore_test',
+  'incident_drill',
+  'tls_scan',
+  'encryption_check',
+  'backup_run',
 ];
 
-test("S-9: every control names evidence, and every file or test it names exists", () => {
-  const { controls } = loadControls();
+test('S-9: every control names evidence, and every file or test it names exists', () => {
+  const {controls} = loadControls();
   assert.ok(controls.length >= 50);
   const ids = new Set<string>();
   for (const c of controls) {
@@ -45,18 +45,18 @@ test("S-9: every control names evidence, and every file or test it names exists"
     ids.add(c.id);
     assert.ok(
       [
-        "implemented",
-        "partial",
-        "inherited",
-        "organizational",
-        "not_built",
+        'implemented',
+        'partial',
+        'inherited',
+        'organizational',
+        'not_built',
       ].includes(c.status),
       c.id,
     );
-    if (c.status === "implemented" || c.status === "partial")
+    if (c.status === 'implemented' || c.status === 'partial')
       assert.ok(c.evidence.length > 0, `${c.id} has no evidence`);
     for (const e of c.evidence) {
-      if (e.type === "ops")
+      if (e.type === 'ops')
         assert.ok(
           OPS_KINDS.includes(e.ref),
           `${c.id}: unknown operating evidence kind ${e.ref}`,
@@ -70,14 +70,14 @@ test("S-9: every control names evidence, and every file or test it names exists"
   }
 });
 
-test("S-9: a control marked implemented points to at least one test", () => {
+test('S-9: a control marked implemented points to at least one test', () => {
   const lacking = loadControls().controls.filter(
-    (c) =>
-      c.status === "implemented" &&
-      !c.evidence.some((e) => e.type === "test" || e.type === "code"),
+    c =>
+      c.status === 'implemented' &&
+      !c.evidence.some(e => e.type === 'test' || e.type === 'code'),
   );
   assert.deepEqual(
-    lacking.map((c) => c.id),
+    lacking.map(c => c.id),
     [],
   );
 });
@@ -89,78 +89,78 @@ async function world() {
   const review = new SecurityReviewService(w.db, w.cfg, w.audit, ops);
   const P = (email: string) =>
     w.auth.principalOf(seeded.ids[email], 2, new Date());
-  return { ...w, ops, review, P };
+  return {...w, ops, review, P};
 }
 
-test("S-19: the package has every review area, shows missing evidence as gaps, and flags provisional targets", async () => {
+test('S-19: the package has every review area, shows missing evidence as gaps, and flags provisional targets', async () => {
   const w = await world();
-  const r = await w.review.build(await w.P("securitymgr@demo.example"));
+  const r = await w.review.build(await w.P('securitymgr@demo.example'));
   assert.deepEqual(
-    r.areas.map((a) => a.id),
-    ["physical", "software-data", "personnel", "contingency", "operating"],
+    r.areas.map(a => a.id),
+    ['physical', 'software-data', 'personnel', 'contingency', 'operating'],
   );
-  const sw = r.areas.find((a) => a.id === "software-data")!;
+  const sw = r.areas.find(a => a.id === 'software-data')!;
   assert.ok(
-    sw.gaps.some((g) => /tls scan/i.test(g)),
-    "a missing TLS scan is a gap",
+    sw.gaps.some(g => /tls scan/i.test(g)),
+    'a missing TLS scan is a gap',
   );
-  assert.ok(r.areas.find((a) => a.id === "physical")!.outsideTheProduct);
+  assert.ok(r.areas.find(a => a.id === 'physical')!.outsideTheProduct);
   assert.ok(r.status.provisionalTargets.length > 0);
   assert.equal(r.auditChain.intact, true);
 });
 
-test("S-19: evidence recorded through the ops service appears in the package and clears its gap", async () => {
+test('S-19: evidence recorded through the ops service appears in the package and clears its gap', async () => {
   const w = await world();
-  const who = await w.P("securitymgr@demo.example");
-  await w.ops.recordEvidence(await w.P("admin@demo.example"), {
-    kind: "tls_scan",
+  const who = await w.P('securitymgr@demo.example');
+  await w.ops.recordEvidence(await w.P('admin@demo.example'), {
+    kind: 'tls_scan',
     performedOn: new Date().toISOString().slice(0, 10),
-    performedBy: "Test Scanner",
-    result: "pass",
-    reportRef: "report-001",
-    summary: "TLS 1.2 and 1.3 only, tested.",
+    performedBy: 'Test Scanner',
+    result: 'pass',
+    reportRef: 'report-001',
+    summary: 'TLS 1.2 and 1.3 only, tested.',
   });
   const r = await w.review.build(who);
-  const sw = r.areas.find((a) => a.id === "software-data")!;
+  const sw = r.areas.find(a => a.id === 'software-data')!;
   assert.equal(
-    sw.operatingEvidence.find((e) => e.kind === "tls_scan")?.state,
-    "on file",
+    sw.operatingEvidence.find(e => e.kind === 'tls_scan')?.state,
+    'on file',
   );
-  assert.ok(!sw.gaps.some((g) => /No tls scan/i.test(g)));
+  assert.ok(!sw.gaps.some(g => /No tls scan/i.test(g)));
 });
 
-test("S-19: a failed scan shows as a gap, and the markdown document carries areas, gaps and access facts", async () => {
+test('S-19: a failed scan shows as a gap, and the markdown document carries areas, gaps and access facts', async () => {
   const w = await world();
-  const who = await w.P("securitymgr@demo.example");
-  await w.ops.recordEvidence(await w.P("admin@demo.example"), {
-    kind: "encryption_check",
+  const who = await w.P('securitymgr@demo.example');
+  await w.ops.recordEvidence(await w.P('admin@demo.example'), {
+    kind: 'encryption_check',
     performedOn: new Date().toISOString().slice(0, 10),
-    performedBy: "Test Scanner",
-    result: "fail",
-    reportRef: "report-002",
-    summary: "Storage encryption not confirmed.",
+    performedBy: 'Test Scanner',
+    result: 'fail',
+    reportRef: 'report-002',
+    summary: 'Storage encryption not confirmed.',
   });
   const r = await w.review.build(who);
   assert.ok(
     r.areas
-      .find((a) => a.id === "software-data")!
-      .gaps.some((g) => /did not pass/.test(g)),
+      .find(a => a.id === 'software-data')!
+      .gaps.some(g => /did not pass/.test(g)),
   );
   const md = renderReviewMarkdown(r);
   for (const h of [
-    "# Security review evidence package",
-    "## Software and data security",
-    "## Contingency plans",
-    "## Access",
-    "## Incidents",
+    '# Security review evidence package',
+    '## Software and data security',
+    '## Contingency plans',
+    '## Access',
+    '## Incidents',
   ])
     assert.ok(md.includes(h), h);
 });
 
-test("S-19: only people with ops:read can export, a refusal is audited, and each export is on the audit chain", async () => {
+test('S-19: only people with ops:read can export, a refusal is audited, and each export is on the audit chain', async () => {
   const w = await world();
   await assert.rejects(
-    async () => w.review.build(await w.P("reviewer1@demo.example")),
+    async () => w.review.build(await w.P('reviewer1@demo.example')),
     /permission/,
   );
   assert.ok(
@@ -170,7 +170,7 @@ test("S-19: only people with ops:read can export, a refusal is audited, and each
       )
     ).rows.length >= 1,
   );
-  await w.review.build(await w.P("securitymgr@demo.example"));
+  await w.review.build(await w.P('securitymgr@demo.example'));
   assert.ok(
     (
       await w.db.query<any>(
@@ -180,55 +180,55 @@ test("S-19: only people with ops:read can export, a refusal is audited, and each
   );
 });
 
-test("S-19: the route returns the package as JSON and as a markdown file", async () => {
-  const { apiEnv } = await import("./support.js");
+test('S-19: the route returns the package as JSON and as a markdown file', async () => {
+  const {apiEnv} = await import('./support.js');
   const e = await apiEnv();
-  const jar = await e.signin("securitymgr@demo.example");
-  const j = await e.call(jar, "GET", "/api/ops/security-review");
+  const jar = await e.signin('securitymgr@demo.example');
+  const j = await e.call(jar, 'GET', '/api/ops/security-review');
   assert.equal(j.status, 200);
   assert.equal(j.json.areas.length, 5);
   const m = await e.app.inject({
-    method: "GET",
-    url: "/api/ops/security-review?format=md",
-    headers: { cookie: jar.cookie! },
+    method: 'GET',
+    url: '/api/ops/security-review?format=md',
+    headers: {cookie: jar.cookie!},
   });
   assert.equal(m.statusCode, 200);
-  assert.match(String(m.headers["content-type"]), /markdown/);
+  assert.match(String(m.headers['content-type']), /markdown/);
   assert.match(m.body, /# Security review evidence package/);
 });
 
-test("S-9: the readable control map is the one the data produces", () => {
+test('S-9: the readable control map is the one the data produces', () => {
   assert.equal(
-    readFileSync(join(ROOT, "docs", "NIST_800_53_MAP.md"), "utf8"),
+    readFileSync(join(ROOT, 'docs', 'NIST_800_53_MAP.md'), 'utf8'),
     renderControlMap(),
-    "run: npx tsx scripts/compliance-docs.ts",
+    'run: npx tsx scripts/compliance-docs.ts',
   );
 });
 
-test("S-16 and S-18: the ownership note names the regulation paragraphs, every contract clause and the open actions", () => {
+test('S-16 and S-18: the ownership note names the regulation paragraphs, every contract clause and the open actions', () => {
   const t = readFileSync(
-    join(ROOT, "docs", "OWNERSHIP_AND_LICENSING_277_18.md"),
-    "utf8",
+    join(ROOT, 'docs', 'OWNERSHIP_AND_LICENSING_277_18.md'),
+    'utf8',
   );
   for (const k of [
-    "(l)(1)(i)",
-    "(l)(1)(ii)",
-    "(l)(1)(iii)",
-    "(m)(2)",
-    "(m)(3)",
-    "$6 million",
-    "$1 million",
-    "royalty-free",
+    '(l)(1)(i)',
+    '(l)(1)(ii)',
+    '(l)(1)(iii)',
+    '(m)(2)',
+    '(m)(3)',
+    '$6 million',
+    '$1 million',
+    'royalty-free',
   ])
     assert.ok(t.includes(k), k);
   for (const c of [
-    "A. Data.",
-    "B. Configuration.",
-    "C. Product licence.",
-    "D. Developed software.",
-    "E. Commercial software representation.",
-    "F. Security support.",
-    "G. Continuity.",
+    'A. Data.',
+    'B. Configuration.',
+    'C. Product licence.',
+    'D. Developed software.',
+    'E. Commercial software representation.',
+    'F. Security support.',
+    'G. Continuity.',
   ])
     assert.ok(t.includes(c), c);
   assert.match(t, /not legal advice/i);

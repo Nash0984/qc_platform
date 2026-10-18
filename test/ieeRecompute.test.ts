@@ -9,28 +9,28 @@
  * Data handled: synthetic generated households and test users only; no real household data.
  * Access: none - runs in an in-memory test database with test principals.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { apiEnv } from "./support.js";
-import { IeeExtractStore } from "../src/iee/extractStore.js";
-import { IeeRecompute } from "../src/iee/recompute.js";
-import { mappingSchema } from "../src/iee/mapping.js";
-import { prepareLoad } from "../src/iee/loadRun.js";
-import { generate } from "./iee/composite.js";
-import type { Principal } from "../src/policy/permissions.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {apiEnv} from './support.js';
+import {IeeExtractStore} from '../src/iee/extractStore.js';
+import {IeeRecompute} from '../src/iee/recompute.js';
+import {mappingSchema} from '../src/iee/mapping.js';
+import {prepareLoad} from '../src/iee/loadRun.js';
+import {generate} from './iee/composite.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 const base = JSON.parse(
   readFileSync(
-    new URL("../config/iee/composite-test.json", import.meta.url),
-    "utf8",
+    new URL('../config/iee/composite-test.json', import.meta.url),
+    'utf8',
   ),
 );
-const KEY = "22".repeat(32);
+const KEY = '22'.repeat(32);
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>("SELECT agency_id FROM cases LIMIT 1"))
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
     .rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
@@ -38,86 +38,86 @@ async function world() {
       [id, agency, `${id}@example.test`, id],
     );
     await e.db.query(
-      "INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)",
+      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
       [id, role],
     );
     return {
       id,
-      kind: "human",
+      kind: 'human',
       roles: [role],
       aal: 2,
       office: null,
       mfaAt: new Date(),
     } as Principal;
   };
-  const dir = await mk("r-dir", "qc_director"),
-    rev = await mk("r-rev", "qc_reviewer"),
-    admin = await mk("r-adm", "system_admin");
+  const dir = await mk('r-dir', 'qc_director'),
+    rev = await mk('r-rev', 'qc_reviewer'),
+    admin = await mk('r-adm', 'system_admin');
   const store = new IeeExtractStore(e.db, e.cfg, e.audit),
     rc = new IeeRecompute(e.db, e.cfg, e.audit);
   const load = async (label: string, cases: string, members: string) =>
     store.record(
       dir,
       prepareLoad(
-        mappingSchema.parse({ ...base, testOnly: true }),
-        { cases, members },
+        mappingSchema.parse({...base, testOnly: true}),
+        {cases, members},
         label,
         KEY,
       ),
     );
-  return { e, dir, rev, admin, store, rc, load };
+  return {e, dir, rev, admin, store, rc, load};
 }
 
-test("every loaded case gets a result, and a rerun adds a new run without touching the old one", async () => {
-  const { e, dir, rc, load } = await world();
-  const g = generate("rc1", 30);
-  const x = await load("rc1", g.cases, g.members);
-  const run = await rc.start(dir, x.id, "DE", "2026-10");
+test('every loaded case gets a result, and a rerun adds a new run without touching the old one', async () => {
+  const {e, dir, rc, load} = await world();
+  const g = generate('rc1', 30);
+  const x = await load('rc1', g.cases, g.members);
+  const run = await rc.start(dir, x.id, 'DE', '2026-10');
   assert.equal(run.nCases, 30);
   assert.equal(run.done, 30);
   assert.equal(run.complete, true);
   assert.equal(
     Object.values(run.counts).reduce((a, b) => a + b, 0),
     30,
-    "no case is left without a status",
+    'no case is left without a status',
   );
   assert.equal(
     run.counts.error ?? 0,
     0,
     `no case may fail to compute: ${JSON.stringify(run.counts)}`,
   );
-  const again = await rc.start(dir, x.id, "DE", "2026-10");
+  const again = await rc.start(dir, x.id, 'DE', '2026-10');
   assert.notEqual(again.id, run.id);
   assert.equal((await rc.runs(dir, x.id)).length, 2);
   assert.equal(
     (
       await e.db.query<any>(
-        "SELECT count(*)::int n FROM iee_recompute_results WHERE run_id=$1",
+        'SELECT count(*)::int n FROM iee_recompute_results WHERE run_id=$1',
         [run.id],
       )
     ).rows[0].n,
     30,
   );
   await assert.rejects(
-    () => e.db.query("UPDATE iee_recompute_results SET status=$1", ["match"]),
+    () => e.db.query('UPDATE iee_recompute_results SET status=$1', ['match']),
     /append-only/,
   );
   await assert.rejects(
-    () => e.db.query("DELETE FROM iee_recompute_runs"),
+    () => e.db.query('DELETE FROM iee_recompute_runs'),
     /append-only/,
   );
 });
 
-test("resuming a finished run adds nothing", async () => {
-  const { e, dir, rc, load } = await world();
-  const g = generate("rc2", 12);
-  const x = await load("rc2", g.cases, g.members);
-  const run = await rc.start(dir, x.id, "DE", "2026-10");
+test('resuming a finished run adds nothing', async () => {
+  const {e, dir, rc, load} = await world();
+  const g = generate('rc2', 12);
+  const x = await load('rc2', g.cases, g.members);
+  const run = await rc.start(dir, x.id, 'DE', '2026-10');
   await rc.resume(dir, run.id);
   assert.equal(
     (
       await e.db.query<any>(
-        "SELECT count(*)::int n FROM iee_recompute_results WHERE run_id=$1",
+        'SELECT count(*)::int n FROM iee_recompute_results WHERE run_id=$1',
         [run.id],
       )
     ).rows[0].n,
@@ -125,56 +125,56 @@ test("resuming a finished run adds nothing", async () => {
   );
 });
 
-test("the agency figure is only compared: changing it changes the difference, never the recompute", async () => {
-  const { e, dir, rc, load } = await world();
-  const g = generate("rc3", 15);
-  const lines = g.cases.split("\n");
+test('the agency figure is only compared: changing it changes the difference, never the recompute', async () => {
+  const {e, dir, rc, load} = await world();
+  const g = generate('rc3', 15);
+  const lines = g.cases.split('\n');
   const bumped = lines
     .map((l, i) => {
       if (i === 0 || !l) return l;
-      const f = l.split("|");
-      f[11] = "123.45";
-      return f.join("|");
+      const f = l.split('|');
+      f[11] = '123.45';
+      return f.join('|');
     })
-    .join("\n");
+    .join('\n');
   const a = await rc.start(
     dir,
-    (await load("rc3a", g.cases, g.members)).id,
-    "DE",
-    "2026-10",
+    (await load('rc3a', g.cases, g.members)).id,
+    'DE',
+    '2026-10',
   );
   const b = await rc.start(
     dir,
-    (await load("rc3b", bumped, g.members)).id,
-    "DE",
-    "2026-10",
+    (await load('rc3b', bumped, g.members)).id,
+    'DE',
+    '2026-10',
   );
   const rows = async (id: string) =>
     (
       await e.db.query<any>(
-        "SELECT case_key, recomputed_cents, status FROM iee_recompute_results WHERE run_id=$1 ORDER BY case_key",
+        'SELECT case_key, recomputed_cents, status FROM iee_recompute_results WHERE run_id=$1 ORDER BY case_key',
         [id],
       )
     ).rows;
   assert.deepEqual(
-    (await rows(a.id)).map((r) => [r.case_key, r.recomputed_cents]),
-    (await rows(b.id)).map((r) => [r.case_key, r.recomputed_cents]),
+    (await rows(a.id)).map(r => [r.case_key, r.recomputed_cents]),
+    (await rows(b.id)).map(r => [r.case_key, r.recomputed_cents]),
   );
 });
 
-test("only the QC director runs a recompute; the reviewer and administrator are refused and audited, and inputs are checked", async () => {
-  const { e, dir, rev, admin, rc, load } = await world();
-  const g = generate("rc4", 3);
-  const x = await load("rc4", g.cases, g.members);
-  await assert.rejects(rc.start(rev, x.id, "DE", "2026-10"), /no permission/);
-  await assert.rejects(rc.start(admin, x.id, "DE", "2026-10"), /no permission/);
+test('only the QC director runs a recompute; the reviewer and administrator are refused and audited, and inputs are checked', async () => {
+  const {e, dir, rev, admin, rc, load} = await world();
+  const g = generate('rc4', 3);
+  const x = await load('rc4', g.cases, g.members);
+  await assert.rejects(rc.start(rev, x.id, 'DE', '2026-10'), /no permission/);
+  await assert.rejects(rc.start(admin, x.id, 'DE', '2026-10'), /no permission/);
   await assert.rejects(
-    rc.start(dir, x.id, "Delaware", "2026-10"),
+    rc.start(dir, x.id, 'Delaware', '2026-10'),
     /two-letter/,
   );
-  await assert.rejects(rc.start(dir, x.id, "DE", "2026-13"), /YYYY-MM/);
+  await assert.rejects(rc.start(dir, x.id, 'DE', '2026-13'), /YYYY-MM/);
   await assert.rejects(
-    rc.start(dir, "nope", "DE", "2026-10"),
+    rc.start(dir, 'nope', 'DE', '2026-10'),
     /No such extract/,
   );
   assert.equal(
@@ -188,24 +188,24 @@ test("only the QC director runs a recompute; the reviewer and administrator are 
   await assert.rejects(rc.runs(admin, x.id), /no permission/);
 });
 
-test("with no rules in force for the State and month the run is refused loudly: nothing computed, no run recorded, refusal audited", async () => {
-  const { e, dir, rc, load } = await world();
-  const g = generate("rc5", 3);
-  const x = await load("rc5", g.cases, g.members);
+test('with no rules in force for the State and month the run is refused loudly: nothing computed, no run recorded, refusal audited', async () => {
+  const {e, dir, rc, load} = await world();
+  const g = generate('rc5', 3);
+  const x = await load('rc5', g.cases, g.members);
   await assert.rejects(
-    rc.start(dir, x.id, "DE", "2001-01"),
+    rc.start(dir, x.id, 'DE', '2001-01'),
     (er: any) =>
-      er.code === "no_rules_in_force" &&
+      er.code === 'no_rules_in_force' &&
       er.status === 409 &&
       /federal benefit rules/.test(er.message),
   );
   await assert.rejects(
-    rc.start(dir, x.id, "ZZ", "2026-10"),
+    rc.start(dir, x.id, 'ZZ', '2026-10'),
     (er: any) =>
-      er.code === "no_rules_in_force" && /ZZ State rules/.test(er.message),
+      er.code === 'no_rules_in_force' && /ZZ State rules/.test(er.message),
   );
   assert.equal(
-    (await e.db.query<any>("SELECT count(*)::int n FROM iee_recompute_runs"))
+    (await e.db.query<any>('SELECT count(*)::int n FROM iee_recompute_runs'))
       .rows[0].n,
     0,
   );

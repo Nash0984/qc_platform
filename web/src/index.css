@@ -98,204 +98,204 @@
 }
 
 @font-face {
-  font-family: "Public Sans Web";
+  font-family: 'Public Sans Web';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Public Sans Web";
+  font-family: 'Public Sans Web';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Public Sans Web";
+  font-family: 'Public Sans Web';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-SemiBold.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Public Sans Web";
+  font-family: 'Public Sans Web';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+      format('woff');
 }
 /* USWDS's precompiled CSS names Source Sans Pro Web (UI) and Merriweather Web (serif headings) in ~200 component rules.
    This product uses Public Sans only, so those two family names are re-pointed at the Public Sans files. */
 @font-face {
-  font-family: "Source Sans Pro Web";
+  font-family: 'Source Sans Pro Web';
   font-style: normal;
   font-weight: 300;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Source Sans Pro Web";
+  font-family: 'Source Sans Pro Web';
   font-style: italic;
   font-weight: 300;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Source Sans Pro Web";
+  font-family: 'Source Sans Pro Web';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Source Sans Pro Web";
+  font-family: 'Source Sans Pro Web';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Source Sans Pro Web";
+  font-family: 'Source Sans Pro Web';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Source Sans Pro Web";
+  font-family: 'Source Sans Pro Web';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: normal;
   font-weight: 300;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: italic;
   font-weight: 300;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Regular.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: italic;
   font-weight: 700;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: normal;
   font-weight: 900;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Bold.woff')
+      format('woff');
 }
 @font-face {
-  font-family: "Merriweather Web";
+  font-family: 'Merriweather Web';
   font-style: italic;
   font-weight: 900;
   font-display: swap;
   src:
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2")
-      format("woff2"),
-    url("../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff")
-      format("woff");
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff2')
+      format('woff2'),
+    url('../node_modules/@uswds/uswds/dist/fonts/public-sans/PublicSans-Italic.woff')
+      format('woff');
 }
 
 @layer base {
@@ -306,7 +306,7 @@
   body {
     @apply bg-background text-foreground;
     font-family:
-      "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
+      'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
     font-size: 1rem;
     line-height: 1.5;
   }
@@ -323,24 +323,24 @@
   h4,
   .serif {
     font-family:
-      "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
+      'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
     line-height: 1.25;
   }
-  [class^="usa-"],
-  [class*=" usa-"],
-  [class*="font-sans"] {
+  [class^='usa-'],
+  [class*=' usa-'],
+  [class*='font-sans'] {
     font-family:
-      "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
+      'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
   }
   .field-mono :is(input, textarea) {
     font-family:
-      "Roboto Mono Web", "Bitstream Vera Sans Mono", Consolas, Courier,
+      'Roboto Mono Web', 'Bitstream Vera Sans Mono', Consolas, Courier,
       monospace;
     font-size: 0.875rem;
   }
   .mono {
     font-family:
-      "Roboto Mono Web", "Bitstream Vera Sans Mono", Consolas, Courier,
+      'Roboto Mono Web', 'Bitstream Vera Sans Mono', Consolas, Courier,
       monospace;
   }
   /* USWDS focus indicator: 0.25rem solid focus color, no offset. */
@@ -371,7 +371,7 @@
     outline: none !important;
   }
   /* Page changes cross-fade only the page body for 150 ms; the side menu stays put. */
-  nav[aria-label="Main"] {
+  nav[aria-label='Main'] {
     view-transition-name: side-menu;
   }
   #main {
@@ -412,20 +412,20 @@
 [data-sonner-toast],
 [data-sonner-toast] * {
   font-family:
-    "Public Sans Web", "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
+    'Public Sans Web', 'Helvetica Neue', Helvetica, Roboto, Arial, sans-serif;
 }
 
 /* Tailwind's reset sets background-color: transparent on every [type="submit"], and it loads after USWDS with the same specificity,
    so a default submit button (Continue, Create account, Add rule, Save) was white text on a white page. Restore the USWDS primary button colours. */
-.usa-button[type="submit"]:not([class*="usa-button--"]) {
+.usa-button[type='submit']:not([class*='usa-button--']) {
   background-color: var(--color-action);
 }
-.usa-button[type="submit"]:not([class*="usa-button--"]):hover {
+.usa-button[type='submit']:not([class*='usa-button--']):hover {
   background-color: var(--color-action-hover);
 }
-.usa-button[type="submit"]:not([class*="usa-button--"]):active {
+.usa-button[type='submit']:not([class*='usa-button--']):active {
   background-color: var(--color-action-hover);
 }
-.usa-button[type="submit"]:not([class*="usa-button--"]):disabled {
+.usa-button[type='submit']:not([class*='usa-button--']):disabled {
   background-color: #c9c9c9;
 }

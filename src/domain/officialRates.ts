@@ -9,8 +9,8 @@
  * Data handled: none - published aggregate rates only.
  * Access: none - read-only lookups.
  */
-import { readFileSync } from "node:fs";
-import { z } from "zod";
+import {readFileSync} from 'node:fs';
+import {z} from 'zod';
 
 const Pct = z.number().min(0).max(100);
 const StateFile = z.object({
@@ -29,7 +29,7 @@ const StateFile = z.object({
     }),
   ),
   sourcesByYear: z
-    .record(z.string(), z.object({ citation: z.string(), tier: z.number() }))
+    .record(z.string(), z.object({citation: z.string(), tier: z.number()}))
     .optional(),
 });
 const NationalFile = z.object({
@@ -54,23 +54,23 @@ export interface Published {
 }
 const load = (name: string) =>
   JSON.parse(
-    readFileSync(new URL(`../../config/data/${name}`, import.meta.url), "utf8"),
+    readFileSync(new URL(`../../config/data/${name}`, import.meta.url), 'utf8'),
   );
 
 export class OfficialRates {
   private state: z.infer<typeof StateFile>;
   private national: z.infer<typeof NationalFile>;
-  constructor(files?: { state: unknown; national: unknown }) {
+  constructor(files?: {state: unknown; national: unknown}) {
     this.state = StateFile.parse(
-      files?.state ?? load("snap-state-error-rates.json"),
+      files?.state ?? load('snap-state-error-rates.json'),
     );
     this.national = NationalFile.parse(
-      files?.national ?? load("snap-national-error-rates.json"),
+      files?.national ?? load('snap-national-error-rates.json'),
     );
   }
   forState(jurisdiction: string, fy: number): Published | null {
     const r = this.state.rows.find(
-      (x) => x.fiscalYear === `FY${fy}` && x.jurisdiction === jurisdiction,
+      x => x.fiscalYear === `FY${fy}` && x.jurisdiction === jurisdiction,
     );
     const src = this.state.sourcesByYear?.[`FY${fy}`] ?? this.state.source;
     return r
@@ -84,22 +84,24 @@ export class OfficialRates {
       : null;
   }
   forNation(fy: number): Published | null {
-    const r = this.national.rows.find((x) => x.fiscalYear === `FY${fy}`);
-    return r && r.paymentErrorRatePct != null
+    const r = this.national.rows.find(x => x.fiscalYear === `FY${fy}`);
+    return r &&
+      r.paymentErrorRatePct !== null &&
+      r.paymentErrorRatePct !== undefined
       ? {
           pct: r.paymentErrorRatePct,
           overPct: r.overpaymentPct ?? null,
           underPct: r.underpaymentPct ?? null,
-          citation: r.citation ?? "FNS",
+          citation: r.citation ?? 'FNS',
           tier: r.tier ?? 3,
         }
       : null;
   }
   /** Every other jurisdiction's published rate for the year, for ranking. */
-  allStates(fy: number): { jurisdiction: string; pct: number }[] {
+  allStates(fy: number): {jurisdiction: string; pct: number}[] {
     return this.state.rows
-      .filter((x) => x.fiscalYear === `FY${fy}`)
-      .map((x) => ({
+      .filter(x => x.fiscalYear === `FY${fy}`)
+      .map(x => ({
         jurisdiction: x.jurisdiction,
         pct: x.paymentErrorRatePct,
       }));

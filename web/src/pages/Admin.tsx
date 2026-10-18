@@ -9,9 +9,9 @@
  * Data handled: Staff names, emails, roles and reviewer grades; a temporary password is typed and sent to the server, and a new API key is shown once. Audit rows show who acted (name and roles), the action, outcome and a plain summary, with the full stored entry behind a disclosure. The server stores passwords hashed and API keys hashed.
  * Access: Users page: user:admin (a grade can let a reviewer read lower grades' cases in the same unit, case:read:grade). Audit log: audit:read. How it works and My account: any signed-in user. Enforced by the route table in App and by the server.
  */
-import { useMemo, useState } from "react";
-import { S, api, has, passkeyRegister, roleName } from "@/lib/api";
-import { useApi } from "@/lib/hooks";
+import {useMemo, useState} from 'react';
+import {S, api, has, passkeyRegister, roleName} from '@/lib/api';
+import {useApi} from '@/lib/hooks';
 import {
   PageHead,
   Panel,
@@ -21,9 +21,9 @@ import {
   Banner,
   Disclosure,
   Empty,
-} from "@/components/app/bits";
-import { Pager, usePages } from "@/components/app/Pager";
-import { actionName, detailLine } from "./auditLabels";
+} from '@/components/app/bits';
+import {Pager, usePages} from '@/components/app/Pager';
+import {actionName, detailLine} from './auditLabels';
 import {
   Table,
   TableBody,
@@ -31,7 +31,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   Form,
   Field,
@@ -40,129 +40,127 @@ import {
   Actions,
   CheckRow,
   useCheck,
-} from "@/components/app/form";
-import { Button } from "@/components/ui/button";
+} from '@/components/app/form';
+import {Button} from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from "@/components/ui/dialog";
-import { toast } from "sonner";
-import { gradeWords } from "@/lib/grades";
+} from '@/components/ui/dialog';
+import {toast} from 'sonner';
+import {gradeWords} from '@/lib/grades';
 
 /** "Authenticator, 2 security keys" or "Not set up". */
 const factors = (x: any) => {
-  if (x.kind === "service") return "API key";
+  if (x.kind === 'service') return 'API key';
   const f = [
-    x.totp && "Authenticator app",
-    x.keys && (x.keys === 1 ? "1 security key" : `${x.keys} security keys`),
+    x.totp && 'Authenticator app',
+    x.keys && (x.keys === 1 ? '1 security key' : `${x.keys} security keys`),
   ]
     .filter(Boolean)
-    .join(", ");
+    .join(', ');
   return f || <Chip tone="warn">Not set up</Chip>;
 };
-const noFactor = (x: any) => x.kind !== "service" && !x.totp && !x.keys;
+const noFactor = (x: any) => x.kind !== 'service' && !x.totp && !x.keys;
 
 export function Users() {
-  const u = useApi<any[]>("/api/admin/users");
-  const h = useApi<any>("/api/how-it-works");
-  const grades = useApi<string[]>("/api/grades");
+  const u = useApi<any[]>('/api/admin/users');
+  const h = useApi<any>('/api/how-it-works');
+  const grades = useApi<string[]>('/api/grades');
   const [nu, setNu] = useState({
-    email: "",
-    name: "",
-    office: "",
-    role: "",
-    password: "",
+    email: '',
+    name: '',
+    office: '',
+    role: '',
+    password: '',
   });
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState('');
   const [adding, setAdding] = useState(false);
   const [roleFor, setRoleFor] = useState<any>(null);
-  const [newRole, setNewRole] = useState("");
-  const [newGrade, setNewGrade] = useState("");
-  const [key, setKey] = useState("");
+  const [newRole, setNewRole] = useState('');
+  const [newGrade, setNewGrade] = useState('');
+  const [key, setKey] = useState('');
   const [offFor, setOffFor] = useState<any>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState('');
   const [onlyNo, setOnlyNo] = useState(false);
   const chk = useCheck([
     [
-      "email",
+      'email',
       /.+@.+/.test(nu.email),
-      "Enter an email address, for example name@agency.gov",
+      'Enter an email address, for example name@agency.gov',
     ],
-    ["name", nu.name.trim().length > 0, "Enter the person's name"],
-    ["role", !!nu.role, "Choose a role"],
-    ["pw", nu.password.length > 0, "Enter a temporary password"],
+    ['name', nu.name.trim().length > 0, "Enter the person's name"],
+    ['role', !!nu.role, 'Choose a role'],
+    ['pw', nu.password.length > 0, 'Enter a temporary password'],
   ]);
   if (u.loading || h.loading) return <Loading />;
   if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
-  const roles = Object.keys(h.data.roles).filter(
-    (r) => r !== "service_adapter",
-  );
+  const roles = Object.keys(h.data.roles).filter(r => r !== 'service_adapter');
   const gradeList = grades.data ?? [];
   /** Roles that work cases carry a grade; the grade decides whose cases a reviewer may also read (DQ-1). */
   const graded = (r: string) =>
     gradeList.length > 0 &&
-    !!h.data.roles[r]?.permissions?.includes("case:work:assigned");
+    !!h.data.roles[r]?.permissions?.includes('case:work:assigned');
   const saveRole = async () => {
     try {
       if (!(roleFor.roles.length === 1 && roleFor.roles[0] === newRole))
-        await api("POST", `/api/admin/users/${roleFor.id}/roles`, {
+        await api('POST', `/api/admin/users/${roleFor.id}/roles`, {
           roles: [newRole],
         });
-      if (graded(newRole) && newGrade !== (roleFor.grade ?? ""))
-        await api("PUT", `/api/users/${roleFor.id}/grade`, {
+      if (graded(newRole) && newGrade !== (roleFor.grade ?? ''))
+        await api('PUT', `/api/users/${roleFor.id}/grade`, {
           grade: newGrade || null,
         });
       setRoleFor(null);
-      u.reload();
+      void u.reload();
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
   const create = async () => {
     try {
-      setErr("");
-      await api("POST", "/api/admin/users", {
+      setErr('');
+      await api('POST', '/api/admin/users', {
         email: nu.email,
         name: nu.name,
         office: nu.office || undefined,
         roles: [nu.role],
         password: nu.password,
       });
-      setNu({ email: "", name: "", office: "", role: "", password: "" });
+      setNu({email: '', name: '', office: '', role: '', password: ''});
       setAdding(false);
-      u.reload();
-      toast.success("Account created");
+      void u.reload();
+      toast.success('Account created');
     } catch (e) {
       setErr((e as Error).message);
     }
   };
   const set =
     (k: keyof typeof nu) => (e: React.ChangeEvent<HTMLInputElement>) =>
-      setNu({ ...nu, [k]: e.target.value });
+      setNu({...nu, [k]: e.target.value});
   const all = u.data ?? [];
   const missing = all.filter(noFactor).length;
   const t = q.trim().toLowerCase();
   const shown = all.filter(
-    (x) =>
+    x =>
       (!onlyNo || noFactor(x)) &&
       (!t || `${x.display_name} ${x.email}`.toLowerCase().includes(t)),
   );
   const newKey = async (x: any) => {
     try {
-      setKey((await api("POST", `/api/admin/users/${x.id}/api-key`, {})).key);
+      setKey((await api('POST', `/api/admin/users/${x.id}/api-key`, {})).key);
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
   const turnOff = async () => {
     try {
-      await api("POST", `/api/admin/users/${offFor.id}/disable`, {});
+      await api('POST', `/api/admin/users/${offFor.id}/disable`, {});
       toast.success(`${offFor.display_name}'s account is turned off`);
       setOffFor(null);
-      u.reload();
+      void u.reload();
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -178,9 +176,9 @@ export function Users() {
       />
       {missing > 0 && (
         <Banner tone="warn">
-          {missing === 1 ? "1 person has" : `${missing} people have`} no second
+          {missing === 1 ? '1 person has' : `${missing} people have`} no second
           sign-in step set up. They are asked to set one up when they next sign
-          in.{" "}
+          in.{' '}
           <button
             type="button"
             className="usa-button usa-button--unstyled"
@@ -197,7 +195,7 @@ export function Users() {
           type="search"
           className="w-72"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={e => setQ(e.target.value)}
         />
         <div className="min-h-11">
           <CheckRow
@@ -221,18 +219,18 @@ export function Users() {
             <TableHeader>
               <TableRow>
                 {[
-                  "Account",
-                  "Roles",
-                  "Second sign-in step",
-                  "Status",
-                  "Actions",
-                ].map((x) => (
+                  'Account',
+                  'Roles',
+                  'Second sign-in step',
+                  'Status',
+                  'Actions',
+                ].map(x => (
                   <TableHead key={x}>{x}</TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {shown.map((x) => (
+              {shown.map(x => (
                 <TableRow key={x.id}>
                   <TableCell>
                     <div>{x.display_name}</div>
@@ -256,11 +254,11 @@ export function Users() {
                   <TableCell>
                     {x.status
                       ? x.status[0].toUpperCase() + x.status.slice(1)
-                      : ""}
+                      : ''}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-2">
-                      {x.kind === "service" ? (
+                      {x.kind === 'service' ? (
                         <Button
                           size="sm"
                           variant="outline"
@@ -268,7 +266,7 @@ export function Users() {
                         >
                           New API key
                           <span className="usa-sr-only">
-                            {" "}
+                            {' '}
                             for {x.display_name}
                           </span>
                         </Button>
@@ -280,16 +278,16 @@ export function Users() {
                             onClick={() => {
                               setRoleFor(x);
                               setNewRole(x.roles[0]);
-                              setNewGrade(x.grade ?? "");
+                              setNewGrade(x.grade ?? '');
                             }}
                           >
                             Change role or grade
                             <span className="usa-sr-only">
-                              {" "}
+                              {' '}
                               for {x.display_name}
                             </span>
                           </Button>
-                          {x.status === "active" && (
+                          {x.status === 'active' && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -297,7 +295,7 @@ export function Users() {
                             >
                               Turn off
                               <span className="usa-sr-only">
-                                {" "}
+                                {' '}
                                 {x.display_name}'s account
                               </span>
                             </Button>
@@ -323,44 +321,44 @@ export function Users() {
           </DialogHeader>
           <Form check={chk} onSubmit={chk.submit(create)}>
             <TextField
-              id={chk.id("email")}
-              error={chk.err("email")}
+              id={chk.id('email')}
+              error={chk.err('email')}
               label="Email"
               type="email"
               autoComplete="off"
               value={nu.email}
-              onChange={set("email")}
+              onChange={set('email')}
             />
             <TextField
-              id={chk.id("name")}
-              error={chk.err("name")}
+              id={chk.id('name')}
+              error={chk.err('name')}
               label="Name"
               value={nu.name}
-              onChange={set("name")}
+              onChange={set('name')}
             />
             <TextField
               optional
               label="Office"
               value={nu.office}
-              onChange={set("office")}
+              onChange={set('office')}
             />
             <PickField
-              id={chk.id("role")}
-              error={chk.err("role")}
+              id={chk.id('role')}
+              error={chk.err('role')}
               label="Role"
               value={nu.role}
-              onChange={(v) => setNu({ ...nu, role: v })}
-              options={roles.map((r) => ({ value: r, label: roleName(r) }))}
+              onChange={v => setNu({...nu, role: v})}
+              options={roles.map(r => ({value: r, label: roleName(r)}))}
             />
             <TextField
-              id={chk.id("pw")}
-              error={chk.err("pw")}
+              id={chk.id('pw')}
+              error={chk.err('pw')}
               label="Temporary password"
               hint="The person changes it when they first sign in."
               type="password"
               autoComplete="new-password"
               value={nu.password}
-              onChange={set("password")}
+              onChange={set('password')}
             />
             {err && (
               <div role="alert" className="usa-alert usa-alert--error">
@@ -382,7 +380,7 @@ export function Users() {
           </Form>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!offFor} onOpenChange={(o) => !o && setOffFor(null)}>
+      <Dialog open={!!offFor} onOpenChange={o => !o && setOffFor(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -403,7 +401,7 @@ export function Users() {
           </Actions>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!roleFor} onOpenChange={(o) => !o && setRoleFor(null)}>
+      <Dialog open={!!roleFor} onOpenChange={o => !o && setRoleFor(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -418,7 +416,7 @@ export function Users() {
             label="Role"
             value={newRole}
             onChange={setNewRole}
-            options={roles.map((r) => ({ value: r, label: roleName(r) }))}
+            options={roles.map(r => ({value: r, label: roleName(r)}))}
           />
           {graded(newRole) && (
             <PickField
@@ -428,7 +426,7 @@ export function Users() {
               placeholder="Not set"
               value={newGrade}
               onChange={setNewGrade}
-              options={gradeList.map((g) => ({
+              options={gradeList.map(g => ({
                 value: g,
                 label: gradeWords(g),
               }))}
@@ -442,7 +440,7 @@ export function Users() {
           </Actions>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!key} onOpenChange={(o) => !o && setKey("")}>
+      <Dialog open={!!key} onOpenChange={o => !o && setKey('')}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>API key</DialogTitle>
@@ -454,7 +452,7 @@ export function Users() {
           <pre className="mono break-all rounded bg-secondary p-3 text-sm whitespace-pre-wrap">
             {key}
           </pre>
-          <Button onClick={() => setKey("")}>Done</Button>
+          <Button onClick={() => setKey('')}>Done</Button>
         </DialogContent>
       </Dialog>
     </>
@@ -463,45 +461,45 @@ export function Users() {
 
 const when = (ts: string) =>
   new Date(ts)
-    .toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZoneName: "short",
+    .toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
     })
-    .replace(" AM", " am")
-    .replace(" PM", " pm");
+    .replace(' AM', ' am')
+    .replace(' PM', ' pm');
 const OUTCOME: Record<string, string> = {
-  success: "Done",
-  deny: "Refused",
-  failure: "Failed",
+  success: 'Done',
+  deny: 'Refused',
+  failure: 'Failed',
 };
 
 /** Audit log: who did what and when, 25 entries to a page, with filters. Actions show in plain words; the full stored entry stays one click away for auditors. */
 export function Audit() {
-  const canVerify = has("audit:verify");
-  const v = useApi<any>(canVerify ? "/api/audit/verify" : null);
-  const a = useApi<any>("/api/audit");
+  const canVerify = has('audit:verify');
+  const v = useApi<any>(canVerify ? '/api/audit/verify' : null);
+  const a = useApi<any>('/api/audit');
   const [f, setF] = useState({
-    who: "all",
-    action: "all",
-    result: "all",
-    from: "",
-    to: "",
+    who: 'all',
+    action: 'all',
+    result: 'all',
+    from: '',
+    to: '',
   });
   const rows: any[] = a.data?.rows ?? [];
   const list = useMemo(
     () =>
       rows.filter(
-        (r) =>
-          (f.who === "all" || (r.actor_name ?? "System") === f.who) &&
-          (f.action === "all" || r.action === f.action) &&
-          (f.result === "all" ||
-            (f.result === "problem"
-              ? r.outcome !== "success"
-              : r.outcome === "success")) &&
+        r =>
+          (f.who === 'all' || (r.actor_name ?? 'System') === f.who) &&
+          (f.action === 'all' || r.action === f.action) &&
+          (f.result === 'all' ||
+            (f.result === 'problem'
+              ? r.outcome !== 'success'
+              : r.outcome === 'success')) &&
           (!f.from || String(r.ts).slice(0, 10) >= f.from) &&
           (!f.to || String(r.ts).slice(0, 10) <= f.to),
       ),
@@ -510,9 +508,9 @@ export function Audit() {
   const pg = usePages(list, 25, JSON.stringify(f));
   if (v.loading || a.loading) return <Loading />;
   if (v.error || a.error) return <ErrorBox e={(v.error || a.error)!} />;
-  const people = [...new Set(rows.map((r) => r.actor_name ?? "System"))].sort();
-  const actions = [...new Set(rows.map((r) => r.action as string))]
-    .map((c) => [c, actionName(c)] as [string, string])
+  const people = [...new Set(rows.map(r => r.actor_name ?? 'System'))].sort();
+  const actions = [...new Set(rows.map(r => r.action as string))]
+    .map(c => [c, actionName(c)] as [string, string])
     .sort((x, y) => x[1].localeCompare(y[1]));
   const sel = (
     k: keyof typeof f,
@@ -521,12 +519,12 @@ export function Audit() {
     opts: [string, string][],
   ) => (
     <Field label={label} className="w-56">
-      {(p) => (
+      {p => (
         <select
           {...p}
           className="usa-select"
           value={f[k]}
-          onChange={(e) => setF({ ...f, [k]: e.target.value })}
+          onChange={e => setF({...f, [k]: e.target.value})}
         >
           <option value="all">{all}</option>
           {opts.map(([val, l]) => (
@@ -545,7 +543,7 @@ export function Audit() {
         sub="Entries can only be added, never changed or deleted. Each entry is linked to the one before it by a hash (SHA-256), so any change would show."
       />
       {v.data ? (
-        <Banner tone={v.data.ok ? "ok" : "bad"}>
+        <Banner tone={v.data.ok ? 'ok' : 'bad'}>
           {v.data.ok
             ? `Log check passed: ${v.data.checked} entries checked, none changed. The check itself is then added to the log as the newest entry.`
             : `Log check failed at entry ${v.data.brokenAtSeq}: ${v.data.reason}. Tell the security manager now.`}
@@ -558,36 +556,36 @@ export function Audit() {
       )}
       <div className="mb-3 flex flex-wrap items-end gap-x-4 gap-y-3">
         {sel(
-          "who",
-          "Who",
-          "Everyone",
-          people.map((n) => [n, n]),
+          'who',
+          'Who',
+          'Everyone',
+          people.map(n => [n, n]),
         )}
-        {sel("action", "Action", "All actions", actions)}
-        {sel("result", "Result", "All results", [
-          ["problem", "Refused or failed"],
-          ["success", "Done"],
+        {sel('action', 'Action', 'All actions', actions)}
+        {sel('result', 'Result', 'All results', [
+          ['problem', 'Refused or failed'],
+          ['success', 'Done'],
         ])}
         <TextField
           label="From"
           type="date"
           className="w-44"
           value={f.from}
-          onChange={(e) => setF({ ...f, from: e.target.value })}
+          onChange={e => setF({...f, from: e.target.value})}
         />
         <TextField
           label="To"
           type="date"
           className="w-44"
           value={f.to}
-          onChange={(e) => setF({ ...f, to: e.target.value })}
+          onChange={e => setF({...f, to: e.target.value})}
         />
       </div>
       <p className="mb-2 text-sm text-muted-foreground" role="status">
         {list.length
           ? `Showing ${pg.from} to ${pg.to} of ${list.length} entries`
-          : "No entries shown"}
-        {list.length !== rows.length ? ` (${rows.length} in all)` : ""}. This
+          : 'No entries shown'}
+        {list.length !== rows.length ? ` (${rows.length} in all)` : ''}. This
         page shows the latest {rows.length} entries.
       </p>
       <Panel className="p-0">
@@ -600,8 +598,8 @@ export function Audit() {
           <Table aria-label="Audit log">
             <TableHeader>
               <TableRow>
-                {["Entry", "Time", "Who", "Action", "Result", "Detail"].map(
-                  (x) => (
+                {['Entry', 'Time', 'Who', 'Action', 'Result', 'Detail'].map(
+                  x => (
                     <TableHead key={x}>{x}</TableHead>
                   ),
                 )}
@@ -615,20 +613,20 @@ export function Audit() {
                     {when(r.ts)}
                   </TableCell>
                   <TableCell>
-                    {r.actor_name ?? "System"}
+                    {r.actor_name ?? 'System'}
                     {r.actor_roles && (
                       <div className="text-sm text-muted-foreground">
                         {String(r.actor_roles)
-                          .split(",")
+                          .split(',')
                           .filter(Boolean)
                           .map(roleName)
-                          .join(", ")}
+                          .join(', ')}
                       </div>
                     )}
                   </TableCell>
                   <TableCell>{actionName(r.action)}</TableCell>
                   <TableCell>
-                    {r.outcome === "success" ? (
+                    {r.outcome === 'success' ? (
                       OUTCOME.success
                     ) : (
                       <Chip tone="bad">{OUTCOME[r.outcome] ?? r.outcome}</Chip>
@@ -676,7 +674,7 @@ export function Audit() {
   );
 }
 const parse = (d: unknown) => {
-  if (typeof d !== "string") return d;
+  if (typeof d !== 'string') return d;
   try {
     return JSON.parse(d);
   } catch {
@@ -685,7 +683,7 @@ const parse = (d: unknown) => {
 };
 
 /** The agency's current name in running text. Citation titles ("FNS Handbook 310", "FNS-380") keep the printed name. */
-const fna = (t: string) => t.replace(/\bFNS\b(?![- ]?(Handbook|\d))/g, "FNA");
+const fna = (t: string) => t.replace(/\bFNS\b(?![- ]?(Handbook|\d))/g, 'FNA');
 /** Only public sources (regulations, handbooks, federal memos, standards) are shown beside a duty. Design notes and job postings stay in the design docs. */
 const PUBLIC =
   /CFR|U\.S\.C|Handbook|\bFN[AS]\b|Public Law|NIST|OMB|Policy Memo|\bFR\b/;
@@ -694,14 +692,14 @@ const publicSource = (s: string) =>
   !NOTE.test(s)
     ? PUBLIC.test(s)
       ? s
-      : ""
+      : ''
     : s
         .split(/;\s*|\.\s+(?=[A-Z0-9])/)
-        .filter((x) => PUBLIC.test(x) && !NOTE.test(x))
-        .join("; ");
+        .filter(x => PUBLIC.test(x) && !NOTE.test(x))
+        .join('; ');
 
 export function How() {
-  const { data: h, error, loading } = useApi<any>("/api/how-it-works");
+  const {data: h, error, loading} = useApi<any>('/api/how-it-works');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const name = (k: string) =>
@@ -713,7 +711,7 @@ export function How() {
       .filter((e: string[]) => e.includes(k))
       .map((e: string[]) => name(e[0] === k ? e[1] : e[0]));
   const params = Object.values<any>(h.params);
-  const unchecked = params.filter((p) => !p.verified).length;
+  const unchecked = params.filter(p => !p.verified).length;
   return (
     <>
       <PageHead
@@ -736,7 +734,7 @@ export function How() {
                 <TableCell>{fna(g.name)}</TableCell>
                 <TableCell>{fna(g.decides)}</TableCell>
                 <TableCell>{name(g.requiredRole)}</TableCell>
-                <TableCell>{g.stepUp ? "Yes" : "No"}</TableCell>
+                <TableCell>{g.stepUp ? 'Yes' : 'No'}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -764,7 +762,7 @@ export function How() {
             title={name(k)}
             actions={
               <div className="flex flex-wrap gap-1">
-                {r.kind === "service" && (
+                {r.kind === 'service' && (
                   <Chip tone="warn">System account</Chip>
                 )}
                 {r.postTransmissionOnly && (
@@ -785,7 +783,7 @@ export function How() {
                   {fna(d.text)}
                   {publicSource(d.source) && (
                     <span className="text-sm text-muted-foreground">
-                      {" "}
+                      {' '}
                       ({publicSource(d.source)})
                     </span>
                   )}
@@ -794,7 +792,7 @@ export function How() {
             </ul>
             {conflicts(k).length > 0 && (
               <p className="mb-3 text-sm">
-                <b>Cannot also be:</b> {conflicts(k).join(", ")}
+                <b>Cannot also be:</b> {conflicts(k).join(', ')}
               </p>
             )}
             <Disclosure summary="Permission names (for administrators)">
@@ -811,9 +809,9 @@ export function How() {
       </div>
       <Panel title="Benefit tables and error threshold">
         <p>
-          {params.length} rule figures are in force today.{" "}
+          {params.length} rule figures are in force today.{' '}
           {unchecked === 0
-            ? "All are checked against their source."
+            ? 'All are checked against their source.'
             : `${unchecked} are not yet checked against their source.`}
         </p>
         <p className="mt-2">
@@ -828,7 +826,7 @@ export function How() {
 
 export function Account() {
   const m = S.me;
-  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [msg, setMsg] = useState<{ok: boolean; t: string} | null>(null);
   return (
     <>
       <PageHead title="My account" />
@@ -837,7 +835,7 @@ export function Account() {
           <b>{m.user.name}</b> · {m.user.email}
         </div>
         <div className="text-sm text-muted-foreground">
-          Roles: {m.user.roles.map(roleName).join(", ")}
+          Roles: {m.user.roles.map(roleName).join(', ')}
         </div>
       </Panel>
       <Panel
@@ -848,10 +846,10 @@ export function Account() {
         <Button
           onClick={async () => {
             try {
-              await passkeyRegister("Passkey");
-              setMsg({ ok: true, t: "Security key or passkey added." });
+              await passkeyRegister('Passkey');
+              setMsg({ok: true, t: 'Security key or passkey added.'});
             } catch (e) {
-              setMsg({ ok: false, t: (e as Error).message });
+              setMsg({ok: false, t: (e as Error).message});
             }
           }}
         >
@@ -860,7 +858,7 @@ export function Account() {
         {msg && (
           <p
             role="status"
-            className={`mt-2 text-sm ${msg.ok ? "text-ok" : "text-bad"}`}
+            className={`mt-2 text-sm ${msg.ok ? 'text-ok' : 'text-bad'}`}
           >
             {msg.t}
           </p>

@@ -9,18 +9,18 @@
  * Data handled: synthetic test data only (fabricated names and mailing addresses in merged letters).
  * Access: enforced by the application under test; the tests run as supervisor, policy staff and reviewer roles.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { bootWorld } from "./support.js";
-import { seedDemo } from "../tools/demo/seed.js";
-import { LetterService } from "../src/domain/letters.js";
-import { LanguageAccessService } from "../src/domain/languageAccess.js";
-import { NoticeClockService } from "../src/domain/noticeClocks.js";
-import { AlertService } from "../src/domain/alerts.js";
-import type { Principal } from "../src/policy/permissions.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {bootWorld} from './support.js';
+import {seedDemo} from '../tools/demo/seed.js';
+import {LetterService} from '../src/domain/letters.js';
+import {LanguageAccessService} from '../src/domain/languageAccess.js';
+import {NoticeClockService} from '../src/domain/noticeClocks.js';
+import {AlertService} from '../src/domain/alerts.js';
+import type {Principal} from '../src/policy/permissions.js';
 
 async function world(mut?: (c: any) => void) {
-  const { cfg, db, audit, auth, svc } = await bootWorld((c) => {
+  const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.workflow.stateHolidays = [];
     mut?.(c);
   });
@@ -36,43 +36,43 @@ async function world(mut?: (c: any) => void) {
     new NoticeClockService(db, cfg, audit),
     new AlertService(db, cfg, audit),
   );
-  const sup = await P("supervisor@demo.example");
-  await lang.setLanguage(sup, "en", {
-    label: "English",
-    tagline: "EN tagline: free help in other languages.",
+  const sup = await P('supervisor@demo.example');
+  await lang.setLanguage(sup, 'en', {
+    label: 'English',
+    tagline: 'EN tagline: free help in other languages.',
     enabled: true,
   });
-  await lang.setSection(sup, "en", "fair_hearing", {
-    title: "Your right to a fair hearing",
-    content: "EN hearing text: you may ask for a hearing.",
-    source: "Test stand-in",
+  await lang.setSection(sup, 'en', 'fair_hearing', {
+    title: 'Your right to a fair hearing',
+    content: 'EN hearing text: you may ask for a hearing.',
+    source: 'Test stand-in',
     sortOrder: 1,
     enabled: true,
   });
-  const policy = await P("policy@demo.example");
-  const r1 = await P("reviewer1@demo.example");
+  const policy = await P('policy@demo.example');
+  const r1 = await P('reviewer1@demo.example');
   const cases = (await svc.list(r1)) as any[];
   const approve = async (over: Record<string, unknown> = {}) => {
     const t = await letters.createTemplate(policy, {
-      kind: "verification_request",
-      language: "en",
-      title: "Verification request",
-      summary: "We need papers from you for review {{review_no}}.",
-      body: "Dear {{household_head}}, please send your pay stubs by {{response_due}}. Call {{contact_number}} if you need help.",
+      kind: 'verification_request',
+      language: 'en',
+      title: 'Verification request',
+      summary: 'We need papers from you for review {{review_no}}.',
+      body: 'Dear {{household_head}}, please send your pay stubs by {{response_due}}. Call {{contact_number}} if you need help.',
       ...over,
     });
-    if (String(over.language ?? "en") !== "en")
+    if (String(over.language ?? 'en') !== 'en')
       await letters.reviewTranslation(sup, t.id);
     await letters.approveTemplate(sup, t.id);
     return t;
   };
   const setAddress = async (caseId: string, address: string) => {
     const row = (
-      (await db.query("SELECT data FROM cases WHERE id=$1", [caseId])) as any
+      (await db.query('SELECT data FROM cases WHERE id=$1', [caseId])) as any
     ).rows[0];
-    const d = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
+    const d = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
     d.face.address = address;
-    await db.query("UPDATE cases SET data=$2 WHERE id=$1", [
+    await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
       caseId,
       JSON.stringify(d),
     ]);
@@ -92,7 +92,7 @@ async function world(mut?: (c: any) => void) {
     cfg,
   };
 }
-const ADDR_OK = "100 Test Street, Testville, DE 19999";
+const ADDR_OK = '100 Test Street, Testville, DE 19999';
 
 test("X-13.1: a letter opens with its plain-language summary and a plain letter scores at or below the State's grade", async () => {
   const w = await world();
@@ -102,12 +102,12 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
     `plain template scored ${t.readingGrade}, limit is 8`,
   );
   const made = await w.letters.generate(w.r1, {
-    items: [{ caseId: w.cases[0].id, kind: "verification_request" }],
-    sentOn: "2026-10-14",
+    items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+    sentOn: '2026-10-14',
   });
   assert.equal(made.letterIds.length, 1);
   const l = (
-    (await w.db.query("SELECT rendered FROM letters WHERE id=$1", [
+    (await w.db.query('SELECT rendered FROM letters WHERE id=$1', [
       made.letterIds[0],
     ])) as any
   ).rows[0];
@@ -115,72 +115,72 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
     l.rendered.startsWith(
       `We need papers from you for review ${w.cases[0].reviewNo}.\n\nDear `,
     ),
-    "the summary is the first line of the letter, before the body",
+    'the summary is the first line of the letter, before the body',
   );
   const chk = (
     (await w.db.query(
-      "SELECT grade, max_grade FROM letter_checks WHERE letter_id=$1",
+      'SELECT grade, max_grade FROM letter_checks WHERE letter_id=$1',
       [made.letterIds[0]],
     )) as any
   ).rows[0];
   assert.equal(
     Number(chk.max_grade),
     8,
-    "the default reading limit is grade 8",
+    'the default reading limit is grade 8',
   );
   assert.ok(
     Number(chk.grade) <= 8,
-    "the saved letter grade is within the limit",
+    'the saved letter grade is within the limit',
   );
 });
 
-test("X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline, then the other taglines", async () => {
+test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline, then the other taglines', async () => {
   const w = await world();
-  await w.lang.setLanguage(w.sup, "es", {
-    label: "Spanish",
-    tagline: "ES tagline: ayuda gratis en otros idiomas.",
+  await w.lang.setLanguage(w.sup, 'es', {
+    label: 'Spanish',
+    tagline: 'ES tagline: ayuda gratis en otros idiomas.',
     enabled: true,
   });
-  await w.lang.setSection(w.sup, "es", "fair_hearing", {
-    title: "Su derecho a una audiencia",
-    content: "ES hearing text: puede pedir una audiencia.",
-    source: "Test stand-in",
+  await w.lang.setSection(w.sup, 'es', 'fair_hearing', {
+    title: 'Su derecho a una audiencia',
+    content: 'ES hearing text: puede pedir una audiencia.',
+    source: 'Test stand-in',
     sortOrder: 1,
     enabled: true,
   });
   await w.approve({
-    language: "es",
-    summary: "Necesitamos sus papeles para la revision {{review_no}}.",
-    body: "Estimado {{household_head}}, envie sus talones de pago antes del {{response_due}}. Llame al {{contact_number}} si necesita ayuda.",
+    language: 'es',
+    summary: 'Necesitamos sus papeles para la revision {{review_no}}.',
+    body: 'Estimado {{household_head}}, envie sus talones de pago antes del {{response_due}}. Llame al {{contact_number}} si necesita ayuda.',
   });
   const made = await w.letters.generate(w.r1, {
     items: [
-      { caseId: w.cases[0].id, kind: "verification_request", language: "es" },
+      {caseId: w.cases[0].id, kind: 'verification_request', language: 'es'},
     ],
-    sentOn: "2026-10-14",
+    sentOn: '2026-10-14',
   });
   assert.equal(made.letterIds.length, 1);
   const text: string = (
-    (await w.db.query("SELECT rendered FROM letters WHERE id=$1", [
+    (await w.db.query('SELECT rendered FROM letters WHERE id=$1', [
       made.letterIds[0],
     ])) as any
   ).rows[0].rendered;
-  const iHear = text.indexOf("Su derecho a una audiencia\nES hearing text");
-  const iEs = text.indexOf("ES tagline: ayuda gratis");
-  const iEn = text.indexOf("EN tagline: free help");
-  assert.ok(iHear > 0, "Spanish fair hearing text is present");
-  assert.ok(iEs > iHear, "own tagline follows the hearing text");
+  const iHear = text.indexOf('Su derecho a una audiencia\nES hearing text');
+  const iEs = text.indexOf('ES tagline: ayuda gratis');
+  const iEn = text.indexOf('EN tagline: free help');
+  assert.ok(iHear > 0, 'Spanish fair hearing text is present');
+  assert.ok(iEs > iHear, 'own tagline follows the hearing text');
   assert.ok(iEn > iEs, "the other language's tagline comes last");
   assert.ok(
-    !text.includes("EN hearing text"),
-    "English hearing text is not mixed in",
+    !text.includes('EN hearing text'),
+    'English hearing text is not mixed in',
   );
 });
 
-test("X-13.3: a moved address is flagged with the corrected one, and the letter waits for a person", async () => {
-  const w = await world((c) => {
-    c.environment = "test";
-    c.letters.addressCheck = { provider: "test-addresses", timeoutSeconds: 2 };
+test('X-13.3: a moved address is flagged with the corrected one, and the letter waits for a person', async () => {
+  const w = await world(c => {
+    c.environment = 'test';
+    c.letters.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
   });
   await w.approve();
   await w.setAddress(
@@ -188,103 +188,103 @@ test("X-13.3: a moved address is flagged with the corrected one, and the letter 
     `${ADDR_OK} [MOVED: 200 New Road, Newtown, DE 19888]`,
   );
   const run = await w.letters.generate(w.r1, {
-    items: [{ caseId: w.cases[0].id, kind: "verification_request" }],
-    sentOn: "2026-10-14",
+    items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+    sentOn: '2026-10-14',
   });
   assert.equal(run.letterIds.length, 1);
   assert.equal(run.held.length, 1);
-  assert.equal(run.held[0].check, "moved");
-  assert.equal(run.held[0].suggestedAddress, "200 New Road, Newtown, DE 19888");
+  assert.equal(run.held[0].check, 'moved');
+  assert.equal(run.held[0].suggestedAddress, '200 New Road, Newtown, DE 19888');
   await assert.rejects(
     w.letters.createBatch(w.r1, run.letterIds),
-    (e: any) => e.code === "address_review",
-    "not mailed before a person decides",
+    (e: any) => e.code === 'address_review',
+    'not mailed before a person decides',
   );
   await w.letters.reviewAddress(w.r1, run.letterIds[0], {
-    decision: "use_corrected",
+    decision: 'use_corrected',
   });
   const batch = await w.letters.createBatch(w.r1, run.letterIds);
   assert.match(batch.mailHouseCsv, /200 New Road, Newtown, DE 19888/);
   assert.doesNotMatch(batch.mailHouseCsv, /100 Test Street/);
 });
 
-test("X-13.3: an undeliverable address holds the letter until a person keeps or replaces it", async () => {
-  const w = await world((c) => {
-    c.environment = "test";
-    c.letters.addressCheck = { provider: "test-addresses", timeoutSeconds: 2 };
+test('X-13.3: an undeliverable address holds the letter until a person keeps or replaces it', async () => {
+  const w = await world(c => {
+    c.environment = 'test';
+    c.letters.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
   });
   await w.approve();
   await w.setAddress(w.cases[0].id, `${ADDR_OK} [UNDELIVERABLE]`);
   const run = await w.letters.generate(w.r1, {
-    items: [{ caseId: w.cases[0].id, kind: "verification_request" }],
-    sentOn: "2026-10-14",
+    items: [{caseId: w.cases[0].id, kind: 'verification_request'}],
+    sentOn: '2026-10-14',
   });
   assert.equal(run.held.length, 1);
-  assert.equal(run.held[0].check, "undeliverable");
+  assert.equal(run.held[0].check, 'undeliverable');
   assert.equal(run.held[0].suggestedAddress, null);
   await assert.rejects(
     w.letters.createBatch(w.r1, run.letterIds),
-    (e: any) => e.code === "address_review",
+    (e: any) => e.code === 'address_review',
   );
   await assert.rejects(
     w.letters.reviewAddress(w.r1, run.letterIds[0], {
-      decision: "use_corrected",
+      decision: 'use_corrected',
     }),
-    "there is no corrected address to use",
+    'there is no corrected address to use',
   );
   await w.letters.reviewAddress(w.r1, run.letterIds[0], {
-    decision: "replace",
-    address: "300 Verified Lane, Dover, DE 19901",
+    decision: 'replace',
+    address: '300 Verified Lane, Dover, DE 19901',
   });
   const batch = await w.letters.createBatch(w.r1, run.letterIds);
   assert.match(batch.mailHouseCsv, /300 Verified Lane/);
 });
 
-test("X-13.3: a forced outage of the address check still allows the mailing, and an ok address is not held", async () => {
-  const w = await world((c) => {
-    c.environment = "test";
-    c.letters.addressCheck = { provider: "test-addresses", timeoutSeconds: 2 };
+test('X-13.3: a forced outage of the address check still allows the mailing, and an ok address is not held', async () => {
+  const w = await world(c => {
+    c.environment = 'test';
+    c.letters.addressCheck = {provider: 'test-addresses', timeoutSeconds: 2};
   });
   await w.approve();
   await w.setAddress(w.cases[0].id, `${ADDR_OK} [OUTAGE]`);
   await w.setAddress(w.cases[1].id, ADDR_OK);
   const run = await w.letters.generate(w.r1, {
     items: [
-      { caseId: w.cases[0].id, kind: "verification_request" },
-      { caseId: w.cases[1].id, kind: "verification_request" },
+      {caseId: w.cases[0].id, kind: 'verification_request'},
+      {caseId: w.cases[1].id, kind: 'verification_request'},
     ],
-    sentOn: "2026-10-14",
+    sentOn: '2026-10-14',
   });
   assert.equal(run.letterIds.length, 2);
-  assert.equal(run.held.length, 0, "an outage and an ok address hold nothing");
+  assert.equal(run.held.length, 0, 'an outage and an ok address hold nothing');
   const rows = (
     (await w.db.query(
-      "SELECT address_check FROM letters ORDER BY address_check",
+      'SELECT address_check FROM letters ORDER BY address_check',
     )) as any
   ).rows.map((r: any) => r.address_check);
-  assert.deepEqual(rows, ["ok", "unavailable"]);
+  assert.deepEqual(rows, ['ok', 'unavailable']);
   const batch = await w.letters.createBatch(w.r1, run.letterIds);
   assert.equal(
-    batch.mailHouseCsv.split("\r\n").length,
+    batch.mailHouseCsv.split('\r\n').length,
     3,
-    "both letters mailed",
+    'both letters mailed',
   );
 });
 
-test("X-13.5: a booked interpreter appears on the contact log with language, service, place, date and reference", async () => {
-  const w = await world((c) => {
-    c.environment = "test";
-    c.interpreters = { provider: "test-interpreters", timeoutSeconds: 2 };
+test('X-13.5: a booked interpreter appears on the contact log with language, service, place, date and reference', async () => {
+  const w = await world(c => {
+    c.environment = 'test';
+    c.interpreters = {provider: 'test-interpreters', timeoutSeconds: 2};
   });
   const out = await w.lang.createRequest(w.r1, {
     caseId: w.cases[0].id,
-    language: "es",
-    serviceType: "phone",
-    context: "interview",
-    neededOn: "2026-11-05",
+    language: 'es',
+    serviceType: 'phone',
+    context: 'interview',
+    neededOn: '2026-11-05',
   });
-  assert.equal(out.booking, "booked");
-  assert.equal(out.bookingReference, "TEST-es-phone");
+  assert.equal(out.booking, 'booked');
+  assert.equal(out.bookingReference, 'TEST-es-phone');
   const log = (
     (await w.db.query(
       "SELECT outcome FROM contacts WHERE case_id=$1 AND kind='Interpreter request'",
@@ -294,9 +294,9 @@ test("X-13.5: a booked interpreter appears on the contact log with language, ser
   assert.equal(log.length, 1);
   assert.equal(
     log[0].outcome,
-    "Interpreter booked: es, phone, interview, on 2026-11-05. Reference TEST-es-phone.",
+    'Interpreter booked: es, phone, interview, on 2026-11-05. Reference TEST-es-phone.',
   );
   const req = (await w.lang.requests(w.r1)).find((r: any) => r.id === out.id);
-  assert.equal(req.status, "confirmed");
-  assert.equal(req.language, "es");
+  assert.equal(req.status, 'confirmed');
+  assert.equal(req.language, 'es');
 });

@@ -9,17 +9,17 @@
  * Data handled: Review and case numbers, office, and the result amount; no household names. Counts cases one stage before review from the case list.
  * Access: case:clear. The count of cases close to review needs a case read permission.
  */
-import { useApi } from "@/lib/hooks";
-import { S, money, marks, clearanceQueue, type Case } from "@/lib/api";
-import { clearanceStage, inSentence } from "@/lib/terms";
-import { canCases } from "@/components/app/Shell";
+import {useApi} from '@/lib/hooks';
+import {S, money, marks, clearanceQueue, type Case} from '@/lib/api';
+import {clearanceStage, inSentence} from '@/lib/terms';
+import {canCases} from '@/components/app/Shell';
 import {
   PageHead,
   Panel,
   Loading,
   ErrorBox,
   Disclosure,
-} from "@/components/app/bits";
+} from '@/components/app/bits';
 import {
   Table,
   TableCaption,
@@ -28,22 +28,22 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+} from '@/components/ui/table';
+import {Button} from '@/components/ui/button';
 
-const FIND = ["", "", "Overissuance", "Underissuance", "Ineligible"];
-export default function Review({ go }: { go: (t: string) => void }) {
-  const { data, error, loading } = useApi<any[]>("/api/hitl");
-  const cs = useApi<Case[]>(canCases() ? "/api/cases" : null);
+const FIND = ['', '', 'Overissuance', 'Underissuance', 'Ineligible'];
+export default function Review({go}: {go: (t: string) => void}) {
+  const {data, error, loading} = useApi<any[]>('/api/hitl');
+  const cs = useApi<Case[]>(canCases() ? '/api/cases' : null);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const rv = clearanceQueue(data ?? [], cs.data ?? []);
-  const own = (data ?? []).filter((t) => t.gate === "HG-3").length - rv.length;
+  const own = (data ?? []).filter(t => t.gate === 'HG-3').length - rv.length;
   const title =
-    S.me?.pages?.find((x: { key: string }) => x.key === "review")?.label ??
+    S.me?.pages?.find((x: {key: string}) => x.key === 'review')?.label ??
     clearanceStage();
   const near = cs.data
-    ? cs.data.filter((c) => c.stage === marks().clearance - 1).length
+    ? cs.data.filter(c => c.stage === marks().clearance - 1).length
     : null;
   return (
     <>
@@ -61,9 +61,9 @@ export default function Review({ go }: { go: (t: string) => void }) {
       {own > 0 && (
         <p className="mb-4 text-base">
           {own === 1
-            ? "1 case you reviewed yourself is not listed."
-            : `${own} cases you reviewed yourself are not listed.`}{" "}
-          Another supervisor must clear {own === 1 ? "it" : "them"}.
+            ? '1 case you reviewed yourself is not listed.'
+            : `${own} cases you reviewed yourself are not listed.`}{' '}
+          Another supervisor must clear {own === 1 ? 'it' : 'them'}.
         </p>
       )}
       {rv.length === 0 ? (
@@ -72,19 +72,19 @@ export default function Review({ go }: { go: (t: string) => void }) {
             <p className="usa-alert__text">
               Nothing is waiting for you. A case appears here when its reviewer
               sends it to {inSentence(clearanceStage())}.
-              {near != null && (
+              {near !== null && near !== undefined && (
                 <>
-                  {" "}
-                  {near} {near === 1 ? "case is" : "cases are"} at{" "}
+                  {' '}
+                  {near} {near === 1 ? 'case is' : 'cases are'} at{' '}
                   {S.ref.stages[marks().clearance - 1]} now.
                 </>
-              )}{" "}
+              )}{' '}
               <a
                 className="usa-link"
                 href="#/cases"
-                onClick={(e) => {
+                onClick={e => {
                   e.preventDefault();
-                  go("/cases");
+                  go('/cases');
                 }}
               >
                 See all cases
@@ -112,7 +112,7 @@ export default function Review({ go }: { go: (t: string) => void }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rv.map((t) => (
+              {rv.map(t => (
                 <TableRow key={t.id}>
                   <TableCell className="mono">{t.reviewNo}</TableCell>
                   <TableCell className="mono">{t.caseNumber}</TableCell>
@@ -120,7 +120,7 @@ export default function Review({ go }: { go: (t: string) => void }) {
                   <TableCell>
                     {t.payload?.item8 > 1
                       ? `${FIND[t.payload.item8]} ${money(t.payload.amount)}`
-                      : "No error"}
+                      : 'No error'}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" onClick={() => go(`/case/${t.caseId}`)}>

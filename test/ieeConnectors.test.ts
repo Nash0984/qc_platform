@@ -9,11 +9,11 @@
  * Data handled: synthetic test data only; test doubles stand in for every remote source.
  * Access: none - tests.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, symlinkSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, writeFileSync, symlinkSync, mkdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {
   uploadConnector,
   pathConnector,
@@ -23,70 +23,70 @@ import {
   ConnectorError,
   redact,
   type FetchLike,
-} from "../src/iee/connector.js";
-import { readDelimited, ExtractRefused } from "../src/iee/readers.js";
-import { generate, CASE_COLUMNS } from "./iee/composite.js";
+} from '../src/iee/connector.js';
+import {readDelimited, ExtractRefused} from '../src/iee/readers.js';
+import {generate, CASE_COLUMNS} from './iee/composite.js';
 
-const O = { timeoutMs: 80, maxBytes: 1_000_000 };
+const O = {timeoutMs: 80, maxBytes: 1_000_000};
 const code = (p: Promise<unknown>) =>
   p.then(
-    () => "ok",
-    (e) => (e instanceof ConnectorError ? e.code : `other:${e}`),
+    () => 'ok',
+    e => (e instanceof ConnectorError ? e.code : `other:${e}`),
   );
 const body = (chunks: string[], gapMs = 0): AsyncIterable<Uint8Array> => ({
   async *[Symbol.asyncIterator]() {
     for (const c of chunks) {
-      if (gapMs) await new Promise((r) => setTimeout(r, gapMs));
+      if (gapMs) await new Promise(r => setTimeout(r, gapMs));
       yield Buffer.from(c);
     }
   },
 });
 const ok =
   (chunks: string[], gap = 0): FetchLike =>
-  async () => ({ ok: true, status: 200, body: body(chunks, gap) });
+  async () => ({ok: true, status: 200, body: body(chunks, gap)});
 
-test("upload: returns the text, refuses over the size limit", async () => {
-  assert.equal(await uploadConnector("f", "abc").read(O), "abc");
+test('upload: returns the text, refuses over the size limit', async () => {
+  assert.equal(await uploadConnector('f', 'abc').read(O), 'abc');
   assert.equal(
-    await code(uploadConnector("f", "abcdef").read({ ...O, maxBytes: 3 })),
-    "too_large",
+    await code(uploadConnector('f', 'abcdef').read({...O, maxBytes: 3})),
+    'too_large',
   );
 });
 
-test("http: a good transfer, a refused connection, a 5xx, no body, a slow start, a stalled body and an oversize body each fail with their own reason", async () => {
-  const url = "https://ee.example.test/extract";
+test('http: a good transfer, a refused connection, a 5xx, no body, a slow start, a stalled body and an oversize body each fail with their own reason', async () => {
+  const url = 'https://ee.example.test/extract';
   assert.equal(
-    await httpConnector({ url, fetchImpl: ok(["a|b\n", "1|2\n"]) }).read(O),
-    "a|b\n1|2\n",
+    await httpConnector({url, fetchImpl: ok(['a|b\n', '1|2\n'])}).read(O),
+    'a|b\n1|2\n',
   );
   assert.equal(
     await code(
       httpConnector({
         url,
         fetchImpl: async () => {
-          throw new Error("ECONNREFUSED");
+          throw new Error('ECONNREFUSED');
         },
       }).read(O),
     ),
-    "refused",
+    'refused',
   );
   assert.equal(
     await code(
       httpConnector({
         url,
-        fetchImpl: async () => ({ ok: false, status: 503, body: null }),
+        fetchImpl: async () => ({ok: false, status: 503, body: null}),
       }).read(O),
     ),
-    "http_error",
+    'http_error',
   );
   assert.equal(
     await code(
       httpConnector({
         url,
-        fetchImpl: async () => ({ ok: true, status: 200, body: null }),
+        fetchImpl: async () => ({ok: true, status: 200, body: null}),
       }).read(O),
     ),
-    "http_error",
+    'http_error',
   );
   assert.equal(
     await code(
@@ -94,212 +94,210 @@ test("http: a good transfer, a refused connection, a 5xx, no body, a slow start,
         url,
         fetchImpl: (_u, i) =>
           new Promise((_, rej) =>
-            i.signal.addEventListener("abort", () =>
-              rej(Object.assign(new Error("aborted"), { name: "AbortError" })),
+            i.signal.addEventListener('abort', () =>
+              rej(Object.assign(new Error('aborted'), {name: 'AbortError'})),
             ),
           ),
       }).read(O),
     ),
-    "timeout",
+    'timeout',
   );
   assert.equal(
     await code(
-      httpConnector({ url, fetchImpl: ok(["x", "y", "z"], 60) }).read(O),
+      httpConnector({url, fetchImpl: ok(['x', 'y', 'z'], 60)}).read(O),
     ),
-    "timeout",
+    'timeout',
   );
   assert.equal(
     await code(
       httpConnector({
         url,
-        fetchImpl: ok(["x".repeat(50), "y".repeat(50)]),
-      }).read({ ...O, maxBytes: 60 }),
+        fetchImpl: ok(['x'.repeat(50), 'y'.repeat(50)]),
+      }).read({...O, maxBytes: 60}),
     ),
-    "too_large",
+    'too_large',
   );
 });
 
-test("http: only https, and a missing setting fails closed rather than using a default", () => {
+test('http: only https, and a missing setting fails closed rather than using a default', () => {
   assert.throws(
-    () => httpConnector({ url: "http://x.example.test/a", fetchImpl: ok([]) }),
-    (e: any) => e.code === "bad_config",
+    () => httpConnector({url: 'http://x.example.test/a', fetchImpl: ok([])}),
+    (e: any) => e.code === 'bad_config',
   );
   assert.throws(
-    () => httpConnector({ url: "", fetchImpl: ok([]) }),
-    (e: any) => e.code === "bad_config",
+    () => httpConnector({url: '', fetchImpl: ok([])}),
+    (e: any) => e.code === 'bad_config',
   );
   assert.throws(
-    () => pathConnector({ root: "", file: "a" }),
-    (e: any) => e.code === "bad_config",
+    () => pathConnector({root: '', file: 'a'}),
+    (e: any) => e.code === 'bad_config',
   );
   assert.throws(
-    () => sftpConnector({ host: "h", path: "", client: {} as any }),
-    (e: any) => e.code === "bad_config",
+    () => sftpConnector({host: 'h', path: '', client: {} as any}),
+    (e: any) => e.code === 'bad_config',
   );
 });
 
-test("path: reads inside the folder; refuses .., absolute paths and symlinks; says not found; refuses oversize", async () => {
-  const root = mkdtempSync(join(tmpdir(), "iee-"));
-  const out = mkdtempSync(join(tmpdir(), "iee-out-"));
-  writeFileSync(join(root, "a.txt"), "hello");
-  writeFileSync(join(out, "secret.txt"), "nope");
-  mkdirSync(join(root, "d"));
-  symlinkSync(join(out, "secret.txt"), join(root, "link.txt"));
-  assert.equal(await pathConnector({ root, file: "a.txt" }).read(O), "hello");
+test('path: reads inside the folder; refuses .., absolute paths and symlinks; says not found; refuses oversize', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'iee-'));
+  const out = mkdtempSync(join(tmpdir(), 'iee-out-'));
+  writeFileSync(join(root, 'a.txt'), 'hello');
+  writeFileSync(join(out, 'secret.txt'), 'nope');
+  mkdirSync(join(root, 'd'));
+  symlinkSync(join(out, 'secret.txt'), join(root, 'link.txt'));
+  assert.equal(await pathConnector({root, file: 'a.txt'}).read(O), 'hello');
   assert.equal(
     await code(
       pathConnector({
         root,
-        file: "../" + out.split("/").pop() + "/secret.txt",
+        file: '../' + out.split('/').pop() + '/secret.txt',
       }).read(O),
     ),
-    "path_escape",
+    'path_escape',
   );
   assert.equal(
-    await code(pathConnector({ root, file: join(out, "secret.txt") }).read(O)),
-    "path_escape",
+    await code(pathConnector({root, file: join(out, 'secret.txt')}).read(O)),
+    'path_escape',
   );
   assert.equal(
-    await code(pathConnector({ root, file: "link.txt" }).read(O)),
-    "path_escape",
+    await code(pathConnector({root, file: 'link.txt'}).read(O)),
+    'path_escape',
   );
   assert.equal(
-    await code(pathConnector({ root, file: "missing.txt" }).read(O)),
-    "not_found",
+    await code(pathConnector({root, file: 'missing.txt'}).read(O)),
+    'not_found',
   );
   assert.equal(
-    await code(pathConnector({ root, file: "d" }).read(O)),
-    "not_found",
+    await code(pathConnector({root, file: 'd'}).read(O)),
+    'not_found',
+  );
+  assert.equal(
+    await code(pathConnector({root, file: 'a.txt'}).read({...O, maxBytes: 2})),
+    'too_large',
   );
   assert.equal(
     await code(
-      pathConnector({ root, file: "a.txt" }).read({ ...O, maxBytes: 2 }),
+      pathConnector({root: join(root, 'nope'), file: 'a.txt'}).read(O),
     ),
-    "too_large",
-  );
-  assert.equal(
-    await code(
-      pathConnector({ root: join(root, "nope"), file: "a.txt" }).read(O),
-    ),
-    "bad_config",
+    'bad_config',
   );
 });
 
-test("sftp: reads through a read-only client; timeout, transport failure and oversize are distinct; the client interface has no way to write", async () => {
+test('sftp: reads through a read-only client; timeout, transport failure and oversize are distinct; the client interface has no way to write', async () => {
   const mk = (readFile: any) =>
     sftpConnector({
-      host: "sftp.example.test",
-      path: "/out/cases.txt",
-      client: { readFile },
+      host: 'sftp.example.test',
+      path: '/out/cases.txt',
+      client: {readFile},
     });
-  assert.equal(await mk(async () => Buffer.from("data")).read(O), "data");
-  assert.equal(await code(mk(() => new Promise(() => {})).read(O)), "timeout");
+  assert.equal(await mk(async () => Buffer.from('data')).read(O), 'data');
+  assert.equal(await code(mk(() => new Promise(() => {})).read(O)), 'timeout');
   assert.equal(
     await code(
       mk(async () => {
-        throw new Error("auth failed for user bob password hunter2");
+        throw new Error('auth failed for user bob password hunter2');
       }).read(O),
     ),
-    "transport_error",
+    'transport_error',
   );
   assert.equal(
-    await code(mk(async () => Buffer.alloc(50)).read({ ...O, maxBytes: 10 })),
-    "too_large",
+    await code(mk(async () => Buffer.alloc(50)).read({...O, maxBytes: 10})),
+    'too_large',
   );
   const err = await mk(async () => {
-    throw new Error("login failed password hunter2");
+    throw new Error('login failed password hunter2');
   })
     .read(O)
     .then(
-      () => new Error("did not fail"),
-      (e) => e as Error,
+      () => new Error('did not fail'),
+      e => e as Error,
     );
-  assert.ok(!err.message.includes("hunter2"));
+  assert.ok(!err.message.includes('hunter2'));
 });
 
-test("errors never carry credentials: userinfo, query strings, tokens and long opaque strings are removed", () => {
+test('errors never carry credentials: userinfo, query strings, tokens and long opaque strings are removed', () => {
   const s = redact(
-    "GET https://bob:pw@host.example.test/x?token=abc123&k=1 failed, Bearer sk_live_abcdefghijklmnopqrstuvwxyz0123456789 password=hunter2",
+    'GET https://bob:pw@host.example.test/x?token=abc123&k=1 failed, Bearer sk_live_abcdefghijklmnopqrstuvwxyz0123456789 password=hunter2',
   );
   for (const leak of [
-    "bob",
-    ":pw",
-    "abc123",
-    "hunter2",
-    "abcdefghijklmnopqrstuvwxyz0123456789",
+    'bob',
+    ':pw',
+    'abc123',
+    'hunter2',
+    'abcdefghijklmnopqrstuvwxyz0123456789',
   ])
     assert.ok(!s.includes(leak), leak);
 });
 
-test("circuit breaker: opens after repeated failures, refuses without calling the source, tries once after the cool-down and closes on success", async () => {
+test('circuit breaker: opens after repeated failures, refuses without calling the source, tries once after the cool-down and closes on success', async () => {
   let t = 0;
   let calls = 0;
   const b = new CircuitBreaker(2, 1000, () => t);
   const bad = () => {
     calls++;
-    return Promise.reject(new ConnectorError("refused", "x"));
+    return Promise.reject(new ConnectorError('refused', 'x'));
   };
   await code(b.run(bad));
   await code(b.run(bad));
-  assert.equal(b.state, "open");
-  assert.equal(await code(b.run(bad)), "circuit_open");
+  assert.equal(b.state, 'open');
+  assert.equal(await code(b.run(bad)), 'circuit_open');
   assert.equal(calls, 2);
   t = 1500;
-  assert.equal(b.state, "half_open");
-  assert.equal(await code(b.run(bad)), "refused");
-  assert.equal(b.state, "open");
+  assert.equal(b.state, 'half_open');
+  assert.equal(await code(b.run(bad)), 'refused');
+  assert.equal(b.state, 'open');
   t = 3000;
-  assert.equal(await b.run(async () => "fine"), "fine");
-  assert.equal(b.state, "closed");
+  assert.equal(await b.run(async () => 'fine'), 'fine');
+  assert.equal(b.state, 'closed');
 });
 
-test("what arrives damaged is refused whole: truncated file, wrong encoding, wrong header, and a stream cut mid-file", async () => {
-  const g = generate("dmg", 6);
+test('what arrives damaged is refused whole: truncated file, wrong encoding, wrong header, and a stream cut mid-file', async () => {
+  const g = generate('dmg', 6);
   const read = (t: string, trailerCount?: number) =>
-    readDelimited(t, { delimiter: "|", columns: CASE_COLUMNS, trailerCount });
+    readDelimited(t, {delimiter: '|', columns: CASE_COLUMNS, trailerCount});
   assert.throws(
     () => read(g.cases, 7),
-    (e) => e instanceof ExtractRefused && e.reason === "trailer_count_mismatch",
+    e => e instanceof ExtractRefused && e.reason === 'trailer_count_mismatch',
   );
   assert.throws(
     () => read(g.cases.slice(0, 40), 6),
-    (e) => e instanceof ExtractRefused,
+    e => e instanceof ExtractRefused,
   );
   assert.throws(
     () =>
-      read(g.cases.slice(0, g.cases.lastIndexOf("\n", g.cases.length - 40)), 6),
-    (e) => e instanceof ExtractRefused && e.reason === "trailer_count_mismatch",
+      read(g.cases.slice(0, g.cases.lastIndexOf('\n', g.cases.length - 40)), 6),
+    e => e instanceof ExtractRefused && e.reason === 'trailer_count_mismatch',
   );
   assert.throws(
-    () => read(Buffer.from(g.cases, "utf16le").toString("utf8")),
-    (e) => e instanceof ExtractRefused,
+    () => read(Buffer.from(g.cases, 'utf16le').toString('utf8')),
+    e => e instanceof ExtractRefused,
   );
   assert.throws(
-    () => read(g.cases.replace("CASE_NO", "CASE_ID")),
-    (e) => e instanceof ExtractRefused && e.reason === "header_mismatch",
+    () => read(g.cases.replace('CASE_NO', 'CASE_ID')),
+    e => e instanceof ExtractRefused && e.reason === 'header_mismatch',
   );
   assert.equal(
     await code(
       httpConnector({
-        url: "https://ee.example.test/x",
+        url: 'https://ee.example.test/x',
         fetchImpl: ok([g.cases.slice(0, 80), g.cases.slice(80)], 60),
-      }).read({ ...O, timeoutMs: 100 }),
+      }).read({...O, timeoutMs: 100}),
     ),
-    "timeout",
+    'timeout',
   );
 });
 
-test("the connector surface is read-only: no write, delete or acknowledge exists on any connector", () => {
-  const root = mkdtempSync(join(tmpdir(), "iee-"));
+test('the connector surface is read-only: no write, delete or acknowledge exists on any connector', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iee-'));
   for (const c of [
-    uploadConnector("f", ""),
-    pathConnector({ root, file: "a" }),
-    httpConnector({ url: "https://a.example.test", fetchImpl: ok([]) }),
+    uploadConnector('f', ''),
+    pathConnector({root, file: 'a'}),
+    httpConnector({url: 'https://a.example.test', fetchImpl: ok([])}),
     sftpConnector({
-      host: "h",
-      path: "/p",
-      client: { readFile: async () => new Uint8Array() },
+      host: 'h',
+      path: '/p',
+      client: {readFile: async () => new Uint8Array()},
     }),
   ])
-    assert.deepEqual(Object.keys(c).sort(), ["kind", "label", "read"]);
+    assert.deepEqual(Object.keys(c).sort(), ['kind', 'label', 'read']);
 });

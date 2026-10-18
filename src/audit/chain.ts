@@ -9,9 +9,9 @@
  * Data handled: Who did what, when and with what outcome, plus a detail field that can hold case content. Protection: tamper-evident by hash chain; a database trigger blocks update and delete.
  * Access: none for appending; reading and verifying are enforced by the caller (audit:read, audit:verify).
  */
-import { createHash } from "node:crypto";
-import type { Db, Queryable } from "../db/client.js";
-import { q, one } from "../db/client.js";
+import {createHash} from 'node:crypto';
+import type {Db, Queryable} from '../db/client.js';
+import {q, one} from '../db/client.js';
 
 export interface AuditEntry {
   actorId?: string | null;
@@ -19,23 +19,23 @@ export interface AuditEntry {
   action: string;
   resourceType?: string;
   resourceId?: string;
-  outcome: "allow" | "deny" | "success" | "failure";
+  outcome: 'allow' | 'deny' | 'success' | 'failure';
   detail?: Record<string, unknown>;
 }
 
-const GENESIS = "0".repeat(64);
+const GENESIS = '0'.repeat(64);
 
 function canonical(v: unknown): string {
-  if (v === null || typeof v !== "object") return JSON.stringify(v);
-  if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
   const o = v as Record<string, unknown>;
   return (
-    "{" +
+    '{' +
     Object.keys(o)
       .sort()
-      .map((k) => JSON.stringify(k) + ":" + canonical(o[k]))
-      .join(",") +
-    "}"
+      .map(k => JSON.stringify(k) + ':' + canonical(o[k]))
+      .join(',') +
+    '}'
   );
 }
 
@@ -53,9 +53,9 @@ export function hashRecord(
     detail: string;
   },
 ): string {
-  return createHash("sha256")
-    .update(prev + "|" + canonical(r))
-    .digest("hex");
+  return createHash('sha256')
+    .update(prev + '|' + canonical(r))
+    .digest('hex');
 }
 
 /** Append-only, hash-chained audit log. Each row commits to the previous row (SHA-256). A database trigger blocks UPDATE/DELETE. */
@@ -94,28 +94,28 @@ export class Audit {
   async appendIn(tx: Queryable, e: AuditEntry): Promise<() => void> {
     // The lock is held to the end of the transaction, so writers in any process take turns and the chain cannot fork.
     // (The unique index in 006 stays as the database's own backstop.)
-    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       `audit:${this.agencyId}`,
     ]);
-    const last = await one<{ hash: string }>(
+    const last = await one<{hash: string}>(
       tx,
-      "SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1",
+      'SELECT hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 1',
       [this.agencyId],
     );
     const prev = last?.hash ?? GENESIS;
     const rec = {
       agency: this.agencyId,
       ts: new Date().toISOString(),
-      actor: e.actorId ?? "",
-      roles: (e.actorRoles ?? []).join(","),
+      actor: e.actorId ?? '',
+      roles: (e.actorRoles ?? []).join(','),
       action: e.action,
-      rtype: e.resourceType ?? "",
-      rid: e.resourceId ?? "",
+      rtype: e.resourceType ?? '',
+      rid: e.resourceId ?? '',
       outcome: e.outcome,
       detail: canonical(e.detail ?? {}),
     };
     await tx.query(
-      "INSERT INTO audit_log (agency_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+      'INSERT INTO audit_log (agency_id, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
       [
         rec.agency,
         rec.ts,
@@ -143,7 +143,7 @@ export class Audit {
 
   append(e: AuditEntry): Promise<void> {
     const run = async () => {
-      const notify = await this.db.transaction((tx) => this.appendIn(tx, e));
+      const notify = await this.db.transaction(tx => this.appendIn(tx, e));
       notify();
     };
     // Appends from this process queue up, so a burst holds one connection at a time instead of many waiting on the lock.
@@ -160,7 +160,7 @@ export class Audit {
   }> {
     const rows = await q<any>(
       this.db,
-      "SELECT * FROM audit_log WHERE agency_id=$1 ORDER BY seq ASC",
+      'SELECT * FROM audit_log WHERE agency_id=$1 ORDER BY seq ASC',
       [this.agencyId],
     );
     let prev = GENESIS;
@@ -170,17 +170,17 @@ export class Audit {
           ok: false,
           checked: rows.indexOf(r),
           brokenAtSeq: Number(r.seq),
-          reason: "prev_hash does not match previous row",
+          reason: 'prev_hash does not match previous row',
         };
       const ts = r.ts instanceof Date ? r.ts.toISOString() : String(r.ts);
       const h = hashRecord(prev, {
         agency: r.agency_id,
         ts,
-        actor: r.actor_id ?? "",
-        roles: r.actor_roles ?? "",
+        actor: r.actor_id ?? '',
+        roles: r.actor_roles ?? '',
         action: r.action,
-        rtype: r.resource_type ?? "",
-        rid: r.resource_id ?? "",
+        rtype: r.resource_type ?? '',
+        rid: r.resource_id ?? '',
         outcome: r.outcome,
         detail: r.detail,
       });
@@ -189,17 +189,17 @@ export class Audit {
           ok: false,
           checked: rows.indexOf(r),
           brokenAtSeq: Number(r.seq),
-          reason: "row content does not match its hash",
+          reason: 'row content does not match its hash',
         };
       prev = r.hash;
     }
-    return { ok: true, checked: rows.length };
+    return {ok: true, checked: rows.length};
   }
 
   async recent(limit = 200) {
     return q(
       this.db,
-      "SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT $2",
+      'SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT $2',
       [this.agencyId, limit],
     );
   }

@@ -9,35 +9,35 @@
  * Data handled: invented cases and test users; no real data.
  * Access: none - runs in an in-memory test database with test principals.
  */
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { apiEnv } from "./support.js";
-import { SecondLookSettingsService } from "../src/domain/secondLookSettings.js";
-import { ModelMonitoringService } from "../src/domain/modelMonitoring.js";
-import { AlertService } from "../src/domain/alerts.js";
-import { SecondLookEvidenceService } from "../src/domain/secondLookEvidence.js";
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {apiEnv} from './support.js';
+import {SecondLookSettingsService} from '../src/domain/secondLookSettings.js';
+import {ModelMonitoringService} from '../src/domain/modelMonitoring.js';
+import {AlertService} from '../src/domain/alerts.js';
+import {SecondLookEvidenceService} from '../src/domain/secondLookEvidence.js';
 import {
   indexRules,
   loadDeliveredList,
   secondLookIndexed,
   SECOND_LOOK_DIR,
-} from "../src/domain/secondLookRules.js";
+} from '../src/domain/secondLookRules.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from "../src/domain/secondLookFeatures.js";
-import type { Principal } from "../src/policy/permissions.js";
+} from '../src/domain/secondLookFeatures.js';
+import type {Principal} from '../src/policy/permissions.js';
 
-const FILE = "blended_delivery_Delaware_2022_2024_budget05.csv";
+const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 let seed = 42;
 const rnd = () => {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
   return seed / 4294967296;
 };
 
-test("evidence, gates, approval and monitoring work end to end on realistic invented cases", async () => {
+test('evidence, gates, approval and monitoring work end to end on realistic invented cases', async () => {
   const list = loadDeliveredList(SECOND_LOOK_DIR, FILE);
-  const idx = indexRules(list, ["core"]);
+  const idx = indexRules(list, ['core']);
   // Feature values come from the numbers the list itself tests, so some cases fall each side of every rule.
   const pool = new Map<string, number[]>();
   for (const rs of idx.byStratum.values())
@@ -51,12 +51,12 @@ test("evidence, gates, approval and monitoring work end to end on realistic inve
   const cases: any[] = [];
   for (let i = 0; i < 9000; i++) {
     const features = Object.fromEntries(
-      FEATURE_NAMES.map((n) => [
+      FEATURE_NAMES.map(n => [
         n,
         {
           ok: true,
           value:
-            n === "HH_size_n"
+            n === 'HH_size_n'
               ? 1 + Math.floor(rnd() * 6)
               : pool.has(n)
                 ? pick(pool.get(n)!)
@@ -65,19 +65,19 @@ test("evidence, gates, approval and monitoring work end to end on realistic inve
       ]),
     ) as FeatureSet;
     const r = secondLookIndexed(idx, features);
-    const p = r.status === "flagged" ? 0.32 : 0.08;
+    const p = r.status === 'flagged' ? 0.32 : 0.08;
     const error = rnd() < p;
     cases.push({
       key: `c${i}`,
-      month: `${2022 + (i % 3)}-${String(1 + (i % 12)).padStart(2, "0")}`,
+      month: `${2022 + (i % 3)}-${String(1 + (i % 12)).padStart(2, '0')}`,
       features,
       error,
       errorDollars: error ? 20 + Math.floor(rnd() * 200) : 0,
-      groups: { household: i % 2 ? "A" : "B" },
+      groups: {household: i % 2 ? 'A' : 'B'},
     });
   }
   const e = await apiEnv();
-  const agency = (await e.db.query<any>("SELECT agency_id FROM cases LIMIT 1"))
+  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
     .rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
@@ -85,67 +85,67 @@ test("evidence, gates, approval and monitoring work end to end on realistic inve
       [id, agency, `${id}@example.test`, id],
     );
     await e.db.query(
-      "INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)",
+      'INSERT INTO user_roles (user_id, role_id) VALUES ($1,$2)',
       [id, role],
     );
     return {
       id,
-      kind: "human",
+      kind: 'human',
       roles: [role],
       aal: 2,
       office: null,
       mfaAt: new Date(),
     };
   };
-  const admin = await mk("adm-1", "system_admin"),
-    director = await mk("dir-1", "qc_director");
+  const admin = await mk('adm-1', 'system_admin'),
+    director = await mk('dir-1', 'qc_director');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
   const ev = new SecondLookEvidenceService(e.db, e.cfg, e.audit);
   const r = await ev.prepare(admin, {
     listFile: FILE,
     cases,
-    groupName: "household",
+    groupName: 'household',
     attestRandomSample: true,
   });
   const rec = await ev.get(r.id);
   console.log(
-    "gates:",
-    r.gates.map((g) => `${g.id}:${g.pass ? "pass" : "FAIL"}`).join(" "),
-    "| warnings:",
+    'gates:',
+    r.gates.map(g => `${g.id}:${g.pass ? 'pass' : 'FAIL'}`).join(' '),
+    '| warnings:',
     r.warnings.length,
-    "| precision",
+    '| precision',
     JSON.stringify((rec as any).backtest.precision),
   );
   assert.ok(
     (rec as any).backtest.precision.estimate >
       (rec as any).backtest.baseRate.estimate,
-    "flagged cases err more than the base rate",
+    'flagged cases err more than the base rate',
   );
   assert.equal(
     r.warnings.length,
     0,
-    "honest invented data draws no leakage warning",
+    'honest invented data draws no leakage warning',
   );
   assert.ok(
     r.pass,
-    "every gate passes: " + JSON.stringify(r.gates.filter((g) => !g.pass)),
+    'every gate passes: ' + JSON.stringify(r.gates.filter(g => !g.pass)),
   );
-  const { id } = await settings.propose(admin, {
+  const {id} = await settings.propose(admin, {
     enabled: true,
     listFile: FILE,
-    roles: "core",
-    reason: "Turn the list on after the back-test",
+    roles: 'core',
+    reason: 'Turn the list on after the back-test',
     evidenceId: r.id,
   });
   await assert.rejects(() =>
     settings.decide(admin, id, {
       approve: true,
-      note: "Approving my own change",
+      note: 'Approving my own change',
     }),
   );
   await settings.decide(director, id, {
     approve: true,
-    note: "Gates pass; approved",
+    note: 'Gates pass; approved',
   });
   assert.equal((await settings.current())!.enabled, true);
   const mon = new ModelMonitoringService(
@@ -157,5 +157,5 @@ test("evidence, gates, approval and monitoring work end to end on realistic inve
   const m = await mon.view(admin);
   assert.equal(m.listFile, FILE);
   assert.ok(m.statedPrecision! > 0.2);
-  assert.equal(m.months.length, 0, "nothing reviewed yet");
+  assert.equal(m.months.length, 0, 'nothing reviewed yet');
 });

@@ -9,11 +9,11 @@
  * Data handled: Layout descriptions (a sample layout is offered for download), reasons, user ids, extract counts and reject reasons. An uploaded extract is sent to the server and only canonical facts keyed by a keyed digest are kept; the page never shows case numbers or names.
  * Access: Open the page with iee:read or iee:configure. Proposing a mapping needs iee:configure; approving or rejecting needs the State QC director with step-up; loading an extract or recomputing every case in one needs iee:load. The server checks the same permissions.
  */
-import { useState } from "react";
-import { toast } from "sonner";
-import { ApiError, api, has, fmtD, fmtM, S, cite } from "@/lib/api";
-import { useApi, useStepUp } from "@/lib/hooks";
-import { Button } from "@/components/ui/button";
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {ApiError, api, has, fmtD, fmtM, S, cite} from '@/lib/api';
+import {useApi, useStepUp} from '@/lib/hooks';
+import {Button} from '@/components/ui/button';
 import {
   Actions,
   AreaField,
@@ -22,7 +22,7 @@ import {
   PickField,
   TextField,
   useCheck,
-} from "@/components/app/form";
+} from '@/components/app/form';
 import {
   Banner,
   Chip,
@@ -32,8 +32,8 @@ import {
   Loading,
   PageHead,
   Panel,
-} from "@/components/app/bits";
-import { IeeSchedules } from "@/components/app/IeeSchedules";
+} from '@/components/app/bits';
+import {IeeSchedules} from '@/components/app/IeeSchedules';
 
 type Change = {
   id: string;
@@ -60,7 +60,7 @@ type View = {
   changes: Change[];
   active: Record<
     string,
-    { version: number; mappingId: string; mappingVersion: number } | null
+    {version: number; mappingId: string; mappingVersion: number} | null
   >;
   extracts: Extract[];
 };
@@ -83,90 +83,90 @@ type Result = {
   detail: string | null;
 };
 const usd = (c: number | null) =>
-  c === null ? "none" : `$${(c / 100).toFixed(2)}`;
-type Reject = { source: string; line: number | null; reason: string };
+  c === null ? 'none' : `$${(c / 100).toFixed(2)}`;
+type Reject = {source: string; line: number | null; reason: string};
 
-const TONE: Record<string, "ok" | "warn" | "bad" | "neutral"> = {
-  proposed: "warn",
-  active: "ok",
-  rejected: "bad",
-  withdrawn: "neutral",
-  superseded: "neutral",
+const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
+  proposed: 'warn',
+  active: 'ok',
+  rejected: 'bad',
+  withdrawn: 'neutral',
+  superseded: 'neutral',
 };
 const WORDS: Record<string, string> = {
-  proposed: "Waiting for director approval",
-  active: "In force",
-  rejected: "Rejected",
-  withdrawn: "Withdrawn",
-  superseded: "Replaced by a newer version",
+  proposed: 'Waiting for director approval',
+  active: 'In force',
+  rejected: 'Rejected',
+  withdrawn: 'Withdrawn',
+  superseded: 'Replaced by a newer version',
 };
 const err = (e: unknown) => toast.error((e as ApiError).message);
 /** State and territory names by two-letter code, so people pick a name instead of typing a code. */
 const STATES: Record<string, string> = {
-  AL: "Alabama",
-  AK: "Alaska",
-  AZ: "Arizona",
-  AR: "Arkansas",
-  CA: "California",
-  CO: "Colorado",
-  CT: "Connecticut",
-  DE: "Delaware",
-  DC: "District of Columbia",
-  FL: "Florida",
-  GA: "Georgia",
-  GU: "Guam",
-  HI: "Hawaii",
-  ID: "Idaho",
-  IL: "Illinois",
-  IN: "Indiana",
-  IA: "Iowa",
-  KS: "Kansas",
-  KY: "Kentucky",
-  LA: "Louisiana",
-  ME: "Maine",
-  MD: "Maryland",
-  MA: "Massachusetts",
-  MI: "Michigan",
-  MN: "Minnesota",
-  MS: "Mississippi",
-  MO: "Missouri",
-  MT: "Montana",
-  NE: "Nebraska",
-  NV: "Nevada",
-  NH: "New Hampshire",
-  NJ: "New Jersey",
-  NM: "New Mexico",
-  NY: "New York",
-  NC: "North Carolina",
-  ND: "North Dakota",
-  OH: "Ohio",
-  OK: "Oklahoma",
-  OR: "Oregon",
-  PA: "Pennsylvania",
-  RI: "Rhode Island",
-  SC: "South Carolina",
-  SD: "South Dakota",
-  TN: "Tennessee",
-  TX: "Texas",
-  UT: "Utah",
-  VT: "Vermont",
-  VI: "U.S. Virgin Islands",
-  VA: "Virginia",
-  WA: "Washington",
-  WV: "West Virginia",
-  WI: "Wisconsin",
-  WY: "Wyoming",
+  AL: 'Alabama',
+  AK: 'Alaska',
+  AZ: 'Arizona',
+  AR: 'Arkansas',
+  CA: 'California',
+  CO: 'Colorado',
+  CT: 'Connecticut',
+  DE: 'Delaware',
+  DC: 'District of Columbia',
+  FL: 'Florida',
+  GA: 'Georgia',
+  GU: 'Guam',
+  HI: 'Hawaii',
+  ID: 'Idaho',
+  IL: 'Illinois',
+  IN: 'Indiana',
+  IA: 'Iowa',
+  KS: 'Kansas',
+  KY: 'Kentucky',
+  LA: 'Louisiana',
+  ME: 'Maine',
+  MD: 'Maryland',
+  MA: 'Massachusetts',
+  MI: 'Michigan',
+  MN: 'Minnesota',
+  MS: 'Mississippi',
+  MO: 'Missouri',
+  MT: 'Montana',
+  NE: 'Nebraska',
+  NV: 'Nevada',
+  NH: 'New Hampshire',
+  NJ: 'New Jersey',
+  NM: 'New Mexico',
+  NY: 'New York',
+  NC: 'North Carolina',
+  ND: 'North Dakota',
+  OH: 'Ohio',
+  OK: 'Oklahoma',
+  OR: 'Oregon',
+  PA: 'Pennsylvania',
+  RI: 'Rhode Island',
+  SC: 'South Carolina',
+  SD: 'South Dakota',
+  TN: 'Tennessee',
+  TX: 'Texas',
+  UT: 'Utah',
+  VT: 'Vermont',
+  VI: 'U.S. Virgin Islands',
+  VA: 'Virginia',
+  WA: 'Washington',
+  WV: 'West Virginia',
+  WI: 'Wisconsin',
+  WY: 'Wyoming',
 };
 const stateName = (c: string) =>
-  STATES[c] ?? (c === "COMPOSITE" ? "Test data" : c);
+  STATES[c] ?? (c === 'COMPOSITE' ? 'Test data' : c);
 const stateOpts = (codes: string[]) =>
-  codes.map((c) => ({ value: c, label: stateName(c) }));
+  codes.map(c => ({value: c, label: stateName(c)}));
 /** What a recalculation found for a case, in words. */
 const RESULT: Record<string, string> = {
-  match: "Matched",
-  variance: "Differs",
-  unavailable: "Could not check",
-  error: "Failed",
+  match: 'Matched',
+  variance: 'Differs',
+  unavailable: 'Could not check',
+  error: 'Failed',
 };
 /** A sample mapping (the test layout shipped with the platform), offered as a download so a State can see the format. */
 const SAMPLE_MAPPING =
@@ -175,25 +175,25 @@ const sampleHref = `data:application/json;charset=utf-8,${encodeURIComponent(JSO
 const readText = (f: File) =>
   new Promise<string>((ok, bad) => {
     const r = new FileReader();
-    r.onload = () => ok(String(r.result ?? ""));
-    r.onerror = () => bad(new Error("That file could not be read"));
+    r.onload = () => ok(String(r.result ?? ''));
+    r.onerror = () => bad(new Error('That file could not be read'));
     r.readAsText(f);
   });
 
 /** The layout of each State's extract, who approved it, and the extracts loaded under it. */
 export default function EligibilitySystem() {
-  const { data, error, loading, reload } = useApi<View>("/api/iee");
+  const {data, error, loading, reload} = useApi<View>('/api/iee');
   const stepUp = useStepUp();
-  const [state, setState] = useState<string>(S.pub?.brand?.stateCode ?? "");
-  const [layout, setLayout] = useState("");
-  const [reason, setReason] = useState("");
+  const [state, setState] = useState<string>(S.pub?.brand?.stateCode ?? '');
+  const [layout, setLayout] = useState('');
+  const [reason, setReason] = useState('');
   const [rc, setRc] = useState<{
     id: string;
     state: string;
     month: string;
   } | null>(null);
   const [runs, setRuns] = useState<Record<string, Run[]>>({});
-  const [results, setResults] = useState<{ id: string; rows: Result[] } | null>(
+  const [results, setResults] = useState<{id: string; rows: Result[]} | null>(
     null,
   );
   const [busy, setBusy] = useState(false);
@@ -201,8 +201,8 @@ export default function EligibilitySystem() {
   const [refused, setRefused] = useState<string | null>(null);
   const loadRuns = async (id: string) => {
     try {
-      const r = await api<Run[]>("GET", `/api/iee/extracts/${id}/runs`);
-      setRuns((o) => ({ ...o, [id]: r }));
+      const r = await api<Run[]>('GET', `/api/iee/extracts/${id}/runs`);
+      setRuns(o => ({...o, [id]: r}));
     } catch (e) {
       err(e);
     }
@@ -211,7 +211,7 @@ export default function EligibilitySystem() {
     try {
       setResults({
         id,
-        rows: await api<Result[]>("GET", `/api/iee/runs/${id}/results`),
+        rows: await api<Result[]>('GET', `/api/iee/runs/${id}/results`),
       });
     } catch (e) {
       err(e);
@@ -219,7 +219,7 @@ export default function EligibilitySystem() {
   };
   const monthErr =
     rc && tried && !/^\d{4}-(0[1-9]|1[0-2])$/.test(rc.month)
-      ? "Enter the sample month as year and month, for example 2026-09"
+      ? 'Enter the sample month as year and month, for example 2026-09'
       : undefined;
   const runRecompute = async () => {
     setTried(true);
@@ -228,12 +228,12 @@ export default function EligibilitySystem() {
     setRefused(null);
     try {
       await stepUp(() =>
-        api("POST", `/api/iee/extracts/${rc.id}/recompute`, {
+        api('POST', `/api/iee/extracts/${rc.id}/recompute`, {
           stateCode: rc.state,
           sampleMonth: rc.month,
         }),
       );
-      toast.success("Recalculation finished");
+      toast.success('Recalculation finished');
       await loadRuns(rc.id);
       setRc(null);
     } catch (e) {
@@ -243,31 +243,31 @@ export default function EligibilitySystem() {
     }
   };
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [ls, setLs] = useState("");
-  const [label, setLabel] = useState("");
+  const [ls, setLs] = useState('');
+  const [label, setLabel] = useState('');
   const [cases, setCases] = useState<File | null>(null);
   const [members, setMembers] = useState<File | null>(null);
-  const [rejects, setRejects] = useState<{ id: string; rows: Reject[] } | null>(
+  const [rejects, setRejects] = useState<{id: string; rows: Reject[]} | null>(
     null,
   );
   const pchk = useCheck([
-    ["state", !!state, "Choose the State"],
+    ['state', !!state, 'Choose the State'],
     [
-      "layout",
+      'layout',
       layout.trim().length > 2,
-      "Choose the mapping file, or paste the mapping",
+      'Choose the mapping file, or paste the mapping',
     ],
     [
-      "reason",
+      'reason',
       reason.trim().length >= 10,
-      "Write at least 10 characters on why you are making this change",
+      'Write at least 10 characters on why you are making this change',
     ],
   ]);
   const lchk = useCheck([
-    ["ls", !!ls, "Choose a State"],
-    ["label", label.trim().length > 0, "Name where this extract came from"],
-    ["cases", !!cases, "Choose the cases file"],
-    ["members", !!members, "Choose the members file"],
+    ['ls', !!ls, 'Choose a State'],
+    ['label', label.trim().length > 0, 'Name where this extract came from'],
+    ['cases', !!cases, 'Choose the cases file'],
+    ['members', !!members, 'Choose the members file'],
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
@@ -275,10 +275,10 @@ export default function EligibilitySystem() {
 
   const mine = S.me?.user?.id as string | undefined;
   const isDirector = !!(S.me?.user?.roles as string[] | undefined)?.includes(
-    "qc_director",
+    'qc_director',
   );
   const states = Object.keys(data.active)
-    .filter((s) => data.active[s])
+    .filter(s => data.active[s])
     .sort();
 
   const propose = pchk.submit(async () => {
@@ -287,57 +287,57 @@ export default function EligibilitySystem() {
       mapping = JSON.parse(layout);
     } catch {
       toast.error(
-        "The mapping is not valid JSON. Check the file and try again",
+        'The mapping is not valid JSON. Check the file and try again',
       );
       return;
     }
     try {
-      await api("POST", "/api/iee/mappings", {
+      await api('POST', '/api/iee/mappings', {
         stateCode: state,
         mapping,
         reason: reason.trim(),
       });
-      toast.success("Proposed. The State QC director approves next.");
-      setLayout("");
-      setReason("");
-      reload();
+      toast.success('Proposed. The State QC director approves next.');
+      setLayout('');
+      setReason('');
+      void reload();
     } catch (e) {
       err(e);
     }
   });
-  const decide = async (id: string, what: "approve" | "reject") => {
-    if ((notes[id] ?? "").trim().length < 10) {
-      toast.error("Write at least 10 characters in the note for your decision");
+  const decide = async (id: string, what: 'approve' | 'reject') => {
+    if ((notes[id] ?? '').trim().length < 10) {
+      toast.error('Write at least 10 characters in the note for your decision');
       return;
     }
     try {
       await stepUp(() =>
-        api("POST", `/api/iee/mappings/${id}/${what}`, {
+        api('POST', `/api/iee/mappings/${id}/${what}`, {
           note: notes[id].trim(),
         }),
       );
       toast.success(
-        what === "approve"
-          ? "Approved. This mapping is now in force."
-          : "Rejected",
+        what === 'approve'
+          ? 'Approved. This mapping is now in force.'
+          : 'Rejected',
       );
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
   };
   const withdraw = async (id: string) => {
     try {
-      await api("POST", `/api/iee/mappings/${id}/withdraw`);
-      toast.success("Withdrawn");
-      reload();
+      await api('POST', `/api/iee/mappings/${id}/withdraw`);
+      toast.success('Withdrawn');
+      void reload();
     } catch (e) {
       err(e);
     }
   };
   const load = lchk.submit(async () => {
     try {
-      const r = await api("POST", "/api/iee/extracts", {
+      const r = await api('POST', '/api/iee/extracts', {
         stateCode: ls,
         sourceLabel: label.trim(),
         cases: await readText(cases!),
@@ -345,13 +345,13 @@ export default function EligibilitySystem() {
       });
       toast.success(
         r.alreadyLoaded
-          ? "That exact extract was already loaded. Nothing was added."
-          : `Loaded ${r.nCases} cases${r.nRejects ? `, ${r.nRejects} rows rejected` : ""}.`,
+          ? 'That exact extract was already loaded. Nothing was added.'
+          : `Loaded ${r.nCases} cases${r.nRejects ? `, ${r.nRejects} rows rejected` : ''}.`,
       );
-      setLabel("");
+      setLabel('');
       setCases(null);
       setMembers(null);
-      reload();
+      void reload();
     } catch (e) {
       err(e);
     }
@@ -360,7 +360,7 @@ export default function EligibilitySystem() {
     try {
       setRejects({
         id,
-        rows: await api("GET", `/api/iee/extracts/${id}/rejects`),
+        rows: await api('GET', `/api/iee/extracts/${id}/rejects`),
       });
     } catch (e) {
       err(e);
@@ -382,9 +382,9 @@ export default function EligibilitySystem() {
       {!states.length ? (
         <p className="mb-4 text-base">
           <b>Approved mappings:</b> none yet.
-          {has("iee:configure")
-            ? " Propose one below. The State QC director approves it."
-            : " A system admin proposes one and the State QC director approves it."}
+          {has('iee:configure')
+            ? ' Propose one below. The State QC director approves it.'
+            : ' A system admin proposes one and the State QC director approves it.'}
         </p>
       ) : (
         <Panel
@@ -393,7 +393,7 @@ export default function EligibilitySystem() {
           className="mb-4"
         >
           <ul className="divide-y text-sm">
-            {states.map((s) => (
+            {states.map(s => (
               <li key={s} className="flex flex-wrap items-center gap-2 py-3">
                 <b>{stateName(s)}</b>
                 <Chip tone="ok">Version {data.active[s]!.version}</Chip>
@@ -406,7 +406,7 @@ export default function EligibilitySystem() {
         </Panel>
       )}
 
-      {has("iee:configure") && (
+      {has('iee:configure') && (
         <Panel
           title="Propose a mapping"
           hint="Nothing changes until the State QC director approves."
@@ -414,8 +414,8 @@ export default function EligibilitySystem() {
         >
           <Form onSubmit={propose} check={pchk}>
             <PickField
-              id={pchk.id("state")}
-              error={pchk.err("state")}
+              id={pchk.id('state')}
+              error={pchk.err('state')}
               label="State"
               className="max-w-xs"
               value={state}
@@ -423,30 +423,30 @@ export default function EligibilitySystem() {
               options={stateOpts(Object.keys(STATES))}
             />
             <FileField
-              id={pchk.id("layout")}
-              error={pchk.err("layout")}
+              id={pchk.id('layout')}
+              error={pchk.err('layout')}
               label="Mapping file (JSON)"
               hint={
                 <>
-                  Says which column in each extract file holds each case fact.{" "}
+                  Says which column in each extract file holds each case fact.{' '}
                   <a
                     className="usa-link"
                     href={sampleHref}
                     download="sample-mapping.json"
                   >
                     Download a sample mapping
-                  </a>{" "}
+                  </a>{' '}
                   to see the format.
                 </>
               }
               accept="application/json,.json"
-              onFile={async (f) => {
+              onFile={async f => {
                 if (f) setLayout(await readText(f));
               }}
             />
             {layout && (
               <p className="text-base">
-                Mapping ready to send ({layout.length.toLocaleString("en-US")}{" "}
+                Mapping ready to send ({layout.length.toLocaleString('en-US')}{' '}
                 characters).
               </p>
             )}
@@ -456,17 +456,17 @@ export default function EligibilitySystem() {
                 hint="Paste the whole mapping file here."
                 rows={6}
                 value={layout}
-                onChange={(e) => setLayout(e.target.value)}
+                onChange={e => setLayout(e.target.value)}
               />
             </Disclosure>
             <AreaField
-              id={pchk.id("reason")}
-              error={pchk.err("reason")}
+              id={pchk.id('reason')}
+              error={pchk.err('reason')}
               label="Why are you making this change?"
               hint={`At least 10 characters. This goes in the audit trail. ${reason.trim().length} typed.`}
               rows={2}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={e => setReason(e.target.value)}
             />
             <Actions>
               <Button type="submit">Send for approval</Button>
@@ -483,14 +483,14 @@ export default function EligibilitySystem() {
         >
           {
             <ul className="divide-y text-sm">
-              {data.changes.map((c) => (
+              {data.changes.map(c => (
                 <li key={c.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <b>{stateName(c.stateCode)}</b>
-                    <Chip tone={TONE[c.status] ?? "neutral"}>
+                    <Chip tone={TONE[c.status] ?? 'neutral'}>
                       {WORDS[c.status] ?? c.status}
                     </Chip>
-                    {c.version != null && (
+                    {c.version !== null && c.version !== undefined && (
                       <span className="text-xs">Version {c.version}</span>
                     )}
                     {c.testOnly && <Chip>Test only</Chip>}
@@ -500,9 +500,9 @@ export default function EligibilitySystem() {
                     Proposed {fmtD(c.proposedAt)}
                     {c.decisionNote
                       ? ` · Decision note: ${c.decisionNote}`
-                      : ""}
+                      : ''}
                   </div>
-                  {c.status === "proposed" &&
+                  {c.status === 'proposed' &&
                     isDirector &&
                     c.proposedBy !== mine && (
                       <AreaField
@@ -510,33 +510,33 @@ export default function EligibilitySystem() {
                         hint="At least 10 characters."
                         rows={2}
                         className="mt-2 max-w-xl"
-                        value={notes[c.id] ?? ""}
-                        onChange={(e) =>
-                          setNotes({ ...notes, [c.id]: e.target.value })
+                        value={notes[c.id] ?? ''}
+                        onChange={e =>
+                          setNotes({...notes, [c.id]: e.target.value})
                         }
                       />
                     )}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {c.status === "proposed" &&
+                    {c.status === 'proposed' &&
                       isDirector &&
                       c.proposedBy !== mine && (
                         <>
                           <Button
                             size="sm"
-                            onClick={() => decide(c.id, "approve")}
+                            onClick={() => decide(c.id, 'approve')}
                           >
                             Approve
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => decide(c.id, "reject")}
+                            onClick={() => decide(c.id, 'reject')}
                           >
                             Reject
                           </Button>
                         </>
                       )}
-                    {c.status === "proposed" && c.proposedBy === mine && (
+                    {c.status === 'proposed' && c.proposedBy === mine && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -553,7 +553,7 @@ export default function EligibilitySystem() {
         </Panel>
       )}
 
-      {has("iee:load") && (
+      {has('iee:load') && (
         <Panel
           title="Load an extract"
           hint="Read under the mapping approved for the State. If either file is damaged, nothing is loaded."
@@ -567,8 +567,8 @@ export default function EligibilitySystem() {
           ) : (
             <Form onSubmit={load} check={lchk}>
               <PickField
-                id={lchk.id("ls")}
-                error={lchk.err("ls")}
+                id={lchk.id('ls')}
+                error={lchk.err('ls')}
                 label="State"
                 value={ls}
                 onChange={setLs}
@@ -576,23 +576,23 @@ export default function EligibilitySystem() {
                 className="max-w-xs"
               />
               <TextField
-                id={lchk.id("label")}
-                error={lchk.err("label")}
+                id={lchk.id('label')}
+                error={lchk.err('label')}
                 label="Where is this extract from?"
                 hint="For example: Nightly extract, 13 Oct."
                 className="max-w-md"
                 value={label}
-                onChange={(e) => setLabel(e.target.value)}
+                onChange={e => setLabel(e.target.value)}
               />
               <FileField
-                id={lchk.id("cases")}
-                error={lchk.err("cases")}
+                id={lchk.id('cases')}
+                error={lchk.err('cases')}
                 label="Cases file"
                 onFile={setCases}
               />
               <FileField
-                id={lchk.id("members")}
-                error={lchk.err("members")}
+                id={lchk.id('members')}
+                error={lchk.err('members')}
                 label="Members file"
                 onFile={setMembers}
               />
@@ -604,9 +604,9 @@ export default function EligibilitySystem() {
         </Panel>
       )}
 
-      {has("iee:read") && <IeeSchedules states={states} />}
+      {has('iee:read') && <IeeSchedules states={states} />}
 
-      {has("iee:read") && (
+      {has('iee:read') && (
         <Panel
           title="Extracts loaded"
           hint="Loading the same file again adds nothing."
@@ -616,17 +616,17 @@ export default function EligibilitySystem() {
             <Empty>No extract has been loaded.</Empty>
           ) : (
             <ul className="divide-y text-sm">
-              {data.extracts.map((x) => (
+              {data.extracts.map(x => (
                 <li key={x.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <b className="break-words">{x.sourceLabel}</b>
-                    <Chip tone={x.nRejects ? "warn" : "ok"}>
+                    <Chip tone={x.nRejects ? 'warn' : 'ok'}>
                       {x.nCases} cases
-                      {x.nRejects ? `, ${x.nRejects} rejected` : ""}
+                      {x.nRejects ? `, ${x.nRejects} rejected` : ''}
                     </Chip>
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    Loaded {fmtD(x.loadedAt)} · layout version{" "}
+                    Loaded {fmtD(x.loadedAt)} · layout version{' '}
                     {x.mappingVersion}
                   </div>
                   {x.nRejects > 0 && (
@@ -640,7 +640,7 @@ export default function EligibilitySystem() {
                       </Button>
                     </div>
                   )}
-                  {has("iee:load") && (
+                  {has('iee:load') && (
                     <div className="mt-2">
                       <Button
                         size="sm"
@@ -648,8 +648,8 @@ export default function EligibilitySystem() {
                         onClick={() => {
                           setTried(false);
                           setRefused(null);
-                          setRc({ id: x.id, state: "", month: "" });
-                          loadRuns(x.id);
+                          setRc({id: x.id, state: '', month: ''});
+                          void loadRuns(x.id);
                         }}
                       >
                         Recompute every case
@@ -669,26 +669,24 @@ export default function EligibilitySystem() {
                         hint="The State whose rules apply."
                         value={rc.state}
                         error={
-                          tried && !rc.state ? "Choose a State" : undefined
+                          tried && !rc.state ? 'Choose a State' : undefined
                         }
-                        onChange={(v) => setRc({ ...rc, state: v })}
+                        onChange={v => setRc({...rc, state: v})}
                         options={stateOpts(Object.keys(data.active).sort())}
                       />
                       <TextField
                         id={`rc-month-${x.id}`}
                         label="Sample month"
-                        hint={`Year and month, for example 2026-09. The review date falls in this month (${cite("review_date_month")}). It sets the benefit tables and allowances used.`}
+                        hint={`Year and month, for example 2026-09. The review date falls in this month (${cite('review_date_month')}). It sets the benefit tables and allowances used.`}
                         inputMode="numeric"
                         autoComplete="off"
                         value={rc.month}
-                        onChange={(e) =>
-                          setRc({ ...rc, month: e.target.value })
-                        }
+                        onChange={e => setRc({...rc, month: e.target.value})}
                         error={monthErr}
                       />
                       <Actions>
                         <Button type="submit" disabled={busy}>
-                          {busy ? "Recomputing…" : "Run recompute"}
+                          {busy ? 'Recomputing…' : 'Run recompute'}
                         </Button>
                         <Button
                           type="button"
@@ -702,32 +700,32 @@ export default function EligibilitySystem() {
                   )}
                   {(runs[x.id] ?? []).length > 0 && (
                     <ul className="mt-3 space-y-2 text-xs">
-                      {runs[x.id].map((r) => (
+                      {runs[x.id].map(r => (
                         <li key={r.id} className="border-t pt-2">
                           <b>
                             {stateName(r.stateCode)} · {fmtM(r.sampleMonth)}
-                          </b>{" "}
+                          </b>{' '}
                           · run {fmtD(r.runAt)} · {r.done} of {r.nCases} cases
-                          {r.complete ? "" : " (not finished)"}
+                          {r.complete ? '' : ' (not finished)'}
                           <div className="mt-1 flex flex-wrap gap-2">
                             {(
                               [
-                                "match",
-                                "variance",
-                                "unavailable",
-                                "error",
+                                'match',
+                                'variance',
+                                'unavailable',
+                                'error',
                               ] as const
-                            ).map((k) => (
+                            ).map(k => (
                               <Chip
                                 key={k}
                                 tone={
-                                  k === "match"
-                                    ? "ok"
-                                    : k === "variance"
-                                      ? "warn"
-                                      : k === "error"
-                                        ? "bad"
-                                        : "neutral"
+                                  k === 'match'
+                                    ? 'ok'
+                                    : k === 'variance'
+                                      ? 'warn'
+                                      : k === 'error'
+                                        ? 'bad'
+                                        : 'neutral'
                                 }
                               >
                                 {r.counts[k] ?? 0} {RESULT[k]}
@@ -746,12 +744,12 @@ export default function EligibilitySystem() {
                           {results?.id === r.id &&
                             (results.rows.length ? (
                               <ul className="mt-2 list-disc pl-5">
-                                {results.rows.map((z) => (
+                                {results.rows.map(z => (
                                   <li key={z.caseKey} className="break-words">
-                                    {RESULT[z.status] ?? z.status}:{" "}
-                                    {z.status === "variance"
+                                    {RESULT[z.status] ?? z.status}:{' '}
+                                    {z.status === 'variance'
                                       ? `recomputed ${usd(z.recomputedCents)}, agency ${usd(z.agencyCents)}`
-                                      : (z.detail ?? "").replace(/_/g, " ")}
+                                      : (z.detail ?? '').replace(/_/g, ' ')}
                                   </li>
                                 ))}
                               </ul>
@@ -769,8 +767,10 @@ export default function EligibilitySystem() {
                       {rejects.rows.map((r, i) => (
                         <li key={i}>
                           {r.source}
-                          {r.line != null ? `, line ${r.line}` : ""}:{" "}
-                          {r.reason.replace(/_/g, " ")}
+                          {r.line !== null && r.line !== undefined
+                            ? `, line ${r.line}`
+                            : ''}
+                          : {r.reason.replace(/_/g, ' ')}
                         </li>
                       ))}
                     </ul>

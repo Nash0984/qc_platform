@@ -9,22 +9,22 @@
  * Data handled: certified household figures (income, expenses, size) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Labels are aggregate inputs to training only.
  * Access: none of its own. The caller authorises the read; it is used by tools and services that hold the second_look:configure permission.
  */
-import type { Db } from "../db/client.js";
-import { q } from "../db/client.js";
-import { calc, type Inputs } from "./calc.js";
-import type { QcRules } from "./qcRules.js";
-import { authorizedNet, type CaseData } from "./cases.js";
-import { secondLookFeatures, type CertFacts } from "./secondLookFeatures.js";
-import type { LabelledCase } from "./secondLookBacktest.js";
-import { caseSchema } from "../iee/canonical.js";
-import { toCertFacts } from "../iee/toEngine.js";
+import type {Db} from '../db/client.js';
+import {q} from '../db/client.js';
+import {calc, type Inputs} from './calc.js';
+import type {QcRules} from './qcRules.js';
+import {authorizedNet, type CaseData} from './cases.js';
+import {secondLookFeatures, type CertFacts} from './secondLookFeatures.js';
+import type {LabelledCase} from './secondLookBacktest.js';
+import {caseSchema} from '../iee/canonical.js';
+import {toCertFacts} from '../iee/toEngine.js';
 
 /** One closed review: the case row and its latest frozen result. */
 export interface ClosedReview {
   id: string;
   sampleMonth: string;
   office: string;
-  data: CaseData & { iee?: unknown };
+  data: CaseData & {iee?: unknown};
   /** FNS-380-1 Item 8 code of the latest frozen result: 1 correct, 2 over, 3 under, 4 ineligible. */
   item8: number;
   /** Item 10, whole cents. */
@@ -33,20 +33,20 @@ export interface ClosedReview {
 
 /** Why a closed review was left out of the labelled set. Counted and reported, never silent. */
 export type SkipReason =
-  | "no_authorized_allotment"
-  | "calculation_failed"
-  | "not_snap"
-  | "no_tolerance";
+  | 'no_authorized_allotment'
+  | 'calculation_failed'
+  | 'not_snap'
+  | 'no_tolerance';
 
 /** How a closed review becomes an error label: "fns" as the payment error rate counts it, "any_variance" for a State's stricter internal lists (config qcSafeguards.errorLabel). */
-export type ErrorLabelRule = "fns" | "any_variance";
+export type ErrorLabelRule = 'fns' | 'any_variance';
 
 export interface LabelledSet {
   cases: LabelledCase[];
   skipped: Record<SkipReason, number>;
 }
 
-const band = (hh: number) => (hh >= 4 ? "4+" : String(hh));
+const band = (hh: number) => (hh >= 4 ? '4+' : String(hh));
 
 /**
  * The certified facts the platform holds for a case: the eligibility system record when it was loaded, and the authorized allotment
@@ -54,12 +54,12 @@ const band = (hh: number) => (hh >= 4 ? "4+" : String(hh));
  */
 export function certFactsOf(data: {
   iee?: unknown;
-  authorized?: CaseData["authorized"];
+  authorized?: CaseData['authorized'];
 }): CertFacts {
   const parsed = data.iee === undefined ? null : caseSchema.safeParse(data.iee);
   const base: CertFacts = parsed?.success ? toCertFacts(parsed.data) : {};
   const net = authorizedNet(data);
-  return net === undefined ? base : { ...base, authorizedAllotmentCents: net };
+  return net === undefined ? base : {...base, authorizedAllotmentCents: net};
 }
 
 /**
@@ -72,17 +72,17 @@ export function certFactsOf(data: {
 export function labelReview(
   r: ClosedReview,
   qc: QcRules,
-  rule: ErrorLabelRule = "fns",
+  rule: ErrorLabelRule = 'fns',
 ): LabelledCase | SkipReason {
-  if ((r.data.face?.program ?? "").trim().toUpperCase() !== "SNAP")
-    return "not_snap";
-  if (authorizedNet(r.data) === undefined) return "no_authorized_allotment";
+  if ((r.data.face?.program ?? '').trim().toUpperCase() !== 'SNAP')
+    return 'not_snap';
+  if (authorizedNet(r.data) === undefined) return 'no_authorized_allotment';
   const ew = r.data.ew as Inputs;
   let result;
   try {
     result = calc(ew, qc.context(r.sampleMonth));
   } catch {
-    return "calculation_failed";
+    return 'calculation_failed';
   }
   const features = secondLookFeatures({
     ew,
@@ -90,17 +90,17 @@ export function labelReview(
     cert: certFactsOf(r.data),
   });
   const tol = qc.toleranceCentsOrNull(r.sampleMonth);
-  if (rule === "fns" && r.item8 !== 1 && r.item8 !== 4 && tol === null)
-    return "no_tolerance";
+  if (rule === 'fns' && r.item8 !== 1 && r.item8 !== 4 && tol === null)
+    return 'no_tolerance';
   const error =
-    rule === "any_variance"
+    rule === 'any_variance'
       ? r.item8 !== 1
       : r.item8 === 4 ||
         (r.item8 !== 1 && Math.abs(r.errorAmountCents) > (tol as number));
   const elements = error
     ? [
         ...new Set(
-          (r.data.findings ?? []).map((f: { elem: number }) => String(f.elem)),
+          (r.data.findings ?? []).map((f: {elem: number}) => String(f.elem)),
         ),
       ]
     : undefined;
@@ -110,8 +110,8 @@ export function labelReview(
     features,
     error,
     errorDollars: error ? Math.round(Math.abs(r.errorAmountCents) / 100) : 0,
-    groups: { household: band(ew.hh), office: r.office },
-    ...(elements && elements.length ? { elements } : {}),
+    groups: {household: band(ew.hh), office: r.office},
+    ...(elements && elements.length ? {elements} : {}),
   };
 }
 
@@ -156,9 +156,9 @@ export async function loadLabelledCases(
       item8: Number(row.item8),
       errorAmountCents: Number(row.error_amount_cents ?? 0),
     };
-    const out = labelReview(r, qc, opts.errorLabel ?? "fns");
-    if (typeof out === "string") skipped[out]++;
+    const out = labelReview(r, qc, opts.errorLabel ?? 'fns');
+    if (typeof out === 'string') skipped[out]++;
     else cases.push(out);
   }
-  return { cases, skipped };
+  return {cases, skipped};
 }

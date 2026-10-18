@@ -1,3 +1,11 @@
+## 2026-10-17 Google's TypeScript style guide (gts 7.0.0)
+
+- New `code_style_guide.js` loads the gts rules for ESLint and Prettier over the server, tests, scripts and web app (465 files). `.prettierrc.json` now holds the gts values (single quotes, no brace spaces, trailing commas, no parentheses around a single arrow parameter). 473 files were reformatted; the mechanical commit is listed in `.git-blame-ignore-revs`.
+- `tsconfig.json` takes the gts compiler flags except `module: commonjs`, `composite` and `outDir`, which this ES module repo cannot use. `noImplicitReturns` found 5 functions with a missing return (3 guards, 2 test servers); each now returns explicitly, with no change in behavior.
+- `typescript` now points at TypeScript 6 (`@typescript/typescript6`) because typescript-eslint cannot run on TypeScript 7. `@typescript/native` holds TypeScript 7 and `npm run typecheck` calls it directly (source: Microsoft's TypeScript 7.0 announcement, "Running side-by-side with TypeScript 6.0"). Remove both aliases once typescript-eslint supports TypeScript 7.1.
+- Stage 1 of 3 fixes the 1,343 non-`any` errors: unawaited promises (`void` in front of fire-and-forget calls), unused variables, `==` (now `=== null || === undefined`, same behavior), and 15 single cases. `no-explicit-any` stays a warning (1,854 uses) until stage 2 (server code) and stage 3 (tests and web app) remove them, then becomes an error. `scripts/` and `tools/` are now in `tsconfig.json`, so they are type-checked. The commit hook now runs ESLint.
+- `docs/CONVENTIONS.md` "Formatting" replaces the earlier rule that every formatter stays on its defaults.
+
 ## 2026-10-17 Outbound host list and release package manifest (X-21.1, X-21.3)
 
 - X-21.1: new `outboundHosts` in `deployment.json` (`src/config.ts`), a list of host names or host:port. The default is empty, so nothing leaves a deployment until the State lists a host. Entries with a scheme, path or wildcard are refused.

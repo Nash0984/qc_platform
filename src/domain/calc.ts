@@ -9,19 +9,19 @@
  * Data handled: household income, expense and eligibility figures in cents, supplied by the caller; no names, SSN or DOB; nothing stored.
  * Access: none - pure computation.
  */
-import { evaluate } from "../rules/evaluate.js";
-import type { RuleSet } from "../rules/ruleset.js";
+import {evaluate} from '../rules/evaluate.js';
+import type {RuleSet} from '../rules/ruleset.js';
 import {
   RuleError,
   type Scope,
   type TraceEntry,
   type Tier,
-} from "../rules/types.js";
+} from '../rules/types.js';
 import {
   evaluateEligibility,
   type EligibilityBlock,
   type EligibilityResult,
-} from "./eligibility.js";
+} from './eligibility.js';
 
 export interface Inputs {
   hh: number;
@@ -82,12 +82,12 @@ export interface Variance {
   item71: 1 | 2 | 3 | 4 | 5 | null;
   /** Comparison II (Handbook 310 s.622): `required` means Comparison I exceeds the threshold and no Comparison II inputs were given, so `amt` is the Comparison I figure and may still fall. */
   comparisonII:
-    | "not_applicable"
-    | "not_needed"
-    | "done"
-    | "required"
-    | "ineligible_unresolved"
-    | "threshold_unpublished";
+    | 'not_applicable'
+    | 'not_needed'
+    | 'done'
+    | 'required'
+    | 'ineligible_unresolved'
+    | 'threshold_unpublished';
   /** The Comparison II computation, when inputs were given. */
   c?: CalcResult;
   /** The allotment the State authorized for the sample month, net of any restored or retroactive part, in cents (7 CFR 275.10(a), 275.12(a) and (e); Handbook 310 s.231, s.621.2, s.622.2).
@@ -100,33 +100,33 @@ export interface Variance {
 
 /** The result lines `calc()` reads from the rules. Exported so the proof script (X-10.3) asks for the same ones. */
 export const CALC_TARGETS = [
-  "snap.l1",
-  "snap.l9",
-  "snap.l10",
-  "snap.l11",
-  "snap.l12",
-  "snap.l13",
-  "snap.l14",
-  "snap.l15",
-  "snap.l17",
-  "snap.l19",
-  "snap.l21",
-  "snap.l22",
-  "snap.l23",
-  "snap.l24",
-  "snap.l25",
-  "snap.l26",
-  "snap.l27",
-  "snap.l29",
-  "snap.l30",
-  "snap.l31",
-  "snap.l32",
-  "snap.l33",
-  "snap.l34",
-  "snap.gross_fail",
-  "snap.net_fail",
-  "snap.eligible",
-  "snap.allotment",
+  'snap.l1',
+  'snap.l9',
+  'snap.l10',
+  'snap.l11',
+  'snap.l12',
+  'snap.l13',
+  'snap.l14',
+  'snap.l15',
+  'snap.l17',
+  'snap.l19',
+  'snap.l21',
+  'snap.l22',
+  'snap.l23',
+  'snap.l24',
+  'snap.l25',
+  'snap.l26',
+  'snap.l27',
+  'snap.l29',
+  'snap.l30',
+  'snap.l31',
+  'snap.l32',
+  'snap.l33',
+  'snap.l34',
+  'snap.gross_fail',
+  'snap.net_fail',
+  'snap.eligible',
+  'snap.allotment',
 ] as const;
 
 /** The facts `calc()` hands to the rules for one set of inputs. */
@@ -184,12 +184,12 @@ export function calc(i: Inputs, ctx: RuleContext): CalcResult {
     facts,
     ctx.scope,
     [
-      ...LINES.map((n) => `snap.l${n}`),
-      "snap.gross_fail",
-      "snap.net_fail",
-      "snap.eligible",
-      "snap.allotment",
-      "snap.ineligible_reason",
+      ...LINES.map(n => `snap.l${n}`),
+      'snap.gross_fail',
+      'snap.net_fail',
+      'snap.eligible',
+      'snap.allotment',
+      'snap.ineligible_reason',
     ],
     opts(ctx),
   );
@@ -199,34 +199,31 @@ export function calc(i: Inputs, ctx: RuleContext): CalcResult {
   L[16] = L[17];
   L[18] = L[19];
   L[28] = L[22];
-  const financialElig = v["snap.eligible"] as boolean;
+  const financialElig = v['snap.eligible'] as boolean;
   const elig = financialElig && (nf ? nf.ok : true);
   const reason =
     !financialElig || !nf || nf.ok
-      ? (v["snap.ineligible_reason"] as string)
+      ? (v['snap.ineligible_reason'] as string)
       : nf.householdFailed.length
-        ? `Non-financial test failed: ${nf.householdFailed.join(", ")}`
-        : "No household member meets the non-financial requirements";
+        ? `Non-financial test failed: ${nf.householdFailed.join(', ')}`
+        : 'No household member meets the non-financial requirements';
   const trace = nf
-    ? [
-        ...nf.trace,
-        ...ev.trace.filter((t) => !nf.trace.some((x) => x.id === t.id)),
-      ]
+    ? [...nf.trace, ...ev.trace.filter(t => !nf.trace.some(x => x.id === t.id))]
     : ev.trace;
   return {
     L,
     elig,
     reason,
-    allot: elig ? (v["snap.allotment"] as number) : 0,
-    grossFail: v["snap.gross_fail"] as boolean,
-    netFail: v["snap.net_fail"] as boolean,
+    allot: elig ? (v['snap.allotment'] as number) : 0,
+    grossFail: v['snap.gross_fail'] as boolean,
+    netFail: v['snap.net_fail'] as boolean,
     trace,
-    ...(nf ? { eligibility: nf } : {}),
+    ...(nf ? {eligibility: nf} : {}),
   };
 }
 
 /** Rule id of the error tolerance threshold: the one input to `qc.counts` that FNS publishes each year and that may not exist yet. */
-const TOLERANCE_ID = "snap.param.tolerance";
+const TOLERANCE_ID = 'snap.param.tolerance';
 
 /**
  * `over` is null when the tolerance threshold for this sample month has not been published and the item 8 code is not 4.
@@ -254,7 +251,7 @@ export function variance(
   try {
     ctx.rules.resolve(TOLERANCE_ID, ctx.scope);
   } catch (e) {
-    if (e instanceof RuleError && e.code === "no_rule") toleranceKnown = false;
+    if (e instanceof RuleError && e.code === 'no_rule') toleranceKnown = false;
     else throw e;
   }
   if (toleranceKnown) {
@@ -275,62 +272,62 @@ export function variance(
       tol_known: toleranceKnown,
     },
     ctx.scope,
-    ["qc.item71", "qc.cmp2_required", "qc.chosen_elig", "qc.chosen_allot"],
+    ['qc.item71', 'qc.cmp2_required', 'qc.chosen_elig', 'qc.chosen_allot'],
     opts(ctx),
   );
-  const raw = sel.values["qc.item71"] as number;
+  const raw = sel.values['qc.item71'] as number;
   const item71 = raw === 0 ? null : (raw as 1 | 2 | 3 | 4 | 5);
-  const comparisonII: Variance["comparisonII"] =
+  const comparisonII: Variance['comparisonII'] =
     raw === 5
-      ? "not_applicable"
+      ? 'not_applicable'
       : raw === 1
-        ? "not_needed"
+        ? 'not_needed'
         : raw >= 2
-          ? "done"
+          ? 'done'
           : !toleranceKnown
-            ? "threshold_unpublished"
+            ? 'threshold_unpublished'
             : c && !c.elig
-              ? "ineligible_unresolved"
-              : "required";
+              ? 'ineligible_unresolved'
+              : 'required';
   const facts = {
     a_elig: aElig,
-    b_elig: sel.values["qc.chosen_elig"] as boolean,
+    b_elig: sel.values['qc.chosen_elig'] as boolean,
     a_allot: aAllot,
-    b_allot: sel.values["qc.chosen_allot"] as number,
+    b_allot: sel.values['qc.chosen_allot'] as number,
   };
   const ev = evaluate(
     ctx.rules,
     facts,
     ctx.scope,
     toleranceKnown
-      ? ["qc.item8", "qc.amount", "qc.counts", "qc.diff"]
-      : ["qc.item8", "qc.amount", "qc.diff"],
+      ? ['qc.item8', 'qc.amount', 'qc.counts', 'qc.diff']
+      : ['qc.item8', 'qc.amount', 'qc.diff'],
     opts(ctx),
   );
-  const code = ev.values["qc.item8"] as 1 | 2 | 3 | 4;
+  const code = ev.values['qc.item8'] as 1 | 2 | 3 | 4;
   const over = toleranceKnown
-    ? (ev.values["qc.counts"] as boolean)
+    ? (ev.values['qc.counts'] as boolean)
     : code === 4
       ? true
       : null;
   const seen = new Set<string>();
   const trace = [...tolTrace, ...sel.trace, ...ev.trace].filter(
-    (t) => !seen.has(t.id) && !!seen.add(t.id),
+    t => !seen.has(t.id) && !!seen.add(t.id),
   );
   return {
     a,
     b,
-    amt: ev.values["qc.amount"] as number,
+    amt: ev.values['qc.amount'] as number,
     code,
     over,
     toleranceKnown,
     item8: code,
-    diff: ev.values["qc.diff"] as number,
+    diff: ev.values['qc.diff'] as number,
     trace,
     item71,
     comparisonII,
     authorizedCents: known ? authorizedCents : null,
     aAllot,
-    ...(c ? { c } : {}),
+    ...(c ? {c} : {}),
   };
 }

@@ -9,30 +9,30 @@
  * Data handled: none - rule records only.
  * Access: enforced by caller; this file does no permission check.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import type { Db } from "../db/client.js";
-import { q } from "../db/client.js";
-import { assertSnippetsIntact } from "./integrity.js";
-import { RuleSet } from "./ruleset.js";
-import type { RuleRecord } from "./types.js";
+import {readFileSync, readdirSync} from 'node:fs';
+import type {Db} from '../db/client.js';
+import {q} from '../db/client.js';
+import {assertSnippetsIntact} from './integrity.js';
+import {RuleSet} from './ruleset.js';
+import type {RuleRecord} from './types.js';
 
-type Queryable = Pick<Db, "query">;
+type Queryable = Pick<Db, 'query'>;
 
 export const ruleKey = (r: RuleRecord): string =>
-  [r.id, r.layer, r.jurisdiction, r.office ?? "", r.effective.from].join("|");
+  [r.id, r.layer, r.jurisdiction, r.office ?? '', r.effective.from].join('|');
 
 /** Reads config/rules/*.json with the file each rule came from. */
 export function readRuleFiles(
-  dir = new URL("../../config/rules/", import.meta.url),
-): { file: string; rule: RuleRecord }[] {
-  const out: { file: string; rule: RuleRecord }[] = [];
+  dir = new URL('../../config/rules/', import.meta.url),
+): {file: string; rule: RuleRecord}[] {
+  const out: {file: string; rule: RuleRecord}[] = [];
   for (const file of readdirSync(dir)
-    .filter((x) => x.endsWith(".json"))
+    .filter(x => x.endsWith('.json'))
     .sort()) {
-    const j = JSON.parse(readFileSync(new URL(file, dir), "utf8"));
+    const j = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
     if (!Array.isArray(j.rules))
       throw new Error(`${file}: expected a "rules" array`);
-    for (const rule of j.rules as RuleRecord[]) out.push({ file, rule });
+    for (const rule of j.rules as RuleRecord[]) out.push({file, rule});
   }
   return out;
 }
@@ -40,19 +40,19 @@ export function readRuleFiles(
 /** JSON text with object keys in sorted order, so two records compare equal however the database ordered their keys. */
 const canon = (v: unknown): string =>
   Array.isArray(v)
-    ? `[${v.map(canon).join(",")}]`
-    : v && typeof v === "object"
+    ? `[${v.map(canon).join(',')}]`
+    : v && typeof v === 'object'
       ? `{${Object.keys(v)
           .sort()
           .map(
-            (k) =>
+            k =>
               `${JSON.stringify(k)}:${canon((v as Record<string, unknown>)[k])}`,
           )
-          .join(",")}}`
+          .join(',')}}`
       : JSON.stringify(v ?? null);
 const sameButDate = (a: RuleRecord, b: RuleRecord): boolean => {
   const strip = (r: RuleRecord) => {
-    const { effective, notes: _n, ...rest } = r;
+    const {effective, notes: _n, ...rest} = r;
     return canon([rest, effective.to ?? null]);
   };
   return strip(a) === strip(b);
@@ -69,18 +69,18 @@ export async function seedRules(
 export async function seedRulesReport(
   db: Queryable,
   files = readRuleFiles(),
-): Promise<{ added: number; corrected: number }> {
-  assertSnippetsIntact(files.map((x) => x.rule));
+): Promise<{added: number; corrected: number}> {
+  assertSnippetsIntact(files.map(x => x.rule));
   let added = 0;
   let corrected = 0;
   const held = new Set(
-    (
-      await q<{ rule_key: string }>(db, "SELECT rule_key FROM rule_records")
-    ).map((x) => x.rule_key),
+    (await q<{rule_key: string}>(db, 'SELECT rule_key FROM rule_records')).map(
+      x => x.rule_key,
+    ),
   );
   // The usual start: every delivered rule is already held, so there is nothing to read back or write.
-  if (files.every(({ rule }) => held.has(ruleKey(rule))))
-    return { added, corrected };
+  if (files.every(({rule}) => held.has(ruleKey(rule))))
+    return {added, corrected};
   const seeded = await q<{
     rule_key: string;
     id: string;
@@ -91,18 +91,18 @@ export async function seedRulesReport(
     record: RuleRecord;
   }>(
     db,
-    `SELECT rule_key,id,layer,jurisdiction,office,to_char(effective_from,'YYYY-MM-DD') AS effective_from,record FROM rule_records WHERE seeded_from IS NOT NULL`,
+    "SELECT rule_key,id,layer,jurisdiction,office,to_char(effective_from,'YYYY-MM-DD') AS effective_from,record FROM rule_records WHERE seeded_from IS NOT NULL",
   );
   const missing: Record<string, unknown>[] = [];
-  for (const { file, rule } of files) {
+  for (const {file, rule} of files) {
     const key = ruleKey(rule);
     if (held.has(key)) continue;
     const old = seeded.filter(
-      (x) =>
+      x =>
         x.id === rule.id &&
         x.layer === rule.layer &&
         x.jurisdiction === rule.jurisdiction &&
-        x.office === (rule.office ?? "") &&
+        x.office === (rule.office ?? '') &&
         x.rule_key !== key &&
         !(x.record as RuleRecord).changedBy &&
         sameButDate(x.record, rule),
@@ -110,11 +110,11 @@ export async function seedRulesReport(
     if (old.length === 1) {
       const o = old[0]!;
       await db.query(
-        `UPDATE rule_records SET rule_key=$1, effective_from=$2, record=$3::jsonb, updated_at=now() WHERE rule_key=$4`,
+        'UPDATE rule_records SET rule_key=$1, effective_from=$2, record=$3::jsonb, updated_at=now() WHERE rule_key=$4',
         [key, rule.effective.from, JSON.stringify(rule), o.rule_key],
       );
       await db.query(
-        `INSERT INTO rule_start_corrections (rule_id,rule_key_before,rule_key_after,start_before,start_after,seeded_from) VALUES ($1,$2,$3,$4,$5,$6)`,
+        'INSERT INTO rule_start_corrections (rule_id,rule_key_before,rule_key_after,start_before,start_after,seeded_from) VALUES ($1,$2,$3,$4,$5,$6)',
         [rule.id, o.rule_key, key, o.effective_from, rule.effective.from, file],
       );
       held.delete(o.rule_key);
@@ -127,7 +127,7 @@ export async function seedRulesReport(
       id: rule.id,
       layer: rule.layer,
       jurisdiction: rule.jurisdiction,
-      office: rule.office ?? "",
+      office: rule.office ?? '',
       program: rule.program,
       kind: rule.kind,
       status: rule.status,
@@ -151,16 +151,16 @@ export async function seedRulesReport(
     );
     added += r.affectedRows ?? 0;
   }
-  return { added, corrected };
+  return {added, corrected};
 }
 
 /** Every rule record in the database, unchecked. Screens that report problems use this; evaluation uses loadRuleSet. */
 export async function loadRuleRecords(db: Queryable): Promise<RuleRecord[]> {
-  const rows = await q<{ record: RuleRecord }>(
+  const rows = await q<{record: RuleRecord}>(
     db,
-    "SELECT record FROM rule_records ORDER BY id, layer, effective_from",
+    'SELECT record FROM rule_records ORDER BY id, layer, effective_from',
   );
-  return rows.map((x) => x.record);
+  return rows.map(x => x.record);
 }
 
 /** The rule set the application evaluates: every row in the database, refused if a quoted source no longer matches its hash. */
