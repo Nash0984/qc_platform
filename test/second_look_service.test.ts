@@ -378,7 +378,7 @@ test('every run is audited, with the model, list digest and result but no case f
 test('PROOF 1 (by reading the code and the schema): the screen modules never name the sample tables or the sampling code, and its tables never point at them', async () => {
   // Every screen file is found by name, so a file added later (settings, routes) is scanned without anyone remembering to list it.
   const found = (readdirSync('src', {recursive: true}) as string[])
-    .filter(f => /(^|[\\/])secondLook[A-Za-z]*\.ts$/.test(f))
+    .filter(f => /(^|[\\/])second_look[a-z_]*\.ts$/.test(f))
     .map(f => join('src', f))
     .sort();
   for (const must of [
