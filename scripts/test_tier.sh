@@ -26,4 +26,4 @@ all) files=$(all) ;;
   ;;
 esac
 # shellcheck disable=SC2086
-exec node --import tsx --test $files
+exec node --import tsx --test --test-concurrency=3 $files
