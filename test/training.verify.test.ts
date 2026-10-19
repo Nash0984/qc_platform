@@ -149,6 +149,19 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
   );
 });
 
+test('a training module on element 110 (Age) is refused: FNS-380-1 lists error elements from 111', async () => {
+  const w = await world();
+  await assert.rejects(
+    w.training.createModule(w.author, {
+      code: 'AGE',
+      title: 'Verifying age',
+      element: 110,
+      lessons: [],
+    }),
+    (e: {code?: string}) => e.code === 'bad_element',
+  );
+});
+
 test('X-17.4: the server scores the answers: a posted score is ignored', async () => {
   const w = await world();
   const {id, lessons} = await w.published();
