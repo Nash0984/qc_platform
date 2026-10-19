@@ -10,7 +10,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openLocalDb} from '../src/db/client.js';
@@ -21,6 +21,14 @@ import {loadStateConfig} from '../src/config.js';
 
 test('restart: a database with the shipped rules (including read-online sources) opens again and still refuses bad rule sources', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'qcp-'));
+  try {
+    await checkRestart(dir);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+async function checkRestart(dir: string) {
   const cfg = loadStateConfig();
   let db = await openLocalDb(dir);
   await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
@@ -42,4 +50,4 @@ test('restart: a database with the shipped rules (including read-online sources)
     /governing_check/,
   );
   await db.close();
-});
+}

@@ -484,6 +484,41 @@
     {
       "jurisdiction": "ME",
       "program": "SNAP",
+      "status": "draft",
+      "id": "snap.state.me.standard_deduction_hh4",
+      "kind": "parameter",
+      "title": "Maine standard deduction for a household of 4 (FFY2027)",
+      "unit": "cents",
+      "value": 22900,
+      "effective": {
+        "from": "2026-10-01",
+        "to": "2027-09-30"
+      },
+      "source": {
+        "citation": "Maine 10-144 CMR ch. 301 s. 999-3, Chart 7 (FFY 2027), as proposed by Rule #248P",
+        "snippet": "FFY 2027 $217 $229 $268 $308 10/1/26 -",
+        "tier": 1,
+        "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-09/SNAP%20248%20Rule%20Pages%20%28TC%29.pdf",
+        "governing": [
+          {
+            "identity": "me-snap-rule-248p-pages",
+            "citation": "Maine SNAP Rule #248P (proposed), 10-144 CMR ch. 301 s. 999-3",
+            "documentType": "regulation",
+            "url": "https://www.maine.gov/dhhs/sites/maine.gov.dhhs/files/rule-2026-09/SNAP%20248%20Rule%20Pages%20%28TC%29.pdf",
+            "sha256": "sha256:5aa1c31eb0670eb084f15f9ce03abfcdb49cf110a02f78716fd30132081a1a62",
+            "retrievedAt": "2026-10-12",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The proposed rule would add the FFY 2027 row to Chart 7, effective October 1, 2026",
+            "reviewedBy": "Claude, read of the stored Rule #248P pages on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+          }
+        ],
+        "snippetHash": "f4f57b1d6ee18a4a8c4e2a24cc72f4b74aed9e7a8d51ae39b6b3ae4d20015830"
+      },
+      "notes": "DRAFT: Chart 7 FFY 2027 row of PROPOSED Rule #248P (posted 2026-09-30, comments to 2026-11-02), not yet adopted. $229 for a household of 4 matches the FNS FY2027 COLA memo. Make active when the adoption notice is found. Tier 1: not yet signed off through the rule-change flow."
+    },
+    {
+      "jurisdiction": "ME",
+      "program": "SNAP",
       "status": "active",
       "id": "snap.state.me.recert_interview_waived_elderly_disabled",
       "kind": "parameter",

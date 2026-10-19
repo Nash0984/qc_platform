@@ -357,27 +357,15 @@ test('every seeded rule file entry passes the strict proposal schema (no unknown
   assert.deepEqual(bad, []);
 });
 
-test('FY2027 tolerance: not published, so a review in October 2026 fails with a clear error while FY2026 still resolves', async () => {
+test('tolerance follows the fiscal year: FY2026 is $58, FY2027 is $59, and a month with no published threshold fails with a clear error', async () => {
   const {QcRules} = await import('../src/domain/qc_rules.js');
   const {seedRuleSet} = await import('../src/rules/load.js');
   const q = new QcRules(seedRuleSet());
   assert.equal(q.toleranceCents('2026-09'), 5800);
+  assert.equal(q.toleranceCents('2026-10'), 5900);
+  assert.equal(q.toleranceCents('2027-09'), 5900);
   assert.throws(
-    () => q.toleranceCents('2026-10'),
-    (e: any) =>
-      e.code === 'tolerance_not_published' &&
-      e.status === 409 &&
-      /not been published/.test(e.message),
-  );
-});
-
-test('FY2027 tolerance: not published, so a review in October 2026 fails with a clear error while FY2026 still resolves', async () => {
-  const {QcRules} = await import('../src/domain/qc_rules.js');
-  const {seedRuleSet} = await import('../src/rules/load.js');
-  const q = new QcRules(seedRuleSet());
-  assert.equal(q.toleranceCents('2026-09'), 5800);
-  assert.throws(
-    () => q.toleranceCents('2026-10'),
+    () => q.toleranceCents('2027-10'),
     (e: any) =>
       e.code === 'tolerance_not_published' &&
       e.status === 409 &&

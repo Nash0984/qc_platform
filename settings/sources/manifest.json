@@ -133,6 +133,18 @@
       "note": "Web page text as downloaded; digest is of the page HTML. Page printed \"Page updated: November 24, 2025\"; it lists FY2026 as the latest year."
     },
     {
+      "id": "fna-snap-qc-ett-2026-10",
+      "title": "SNAP Quality Control - Error Tolerance Threshold",
+      "documentType": "notice",
+      "citation": "FNA SNAP QC error tolerance threshold page",
+      "url": "https://www.fna.usda.gov/snap/qc/ett",
+      "retrievedAt": "2026-10-19",
+      "sha256": "sha256:5b9550b3340cb52d71a360dbf404bd1f730fabafc39fae196716759435d8882b",
+      "textFile": "fna-snap-qc-ett-2026-10.txt",
+      "textSha256": "sha256:943dd9f29e85873dd6e7c473fc905a40210ab0ce7fec6c393531b2364c4f079c",
+      "note": "Web page text as downloaded; digest is of the page HTML. Page printed \"Page updated: October 13, 2026\"; it lists FY2027 ($59, PM 26-05) as the latest year."
+    },
+    {
       "id": "fns-snap-fy26-allotments-deductions",
       "title": "SNAP FY 2026 Maximum Allotments and Deductions",
       "documentType": "notice",

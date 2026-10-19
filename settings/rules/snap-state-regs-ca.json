@@ -629,6 +629,41 @@
       "jurisdiction": "CA",
       "program": "SNAP",
       "status": "active",
+      "id": "snap.state.ca.medical_standard_deduction_verified_expense_ceiling",
+      "kind": "parameter",
+      "title": "California SMD: verified monthly medical expense ceiling above which actual expenses may be claimed (October 2025 to September 2029)",
+      "unit": "cents",
+      "value": 18500,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2029-09-30"
+      },
+      "source": {
+        "citation": "CDSS ACL 26-04 (2026-01-15), Standard Medical Deduction Demonstration Project Extension Approval",
+        "snippet": "Households with medical expenses above $185.00 per month may verify and claim actual expenses over $35.",
+        "tier": 1,
+        "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
+        "governing": [
+          {
+            "identity": "cdss-acl-26-04",
+            "citation": "CDSS All County Letter 26-04 (2026-01-15)",
+            "documentType": "notice",
+            "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
+            "sha256": "sha256:13e91511b6aa7ee5b6147beb37a1e4eb7f926eb1a7fdd15798dbe08121e6da7b",
+            "retrievedAt": "2026-10-14",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The letter extends the project from 2025-10-01 through 2029-09-30 and keeps $185.00 as the top of the verified expense range for the SMD",
+            "reviewedBy": "Claude, read of the stored ACL 26-04 on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+          }
+        ],
+        "snippetHash": "c390af74550a1427dc419ec3edc60614165d95222fd1416b7c850f4d4f7f2aad"
+      },
+      "notes": "CDSS ACL 26-04: FNS extended the SMD project from October 1, 2025 through September 30, 2029. Households verifying $35.01 to $185.00 a month get the $150 SMD; above $185.00 they may verify and claim actual expenses over $35. Tier 1: not yet signed off through the rule-change flow."
+    },
+    {
+      "jurisdiction": "CA",
+      "program": "SNAP",
+      "status": "active",
       "id": "snap.state.ca.sua_offset",
       "kind": "parameter",
       "title": "California SUA offset for cost neutrality of the SMD project",
@@ -661,6 +696,41 @@
         "verifiedAt": "2026-10-12"
       },
       "notes": "California reduces the SUA by $4 a month (from $3) to keep the SMD project cost neutral. The offset is stated in ACL 24-59 for the project period; the SUA amounts in the annual COLA notices are the amounts counties apply. Whether the published SUA is before or after the offset is not stated in the notices held."
+    },
+    {
+      "jurisdiction": "CA",
+      "program": "SNAP",
+      "status": "active",
+      "id": "snap.state.ca.sua_offset",
+      "kind": "parameter",
+      "title": "California SUA offset for cost neutrality of the SMD project (October 2025 to September 2029)",
+      "unit": "cents",
+      "value": 400,
+      "effective": {
+        "from": "2025-10-01",
+        "to": "2029-09-30"
+      },
+      "source": {
+        "citation": "CDSS ACL 26-04 (2026-01-15), Standard Medical Deduction Demonstration Project Extension Approval",
+        "snippet": "The CDSS will continue to reduce the standard utility allowance (SUA) by $4 per month for all CalFresh households.",
+        "tier": 1,
+        "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
+        "governing": [
+          {
+            "identity": "cdss-acl-26-04",
+            "citation": "CDSS All County Letter 26-04 (2026-01-15)",
+            "documentType": "notice",
+            "url": "https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2026/26-04.pdf",
+            "sha256": "sha256:13e91511b6aa7ee5b6147beb37a1e4eb7f926eb1a7fdd15798dbe08121e6da7b",
+            "retrievedAt": "2026-10-14",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "The letter extends the project from 2025-10-01 through 2029-09-30 and keeps the $4 monthly SUA reduction that keeps it cost neutral",
+            "reviewedBy": "Claude, read of the stored ACL 26-04 on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+          }
+        ],
+        "snippetHash": "4b380fd5f247c3d3fe72110c81a1141defd165b329dbc899dc9bbaa2dff3dbf0"
+      },
+      "notes": "CDSS ACL 26-04: the State keeps reducing the SUA by $4 a month for the project period October 1, 2025 to September 30, 2029; the annual SUA amount is sent with the COLA notice. The FNS approval letter attached to ACL 26-04 names the heating and cooling SUA (HCSUA). Whether the published SUA is before or after the offset is not stated. Tier 1: not yet signed off through the rule-change flow."
     }
   ]
 }
