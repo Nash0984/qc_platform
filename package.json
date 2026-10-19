@@ -8,7 +8,7 @@
     "dev": "QCP_ALLOW_DEV_KEY=1 tsx src/server.ts",
     "start": "tsx src/server.ts",
     "build": "pnpm --dir web run build",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "node --import tsx --test --test-concurrency=3 test/*.test.ts",
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "verify": "bash scripts/verify.sh",
     "scan:secrets": "tsx scripts/scan_secrets.ts .",
