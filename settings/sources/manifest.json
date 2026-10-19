@@ -332,7 +332,7 @@
       "retrievedAt": "2026-10-11",
       "file": "fns-380-1-with-instructions.txt",
       "sha256": "sha256:d17d3b4f49039a2647bd20ab4420289375d17fad911e64207e117dd36817824a",
-      "note": "Obtained via giannella/snap_qc additional_data (FNS public form; original FNS URL not confirmed). Supplies Element 110 and element instructions.",
+      "note": "Obtained via giannella/snap_qc additional_data (FNS public form; original FNS URL not confirmed). Supplies the element instructions. Its error element list starts at 111, so it does not supply Element 110.",
       "raw": "raw/fns-380-1-with-instructions.pdf",
       "rawSha256": "sha256:93f611bd5d871dd2ed2d9552f5f5445b5fd6a7fa45eb26bbd7fb7c3ae3b9902e"
     },

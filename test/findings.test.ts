@@ -11,6 +11,7 @@
  */
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {
   findingProblems,
   agencyOrClient,
@@ -280,13 +281,12 @@ describe('code tables', () => {
       for (const n of list) assert.ok(NAT[String(n)], `nature ${n} of ${e}`);
     }
   });
-  test('every element except the four proposed ones and element 110 (Age) has a nature list', () => {
+  test('every element except the four proposed ones has a nature list', () => {
     const missing = Object.keys(ELNAME)
       .filter(e => !ELNAT[e])
       .map(Number)
       .sort((a, b) => a - b);
-    // 110 (Age) has no nature list because it is unclear whether it is codable on FNS-380-1; see the todo below.
-    assert.deepEqual(missing, [110, 214, 362, 540, 542]);
+    assert.deepEqual(missing, [214, 362, 540, 542]);
   });
   test('every label is non-empty in every table', () => {
     for (const t of [NAT, CAUSE, DISC, OCC, FIND])
@@ -304,17 +304,30 @@ describe('code tables', () => {
     for (const e of [321, 323, 361, 366, 371, 372])
       assert.ok(ELNAME[String(e)], String(e));
   });
-  // Handbook s.811 is headed "Age - 110", so 110 is an element number in the Handbook text; however the Appendix C element/nature
-  // list for FNS-380-1 starts at 111, so it is unclear whether 110 is codable on the review schedule.
-  test(
-    'CHARACTERIZATION (unverified rule): element 110 (Age) exists in the element table',
-    {
-      todo: 'Decide whether 110 is codable on FNS-380-1 (Appendix C list starts at 111)',
-    },
-    () => {
-      assert.ok(ELNAME['110'], 'element 110 (Age) missing from codes.json');
-    },
-  );
+  // FNS-380-1 items 12 and 13 list error elements from 111, so 110 cannot be reported. Handbook 310 s.811 is headed "Age - 110".
+  // The FNS-380 worksheet (edition expired 2023-04-30) has a "110 AGE" line with result codes 1 to 3. The FY2024 SNAP QC Technical
+  // Documentation (Mathematica, https://snapqcdata.net/sites/default/files/2026-08/FY-2024-Tech-Doc.pdf, read 2026-10-19) gives
+  // ELEMENT1-9 the range 111 to 820.
+  test('element 110 (Age) is not an error element: FNS-380-1 cannot carry it', () => {
+    assert.equal(ELNAME['110'], undefined);
+  });
+  test('a finding on element 110 is refused as an unknown element', () =>
+    assert.deepEqual(fp({elem: 110, nature: 99}), [
+      'Finding 1: unknown element 110',
+    ]));
+  test('the element codes in codes.json are the element codes in the FNS-380-1 code file', () => {
+    const schedule = JSON.parse(
+      readFileSync(
+        new URL('../settings/data/fns-380-1-codes.json', import.meta.url),
+        'utf8',
+      ),
+    ) as {elements: Record<string, unknown>};
+    const sorted = (xs: string[]) => [...xs].sort((a, b) => +a - +b);
+    assert.deepEqual(
+      sorted(Object.keys(ELNAME)),
+      sorted(Object.keys(schedule.elements)),
+    );
+  });
 
   // Handbook nature lists for the elements the calculator touches (Appendix C pp. C-13 to C-19).
   test('nature lists for 311, 361, 363, 364, 365, 366, 520 match Handbook Appendix C exactly', () => {

@@ -1,6 +1,6 @@
 # Eligibility-system (IEE) adapters: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: nothing in this document is built yet. It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the extra check list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per State, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the State allows; exclude federal tax information until handling is confirmed), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
+Status, 2026-10-19 (code check): built and tested are the extract store, mappings with the HG-11 approval gate (a mapping change takes effect only after the QC director approves it with a second sign-in check, and never the person who proposed it), the four connector kinds, scheduled loads and the API routes (`src/iee/`, `src/routes/iee.ts`, `test/iee*.ts`). Not built: a real SSH File Transfer Protocol (SFTP) client, the hand-worked golden set, screens, a link from each QC case to its extract (X-4.2), and a test that SSN and federal tax fields never load (X-4.3). It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the extra check list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per agency, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the agency allows; federal tax information goes only into a separate FedRAMP-authorized database, which is not built, so no federal tax information loads today; see `docs/DATABASE.md`), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
 
 ## Why this exists
 
@@ -240,9 +240,9 @@ Disposition for every idea read in the Replit/JAWN files. **Build** = in this in
 - **Recompute scope: every loaded case.** Not flagged-plus-sample. The aim is to predict errors before determination and to catch them after it. Cost on large extracts is accepted; the run must therefore be batched, resumable and idempotent per extract.
 - **Amount unit:** each money column in a State's mapping declares dollars or cents; a mapping without it is refused when proposed.
 
-## Build status (2026-10-13)
+## Build status (2026-10-19)
 
-Built and tested: items 1 to 3 below, the extract store (in the baseline schema), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set, routes and screens.
+Built and tested: items 1 to 3 below, the extract store (in the baseline schema), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set and screens. Routes were built later (`src/routes/iee.ts`, tested in `test/iee_routes.test.ts`).
 
 ## Build order (this increment)
 
@@ -253,7 +253,7 @@ Built and tested: items 1 to 3 below, the extract store (in the baseline schema)
 5. Composite example IEE config, fixtures, deterministic generator under `test/` and `tools/`; conformance suite with failure injection. _Task 204._
 6. Verify (tsc, fast suite, headers), update `SECOND_LOOK_DESIGN.md`, `CHANGELOG.md`, `TEST_MAP.md`; extend the sampling firewall scan; commit. _Task 205._
 
-Later, in order: connector kinds 2 to 4 with test doubles; permissions and publication gate for `iee:configure`; freshness monitor; routes and screens for extracts, rejects and the case "came from this extract" view (screenshots at four widths, per the standing rule); slice 6 back-test; slice 7 fairness and promotion gates; scheduled loads (X-4.4).
+Later, in order: freshness monitor; screens for extracts, rejects and the case "came from this extract" view (screenshots at four widths, per the standing rule); slice 6 back-test; slice 7 fairness and promotion gates.
 
 ## Deferred, with the reason
 
@@ -263,11 +263,11 @@ Later, in order: connector kinds 2 to 4 with test doubles; permissions and publi
 - Read-replica SQL connector: needs a State to name a schema.
 - Sample frame loading from an IEE (7 CFR 275.11): separate path; do not couple to the screen.
 - Medicaid and other programs: SNAP first; the canonical model has a `program` field so others can follow.
-- Federal tax information: excluded until handling is confirmed (IRS Pub 1075, to confirm).
+- Federal tax information: it goes only into a separate FedRAMP-authorized database (decided 2026-10-16, `docs/DATABASE.md`). That database is not built, so no federal tax information loads today. Still open: whether mode 2 fits IRS Publication 1075. Mode 2 means vendor staff reading production data. See tracker item 50 on the QC Platform Build Status dashboard.
 
 ## Open questions for Graham
 
-1. ANSWERED 2026-10-13: `iee:read`, `iee:load` (held by qc_director) and `iee:configure` (system_admin) as proposed. ANSWERED 2026-10-13: the QC director alone approves a mapping change, with step-up, and never the person who proposed it (the publication gate is not built yet).
+1. ANSWERED 2026-10-13: `iee:read`, `iee:load` (held by qc_director) and `iee:configure` (system_admin) as proposed. ANSWERED 2026-10-13: the QC director alone approves a mapping change, with step-up, and never the person who proposed it. The publication gate is built (`src/iee/field_mapping_approvals.ts`).
 2. Is monthly income in a real State extract ever in dollars? (The reference schema is silent, so the mapping requires the unit; the question is only whether to ship a default unit in the composite example.)
 3. ANSWERED 2026-10-13: no single State first; the platform supports every State. Mappings, parameters and the composite example are therefore keyed by State code, and a State with no mapping reads "unavailable", never another State's layout.
 4. Retention for the raw allowed-field copy: State-set (my default) or a platform minimum?

@@ -179,3 +179,21 @@ test('Regional Office outcomes: only for released cases; approved is kept; disag
   ).rows[0];
   assert.equal(ev.how, 'return');
 });
+
+test('Regional Office outcomes: element 110 (Age) is refused, because FNS-380-1 lists error elements from 111', async () => {
+  const e = await apiEnv(withGrades);
+  const dir = await e.signin('director@demo.example');
+  const [id] = (
+    await e.db.query<{id: string}>(
+      'SELECT id FROM cases ORDER BY case_number LIMIT 1',
+    )
+  ).rows.map(r => r.id);
+  const r = await e.call(dir, 'POST', `/api/cases/${id}/regional-outcomes`, {
+    outcome: 'returned',
+    letterDate: '2026-10-01',
+    note: 'Regional letter dated 1 October, see file',
+    elements: [110],
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'bad_element');
+});

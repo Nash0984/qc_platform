@@ -774,7 +774,9 @@ CREATE TABLE IF NOT EXISTS notice_settings (
   aid_pending_days integer NOT NULL DEFAULT 10 CHECK (aid_pending_days BETWEEN 0 AND 90),
   advance_notice_days integer NOT NULL DEFAULT 10 CHECK (advance_notice_days BETWEEN 0 AND 90),
   final_action_days integer NOT NULL DEFAULT 60 CHECK (final_action_days BETWEEN 1 AND 365),
-  compliance_days integer NOT NULL DEFAULT 30 CHECK (compliance_days BETWEEN 1 AND 365),
+  -- Days to carry out a reversed or remanded decision. 7 CFR 273.15(c)(1): an increase "shall be reflected in the household's EBT account within 10 days of the receipt of the hearing decision". The agency may set more days only to use the household's normal issuance cycle.
+  compliance_days integer NOT NULL DEFAULT 10 CHECK (compliance_days BETWEEN 1 AND 365),
+  -- Most continuances one hearing may get. An agency choice: 7 CFR 273.15 sets no federal limit on the number of postponements of a fair hearing.
   max_continuances integer NOT NULL DEFAULT 3 CHECK (max_continuances BETWEEN 0 AND 20),
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now()
