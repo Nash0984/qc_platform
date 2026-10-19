@@ -1,6 +1,6 @@
 # Eligibility-system (IEE) adapters: design (DRAFT for Graham's review)
 
-Status, 2026-10-13: nothing in this document is built yet. It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the extra check list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per State, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the State allows; exclude federal tax information until handling is confirmed), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
+Status, 2026-10-19 (code check): built and tested are the extract store, mappings with the HG-11 approval gate, the four connector kinds, scheduled loads and the API routes (`src/iee/`, `src/routes/iee.ts`, `test/iee*.ts`). Not built: a real SFTP client, the hand-worked golden set, screens, a link from each QC case to its extract (X-4.2), and a test that SSN and federal tax fields never load (X-4.3). It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the extra check list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per State, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the State allows; exclude federal tax information until handling is confirmed), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
 
 ## Why this exists
 
@@ -242,7 +242,7 @@ Disposition for every idea read in the Replit/JAWN files. **Build** = in this in
 
 ## Build status (2026-10-13)
 
-Built and tested: items 1 to 3 below, the extract store (in the baseline schema), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set, routes and screens.
+Built and tested: items 1 to 3 below, the extract store (in the baseline schema), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set and screens. Routes were built later (`src/routes/iee.ts`, tested in `test/iee_routes.test.ts`).
 
 ## Build order (this increment)
 
@@ -263,7 +263,7 @@ Later, in order: connector kinds 2 to 4 with test doubles; permissions and publi
 - Read-replica SQL connector: needs a State to name a schema.
 - Sample frame loading from an IEE (7 CFR 275.11): separate path; do not couple to the screen.
 - Medicaid and other programs: SNAP first; the canonical model has a `program` field so others can follow.
-- Federal tax information: excluded until handling is confirmed (IRS Pub 1075, to confirm).
+- Federal tax information: accepted with IRS Publication 1075 safeguards (decided 2026-10-16); whether vendor support access (mode 2) fits Pub 1075 is still open (tracker 50).
 
 ## Open questions for Graham
 
