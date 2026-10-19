@@ -224,6 +224,7 @@
     },
     {
       "jurisdiction": "NYC",
+      "authority": "jurisdiction_set_fns_approved",
       "program": "SNAP",
       "status": "active",
       "id": "snap.state.hcsua",
@@ -261,6 +262,7 @@
     },
     {
       "jurisdiction": "NYC",
+      "authority": "jurisdiction_set_fns_approved",
       "program": "SNAP",
       "status": "active",
       "id": "snap.state.sua",
@@ -298,6 +300,7 @@
     },
     {
       "jurisdiction": "NYC",
+      "authority": "jurisdiction_set_fns_approved",
       "program": "SNAP",
       "status": "active",
       "id": "snap.state.phone_allowance",

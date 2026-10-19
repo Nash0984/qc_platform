@@ -193,7 +193,7 @@ test('lint: a rule that reuses the id of a rule above must carry an overriding a
     lintRule(st('federal_restatement'), rs).join('|'),
     /cannot override/,
   );
-  assert.deepEqual(lintRule(st('state_only'), rs), []);
+  assert.deepEqual(lintRule(st('jurisdiction_only'), rs), []);
   assert.match(
     lintRule({...fed, authority: 'option'} as RuleRecord, rs).join('|'),
     /no authority label/,
