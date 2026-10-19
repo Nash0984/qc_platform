@@ -319,7 +319,7 @@ export class RuleChangeService {
       if (gp.length)
         throw new DomainError(
           'governing_sources_required',
-          `A tier ${s.tier} rule must name its governing sources: ${gp.join('; ')}`,
+          `The governing sources for this rule are missing or incomplete. A tier ${s.tier} rule must list each document that sets or explains it. Fix the problems listed, or choose a lower tier, such as "Not checked".`,
           400,
           {problems: gp},
         );

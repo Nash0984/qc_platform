@@ -14,7 +14,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig({
   plugins: [react()],
-  resolve: {alias: {'@': path.resolve(__dirname, './src')}},
+  resolve: {alias: {'@': path.resolve(import.meta.dirname, './src')}},
   build: {outDir: '../public', emptyOutDir: true},
   server: {proxy: {'/api': 'http://localhost:3000'}},
 });
