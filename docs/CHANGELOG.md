@@ -21,6 +21,20 @@
 - Docs: the 7 CFR 277.18 note says the product owner asks each jurisdiction about funding at contract time.
 - The source list no longer says the FNS-380-1 file supplies element 110.
 
+## 2026-10-19 rules: October 2026 amounts for Illinois, Maine and California
+
+- Illinois: 10 rules get an October 2026 amount from IDHS Manual Release #26.26 (read online, no stored copy). Utility allowances are $565 heating/cooling, $472 limited, $80 single and $69 telephone. Standard deduction $213/$225/$264/$304, shelter cap $769, homeless shelter $206, net income limit for 1 person $1,330, most for 1 person $306, least for 1 or 2 people $25.
+- Maine: the household-of-4 standard deduction is $229 from October 2026, a draft rule from proposed Rule #248P (stored copy). It becomes active when Maine adopts the rule.
+- California: the $185 verified medical expense ceiling and the $4 utility allowance reduction now run from October 2025 to September 2029, from CDSS ACL 26-04 (stored copy).
+- All 13 are tier 1 and wait for sign-off.
+- Not added: New York and New York City (9 rules), Maryland (3) and Virginia (4). New York GIS 26DC045 (2026-09-21) exists but no tool could open the PDF. Maryland has posted no October 2026 notice. Virginia's own SNAP manual for October 2026 was not found.
+
+## 2026-10-19 rules: FY2027 error tolerance is $59
+
+- New rule version `snap.param.tolerance` = $59 for 2026-10-01 to 2027-09-30 (FNS Policy Memo 26-05, from the FNA error tolerance page read 2026-10-19). It is tier 1: no person has signed it off yet. Before this, a review in October 2026 or later failed with "tolerance not published".
+- A copy of the page is stored as `settings/sources/fna-snap-qc-ett-2026-10.txt` and listed in the source manifest next to the November 2025 copy.
+- Tests that assumed $58 for October 2026 now use $59. The test-only stand-in tolerance in `test/support.ts` is removed. A month after FY2027 still fails with "tolerance not published", and tests for that case now remove the FY2027 rule instead.
+
 ## 2026-10-18 database: migration login setting names
 
 - The setting `allowOwner` is now `allowMigrationLogin`, and the result `owner-mapped` is now `migration-mapped`, to match the migration login. The word "owner" no longer appears in the database login code.

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters (with a labelled test-only tolerance fixture), and boots the app and API environment on a fresh database.
+ * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, and boots the app and API environment on a fresh database.
  * @module support
  * @see settings/rules
  * @remarks
- * Data handled: synthetic test data only; includes a labelled test-only tolerance fixture, never loaded by the product.
+ * Data handled: synthetic test data only.
  * Access: none - test helpers; sign-in helpers act as the seeded demo users.
  */
 import {after, afterEach} from 'node:test';
@@ -47,30 +47,10 @@ export const toDollars = (c: number) => c / 100;
 export interface TestCtx extends RuleContext {
   thresh: number;
 }
-/** Rules as of the sample month (default October 2026, FY2027).
- *  FNS has not published the FY2027 tolerance, so the shipped rules have none for October 2026 (a review there fails with "no rule").
- *  These calculation tests do not depend on the threshold value, so a clearly labelled test-only fixture stands in. It is never loaded by the product. */
+/** Rules as of the sample month (default October 2026, FY2027). */
 export function testParams(sampleMonth = '2026-10'): TestCtx {
-  const base = seedRuleSet();
+  const rules = seedRuleSet();
   const scope = {rulesInForceOn: rulesInForceOnForSampleMonth(sampleMonth)};
-  let rules = base;
-  try {
-    base.resolve('snap.param.tolerance', scope);
-  } catch {
-    const fy26 = base.resolve('snap.param.tolerance', {
-      rulesInForceOn: '2026-09-01',
-    }).rule;
-    rules = new RuleSet(base.all());
-    rules.add({
-      ...fy26,
-      value: 5800,
-      effective: {from: scope.rulesInForceOn},
-      source: {
-        citation: 'TEST FIXTURE: not a published FNS threshold',
-        tier: 3,
-      },
-    } as any);
-  }
   return {
     rules,
     scope,
