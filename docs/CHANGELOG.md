@@ -1,3 +1,11 @@
+## 2026-10-19 rules: Z3 proof checks run inside Node
+
+- The rule proof tests run Z3 through the npm package `z3-solver` 5.2.0 (MIT, WebAssembly). Python is no longer needed for them.
+- CI no longer installs the Python `z3-solver` package.
+- The 2 proof tests that skipped when Python Z3 was missing now always run. 3 of 3 pass in 14 seconds.
+- The test no longer writes temporary script files, so it leaves no folders behind.
+- This is step 1 of making Z3 the platform's single rules engine.
+
 ## 2026-10-19 rules: proposing a change keeps the governing sources
 
 - The rule change form now sends the governing sources of the version it started from. Before, every tier 0 and 1 proposal from the screen was refused (tracker item 110).

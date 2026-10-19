@@ -88,6 +88,7 @@
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-api": "npm:typescript@6.0.3",
-    "xml-crypto": "6.3.3"
+    "xml-crypto": "6.3.3",
+    "z3-solver": "5.2.0"
   }
 }

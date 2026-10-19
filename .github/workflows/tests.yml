@@ -36,8 +36,6 @@ jobs:
           cache: npm
       - name: Install the Python-packaged lint tools that verify requires
         run: pipx install ruff shellcheck-py shfmt-py reuse
-      - name: Install the z3 solver that the rule proof tests call
-        run: python3 -m pip install --user --break-system-packages z3-solver==5.1.0.0
       - name: Install server dependencies
         run: npm ci
       - name: Install web dependencies
