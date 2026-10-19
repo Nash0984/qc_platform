@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads rule files, seeds the database with rules it does not yet hold (correcting the start date of a seeded, unedited rule and recording it), and loads rule records and the rule set from the database, refusing a rule whose quote no longer matches its hash.
+ * @file Reads rule files and the delivered jurisdiction list, seeds the database with the rules and jurisdictions it does not yet hold (correcting the start date of a seeded, unedited rule and recording it), and loads rule records, the rule set and the jurisdiction tree from the database, refusing a rule whose quote no longer matches its hash.
  * @module rules/store
  * @see DE-9.1 (docs/TEST_MAP.md); settings/rules; docs/rules-layout.md
  * @remarks
@@ -13,6 +13,11 @@ import {readFileSync, readdirSync} from 'node:fs';
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
 import {assertSnippetsIntact} from './integrity.js';
+import {
+  JurisdictionTree,
+  readJurisdictionFile,
+  type Jurisdiction,
+} from './jurisdictions.js';
 import {RuleSet} from './ruleset.js';
 import type {RuleRecord} from './types.js';
 
@@ -162,4 +167,30 @@ export async function loadRuleSet(db: Queryable): Promise<RuleSet> {
   const rules = await loadRuleRecords(db);
   assertSnippetsIntact(rules);
   return new RuleSet(rules);
+}
+
+/** Puts the delivered starting jurisdictions into the database. A jurisdiction already there, including one added in the app, is never changed. Returns how many rows were added. */
+export async function seedJurisdictions(
+  db: Queryable,
+  list: Jurisdiction[] = readJurisdictionFile(),
+): Promise<number> {
+  const r = await db.query(
+    `INSERT INTO jurisdictions (id,name,type,parents)
+     SELECT id, name, type, ARRAY(SELECT jsonb_array_elements_text(parents))
+     FROM jsonb_to_recordset($1::jsonb) AS x(id text, name text, type text, parents jsonb)
+     ON CONFLICT (id) DO NOTHING`,
+    [JSON.stringify(list)],
+  );
+  return r.affectedRows ?? 0;
+}
+
+/** The jurisdiction tree as the database holds it. */
+export async function loadJurisdictionTree(
+  db: Queryable,
+): Promise<JurisdictionTree> {
+  const rows = await q<Jurisdiction>(
+    db,
+    'SELECT id, name, type, parents FROM jurisdictions ORDER BY id',
+  );
+  return new JurisdictionTree(rows);
 }

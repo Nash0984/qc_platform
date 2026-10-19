@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests that rules are seeded into the database once, read back from it, and that a database edit survives a re-seed.
+ * @file Tests that rules and jurisdictions are seeded into the database once, read back from it, and that a database edit or an added jurisdiction survives a re-seed.
  * @module rules.store.test
  * @remarks
  * Data handled: none (rules only).
@@ -13,12 +13,15 @@ import assert from 'node:assert/strict';
 import {q} from '../src/db/client.js';
 import {openTestDb} from './support.js';
 import {
+  loadJurisdictionTree,
   loadRuleSet,
   readRuleFiles,
   ruleKey,
+  seedJurisdictions,
   seedRules,
   seedRulesReport,
 } from '../src/rules/store.js';
+import {readJurisdictionFile} from '../src/rules/jurisdictions.js';
 import {seedRuleSet} from '../src/rules/load.js';
 
 test('rules are seeded into the database once and read back from it', async () => {
@@ -104,4 +107,28 @@ test('a corrected start date in a rule file reaches a database seeded earlier, a
     [ruleKey(stale), JSON.stringify(edited), id],
   );
   assert.deepEqual(await seedRulesReport(db), {added: 1, corrected: 0});
+});
+
+test('jurisdictions are seeded once, read back as a tree, and an added one survives a re-seed', async () => {
+  const db = await openTestDb();
+  const start = readJurisdictionFile();
+  assert.equal(await seedJurisdictions(db), start.length);
+  assert.equal(await seedJurisdictions(db), 0, 'a second seed adds nothing');
+  assert.deepEqual(
+    (await loadJurisdictionTree(db)).chain('NYC').map(l => l.id),
+    ['NYC', 'NY', 'US'],
+  );
+  await db.query(
+    "INSERT INTO jurisdictions (id,name,type,parents) VALUES ('NJ-ESX','Essex County','county','{NJ}')",
+  );
+  await db.query(
+    "UPDATE jurisdictions SET name='Changed in the app' WHERE id='DE'",
+  );
+  assert.equal(await seedJurisdictions(db), 0);
+  const tree = await loadJurisdictionTree(db);
+  assert.deepEqual(
+    tree.chain('NJ-ESX').map(l => l.id),
+    ['NJ-ESX', 'NJ', 'US'],
+  );
+  assert.equal(tree.get('DE').name, 'Changed in the app');
 });

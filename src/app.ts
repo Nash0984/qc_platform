@@ -29,7 +29,12 @@ import {BreakGlassService} from './auth/break_glass.js';
 import {loadDataKey} from './auth/crypto.js';
 import {CaseService} from './domain/cases.js';
 import {QcRules} from './domain/qc_rules.js';
-import {seedRules} from './rules/store.js';
+import {
+  loadJurisdictionTree,
+  seedJurisdictions,
+  seedRules,
+} from './rules/store.js';
+import {useJurisdictions} from './rules/jurisdictions.js';
 import {bindAgency} from './db/agency.js';
 import {DisputeService} from './domain/disputes.js';
 import {AccessSettingsService} from './domain/access_settings.js';
@@ -169,6 +174,8 @@ export async function buildApp(d: Deps): Promise<{
   await bindAgency(d.db, d.cfg.agencyId, {
     allowOwner: process.env.NODE_ENV !== 'production',
   });
+  await seedJurisdictions(d.db);
+  useJurisdictions(await loadJurisdictionTree(d.db));
   await seedRules(d.db);
   await syncWorkflowMarks(d.db, d.cfg);
   await assertDeployment(d.db, d.cfg);

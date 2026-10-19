@@ -332,6 +332,15 @@ CREATE OR REPLACE FUNCTION rule_governing_valid(sources jsonb) RETURNS boolean L
     AND (SELECT count(*) = count(DISTINCT item.v->>'identity') FROM jsonb_array_elements(sources) AS item(v)),
   false);
 $$;
+-- ===== Creates jurisdictions, the governing units a rule can be issued by; reference_data/jurisdictions.json only supplies the starting rows, and a row added in the app is never overwritten
+CREATE TABLE IF NOT EXISTS jurisdictions (
+  id             TEXT PRIMARY KEY,
+  name           TEXT NOT NULL CHECK (btrim(name) <> ''),
+  type           TEXT NOT NULL CHECK (btrim(type) <> ''),  -- a label for people (federal, state, territory, tribal, county, city); no logic reads it
+  parents        TEXT[] NOT NULL DEFAULT '{}',             -- jurisdictions this one sits under; empty for a root, more than one is allowed
+  effective_from DATE NOT NULL DEFAULT CURRENT_DATE,       -- the day the platform began using it; each rule carries its own dates
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS rule_records (
   rule_key     TEXT PRIMARY KEY,            -- id | jurisdiction | effective.from
   id           TEXT NOT NULL,
@@ -2500,13 +2509,13 @@ CREATE OR REPLACE FUNCTION qcp_current_agency() RETURNS TEXT LANGUAGE sql STABLE
 REVOKE ALL ON FUNCTION qcp_current_agency() FROM PUBLIC;
 DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database()); END $$;
 
--- The 18 tables that had no agency column get one, filled from the login.
+-- The 19 tables that had no agency column get one, filled from the login.
 DO $$
 DECLARE t TEXT;
 BEGIN
   FOREACH t IN ARRAY ARRAY['scim_group_members','user_roles','totp_secrets','recovery_codes','webauthn_credentials','sessions','challenges',
     'api_keys','rule_records','hearing_continuances','training_lessons','training_badge_awards','iee_rejects','iee_recompute_results',
-    'rule_start_corrections','qa_flag_items','security_notice_recipients','access_review_items'] LOOP
+    'rule_start_corrections','qa_flag_items','security_notice_recipients','access_review_items','jurisdictions'] LOOP
     EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS agency_id TEXT NOT NULL DEFAULT qcp_current_agency()', t);
   END LOOP;
 END $$;

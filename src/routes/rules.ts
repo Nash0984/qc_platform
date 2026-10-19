@@ -21,7 +21,7 @@ import {
   loadRuleRecords,
   hashSnippet,
   type RuleRecord,
-  deliveredJurisdictions,
+  currentJurisdictions,
 } from '../rules/index.js';
 import {utilityStandard} from '../domain/utility.js';
 
@@ -137,7 +137,7 @@ export function registerRuleRoutes(
       jurisdiction?: string;
       rulesInForceOn?: string;
     };
-    if (!qs.jurisdiction || !deliveredJurisdictions().has(qs.jurisdiction))
+    if (!qs.jurisdiction || !currentJurisdictions().has(qs.jurisdiction))
       return reply.status(400).send({
         error: 'bad_jurisdiction',
         message: 'Give a jurisdiction id from the jurisdiction list',
