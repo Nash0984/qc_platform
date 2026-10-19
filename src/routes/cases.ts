@@ -117,7 +117,7 @@ export function registerCaseRoutes(h: Hub): void {
       {review: true},
     );
     const sq = c.data.sq as Inputs;
-    const state = d.cfg.brand.stateCode;
+    const state = d.cfg.brand.jurisdictionId;
     if (!state)
       return {status: 'no_state', reason: 'The State is not configured'};
     if (!sq.uf)

@@ -50,7 +50,7 @@ export class CaseFileService {
     const marks = stageMarks(this.cfg);
     const complete = s.stage >= marks.cleared;
     const model: CaseFileModel = {
-      state: this.cfg.brand.stateName,
+      state: this.cfg.brand.jurisdictionName,
       agency: this.cfg.brand.agency,
       generatedAt: at,
       complete,

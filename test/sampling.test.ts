@@ -27,7 +27,7 @@ import type {Principal} from '../src/policy/permissions.js';
 
 async function world(mut?: (c: any) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
-    c.brand.stateCode = 'DE';
+    c.brand.jurisdictionId = 'DE';
     mut?.(c);
   });
   const seeded = await seedDemo(db, cfg, auth, svc, 6);

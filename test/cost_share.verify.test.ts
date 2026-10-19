@@ -31,7 +31,7 @@ const facts: Fact[] = [];
 function world() {
   return (shared ??= (async () => {
     const {cfg, db, audit, auth, svc} = await bootWorld(c => {
-      c.brand.stateCode = 'DE';
+      c.brand.jurisdictionId = 'DE';
     });
     const seeded = await seedDemo(db, cfg, auth, svc, 2);
     const dir: Principal = await auth.principalOf(

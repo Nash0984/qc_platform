@@ -165,7 +165,7 @@ export class PreApprovalService {
   } | null> {
     const pa = this.cfg.preApproval;
     if (!pa?.enabled) return null;
-    const state = this.cfg.brand.stateCode;
+    const state = this.cfg.brand.jurisdictionId;
     if (!state)
       throw new DomainError(
         'no_state',

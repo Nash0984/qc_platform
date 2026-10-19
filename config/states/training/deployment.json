@@ -4,8 +4,8 @@
   "brand": {
     "product": "QC Platform",
     "agency": "Example State Department of Human Services",
-    "stateFips": "98",
-    "stateName": "Example State",
+    "jurisdictionFips": "98",
+    "jurisdictionName": "Example State",
     "federalOnly": true,
     "accent": "#8c471c",
     "helpPhone": "555-0100",

@@ -171,7 +171,7 @@ test('rules API: utility standard resolves from the State rules and says plainly
 
 test('case utility check: needs the facts, then compares the entered utilities with the State standard', async () => {
   const e = await apiEnv(c => {
-    c.brand.stateCode = 'CA';
+    c.brand.jurisdictionId = 'CA';
   });
   const rev = await e.signin('reviewer1@demo.example');
   const mine = (await e.call(rev, 'GET', '/api/cases')).json.find(

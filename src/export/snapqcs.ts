@@ -14,7 +14,7 @@
  * SNAP-QCS "380 variable length format" upload file.
  * Source: snapqcs.fns.usda.gov/Get380Schema.aspx (schema page, database version 10.17 as fetched).
  * Structure as published: header row $Active or $Negative; one block per review identified by its 6-digit review number;
- * fields written as {fieldId}value (list fields {fieldId:rowidx}value); trailer $TRAIL$fiscalYear$stateFips$stateName$reviewCount.
+ * fields written as {fieldId}value (list fields {fieldId:rowidx}value); trailer $TRAIL$fiscalYear$jurisdictionFips$jurisdictionName$reviewCount.
  * One file = one case type, one fiscal year, one state. Escapes: \n newline, \{ brace, \\ backslash.
  * UNVERIFIED: exact line layout, date format and code lists. Validate against a SNAP-QCS test upload before any real submission.
  */
@@ -66,10 +66,11 @@ const mdy = (iso: string) =>
 export function validateExport(
   cases: ExportCase[],
   fy: number,
-  stateFips: string,
+  jurisdictionFips: string,
 ): string[] {
   const errs: string[] = [];
-  if (!/^\d{2}$/.test(stateFips)) errs.push('State FIPS must be two digits');
+  if (!/^\d{2}$/.test(jurisdictionFips))
+    errs.push('Jurisdiction FIPS code must be two digits');
   if (!(fy >= 2000 && fy <= 2100)) errs.push('Fiscal year is invalid');
   const seen = new Set<string>();
   for (const c of cases) {
@@ -104,11 +105,11 @@ export function buildUpload(
   o: {
     caseType: 'Active' | 'Negative';
     fy: number;
-    stateFips: string;
-    stateName: string;
+    jurisdictionFips: string;
+    jurisdictionName: string;
   },
 ): string {
-  const errs = validateExport(cases, o.fy, o.stateFips);
+  const errs = validateExport(cases, o.fy, o.jurisdictionFips);
   if (errs.length) throw new Error('Export blocked:\n' + errs.join('\n'));
   const lines: string[] = [`$${o.caseType}`];
   for (const c of cases) {
@@ -136,6 +137,8 @@ export function buildUpload(
       lines.push(`{${id}}${esc(v)}`);
     }
   }
-  lines.push(`$TRAIL$${o.fy}$${o.stateFips}$${o.stateName}$${cases.length}`);
+  lines.push(
+    `$TRAIL$${o.fy}$${o.jurisdictionFips}$${o.jurisdictionName}$${cases.length}`,
+  );
   return lines.join('\n') + '\n';
 }

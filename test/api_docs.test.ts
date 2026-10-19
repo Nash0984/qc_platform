@@ -23,7 +23,7 @@ test("the contract and its reference page are public, and carry this State's det
   const file = JSON.parse(readFileSync('openapi.json', 'utf8'));
   assert.equal(served.info.title, `${cfg.brand.product} API`);
   assert.deepEqual(served.servers, [
-    {url: 'http://localhost:3999', description: cfg.brand.stateName},
+    {url: 'http://localhost:3999', description: cfg.brand.jurisdictionName},
   ]);
   assert.deepEqual(served.paths, file.paths);
   assert.deepEqual(served.components, file.components);

@@ -380,7 +380,7 @@ export class SampleService {
       facts.filter(f => f.rated),
       universe,
     );
-    const state = this.cfg.brand.stateCode;
+    const state = this.cfg.brand.jurisdictionId;
     const published = state ? this.official.forState(state, fiscalYear) : null;
     const national = this.official.forNation(fiscalYear);
     const rulesInForceOn = `${fiscalYear}-09-30`;

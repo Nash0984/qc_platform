@@ -1790,7 +1790,7 @@ export class CaseService {
         409,
       );
     const cases = await this.exportRows(rows);
-    const errs = validateExport(cases, fy, this.cfg.brand.stateFips);
+    const errs = validateExport(cases, fy, this.cfg.brand.jurisdictionFips);
     if (errs.length)
       throw new DomainError(
         'export_invalid',
@@ -1801,8 +1801,8 @@ export class CaseService {
     const file = buildUpload(cases, {
       caseType: 'Active',
       fy,
-      stateFips: this.cfg.brand.stateFips,
-      stateName: this.cfg.brand.stateName,
+      jurisdictionFips: this.cfg.brand.jurisdictionFips,
+      jurisdictionName: this.cfg.brand.jurisdictionName,
     });
     const id = randomUUID();
     await this.db.query(

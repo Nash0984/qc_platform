@@ -270,7 +270,7 @@ test('reject needs a reason and leaves the rule alone', async () => {
 
 test('proposals are checked: lint, evidence, overlap, no-op and scope', async () => {
   const e = await withFixture(c => {
-    c.brand.stateCode = 'MD';
+    c.brand.jurisdictionId = 'MD';
   });
   const pol = await e.signin(POLICY);
   const cur = await version(e, pol, TOL, FY27);

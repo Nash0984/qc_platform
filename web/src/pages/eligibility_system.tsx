@@ -184,7 +184,9 @@ const readText = (f: File) =>
 export default function EligibilitySystem() {
   const {data, error, loading, reload} = useApi<View>('/api/iee');
   const stepUp = useStepUp();
-  const [state, setState] = useState<string>(S.pub?.brand?.stateCode ?? '');
+  const [state, setState] = useState<string>(
+    S.pub?.brand?.jurisdictionId ?? '',
+  );
   const [layout, setLayout] = useState('');
   const [reason, setReason] = useState('');
   const [rc, setRc] = useState<{

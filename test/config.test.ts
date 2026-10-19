@@ -23,8 +23,8 @@ import {
 test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
   const de = loadStateConfig('de'),
     demo = loadStateConfig('demo');
-  assert.equal(de.brand.stateCode, 'DE');
-  assert.equal(de.brand.stateFips, '10');
+  assert.equal(de.brand.jurisdictionId, 'DE');
+  assert.equal(de.brand.jurisdictionFips, '10');
   assert.equal(de.agencyId, 'delaware');
   assert.deepEqual(de.roles, demo.roles, 'the shared starting roles');
   assert.equal(
@@ -72,9 +72,9 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
       brand: {
         product: 'p',
         agency: 'a',
-        stateFips: '10',
-        stateName: 'S',
-        stateCode: 'DE',
+        jurisdictionFips: '10',
+        jurisdictionName: 'S',
+        jurisdictionId: 'DE',
         federalOnly: true,
         accent: '#1b1b1b',
       },
