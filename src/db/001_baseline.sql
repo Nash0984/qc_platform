@@ -7,7 +7,7 @@
 -- @remarks
 -- Data handled: the structures that hold case, household, staff and audit data; the file itself holds none and inserts no rows.
 -- Access: database constraints and triggers that apply to every writer; append-only tables refuse UPDATE and DELETE.
--- History: replaces the first 38 migration files, which were joined before anything shipped. The former files 002 (policy chat records and desk aids) and 003 (Regional Office case history) were joined on 2026-10-18, also before anything shipped. New changes after the first release go in new numbered files.
+-- History: replaces the first 38 migration files, which were joined before anything shipped. The former files 002 (policy chat records and desk aids) and 003 (Regional Office case history), and 004 (rules keyed by jurisdiction), were joined on 2026-10-18, also before anything shipped. New changes after the first release go in new numbered files.
 -- ===== Creates the base schema: users and their sign-in factors, sessions, the hash-chained audit log, cases, clearances, review tasks, transmittal
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
@@ -333,11 +333,9 @@ CREATE OR REPLACE FUNCTION rule_governing_valid(sources jsonb) RETURNS boolean L
   false);
 $$;
 CREATE TABLE IF NOT EXISTS rule_records (
-  rule_key     TEXT PRIMARY KEY,            -- id | layer | jurisdiction | office | effective.from
+  rule_key     TEXT PRIMARY KEY,            -- id | jurisdiction | effective.from
   id           TEXT NOT NULL,
-  layer        TEXT NOT NULL CHECK (layer IN ('federal','state','office')),
-  jurisdiction TEXT NOT NULL,
-  office       TEXT NOT NULL DEFAULT '',
+  jurisdiction TEXT NOT NULL,               -- the jurisdiction that issued the rule (config/jurisdictions/jurisdictions.json)
   program      TEXT NOT NULL,
   kind         TEXT NOT NULL,
   status       TEXT NOT NULL,
