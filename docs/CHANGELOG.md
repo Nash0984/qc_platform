@@ -1,9 +1,25 @@
-## 2026-10-19 prediction: labels come only from closed reviews; flags stay out of per-person reports
+## 2026-10-19 prediction: labels come only from closed reviews, and flags stay out of per-person reports
 
-- Training labels (X-16.49): `loadLabelledCases` now takes the agency's cleared stage and keeps only cases at or past it with no dispute still open. A case the Regional Office returned waits until it is cleared again and then gives its new final result; a case under informal resolution or arbitration waits until the dispute is decided or closed.
-- Per-person reports (X-16.35): a test checks that the reviewer, QA and report modules never read extra-check or pre-approval flags or their outcomes. QA findings used for coaching stay in the QA reports.
-- Docs: the eligibility-system design now says what is built (extract store, mappings, connectors, schedule, routes); the 7 CFR 277.18 note says the question is asked per jurisdiction at contract time.
-- Element 110 (Age) is no longer an error element. The FNS-380-1 element list starts at 111, and the FY2024 SNAP QC codebook gives the element range as 111 to 820. Handbook 310 section 811 and the FNS-380 worksheet line "110 AGE" cover verifying age only. Findings, Regional Office outcomes and training records now refuse 110, and the open to-do test is closed.
+- Training labels: `loadLabelledCases` keeps only cases at or past the cleared stage.
+- A case the Regional Office returned waits until it is cleared again. It then gives the result frozen in its newest round.
+- A case with a Federal disagreement gives a label only when the arbitrator upheld the agency's finding (decision D-63, Handbook 310 section 1440).
+- Open disputes wait. Closed disputes and the other two arbitration results wait too, because the regional finding then replaces the frozen result.
+- Those cases come back once the Federal finding is stored beside the agency finding (spec row X-16.52).
+- The label query reads the cleared stage from the database function `stage_mark('cleared')`. Callers no longer pass a stage number.
+- The label query reads frozen results and disputes of the same agency only. Another agency's cases never give labels.
+- A cleared case with no frozen result now stops the load with `no_frozen_result`. The export already did the same.
+- New tests cover a released case, a returned case cleared again, each dispute ending, a second agency and a missing frozen result.
+- Per-person reports: a test checks that reviewer reports, quality assurance (QA) reports and their routes never read extra-check or pre-approval flags.
+- That test reads the flag table names from the schema. It also follows every local file those reports import.
+- The analytics routes are now in that test. QA findings used for coaching stay in the QA reports.
+- Element 110 (Age) is no longer an error element. FNS-380-1 lists error elements from 111, so it cannot carry 110.
+- Handbook 310 section 811 is headed "Age - 110". The FNS-380 worksheet has a "110 AGE" line with result codes 1 to 3.
+- Findings, Regional Office outcomes and training records refuse 110, because each checks the element code list. Tests cover all three.
+- No saved data holds element 110, because no database holds live data yet (decision D-36 on the project dashboard).
+- A test checks that the element codes in `codes.json` match the FNS-380-1 code file.
+- Docs: the eligibility-system design now says what is built, and that no federal tax information loads today.
+- Docs: the 7 CFR 277.18 note says the product owner asks each jurisdiction about funding at contract time.
+- The source list no longer says the FNS-380-1 file supplies element 110.
 
 ## 2026-10-18 database: migration login setting names
 
