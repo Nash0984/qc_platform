@@ -44,7 +44,7 @@ export function openDecisions(cfg: AgencyConfig): OpenDecision[] {
       how,
       ...(page ? {page} : {}),
     });
-  if (!cfg.brand.stateCode && !cfg.brand.federalOnly)
+  if (!cfg.brand.jurisdictionId && !cfg.brand.federalOnly)
     add(
       'state_code',
       'State code',

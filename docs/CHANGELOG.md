@@ -1,3 +1,9 @@
+## 2026-10-18 State names in settings and rules say jurisdiction
+
+- Rule authority labels: `state_only` is now `jurisdiction_only` and `state_set_fns_approved` is now `jurisdiction_set_fns_approved`. The 3 New York City utility allowance rules carry the second label (NY OTDA GIS 25DC059).
+- Agency settings: `brand.stateCode` is now `brand.jurisdictionId`, `brand.stateName` is `brand.jurisdictionName`, and `brand.stateFips` is `brand.jurisdictionFips`. The SNAPQCS export error reads "Jurisdiction FIPS code must be two digits".
+- Not yet renamed: the `config/states` folder, `federalOnly`, and the `stateCode` and `state_code` names in the eligibility system pages, routes and tables.
+
 ## 2026-10-18 database: the schema file is `schema.sql`
 
 - `src/db/001_baseline.sql` is now `src/db/schema.sql`, the only schema file. Nothing is deployed, so there is no later file to number it against. Every reference (code, tests, docs, the NIST control map) uses the new name.
@@ -229,7 +235,7 @@ Each State picks its letter languages from a names-and-codes list and types its 
 
 ## 2026-10-14 X-1.1, X-1.2 confirmed; production needs QCP_STATE
 
-- X-1.1 is built: a State is `deployment.json` plus `policy.json` under `config/states/<state>`. X-1.2 is built: production refuses to start without `brand.stateCode` unless `brand.federalOnly` is set. Gap closed: production also refuses to start when `QCP_STATE` is not set, so it can no longer fall back to the demonstration State. Every State folder we ship now passes the rule: `de` has `stateCode` DE; `demo` has no real State, so it is marked `federalOnly` on purpose (its behaviour is unchanged, since it never had a code).
+- X-1.1 is built: a State is `deployment.json` plus `policy.json` under `config/states/<state>`. X-1.2 is built: production refuses to start without `brand.jurisdictionId` unless `brand.federalOnly` is set. Gap closed: production also refuses to start when `QCP_STATE` is not set, so it can no longer fall back to the demonstration State. Every State folder we ship now passes the rule: `de` has `stateCode` DE; `demo` has no real State, so it is marked `federalOnly` on purpose (its behaviour is unchanged, since it never had a code).
 
 ## 2026-10-14 security and operations: DE-6.5, DE-6.7, DE-6.8, DE-10.5
 
@@ -393,7 +399,7 @@ Each State picks its letter languages from a names-and-codes list and types its 
 ## 2026-10-10 rule proposals and approval (HG-7)
 
 - Rule changes are proposed, reviewed and applied instead of edited in place. Table `rule_changes` (in the baseline schema), one open proposal per rule, service `src/domain/rule_changes.ts`, routes `src/routes/rule_changes.ts`.
-- Proposing needs `param:propose` (QC director, policy staff). Server computes the quote hash, requires source, checker and date for tier 0/1, requires a new check date when a checked rule's value changes, and rejects anything that fails lint or overlaps another version (422 with problem list). State/office-layer proposals need `brand.stateCode` (unset in the demo, so only Federal is proposable there).
+- Proposing needs `param:propose` (QC director, policy staff). Server computes the quote hash, requires source, checker and date for tier 0/1, requires a new check date when a checked rule's value changes, and rejects anything that fails lint or overlaps another version (422 with problem list). State/office-layer proposals need `brand.jurisdictionId` (unset in the demo, so only Federal is proposable there).
 - Deciding is gate HG-7 (QC director, step-up). SOD-4: the decider cannot be the proposer. Rejection needs a note. Approval re-lints, refuses if the rule changed since the proposal (stale), applies in one statement, audits, and reloads the live rules.
 - UI: Rules page has a Changes tab, a Propose change form, and a review panel with a before/after table. Verified in Chromium: policy proposes, director approves, rule live. 8 new tests.
 - Known limits: audit is appended after the apply statement, not inside it; a new version of an open-ended rule needs the end-date change approved first; approving a revision of a past version changes results for cases already reviewed.

@@ -655,7 +655,7 @@ export async function seedDemo(
   const adapter = await auth.principalOf(adapterId);
   const caseIds: string[] = [];
   // Synthetic data: the State is taken to have authorized what its own figures produce, so these demo cases have no State arithmetic error.
-  const qc = await QcRules.fromDb(db, cfg.brand.stateCode);
+  const qc = await QcRules.fromDb(db, cfg.brand.jurisdictionId);
   for (let i = 0; i < count; i++) {
     const c = synthCase(i);
     caseIds.push(
@@ -713,7 +713,7 @@ if (
     db,
     cfg,
     audit,
-    await QcRules.fromDb(db, cfg.brand.stateCode),
+    await QcRules.fromDb(db, cfg.brand.jurisdictionId),
   );
   const r = await seedDemo(db, cfg, auth, svc);
   console.log(

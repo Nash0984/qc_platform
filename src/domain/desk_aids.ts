@@ -291,7 +291,7 @@ export class DeskAidService {
       kind: row.kind,
       ruleIds: JSON.parse(row.rule_ids),
       rulesInForceOn: this.today(),
-      jurisdiction: this.cfg.brand.stateCode,
+      jurisdiction: this.cfg.brand.jurisdictionId,
       rules: rules ?? (await loadRuleRecords(this.db)),
       manual: await this.manual(),
       module: await this.moduleOf(row.module_id),

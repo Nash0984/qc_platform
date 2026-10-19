@@ -29,7 +29,7 @@ export function TryIt({ids}: {ids: string[]}) {
   const [rulesInForceOn, setRulesInForceOn] = useState(() =>
     new Date().toISOString().slice(0, 10),
   );
-  const [state, setState] = useState(S.pub?.brand?.stateCode ?? '');
+  const [state, setState] = useState(S.pub?.brand?.jurisdictionId ?? '');
   const [targets, setTargets] = useState('snap.param.tolerance');
   const [facts, setFacts] = useState(
     '# one input per line, money in whole cents\n',

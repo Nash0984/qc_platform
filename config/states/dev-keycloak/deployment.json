@@ -4,8 +4,8 @@
   "brand": {
     "product": "QC Platform",
     "agency": "Demonstration State Department of Human Services",
-    "stateFips": "99",
-    "stateName": "Demonstration State",
+    "jurisdictionFips": "99",
+    "jurisdictionName": "Demonstration State",
     "federalOnly": true,
     "accent": "#2c608a"
   },

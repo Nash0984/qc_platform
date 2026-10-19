@@ -84,9 +84,9 @@ export const AgencyConfigSchema = z.object({
   brand: z.object({
     product: z.string(),
     agency: z.string(),
-    stateFips: z.string(),
-    stateName: z.string(),
-    stateCode: z.string().length(2).optional(),
+    jurisdictionFips: z.string(),
+    jurisdictionName: z.string(),
+    jurisdictionId: z.string().length(2).optional(),
     /** Set true to run on Federal rules alone, on purpose. Without it, a production deployment must name its State. */ federalOnly:
       z.boolean().optional(),
     /** Menu brand color. It must be a USWDS system color (config/design/uswds-system-colors.json), so every State stays inside the federal design system. */
@@ -621,13 +621,16 @@ export function validateInvariants(c: AgencyConfig): string[] {
       errs.push(`roleExclusions references unknown role ${a}/${b}`);
   if (c.brand.showVendor && !c.brand.vendorName)
     errs.push('brand.showVendor is on but brand.vendorName is empty');
-  if (c.brand.federalOnly && c.brand.stateCode)
+  if (c.brand.federalOnly && c.brand.jurisdictionId)
     errs.push(
-      'brand.federalOnly and brand.stateCode are both set; a deployment is either for one State or Federal-only',
+      'brand.federalOnly and brand.jurisdictionId are both set; a deployment is either for one State or Federal-only',
     );
-  if (c.brand.stateCode && !deliveredJurisdictions().has(c.brand.stateCode))
+  if (
+    c.brand.jurisdictionId &&
+    !deliveredJurisdictions().has(c.brand.jurisdictionId)
+  )
     errs.push(
-      `brand.stateCode ${c.brand.stateCode} is not in the jurisdiction list (config/jurisdictions); rules cannot be read for it`,
+      `brand.jurisdictionId ${c.brand.jurisdictionId} is not in the jurisdiction list (config/jurisdictions); rules cannot be read for it`,
     );
   if (c.workflow.clearance.enabled && !c.humanGates.some(g => g.id === 'HG-3'))
     errs.push('clearance enabled but gate HG-3 is missing');

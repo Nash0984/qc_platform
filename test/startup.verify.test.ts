@@ -28,7 +28,7 @@ function stateFolder(brand: Record<string, unknown>): string {
   dep.brand = {
     ...dep.brand,
     federalOnly: undefined,
-    stateCode: undefined,
+    jurisdictionId: undefined,
     ...brand,
   };
   writeFileSync(f, JSON.stringify(dep));
@@ -51,6 +51,6 @@ test('X-1.2: production start with no State code and no Federal-only setting exi
   assert.equal(r.status, 1);
   assert.match(
     r.stderr,
-    /Refusing to start: brand\.stateCode is not set in the state configuration \(set brand\.federalOnly to run on Federal rules alone, on purpose\)/,
+    /Refusing to start: brand\.jurisdictionId is not set in the state configuration \(set brand\.federalOnly to run on Federal rules alone, on purpose\)/,
   );
 });

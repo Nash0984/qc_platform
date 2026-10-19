@@ -4,9 +4,9 @@
   "brand": {
     "product": "QC Platform",
     "agency": "Delaware Department of Health and Social Services",
-    "stateFips": "10",
-    "stateName": "Delaware",
-    "stateCode": "DE",
+    "jurisdictionFips": "10",
+    "jurisdictionName": "Delaware",
+    "jurisdictionId": "DE",
     "accent": "#2c608a"
   },
   "environment": "test"

@@ -282,7 +282,7 @@ export class RuleChangeService {
         400,
       );
     if (tree.get(parsed.jurisdiction).parents.length) {
-      const own = this.cfg.brand.stateCode;
+      const own = this.cfg.brand.jurisdictionId;
       if (!own)
         throw new DomainError(
           'no_state_configured',

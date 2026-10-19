@@ -120,7 +120,7 @@ function mkCase(
 
 async function world(opts: {on?: boolean} = {}) {
   const e = await bootWorld(c => {
-    c.brand.stateCode = 'DE';
+    c.brand.jurisdictionId = 'DE';
     c.preApproval = {enabled: opts.on ?? true, sourceLabel: 'pending'};
   });
   const agency = e.cfg.agencyId;

@@ -147,7 +147,7 @@ test('X-8.2: an invalid record is refused with the review and the field named', 
     'Review 100001: dollar amounts exceed the 4-digit field',
   ]);
   assert.deepEqual(validateExport([GOOD], 2027, '4'), [
-    'State FIPS must be two digits',
+    'Jurisdiction FIPS code must be two digits',
   ]);
   assert.deepEqual(validateExport([GOOD], 1999, '24'), [
     'Fiscal year is invalid',
@@ -180,8 +180,8 @@ test('X-8.2: a text field longer than its SNAP-QCS field is refused with the rev
     buildUpload([{...GOOD, supervisor: null as unknown as string}], {
       caseType: 'Active',
       fy: 2027,
-      stateFips: '24',
-      stateName: 'Maryland',
+      jurisdictionFips: '24',
+      jurisdictionName: 'Maryland',
     }),
   );
 });
@@ -225,8 +225,8 @@ test('X-8.2: no file is produced for an invalid record', () => {
       buildUpload([{...GOOD, item8: 9 as 1}], {
         caseType: 'Active',
         fy: 2027,
-        stateFips: '24',
-        stateName: 'Maryland',
+        jurisdictionFips: '24',
+        jurisdictionName: 'Maryland',
       }),
     /^Error: Export blocked:\nReview 100001: finding must be 1-4$/,
   );
