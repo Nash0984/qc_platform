@@ -8,6 +8,38 @@
 - The web build config uses `import.meta.dirname`, which removes a Vite warning about its future config loader.
 - 2 new tests in `test/rulechanges.test.ts`. 18 focused rule change and source tests pass.
 
+## 2026-10-19 Hearings: days to carry out a decision
+
+- The default days to carry out a reversed or remanded hearing decision is now 10, down from 30.
+- 7 CFR 273.15(c)(1) says an increase "shall be reflected in the household's EBT account within 10 days of the receipt of the hearing decision".
+- An agency may still set more days in the hearing settings. The rule allows more days only to use the household's normal issuance cycle.
+- The default of 3 continuances a hearing may get stays. It is an agency choice. 7 CFR 273.15 sets no federal limit on the number of postponements.
+- A new test, `test/hearings.test.ts`, checks the 10-day default, the due date set when a reversed or remanded decision is approved, and an agency's own saved number. It runs through the API as the supervisor and the director.
+- Not fixed yet: a postponement still moves the final action date in every case. 7 CFR 273.15(c)(4) allows that only for a household request, up to 30 days.
+
+## 2026-10-19 prediction: labels come only from closed reviews, and flags stay out of per-person reports
+
+- Training labels: `loadLabelledCases` keeps only cases at or past the cleared stage.
+- A case the Regional Office returned waits until it is cleared again. It then gives the result frozen in its newest round.
+- A case with a Federal disagreement gives a label only when the arbitrator upheld the agency's finding (decision D-63, Handbook 310 section 1440).
+- Open disputes wait. Closed disputes and the other two arbitration results wait too, because the regional finding then replaces the frozen result.
+- Those cases come back once the Federal finding is stored beside the agency finding (spec row X-16.52).
+- The label query reads the cleared stage from the database function `stage_mark('cleared')`. Callers no longer pass a stage number.
+- The label query reads frozen results and disputes of the same agency only. Another agency's cases never give labels.
+- A cleared case with no frozen result now stops the load with `no_frozen_result`. The export already did the same.
+- New tests cover a released case, a returned case cleared again, each dispute ending, a second agency and a missing frozen result.
+- Per-person reports: a test checks that reviewer reports, quality assurance (QA) reports and their routes never read extra-check or pre-approval flags.
+- That test reads the flag table names from the schema. It also follows every local file those reports import.
+- The analytics routes are now in that test. QA findings used for coaching stay in the QA reports.
+- Element 110 (Age) is no longer an error element. FNS-380-1 lists error elements from 111, so it cannot carry 110.
+- Handbook 310 section 811 is headed "Age - 110". The FNS-380 worksheet has a "110 AGE" line with result codes 1 to 3.
+- Findings, Regional Office outcomes and training records refuse 110, because each checks the element code list. Tests cover all three.
+- No saved data holds element 110, because no database holds live data yet (decision D-36 on the project dashboard).
+- A test checks that the element codes in `codes.json` match the FNS-380-1 code file.
+- Docs: the eligibility-system design now says what is built, and that no federal tax information loads today.
+- Docs: the 7 CFR 277.18 note says the product owner asks each jurisdiction about funding at contract time.
+- The source list no longer says the FNS-380-1 file supplies element 110.
+
 ## 2026-10-19 rules: October 2026 amounts for Illinois, Maine and California
 
 - Illinois: 10 rules get an October 2026 amount from IDHS Manual Release #26.26 (read online, no stored copy). Utility allowances are $565 heating/cooling, $472 limited, $80 single and $69 telephone. Standard deduction $213/$225/$264/$304, shelter cap $769, homeless shelter $206, net income limit for 1 person $1,330, most for 1 person $306, least for 1 or 2 people $25.

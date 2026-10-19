@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns a State's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4).
+ * @file Turns an agency's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49).
  * @module domain/labelled_cases
- * @see X-16.1; X-16.4; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
+ * @see X-16.1; X-16.4; X-16.49; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
  * @remarks
  * Data handled: certified household figures (income, expenses, size) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Labels are aggregate inputs to training only.
  * Access: none of its own. The caller authorises the read; it is used by tools and services that hold the second_look:configure permission.
@@ -14,6 +14,7 @@ import {q} from '../db/client.js';
 import {calc, type Inputs} from './calc.js';
 import type {QcRules} from './qc_rules.js';
 import {authorizedNet, type CaseData} from './cases.js';
+import {DomainError} from './errors.js';
 import {secondLookFeatures, type CertFacts} from './second_look_features.js';
 import type {LabelledCase} from './second_look_backtest.js';
 import {caseSchema} from '../iee/canonical.js';
@@ -38,7 +39,7 @@ export type SkipReason =
   | 'not_snap'
   | 'no_tolerance';
 
-/** How a closed review becomes an error label: "fns" as the payment error rate counts it, "any_variance" for a State's stricter internal lists (config qcSafeguards.errorLabel). */
+/** How a closed review becomes an error label: "fns" as the payment error rate counts it, "any_variance" for an agency's stricter internal lists (config qcSafeguards.errorLabel). */
 export type ErrorLabelRule = 'fns' | 'any_variance';
 
 export interface LabelledSet {
@@ -66,7 +67,7 @@ export function certFactsOf(data: {
  * Builds one labelled case from a closed review. The features come from the certified (eligibility worker) figures only, never the
  * reviewer's, so the model learns what can be seen before review. The label is the final QC result counted the way the payment error rate
  * counts it (7 CFR 275.12(f)): an error is an ineligible case (Item 8 = 4) or a variance above the tolerance for the sample month. A variance
- * at or under the tolerance is not an error. When FNS has not published the tolerance for the month, the case is left out and counted. A State may choose
+ * at or under the tolerance is not an error. When FNS has not published the tolerance for the month, the case is left out and counted. An agency may choose
  * "any_variance" (config qcSafeguards.errorLabel) to also count variances at or under the tolerance.
  */
 export function labelReview(
@@ -115,9 +116,26 @@ export function labelReview(
   };
 }
 
+/** One row of the label query: the case and its latest frozen result (empty when no result was frozen). */
+interface ClosedReviewRow {
+  id: string;
+  review_no: string;
+  sample_month: string;
+  office: string;
+  data: string;
+  item8: number | null;
+  error_amount_cents: string | number | null;
+}
+
 /**
- * Every cleared, random-sample, active SNAP QC case of the agency with a frozen result, labelled. QA reviews (kind 'qa') and negative
+ * Every cleared, random-sample, active SNAP QC case of the agency, labelled from its latest frozen result. QA reviews (kind 'qa') and negative
  * cases are left out: only the random QC sample gives labels that measure the whole caseload (7 CFR 275.11).
+ * Only closed reviews give labels (X-16.49): a case must still sit at or past the cleared stage, so a case the Regional Office returned
+ * waits until it is cleared again and then gives its new final result. A case with a Federal disagreement gives a label only when the
+ * arbitrator upheld the agency's finding (Handbook 310 s.1440): while a dispute is open the result may still change, and when the regional
+ * finding stands (closed, regional finding upheld, alternate finding) the frozen result is no longer the final one, so the case waits for
+ * X-16.52 to store the Federal finding (D-63). The cleared stage is read in SQL from stage_mark('cleared'), the same mark the
+ * database protections use. A cleared case with no frozen result stops the load with 'no_frozen_result', as the export does.
  * @public The training job is to call this (plan Phase 1); no caller yet.
  */
 export async function loadLabelledCases(
@@ -130,16 +148,25 @@ export async function loadLabelledCases(
     errorLabel?: ErrorLabelRule;
   } = {},
 ): Promise<LabelledSet> {
-  const rows = await q<any>(
+  const rows = await q<ClosedReviewRow>(
     db,
-    `SELECT c.id, c.sample_month, c.office, c.data, r.item8, r.error_amount_cents
+    `SELECT c.id, c.review_no, c.sample_month, c.office, c.data, r.item8, r.error_amount_cents
       FROM cases c
-      JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id ORDER BY round DESC LIMIT 1) r ON true
+      LEFT JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id AND agency_id=c.agency_id ORDER BY round DESC LIMIT 1) r ON true
       WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active'
         AND ($2::text IS NULL OR c.sample_month >= $2) AND ($3::text IS NULL OR c.sample_month <= $3)
+        AND c.stage >= stage_mark('cleared')
+        AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.case_id=c.id AND d.agency_id=c.agency_id AND NOT (d.status='Decided' AND d.decision='State finding upheld'))
       ORDER BY c.sample_month, c.id`,
     [agencyId, opts.fromMonth ?? null, opts.toMonth ?? null],
   );
+  const missing = rows.filter(r => r.item8 === null).map(r => r.review_no);
+  if (missing.length)
+    throw new DomainError(
+      'no_frozen_result',
+      `These cases have no result frozen at clearance: ${missing.join(', ')}`,
+      409,
+    );
   const skipped: Record<SkipReason, number> = {
     no_authorized_allotment: 0,
     calculation_failed: 0,
