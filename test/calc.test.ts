@@ -103,7 +103,7 @@ test('households above 8 use the per-person increments', () => {
   assert.equal(run({hh: 9}).L[10], 6037 + 616);
 });
 
-test('tolerance: a variance equal to the threshold is not an error; $1 more is (FNS: counts only when strictly greater than $58)', () => {
+test('tolerance: a variance equal to the threshold is not an error; $1 more is (FNS: counts only when strictly greater than $59)', () => {
   const ew: Inputs = {...B, unearned: 500};
   const find = (amt: number) => {
     for (let u = 500; u < 1400; u++) {
@@ -113,10 +113,10 @@ test('tolerance: a variance equal to the threshold is not an error; $1 more is (
     }
     throw new Error('no case');
   };
-  assert.equal(P.thresh, 58);
-  const at = find(58);
+  assert.equal(P.thresh, 59);
+  const at = find(59);
   assert.equal(at.over, false);
-  const above = find(59);
+  const above = find(60);
   assert.equal(above.over, true);
 });
 test('30% net-income rounding: both state options (round up, or round the allotment down) give the same allotment', () => {

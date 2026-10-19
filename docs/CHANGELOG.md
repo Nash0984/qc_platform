@@ -1,3 +1,9 @@
+## 2026-10-19 rules: FY2027 error tolerance is $59
+
+- New rule version `snap.param.tolerance` = $59 for 2026-10-01 to 2027-09-30 (FNS Policy Memo 26-05, from the FNA error tolerance page read 2026-10-19). It is tier 1: no person has signed it off yet. Before this, a review in October 2026 or later failed with "tolerance not published".
+- A copy of the page is stored as `settings/sources/fna-snap-qc-ett-2026-10.txt` and listed in the source manifest next to the November 2025 copy.
+- Tests that assumed $58 for October 2026 now use $59. The test-only stand-in tolerance in `test/support.ts` is removed. A month after FY2027 still fails with "tolerance not published", and tests for that case now remove the FY2027 rule instead.
+
 ## 2026-10-18 database: migration login setting names
 
 - The setting `allowOwner` is now `allowMigrationLogin`, and the result `owner-mapped` is now `migration-mapped`, to match the migration login. The word "owner" no longer appears in the database login code.
