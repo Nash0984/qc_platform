@@ -10,19 +10,19 @@ Target outcome in measurable terms: a state's QC unit can sample, review, determ
 
 ## 2. Regulatory spine (verified; each is a hard requirement)
 
-| Rule                                                                                    | Source                | Platform obligation                                               |
-| --------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------- |
-| Review each sampled case; compute FNS-380 lines 1-34                                    | Handbook 310, FNS-380 | FNS-380 calculation; reproducible from inputs                     |
-| Error counts only if strictly greater than tolerance (FY2025 $57, FY2026 $58)           | PM 25-04              | tolerance is a dated parameter; FY2027 unpublished, so unverified |
-| Finalize and transmit within 115 days of end of sample month                            | 7 CFR 275.21(b)(2)    | deadline calculator, not a display field                          |
-| Arbitration: 20 calendar days                                                           | Handbook Ch.14        | dispute workflow with clock                                       |
-| Hearing request window 90 days                                                          | 7 CFR 273.15(g)       | notice templates; not the 10-day continuation window              |
-| Cost share by PER: <6% 0; 6-7.99% 5%; 8-9.99% 10%; >=10% 15%; FFY2028; delay if >13.34% | H.R.1 section 10105   | cost-share simulator on agency PER                                |
-| FY2025 national PER 10.62%                                                              | FNS                   | benchmark data, cited                                             |
-| 30% net income rounding is a state option, identical allotment either way               | 273.10(e)(2)(ii)(A)   | agency option, tested for equivalence                             |
-| Homeless deduction subtracted from net income, excludes excess shelter                  | 273.9(d)(6)(i)        | in calc; actual-cost option NOT modelled                          |
-| FY2027 COLA values                                                                      | USDA memo             | loaded, verified                                                  |
-| Reporting through SNAP-QCS; FNS-380-1 53 elements                                       | FNS                   | export module; layout unverified                                  |
+| Rule                                                                                      | Source                | Platform obligation                                                                              |
+| ----------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
+| Review each sampled case; compute FNS-380 lines 1-34                                      | Handbook 310, FNS-380 | FNS-380 calculation; reproducible from inputs                                                    |
+| Error counts only if strictly greater than tolerance (FY2025 $57, FY2026 $58, FY2027 $59) | PM 25-04, 26-05       | tolerance is a dated parameter; FY2027 $59 (PM 26-05) read from the FNA page, not yet signed off |
+| Finalize and transmit within 115 days of end of sample month                              | 7 CFR 275.21(b)(2)    | deadline calculator, not a display field                                                         |
+| Arbitration: 20 calendar days                                                             | Handbook Ch.14        | dispute workflow with clock                                                                      |
+| Hearing request window 90 days                                                            | 7 CFR 273.15(g)       | notice templates; not the 10-day continuation window                                             |
+| Cost share by PER: <6% 0; 6-7.99% 5%; 8-9.99% 10%; >=10% 15%; FFY2028; delay if >13.34%   | H.R.1 section 10105   | cost-share simulator on agency PER                                                               |
+| FY2025 national PER 10.62%                                                                | FNS                   | benchmark data, cited                                                                            |
+| 30% net income rounding is a state option, identical allotment either way                 | 273.10(e)(2)(ii)(A)   | agency option, tested for equivalence                                                            |
+| Homeless deduction subtracted from net income, excludes excess shelter                    | 273.9(d)(6)(i)        | in calc; actual-cost option NOT modelled                                                         |
+| FY2027 COLA values                                                                        | USDA memo             | loaded, verified                                                                                 |
+| Reporting through SNAP-QCS; FNS-380-1 53 elements                                         | FNS                   | export module; layout unverified                                                                 |
 
 ## 3. Actors and permissions
 
@@ -109,7 +109,7 @@ Full suite today: 246 tests, 245 pass, 1 todo; tsc clean.
 
 ## 12. Unverified or undecided (not assumed)
 
-FY2027 error tolerance; earned-income 20% rounding rule; element 110 (Age) codability; FNS-380-1 record layout; FNS-388/810/811 and Comparison II/FNS-245/74A/B forms; 6% CAP trigger definition under 275.16; the PER variance estimator formula; RFP-specific requirement IDs for Delaware HSS-25-050, Florida RFQ, Georgia, Minnesota, Pennsylvania (trace in REQUIREMENTS_TO_CODE.md before any bid claim); competitor feature parity claims beyond COMPETITOR_PARITY.md; household option to use actual homeless costs; hosting; state sampling plan; labelled outcome data; Auth0 test tenant; the 8 integration questions in synthesis/04.
+FY2027 error tolerance sign-off (read 2026-10-19, tier 1); earned-income 20% rounding rule; element 110 (Age) codability; FNS-380-1 record layout; FNS-388/810/811 and Comparison II/FNS-245/74A/B forms; 6% CAP trigger definition under 275.16; the PER variance estimator formula; RFP-specific requirement IDs for Delaware HSS-25-050, Florida RFQ, Georgia, Minnesota, Pennsylvania (trace in REQUIREMENTS_TO_CODE.md before any bid claim); competitor feature parity claims beyond COMPETITOR_PARITY.md; household option to use actual homeless costs; hosting; state sampling plan; labelled outcome data; Auth0 test tenant; the 8 integration questions in synthesis/04.
 
 ## 13. Build order implied by the spec
 

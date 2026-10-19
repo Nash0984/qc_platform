@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests variance(): the Item 8 code and error amount from EW and State QC figures, including ties, the $58 tolerance, minimum benefit and ineligible cases.
+ * @file Tests variance(): the Item 8 code and error amount from EW and State QC figures, including ties, the $59 tolerance, minimum benefit and ineligible cases.
  * @module variance.test
  * @see Handbook 310 s.1220, 1231, 1232; FNS-380-1 Item 8
  * @remarks
@@ -22,13 +22,14 @@ import {
 import {variance as varianceC} from '../src/domain/calc.js';
 import {QcRules} from '../src/domain/qc_rules.js';
 import {seedRuleSet} from '../src/rules/load.js';
+import {RuleSet} from '../src/rules/ruleset.js';
 
 /**
- * ew = EW (agency) figures = column 1; sq = State QC figures = column 2. Tolerance: error counts only when strictly greater than $58.
+ * ew = EW (agency) figures = column 1; sq = State QC figures = column 2. Tolerance: error counts only when strictly greater than $59.
  *
  * One-person household allotments used (TFP 306, std 217, no shelter), allotment = 306 - ceil(0.3 * (U - 217)):
- *   U=217 net 0    -> 306        U=317 net 100 -> 30  -> 276      U=410 net 193 -> 57.9 -> 58 -> 248
- *   U=411 net 194 -> 58.2 -> 59 -> 247      U=517 net 300 -> 90 -> 216      U=1547 net 1330 (at limit) -> 399 -> negative -> $25 minimum
+ *   U=217 net 0    -> 306        U=317 net 100 -> 30  -> 276      U=411 net 194 -> 58.2 -> 59 -> 247
+ *   U=417 net 200 -> 60 -> 246      U=517 net 300 -> 90 -> 216      U=1547 net 1330 (at limit) -> 399 -> negative -> $25 minimum
  * Ineligible one-person household: earned 1730 (gross 1730 > 1729).
  */
 const P = testParams();
@@ -50,8 +51,8 @@ const INELIG: Inputs = {...B, earned: 1730};
 
 test('fixture sanity: the hand-computed allotments above', () => {
   assert.deepEqual(
-    [217, 317, 410, 411, 517, 1547].map(x => calc(u(x), P).allot),
-    [306, 276, 248, 247, 216, 25],
+    [217, 317, 411, 417, 517, 1547].map(x => calc(u(x), P).allot),
+    [306, 276, 247, 246, 216, 25],
   );
   assert.equal(calc(INELIG, P).elig, false);
 });
@@ -72,7 +73,7 @@ describe('both eligible', () => {
     assert.equal(v.code, 1);
     assert.equal(v.amt, 0);
   });
-  // EW 306 vs SQ 276: EW issued 30 too much -> overissuance. 30 <= 58 so below the tolerance.
+  // EW 306 vs SQ 276: EW issued 30 too much -> overissuance. 30 <= 59 so below the tolerance.
   test('EW higher than SQ by 30: code 2, amount 30, diff +30, below tolerance', () => {
     const v = variance(u(217), u(317), P);
     assert.equal(v.code, 2);
@@ -87,28 +88,28 @@ describe('both eligible', () => {
     assert.equal(v.diff, -30);
     assert.equal(v.over, false);
   });
-  // EW 306 vs SQ 248 = exactly 58: not an error (strictly greater than $58 required)
-  test('overissuance of exactly $58 is not over the threshold', () => {
-    const v = variance(u(217), u(410), P);
-    assert.equal(v.amt, 58);
+  // EW 306 vs SQ 247 = exactly 59: not an error (strictly greater than $59 required)
+  test('overissuance of exactly $59 is not over the threshold', () => {
+    const v = variance(u(217), u(411), P);
+    assert.equal(v.amt, 59);
     assert.equal(v.code, 2);
     assert.equal(v.over, false);
   });
-  // EW 306 vs SQ 247 = 59
-  test('overissuance of $59 is over the threshold: code 2 and item8 2', () => {
-    const v = variance(u(217), u(411), P);
-    assert.equal(v.amt, 59);
+  // EW 306 vs SQ 246 = 60
+  test('overissuance of $60 is over the threshold: code 2 and item8 2', () => {
+    const v = variance(u(217), u(417), P);
+    assert.equal(v.amt, 60);
     assert.equal(v.code, 2);
     assert.equal(v.over, true);
     assert.equal(v.item8, 2);
   });
-  test('underissuance of exactly $58 is not over; $59 is over with item8 3', () => {
-    const at = variance(u(410), u(217), P);
-    assert.equal(at.amt, 58);
+  test('underissuance of exactly $59 is not over; $60 is over with item8 3', () => {
+    const at = variance(u(411), u(217), P);
+    assert.equal(at.amt, 59);
     assert.equal(at.code, 3);
     assert.equal(at.over, false);
-    const above = variance(u(411), u(217), P);
-    assert.equal(above.amt, 59);
+    const above = variance(u(417), u(217), P);
+    assert.equal(above.amt, 60);
     assert.equal(above.code, 3);
     assert.equal(above.over, true);
     assert.equal(above.item8, 3);
@@ -124,7 +125,7 @@ describe('both eligible', () => {
   // Handbook 310 s.1231: Item 8 code 2 = "Overissuance (regardless of the error threshold)", code 3 = "Underissuance (regardless of the
   // error threshold)"; code 1 = "Amount correct (allotment difference $0)". s.1220: differences at or below the threshold are
   // still "an overissuance or an underissuance and must be recorded on Form FNS-380-1".
-  // EW 306 vs SQ 276 is a $30 overissuance, so Item 8 must be 2 even though it is below the $58 tolerance.
+  // EW 306 vs SQ 276 is a $30 overissuance, so Item 8 must be 2 even though it is below the $59 tolerance.
   test('Item 8 for a $30 overissuance is 2, not 1 (Handbook s.1231: codes 2/3 apply regardless of the error threshold)', () => {
     const v = variance(u(217), u(317), P);
     assert.equal(v.item8, 2);
@@ -133,8 +134,8 @@ describe('both eligible', () => {
     const v = variance(u(317), u(217), P);
     assert.equal(v.item8, 3);
   });
-  test('Item 8 for a $58 overissuance (exactly at tolerance) is 2 (Handbook s.1231)', () => {
-    assert.equal(variance(u(217), u(410), P).item8, 2);
+  test('Item 8 for a $59 overissuance (exactly at tolerance) is 2 (Handbook s.1231)', () => {
+    assert.equal(variance(u(217), u(411), P).item8, 2);
   });
 });
 
@@ -149,7 +150,7 @@ describe('eligibility differs', () => {
     assert.equal(v.diff, 306);
   });
   // s.1220: "For cases that are ineligible, the total allotment amount is issued in error, regardless of whether it exceeds the error threshold."
-  test('EW eligible with the $25 minimum benefit, SQ ineligible: still code 4 and over although 25 < 58', () => {
+  test('EW eligible with the $25 minimum benefit, SQ ineligible: still code 4 and over although 25 < 59', () => {
     const v = variance(u(1547), INELIG, P);
     assert.equal(v.a.allot, 25);
     assert.equal(v.amt, 25);
@@ -209,7 +210,7 @@ describe('properties', () => {
     medical: r() < 0.3 ? Math.floor(r() * 300) : 0,
   });
 
-  test('structural invariants: amount >= 0, diff = a - b, code in 1..4, over iff code 4 or amount > 58, item8 = code when over', () => {
+  test('structural invariants: amount >= 0, diff = a - b, code in 1..4, over iff code 4 or amount > 59, item8 = code when over', () => {
     const r = rng(11);
     for (let k = 0; k < 3000; k++) {
       const ew = gen(r),
@@ -218,7 +219,7 @@ describe('properties', () => {
       assert.ok(v.amt >= 0);
       assert.equal(v.diff, v.a.allot - v.b.allot);
       assert.ok([1, 2, 3, 4].includes(v.code));
-      assert.equal(v.over, v.code === 4 || v.amt > 58);
+      assert.equal(v.over, v.code === 4 || v.amt > 59);
       if (v.over) assert.equal(v.item8, v.code);
       if (v.code === 1) assert.equal(v.amt, 0);
     }
@@ -257,9 +258,22 @@ describe('properties', () => {
   });
 });
 
-describe('tolerance not published (FY2027 months)', () => {
-  const ctxFor = (m: string) => new QcRules(seedRuleSet()).context(m);
-  test('before FY2027 the tolerance is known and over is decided', () => {
+describe('tolerance not published', () => {
+  // The shipped rules with the FY2027 tolerance taken out, as they stood before FNS published it.
+  const unpublished = () =>
+    new RuleSet(
+      seedRuleSet()
+        .all()
+        .filter(
+          r =>
+            !(
+              r.id === 'snap.param.tolerance' &&
+              r.effective.from === '2026-10-01'
+            ),
+        ),
+    );
+  const ctxFor = (m: string) => new QcRules(unpublished()).context(m);
+  test('within FY2026 the tolerance is known and over is decided', () => {
     const v = varianceC(toCents(u(217)), toCents(u(317)), ctxFor('2026-09'));
     assert.equal(v.toleranceKnown, true);
     assert.equal(v.over, false);

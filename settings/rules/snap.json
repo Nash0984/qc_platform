@@ -892,6 +892,41 @@
       "jurisdiction": "US",
       "program": "SNAP",
       "status": "active",
+      "id": "snap.param.tolerance",
+      "kind": "parameter",
+      "title": "QC error tolerance threshold",
+      "description": "A variance counts as an error only when strictly greater than this amount. Ineligible cases (Item 8 code 4) always count.",
+      "unit": "cents",
+      "value": 5900,
+      "effective": {
+        "from": "2026-10-01",
+        "to": "2027-09-30"
+      },
+      "source": {
+        "citation": "SNAP QC error tolerance threshold, FY2027 (PM 26-05); FNA error tolerance threshold page",
+        "snippet": "Fiscal Year Threshold Amount Policy Memo 2027 $59 PM 26-05 2026 $58 PM 25-04",
+        "tier": 1,
+        "snippetHash": "ca7179e35d9e1b258d97f66dc8068aac877c90f7141d83a2edb0fbdcf8ef96df",
+        "governing": [
+          {
+            "identity": "fna-snap-qc-ett",
+            "citation": "FNA SNAP QC error tolerance threshold page",
+            "documentType": "notice",
+            "url": "https://www.fna.usda.gov/snap/qc/ett",
+            "retrievedAt": "2026-10-19",
+            "role": "adds_or_changes_requirement",
+            "roleExplanation": "SNAP Quality Control - Error Tolerance Threshold publishes the figure recorded in this rule (QC error tolerance threshold)",
+            "sha256": "sha256:5b9550b3340cb52d71a360dbf404bd1f730fabafc39fae196716759435d8882b",
+            "reviewedBy": "Claude, read of the FNA page on 2026-10-19; awaiting sign-off by graham.oneill@gmail.com"
+          }
+        ]
+      },
+      "notes": "Threshold amount and policy memo number from the FNA page (read 2026-10-19). The page does not state the start date; it is the start of the federal fiscal year. Tier 1: not yet signed off through the rule-change flow."
+    },
+    {
+      "jurisdiction": "US",
+      "program": "SNAP",
+      "status": "active",
       "id": "snap.param.earned_ded_pct",
       "kind": "parameter",
       "title": "Earned income deduction rate",

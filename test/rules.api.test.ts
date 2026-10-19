@@ -30,12 +30,10 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.ok(tfp, 'the food plan cost is in force today');
   assert.equal(tfp.jurisdiction, 'US');
   assert.equal(typeof tfp.tier, 'number');
-  assert.ok(
-    !list.json.rows.some(
-      (r: any) => r.id === 'snap.param.tolerance' && r.inForce,
-    ),
-    'no tolerance is shown in force until FNS publishes the FY2027 threshold',
+  const tolerance = list.json.rows.find(
+    (r: any) => r.id === 'snap.param.tolerance' && r.inForce,
   );
+  assert.ok(tolerance, 'the FY2027 tolerance is in force today');
 
   const one = await e.call(jar, 'GET', '/api/rules/snap.param.tolerance');
   assert.equal(one.status, 200);
