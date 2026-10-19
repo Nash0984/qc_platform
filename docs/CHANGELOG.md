@@ -4,6 +4,7 @@
 - 7 CFR 273.15(c)(1) says an increase "shall be reflected in the household's EBT account within 10 days of the receipt of the hearing decision".
 - An agency may still set more days in the hearing settings. The rule allows more days only to use the household's normal issuance cycle.
 - The default of 3 continuances a hearing may get stays. It is an agency choice. 7 CFR 273.15 sets no federal limit on the number of postponements.
+- A new test, `test/hearings.test.ts`, checks the 10-day default, the due date set when a reversed or remanded decision is approved, and an agency's own saved number. It runs through the API as the supervisor and the director.
 - Not fixed yet: a postponement still moves the final action date in every case. 7 CFR 273.15(c)(4) allows that only for a household request, up to 30 days.
 
 ## 2026-10-19 prediction: labels come only from closed reviews, and flags stay out of per-person reports
