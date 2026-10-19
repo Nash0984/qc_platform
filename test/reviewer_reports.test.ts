@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests reviewer reports computed from stored case history: activity, monthly submitted and returned counts with CSV, and the error-type report limited to the reviewer's own supervisor.
+ * @file Tests reviewer reports computed from stored case history: activity, monthly submitted and returned counts with CSV, and the error-type report limited to the reviewer's own supervisor; and that no per-person report reads extra-check or pre-approval flags (X-16.35).
  * @module reviewer_reports.test
- * @see DO-4
+ * @see DO-4; X-16.35
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor and director.
@@ -15,6 +15,9 @@ import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {ReviewerReportService} from '../src/domain/reviewer_reports.js';
 import {q} from '../src/db/client.js';
+import {existsSync, readFileSync} from 'node:fs';
+import {dirname, relative, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -127,7 +130,7 @@ test('monthly: submitted, returned and the returned rate, and a CSV for export',
   assert.equal(may.returned, 1);
   assert.ok(may.submitted >= 1);
   assert.match(
-    ReviewerReportService_csv(m),
+    ReviewerReportService.monthlyCsv(m),
     /^month,submitted,returned,avg_review_days,returned_rate\n2026-05,/,
   );
 });
@@ -158,5 +161,56 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
-import {ReviewerReportService as R} from '../src/domain/reviewer_reports.js';
-const ReviewerReportService_csv = R.monthlyCsv;
+test('X-16.35: no per-person report reads extra-check or pre-approval flags or their outcomes', () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const schema = readFileSync(resolve(root, 'src/db/schema.sql'), 'utf8');
+  // Every flag and outcome table, read from the schema so a new table is covered without editing this test.
+  const tables = [
+    ...schema.matchAll(
+      /CREATE TABLE IF NOT EXISTS ((?:preapproval|second_look)_\w+)/g,
+    ),
+  ].map(m => m[1]);
+  assert.ok(tables.includes('preapproval_flags'), 'flag tables found');
+  assert.ok(tables.includes('second_look_predictions'), 'flag tables found');
+  const readsTable = new RegExp(`\\b(?:${tables.join('|')})\\b`);
+  // The services that read those tables (SecondLookService, PreApprovalService and their evidence and settings services).
+  const flagService = /\b(?:SecondLook|PreApproval)\w*Service\b/;
+  // In the per-person files themselves, any extra-check or pre-approval name at all.
+  const anyFlagName = /second_?look|secondLook|pre_?approval|preApproval/i;
+  // The modules that build per-person reports: reviewer coaching reports, QA reports by worker, and the routes that serve them.
+  const perPerson = [
+    'src/domain/reviewer_reports.ts',
+    'src/domain/qa_reports.ts',
+    'src/routes/reports.ts',
+    'src/routes/qa.ts',
+    'src/routes/analytics.ts',
+  ].map(f => resolve(root, f));
+  for (const f of perPerson)
+    assert.doesNotMatch(
+      readFileSync(f, 'utf8'),
+      anyFlagName,
+      `${relative(root, f)} must not name extra-check or pre-approval flags (X-16.35)`,
+    );
+  // Every local module those files import, followed through relative import paths.
+  const seen = new Set<string>();
+  const todo = [...perPerson];
+  while (todo.length) {
+    const f = todo.pop()!;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const text = readFileSync(f, 'utf8');
+    for (const re of [readsTable, flagService])
+      assert.doesNotMatch(
+        text,
+        re,
+        `${relative(root, f)} is imported by a per-person report and must not read flags or their outcomes (X-16.35)`,
+      );
+    for (const m of text.matchAll(
+      /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g,
+    )) {
+      const dep = resolve(dirname(f), m[1]).replace(/\.js$/, '.ts');
+      if (dep.endsWith('.ts') && existsSync(dep)) todo.push(dep);
+    }
+  }
+  assert.ok(seen.size > perPerson.length, 'imports were followed');
+});
