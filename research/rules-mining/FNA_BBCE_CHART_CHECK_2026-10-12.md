@@ -1,5 +1,5 @@
 # BBCE chart, checked 2026-10-12
-Source: https://www.fna.usda.gov/snap/broad-based-categorical-eligibility ("Page updated: June 29, 2026"), fetched 2026-10-12 via TinyFish (markdown, verbatim table). Excerpt for target jurisdictions only; full stored copy not yet added to config/sources.
+Source: https://www.fna.usda.gov/snap/broad-based-categorical-eligibility ("Page updated: June 29, 2026"), fetched 2026-10-12 via TinyFish (markdown, verbatim table). Excerpt for target jurisdictions only; full stored copy not yet added to settings/sources.
 Gross income limit of the TANF/MOE program, percent of FPG:
 
 Arizona | All households are eligible (referral on application) | No limit on assets | 200%

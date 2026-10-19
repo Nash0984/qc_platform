@@ -22,7 +22,7 @@ import type {Principal} from '../src/policy/permissions.js';
 
 const base = JSON.parse(
   readFileSync(
-    new URL('../config/iee/composite-test.json', import.meta.url),
+    new URL('../settings/iee/composite-test.json', import.meta.url),
     'utf8',
   ),
 );

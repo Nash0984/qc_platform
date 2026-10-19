@@ -9,14 +9,8 @@
  * Access: none - pure re-export.
  */
 export * from './types.js';
-export {RuleSet, type FloorComparison} from './ruleset.js';
-export {
-  JurisdictionTree,
-  JurisdictionError,
-  loadJurisdictions,
-  deliveredJurisdictions,
-  type Jurisdiction,
-} from './jurisdictions.js';
+export {RuleSet} from './ruleset.js';
+export {JurisdictionTree, deliveredJurisdictions} from './jurisdictions.js';
 export {evaluate, flipPoint} from './evaluate.js';
 export {pct} from './expr.js';
 export {exprProblems} from './rule_expression_check.js';

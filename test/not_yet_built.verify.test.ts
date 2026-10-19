@@ -193,7 +193,7 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
 test('X-21.3: a release is a versioned package that lists the rule editions it carries', async () => {
   const {buildReleasePackage} =
     await import('../src/domain/release_package.js');
-  const rulesDir = new URL('../config/rules/', import.meta.url);
+  const rulesDir = new URL('../settings/rules/', import.meta.url);
   const version = JSON.parse(
     readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
   ).version;
@@ -215,7 +215,7 @@ test('X-21.3: a release is a versioned package that lists the rule editions it c
   assert.equal(m.version, version);
   assert.equal(m.commit, input.commit);
   assert.equal(m.changeNotes.latest, '2026-10-17 Release');
-  // Every rule edition in config/rules, once, with its effective dates and source hash.
+  // Every rule edition in settings/rules, once, with its effective dates and source hash.
   const rules = readRuleFiles();
   assert.equal(m.editions.length, rules.length);
   for (const {file, rule} of rules) {

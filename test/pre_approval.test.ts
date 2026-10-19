@@ -537,7 +537,7 @@ test('the service never names the QC sample, due dates, documents, letters or th
   assert.doesNotMatch(block, /REFERENCES\s+(cases|hitl_tasks|documents)\b/i);
   const base = JSON.parse(
     readFileSync(
-      new URL('../config/policy/base.json', import.meta.url),
+      new URL('../settings/policy/base.json', import.meta.url),
       'utf8',
     ),
   ).roles as Record<string, {permissions: string[]}>;

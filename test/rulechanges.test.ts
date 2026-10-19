@@ -498,7 +498,7 @@ test('the database itself refuses an app-written tier 0 rule without governing s
   await assert.rejects(
     () =>
       e.db.query(
-        "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record,seeded_from) VALUES ('z|US|2026-10-01','z','US','SNAP','parameter','draft',1,'2026-10-01','{\"source\":{}}'::jsonb,'config/rules/x.json')",
+        "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record,seeded_from) VALUES ('z|US|2026-10-01','z','US','SNAP','parameter','draft',1,'2026-10-01','{\"source\":{}}'::jsonb,'settings/rules/x.json')",
       ),
     'seeded rules at tier 0 or 1 need governing sources too',
   );

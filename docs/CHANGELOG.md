@@ -1,8 +1,14 @@
+## 2026-10-18 Folders: config is now settings
+
+- `config/` is now `settings/`. `config/states/` is now `settings/agencies/`, one folder per agency. The jurisdiction list moved out of the settings: `config/jurisdictions/jurisdictions.json` is now `reference_data/jurisdictions.json`, because it is data the platform reads, not a setting an agency tunes.
+- 72 files of path references, the license annotations (`REUSE.toml`) and the NIST control map use the new paths. The `/api/config/...` routes keep their names. The `src/config.ts` module keeps its name for now.
+- Unused re-exports in `src/rules/index.ts` removed so the dead-code check passes. 496 focused tests pass.
+
 ## 2026-10-18 State names in settings and rules say jurisdiction
 
 - Rule authority labels: `state_only` is now `jurisdiction_only` and `state_set_fns_approved` is now `jurisdiction_set_fns_approved`. The 3 New York City utility allowance rules carry the second label (NY OTDA GIS 25DC059).
 - Agency settings: `brand.stateCode` is now `brand.jurisdictionId`, `brand.stateName` is `brand.jurisdictionName`, and `brand.stateFips` is `brand.jurisdictionFips`. The SNAPQCS export error reads "Jurisdiction FIPS code must be two digits".
-- Not yet renamed: the `config/states` folder, `federalOnly`, and the `stateCode` and `state_code` names in the eligibility system pages, routes and tables.
+- Not yet renamed: the `settings/agencies` folder, `federalOnly`, and the `stateCode` and `state_code` names in the eligibility system pages, routes and tables.
 
 ## 2026-10-18 database: the schema file is `schema.sql`
 
@@ -29,8 +35,8 @@
 - X-21.1: new `outboundHosts` in `deployment.json` (`src/config.ts`), a list of host names or host:port. The default is empty, so nothing leaves a deployment until the State lists a host. Entries with a scheme, path or wildcard are refused.
 - Start-up refuses a configuration whose sign-in provider issuer or hosted AI provider (`policyChat.provider`) is not on the list. The mail server, text gateway and security log collector are checked when they start.
 - One shared check, `src/outbound.ts` (`checkOutbound`, `guardFetch`), sits in front of every outbound call: AI providers, the open-source mail and text provider, the security log export, OIDC discovery, token and signing-key calls (openid-client and jose `customFetch`), extract loads, and interpreter booking (a provider now receives a guarded `fetch`). A refused call returns `OUTBOUND_HOST_BLOCKED`.
-- `config/states/dev-keycloak` lists `localhost:8080`, its Keycloak.
-- X-21.3: `npm run release:manifest` (`scripts/release_manifest.ts`, `src/domain/release_package.ts`) writes the release package manifest: app version, commit, change notes hash, each rule file hash, and every rule edition in `config/rules` with its effective dates, source hash and record hash. 971 editions in 19 files at this commit. The system has no self-update path; the State applies a package on its own schedule.
+- `settings/agencies/dev-keycloak` lists `localhost:8080`, its Keycloak.
+- X-21.3: `npm run release:manifest` (`scripts/release_manifest.ts`, `src/domain/release_package.ts`) writes the release package manifest: app version, commit, change notes hash, each rule file hash, and every rule edition in `settings/rules` with its effective dates, source hash and record hash. 971 editions in 19 files at this commit. The system has no self-update path; the State applies a package on its own schedule.
 - Checked: `test/not_yet_built.verify.test.ts` X-21.1 (full review cycle through release with every host blocked except the State's list) and X-21.3 now pass.
 
 ## 2026-10-14 Extra checks before approval (task 246)
@@ -235,7 +241,7 @@ Each State picks its letter languages from a names-and-codes list and types its 
 
 ## 2026-10-14 X-1.1, X-1.2 confirmed; production needs QCP_STATE
 
-- X-1.1 is built: a State is `deployment.json` plus `policy.json` under `config/states/<state>`. X-1.2 is built: production refuses to start without `brand.jurisdictionId` unless `brand.federalOnly` is set. Gap closed: production also refuses to start when `QCP_STATE` is not set, so it can no longer fall back to the demonstration State. Every State folder we ship now passes the rule: `de` has `stateCode` DE; `demo` has no real State, so it is marked `federalOnly` on purpose (its behaviour is unchanged, since it never had a code).
+- X-1.1 is built: a State is `deployment.json` plus `policy.json` under `settings/agencies/<state>`. X-1.2 is built: production refuses to start without `brand.jurisdictionId` unless `brand.federalOnly` is set. Gap closed: production also refuses to start when `QCP_STATE` is not set, so it can no longer fall back to the demonstration State. Every State folder we ship now passes the rule: `de` has `stateCode` DE; `demo` has no real State, so it is marked `federalOnly` on purpose (its behaviour is unchanged, since it never had a code).
 
 ## 2026-10-14 security and operations: DE-6.5, DE-6.7, DE-6.8, DE-10.5
 
@@ -327,11 +333,11 @@ Each State picks its letter languages from a names-and-codes list and types its 
 ## 2026-10-14 extra check list: docs corrected, Georgetown file retired
 
 - ARCHITECTURE.md, NORTH_STAR_TECHNICAL.md, COMPETITOR_PARITY.md and test/README.rule-engine.md no longer say the extra check list is Built. They now say slices 1 to 5 exist as services only (no routes or screens), untrained and not back-tested; slices 6 to 9 are not built. The README lists the screen tests instead of the deleted test/risk.test.ts.
-- config/screening/georgetown-trees.json and tools/trees (the scripts that built it) are removed; the hand-transcribed trees had errors and no licence text. The Giannella snap_qc v2.7.0 lists replace them. Both stay in git history.
+- settings/screening/georgetown-trees.json and tools/trees (the scripts that built it) are removed; the hand-transcribed trees had errors and no licence text. The Giannella snap_qc v2.7.0 lists replace them. Both stay in git history.
 
 ## 2026-10-14 Kansas sampling plan rules, start-date corrections reach existing databases, LIHEAP rules bounded
 
-- config/rules/snap-state-sampling-ks.json: 13 Kansas rules from the FFY2025 sampling plan (reduced active option and 1,020 minimum, 680 negative minimum, precision waivers, strata, systematic random selection, random-start source, KEES frame, repeat selections, 115-day completion, 36-month retention, 10-day FR300/FR301 report). Quotes checked against the PDF text on 2026-10-13; tier 2; start 2024-07-01 (the plan header date, earliest proven). Delaware and Pennsylvania have no plan on file, so no rules were made for them.
+- settings/rules/snap-state-sampling-ks.json: 13 Kansas rules from the FFY2025 sampling plan (reduced active option and 1,020 minimum, 680 negative minimum, precision waivers, strata, systematic random selection, random-start source, KEES frame, repeat selections, 115-day completion, 36-month retention, 10-day FR300/FR301 report). Quotes checked against the PDF text on 2026-10-13; tier 2; start 2024-07-01 (the plan header date, earliest proven). Delaware and Pennsylvania have no plan on file, so no rules were made for them.
 - The seed now corrects the start date of a rule already in the database when it was seeded from a file, was never edited in the app, and differs from the file only in start date and notes. Each correction is recorded in rule_start_corrections (migration 036, append-only). Any other existing row is still never changed.
 - The six LIHEAP State rules (DE, IL, MD, NJ, NY, PA) are active but end 2025-07-03, the day before P.L. 119-21 s. 10103 took effect, so they describe the past and can never override the current federal rule. A database seeded earlier keeps them as drafts until the change is approved through the rule-change queue (HG-7).
 
@@ -346,7 +352,7 @@ Each State picks its letter languages from a names-and-codes list and types its 
 
 ## 2026-10-14 sampling-plan rules from the stored federal text
 
-- 10 federal rules added to config/rules/snap-qc-sampling.json from 7 CFR 275.11 and 272.2(e)(4): monthly draws, no substitution, reselected cases reviewed each time, under- and oversampling corrections, the reduced-sample statement, FNS approval of alternative designs, and the 60-day (initial or major change) and 30-day (minor change) plan submission deadlines. Each quote was checked against the stored text. Tier 2, effective date set to the earliest and to be confirmed, as for the existing sample-size rules.
+- 10 federal rules added to settings/rules/snap-qc-sampling.json from 7 CFR 275.11 and 272.2(e)(4): monthly draws, no substitution, reselected cases reviewed each time, under- and oversampling corrections, the reduced-sample statement, FNS approval of alternative designs, and the 60-day (initial or major change) and 30-day (minor change) plan submission deadlines. Each quote was checked against the stored text. Tier 2, effective date set to the earliest and to be confirmed, as for the existing sample-size rules.
 - State sampling plans are not public for most States (trial: Kansas FY2025 found; Delaware and Pennsylvania not published). FNS Handbook 311 (March 1990) full text not located.
 
 ## 2026-10-14 IEE recompute of every loaded case
@@ -441,7 +447,7 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 - Added `src/iee/`: canonical case model v1 (every fact a value or unavailable with a reason; whole cents; per-field provenance S/J/R), delimited / fixed-width / JSON-lines readers (bad header, wrong trailer, empty or binary file refuse the whole file; bad rows are rejected by line number alone), a declarative per-State mapper (money needs a declared unit; unmapped code is unavailable; duplicates and orphans rejected; case number kept only as a keyed digest), `toEngine` (calc inputs, screen facts, agency figures, independent recompute and variance), and an append-only extract store (in the baseline schema) that recognises a repeat load of the same bytes and audits every load and refusal.
 - Permissions: `iee:read` (director, policy staff, FNS reviewer), `iee:load` (director), `iee:configure` (system admin; not yet used).
 - The extra check list's `certFacts()` now reads the case's canonical IEE record when it has one; a case without one still reads unavailable for the facts only that record carries.
-- Example IEE: `config/iee/composite-test.json` (test-only mapping, refused in production) with a deterministic generator in `test/iee/composite.ts`.
+- Example IEE: `settings/iee/composite-test.json` (test-only mapping, refused in production) with a deterministic generator in `test/iee/composite.ts`.
 - Not yet: connector kinds beyond an uploaded file, the parameter resolver, `iee:configure` publication gate, routes and screens, a hand-worked golden set, failure-injection conformance suite.
 
 ## 2026-10-13 IEE mapping registry, State parameters, connectors
@@ -462,6 +468,6 @@ USWDS's precompiled CSS still named Source Sans Pro Web in 61 rules and Merriwea
 
 - Policy chat rebuilt as a conversation: threads, follow-ups read in context, sources first then the answer, citation side panel, case in view, a recorded decision on each answer (used, not useful, wrong). Sources now carry a State tag so a State sees federal material and its own only. Hosted model providers (Anthropic, OpenAI, Gemini, any OpenAI-compatible server) are registered and stay off until named in config with a key in the environment.
 - S-19: `/api/ops/security-review` builds the biennial security review evidence package (JSON, or `?format=md`), mapped to 7 CFR 277.18(m).
-- S-9: `config/compliance/nist-800-53-moderate.json` (53 controls with evidence pointers) and the generated `docs/NIST_800_53_MAP.md`, with a GovRAMP gap list.
+- S-9: `settings/compliance/nist-800-53-moderate.json` (53 controls with evidence pointers) and the generated `docs/NIST_800_53_MAP.md`, with a GovRAMP gap list.
 - S-16, S-18: `docs/OWNERSHIP_AND_LICENSING_277_18.md`, draft contract clauses for counsel.
 - DQ-6: `scripts/load_test.ts` and `docs/LOAD_TEST.md`; `scripts/browser_check.py` saves real-browser screenshots to `docs/browser-evidence`.

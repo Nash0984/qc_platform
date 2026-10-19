@@ -132,13 +132,15 @@ export function codeWords(file: string, text: string): Set<string> {
   return out;
 }
 
-/** Spec requirement ids from the exported snapshot (config/spec/row-ids.json) and human gate ids from the policy file. */
+/** Spec requirement ids from the exported snapshot (settings/spec/row-ids.json) and human gate ids from the policy file. */
 export function knownReferences(): {
   prefixes: Set<string>;
   ids: Set<string>;
   gates: Set<string>;
 } {
-  const spec = JSON.parse(readFileSync('config/spec/row-ids.json', 'utf8')) as {
+  const spec = JSON.parse(
+    readFileSync('settings/spec/row-ids.json', 'utf8'),
+  ) as {
     prefixes: string[];
     ids: string[];
   };
@@ -154,7 +156,7 @@ export function knownReferences(): {
       }
     }
   };
-  walk(JSON.parse(readFileSync('config/policy/base.json', 'utf8')));
+  walk(JSON.parse(readFileSync('settings/policy/base.json', 'utf8')));
   return {prefixes: new Set(spec.prefixes), ids: new Set(spec.ids), gates};
 }
 
@@ -197,7 +199,7 @@ export function reuseOverlaps(files = sourceFiles()): Problem[] {
     }));
 }
 
-/** Permission ids the platform defines (config/policy/base.json), used to catch an Access line that no longer matches the code. */
+/** Permission ids the platform defines (settings/policy/base.json), used to catch an Access line that no longer matches the code. */
 function knownPermissions(): Set<string> {
   const out = new Set<string>();
   const walk = (v: unknown) => {
@@ -206,7 +208,7 @@ function knownPermissions(): Set<string> {
     } else if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
-  walk(JSON.parse(readFileSync('config/policy/base.json', 'utf8')));
+  walk(JSON.parse(readFileSync('settings/policy/base.json', 'utf8')));
   return out;
 }
 
@@ -291,13 +293,13 @@ export function checkFile(
         if (!refs.gates.has(id))
           out.push(
             bad(
-              `@see names ${id}, which is not a human gate in config/policy/base.json`,
+              `@see names ${id}, which is not a human gate in settings/policy/base.json`,
             ),
           );
       } else if (refs.prefixes.has(x[1]!) && !specIdExists(id, refs.ids))
         out.push(
           bad(
-            `@see names ${id}, which is not a row in the requirements spec (config/spec/row-ids.json)`,
+            `@see names ${id}, which is not a row in the requirements spec (settings/spec/row-ids.json)`,
           ),
         );
     }

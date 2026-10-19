@@ -1,5 +1,5 @@
 {
-  "$comment": "DRAFT, NOT LOADED. The loader reads config/rules/*.json only. Tiers come from press descriptions of H.R.1 s.10105 (USDA June 2026 release), not from the statute text or a checked FNS notice. Move to config/rules only after the statute text is read and the tier is 0 or 1.",
+  "$comment": "DRAFT, NOT LOADED. The loader reads settings/rules/*.json only. Tiers come from press descriptions of H.R.1 s.10105 (USDA June 2026 release), not from the statute text or a checked FNS notice. Move to settings/rules only after the statute text is read and the tier is 0 or 1.",
   "rules": [
     {
       "layer": "federal", "jurisdiction": "US", "program": "SNAP", "status": "draft",

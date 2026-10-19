@@ -4,7 +4,7 @@
 /**
  * @file Sanity tests on the shipped state and national payment error rate data files: 53 jurisdictions per year, over plus under within rounding of the rate, and national splits.
  * @module error_rate_data.test
- * @see config/data/snap-state-error-rates.json; config/data/snap-national-error-rates.json
+ * @see settings/data/snap-state-error-rates.json; settings/data/snap-national-error-rates.json
  * @remarks
  * Data handled: none (published aggregate rates).
  * Access: none - pure computation.
@@ -21,7 +21,7 @@ type Row = {
   paymentErrorRatePct: number;
 };
 const states: {rows: Row[]} = JSON.parse(
-  readFileSync('config/data/snap-state-error-rates.json', 'utf8'),
+  readFileSync('settings/data/snap-state-error-rates.json', 'utf8'),
 );
 const national: {
   rows: {
@@ -31,7 +31,7 @@ const national: {
     underpaymentPct?: number | null;
   }[];
 } = JSON.parse(
-  readFileSync('config/data/snap-national-error-rates.json', 'utf8'),
+  readFileSync('settings/data/snap-national-error-rates.json', 'utf8'),
 );
 
 test('each year has the 53 QC jurisdictions', () => {

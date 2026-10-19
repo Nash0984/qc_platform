@@ -4,7 +4,7 @@
 /**
  * @file The jurisdiction tree: every governing unit that can issue a rule (federal, State, territory, tribal nation, county, city), with its parents as data. Gives the chain of jurisdictions above one jurisdiction, nearest first, which rule resolution walks.
  * @module rules/jurisdictions
- * @see docs/rules-layout.md; config/jurisdictions/jurisdictions.json
+ * @see docs/rules-layout.md; reference_data/jurisdictions.json
  * @remarks
  * Data handled: none - jurisdiction names and parent links only.
  * Access: none - pure computation; the loader reads one local file.
@@ -121,12 +121,9 @@ export class JurisdictionTree {
   }
 }
 
-/** The tree delivered with the product: config/jurisdictions/jurisdictions.json. */
+/** The tree delivered with the product: reference_data/jurisdictions.json. */
 export function loadJurisdictions(
-  file = new URL(
-    '../../config/jurisdictions/jurisdictions.json',
-    import.meta.url,
-  ),
+  file = new URL('../../reference_data/jurisdictions.json', import.meta.url),
 ): JurisdictionTree {
   const j = JSON.parse(readFileSync(file, 'utf8'));
   if (!Array.isArray(j.jurisdictions))

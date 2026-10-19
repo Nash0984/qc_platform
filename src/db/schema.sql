@@ -309,7 +309,7 @@ CREATE TABLE IF NOT EXISTS disputes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- ===== Creates rule_records, where rule data lives in the database; config/rules/*.json only seeds rows that do not yet exist
+-- ===== Creates rule_records, where rule data lives in the database; settings/rules/*.json only seeds rows that do not yet exist
 CREATE OR REPLACE FUNCTION rule_governing_valid(sources jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
   SELECT COALESCE(
     jsonb_typeof(sources) = 'array' AND jsonb_array_length(sources) > 0
@@ -335,7 +335,7 @@ $$;
 CREATE TABLE IF NOT EXISTS rule_records (
   rule_key     TEXT PRIMARY KEY,            -- id | jurisdiction | effective.from
   id           TEXT NOT NULL,
-  jurisdiction TEXT NOT NULL,               -- the jurisdiction that issued the rule (config/jurisdictions/jurisdictions.json)
+  jurisdiction TEXT NOT NULL,               -- the jurisdiction that issued the rule (reference_data/jurisdictions.json)
   program      TEXT NOT NULL,
   kind         TEXT NOT NULL,
   status       TEXT NOT NULL,
@@ -1186,7 +1186,7 @@ CREATE TABLE IF NOT EXISTS document_requirements (
   accepted_types text[] NOT NULL,           -- document subtypes that satisfy it
   max_age_days integer,                     -- staleness window; null = does not go stale
   basis text,                               -- citation text, e.g. 7 CFR 273.24(c)
-  basis_source_id text,                     -- stored source (config/sources) the quote was checked against
+  basis_source_id text,                     -- stored source (settings/sources) the quote was checked against
   basis_quote text,                         -- text that appears verbatim in that source
   rule_id text,                             -- optional link to a rule in the rules engine
   status text NOT NULL CHECK (status IN ('candidate','approved','retired')) DEFAULT 'candidate',

@@ -22,7 +22,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** A copy of the demonstration State folder with the brand block changed. */
 function stateFolder(brand: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), 'state-'));
-  cpSync(join(ROOT, 'config/states/demo'), dir, {recursive: true});
+  cpSync(join(ROOT, 'settings/agencies/demo'), dir, {recursive: true});
   const f = join(dir, 'deployment.json');
   const dep = JSON.parse(readFileSync(f, 'utf8'));
   dep.brand = {
@@ -34,7 +34,7 @@ function stateFolder(brand: Record<string, unknown>): string {
   writeFileSync(f, JSON.stringify(dep));
   const pf = join(dir, 'policy.json');
   const pol = JSON.parse(readFileSync(pf, 'utf8'));
-  pol.extends = join(ROOT, 'config/policy/base.json');
+  pol.extends = join(ROOT, 'settings/policy/base.json');
   writeFileSync(pf, JSON.stringify(pol));
   return dir;
 }

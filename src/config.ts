@@ -4,7 +4,7 @@
 /**
  * @file Loads and validates a State's configuration (deployment.json and policy.json, merged over the shared base policy) and checks invariants such as human-only decision gates and that every host the deployment file names for an outbound call is on its outboundHosts list (X-21.1).
  * @module config
- * @see X-1.1 (named in this file); X-21.1; config/policy/base.json; config/states
+ * @see X-1.1 (named in this file); X-21.1; settings/policy/base.json; settings/agencies
  * @remarks
  * Data handled: none - roles, workflow and policy settings only; provider secrets are read from the environment by other files.
  * Access: none - read at start-up. A State's brand color must be a USWDS system color. It checks that the finding permissions (finding:read:own, finding:read:team) belong only to staff-scoped roles, that case:read:grade belongs only to reviewer roles, and that `gradeReads` names only the State's grades and never lets a grade read itself.
@@ -25,7 +25,7 @@ const USWDS_COLORS = new Set<string>(
       readFileSync(
         resolve(
           dirname(fileURLToPath(import.meta.url)),
-          '../config/design/uswds-system-colors.json',
+          '../settings/design/uswds-system-colors.json',
         ),
         'utf8',
       ),
@@ -89,13 +89,13 @@ export const AgencyConfigSchema = z.object({
     jurisdictionId: z.string().length(2).optional(),
     /** Set true to run on Federal rules alone, on purpose. Without it, a production deployment must name its State. */ federalOnly:
       z.boolean().optional(),
-    /** Menu brand color. It must be a USWDS system color (config/design/uswds-system-colors.json), so every State stays inside the federal design system. */
+    /** Menu brand color. It must be a USWDS system color (settings/design/uswds-system-colors.json), so every State stays inside the federal design system. */
     accent: z
       .string()
       .regex(/^#[0-9a-f]{6}$/i, 'Use a six-digit hex color')
       .refine(
         v => USWDS_COLORS.has(v.toLowerCase()),
-        'Use a USWDS system color; see config/design/uswds-system-colors.json',
+        'Use a USWDS system color; see settings/design/uswds-system-colors.json',
       ),
     /** Where the State's logo is served from: a path on this site that starts with one slash, because the page security policy blocks images from other hosts. Screens show the agency name as text when it is empty. */
     logoUrl: z
@@ -303,13 +303,13 @@ export const AgencyConfigSchema = z.object({
       baseUrl: z.string().url().optional(),
       maxPassages: z.number().int().min(1).max(12).default(6),
       /** X-19.14: days a filed chat exchange is kept, counted from the day it was asked. The State's own records schedule sets it (dashboard open item O-10).
-       *  No default: with none set, an exchange gets no retention date and the sweep never removes it. 7 CFR 272.1(f) (config/sources/ecfr-7cfr-272.txt) keeps Program records
+       *  No default: with none set, an exchange gets no retention date and the sweep never removes it. 7 CFR 272.1(f) (settings/sources/ecfr-7cfr-272.txt) keeps Program records
        *  "for no less than 3 years from the month of origin", so a period below 1,096 days is refused. A period never overrides a hold or an open case, appeal or audit (S-11). */
       keepDays: z.number().int().min(1096).max(36_525).optional(),
     })
     .optional(),
   /** Case documents. `keepDays` is the state's own record-retention period; with none set, no document is ever scheduled for disposal.
-   *  7 CFR 272.1(f) (config/sources/ecfr-7cfr-272.txt) keeps Program records "for no less than 3 years from the month of origin", so a period below 1,096 days is refused, as for policyChat.keepDays. */
+   *  7 CFR 272.1(f) (settings/sources/ecfr-7cfr-272.txt) keeps Program records "for no less than 3 years from the month of origin", so a period below 1,096 days is refused, as for policyChat.keepDays. */
   documents: z
     .object({
       keepDays: z.number().int().min(1096).max(36_525).optional(),
@@ -630,7 +630,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
     !deliveredJurisdictions().has(c.brand.jurisdictionId)
   )
     errs.push(
-      `brand.jurisdictionId ${c.brand.jurisdictionId} is not in the jurisdiction list (config/jurisdictions); rules cannot be read for it`,
+      `brand.jurisdictionId ${c.brand.jurisdictionId} is not in the jurisdiction list (reference_data/jurisdictions.json); rules cannot be read for it`,
     );
   if (c.workflow.clearance.enabled && !c.humanGates.some(g => g.id === 'HG-3'))
     errs.push('clearance enabled but gate HG-3 is missing');
@@ -664,16 +664,20 @@ function readPolicy(path: string, seen: string[] = []): Json {
     withoutNotes(rest),
   );
 }
-const STATES_DIR = fileURLToPath(new URL('../config/states/', import.meta.url));
+const AGENCIES_DIR = fileURLToPath(
+  new URL('../settings/agencies/', import.meta.url),
+);
 
 /** X-1.1: a State is two small files. deployment.json says who and where (identity, environment, identity provider); policy.json says how work is done, and extends the shared starting policy.
- *  The deployment wins where both set a value. `state` is a folder name under config/states, or a path to such a folder. */
+ *  The deployment wins where both set a value. `state` is a folder name under settings/agencies, or a path to such a folder. */
 export function loadStateConfig(
   state: string = process.env.QCP_STATE ?? 'demo',
 ): AgencyConfig {
   if (!/^[a-z0-9_-]+$/i.test(state) && !state.includes('/'))
     throw new Error(`"${state}" is not a State folder name`);
-  const dir = state.includes('/') ? resolve(state) : resolve(STATES_DIR, state);
+  const dir = state.includes('/')
+    ? resolve(state)
+    : resolve(AGENCIES_DIR, state);
   let dep: Json, pol: Json;
   try {
     dep = withoutNotes(

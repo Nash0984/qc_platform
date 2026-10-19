@@ -193,7 +193,7 @@ test('Delaware: every active value is listed beside its counterpart above, and n
   const load = (f: string): RuleRecord[] =>
     JSON.parse(
       readFileSync(
-        new URL(`../config/rules/${f}.json`, import.meta.url),
+        new URL(`../settings/rules/${f}.json`, import.meta.url),
         'utf8',
       ),
     ).rules;

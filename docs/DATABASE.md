@@ -61,7 +61,7 @@ IRS data may reach household records (for example unearned income from the IEVS 
 ## Data loaded at start
 
 - The schema files hold structure only (no rows).
-- Rule records are the one kind of data loaded at start. `seedRules` reads the 19 files in `config/rules` (971 rules) and adds any rule the database lacks. A rule's key includes its start date, so a new federal value is a new record. A rule a State has edited is never overwritten; State changes go through the rule-change queue (human gate HG-7).
+- Rule records are the one kind of data loaded at start. `seedRules` reads the 19 files in `settings/rules` (971 rules) and adds any rule the database lacks. A rule's key includes its start date, so a new federal value is a new record. A rule a State has edited is never overwritten; State changes go through the rule-change queue (human gate HG-7).
 - Rules stay out of migrations. A migration runs once, so a rule added to the files later would never reach an existing database, and SQL copies of the files could drift from the reviewed originals.
 - No other data is loaded at start. Demo data lives in `tools/demo` and never runs in the product.
 

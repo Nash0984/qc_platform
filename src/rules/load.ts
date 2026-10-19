@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Loads every rule record from the JSON files in config/rules, checking quoted passages against their hashes, and builds an in-memory rule set for tests without a database.
+ * @file Loads every rule record from the JSON files in settings/rules, checking quoted passages against their hashes, and builds an in-memory rule set for tests without a database.
  * @module rules/load
- * @see config/rules; docs/rules-layout.md
+ * @see settings/rules; docs/rules-layout.md
  * @remarks
  * Data handled: none - rule records only.
  * Access: none - reads local files.
@@ -14,7 +14,7 @@ import {readRuleFiles} from './store.js';
 import {assertSnippetsIntact} from './integrity.js';
 import type {RuleRecord} from './types.js';
 
-/** Every rule in config/rules/*.json. These files only seed the database; the application reads rules from the database (store.ts). */
+/** Every rule in settings/rules/*.json. These files only seed the database; the application reads rules from the database (store.ts). */
 export function loadRuleFiles(dir?: URL): RuleRecord[] {
   const rules = readRuleFiles(dir).map(x => x.rule);
   assertSnippetsIntact(rules);

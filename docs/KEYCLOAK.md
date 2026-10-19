@@ -7,7 +7,7 @@ Staff sign in through the State's identity provider over OpenID Connect (OIDC). 
 
 ## Run it
 
-1. `npm run keycloak:realm` writes `dev/keycloak/qc-demo-realm.json` from the demonstration staff and the human roles in `config/policy/base.json`.
+1. `npm run keycloak:realm` writes `dev/keycloak/qc-demo-realm.json` from the demonstration staff and the human roles in `settings/policy/base.json`.
 2. Start Keycloak 26.8.0 on port 8080 with that realm: `npm run keycloak:start` (Docker), or unzip the release from github.com/keycloak/keycloak/releases, copy the realm file to `data/import/`, and run `bin/kc.sh start-dev --import-realm`.
 3. `npm run dev:keycloak` starts the platform on port 3000 with the `dev-keycloak` State.
 4. Open http://localhost:3000, choose "Sign in with Demonstration State sign-in (Keycloak)", and sign in as any demonstration user (for example reviewer1@demo.example) with the demonstration password.
@@ -15,7 +15,7 @@ Staff sign in through the State's identity provider over OpenID Connect (OIDC). 
 ## What the realm holds
 
 - Realm `qc-demo`, client `qc-platform`: confidential, authorization code with PKCE (S256), one exact redirect URI, back-channel logout URL set.
-- One group per human role, named `qcp-<role id>` (15 groups; the service role signs in with a key, so it has none). The `groups` claim carries them; `config/states/dev-keycloak/deployment.json` maps each back to its role.
+- One group per human role, named `qcp-<role id>` (15 groups; the service role signs in with a key, so it has none). The `groups` claim carries them; `settings/agencies/dev-keycloak/deployment.json` maps each back to its role.
 - The demonstration staff as users, each in the group for their role. Eligibility staff carry `staff_id`, sent as the `staff_id` claim.
 - Brute-force lockout on, password length 14.
 

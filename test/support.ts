@@ -4,7 +4,7 @@
 /**
  * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters (with a labelled test-only tolerance fixture), and boots the app and API environment on a fresh database.
  * @module support
- * @see config/rules
+ * @see settings/rules
  * @remarks
  * Data handled: synthetic test data only; includes a labelled test-only tolerance fixture, never loaded by the product.
  * Access: none - test helpers; sign-in helpers act as the seeded demo users.
@@ -128,7 +128,7 @@ export function withTolerance(base: TestCtx, dollars: number): TestCtx {
   };
 }
 
-/** QC procedure rules straight from config/rules, for tests with no database. The sample month only picks the edition in force. */
+/** QC procedure rules straight from settings/rules, for tests with no database. The sample month only picks the edition in force. */
 const FILE_QC = new QcRules(seedRuleSet());
 export const ARB = FILE_QC.arbitration('2025-01');
 export const HOLIDAYS = ARB.holidayRules;
