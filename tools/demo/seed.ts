@@ -704,7 +704,7 @@ if (
     await db.close();
     process.exit(1);
   }
-  await bindAgency(db, cfg.agencyId, {allowOwner: true});
+  await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
   const audit = new Audit(db, cfg.agencyId);

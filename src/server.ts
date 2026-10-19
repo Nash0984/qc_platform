@@ -54,7 +54,7 @@ if (!process.env.DATABASE_URL)
 const db = await openDbFromEnv();
 try {
   await bindAgency(db, cfg.agencyId, {
-    allowOwner: process.env.NODE_ENV !== 'production',
+    allowMigrationLogin: process.env.NODE_ENV !== 'production',
   });
 } catch (e) {
   console.error(`Refusing to start: ${(e as Error).message}`);

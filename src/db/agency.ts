@@ -20,14 +20,14 @@ export class AgencyLoginError extends Error {
 }
 
 /**
- * Confirms the login's agency. The migration login (development and tests) is mapped to the configured agency, unless `allowOwner`
+ * Confirms the login's agency. The migration login (development and tests) is mapped to the configured agency, unless `allowMigrationLogin`
  * is false, as in production, where the server must use an app login made by scripts/db_login.ts.
  */
 export async function bindAgency(
   db: Queryable,
   agencyId: string,
-  o: {allowOwner: boolean},
-): Promise<'bound' | 'owner-mapped'> {
+  o: {allowMigrationLogin: boolean},
+): Promise<'bound' | 'migration-mapped'> {
   const r = await one<{
     agency: string | null;
     login: string;
@@ -40,7 +40,7 @@ export async function bindAgency(
   if (!r)
     throw new AgencyLoginError('The database did not answer the agency check.');
   if (r.migration) {
-    if (!o.allowOwner)
+    if (!o.allowMigrationLogin)
       throw new AgencyLoginError(
         `The server is using the migration login (${r.login}) in production, which can change the database structure and the audit log. Use the agency's app login.`,
       );
@@ -49,7 +49,7 @@ export async function bindAgency(
       "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, $1, 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = EXCLUDED.agency_id",
       [agencyId],
     );
-    return 'owner-mapped';
+    return 'migration-mapped';
   }
   if (r.agency === agencyId) return 'bound';
   if (r.agency)

@@ -23,7 +23,7 @@ test('restart: a database with the shipped rules (including read-online sources)
   const dir = mkdtempSync(join(tmpdir(), 'qcp-'));
   const cfg = loadStateConfig();
   let db = await openLocalDb(dir);
-  await bindAgency(db, cfg.agencyId, {allowOwner: true});
+  await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
   const n = (await db.query<any>('SELECT count(*)::int n FROM rule_records'))
