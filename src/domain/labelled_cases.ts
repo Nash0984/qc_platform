@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Turns a State's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4).
+ * @file Turns a State's own closed QC reviews into labelled cases for the extra check list learner, back-test and evidence (X-16.1, X-16.4); only closed reviews with no open dispute give labels (X-16.49).
  * @module domain/labelled_cases
- * @see X-16.1; X-16.4; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
+ * @see X-16.1; X-16.4; X-16.49; docs/SECOND_LOOK_DESIGN.md; ml_pipeline/PIPELINE.md; 7 CFR 275.11; Handbook 310 s.620-622
  * @remarks
  * Data handled: certified household figures (income, expenses, size) and the frozen QC result of each cleared case; no names, SSNs or dates of birth leave this module. Labels are aggregate inputs to training only.
  * Access: none of its own. The caller authorises the read; it is used by tools and services that hold the second_look:configure permission.
@@ -118,12 +118,17 @@ export function labelReview(
 /**
  * Every cleared, random-sample, active SNAP QC case of the agency with a frozen result, labelled. QA reviews (kind 'qa') and negative
  * cases are left out: only the random QC sample gives labels that measure the whole caseload (7 CFR 275.11).
+ * Only closed reviews give labels (X-16.49): a case must still sit at or past the cleared stage, so a case the Regional Office returned
+ * waits until it is cleared again and then gives its new final result, and a case with a dispute still open (informal resolution or
+ * arbitration requested) waits until the dispute is decided or closed.
  * @public The training job is to call this (plan Phase 1); no caller yet.
  */
 export async function loadLabelledCases(
   db: Db,
   agencyId: string,
   qc: QcRules,
+  /** Index of the agency's cleared stage: `stageMarks(cfg).cleared`. */
+  clearedStage: number,
   opts: {
     fromMonth?: string;
     toMonth?: string;
@@ -137,8 +142,10 @@ export async function loadLabelledCases(
       JOIN LATERAL (SELECT item8, error_amount_cents FROM case_results WHERE case_id=c.id ORDER BY round DESC LIMIT 1) r ON true
       WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active'
         AND ($2::text IS NULL OR c.sample_month >= $2) AND ($3::text IS NULL OR c.sample_month <= $3)
+        AND c.stage >= $4
+        AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.case_id=c.id AND d.status IN ('Informal resolution','Arbitration requested'))
       ORDER BY c.sample_month, c.id`,
-    [agencyId, opts.fromMonth ?? null, opts.toMonth ?? null],
+    [agencyId, opts.fromMonth ?? null, opts.toMonth ?? null, clearedStage],
   );
   const skipped: Record<SkipReason, number> = {
     no_authorized_allotment: 0,

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests reviewer reports computed from stored case history: activity, monthly submitted and returned counts with CSV, and the error-type report limited to the reviewer's own supervisor.
+ * @file Tests reviewer reports computed from stored case history: activity, monthly submitted and returned counts with CSV, and the error-type report limited to the reviewer's own supervisor; and that no per-person report reads extra-check or pre-approval flags (X-16.35).
  * @module reviewer_reports.test
- * @see DO-4
+ * @see DO-4; X-16.35
  * @remarks
  * Data handled: synthetic test data only (demo users, fabricated households); nothing real.
  * Access: enforced by the services under test; the tests run as reviewer, supervisor and director.
@@ -15,6 +15,7 @@ import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {ReviewerReportService} from '../src/domain/reviewer_reports.js';
 import {q} from '../src/db/client.js';
+import {readFileSync} from 'node:fs';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();
@@ -160,3 +161,23 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
 });
 import {ReviewerReportService as R} from '../src/domain/reviewer_reports.js';
 const ReviewerReportService_csv = R.monthlyCsv;
+
+test('X-16.35: no per-person report reads extra-check or pre-approval flags or their outcomes', () => {
+  // The modules that build per-person reports: reviewer coaching reports, QA reports by worker, and the routes that serve them.
+  const perPerson = [
+    '../src/domain/reviewer_reports.ts',
+    '../src/domain/qa_reports.ts',
+    '../src/routes/reports.ts',
+    '../src/routes/qa.ts',
+  ];
+  const flagSources =
+    /preapproval_flags|second_look_predictions|second_look_dispositions|second_look_|pre_approval/;
+  for (const f of perPerson) {
+    const text = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.doesNotMatch(
+      text,
+      flagSources,
+      `${f} must not read flags or their outcomes (X-16.35)`,
+    );
+  }
+});

@@ -1,3 +1,9 @@
+## 2026-10-19 prediction: labels come only from closed reviews; flags stay out of per-person reports
+
+- Training labels (X-16.49): `loadLabelledCases` now takes the agency's cleared stage and keeps only cases at or past it with no dispute still open. A case the Regional Office returned waits until it is cleared again and then gives its new final result; a case under informal resolution or arbitration waits until the dispute is decided or closed.
+- Per-person reports (X-16.35): a test checks that the reviewer, QA and report modules never read extra-check or pre-approval flags or their outcomes. QA findings used for coaching stay in the QA reports.
+- Docs: the eligibility-system design now says what is built (extract store, mappings, connectors, schedule, routes); the 7 CFR 277.18 note says the question is asked per jurisdiction at contract time.
+
 ## 2026-10-18 database: migration login setting names
 
 - The setting `allowOwner` is now `allowMigrationLogin`, and the result `owner-mapped` is now `migration-mapped`, to match the migration login. The word "owner" no longer appears in the database login code.
