@@ -31,7 +31,7 @@ export interface Db extends Queryable {
 }
 
 /** The schema files, in order. Before launch the first file is the whole schema and is edited in place; every database is then rebuilt from it. After launch, changes go in new numbered files and an applied file is never edited. */
-const MIGRATIONS = ['001_baseline.sql', '004_rules_by_jurisdiction.sql'];
+const MIGRATIONS = ['001_baseline.sql'];
 const migrationSql = (f: string) =>
   readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
 /** SHA-256 of a migration file's text, recorded when the file runs. */
