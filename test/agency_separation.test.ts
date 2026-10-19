@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the owner login in production. The agency itself is kept apart by its own database, not by row rules.
+ * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users, and db_check notices a changed grant. The agency itself is kept apart by its own database, not by row rules.
  * @module agency_separation.test
  * @see S-22
  * @see docs/DATABASE.md
@@ -15,6 +15,10 @@ import assert from 'node:assert/strict';
 import type {PGlite} from '@electric-sql/pglite';
 import {openLocalDb} from '../src/db/client.js';
 import {bindAgency, AgencyLoginError} from '../src/db/agency.js';
+import {createHash, createHmac} from 'node:crypto';
+import {makeLogin, scramVerifier} from '../scripts/db_login.js';
+import {usersInAgency} from '../scripts/create_admin.js';
+import {fingerprint} from '../scripts/db_check.js';
 
 let db: PGlite;
 let migrationLogin = '';
@@ -172,4 +176,112 @@ test('the start-up check accepts the right login and refuses a wrong one, a stra
     await bindAgency(db, 'agency-a', {allowMigrationLogin: true}),
     'migration-mapped',
   );
+});
+
+test('db_login makes the SCRAM-SHA-256 verifier of RFC 7677, so the server can check the RFC client proof', () => {
+  // RFC 7677 section 3: user "user", password "pencil", salt and 4096 iterations from the server-first message.
+  const v = scramVerifier(
+    'pencil',
+    Buffer.from('W22ZaJ0SNY7soEsUEjb6gQ==', 'base64'),
+    4096,
+  );
+  assert.ok(v.startsWith('SCRAM-SHA-256$4096:W22ZaJ0SNY7soEsUEjb6gQ==$'));
+  const [stored, server] = v.slice(v.lastIndexOf('$') + 1).split(':');
+  const auth =
+    'n=user,r=rOprNGfwEbeRWgbNEkqO,' +
+    'r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096,' +
+    'c=biws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0';
+  const hmac = (key: Buffer, text: string) =>
+    createHmac('sha256', key).update(text).digest();
+  assert.equal(
+    hmac(Buffer.from(server!, 'base64'), auth).toString('base64'),
+    '6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=',
+    'server signature from the RFC',
+  );
+  const proof = Buffer.from(
+    'dHzbZapWIk4jUhN+Ute9ytag9zjfMHgsqmmiz7AndVQ=',
+    'base64',
+  );
+  const signature = hmac(Buffer.from(stored!, 'base64'), auth);
+  const clientKey = Buffer.from(proof.map((b, i) => b ^ signature[i]!));
+  assert.equal(
+    createHash('sha256').update(clientKey).digest('base64'),
+    stored,
+    'the RFC client proof checks out against the stored key',
+  );
+  assert.throws(
+    () => scramVerifier('pässwort-with-non-ascii-letters'),
+    /ASCII/,
+  );
+});
+
+test('db_login makes a role with no superuser rights, stores only a verifier, and does nothing when the password is too short', async () => {
+  const password = 'test-only-password-for-a-new-login';
+  assert.equal(
+    await makeLogin(db, {
+      login: 'app_c',
+      agency: 'agency-c',
+      purpose: 'app',
+      password,
+    }),
+    'created',
+  );
+  const [role] = await rows(
+    "SELECT rolpassword, rolsuper, pg_has_role('app_c','qcp_app','MEMBER') AS member FROM pg_authid WHERE rolname='app_c'",
+  );
+  assert.match(String(role!.rolpassword), /^SCRAM-SHA-256\$4096:/);
+  assert.ok(!String(role!.rolpassword).includes(password));
+  assert.deepEqual([role!.rolsuper, role!.member], [false, true]);
+  assert.deepEqual(
+    await rows(
+      "SELECT agency_id, purpose FROM db_login_agency WHERE role_name='app_c'",
+    ),
+    [{agency_id: 'agency-c', purpose: 'app'}],
+  );
+  assert.equal(
+    await makeLogin(db, {
+      login: 'app_c',
+      agency: 'agency-c',
+      purpose: 'reporting',
+    }),
+    'updated',
+  );
+  await assert.rejects(
+    makeLogin(db, {
+      login: 'app_short',
+      agency: 'agency-c',
+      purpose: 'app',
+      password: 'short',
+    }),
+    /24 characters/,
+  );
+  assert.deepEqual(
+    await rows("SELECT 1 FROM pg_roles WHERE rolname='app_short'"),
+    [],
+  );
+  await db.exec('CREATE ROLE superlogin SUPERUSER');
+  await assert.rejects(
+    makeLogin(db, {login: 'superlogin', agency: 'agency-a', purpose: 'app'}),
+    /superuser rights/,
+  );
+});
+
+test("create_admin counts only its own agency's users, so a second agency can still make its first administrator", async () => {
+  assert.equal(await usersInAgency(db, 'agency-a'), 2);
+  assert.equal(await usersInAgency(db, 'agency-new'), 0);
+});
+
+test('db_check fingerprints the group grants, and a revoked grant shows as a difference', async () => {
+  const before = await fingerprint(db);
+  for (const kind of ['row security', 'grants', 'function grants'])
+    assert.ok((before[kind]?.n ?? 0) > 0, `${kind} are fingerprinted`);
+  const copy = await db.clone();
+  try {
+    await copy.exec('REVOKE SELECT ON access_changes FROM qcp_reporting');
+    const after = await fingerprint(copy);
+    assert.notEqual(after.grants?.hash, before.grants?.hash);
+    assert.equal(after.columns?.hash, before.columns?.hash);
+  } finally {
+    await copy.close();
+  }
 });
