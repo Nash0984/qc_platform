@@ -14,11 +14,12 @@ import assert from 'node:assert/strict';
 import {testParams, toCents, type Inputs} from './support.js';
 import {variance, rulesInForceOnForSampleMonth} from '../src/domain/calc.js';
 import {seedRuleSet} from '../src/rules/load.js';
+import {RuleSet} from '../src/rules/ruleset.js';
 import {evaluate} from '../src/rules/evaluate.js';
 
 /**
  * One-person household, no shelter (see variance.test.ts): unearned 217 -> 306, 317 -> 276, 410 -> 248, 517 -> 216, 567 -> 201, 1547 -> 25.
- * Test tolerance is $58 (the FY2026 figure). EW = column 1; sq = Comparison I reviewer figures; cmp2 = Comparison II reviewer figures.
+ * Test tolerance is $59 (the FY2027 figure). EW = column 1; sq = Comparison I reviewer figures; cmp2 = Comparison II reviewer figures.
  */
 const P = testParams();
 const B: Inputs = {
@@ -95,7 +96,17 @@ describe('Item 71 and the choice between comparisons', () => {
     assert.equal(v.comparisonII, 'ineligible_unresolved');
   });
   test('No tolerance published for the sample month: Item 71 is undetermined unless the case is ineligible', () => {
-    const rules = seedRuleSet();
+    const rules = new RuleSet(
+      seedRuleSet()
+        .all()
+        .filter(
+          r =>
+            !(
+              r.id === 'snap.param.tolerance' &&
+              r.effective.from === '2026-10-01'
+            ),
+        ),
+    );
     const ctx = {
       rules,
       scope: {rulesInForceOn: rulesInForceOnForSampleMonth('2026-10')},
