@@ -1,3 +1,7 @@
+## 2026-10-18 database: migration login setting names
+
+- The setting `allowOwner` is now `allowMigrationLogin`, and the result `owner-mapped` is now `migration-mapped`, to match the migration login. The word "owner" no longer appears in the database login code.
+
 ## 2026-10-18 database: the jurisdiction list is a table
 
 - New table `jurisdictions` (id, name, type, parents, effective_from, created_at, and `agency_id` like every table). `reference_data/jurisdictions.json` now only supplies the starting rows: at start the app adds any missing row and never changes one that is there, including one added in the app.

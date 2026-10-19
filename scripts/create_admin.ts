@@ -32,7 +32,7 @@ if (!email || !name) {
 const cfg = loadStateConfig();
 const db = await openDbFromEnv();
 // The first administrator may be made with the migration login on a new database; the server itself must use the app login afterwards.
-await bindAgency(db, cfg.agencyId, {allowOwner: true});
+await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
 const n = (
   (await db.query('SELECT COUNT(*)::int AS n FROM users')).rows[0] as {
     n: number;

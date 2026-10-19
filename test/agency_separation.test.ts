@@ -145,12 +145,14 @@ test('a login cannot fake its agency with a temporary table, and reporting canno
 
 test('the start-up check accepts the right login and refuses a wrong one, a stray one, and the migration login in production', async () => {
   assert.equal(
-    await as('app_a', () => bindAgency(db, 'agency-a', {allowOwner: false})),
+    await as('app_a', () =>
+      bindAgency(db, 'agency-a', {allowMigrationLogin: false}),
+    ),
     'bound',
   );
   await as('app_a', () =>
     assert.rejects(
-      bindAgency(db, 'agency-b', {allowOwner: false}),
+      bindAgency(db, 'agency-b', {allowMigrationLogin: false}),
       e =>
         e instanceof AgencyLoginError &&
         /belongs to agency agency-a/.test(e.message),
@@ -158,16 +160,16 @@ test('the start-up check accepts the right login and refuses a wrong one, a stra
   );
   await as('stray', () =>
     assert.rejects(
-      bindAgency(db, 'agency-a', {allowOwner: false}),
+      bindAgency(db, 'agency-a', {allowMigrationLogin: false}),
       /has no agency/,
     ),
   );
   await assert.rejects(
-    bindAgency(db, 'agency-a', {allowOwner: false}),
+    bindAgency(db, 'agency-a', {allowMigrationLogin: false}),
     /migration login/,
   );
   assert.equal(
-    await bindAgency(db, 'agency-a', {allowOwner: true}),
-    'owner-mapped',
+    await bindAgency(db, 'agency-a', {allowMigrationLogin: true}),
+    'migration-mapped',
   );
 });

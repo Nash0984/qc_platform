@@ -172,7 +172,7 @@ export async function buildApp(d: Deps): Promise<{
   const audit = new Audit(d.db, d.cfg.agencyId);
   const auth = new AuthService(d.db, d.cfg, audit, d.key);
   await bindAgency(d.db, d.cfg.agencyId, {
-    allowOwner: process.env.NODE_ENV !== 'production',
+    allowMigrationLogin: process.env.NODE_ENV !== 'production',
   });
   await seedJurisdictions(d.db);
   useJurisdictions(await loadJurisdictionTree(d.db));
