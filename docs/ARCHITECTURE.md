@@ -1,6 +1,6 @@
 # Architecture
 
-**Server** (`src/`): Fastify + TypeScript. **UI** (`web/`): React, Vite, Tailwind and USWDS; `npm run build` writes it to `public/`, which is not committed. **DB**: PGlite (embedded Postgres) or Postgres, schema in `src/db/001_baseline.sql`.
+**Server** (`src/`): Fastify + TypeScript. **UI** (`web/`): React, Vite, Tailwind and USWDS; `npm run build` writes it to `public/`, which is not committed. **DB**: PGlite (embedded Postgres) or Postgres, schema in `src/db/schema.sql`.
 
 | Module              | Role                                                                                                                                                                                                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

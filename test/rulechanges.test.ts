@@ -69,14 +69,12 @@ async function withFixture(mut?: Parameters<typeof apiEnv>[0]) {
     source: {...base.record.source, tier: 2},
   };
   await e.db.query(
-    `INSERT INTO rule_records (rule_key,id,layer,jurisdiction,office,program,kind,status,tier,effective_from,effective_to,record,seeded_from)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,2,$9,NULL,$10::jsonb,'test-fixture')`,
+    `INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record,seeded_from)
+    VALUES ($1,$2,$3,$4,$5,$6,2,$7,NULL,$8::jsonb,'test-fixture')`,
     [
-      `${TOL}|${rec.layer}|${rec.jurisdiction}|${rec.office ?? ''}|${FY27}`,
+      `${TOL}|${rec.jurisdiction}|${FY27}`,
       TOL,
-      rec.layer,
       rec.jurisdiction,
-      rec.office ?? '',
       rec.program,
       rec.kind,
       rec.status,
@@ -272,7 +270,7 @@ test('reject needs a reason and leaves the rule alone', async () => {
 
 test('proposals are checked: lint, evidence, overlap, no-op and scope', async () => {
   const e = await withFixture(c => {
-    c.brand.stateCode = 'XX';
+    c.brand.stateCode = 'MD';
   });
   const pol = await e.signin(POLICY);
   const cur = await version(e, pol, TOL, FY27);
@@ -337,8 +335,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   const wrongState = await post({
     ...cur,
     id: 'snap.param.state_one',
-    layer: 'state',
-    jurisdiction: 'YY',
+    jurisdiction: 'PA',
     effective: {from: '2030-01-01'},
     value: 1,
     unit: 'count',
@@ -347,27 +344,16 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   const own = await post({
     ...cur,
     id: 'snap.param.state_two',
-    layer: 'state',
-    jurisdiction: 'XX',
+    jurisdiction: 'MD',
     effective: {from: '2030-01-01'},
     value: 1,
     unit: 'count',
   });
   assert.equal(own.status, 200);
-  const federalWrong = await post({
-    ...cur,
-    id: 'snap.param.fed_two',
-    jurisdiction: 'PA',
-    effective: {from: '2030-01-01'},
-    value: 1,
-    unit: 'count',
-  });
-  assert.equal(federalWrong.status, 400);
   const gate = await post({
     ...cur,
     id: 'qc.gate_x',
-    layer: 'state',
-    jurisdiction: 'XX',
+    jurisdiction: 'MD',
     kind: 'gate',
     unit: 'bool',
     value: true,
@@ -376,12 +362,12 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   assert.equal(gate.status, 422);
   assert.ok(
     gate.json.detail.problems.some((p: string) =>
-      /can only be Federal/.test(p),
+      /can only come from a top jurisdiction/.test(p),
     ),
   );
 });
 
-test('no State code configured: State and office rules cannot be proposed', async () => {
+test('no jurisdiction configured: rules below the top cannot be proposed', async () => {
   const e = await withFixture();
   const pol = await e.signin(POLICY);
   const cur = await version(e, pol, TOL, FY27);
@@ -389,7 +375,6 @@ test('no State code configured: State and office rules cannot be proposed', asyn
     record: {
       ...cur,
       id: 'snap.param.state_x',
-      layer: 'state',
       jurisdiction: 'PA',
       effective: {from: '2030-01-01'},
       value: 1,
@@ -507,18 +492,18 @@ test('the database itself refuses an app-written tier 0 rule without governing s
   const e = await withFixture();
   await assert.rejects(() =>
     e.db.query(
-      "INSERT INTO rule_records (rule_key,id,layer,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('x|federal|US||2026-10-01','x','federal','US','SNAP','parameter','draft',0,'2026-10-01','{\"source\":{}}'::jsonb)",
+      "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('x|US|2026-10-01','x','US','SNAP','parameter','draft',0,'2026-10-01','{\"source\":{}}'::jsonb)",
     ),
   );
   await assert.rejects(
     () =>
       e.db.query(
-        "INSERT INTO rule_records (rule_key,id,layer,jurisdiction,program,kind,status,tier,effective_from,record,seeded_from) VALUES ('z|federal|US||2026-10-01','z','federal','US','SNAP','parameter','draft',1,'2026-10-01','{\"source\":{}}'::jsonb,'config/rules/x.json')",
+        "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record,seeded_from) VALUES ('z|US|2026-10-01','z','US','SNAP','parameter','draft',1,'2026-10-01','{\"source\":{}}'::jsonb,'config/rules/x.json')",
       ),
     'seeded rules at tier 0 or 1 need governing sources too',
   );
   await e.db.query(
-    "INSERT INTO rule_records (rule_key,id,layer,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('y|federal|US||2026-10-01','y','federal','US','SNAP','parameter','draft',2,'2026-10-01','{\"source\":{}}'::jsonb)",
+    "INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,record) VALUES ('y|US|2026-10-01','y','US','SNAP','parameter','draft',2,'2026-10-01','{\"source\":{}}'::jsonb)",
   );
 });
 

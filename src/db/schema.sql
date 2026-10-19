@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: LicenseRef-Proprietary
 
 -- @file Creates the whole database schema in one file: users and sign-in, the hash-chained audit log, cases and their results, rules and rule changes, notifications and letters, alerts, documents, sampling, identity, the second-look list, eligibility-system extracts, and operations records. Every statement is safe to run again.
--- @module db/001_baseline
+-- @module db/schema
 -- @see DE-2.1; DE-2.4; DE-6.2; DE-6.5; DE-6.7; DE-6.8; DE-10.1; X-19.12; X-19.13; X-19.14; S-11
 -- @remarks
 -- Data handled: the structures that hold case, household, staff and audit data; the file itself holds none and inserts no rows.

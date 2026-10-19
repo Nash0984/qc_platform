@@ -53,7 +53,7 @@ IRS data may reach household records (for example unearned income from the IEVS 
 
 ## Schema files
 
-- Before launch there is one file, `src/db/001_baseline.sql`, and it is edited in place. Every database is rebuilt from it after a change.
+- Before launch there is one file, `src/db/schema.sql`, and it is edited in place. Every database is rebuilt from it after a change.
 - After the first database holds data that must be kept, the baseline is frozen. Each change goes in a new numbered file that runs once. An applied file is never edited.
 - Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file has changed since it ran, the server stops with a message that says to rebuild.
 - `npm run db:check` compares a hosted database with a fresh one built from the files (columns, constraints, indexes, triggers, functions). It reads the catalog only.

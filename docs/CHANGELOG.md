@@ -1,3 +1,9 @@
+## 2026-10-18 database: the schema file is `schema.sql`
+
+- `src/db/001_baseline.sql` is now `src/db/schema.sql`, the only schema file. Nothing is deployed, so there is no later file to number it against. Every reference (code, tests, docs, the NIST control map) uses the new name.
+- Migration 004 is folded into it: `rule_records` is keyed `id | jurisdiction | effective.from`, with no `layer` or `office` columns.
+- The rule change and rules store tests now insert that shape. The test that checked a made-up jurisdiction `XX` uses `MD` and `PA`. The federal-layer case is gone because the layer no longer exists.
+
 ## 2026-10-17 File and folder names in snake_case
 
 - 271 files and 1 folder renamed to snake_case with plain words (`accessSettings.ts` is now `access_settings.ts`; `policyChat/` is now `policy_chat/`). The owner approved every name, folder by folder. Nine got new plain names: `saved_extracts.ts`, `load_extract.ts`, `field_mapping_approvals.ts`, `case_for_recompute.ts` (src/iee), `read_lower_grade_cases.ts`, `fixed_permission_limits.ts` (src/policy), `rule_expression_check.ts` (src/rules), `list_manual_links.ts` and `dev_sign_in_setup.ts` (tools).

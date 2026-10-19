@@ -101,7 +101,7 @@ A behaviour a State may tune is a setting, never a constant. The first example i
 3. Record the value a run used in its audit entry `detail` or its model card, so a reviewer can rebuild the run.
 4. Name the rule the default comes from (CFR section, Handbook 310 section, or the published source) in the doc comment on the field.
 5. Test three things: the default, a State override, and a refused value.
-6. Before launch, schema changes for a setting go in `001_baseline.sql`, which is edited in place and rebuilt (`docs/DATABASE.md`, "Schema files"). After the first database holds data that must be kept, they go in a new numbered migration and an applied file is never edited.
+6. Before launch, schema changes for a setting go in `schema.sql`, which is edited in place and rebuilt (`docs/DATABASE.md`, "Schema files"). After the first database holds data that must be kept, they go in a new numbered migration and an applied file is never edited.
 
 ## Outbound calls
 
