@@ -11,6 +11,7 @@
  */
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {
   findingProblems,
   agencyOrClient,
@@ -303,10 +304,29 @@ describe('code tables', () => {
     for (const e of [321, 323, 361, 366, 371, 372])
       assert.ok(ELNAME[String(e)], String(e));
   });
-  // Handbook 310 s.811 "Age - 110" and the FNS-380 worksheet line "110 AGE" cover verifying age. The FNS-380-1 element
-  // list (OMB 0584-0299, items 12 and 13) starts at 111, and the FY2024 SNAP QC codebook gives ELEMENT1-9 the range 111 to 820.
+  // FNS-380-1 items 12 and 13 list error elements from 111, so 110 cannot be reported. Handbook 310 s.811 is headed "Age - 110".
+  // The FNS-380 worksheet (edition expired 2023-04-30) has a "110 AGE" line with result codes 1 to 3. The FY2024 SNAP QC Technical
+  // Documentation (Mathematica, https://snapqcdata.net/sites/default/files/2026-08/FY-2024-Tech-Doc.pdf, read 2026-10-19) gives
+  // ELEMENT1-9 the range 111 to 820.
   test('element 110 (Age) is not an error element: FNS-380-1 cannot carry it', () => {
     assert.equal(ELNAME['110'], undefined);
+  });
+  test('a finding on element 110 is refused as an unknown element', () =>
+    assert.deepEqual(fp({elem: 110, nature: 99}), [
+      'Finding 1: unknown element 110',
+    ]));
+  test('the element codes in codes.json are the element codes in the FNS-380-1 code file', () => {
+    const schedule = JSON.parse(
+      readFileSync(
+        new URL('../settings/data/fns-380-1-codes.json', import.meta.url),
+        'utf8',
+      ),
+    ) as {elements: Record<string, unknown>};
+    const sorted = (xs: string[]) => [...xs].sort((a, b) => +a - +b);
+    assert.deepEqual(
+      sorted(Object.keys(ELNAME)),
+      sorted(Object.keys(schedule.elements)),
+    );
   });
 
   // Handbook nature lists for the elements the calculator touches (Appendix C pp. C-13 to C-19).

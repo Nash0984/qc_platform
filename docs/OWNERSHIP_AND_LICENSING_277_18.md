@@ -1,4 +1,4 @@
-# Ownership, licence and the commercial software position (S-16, S-18)
+# Ownership, licence and the commercial software position (S-16, S-17, S-18)
 
 Status: draft for the product owner and counsel. This is not legal advice. The regulation text below was read from the current eCFR on 2026-10-15 through a summarizing fetch, so counsel must read 7 CFR 277.18 itself before anything here goes into a contract or a State's advance planning document.
 
@@ -18,7 +18,7 @@ Status: draft for the product owner and counsel. This is not legal advice. The r
 
 ## Whether the rule applies (asked per jurisdiction)
 
-The rule applies to a jurisdiction that claims federal financial participation (FFP) for the system. A jurisdiction that pays for the product from its own funds only is outside it. Decided 2026-10-19: the product owner asks each jurisdiction once, at contract time, which funds pay and what the total project cost is. The product supports both answers, so this no longer blocks S-16, S-17 or S-18.
+The rule applies to a jurisdiction that claims federal financial participation (FFP) for the system. A jurisdiction that pays for the product from its own funds only is outside it. Graham O'Neill, product owner, decided on 2026-10-19 to ask each jurisdiction once, at contract time, which funds pay and what the total project cost is. The product supports both answers, so this no longer blocks S-16 (ownership and licence), S-17 (Federal approval of purchases) or S-18 (ownership under a cost-shared contract).
 
 ## The product's position
 
