@@ -4,7 +4,7 @@
 /**
  * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters (with a labelled test-only tolerance fixture), and boots the app and API environment on a fresh database.
  * @module support
- * @see config/rules
+ * @see settings/rules
  * @remarks
  * Data handled: synthetic test data only; includes a labelled test-only tolerance fixture, never loaded by the product.
  * Access: none - test helpers; sign-in helpers act as the seeded demo users.
@@ -110,13 +110,12 @@ export function variance(
   };
 }
 
-/** The same rules with a State-layer override of the tolerance threshold, read as that State. */
+/** The same rules with a State override of the tolerance threshold, read as that State. */
 export function withTolerance(base: TestCtx, dollars: number): TestCtx {
   const cur = base.rules.resolve('snap.param.tolerance', base.scope).rule;
   const rules = new RuleSet(base.rules.all());
   rules.add({
     ...cur,
-    layer: 'state',
     jurisdiction: 'MD',
     value: Math.round(dollars * 100),
     effective: {from: '2000-01-01'},
@@ -124,12 +123,12 @@ export function withTolerance(base: TestCtx, dollars: number): TestCtx {
   return {
     ...base,
     rules,
-    scope: {...base.scope, state: 'MD'},
+    scope: {...base.scope, jurisdiction: 'MD'},
     thresh: dollars,
   };
 }
 
-/** QC procedure rules straight from config/rules, for tests with no database. The sample month only picks the edition in force. */
+/** QC procedure rules straight from settings/rules, for tests with no database. The sample month only picks the edition in force. */
 const FILE_QC = new QcRules(seedRuleSet());
 export const ARB = FILE_QC.arbitration('2025-01');
 export const HOLIDAYS = ARB.holidayRules;
@@ -220,7 +219,7 @@ export async function openTestDb(): Promise<TestDb> {
   current.push(d);
   // The test login owns the tables; map it to the demo agency so new rows get an agency (bootWorld re-maps it to the configured one).
   await d.query(
-    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'owner') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
+    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
   );
   return d;
 }

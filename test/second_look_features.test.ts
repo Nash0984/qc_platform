@@ -4,7 +4,7 @@
 /**
  * @file Tests for the second-look features: dollars not cents, the $10 utility band, the $100 multiple count, benefit ratios, and that each missing input makes only its own feature unavailable.
  * @module second_look_features.test
- * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md
+ * @see docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/DATA_DICTIONARY.md
  * @remarks
  * Data handled: synthetic test households only.
  * Access: none - pure computation.

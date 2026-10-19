@@ -4,7 +4,7 @@
 /**
  * @file Turns one certified case (the agency's own figures and its computed FNS-380 lines) into the 19 numeric features the second-look rule lists read, in dollars, and returns each as a number or as unavailable with the inputs it needed. Any input other than the certified figures, their calc result and the case facts is refused (X-16.40). Nothing is defaulted: a missing fact never becomes zero or "low".
  * @module domain/second_look_features
- * @see X-16.40; docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/DATA_DICTIONARY.md; 7 CFR 275.11
+ * @see X-16.40; docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/DATA_DICTIONARY.md; 7 CFR 275.11
  * @remarks
  * Data handled: household size, income, shelter and deduction amounts and yes/no facts about a case; no names, addresses or identifiers; nothing is stored here.
  * Access: none - pure computation; the caller decides who may screen a case.

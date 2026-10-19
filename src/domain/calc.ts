@@ -4,7 +4,7 @@
 /**
  * @file Computes the FNS-380 worksheet (lines 1-34) and the QC variance between the reviewer's and the State's figures, evaluated from rule records. No policy number or formula lives here; all money is whole cents.
  * @module domain/calc
- * @see config/rules/snap.json; FNS-380-1; Handbook 310 ss.621.3, 622, 1231; 7 CFR 273.10(e)(2)(ii)(B)-(C)
+ * @see settings/rules/snap.json; FNS-380-1; Handbook 310 ss.621.3, 622, 1231; 7 CFR 273.10(e)(2)(ii)(B)-(C)
  * @remarks
  * Data handled: household income, expense and eligibility figures in cents, supplied by the caller; no names, SSN or DOB; nothing stored.
  * Access: none - pure computation.

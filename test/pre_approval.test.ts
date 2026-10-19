@@ -120,7 +120,7 @@ function mkCase(
 
 async function world(opts: {on?: boolean} = {}) {
   const e = await bootWorld(c => {
-    c.brand.stateCode = 'DE';
+    c.brand.jurisdictionId = 'DE';
     c.preApproval = {enabled: opts.on ?? true, sourceLabel: 'pending'};
   });
   const agency = e.cfg.agencyId;
@@ -528,7 +528,7 @@ test('the service never names the QC sample, due dates, documents, letters or th
   ])
     assert.doesNotMatch(code, bad, String(bad));
   const sql = readFileSync(
-    new URL('../src/db/001_baseline.sql', import.meta.url),
+    new URL('../src/db/schema.sql', import.meta.url),
     'utf8',
   );
   const block = sql
@@ -537,7 +537,7 @@ test('the service never names the QC sample, due dates, documents, letters or th
   assert.doesNotMatch(block, /REFERENCES\s+(cases|hitl_tasks|documents)\b/i);
   const base = JSON.parse(
     readFileSync(
-      new URL('../config/policy/base.json', import.meta.url),
+      new URL('../settings/policy/base.json', import.meta.url),
       'utf8',
     ),
   ).roles as Record<string, {permissions: string[]}>;

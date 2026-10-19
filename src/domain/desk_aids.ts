@@ -16,7 +16,7 @@ import {one, q} from '../db/client.js';
 import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
-import {loadRuleRecords, LAYER_RANK, type RuleRecord} from '../rules/index.js';
+import {loadRuleRecords, RuleSet, type RuleRecord} from '../rules/index.js';
 import {citedPages, type ManualPage} from '../manual/pages.js';
 import {DomainError} from './errors.js';
 
@@ -52,34 +52,24 @@ export interface DeskAid {
   text: string;
 }
 
-const inForce = (r: RuleRecord, rulesInForceOn: string) =>
-  r.status === 'active' &&
-  r.effective.from <= rulesInForceOn &&
-  (!r.effective.to || r.effective.to >= rulesInForceOn);
-
-/** The rule in force for a State on a date: the State's own rule over the Federal one with the same id. Office rules are left out, because an aid serves the whole State. */
+/** The rule in force for a jurisdiction on a date: the nearest jurisdiction's rule over the ones above it. Rules from jurisdictions below it are left out, because an aid serves the whole jurisdiction. */
 function pick(
-  rules: RuleRecord[],
+  rules: RuleSet,
   id: string,
   rulesInForceOn: string,
-  state?: string,
+  jurisdiction?: string,
 ): RuleRecord | undefined {
-  return rules
-    .filter(
-      r =>
-        r.id === id &&
-        inForce(r, rulesInForceOn) &&
-        (r.layer === 'federal' ||
-          (r.layer === 'state' && r.jurisdiction === state)),
-    )
-    .sort((a, b) => LAYER_RANK[b.layer] - LAYER_RANK[a.layer])[0];
+  try {
+    return rules.resolve(id, {rulesInForceOn, jurisdiction}).rule;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A rule's edition: start date, then a short hash of the fields that set what the rule says. */
 export function ruleEdition(r: RuleRecord): string {
   const body = JSON.stringify({
     id: r.id,
-    layer: r.layer,
     jurisdiction: r.jurisdiction,
     title: r.title,
     effective: r.effective,
@@ -123,13 +113,14 @@ export function generateDeskAid(i: {
   kind: 'desk_aid' | 'handout';
   ruleIds: string[];
   rulesInForceOn: string;
-  state?: string;
+  jurisdiction?: string;
   rules: RuleRecord[];
   manual: ManualSection[];
   module?: {id: string; code: string; title: string} | null;
 }): DeskAid {
+  const set = new RuleSet(i.rules);
   const entries: DeskAidEntry[] = i.ruleIds.map(id => {
-    const r = pick(i.rules, id, i.rulesInForceOn, i.state);
+    const r = pick(set, id, i.rulesInForceOn, i.jurisdiction);
     if (!r) return {ruleId: id, title: id, inForce: false, manual: []};
     const cites = [
       r.source.citation,
@@ -300,7 +291,7 @@ export class DeskAidService {
       kind: row.kind,
       ruleIds: JSON.parse(row.rule_ids),
       rulesInForceOn: this.today(),
-      state: this.cfg.brand.stateCode,
+      jurisdiction: this.cfg.brand.jurisdictionId,
       rules: rules ?? (await loadRuleRecords(this.db)),
       manual: await this.manual(),
       module: await this.moduleOf(row.module_id),

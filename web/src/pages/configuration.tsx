@@ -33,9 +33,9 @@ type Dep = {
   agencyId: string;
   brand: {
     agency: string;
-    stateName: string;
-    stateCode?: string;
-    stateFips: string;
+    jurisdictionName: string;
+    jurisdictionId?: string;
+    jurisdictionFips: string;
     federalOnly?: boolean;
   };
   environment: string;
@@ -76,7 +76,7 @@ const show = (v: unknown, unit: string) =>
 /** What this deployment is, what its State still has to decide, and the State's rules beside the Federal rules they stand in for. */
 export default function Configuration() {
   const dep = useApi<Dep>('/api/config/deployment');
-  const code = dep.data?.brand.stateCode;
+  const code = dep.data?.brand.jurisdictionId;
   const cmp = useApi<{rulesInForceOn: string; rules: Row[]}>(
     code ? `/api/rules/state-comparison?state=${code}` : null,
     [code],
@@ -89,7 +89,7 @@ export default function Configuration() {
     <>
       <PageHead
         title="State configuration"
-        sub={`Decisions ${d.brand.stateName} must make before go-live, and how this system is set up for ${d.brand.agency}. ${d.brand.stateCode ? `State: ${d.brand.stateName} (${d.brand.stateCode}).` : d.brand.federalOnly ? 'Federal rules only (no State code set).' : 'No State code is set yet.'} ${d.roles.length} roles are set up.`}
+        sub={`Decisions ${d.brand.jurisdictionName} must make before go-live, and how this system is set up for ${d.brand.agency}. ${d.brand.jurisdictionId ? `State: ${d.brand.jurisdictionName} (${d.brand.jurisdictionId}).` : d.brand.federalOnly ? 'Federal rules only (no State code set).' : 'No State code is set yet.'} ${d.roles.length} roles are set up.`}
       />
       <Panel
         title="Decisions still open"

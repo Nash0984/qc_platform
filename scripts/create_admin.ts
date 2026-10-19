@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Creates the first system administrator of one agency, on purpose and only once: it refuses if that agency already has a user. Other agencies in the same database do not count, because the owner login it runs as is not held to the row rules. It prints a one-time password, which the administrator must change at first sign-in, and the sign-in then asks them to enrol a second factor.
+ * @file Creates the first system administrator of one agency, on purpose and only once: it refuses if that agency already has a user. Other agencies in the same database do not count, because the migration login it runs as can see every agency's rows. It prints a one-time password, which the administrator must change at first sign-in, and the sign-in then asks them to enrol a second factor.
  * @module scripts/create_admin
  * @see docs/AUTH_DESIGN.md
  * @remarks
@@ -19,7 +19,7 @@ import {AuthService} from '../src/auth/service.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-/** How many users one agency has. Filtered by agency, because the owner login sees every agency's rows. */
+/** How many users one agency has. Filtered by agency, because the migration login sees every agency's rows. */
 export async function usersInAgency(
   db: Queryable,
   agencyId: string,
@@ -50,8 +50,8 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const cfg = loadStateConfig();
   const db = await openDbFromEnv();
   try {
-    // The first administrator may be made with the owner login on a new database; the row rules still apply to the app login afterwards.
-    await bindAgency(db, cfg.agencyId, {allowOwner: true});
+    // The first administrator may be made with the migration login on a new database; the server itself must use the app login afterwards.
+    await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
     const n = await usersInAgency(db, cfg.agencyId);
     if (n > 0) {
       console.error(

@@ -6,7 +6,7 @@
  * @module manual.verify.test
  * @see X-19.1; X-19.2; X-19.4
  * @remarks
- * Data handled: synthetic test data only (an invented two-edition manual, demo-agency cases); the one real-text case reads public Handbook 310 and 7 CFR text from config/sources.
+ * Data handled: synthetic test data only (an invented two-edition manual, demo-agency cases); the one real-text case reads public Handbook 310 and 7 CFR text from settings/sources.
  * Access: runs as policy staff (param:propose), a QC reviewer, a director and the system administrator.
  */
 import {test} from 'node:test';

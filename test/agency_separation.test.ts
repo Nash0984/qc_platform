@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the database keeps agencies apart by itself: an app login sees, changes and adds only its own agency's rows, new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency and the owner login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password, create_admin counts only its own agency's users, and db_check notices a changed row-level security policy.
+ * @file Proves each database login has only the access its purpose allows: new rows take the login's agency, a reporting login can only read, an audit-read login reads only the audit log, nobody changes the audit log or the login map, and a login cannot switch agency. Also proves the start-up check refuses a login from another agency, a login with no agency, and the migration login in production, and that the scripts that set agencies up keep them apart: db_login sends a SCRAM verifier and never the plain password and refuses a superuser login, create_admin counts only its own agency's users, and db_check notices a changed grant. The agency itself is kept apart by its own database, not by row rules.
  * @module agency_separation.test
  * @see S-22
  * @see docs/DATABASE.md
  * @remarks
- * Data handled: synthetic users and settings rows for two invented agencies; no real data.
- * Access: none - switches database logins directly, as a database owner would, to test the row rules.
+ * Data handled: synthetic users and audit rows for two invented agency names; no real data.
+ * Access: none - switches database logins directly, as the migration login would, to test the grants.
  */
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,14 +21,14 @@ import {usersInAgency} from '../scripts/create_admin.js';
 import {fingerprint} from '../scripts/db_check.js';
 
 let db: PGlite;
-let owner = '';
-/** Runs statements as a given login. SET SESSION AUTHORIZATION changes session_user, as logging in would. PGlite does not honour RESET here, so the owner is named. */
+let migrationLogin = '';
+/** Runs statements as a given login. SET SESSION AUTHORIZATION changes session_user, as logging in would. PGlite does not honour RESET here, so the migration login is named. */
 async function as<T>(login: string, fn: () => Promise<T>): Promise<T> {
   await db.exec(`SET SESSION AUTHORIZATION ${login}`);
   try {
     return await fn();
   } finally {
-    await db.exec(`RESET ROLE; SET SESSION AUTHORIZATION ${owner}`);
+    await db.exec(`RESET ROLE; SET SESSION AUTHORIZATION ${migrationLogin}`);
   }
 }
 const rows = async (sql: string) =>
@@ -36,65 +36,19 @@ const rows = async (sql: string) =>
 
 before(async () => {
   db = await openLocalDb();
-  owner = (await db.query<{u: string}>('SELECT session_user AS u')).rows[0]!.u;
+  migrationLogin = (await db.query<{u: string}>('SELECT session_user AS u'))
+    .rows[0]!.u;
   await db.exec(`
-    CREATE ROLE app_a; CREATE ROLE app_b; CREATE ROLE report_a; CREATE ROLE auditor_a; CREATE ROLE stray; CREATE ROLE skipper BYPASSRLS;
-    GRANT qcp_app TO app_a, app_b; GRANT qcp_reporting TO report_a; GRANT qcp_audit_read TO auditor_a; GRANT qcp_app TO stray, skipper;
+    CREATE ROLE app_a; CREATE ROLE app_b; CREATE ROLE report_a; CREATE ROLE auditor_a; CREATE ROLE stray;
+    GRANT qcp_app TO app_a, app_b; GRANT qcp_reporting TO report_a; GRANT qcp_audit_read TO auditor_a; GRANT qcp_app TO stray;
     INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES
-      ('app_a','agency-a','app'), ('app_b','agency-b','app'), ('report_a','agency-a','reporting'), ('auditor_a','agency-a','audit_read'), ('skipper','agency-a','app');
-    INSERT INTO users (id, agency_id, email, display_name) VALUES ('ua','agency-a','a@a.example','A'), ('ub','agency-b','b@b.example','B');
-    INSERT INTO job_state (agency_id, name, value) VALUES ('agency-a','k','1'), ('agency-b','k','2');
-    INSERT INTO audit_log (agency_id, action, outcome, prev_hash, hash) VALUES ('agency-a','x','ok','0','h1'), ('agency-b','x','ok','h1','h2');
+      ('app_a','agency-a','app'), ('app_b','agency-b','app'), ('report_a','agency-a','reporting'), ('auditor_a','agency-a','audit_read');
+    INSERT INTO users (id, agency_id, email, display_name) VALUES ('ua','agency-a','a@a.example','A'), ('ua2','agency-a','a2@a.example','A2');
+    INSERT INTO audit_log (agency_id, action, outcome, prev_hash, hash) VALUES ('agency-a','x','ok','0','h1');
   `);
 });
 after(async () => {
   await db.close();
-});
-
-test('an app login sees only its own agency, in every table it reads', async () => {
-  assert.deepEqual(
-    await as('app_a', () => rows('SELECT id FROM users ORDER BY id')),
-    [{id: 'ua'}],
-  );
-  assert.deepEqual(
-    await as('app_b', () => rows('SELECT value FROM job_state')),
-    [{value: '2'}],
-  );
-  assert.deepEqual(
-    await as('app_a', () => rows('SELECT hash FROM audit_log')),
-    [{hash: 'h1'}],
-  );
-});
-
-test("an app login cannot change or delete another agency's rows, and cannot write a row for another agency", async () => {
-  await as('app_a', async () => {
-    assert.equal(
-      (
-        await db.query(
-          "UPDATE job_state SET value='x' WHERE agency_id='agency-b'",
-        )
-      ).affectedRows,
-      0,
-    );
-    assert.equal(
-      (await db.query("DELETE FROM users WHERE id='ub'")).affectedRows,
-      0,
-    );
-    await assert.rejects(
-      db.query(
-        "INSERT INTO job_state (agency_id, name, value) VALUES ('agency-b','y','1')",
-      ),
-      /row-level security/,
-    );
-    await assert.rejects(
-      db.query("UPDATE job_state SET agency_id='agency-b' WHERE name='k'"),
-      /row-level security/,
-    );
-  });
-  assert.deepEqual(
-    await rows("SELECT value FROM job_state WHERE agency_id='agency-b'"),
-    [{value: '2'}],
-  );
 });
 
 test("a new row in a table the app does not label takes the login's agency", async () => {
@@ -109,10 +63,11 @@ test("a new row in a table the app does not label takes the login's agency", asy
   );
 });
 
-test('a reporting login reads its own agency and cannot write', async () => {
-  assert.deepEqual(await as('report_a', () => rows('SELECT id FROM users')), [
-    {id: 'ua'},
-  ]);
+test('a reporting login reads and cannot write', async () => {
+  assert.deepEqual(
+    await as('report_a', () => rows('SELECT id FROM users ORDER BY id')),
+    [{id: 'ua'}, {id: 'ua2'}],
+  );
   await as('report_a', () =>
     assert.rejects(
       db.query("UPDATE users SET display_name='z'"),
@@ -121,7 +76,7 @@ test('a reporting login reads its own agency and cannot write', async () => {
   );
 });
 
-test('an audit-read login reads only its own audit records and nothing else', async () => {
+test('an audit-read login reads the audit log and nothing else', async () => {
   assert.deepEqual(
     await as('auditor_a', () => rows('SELECT hash FROM audit_log')),
     [{hash: 'h1'}],
@@ -150,18 +105,20 @@ test('no app login can change the audit log or the login map', async () => {
   });
 });
 
-test('a login with no agency sees nothing, and switching role does not change the agency', async () => {
-  assert.deepEqual(await as('stray', () => rows('SELECT id FROM users')), []);
+test('switching role does not change the agency of a new row', async () => {
   // A login cannot become another agency's login. SET ROLE to its own group changes current_user only; the agency follows the login (session_user).
   await as('app_a', () =>
     assert.rejects(db.exec('SET ROLE app_b'), /permission denied/),
   );
+  await as('app_a', async () => {
+    await db.exec('SET ROLE qcp_app');
+    await db.query(
+      "INSERT INTO user_roles (user_id, role_id) VALUES ('ua2','qc_reviewer')",
+    );
+  });
   assert.deepEqual(
-    await as('app_a', async () => {
-      await db.exec('SET ROLE qcp_app');
-      return rows('SELECT id FROM users');
-    }),
-    [{id: 'ua'}],
+    await rows("SELECT agency_id FROM user_roles WHERE user_id='ua2'"),
+    [{agency_id: 'agency-a'}],
   );
 });
 
@@ -183,29 +140,23 @@ test('a login cannot fake its agency with a temporary table, and reporting canno
       db.query('SELECT * FROM sessions'),
       /permission denied/,
     );
-    assert.deepEqual((await db.query('SELECT email FROM users')).rows, [
-      {email: 'a@a.example'},
-    ]);
+    assert.deepEqual(
+      (await db.query('SELECT email FROM users ORDER BY email')).rows,
+      [{email: 'a2@a.example'}, {email: 'a@a.example'}],
+    );
   });
 });
 
-test('the start-up check refuses a login that skips row rules, as Neon console logins do', async () => {
-  await as('skipper', () =>
-    assert.rejects(
-      bindAgency(db, 'agency-a', {allowOwner: false}),
-      /not subject to row rules/,
-    ),
-  );
-});
-
-test('the start-up check accepts the right login and refuses a wrong one, a stray one, and the owner in production', async () => {
+test('the start-up check accepts the right login and refuses a wrong one, a stray one, and the migration login in production', async () => {
   assert.equal(
-    await as('app_a', () => bindAgency(db, 'agency-a', {allowOwner: false})),
+    await as('app_a', () =>
+      bindAgency(db, 'agency-a', {allowMigrationLogin: false}),
+    ),
     'bound',
   );
   await as('app_a', () =>
     assert.rejects(
-      bindAgency(db, 'agency-b', {allowOwner: false}),
+      bindAgency(db, 'agency-b', {allowMigrationLogin: false}),
       e =>
         e instanceof AgencyLoginError &&
         /belongs to agency agency-a/.test(e.message),
@@ -213,17 +164,17 @@ test('the start-up check accepts the right login and refuses a wrong one, a stra
   );
   await as('stray', () =>
     assert.rejects(
-      bindAgency(db, 'agency-a', {allowOwner: false}),
+      bindAgency(db, 'agency-a', {allowMigrationLogin: false}),
       /has no agency/,
     ),
   );
   await assert.rejects(
-    bindAgency(db, 'agency-a', {allowOwner: false}),
-    /owner login/,
+    bindAgency(db, 'agency-a', {allowMigrationLogin: false}),
+    /migration login/,
   );
   assert.equal(
-    await bindAgency(db, 'agency-a', {allowOwner: true}),
-    'owner-mapped',
+    await bindAgency(db, 'agency-a', {allowMigrationLogin: true}),
+    'migration-mapped',
   );
 });
 
@@ -264,7 +215,7 @@ test('db_login makes the SCRAM-SHA-256 verifier of RFC 7677, so the server can c
   );
 });
 
-test('db_login makes a role that is held to row rules, stores only a verifier, and does nothing when the password is too short', async () => {
+test('db_login makes a role with no superuser rights, stores only a verifier, and does nothing when the password is too short', async () => {
   const password = 'test-only-password-for-a-new-login';
   assert.equal(
     await makeLogin(db, {
@@ -276,11 +227,11 @@ test('db_login makes a role that is held to row rules, stores only a verifier, a
     'created',
   );
   const [role] = await rows(
-    "SELECT rolpassword, rolbypassrls, pg_has_role('app_c','qcp_app','MEMBER') AS member FROM pg_authid WHERE rolname='app_c'",
+    "SELECT rolpassword, rolsuper, pg_has_role('app_c','qcp_app','MEMBER') AS member FROM pg_authid WHERE rolname='app_c'",
   );
   assert.match(String(role!.rolpassword), /^SCRAM-SHA-256\$4096:/);
   assert.ok(!String(role!.rolpassword).includes(password));
-  assert.deepEqual([role!.rolbypassrls, role!.member], [false, true]);
+  assert.deepEqual([role!.rolsuper, role!.member], [false, true]);
   assert.deepEqual(
     await rows(
       "SELECT agency_id, purpose FROM db_login_agency WHERE role_name='app_c'",
@@ -308,31 +259,27 @@ test('db_login makes a role that is held to row rules, stores only a verifier, a
     await rows("SELECT 1 FROM pg_roles WHERE rolname='app_short'"),
     [],
   );
+  await db.exec('CREATE ROLE superlogin SUPERUSER');
   await assert.rejects(
-    makeLogin(db, {login: 'skipper', agency: 'agency-a', purpose: 'app'}),
-    /skips row rules/,
+    makeLogin(db, {login: 'superlogin', agency: 'agency-a', purpose: 'app'}),
+    /superuser rights/,
   );
 });
 
 test("create_admin counts only its own agency's users, so a second agency can still make its first administrator", async () => {
-  assert.equal(await usersInAgency(db, 'agency-a'), 1);
+  assert.equal(await usersInAgency(db, 'agency-a'), 2);
   assert.equal(await usersInAgency(db, 'agency-new'), 0);
 });
 
-test('db_check fingerprints the row rules and group grants, and a dropped policy shows as a difference', async () => {
+test('db_check fingerprints the group grants, and a revoked grant shows as a difference', async () => {
   const before = await fingerprint(db);
-  for (const kind of ['policies', 'row security', 'grants', 'function grants'])
+  for (const kind of ['row security', 'grants', 'function grants'])
     assert.ok((before[kind]?.n ?? 0) > 0, `${kind} are fingerprinted`);
   const copy = await db.clone();
   try {
-    const [p] = (
-      await copy.query<{tablename: string; policyname: string}>(
-        "SELECT tablename, policyname FROM pg_policies WHERE schemaname='public' ORDER BY 1, 2 LIMIT 1",
-      )
-    ).rows;
-    await copy.exec(`DROP POLICY "${p!.policyname}" ON ${p!.tablename}`);
+    await copy.exec('REVOKE SELECT ON access_changes FROM qcp_reporting');
     const after = await fingerprint(copy);
-    assert.notEqual(after.policies?.hash, before.policies?.hash);
+    assert.notEqual(after.grants?.hash, before.grants?.hash);
     assert.equal(after.columns?.hash, before.columns?.hash);
   } finally {
     await copy.close();

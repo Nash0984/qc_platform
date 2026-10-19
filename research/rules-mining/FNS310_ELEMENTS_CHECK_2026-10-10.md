@@ -38,4 +38,4 @@ The form already contains 214, 362, 540 (Missing Reports: 310-313), 542 (Expired
 Remaining JAWN defects: element 336 (Other Government Benefits) missing from the spec; 335 mislabeled (form: Worker's Compensation); element 110 (Age) is NOT on the form; small name variances (162, 163, 212, 222, 365, 560).
 Form expiration date (2026-09-30) has passed; renewal noticed 2026-05-18 (adds email field instead of SSN, Section E narrative).
 Form Item 8 has code 5 (ineligible for non-compliance with a required process: no application, expired certification, no/incomplete report). Handbook 310 (2026) s.1231 lists only codes 1-4. Our qc.counts rule tests item8 == 4 only.
-Machine-readable: config/data/fns-380-1-codes.json (elements, nature codes, disposition, findings, classification, cause, discovery, verified, occurrence).
+Machine-readable: settings/data/fns-380-1-codes.json (elements, nature codes, disposition, findings, classification, cause, discovery, verified, occurrence).

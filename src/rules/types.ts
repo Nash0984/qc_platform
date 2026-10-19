@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Types and constants for rule records: layers, evidence tiers, units, expressions, override authorities, evaluation results and the rule error. Free of Node APIs so the server and browser share it.
+ * @file Types and constants for rule records: evidence tiers, units, expressions, override authorities, evaluation results and the rule error. Free of Node APIs so the server and browser share it.
  * @module rules/types
  * @see 7 CFR 272.3(c), 273 and 274; FNS State Options Report 17 (named in this file); docs/rules-layout.md
  * @remarks
@@ -14,12 +14,6 @@ import type {GoverningSource} from './governing.js';
 /** Evidence tier. 0 = checked against the primary source (regulation, Handbook, FNS notice) for this project; 1 = taken from a secondary
  *  source that quotes the primary one; 2 = seeded or recalled, not checked; 3 = citation only, no text seen. */
 export type Tier = 0 | 1 | 2 | 3;
-export type Layer = 'federal' | 'state' | 'office';
-export const LAYER_RANK: Record<Layer, number> = {
-  federal: 0,
-  state: 1,
-  office: 2,
-};
 export type Unit =
   | 'cents'
   | 'percent'
@@ -41,14 +35,14 @@ export type RuleKind =
   | 'transition'
   | 'permission';
 export type Rounding = 'half-up' | 'ceil' | 'floor';
-/** What lets a State or office rule differ from federal law (FNS State Options Report 17; 7 CFR 272.3(c), 273, 274; Act s.17(b)(1)(A)).
- *  Only the first five may override a Federal rule of the same id. `federal_restatement` and `federal_mandatory` record a State copy of a federal requirement: it can never override. */
+/** What lets a rule differ from the rule above it (FNS State Options Report 17; 7 CFR 272.3(c), 273, 274; Act s.17(b)(1)(A)).
+ *  Only the first five may override a rule of the same id from a jurisdiction above. `federal_restatement` and `federal_mandatory` record a State copy of a federal requirement: it can never override. */
 export const AUTHORITIES = [
   'option',
   'demonstration',
   'waiver',
-  'state_only',
-  'state_set_fns_approved',
+  'jurisdiction_only',
+  'jurisdiction_set_fns_approved',
   'federal_restatement',
   'federal_mandatory',
 ] as const;
@@ -57,8 +51,8 @@ export const OVERRIDE_AUTHORITIES: readonly Authority[] = [
   'option',
   'demonstration',
   'waiver',
-  'state_only',
-  'state_set_fns_approved',
+  'jurisdiction_only',
+  'jurisdiction_set_fns_approved',
 ];
 
 export interface RuleSource {
@@ -95,12 +89,10 @@ export type Expr =
   | {op: 'lookupAddl'; table: string; addl: string; key: Expr; from: number};
 
 export interface RuleRecord {
-  /** Stable across layers and versions. A State rule with the same id as a Federal rule overrides it. */
+  /** Stable across jurisdictions and versions. A rule with the same id as a rule in a jurisdiction above it overrides that rule for the jurisdictions below. */
   id: string;
-  layer: Layer;
-  /** 'US' for Federal; a State postal code for State and office layers. */
+  /** The jurisdiction that issued the rule: an id in the jurisdiction tree (reference_data/jurisdictions.json). */
   jurisdiction: string;
-  office?: string;
   program: string;
   kind: RuleKind;
   title: string;
@@ -115,10 +107,10 @@ export interface RuleRecord {
   inputs?: string[];
   source: RuleSource;
   status: 'active' | 'draft' | 'retired';
-  /** State and office rules only: the authority under which this differs from, or restates, federal law. Required when the rule reuses a Federal rule id. */
+  /** Rules from a jurisdiction that has a parent only: the authority under which this differs from, or restates, the rule above it. Required when the rule reuses the id of a rule in a jurisdiction above. */
   authority?: Authority;
-  /** State and office rules only: the Federal rule this one stands in for when the ids differ, so the two values can be shown side by side. A State rule that reuses a Federal id is already paired by id. */
-  federalId?: string;
+  /** Rules from a jurisdiction that has a parent only: the rule in a jurisdiction above that this one stands in for when the ids differ, so the two values can be shown side by side. A rule that reuses an id from above is already paired by id. */
+  floorId?: string;
   /** What a person needs to know to read the rule (rounding choice, scope, known limits). */
   notes?: string;
   changedBy?: string;
@@ -131,13 +123,12 @@ export type Facts = Record<string, FactValue>;
 
 export interface Scope {
   rulesInForceOn: string;
-  state?: string;
-  office?: string;
+  /** The jurisdiction the answer is for. Rules from this jurisdiction and from every jurisdiction above it apply; the nearest one wins. Left out, only rules from root jurisdictions apply. */
+  jurisdiction?: string;
 }
 export interface TraceEntry {
   id: string;
   title: string;
-  layer: Layer;
   jurisdiction: string;
   kind: RuleKind;
   effectiveFrom: string;
@@ -148,7 +139,7 @@ export interface TraceEntry {
   citation: string;
   tier: Tier;
   belowTier: boolean;
-  overrides?: {layer: Layer; jurisdiction: string}[];
+  overrides?: {jurisdiction: string}[];
 }
 export interface Evaluation {
   values: Record<string, unknown>;
@@ -158,7 +149,14 @@ export interface Evaluation {
 export class RuleError extends Error {
   constructor(
     public code:
-      'no_rule' | 'cycle' | 'missing_fact' | 'bad_type' | 'tier' | 'bad_rule',
+      | 'no_rule'
+      | 'cycle'
+      | 'missing_fact'
+      | 'bad_type'
+      | 'tier'
+      | 'bad_rule'
+      | 'unknown_jurisdiction'
+      | 'ambiguous',
     message: string,
     public ruleId?: string,
   ) {

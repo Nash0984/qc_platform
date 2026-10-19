@@ -24,10 +24,10 @@ Rules:
 
 - `@module` is the path below its source root with no extension: `src/domain/identity.ts` is `domain/identity`, `test/headers.test.ts` is `headers.test`, `scripts/scan_secrets.ts` is `scripts/scan_secrets`.
 - `@file` says what the file is for today. When what a file does changes, change its header in the same commit.
-- `Access:` must name every permission the file checks. The checker compares it with the permission ids in `config/policy/base.json` and fails if the code uses one the header does not mention.
-- Never invent an `@see`. No reference is better than a wrong one. The checker fails any `@see` spec id (prefixes DB, DE, DO, DQ, S, X) that is not a row or section in `config/spec/row-ids.json`, and any `HG-` gate id not in `config/policy/base.json`. Other codes (NIST controls such as AC-2, forms such as FNS-380) are not checked. `config/spec/row-ids.json` is a snapshot of the spec's first-cell row ids: refresh it when rows are added or renumbered.
+- `Access:` must name every permission the file checks. The checker compares it with the permission ids in `settings/policy/base.json` and fails if the code uses one the header does not mention.
+- Never invent an `@see`. No reference is better than a wrong one. The checker fails any `@see` spec id (prefixes DB, DE, DO, DQ, S, X) that is not a row or section in `settings/spec/row-ids.json`, and any `HG-` gate id not in `settings/policy/base.json`. Other codes (NIST controls such as AC-2, forms such as FNS-380) are not checked. `settings/spec/row-ids.json` is a snapshot of the spec's first-cell row ids: refresh it when rows are added or renumbered.
 - `Data handled:` must name every kind of personal data the code touches. The checker reads the code's syntax tree (comments, JSX text and sentence strings do not count) and fails a file that uses SSN, date-of-birth, address, name or income fields without naming that kind. Tests use synthetic data and are not checked. Whether `@file` still describes the code can only be judged by a reader.
-- Third-party files keep their own authors and license and get no top matter. `REUSE.toml` is the one list of them: shadcn/ui (`web/src/components/ui/`), the ml-pipeline guard (`ml_pipeline/guard.py`) and the snap_qc delivery lists (`config/screening/giannella-snap-qc/`). The checker reads that list through `reuse lint --json`, so it never keeps a copy.
+- Third-party files keep their own authors and license and get no top matter. `REUSE.toml` is the one list of them: shadcn/ui (`web/src/components/ui/`), the ml-pipeline guard (`ml_pipeline/guard.py`) and the snap_qc delivery lists (`settings/screening/giannella-snap-qc/`). The checker reads that list through `reuse lint --json`, so it never keeps a copy.
 - Files that are not source code (data, documentation, images, JSON and project configuration) get their license lines from `REUSE.toml`. The checker fails a source file that `REUSE.toml` also covers, so each file has one place to keep current.
 - Build output (`public/`) is not committed. `npm run build` writes it.
 
@@ -101,7 +101,7 @@ A behaviour a State may tune is a setting, never a constant. The first example i
 3. Record the value a run used in its audit entry `detail` or its model card, so a reviewer can rebuild the run.
 4. Name the rule the default comes from (CFR section, Handbook 310 section, or the published source) in the doc comment on the field.
 5. Test three things: the default, a State override, and a refused value.
-6. Schema changes for a setting go in a new numbered migration (`src/db/002_*.sql` and later). `001_baseline.sql` never changes.
+6. Before launch, schema changes for a setting go in `schema.sql`, which is edited in place and rebuilt (`docs/DATABASE.md`, "Schema files"). After the first database holds data that must be kept, they go in a new numbered migration and an applied file is never edited.
 
 ## Outbound calls
 

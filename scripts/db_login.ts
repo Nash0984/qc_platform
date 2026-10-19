@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Makes a database login with SQL (so it does not join neon_superuser and skip row rules), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role, all in one transaction. The password from DB_LOGIN_PASSWORD is turned into a SCRAM-SHA-256 verifier on this computer, so the plain password never reaches the database or its logs, and it is never printed.
+ * @file Makes a database login with SQL (so it does not join neon_superuser and gain more rights than its purpose), maps it to an agency and a purpose (app, reporting or audit read), and grants it that purpose's group role, all in one transaction. The password from DB_LOGIN_PASSWORD is turned into a SCRAM-SHA-256 verifier on this computer, so the plain password never reaches the database or its logs, and it is never printed.
  * @module scripts/db_login
  * @see S-22
  * @see docs/DATABASE.md
  * @remarks
  * Data handled: none - writes the login-to-agency map (a role name and an agency id) and a login password verifier; the plain password is read from the environment and never sent or printed; no household data.
- * Access: the database owner only; the app, reporting and audit-read logins cannot change the map.
+ * Access: the migration login only; the app, reporting and audit-read logins cannot change the map.
  */
 import {createHash, createHmac, pbkdf2Sync, randomBytes} from 'node:crypto';
 import {openDbFromEnv, type Db} from '../src/db/client.js';
@@ -52,7 +52,7 @@ export function scramVerifier(
 /**
  * Makes or updates one agency login in a single transaction: the role (new roles only), the group grant and the login-to-agency map.
  * Returns "created" for a new role and "updated" for a role that already existed.
- * Refuses a role that skips row rules. A new role needs a password of at least 24 characters.
+ * Refuses a role with superuser rights. A new role needs a password of at least 24 characters.
  */
 export async function makeLogin(
   db: Db,
@@ -64,14 +64,14 @@ export async function makeLogin(
     throw new Error('The purpose must be app, reporting or audit_read.');
   return db.transaction(async tx => {
     const found = (
-      await tx.query<{bypass: boolean}>(
-        'SELECT rolbypassrls OR rolsuper AS bypass FROM pg_roles WHERE rolname = $1',
+      await tx.query<{superuser: boolean}>(
+        'SELECT rolsuper AS superuser FROM pg_roles WHERE rolname = $1',
         [a.login],
       )
     ).rows[0];
-    if (found?.bypass)
+    if (found?.superuser)
       throw new Error(
-        `${a.login} skips row rules (it was probably made in Neon's console, which adds it to neon_superuser). Remove it and run this script with a new name.`,
+        `${a.login} has superuser rights, which an agency login must not have (it was probably made in Neon's console, which adds it to neon_superuser). Remove it and run this script with a new name.`,
       );
     if (!found) {
       if (!a.password || a.password.length < 24)
@@ -80,7 +80,7 @@ export async function makeLogin(
         );
       // CREATE ROLE takes no bound parameters, so the verifier is quoted into the statement. It is base64 and $ only, never the plain password.
       await tx.query(
-        `CREATE ROLE ${a.login} LOGIN NOBYPASSRLS PASSWORD '${scramVerifier(a.password)}'`,
+        `CREATE ROLE ${a.login} LOGIN PASSWORD '${scramVerifier(a.password)}'`,
       );
     }
     await tx.query(`GRANT ${GROUP[a.purpose]} TO ${a.login}`);
@@ -116,9 +116,7 @@ if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
       purpose: purpose as Purpose,
       password: process.env.DB_LOGIN_PASSWORD,
     });
-    console.log(
-      `${login} now reads and writes only agency ${agency} rows, as ${purpose}.`,
-    );
+    console.log(`${login} is now agency ${agency}'s ${purpose} login.`);
   } catch (e) {
     console.error((e as Error).message);
     process.exitCode = 1;

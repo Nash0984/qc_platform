@@ -24,7 +24,7 @@ const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'query'] as const;
 export async function buildContract(): Promise<Record<string, any>> {
   const db = await openLocalDb();
   await db.query(
-    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'owner') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
+    "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
   );
   const cfg = loadStateConfig('demo');
   const {app} = await buildApp({

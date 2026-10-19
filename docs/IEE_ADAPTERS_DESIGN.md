@@ -141,7 +141,7 @@ One resolver, modelled on the Replit `terminologyAuthority` pattern: `resolve(st
 - Contested values: where the reference files conflict (the Delaware constants disagree across `DE.ts`, `de.rules.ts` and `de.rulesEngine.ts`), the parameter is stored once, marked contested, and the resolver returns it only to callers that accept contested values (the default is not to).
 - A **scope-conformance registry** (from the Replit conformal service) lists which State, program, agency and period combinations a feature is accepted for. The screen, the back-test and any recompute check refuse an unlisted scope with `scope_unsupported`.
 - A **source-freshness monitor** (from `primarySourceMonitor`) shows for each State's parameters and mapping: healthy, stale, error, pending review, with last sync and next check. It reads our own source records; it does not scrape. A parameter past its expiry is `stale`, and the resolver already refuses it.
-- The rule corpus and State layers in `config/rules` remain the home of policy. The resolver reads them; it does not copy numbers into the adapter layer.
+- The rule corpus and State layers in `settings/rules` remain the home of policy. The resolver reads them; it does not copy numbers into the adapter layer.
 
 ## Extract store and reproducibility (X-4.2)
 

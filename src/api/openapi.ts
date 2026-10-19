@@ -134,7 +134,9 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
       },
       license: {name: 'Proprietary', identifier: 'LicenseRef-Proprietary'},
     },
-    servers: [{url: new URL(baseUrl).origin, description: cfg.brand.stateName}],
+    servers: [
+      {url: new URL(baseUrl).origin, description: cfg.brand.jurisdictionName},
+    ],
     tags: TAGS.map(t => ({...t})),
     // A session needs both the cookie and the CSRF header; a service uses its key alone.
     security: [{session: [], csrf: []}, {serviceKey: []}],

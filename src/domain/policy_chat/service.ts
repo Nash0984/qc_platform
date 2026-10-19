@@ -286,7 +286,7 @@ export class PolicyChatService {
     const forced: Passage[] = ruleChunks(
       rules.filter(r => traceRuleIds.includes(r.id)),
       rulesInForceOn,
-      this.cfg.brand.stateCode,
+      this.cfg.brand.jurisdictionId,
     ).map(c => ({
       id: c.id,
       label: `${c.label} - ${c.citation}`,
@@ -296,7 +296,7 @@ export class PolicyChatService {
       question,
       rules,
       rulesInForceOn,
-      this.cfg.brand.stateCode,
+      this.cfg.brand.jurisdictionId,
       this.cfg.policyChat?.maxPassages ?? 6,
       earlier.slice(-1).join(' '),
     );
@@ -329,12 +329,12 @@ export class PolicyChatService {
     }));
     const manualMax = Math.max(1, Math.ceil(max / 2));
     const notCoveredBySources = await uncoveredParts(question, async part => [
-      ...ruleIndex(rules, rulesInForceOn, this.cfg.brand.stateCode)
+      ...ruleIndex(rules, rulesInForceOn, this.cfg.brand.jurisdictionId)
         .search(part, max)
         .map(h => h.chunk),
       ...sources()
         .search(part, max * 8)
-        .filter(h => visibleTo(h.chunk, this.cfg.brand.stateCode))
+        .filter(h => visibleTo(h.chunk, this.cfg.brand.jurisdictionId))
         .slice(0, max)
         .map(h => h.chunk),
       ...(this.manual ? await this.manual.chunksFor(part, manualMax) : []),
@@ -521,7 +521,7 @@ export class PolicyChatService {
     const textFor = (id: string, rulesInForceOn: string): string | undefined =>
       (id.startsWith('src:')
         ? sources().chunks
-        : ruleIndex(rules, rulesInForceOn, this.cfg.brand.stateCode).chunks
+        : ruleIndex(rules, rulesInForceOn, this.cfg.brand.jurisdictionId).chunks
       ).find(c => c.id === id)?.text;
     return {
       id: t.id,

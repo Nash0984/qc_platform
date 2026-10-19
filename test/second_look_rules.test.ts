@@ -4,7 +4,7 @@
 /**
  * @file Tests for the rule-list loader's hardening: file size and type limits, digest checks, strict CSV and number reading, and that a list with nothing for a household band reads as unavailable.
  * @module second_look_rules.test
- * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/MANIFEST.json
+ * @see docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/MANIFEST.json
  * @remarks
  * Data handled: synthetic rule lists written to a temp directory; no real data.
  * Access: none - pure computation.
@@ -28,7 +28,7 @@ import {
 import type {FeatureSet} from '../src/domain/second_look_features.js';
 import {FEATURE_NAMES} from '../src/domain/second_look_features.js';
 
-const DIR = 'config/screening/giannella-snap-qc';
+const DIR = 'settings/screening/giannella-snap-qc';
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
 const row = (

@@ -1,0 +1,580 @@
+{
+  "rules": [
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.activity_hours_per_month",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: hours of activity needed in a month",
+      "unit": "count",
+      "value": 80,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q1 (9/15/2026); 42 U.S.C. 1396a(xx)(2)(A)-(E)",
+        "snippet": "Work, volunteer, and/or participate in a work training or education program for at least 80 hours a month",
+        "snippetHash": "fac12bb9a20b9583539a11215d09828e3af713dc6c3ff6534e04a544e7868c43",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Sets 80 hours of work, community service, a work program, or a combination of them"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Restates the 80-hour rule for Virginia"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "federal_mandatory",
+      "notes": "Unit is hours. Work, community service, work programs and school hours can be added together (FAQ Q19; 1396a(xx)(2)(E) combines (A) to (D) only). Income is a separate way to qualify (1396a(xx)(2)(F)) and is not added to hours; that is a reading of the text, not a DMAS statement. Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.income_per_month",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: monthly income that meets it",
+      "unit": "cents",
+      "value": 58000,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q1 (9/15/2026); 42 U.S.C. 1396a(xx)(2)(F)",
+        "snippet": "Have qualifying household income of at least $580 per month",
+        "snippetHash": "fa7330e4b8e2e91696183bc9d50936c9e3451ec8d1add368dd153dcd0b468472",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Sets income of at least the federal minimum wage times 80 hours"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "States the amount as $580, which is $7.25 x 80"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "federal_mandatory",
+      "notes": "$580 = federal minimum wage $7.25 x 80 hours (1396a(xx)(2)(F) refers to FLSA section 6). The value moves if the federal minimum wage changes. Which income counts is not listed in the sources. Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.seasonal_income_average_months",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: months averaged for a seasonal worker's income",
+      "unit": "months",
+      "value": 6,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q10 (9/15/2026); 42 U.S.C. 1396a(xx)(2)(G)",
+        "snippet": "Seasonal workers can meet the requirement by having an average monthly income of at least $580 over 6 months",
+        "snippetHash": "b780ed3e9cf6f9fb240e3b8613bfe70da6a6137349412f490fb0dd4b16250486",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Lets a seasonal worker use average monthly income over the preceding 6 months"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Restates the 6-month average for Virginia"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "federal_mandatory",
+      "notes": "Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.months_checked_before_applying",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: months before an application that must meet it",
+      "unit": "months",
+      "value": 1,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q11 (9/15/2026); 42 U.S.C. 1396a(xx)(1)(A)",
+        "snippet": "For applicants: the month before they apply.",
+        "snippetHash": "b231c18badcb5a4892d2f76760b9ac046c581f83b99b1a6bfcb7bbadec0f5481",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Lets each State pick 1 to 3 consecutive months immediately before the month of application"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia picks 1 month: the month before the application"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "option",
+      "notes": "Federal range is 1 to 3 consecutive months, chosen by the State. Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.months_needed_between_renewals",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: months a member must meet it between renewals",
+      "unit": "months",
+      "value": 1,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q11 (9/15/2026); 42 U.S.C. 1396a(xx)(1)(B)",
+        "snippet": "For existing members: for one month since their most recent eligibility renewal.",
+        "snippetHash": "c2543397f89d72279dde88534ef1411bfa7e2feaa26969d643a6b561b715fc83",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Lets each State pick 1 or more months, consecutive or not, between determinations"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia picks 1 month since the last renewal"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "option",
+      "notes": "At a member's first renewal under the rule the lookback can cover the whole prior 12-month coverage period (FAQ Q11 example). Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.start_date_for_applicants",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: first application date it applies to",
+      "unit": "date",
+      "value": "2027-01-01",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q4 (9/15/2026); 42 U.S.C. 1396a(xx)(1)",
+        "snippet": "Applicants applying on or after January 1, 2027.",
+        "snippetHash": "7de6ab878860d237cc326210c152387e5fcdf62177e019c2be6562131dd6dc96",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires the rule not later than the first day of the first quarter after December 31, 2026, or an earlier State date"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia starts on the federal latest date for applicants"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "option",
+      "notes": "Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.start_date_for_renewals",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: first scheduled renewal date it applies to",
+      "unit": "date",
+      "value": "2027-03-31",
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q4 (9/15/2026); 42 U.S.C. 1396a(xx)(1)",
+        "snippet": "Members with a scheduled renewal date of March 31, 2027 or later.",
+        "snippetHash": "56739e11eabde1b33b4c7a1cf55d2a0bcb32aafa6fd1e07d558895001e609b0c",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Requires the rule not later than the first day of the first quarter after December 31, 2026"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia applies it to members at renewals scheduled March 31, 2027 or later"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "option",
+      "notes": "Whether the federal date allows a renewal-based phase-in is not stated in the sources read. Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.renewal_period_months",
+      "kind": "parameter",
+      "title": "Virginia Medicaid Expansion: months between renewals",
+      "unit": "months",
+      "value": 6,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q1 (9/15/2026); Pub. L. 119-21 s. 71107 (42 U.S.C. 1396a(e)(14)(L))",
+        "snippet": "These same adults will also have their coverage reviewed every 6 months, instead of every 12 months.",
+        "snippetHash": "c880639119ba36b36aabd9cb4e583a8c7105209bc0cc86fc56ac3dbb08cf183c",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Section 71107 requires a redetermination once every 6 months for expansion adults from the first quarter after December 31, 2026"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Restates 6-month renewals for Virginia"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "federal_mandatory",
+      "notes": "Section 71107 is in the raw copy of the law, not in the stored section 71119 text. American Indians and Alaska Natives are exempt from 6-month renewals (DMAS bulletin, September 4, 2026). Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.caregiver_child_age_max",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: oldest age of a dependent child that excludes a parent or caregiver",
+      "unit": "count",
+      "value": 13,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q6 (9/15/2026); 42 U.S.C. 1396a(xx)(9)(A)(ii)(III)",
+        "snippet": "Parent, guardian, caretaker relative, or family caregiver of a dependent child age 13 or younger, or of a person of any age who has a disability",
+        "snippetHash": "6e9eca07e43357baf6ceaa811abb4b33ebe719155b47bf08bf1431b22f7c38b6",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Excludes the parent or caregiver of a dependent child 13 years of age and under or a disabled individual"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Restates the caregiver exclusion for Virginia"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "federal_mandatory",
+      "notes": "Unit is years of age. The DMAS web page says \"a child under 14\", which is the same group. Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.release_from_jail_months",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: months after release from jail or prison that excuse it",
+      "unit": "months",
+      "value": 3,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q6 (9/15/2026); 42 U.S.C. 1396a(xx)(3)(A)(ii)",
+        "snippet": "Incarcerated in the past 3 months",
+        "snippetHash": "2adea6ad0361b276adfe3086c0f8d35d9e631543537760f524e99099fcbfb2ce",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Deems the requirement met if the person was an inmate of a public institution during the 3-month period ending on the first day of the month"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Restates the 3-month exception for Virginia"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "federal_mandatory",
+      "notes": "Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.unemployment_rate_min",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: local unemployment rate that excuses it",
+      "unit": "percent",
+      "value": 8,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q6 (9/15/2026); 42 U.S.C. 1396a(xx)(3)(B)",
+        "snippet": "Living in a locality with a certain unemployment rate (at least 8% or 1.5x the national unemployment rate)",
+        "snippetHash": "8886ef7bd1860dbeddec4809ada845a3dacb26c4e2d0c0d71e5c54d1ffdb97b8",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Lets a State excuse people in a county with unemployment at or above the lesser of 8 percent or 1.5 times the national rate"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Virginia adopts the optional high-unemployment exception"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "option",
+      "notes": "The test is the lesser of 8 percent or 1.5 times the national rate; this card holds the 8 percent. Which localities qualify is not published in the sources read. Draft until Graham signs off."
+    },
+    {
+      "jurisdiction": "VA",
+      "program": "Medicaid",
+      "status": "draft",
+      "id": "medicaid.state.va.records_request_days",
+      "kind": "parameter",
+      "title": "Virginia Medicaid work requirement: days to answer a Notice of Non-Compliance",
+      "unit": "days",
+      "value": 30,
+      "effective": {
+        "from": "2027-01-01"
+      },
+      "source": {
+        "citation": "DMAS FAQ Q20 (9/15/2026); 42 U.S.C. 1396a(xx)(6)(A)(ii)(I)",
+        "snippet": "individuals must submit the requested information within 30 days",
+        "snippetHash": "4364894e47eae553419441c5f33972b8f7822ca282177253362fbd2f76be620f",
+        "tier": 0,
+        "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+        "governing": [
+          {
+            "identity": "us-medicaid-work-requirement-pl-119-21-sec-71119",
+            "citation": "Pub. L. 119-21, s. 71119 (42 U.S.C. 1396a(xx))",
+            "documentType": "statute",
+            "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ21/html/PLAW-119publ21.htm",
+            "sha256": "sha256:e6f37f79842fc3b86fb800f0606354f5cb28121ed09001d9ca07aa970bc13fe6",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "establishes_requirement",
+            "roleExplanation": "Gives 30 calendar days from the day the notice of noncompliance is received"
+          },
+          {
+            "identity": "va-medicaid-work-requirement-faq-2026-09-15",
+            "citation": "DMAS Federal Medicaid Work Requirement FAQs (9/15/2026)",
+            "documentType": "notice",
+            "url": "https://www.dmas.virginia.gov/media/cyvdt2wd/hr1-work-requirement-faqs-09-15-26.pdf",
+            "sha256": "sha256:8decabb17fa2fe6e9b3727bd1770ba5ae62c685e0fe7a44f6a836bcc7e2657ec",
+            "retrievedAt": "2026-10-17",
+            "reviewedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+            "role": "implements_requirement",
+            "roleExplanation": "Restates the 30-day period for Virginia"
+          }
+        ],
+        "verifiedBy": "graham.oneill@gmail.com, sign-off pending: text read by Claude from the official site 2026-10-17",
+        "verifiedAt": "2026-10-17"
+      },
+      "authority": "federal_mandatory",
+      "notes": "Federal law counts 30 calendar days from receipt of the notice. Draft until Graham signs off."
+    }
+  ]
+}

@@ -22,19 +22,19 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** A copy of the demonstration State folder with the brand block changed. */
 function stateFolder(brand: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), 'state-'));
-  cpSync(join(ROOT, 'config/states/demo'), dir, {recursive: true});
+  cpSync(join(ROOT, 'settings/agencies/demo'), dir, {recursive: true});
   const f = join(dir, 'deployment.json');
   const dep = JSON.parse(readFileSync(f, 'utf8'));
   dep.brand = {
     ...dep.brand,
     federalOnly: undefined,
-    stateCode: undefined,
+    jurisdictionId: undefined,
     ...brand,
   };
   writeFileSync(f, JSON.stringify(dep));
   const pf = join(dir, 'policy.json');
   const pol = JSON.parse(readFileSync(pf, 'utf8'));
-  pol.extends = join(ROOT, 'config/policy/base.json');
+  pol.extends = join(ROOT, 'settings/policy/base.json');
   writeFileSync(pf, JSON.stringify(pol));
   return dir;
 }
@@ -51,6 +51,6 @@ test('X-1.2: production start with no State code and no Federal-only setting exi
   assert.equal(r.status, 1);
   assert.match(
     r.stderr,
-    /Refusing to start: brand\.stateCode is not set in the state configuration \(set brand\.federalOnly to run on Federal rules alone, on purpose\)/,
+    /Refusing to start: brand\.jurisdictionId is not set in the state configuration \(set brand\.federalOnly to run on Federal rules alone, on purpose\)/,
   );
 });

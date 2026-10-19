@@ -22,7 +22,7 @@ import type {Principal} from '../src/policy/permissions.js';
 
 const base = JSON.parse(
   readFileSync(
-    new URL('../config/iee/composite-test.json', import.meta.url),
+    new URL('../settings/iee/composite-test.json', import.meta.url),
     'utf8',
   ),
 );
@@ -281,7 +281,7 @@ test('a mapping whose money column does not declare dollars or cents is refused'
   const m = JSON.parse(
     JSON.stringify(
       mappingSchema.parse(
-        JSON.parse(readFileSync('config/iee/composite-test.json', 'utf8')),
+        JSON.parse(readFileSync('settings/iee/composite-test.json', 'utf8')),
       ),
     ),
   );

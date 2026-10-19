@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads the FNS-published payment error rates (by State and fiscal year, and national) from config/data and answers lookups and rankings. A malformed file fails loudly.
+ * @file Reads the FNS-published payment error rates (by State and fiscal year, and national) from settings/data and answers lookups and rankings. A malformed file fails loudly.
  * @module domain/official_rates
- * @see config/data/snap-state-error-rates.json; config/data/snap-national-error-rates.json
+ * @see settings/data/snap-state-error-rates.json; settings/data/snap-national-error-rates.json
  * @remarks
  * Data handled: none - published aggregate rates only.
  * Access: none - read-only lookups.
@@ -54,7 +54,10 @@ export interface Published {
 }
 const load = (name: string) =>
   JSON.parse(
-    readFileSync(new URL(`../../config/data/${name}`, import.meta.url), 'utf8'),
+    readFileSync(
+      new URL(`../../settings/data/${name}`, import.meta.url),
+      'utf8',
+    ),
   );
 
 export class OfficialRates {

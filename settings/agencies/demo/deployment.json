@@ -1,0 +1,14 @@
+{
+  "$comment": "Demonstration deployment. Synthetic data only.",
+  "agencyId": "demo-state",
+  "brand": {
+    "product": "QC Platform",
+    "agency": "Demonstration State Department of Human Services",
+    "jurisdictionFips": "99",
+    "jurisdictionName": "Demonstration State",
+    "federalOnly": true,
+    "accent": "#2c608a"
+  },
+  "environment": "test",
+  "auth": {"localSignIn": "demo"}
+}

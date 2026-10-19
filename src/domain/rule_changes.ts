@@ -28,6 +28,7 @@ import {
   governingProblems,
   GOVERNING_ROLES,
   AUTHORITIES,
+  currentJurisdictions,
   type RuleRecord,
 } from '../rules/index.js';
 
@@ -71,11 +72,12 @@ export const ProposedRuleSchema = z
         /^[a-z][a-z0-9_.]{2,100}$/,
         'Rule ids are lower-case words joined by dots, such as snap.param.tolerance',
       ),
-    layer: z.enum(['federal', 'state', 'office']),
     jurisdiction: z
       .string()
-      .regex(/^[A-Z]{2}$/, 'Use US for Federal or a 2-letter State code'),
-    office: text(80).optional(),
+      .regex(
+        /^[A-Za-z0-9_-]{2,40}$/,
+        'Use a jurisdiction id from the jurisdiction list, such as US or MD',
+      ),
     program: text(40).min(1),
     kind: z.enum(KINDS),
     title: text(200).min(3),
@@ -115,7 +117,7 @@ export const ProposedRuleSchema = z
     status: z.enum(['active', 'draft', 'retired']),
     notes: text(2000).optional(),
     authority: z.enum(AUTHORITIES).optional(),
-    federalId: z
+    floorId: z
       .string()
       .regex(/^[a-z][a-z0-9_.]{2,100}$/)
       .optional(),
@@ -272,24 +274,25 @@ export class RuleChangeService {
       input.reason,
       'Say why the rule is changing and what source supports it',
     );
-    if (parsed.layer === 'federal' && parsed.jurisdiction !== 'US')
+    const tree = currentJurisdictions();
+    if (!tree.has(parsed.jurisdiction))
       throw new DomainError(
         'bad_scope',
-        'A Federal rule has jurisdiction US',
+        `Jurisdiction ${parsed.jurisdiction} is not in the jurisdiction list`,
         400,
       );
-    if (parsed.layer !== 'federal') {
-      const own = this.cfg.brand.stateCode;
+    if (tree.get(parsed.jurisdiction).parents.length) {
+      const own = this.cfg.brand.jurisdictionId;
       if (!own)
         throw new DomainError(
           'no_state_configured',
-          'This installation has no State code set, so State and office rules cannot be changed here',
+          'This installation has no jurisdiction set, so rules below the top cannot be changed here',
           409,
         );
-      if (parsed.jurisdiction !== own)
+      if (!tree.chain(parsed.jurisdiction).some(l => l.id === own))
         throw new DomainError(
           'bad_scope',
-          `State and office rules here belong to ${own}`,
+          `Rules here can only be changed for ${own} and the jurisdictions under it`,
           403,
         );
     }
@@ -326,7 +329,6 @@ export class RuleChangeService {
       effective: parsed.effective,
       status: parsed.status,
       kind: parsed.kind,
-      layer: parsed.layer,
       unit: parsed.unit,
       source: {
         ...s,
@@ -595,8 +597,8 @@ export class RuleChangeService {
     // One statement: the change is marked approved and the rule record written together, or neither happens.
     const u = await this.db.query(
       `WITH d AS (UPDATE rule_changes SET status='approved', decided_by=$2, decided_at=now(), decision_note=$3, proposed=$4::jsonb WHERE id=$1 AND status='proposed' RETURNING id)
-       INSERT INTO rule_records (rule_key,id,layer,jurisdiction,office,program,kind,status,tier,effective_from,effective_to,record)
-       SELECT $5::text,$6::text,$7::text,$8::text,$9::text,$10::text,$11::text,$12::text,$13::int,$14::date,$15::date,$4::jsonb FROM d
+       INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record)
+       SELECT $5::text,$6::text,$7::text,$8::text,$9::text,$10::text,$11::int,$12::date,$13::date,$4::jsonb FROM d
        ON CONFLICT (rule_key) DO UPDATE SET program=EXCLUDED.program, kind=EXCLUDED.kind, status=EXCLUDED.status, tier=EXCLUDED.tier, effective_to=EXCLUDED.effective_to, record=EXCLUDED.record, updated_at=now()`,
       [
         id,
@@ -605,9 +607,7 @@ export class RuleChangeService {
         JSON.stringify(rec),
         r.rule_key,
         rec.id,
-        rec.layer,
         rec.jurisdiction,
-        rec.office ?? '',
         rec.program,
         rec.kind,
         rec.status,

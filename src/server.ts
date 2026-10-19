@@ -27,9 +27,9 @@ if (process.env.NODE_ENV === 'production' && !process.env.QCP_STATE) {
   process.exit(1);
 }
 const cfg = loadStateConfig();
-if (!cfg.brand.stateCode && !cfg.brand.federalOnly) {
+if (!cfg.brand.jurisdictionId && !cfg.brand.federalOnly) {
   const msg =
-    "brand.stateCode is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state's options and waivers) would be silently ignored.";
+    "brand.jurisdictionId is not set in the state configuration (set brand.federalOnly to run on Federal rules alone, on purpose), so every State-layer rule (the state's options and waivers) would be silently ignored.";
   if (process.env.NODE_ENV === 'production') {
     console.error(`Refusing to start: ${msg}`);
     process.exit(1);
@@ -54,7 +54,7 @@ if (!process.env.DATABASE_URL)
 const db = await openDbFromEnv();
 try {
   await bindAgency(db, cfg.agencyId, {
-    allowOwner: process.env.NODE_ENV !== 'production',
+    allowMigrationLogin: process.env.NODE_ENV !== 'production',
   });
 } catch (e) {
   console.error(`Refusing to start: ${(e as Error).message}`);
