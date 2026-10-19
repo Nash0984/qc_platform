@@ -41,8 +41,8 @@ export const AUTHORITIES = [
   'option',
   'demonstration',
   'waiver',
-  'state_only',
-  'state_set_fns_approved',
+  'jurisdiction_only',
+  'jurisdiction_set_fns_approved',
   'federal_restatement',
   'federal_mandatory',
 ] as const;
@@ -51,8 +51,8 @@ export const OVERRIDE_AUTHORITIES: readonly Authority[] = [
   'option',
   'demonstration',
   'waiver',
-  'state_only',
-  'state_set_fns_approved',
+  'jurisdiction_only',
+  'jurisdiction_set_fns_approved',
 ];
 
 export interface RuleSource {

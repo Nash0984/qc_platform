@@ -263,7 +263,7 @@ test('lint: overlapping active versions of one rule are reported', () => {
       P('r', 1),
       P('r', 2, {
         jurisdiction: 'PA',
-        authority: 'state_only',
+        authority: 'jurisdiction_only',
       }),
     ]),
   );

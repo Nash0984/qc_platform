@@ -71,7 +71,7 @@ export function lintRule(r: RuleRecord, rules: RuleSet): string[] {
   const overridesAbove = known && !isRoot && heldAbove(r.id);
   if (overridesAbove && !r.authority)
     p.push(
-      'A rule that reuses the id of a rule above must say what authority lets it differ (option, demonstration, waiver, state_only or state_set_fns_approved)',
+      'A rule that reuses the id of a rule above must say what authority lets it differ (option, demonstration, waiver, jurisdiction_only or jurisdiction_set_fns_approved)',
     );
   if (
     overridesAbove &&
