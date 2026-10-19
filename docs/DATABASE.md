@@ -38,7 +38,7 @@ The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr
 
 Known limits, from the 2026-10-16 review:
 
-- The baseline adds `agency_id` to 18 tables with no backfill, so it runs only on an empty database. That holds before launch. After launch, a numbered migration must backfill from the parent row.
+- The baseline adds `agency_id` to 19 tables with no backfill, so it runs only on an empty database. That holds before launch. After launch, a numbered migration must backfill from the parent row.
 - Reporting logins read every table except sign-in secrets (`totp_secrets`, `recovery_codes`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys`, `users.password_hash`) and the login map.
 
 ### Add an agency login

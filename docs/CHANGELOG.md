@@ -1,3 +1,9 @@
+## 2026-10-18 database: the jurisdiction list is a table
+
+- New table `jurisdictions` (id, name, type, parents, effective_from, created_at, and `agency_id` like every table). `reference_data/jurisdictions.json` now only supplies the starting rows: at start the app adds any missing row and never changes one that is there, including one added in the app.
+- The app reads the jurisdiction tree from the table at start (rule lookups, rule change checks, policy chat, the rules screens). Settings validation at load time still reads the starting file, because it runs before the database opens.
+- Not built yet: the screen where a platform_owner adds a jurisdiction, and refreshing the tree after an add.
+
 ## 2026-10-18 Folders: config is now settings
 
 - `config/` is now `settings/`. `config/states/` is now `settings/agencies/`, one folder per agency. The jurisdiction list moved out of the settings: `config/jurisdictions/jurisdictions.json` is now `reference_data/jurisdictions.json`, because it is data the platform reads, not a setting an agency tunes.

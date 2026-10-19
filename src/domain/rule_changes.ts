@@ -28,7 +28,7 @@ import {
   governingProblems,
   GOVERNING_ROLES,
   AUTHORITIES,
-  deliveredJurisdictions,
+  currentJurisdictions,
   type RuleRecord,
 } from '../rules/index.js';
 
@@ -274,7 +274,7 @@ export class RuleChangeService {
       input.reason,
       'Say why the rule is changing and what source supports it',
     );
-    const tree = deliveredJurisdictions();
+    const tree = currentJurisdictions();
     if (!tree.has(parsed.jurisdiction))
       throw new DomainError(
         'bad_scope',

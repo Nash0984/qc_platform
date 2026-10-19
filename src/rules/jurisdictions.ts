@@ -7,7 +7,7 @@
  * @see docs/rules-layout.md; reference_data/jurisdictions.json
  * @remarks
  * Data handled: none - jurisdiction names and parent links only.
- * Access: none - pure computation; the loader reads one local file.
+ * Access: none - pure computation; the loader reads one local file, and the database copy is read in rules/store.
  */
 import {readFileSync} from 'node:fs';
 
@@ -121,18 +121,35 @@ export class JurisdictionTree {
   }
 }
 
-/** The tree delivered with the product: reference_data/jurisdictions.json. */
-export function loadJurisdictions(
+/** The starting rows delivered with the product: reference_data/jurisdictions.json. */
+export function readJurisdictionFile(
   file = new URL('../../reference_data/jurisdictions.json', import.meta.url),
-): JurisdictionTree {
+): Jurisdiction[] {
   const j = JSON.parse(readFileSync(file, 'utf8'));
   if (!Array.isArray(j.jurisdictions))
     throw new JurisdictionError('Expected a "jurisdictions" array');
-  return new JurisdictionTree(j.jurisdictions as Jurisdiction[]);
+  return j.jurisdictions as Jurisdiction[];
+}
+
+/** The tree delivered with the product, built from the starting rows. */
+export function loadJurisdictions(
+  file = new URL('../../reference_data/jurisdictions.json', import.meta.url),
+): JurisdictionTree {
+  return new JurisdictionTree(readJurisdictionFile(file));
 }
 
 let delivered: JurisdictionTree | undefined;
 /** The delivered tree, read once. */
 export function deliveredJurisdictions(): JurisdictionTree {
   return (delivered ??= loadJurisdictions());
+}
+
+let current: JurisdictionTree | undefined;
+/** Sets the tree the application uses, read from the database at start (and again after a jurisdiction is added). */
+export function useJurisdictions(tree: JurisdictionTree): void {
+  current = tree;
+}
+/** The tree in use: the one read from the database, or the delivered starting rows before the database has been read. */
+export function currentJurisdictions(): JurisdictionTree {
+  return current ?? deliveredJurisdictions();
 }

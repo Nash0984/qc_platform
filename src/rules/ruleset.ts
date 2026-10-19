@@ -10,7 +10,7 @@
  * Access: none - pure computation.
  */
 import {
-  deliveredJurisdictions,
+  currentJurisdictions,
   JurisdictionError,
   type JurisdictionTree,
 } from './jurisdictions.js';
@@ -26,7 +26,7 @@ export class RuleSet {
   private byId = new Map<string, RuleRecord[]>();
   constructor(
     rules: RuleRecord[] = [],
-    readonly tree: JurisdictionTree = deliveredJurisdictions(),
+    readonly tree: JurisdictionTree = currentJurisdictions(),
   ) {
     for (const r of rules) this.add(r);
   }

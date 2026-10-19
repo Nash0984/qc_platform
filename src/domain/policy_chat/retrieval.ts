@@ -9,7 +9,7 @@
  * Data handled: none - policy text and rules only; the question text is supplied by the caller.
  * Access: none - pure computation; caller enforces access.
  */
-import {deliveredJurisdictions} from '../../rules/jurisdictions.js';
+import {currentJurisdictions} from '../../rules/jurisdictions.js';
 import type {RuleRecord} from '../../rules/types.js';
 import {
   loadSourceManifest,
@@ -115,7 +115,7 @@ export function ruleChunks(
   rulesInForceOn: string,
   jurisdiction?: string,
 ): Chunk[] {
-  const tree = deliveredJurisdictions();
+  const tree = currentJurisdictions();
   const reach = new Set(
     jurisdiction && tree.has(jurisdiction)
       ? tree.chain(jurisdiction).map(l => l.id)
