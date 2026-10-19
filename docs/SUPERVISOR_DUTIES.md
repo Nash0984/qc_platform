@@ -1,6 +1,6 @@
 # QC supervisor duties (configuration, with sources)
 
-Per Graham: duties are a configuration choice made later per state; this is the starting set with the public source for each. Edit `config/*.json` `roles.qc_supervisor` to change.
+Per Graham: duties are a configuration choice made later per state; this is the starting set with the public source for each. Edit `settings/*.json` `roles.qc_supervisor` to change.
 
 | Duty                                                                                                                                   | Permission                                                                | Source                                       |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |

@@ -4,7 +4,7 @@
 /**
  * @file Reference data recovered from the earlier system: a document-type to category map, an exemption-to-document requirement map, and the electronic verification sources. Every row is a candidate for review, never approved law, and no source starts live.
  * @module domain/documents/reference
- * @see 7 CFR 273; 7 CFR 273.2(f)(4); 42 CFR 435.945; 42 CFR 435.948; 45 CFR 303.3; 42 USC 653; 42 USC 8623; IRS Rev. Proc. 2005-40; IRS Pub. 1075 section 4.2; config/sources
+ * @see 7 CFR 273; 7 CFR 273.2(f)(4); 42 CFR 435.945; 42 CFR 435.948; 45 CFR 303.3; 42 USC 653; 42 USC 8623; IRS Rev. Proc. 2005-40; IRS Pub. 1075 section 4.2; settings/sources
  * @remarks
  * Data handled: none - reference data only; no personal data.
  * Access: none - static data.
@@ -118,7 +118,7 @@ export const REQUIREMENT_SEEDS: RequirementSeed[] = [
     plain: 'A birth certificate or a custody document for the child.',
     types: ['BIRTH_CERTIFICATE', 'CUSTODY_DOCUMENT'],
     maxAgeDays: null,
-    note: 'Recovered label said "under 6". That matches neither the earlier nor the current dependent-child age in the work rules; check 7 CFR 273.24 in config/sources before approving.',
+    note: 'Recovered label said "under 6". That matches neither the earlier nor the current dependent-child age in the work rules; check 7 CFR 273.24 in settings/sources before approving.',
   },
   {
     code: 'EXEMPT.STU',

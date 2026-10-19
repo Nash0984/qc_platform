@@ -1,6 +1,6 @@
 # JAWN SNAP rules: index
 
-Extracted 2026-10-10 from uploads (`../jawn-reference/legacy/jawn`) and the live JAWN repo (read-only). Unverified against official text; nothing here is in `config/rules` yet. Candidates go to `research/rules-staging/` as draft (see docs/rules-layout.md).
+Extracted 2026-10-10 from uploads (`../jawn-reference/legacy/jawn`) and the live JAWN repo (read-only). Unverified against official text; nothing here is in `settings/rules` yet. Candidates go to `research/rules-staging/` as draft (see docs/rules-layout.md).
 
 Cards: 79. Confidence: High 33, Medium 35, Low 11, unstated 0. Medium/Low need an SME answer (the question is in each card).
 Instruction-shaped text in source: none found by the three extractors.

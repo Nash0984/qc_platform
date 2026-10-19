@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Reads rule files, seeds the database with rules it does not yet hold (correcting the start date of a seeded, unedited rule and recording it), and loads rule records and the rule set from the database, refusing a rule whose quote no longer matches its hash.
+ * @file Reads rule files and the delivered jurisdiction list, seeds the database with the rules and jurisdictions it does not yet hold (correcting the start date of a seeded, unedited rule and recording it), and loads rule records, the rule set and the jurisdiction tree from the database, refusing a rule whose quote no longer matches its hash.
  * @module rules/store
- * @see DE-9.1 (docs/TEST_MAP.md); config/rules; docs/rules-layout.md
+ * @see DE-9.1 (docs/TEST_MAP.md); settings/rules; docs/rules-layout.md
  * @remarks
  * Data handled: none - rule records only.
  * Access: enforced by caller; this file does no permission check.
@@ -13,17 +13,22 @@ import {readFileSync, readdirSync} from 'node:fs';
 import type {Db} from '../db/client.js';
 import {q} from '../db/client.js';
 import {assertSnippetsIntact} from './integrity.js';
+import {
+  JurisdictionTree,
+  readJurisdictionFile,
+  type Jurisdiction,
+} from './jurisdictions.js';
 import {RuleSet} from './ruleset.js';
 import type {RuleRecord} from './types.js';
 
 type Queryable = Pick<Db, 'query'>;
 
 export const ruleKey = (r: RuleRecord): string =>
-  [r.id, r.layer, r.jurisdiction, r.office ?? '', r.effective.from].join('|');
+  [r.id, r.jurisdiction, r.effective.from].join('|');
 
-/** Reads config/rules/*.json with the file each rule came from. */
+/** Reads settings/rules/*.json with the file each rule came from. */
 export function readRuleFiles(
-  dir = new URL('../../config/rules/', import.meta.url),
+  dir = new URL('../../settings/rules/', import.meta.url),
 ): {file: string; rule: RuleRecord}[] {
   const out: {file: string; rule: RuleRecord}[] = [];
   for (const file of readdirSync(dir)
@@ -84,14 +89,12 @@ export async function seedRulesReport(
   const seeded = await q<{
     rule_key: string;
     id: string;
-    layer: string;
     jurisdiction: string;
-    office: string;
     effective_from: string;
     record: RuleRecord;
   }>(
     db,
-    "SELECT rule_key,id,layer,jurisdiction,office,to_char(effective_from,'YYYY-MM-DD') AS effective_from,record FROM rule_records WHERE seeded_from IS NOT NULL",
+    "SELECT rule_key,id,jurisdiction,to_char(effective_from,'YYYY-MM-DD') AS effective_from,record FROM rule_records WHERE seeded_from IS NOT NULL",
   );
   const missing: Record<string, unknown>[] = [];
   for (const {file, rule} of files) {
@@ -100,9 +103,7 @@ export async function seedRulesReport(
     const old = seeded.filter(
       x =>
         x.id === rule.id &&
-        x.layer === rule.layer &&
         x.jurisdiction === rule.jurisdiction &&
-        x.office === (rule.office ?? '') &&
         x.rule_key !== key &&
         !(x.record as RuleRecord).changedBy &&
         sameButDate(x.record, rule),
@@ -125,9 +126,7 @@ export async function seedRulesReport(
     missing.push({
       rule_key: key,
       id: rule.id,
-      layer: rule.layer,
       jurisdiction: rule.jurisdiction,
-      office: rule.office ?? '',
       program: rule.program,
       kind: rule.kind,
       status: rule.status,
@@ -142,9 +141,9 @@ export async function seedRulesReport(
   // Every missing rule goes in with one set-based statement: the batch travels as a single JSON parameter.
   if (missing.length) {
     const r = await db.query(
-      `INSERT INTO rule_records (rule_key,id,layer,jurisdiction,office,program,kind,status,tier,effective_from,effective_to,record,seeded_from)
-       SELECT rule_key,id,layer,jurisdiction,office,program,kind,status,tier,effective_from,effective_to,record,seeded_from
-       FROM jsonb_to_recordset($1::jsonb) AS x(rule_key text, id text, layer text, jurisdiction text, office text, program text, kind text, status text, tier integer,
+      `INSERT INTO rule_records (rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record,seeded_from)
+       SELECT rule_key,id,jurisdiction,program,kind,status,tier,effective_from,effective_to,record,seeded_from
+       FROM jsonb_to_recordset($1::jsonb) AS x(rule_key text, id text, jurisdiction text, program text, kind text, status text, tier integer,
                                                 effective_from date, effective_to date, record jsonb, seeded_from text)
        ON CONFLICT (rule_key) DO NOTHING`,
       [JSON.stringify(missing)],
@@ -158,7 +157,7 @@ export async function seedRulesReport(
 export async function loadRuleRecords(db: Queryable): Promise<RuleRecord[]> {
   const rows = await q<{record: RuleRecord}>(
     db,
-    'SELECT record FROM rule_records ORDER BY id, layer, effective_from',
+    'SELECT record FROM rule_records ORDER BY id, jurisdiction, effective_from',
   );
   return rows.map(x => x.record);
 }
@@ -168,4 +167,30 @@ export async function loadRuleSet(db: Queryable): Promise<RuleSet> {
   const rules = await loadRuleRecords(db);
   assertSnippetsIntact(rules);
   return new RuleSet(rules);
+}
+
+/** Puts the delivered starting jurisdictions into the database. A jurisdiction already there, including one added in the app, is never changed. Returns how many rows were added. */
+export async function seedJurisdictions(
+  db: Queryable,
+  list: Jurisdiction[] = readJurisdictionFile(),
+): Promise<number> {
+  const r = await db.query(
+    `INSERT INTO jurisdictions (id,name,type,parents)
+     SELECT id, name, type, ARRAY(SELECT jsonb_array_elements_text(parents))
+     FROM jsonb_to_recordset($1::jsonb) AS x(id text, name text, type text, parents jsonb)
+     ON CONFLICT (id) DO NOTHING`,
+    [JSON.stringify(list)],
+  );
+  return r.affectedRows ?? 0;
+}
+
+/** The jurisdiction tree as the database holds it. */
+export async function loadJurisdictionTree(
+  db: Queryable,
+): Promise<JurisdictionTree> {
+  const rows = await q<Jurisdiction>(
+    db,
+    'SELECT id, name, type, parents FROM jurisdictions ORDER BY id',
+  );
+  return new JurisdictionTree(rows);
 }

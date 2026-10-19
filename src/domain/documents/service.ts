@@ -4,7 +4,7 @@
 /**
  * @file Case document service: stores uploaded files as hashed, versioned content with type checks, keeps document requirements and electronic verification sources as reviewed data, records human verification against each requirement, and runs retention, hold and two-person disposal.
  * @module domain/documents/service
- * @see config/sources (stored source texts that approval quotes must match)
+ * @see settings/sources (stored source texts that approval quotes must match)
  * @remarks
  * Data handled: uploaded case documents (may contain names, SSN, income and addresses) are stored as raw bytes in the database, not encrypted here; protected by a file-type signature check, a SHA-256 hash re-checked on every download, per-case visibility, size limits and an audit entry for each action; disposal removes content and keeps the hashes.
  * Access: `doc:upload:assigned` (own case) or `doc:upload:unit` to upload; case visibility to list and download (including a grade read, `case:read:grade`, DQ-1); `doc:requirements:edit` / `doc:requirements:approve` for requirements and source basis; `doc:verify` to verify; `config:admin` for source readiness; `doc:retention:manage`, `doc:hold` and `doc:dispose:approve` (a second person) for lifecycle.

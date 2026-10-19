@@ -1,0 +1,19 @@
+{
+  "$comment": "Every jurisdiction a rule can be issued by. A jurisdiction is any governing unit: federal, State, territory, tribal nation, county, city. The tree is the parents lists: a jurisdiction may have more than one parent. Rules are resolved by walking from the jurisdiction in scope toward the roots; the nearest one that issued a rule in force wins.",
+  "jurisdictions": [
+    {"id": "US", "name": "United States", "type": "federal", "parents": []},
+    {"id": "AZ", "name": "Arizona", "type": "state", "parents": ["US"]},
+    {"id": "CA", "name": "California", "type": "state", "parents": ["US"]},
+    {"id": "DE", "name": "Delaware", "type": "state", "parents": ["US"]},
+    {"id": "IL", "name": "Illinois", "type": "state", "parents": ["US"]},
+    {"id": "KS", "name": "Kansas", "type": "state", "parents": ["US"]},
+    {"id": "MD", "name": "Maryland", "type": "state", "parents": ["US"]},
+    {"id": "ME", "name": "Maine", "type": "state", "parents": ["US"]},
+    {"id": "MO", "name": "Missouri", "type": "state", "parents": ["US"]},
+    {"id": "NJ", "name": "New Jersey", "type": "state", "parents": ["US"]},
+    {"id": "NY", "name": "New York", "type": "state", "parents": ["US"]},
+    {"id": "PA", "name": "Pennsylvania", "type": "state", "parents": ["US"]},
+    {"id": "VA", "name": "Virginia", "type": "state", "parents": ["US"]},
+    {"id": "NYC", "name": "New York City", "type": "city", "parents": ["NY"]}
+  ]
+}

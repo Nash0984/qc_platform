@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Builds the manifest of a release package (X-21.3): app version, commit, change notes, and every rule edition in config/rules with its effective dates, source hash and record hash, plus a hash of each rule file. The same input always gives the same manifest.
+ * @file Builds the manifest of a release package (X-21.3): app version, commit, change notes, and every rule edition in settings/rules with its effective dates, source hash and record hash, plus a hash of each rule file. The same input always gives the same manifest.
  * @module domain/release_package
- * @see X-21.3; config/rules; docs/CHANGELOG.md
+ * @see X-21.3; settings/rules; docs/CHANGELOG.md
  * @remarks
  * Data handled: none - rule records and change notes only.
  * Access: none - pure computation; run by the release script, not by any route.
@@ -19,9 +19,7 @@ const sha256 = (text: string): string =>
 /** One rule edition the release carries: one rule record for one effective period. */
 export type ReleaseEdition = {
   id: string;
-  layer: string;
   jurisdiction: string;
-  office: string | null;
   file: string;
   effectiveFrom: string;
   effectiveTo: string | null;
@@ -46,7 +44,7 @@ export type ReleaseInput = {
   version: string;
   commit: string;
   uncommitted?: boolean;
-  /** Each file under config/rules, by name, with its exact text. */
+  /** Each file under settings/rules, by name, with its exact text. */
   ruleFiles: {file: string; text: string}[];
   /** The change notes file (docs/CHANGELOG.md) by name, with its text. */
   changeNotes: {file: string; text: string};
@@ -76,9 +74,7 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
         const snippet = r.source?.snippet;
         editions.push({
           id: r.id,
-          layer: r.layer,
           jurisdiction: r.jurisdiction,
-          office: r.office ?? null,
           file,
           effectiveFrom: r.effective.from,
           effectiveTo: r.effective.to ?? null,
@@ -90,7 +86,7 @@ export function buildReleasePackage(input: ReleaseInput): ReleasePackage {
       return {file, sha256: sha256(text), editions: j.rules.length};
     });
   const key = (e: ReleaseEdition) =>
-    [e.id, e.layer, e.jurisdiction, e.office ?? '', e.effectiveFrom].join('|');
+    [e.id, e.jurisdiction, e.effectiveFrom].join('|');
   editions.sort((a, b) => key(a).localeCompare(key(b)));
   for (let i = 1; i < editions.length; i++)
     if (key(editions[i]) === key(editions[i - 1]))

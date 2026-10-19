@@ -29,10 +29,13 @@ const MIN_TIER = 1;
 export class QcRules {
   constructor(
     private rules: RuleSet,
-    private state?: string,
+    private jurisdiction?: string,
   ) {}
-  static async fromDb(db: Pick<Db, 'query'>, state?: string): Promise<QcRules> {
-    return new QcRules(await loadRuleSet(db), state);
+  static async fromDb(
+    db: Pick<Db, 'query'>,
+    jurisdiction?: string,
+  ): Promise<QcRules> {
+    return new QcRules(await loadRuleSet(db), jurisdiction);
   }
   /** Re-reads the rules after a change. */
   async reload(db: Pick<Db, 'query'>): Promise<void> {
@@ -45,7 +48,7 @@ export class QcRules {
       rules: this.rules,
       scope: {
         rulesInForceOn: rulesInForceOnForSampleMonth(sampleMonth),
-        state: this.state,
+        jurisdiction: this.jurisdiction,
       },
       minTier: MIN_TIER,
       enforceTier: false,
@@ -56,8 +59,12 @@ export class QcRules {
   }
   private valueAt<T>(id: string, rulesInForceOn: string): T {
     try {
-      return evaluate(this.rules, {}, {rulesInForceOn, state: this.state}, [id])
-        .values[id] as T;
+      return evaluate(
+        this.rules,
+        {},
+        {rulesInForceOn, jurisdiction: this.jurisdiction},
+        [id],
+      ).values[id] as T;
     } catch (e) {
       if (e instanceof RuleError && e.code === 'no_rule')
         throw new DomainError('no_parameters', e.message, 409);
@@ -158,8 +165,10 @@ export class QcRules {
     return {
       bands,
       ruleId,
-      tier: this.rules.resolve(ruleId, {rulesInForceOn, state: this.state}).rule
-        .source.tier,
+      tier: this.rules.resolve(ruleId, {
+        rulesInForceOn,
+        jurisdiction: this.jurisdiction,
+      }).rule.source.tier,
     };
   }
   caseloadChangeTolerancePct(rulesInForceOn: string): number {
@@ -191,11 +200,11 @@ export class QcRules {
     > = {};
     for (const id of this.rules.activeIds({
       rulesInForceOn,
-      state: this.state,
+      jurisdiction: this.jurisdiction,
     })) {
       const {rule} = this.rules.resolve(id, {
         rulesInForceOn,
-        state: this.state,
+        jurisdiction: this.jurisdiction,
       });
       if (rule.kind === 'parameter')
         out[id] = {

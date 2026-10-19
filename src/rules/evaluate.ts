@@ -134,7 +134,6 @@ export function evaluate(
       trace.push({
         id,
         title: rule.title,
-        layer: rule.layer,
         jurisdiction: rule.jurisdiction,
         kind: rule.kind,
         effectiveFrom: rule.effective.from,
@@ -146,7 +145,6 @@ export function evaluate(
         tier: rule.source.tier,
         belowTier: below,
         overrides: overrides.map(o => ({
-          layer: o.layer,
           jurisdiction: o.jurisdiction,
         })),
       });

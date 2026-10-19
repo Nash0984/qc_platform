@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the rules engine core: explicit rounding, dependency order and trace, typed errors, effective dates and layering, retired/draft rules, evidence tiers, lint, and flip-point search.
+ * @file Tests the rules engine core: explicit rounding, dependency order and trace, typed errors, effective dates and resolution through the jurisdiction tree, retired/draft rules, evidence tiers, lint, and flip-point search.
  * @module rules.core.test
  * @remarks
  * Data handled: none (rule definitions only).
@@ -31,7 +31,6 @@ const P = (
   extra: Partial<RuleRecord> = {},
 ): RuleRecord => ({
   id,
-  layer: 'federal',
   jurisdiction: 'US',
   program: 'SNAP',
   kind: 'parameter',
@@ -50,7 +49,6 @@ const C = (
   extra: Partial<RuleRecord> = {},
 ): RuleRecord => ({
   id,
-  layer: 'federal',
   jurisdiction: 'US',
   program: 'SNAP',
   kind: 'computation',
@@ -134,7 +132,7 @@ test('missing facts, cycles and absent rules fail with a typed error', () => {
   );
 });
 
-test('effective dates choose the version in force on the day; layers override and say so', () => {
+test('effective dates choose the version in force on the day; a nearer jurisdiction overrides and says so', () => {
   const rs = new RuleSet([
     P('cap', 74_400, {
       unit: 'cents',
@@ -143,13 +141,12 @@ test('effective dates choose the version in force on the day; layers override an
     P('cap', 76_900, {unit: 'cents', effective: {from: '2026-10-01'}}),
     P('cap', 80_000, {
       unit: 'cents',
-      layer: 'state',
       jurisdiction: 'MD',
       effective: {from: '2026-10-01'},
     }),
   ]);
-  const v = (rulesInForceOn: string, state?: string) =>
-    evaluate(rs, {}, {rulesInForceOn, state}, ['cap']);
+  const v = (rulesInForceOn: string, jurisdiction?: string) =>
+    evaluate(rs, {}, {rulesInForceOn, jurisdiction}, ['cap']);
   assert.equal(v('2026-09-30').values.cap, 74_400);
   assert.equal(v('2026-10-01').values.cap, 76_900);
   assert.equal(v('2026-10-01', 'MD').values.cap, 80_000);
@@ -159,7 +156,7 @@ test('effective dates choose the version in force on the day; layers override an
     'another State is unaffected',
   );
   assert.deepEqual(v('2026-10-01', 'MD').trace[0].overrides, [
-    {layer: 'federal', jurisdiction: 'US'},
+    {jurisdiction: 'US'},
   ]);
   assert.throws(
     () => v('1999-01-01'),

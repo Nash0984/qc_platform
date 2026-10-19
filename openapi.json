@@ -986,7 +986,7 @@
         "responses": {"200": {"description": "Default Response"}}
       }
     },
-    "/api/rules/state-comparison": {
+    "/api/rules/jurisdiction-comparison": {
       "get": {
         "tags": ["rules"],
         "responses": {"200": {"description": "Default Response"}}

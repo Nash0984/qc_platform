@@ -21,7 +21,7 @@ const GROUPS = {
 };
 async function world() {
   const w = await bootWorld(c => {
-    c.brand.stateCode = 'DE';
+    c.brand.jurisdictionId = 'DE';
     c.auth.idpRoleMapping.map = GROUPS as any;
   });
   const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 4);

@@ -7,7 +7,7 @@ The product runs on Postgres 18. Development and tests use an embedded copy (PGl
 | Setting               | Value                                                                                                                                                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`        | The agency's **app login**, at Neon's pooled address (host ends in `-pooler`). The running server uses it.                                                                                                                                                          |
-| `DATABASE_URL_DIRECT` | The **owner login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the owner, and the migration lock needs one fixed connection.                                                                                                  |
+| `DATABASE_URL_DIRECT` | The **migration login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the migration login, and the migration lock needs one fixed connection.                                                                                    |
 | `DATABASE_TRANSPORT`  | `tcp` (default): node-postgres over port 5432, Neon's advice for a long-running server ([Neon, choosing a connection method](https://neon.com/docs/connect/choose-connection)). `websocket`: Neon's driver over port 443, for a network that allows only HTTPS out. |
 | `DATABASE_POOL_MAX`   | Connections this server keeps open. Default 10.                                                                                                                                                                                                                     |
 | `QCP_DATA_KEY`        | 64 hex characters. Encrypts TOTP seeds and other secrets at rest. Every server for one database must use the same key.                                                                                                                                              |
@@ -21,30 +21,30 @@ Keep these values in a secret store or in `qcp-secrets.env` (made by `scripts/fi
 The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2): a State's agency with its local offices, or an approved Indian tribal organization. `agency_id` names the agency that owns a row. `jurisdiction` names a geographic or legal unit (US, DE, DC, NYC, VI); one agency can cover several.
 
 - Each agency has its own Neon project. This is the "maximum extent possible" separation that CMS ARC-AMPE AC-03 and IRS Pub 1075 §3.3.1 ask for.
-- Inside each database, every table but `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data) carries `agency_id` and has row-level security.
-- The agency comes from the login (`session_user`), through the owner-only table `db_login_agency`. The app cannot change it: `SET ROLE` changes `current_user` only, and switching the session login needs a superuser.
+- The database is the separation. A login reaches one database, so it cannot read another agency's rows. Decision D-28 (2026-10-18) dropped row-level security: with one agency per database it had nothing to separate.
+- Inside each database, every table but `schema_migrations`, `db_login_agency` and `workflow_marks` (stage positions, no personal data) still carries `agency_id`, so rows can be exported or linked across agencies later.
+- The agency comes from the login (`session_user`), through the table only the migration login can change, `db_login_agency`. The app cannot change it: `SET ROLE` changes `current_user` only, and switching the session login needs a superuser.
 - Group roles, one per purpose (NIST SP 800-53 AC-6):
 
-| Group            | Can do                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| `qcp_app`        | Read and write its agency's rows. Cannot change or delete the audit log (AU-9) or the login map. |
-| `qcp_reporting`  | Read its agency's rows. No writes.                                                               |
-| `qcp_audit_read` | Read its agency's audit log. Nothing else.                                                       |
-| owner            | Runs migrations. Not subject to row rules. The server refuses to run as the owner in production. |
+| Group            | Can do                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `qcp_app`        | Read and write the agency's tables. Cannot change or delete the audit log (AU-9) or the login map.       |
+| `qcp_reporting`  | Read the agency's tables except sign-in secrets. No writes.                                              |
+| `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                               |
+| migration        | Runs migrations and can change anything. The server refuses to run as the migration login in production. |
 
 - At start the server checks its login belongs to its configured agency (`src/db/agency.ts`) and stops otherwise.
-- `test/agency_separation.test.ts` proves each rule with real logins (8 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
+- `test/agency_separation.test.ts` proves each grant with real logins (7 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
 
 Known limits, from the 2026-10-16 review:
 
-- Foreign keys are checked without row rules, so an app login could learn whether another agency's user id exists from an insert error. With one database per agency, the other agency's rows are not in the database.
-- The baseline adds `agency_id` to 18 tables with no backfill, so it runs only on an empty database. That holds before launch. After launch, a numbered migration must backfill from the parent row.
+- The baseline adds `agency_id` to 19 tables with no backfill, so it runs only on an empty database. That holds before launch. After launch, a numbered migration must backfill from the parent row.
 - Reporting logins read every table except sign-in secrets (`totp_secrets`, `recovery_codes`, `webauthn_credentials`, `sessions`, `challenges`, `api_keys`, `users.password_hash`) and the login map.
 
 ### Add an agency login
 
-1. Do not make the login in Neon's console: those logins join `neon_superuser`, which skips row rules. The server refuses them.
-2. With the owner login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL, grants its group role and maps it in one transaction. The password becomes a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password.
+1. Do not make the login in Neon's console: those logins join `neon_superuser`, which holds more rights than the app needs. `npm run db:login` refuses a login with superuser rights.
+2. With the migration login and a new password in `DB_LOGIN_PASSWORD`: `npm run db:login -- --login qcp_app_delaware --agency delaware --purpose app`. It makes the login with SQL, grants its group role and maps it in one transaction. The password becomes a SCRAM-SHA-256 verifier on your computer, so the database and its logs never see the plain password.
 3. Put that login's pooled address in the server's `DATABASE_URL`.
 
 ## Federal tax information
@@ -53,7 +53,7 @@ IRS data may reach household records (for example unearned income from the IEVS 
 
 ## Schema files
 
-- Before launch there is one file, `src/db/001_baseline.sql`, and it is edited in place. Every database is rebuilt from it after a change.
+- Before launch there is one file, `src/db/schema.sql`, and it is edited in place. Every database is rebuilt from it after a change.
 - After the first database holds data that must be kept, the baseline is frozen. Each change goes in a new numbered file that runs once. An applied file is never edited.
 - Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file has changed since it ran, the server stops with a message that says to rebuild.
 - `npm run db:check` compares a hosted database with a fresh one built from the files (columns, constraints, indexes, triggers, functions, views, sequences, row-level security policies, which tables have row-level security on and forced, and the grants to the three group roles). It also lists parts that exist only in the hosted database. It reads the catalog only.
@@ -61,7 +61,7 @@ IRS data may reach household records (for example unearned income from the IEVS 
 ## Data loaded at start
 
 - The schema files hold structure only (no rows).
-- Rule records are the one kind of data loaded at start. `seedRules` reads the 19 files in `config/rules` (971 rules) and adds any rule the database lacks. A rule's key includes its start date, so a new federal value is a new record. A rule a State has edited is never overwritten; State changes go through the rule-change queue (human gate HG-7).
+- Rule records are the one kind of data loaded at start. `seedRules` reads the 19 files in `settings/rules` (971 rules) and adds any rule the database lacks. A rule's key includes its start date, so a new federal value is a new record. A rule a State has edited is never overwritten; State changes go through the rule-change queue (human gate HG-7).
 - Rules stay out of migrations. A migration runs once, so a rule added to the files later would never reach an existing database, and SQL copies of the files could drift from the reviewed originals.
 - No other data is loaded at start. Demo data lives in `tools/demo` and never runs in the product.
 

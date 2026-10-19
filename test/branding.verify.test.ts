@@ -24,7 +24,7 @@ test("X-21.2: a second State's file changes the client-facing labels, and the ve
     pub.brand.agency,
     'Delaware Department of Health and Social Services',
   );
-  assert.equal(pub.brand.stateName, 'Delaware');
+  assert.equal(pub.brand.jurisdictionName, 'Delaware');
   assert.equal(pub.brand.showVendor, false);
   const spec = (await e.call({} as any, 'GET', '/api/openapi.json')).json;
   assert.equal(

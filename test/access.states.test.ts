@@ -18,7 +18,7 @@ import {Policy, type Principal} from '../src/policy/permissions.js';
 import {standingProblems} from '../src/policy/fixed_permission_limits.js';
 
 const STATES = readdirSync(
-  fileURLToPath(new URL('../config/states/', import.meta.url)),
+  fileURLToPath(new URL('../settings/agencies/', import.meta.url)),
   {withFileTypes: true},
 )
   .filter(d => d.isDirectory())

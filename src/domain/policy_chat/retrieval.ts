@@ -4,11 +4,12 @@
 /**
  * @file Finds the best rule and source-text passages for a policy question using plain keyword (BM25) ranking over the rules in force on a date and the stored source documents. Every hit carries the id the answer must cite; no vector index is configured, and unknown ids from one are dropped.
  * @module domain/policy_chat/retrieval
- * @see config/sources (stored source documents); rule records in force on the date asked about
+ * @see settings/sources (stored source documents); rule records in force on the date asked about
  * @remarks
  * Data handled: none - policy text and rules only; the question text is supplied by the caller.
  * Access: none - pure computation; caller enforces access.
  */
+import {currentJurisdictions} from '../../rules/jurisdictions.js';
 import type {RuleRecord} from '../../rules/types.js';
 import {
   loadSourceManifest,
@@ -112,18 +113,20 @@ export function ruleIndex(
 export function ruleChunks(
   rules: RuleRecord[],
   rulesInForceOn: string,
-  state?: string,
+  jurisdiction?: string,
 ): Chunk[] {
+  const tree = currentJurisdictions();
+  const reach = new Set(
+    jurisdiction && tree.has(jurisdiction)
+      ? tree.chain(jurisdiction).map(l => l.id)
+      : tree.roots(),
+  );
   return rules
-    .filter(
-      r =>
-        inForce(r, rulesInForceOn) &&
-        (r.layer === 'federal' || r.jurisdiction === state),
-    )
+    .filter(r => inForce(r, rulesInForceOn) && reach.has(r.jurisdiction))
     .map(r => ({
       id: `rule:${r.id}`,
       kind: 'rule' as const,
-      label: `${r.title} (${r.layer === 'federal' ? 'federal' : r.jurisdiction} rule, tier ${r.source.tier})`,
+      label: `${r.title} (${tree.has(r.jurisdiction) ? tree.get(r.jurisdiction).name : r.jurisdiction} rule, tier ${r.source.tier})`,
       text: [
         r.title,
         r.source.snippet ?? '',

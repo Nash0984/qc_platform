@@ -15,7 +15,7 @@ Outcome: nothing here is promotable to tier 0/1. All values stay staged until ch
 ## Known-bad / do not use
 - Resource limits $2,750 / $4,250 labelled FY2026: these are the FY2024 figures; later years are higher. Unverified here.
 - National PER FY2017-19 (7.71 / 7.35 / 9.01): disagree with published rates as I recall them (about 6.3 / 6.8 / 7.4). FY2022-24 (11.54 / 11.68 / 10.93) look right.
-- FNS_ERROR_CODES E001-E006 and the E01-E22 taxonomy are invented. Real FNS-380-1 codes are numeric and are already in config/data/fns-380-1-codes.json.
+- FNS_ERROR_CODES E001-E006 and the E01-E22 taxonomy are invented. Real FNS-380-1 codes are numeric and are already in settings/data/fns-380-1-codes.json.
 - Risk weights (E01 15, E12 20 ...), 0.7/0.3 blend, 0.8 resource trigger, $50 income-variance "materiality floor" (cited 7 CFR 273.12(a)(1)): no source.
 - "FNS renamed FNA on June 1, 2026" and the fns-prod.azureedge.us / snap-fy25QC-PER.pdf URLs: unverified.
 - BBCE gross-income % by state (snap.yaml): state options, unverified, irrelevant to QC; stage only.
@@ -67,7 +67,7 @@ Idea for us: record, per case, documents requested vs documents needed to decide
 # Addendum 2: remaining files read (state machine, PQA, FNS-310 elements service)
 
 ## Worth taking
-- NATURE_CODE_INTERVENTIONS (documents/extraction/fns310Elements.service.ts, lines 295-374): 60 analyst-facing "what to verify/correct" steps keyed by FNS-380-1 nature code, each with a 7 CFR cite. All 60 codes exist in our config/data/fns-380-1-codes.json. Only 5 codes carry more than one label across elements (labels differ only in wording, e.g. 123 "Income incorrectly prorated" vs "Incorrectly prorated"), so a code-keyed map is safe. Each step still needs a check against the cited CFR section before it ships as tier 0/1.
+- NATURE_CODE_INTERVENTIONS (documents/extraction/fns310Elements.service.ts, lines 295-374): 60 analyst-facing "what to verify/correct" steps keyed by FNS-380-1 nature code, each with a 7 CFR cite. All 60 codes exist in our settings/data/fns-380-1-codes.json. Only 5 codes carry more than one label across elements (labels differ only in wording, e.g. 123 "Income incorrectly prorated" vs "Incorrectly prorated"), so a code-keyed map is safe. Each step still needs a check against the cited CFR section before it ships as tier 0/1.
 - Document state machine: uploaded -> classifying -> ... -> auto_accepted | needs_review -> accepted | rejected -> filed, with reviewer, timestamps and a retention date.
 - Route to review when classification OR ANY field confidence is below threshold (shouldRouteToReview), which is stricter and better than the averaged check in researchPatternsIntegration.
 - Config rows for correction deadlines per error type with both a handbook day count and a CFR day count.
@@ -439,7 +439,7 @@ Files: engine/policy/{racGoverningSources,snapLimitLookup}.ts; engine/policy/rul
 - Gross/net limits per household size as program_parameters keys (`snap_gross_monthly_limit_Nperson`). Defects: `pct ?? 130` invents a percent when null; `expires_at >= date` (inclusive) here vs `>` (exclusive) in programParameter/benefit config — inconsistent boundary; date derived via `toISOString()` (UTC) instead of PolicyAsOf; jurisdiction lower-cased.
 
 ### snapQualityControlRules.service.ts — "E01–E22" risk flags (the invented taxonomy)
-- Mapped to claimed FNS-380 element numbers (e.g. E18 = 363, E19 = 364, E20 = 365, E21 = 366, E22 = 727). Our `config/data/fns-380-1-codes.json` is the checked source; do not import this table.
+- Mapped to claimed FNS-380 element numbers (e.g. E18 = 363, E19 = 364, E20 = 365, E21 = 366, E22 = 727). Our `settings/data/fns-380-1-codes.json` is the checked source; do not import this table.
 - Flags are heuristic triggers, not rules: household size > 4 -> "E01"; any alien member -> "E02"; any student -> "E04"; unearned income > 0.5 × a per-state "high earner threshold" -> "E13"; "E22 Transitional benefits" fires on stale upload date (wrong concept; transitional benefits is a different provision, and `273.12(f)` cite looks wrong — UNVERIFIED).
 - Hard-coded resource limits $2,750 / $4,250 (older values; I recall $3,000 / $4,500 for FY2025 — UNVERIFIED). Same stale-hardcode defect class that the DB-backed config was meant to remove. Scores weights 5–20 and blend 0.7/0.3 are invented. Float dollars.
 - ABAWD flagged inside E03 when `abawdMonthsUsed >= 2` ("n/3 months") — pre-OBBBA framing.
@@ -491,7 +491,7 @@ Coverage: read `quality-control/review/{qcStatisticalReport.service,roleProgramA
 - "Payment accuracy" = (reviewed − error) / reviewed — a case count with no tolerance ($58 FY2026) and no dollar weighting. That is not the PER.
 - `dollarAccuracyRateBps` uses the reviewed sample's allotments only, not state issuance; no sample weights; no federal re-review regression adjustment.
 - Income-discrepancy variance from `qc_income_entries` is added on top of BAR `benefit_variance` (probable double count); below-tolerance variances are included.
-- `deriveErrorCause` maps element-code ranges (100–199 client, 200–399 income/resource, 400–499 deduction, else agency). Invented. Real responsibility/nature come from the FNS-380 coded variables (use `config/data/fns-380-1-codes.json`).
+- `deriveErrorCause` maps element-code ranges (100–199 client, 200–399 income/resource, 400–499 deduction, else agency). Invented. Real responsibility/nature come from the FNS-380 coded variables (use `settings/data/fns-380-1-codes.json`).
 - Error-type buckets from substring matches on `qc_audit_log.action_category`.
 - Precedence between BAR `determination_match` and `is_payment_error` undefined.
 - BAR LATERAL join takes the latest completed BAR created inside the window.
@@ -577,7 +577,7 @@ Files read: `hitl/unifiedRiskEngine.service.ts`, `hitl/riskScorer.service.ts`, `
 - `pqaAuditorService.scanForPaymentErrors({limit:1})` then looks for this case in a one-item result — can never reliably find it.
 - Audit failures are caught and logged (audit silently skipped) in both paths.
 - Money fields (`earnedIncome`, `benefitAmount`, `shelterCost`) are floats.
-- `riskScorer`: `AA_TO_FNS310_MAP` maps invented "AA" categories to element codes (e.g. 311 shelter, 230 work requirement, 400/410/420 "procedural"); some codes don't match the FNS-380-1 element list in `config/data/fns-380-1-codes.json`. Header cites "Handbook 310 (October 2024)" — superseded.
+- `riskScorer`: `AA_TO_FNS310_MAP` maps invented "AA" categories to element codes (e.g. 311 shelter, 230 work requirement, 400/410/420 "procedural"); some codes don't match the FNS-380-1 element list in `settings/data/fns-380-1-codes.json`. Header cites "Handbook 310 (October 2024)" — superseded.
 - Tier-1 weight default `10`, severity default 1.0, `Math.min(100, round(weight*severity))`; overall score is a mean of per-element scores, so more elements lower the score. `variance_detected = false` and `requiresHitlReview = false` hardcoded. DB lookup failures fall back silently to default weight 10 (fail-open). `qc_state_risk_coefficients` multipliers are a state-by-element table with no provenance.
 - Prior-year weight fallback logs a warning but still scores (fail-soft).
 - `qcAlertDispatcher`: in-memory per-process cooldown map (lost on restart, wrong across instances); webhook URL silently skipped if unset; threshold default 10; message text only. Measures "unlabeled rows outside the labeling window" (ML label hygiene) — not relevant to us.

@@ -1,0 +1,56 @@
+{
+  "$comment": "Development deployment that signs staff in through a local Keycloak (dev/keycloak, docs/KEYCLOAK.md), the way a State signs in through Okta or another provider. Synthetic data only. Never a model for production: the provider uses plain http on localhost.",
+  "agencyId": "demo-state",
+  "brand": {
+    "product": "QC Platform",
+    "agency": "Demonstration State Department of Human Services",
+    "jurisdictionFips": "99",
+    "jurisdictionName": "Demonstration State",
+    "federalOnly": true,
+    "accent": "#2c608a"
+  },
+  "environment": "test",
+  "outboundHosts": ["localhost:8080"],
+  "auth": {
+    "localSignIn": "break_glass_only",
+    "oidc": {
+      "providers": [
+        {
+          "id": "keycloak",
+          "label": "Demonstration State sign-in (Keycloak)",
+          "issuer": "http://localhost:8080/realms/qc-demo",
+          "clientId": "qc-platform",
+          "clientSecretEnv": "KEYCLOAK_CLIENT_SECRET",
+          "scopes": "openid email profile",
+          "jitProvision": true,
+          "trustIdpMfa": false,
+          "allowInsecureHttp": true
+        }
+      ]
+    },
+    "idpRoleMapping": {
+      "claim": "groups",
+      "map": {
+        "qcp-qc_reviewer": ["qc_reviewer"],
+        "qcp-qc_supervisor": ["qc_supervisor"],
+        "qcp-qc_director": ["qc_director"],
+        "qcp-policy_staff": ["policy_staff"],
+        "qcp-trainer": ["trainer"],
+        "qcp-iee_supervisor": ["iee_supervisor"],
+        "qcp-iee_worker": ["iee_worker"],
+        "qcp-county_staff": ["county_staff"],
+        "qcp-call_center_staff": ["call_center_staff"],
+        "qcp-fns_reviewer": ["fns_reviewer"],
+        "qcp-system_admin": ["system_admin"],
+        "qcp-security_auditor": ["security_auditor"],
+        "qcp-security_manager": ["security_manager"],
+        "qcp-qa_contractor": ["qa_contractor"],
+        "qcp-qa_vendor": ["qa_vendor"]
+      }
+    }
+  },
+  "breakGlass": {
+    "email": "breakglass@demo.example",
+    "maxHours": 4
+  }
+}

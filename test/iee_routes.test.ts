@@ -18,7 +18,7 @@ import {generate} from './iee/composite.js';
 process.env.QCP_DATA_KEY = process.env.QCP_DATA_KEY ?? '11'.repeat(32);
 const base = JSON.parse(
   readFileSync(
-    new URL('../config/iee/composite-test.json', import.meta.url),
+    new URL('../settings/iee/composite-test.json', import.meta.url),
     'utf8',
   ),
 );

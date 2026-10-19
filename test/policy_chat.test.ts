@@ -439,7 +439,7 @@ test("S-15: sources that belong to another State are not shown; federal sources 
   const r = await w.chat.ask(await w.P('reviewer1@demo.example'), {
     question: 'standard deduction household size shelter',
   });
-  const state = (w.cfg as any).brand.stateCode;
+  const state = (w.cfg as any).brand.jurisdictionId;
   const labels = r.passages.map(x => x.label + ' ' + x.citation).join(' | ');
   for (const other of ['Ill. Adm. Code', 'Virginia DSS', 'COMAR', 'CDSS'])
     if (state !== undefined)

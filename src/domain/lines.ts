@@ -4,7 +4,7 @@
 /**
  * @file Builds the worksheet line labels for one sample month from that month's rule values, so a label cannot disagree with the calculation.
  * @module domain/lines
- * @see config/sources/fns-380-worksheet.txt (line numbers)
+ * @see settings/sources/fns-380-worksheet.txt (line numbers)
  * @remarks
  * Data handled: none - labels and rule values only.
  * Access: none - pure computation.

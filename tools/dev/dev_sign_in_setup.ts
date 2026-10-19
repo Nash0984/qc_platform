@@ -22,7 +22,7 @@ export const DEV_REALM = 'qc-demo';
 export function humanRoles(): string[] {
   const base = JSON.parse(
     readFileSync(
-      new URL('../../config/policy/base.json', import.meta.url),
+      new URL('../../settings/policy/base.json', import.meta.url),
       'utf8',
     ),
   );

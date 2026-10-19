@@ -55,7 +55,7 @@ Rules: one Banner per event, one SummaryBox per page at most, and a Disclosure n
 - Focus color is blue-50v `#2672de`, set by theme. USWDS lets a theme pick its focus color; the default `#2491ff` falls under 3:1 on light gray surfaces.
 - Corner radius uses only USWDS steps: 0, 2px, 4px, 8px or pill.
 - Borders: decoration uses gray-cool-20 `#c6cace`; control edges use base-dark `#565c65`.
-- A State brand color must be a USWDS system color; `src/config.ts` refuses others (list in `config/design/uswds-system-colors.json`).
+- A State brand color must be a USWDS system color; `src/config.ts` refuses others (list in `settings/design/uswds-system-colors.json`).
 - Radios follow the usa-radio look: 20px, 2px edge, no shadow. Close buttons are 44px targets.
 
 ## Candidates, not adopted

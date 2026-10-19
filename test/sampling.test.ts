@@ -27,7 +27,7 @@ import type {Principal} from '../src/policy/permissions.js';
 
 async function world(mut?: (c: any) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
-    c.brand.stateCode = 'DE';
+    c.brand.jurisdictionId = 'DE';
     mut?.(c);
   });
   const seeded = await seedDemo(db, cfg, auth, svc, 6);
@@ -71,7 +71,7 @@ const intakeFrom = async (
 
 test('sample size: the four 275.11(b) formulas give the values worked by hand, exactly', () => {
   const bands = (id: string) =>
-    JSON.parse(require_('config/rules/snap-qc-sampling.json')).rules.find(
+    JSON.parse(require_('settings/rules/snap-qc-sampling.json')).rules.find(
       (r: any) => r.id === id,
     ).value.bands;
   const std = bands('qc.sample.active.standard'),
