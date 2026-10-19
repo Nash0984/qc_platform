@@ -16,7 +16,7 @@ import {calc, testParams, type Inputs} from './support.js';
 /**
  * Every expected value is worked by hand from 7 CFR 273.9 / 273.10 and Handbook 310, never copied from calc() output.
  *
- * Parameters used (config/policy/base.json and config/states/demo):
+ * Parameters used (settings/policy/base.json and settings/agencies/demo):
  *   std 1-3: 217, 4: 229, 5: 268, 6+: 308 | shelter cap 769 | min benefit 25 (1-2 persons) | medical threshold 35
  *   TFP  1:306 2:562 3:808 4:1023 5:1217 6:1463 7:1616 8:1841, +225 per person above 8
  *   gross 1:1729 2:2345 3:2960 4:3575 5:4191 6:4806 7:5421 8:6037, +616 per person above 8

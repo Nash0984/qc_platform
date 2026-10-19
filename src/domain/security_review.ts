@@ -32,7 +32,7 @@ export const CONTROL_FILE = join(
   import.meta.dirname,
   '..',
   '..',
-  'config',
+  'settings',
   'compliance',
   'nist-800-53-moderate.json',
 );

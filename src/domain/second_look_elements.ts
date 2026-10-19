@@ -4,7 +4,7 @@
 /**
  * @file The FNS 380-1 element codes a case can be flagged for, read from the code dictionary, and a per-code learner that builds one rule list for each code with enough cases and says plainly which codes have none yet and why.
  * @module domain/second_look_elements
- * @see docs/SECOND_LOOK_DESIGN.md; FNS Handbook 310; config/data/fns-380-1-codes.json
+ * @see docs/SECOND_LOOK_DESIGN.md; FNS Handbook 310; settings/data/fns-380-1-codes.json
  * @remarks
  * Data handled: numeric case features, error flags and element codes; no names, addresses or identifiers; nothing is stored here.
  * Access: none - pure computation; the caller decides who may train and where results go. Rules found here are candidates for review, never a decision about a household.
@@ -27,7 +27,7 @@ export interface ElementInfo {
 }
 const raw = JSON.parse(
   readFileSync(
-    new URL('../../config/data/fns-380-1-codes.json', import.meta.url),
+    new URL('../../settings/data/fns-380-1-codes.json', import.meta.url),
     'utf8',
   ),
 ) as {elements: Record<string, {name: string}>};

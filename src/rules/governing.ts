@@ -4,7 +4,7 @@
 /**
  * @file Defines the governing-source record for a rule (which documents set, implement, change, explain or except it) and the check that the list is complete. Free of Node APIs so the rules screen runs the same check as the server.
  * @module rules/governing
- * @see config/sources (stored copies of the cited documents)
+ * @see settings/sources (stored copies of the cited documents)
  * @remarks
  * Data handled: none - works on document citations and digests only.
  * Access: none - pure computation.

@@ -23,4 +23,4 @@ Do not use `npm test` for these (it runs the slow API/auth suites).
 
 1. Pick inputs; compute lines 1-34 by hand (30% of net rounds up to the next dollar).
 2. Add `[name, inputs, elig, allotment]` or a `test()` with the arithmetic in a comment.
-3. For a new parameter year, change config/policy/base.json and config/states/demo values and recompute the comments.
+3. For a new parameter year, change settings/policy/base.json and settings/agencies/demo values and recompute the comments.

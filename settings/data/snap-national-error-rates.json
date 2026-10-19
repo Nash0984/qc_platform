@@ -38,7 +38,7 @@
    "toleranceDollars": null,
    "tier": 1,
    "citation": "USDA press release 2026-06-24 (USDA 0082.26)",
-   "note": "About $10.1B improper payments. Split (9.28/1.33 in JAWN) and the $57 tolerance not seen in the release; $57 is already in config/rules/snap.json."
+   "note": "About $10.1B improper payments. Split (9.28/1.33 in JAWN) and the $57 tolerance not seen in the release; $57 is already in settings/rules/snap.json."
   },
   {
    "fiscalYear": "FY2020",

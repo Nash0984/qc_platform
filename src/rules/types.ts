@@ -91,7 +91,7 @@ export type Expr =
 export interface RuleRecord {
   /** Stable across jurisdictions and versions. A rule with the same id as a rule in a jurisdiction above it overrides that rule for the jurisdictions below. */
   id: string;
-  /** The jurisdiction that issued the rule: an id in the jurisdiction tree (config/jurisdictions). */
+  /** The jurisdiction that issued the rule: an id in the jurisdiction tree (reference_data/jurisdictions.json). */
   jurisdiction: string;
   program: string;
   kind: RuleKind;

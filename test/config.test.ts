@@ -62,7 +62,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
   const e = mkdtempSync(join(tmpdir(), 'st-'));
   writeFileSync(
     join(e, 'policy.json'),
-    JSON.stringify({extends: join(process.cwd(), 'config/policy/base.json')}),
+    JSON.stringify({extends: join(process.cwd(), 'settings/policy/base.json')}),
   );
   writeFileSync(
     join(e, 'deployment.json'),

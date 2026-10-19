@@ -51,7 +51,7 @@ const parseRuleList = (text: string, _ignored?: string): RuleList => {
 };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const UP = join(HERE, '..', 'config', 'screening', 'giannella-snap-qc');
+const UP = join(HERE, '..', 'settings', 'screening', 'giannella-snap-qc');
 const LISTS = join(UP, 'lists');
 const MANIFEST: {sha256: Record<string, string>} = JSON.parse(
   readFileSync(join(UP, 'MANIFEST.json'), 'utf8'),

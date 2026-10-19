@@ -4,7 +4,7 @@
 /**
  * @file Sampling and the payment error rate: sets the monthly sampling frame and annual plan, loads the sample list of drawn records, and computes the State-weighted payment error rate beside the FNS-published rate with the cost-share tier it implies.
  * @module domain/sample_service
- * @see 7 CFR 275.11(a)(2), 275.11(b); 7 CFR 275.23(b)(2); config/data/snap-state-error-rates.json
+ * @see 7 CFR 275.11(a)(2), 275.11(b); 7 CFR 275.23(b)(2); settings/data/snap-state-error-rates.json
  * @remarks
  * Data handled: review numbers and case numbers on the sample list, universe counts and aggregate dollars; no names, SSN or addresses; every change is audited.
  * Access: `sample:manage` (a person) to set frames, plans and lists; `sample:manage` or statewide analytics access to read the plan; any person for the rate, but its facts need statewide access.

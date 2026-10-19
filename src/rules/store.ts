@@ -4,7 +4,7 @@
 /**
  * @file Reads rule files, seeds the database with rules it does not yet hold (correcting the start date of a seeded, unedited rule and recording it), and loads rule records and the rule set from the database, refusing a rule whose quote no longer matches its hash.
  * @module rules/store
- * @see DE-9.1 (docs/TEST_MAP.md); config/rules; docs/rules-layout.md
+ * @see DE-9.1 (docs/TEST_MAP.md); settings/rules; docs/rules-layout.md
  * @remarks
  * Data handled: none - rule records only.
  * Access: enforced by caller; this file does no permission check.
@@ -21,9 +21,9 @@ type Queryable = Pick<Db, 'query'>;
 export const ruleKey = (r: RuleRecord): string =>
   [r.id, r.jurisdiction, r.effective.from].join('|');
 
-/** Reads config/rules/*.json with the file each rule came from. */
+/** Reads settings/rules/*.json with the file each rule came from. */
 export function readRuleFiles(
-  dir = new URL('../../config/rules/', import.meta.url),
+  dir = new URL('../../settings/rules/', import.meta.url),
 ): {file: string; rule: RuleRecord}[] {
   const out: {file: string; rule: RuleRecord}[] = [];
   for (const file of readdirSync(dir)

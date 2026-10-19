@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Finds the stored copies of the documents rules are quoted from (config/sources), confirms each copy matches its digest, and confirms a tier 0 or 1 rule's quoted passage appears in them. Node only.
+ * @file Finds the stored copies of the documents rules are quoted from (settings/sources), confirms each copy matches its digest, and confirms a tier 0 or 1 rule's quoted passage appears in them. Node only.
  * @module rules/sources
- * @see config/sources/manifest.json; docs/rules-layout.md
+ * @see settings/sources/manifest.json; docs/rules-layout.md
  * @remarks
  * Data handled: none - public policy documents and rule records only.
  * Access: none - reads local files.
@@ -37,7 +37,7 @@ export const SOURCES_DIR = join(
   import.meta.dirname,
   '..',
   '..',
-  'config',
+  'settings',
   'sources',
 );
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Writes the release package manifest (X-21.3) for the current commit: reads the package.json version, the git commit, config/rules and docs/CHANGELOG.md, and prints the manifest or writes it to the file after --out. Warns when src or config/rules has uncommitted changes.
+ * @file Writes the release package manifest (X-21.3) for the current commit: reads the package.json version, the git commit, settings/rules and docs/CHANGELOG.md, and prints the manifest or writes it to the file after --out. Warns when src or settings/rules has uncommitted changes.
  * @module scripts/release_manifest
  * @see X-21.3; src/domain/release_package.ts
  * @remarks
@@ -14,7 +14,7 @@ import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {buildReleasePackage} from '../src/domain/release_package.js';
 
-const RULES_DIR = 'config/rules';
+const RULES_DIR = 'settings/rules';
 const NOTES = 'docs/CHANGELOG.md';
 
 const args = process.argv.slice(2);
@@ -51,5 +51,5 @@ if (out) {
 } else process.stdout.write(text);
 if (manifest.uncommitted)
   console.error(
-    'Warning: src or config/rules has changes that are not committed. Use this package for testing only.',
+    'Warning: src or settings/rules has changes that are not committed. Use this package for testing only.',
   );

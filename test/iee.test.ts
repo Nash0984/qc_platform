@@ -30,7 +30,7 @@ import {generate, CASE_COLUMNS, MEMBER_COLUMNS} from './iee/composite.js';
 const mapping = mappingSchema.parse(
   JSON.parse(
     readFileSync(
-      new URL('../config/iee/composite-test.json', import.meta.url),
+      new URL('../settings/iee/composite-test.json', import.meta.url),
       'utf8',
     ),
   ),

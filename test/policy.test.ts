@@ -4,7 +4,7 @@
 /**
  * @file Tests the policy engine: permissions, deny by default, human gates HG-1 to HG-6, separation of duties, role compatibility, and that service accounts never hold decision permissions. Step-up window is auth.mfa.stepUpMinutes (5 minutes).
  * @module policy.test
- * @see HG-1 to HG-6; config/policy/base.json; config/states/demo
+ * @see HG-1 to HG-6; settings/policy/base.json; settings/agencies/demo
  * @remarks
  * Data handled: none (roles and permissions only).
  * Access: none - pure computation.

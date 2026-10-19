@@ -4,7 +4,7 @@
 /**
  * @file Loads the delivered second-look rule lists (Giannella snap_qc, public-data prior) into typed conditions with no eval, refuses a file whose SHA-256 differs from the manifest, and screens one case: flagged, not flagged, or unavailable with the inputs it lacked.
  * @module domain/second_look_rules
- * @see docs/SECOND_LOOK_DESIGN.md; config/screening/giannella-snap-qc/UPSTREAM_LISTS_README.md; 7 CFR 275.11
+ * @see docs/SECOND_LOOK_DESIGN.md; settings/screening/giannella-snap-qc/UPSTREAM_LISTS_README.md; 7 CFR 275.11
  * @remarks
  * Data handled: rule lists and the numeric features of one case (no names, addresses or identifiers); nothing is stored here.
  * Access: none - pure computation and a read of vendored files; the caller decides who may screen a case.
@@ -372,7 +372,7 @@ export function deliveredListNames(dir: string): string[] {
 }
 
 /** Where the delivered rule lists and their manifest live. */
-export const SECOND_LOOK_DIR = 'config/screening/giannella-snap-qc';
+export const SECOND_LOOK_DIR = 'settings/screening/giannella-snap-qc';
 
 export const strataOf = (hh: number): Stratum => {
   if (!Number.isInteger(hh) || hh < 1)
