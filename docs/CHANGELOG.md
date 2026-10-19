@@ -1,3 +1,13 @@
+## 2026-10-19 rules: proposing a change keeps the governing sources
+
+- The rule change form now sends the governing sources of the version it started from. Before, every tier 0 and 1 proposal from the screen was refused (tracker item 110).
+- The form shows those sources as a read-only list under "Governing sources". It cannot add or edit them yet.
+- If a tier 0 or 1 rule has no governing sources, the form asks for a lower tier before sending.
+- The server message for missing sources now says what is wrong and what to do. The code `governing_sources_required` is unchanged.
+- The citation field error now shows beside the field. The dialog no longer reads the `layer` and `office` fields, which rules no longer have.
+- The web build config uses `import.meta.dirname`, which removes a Vite warning about its future config loader.
+- 2 new tests in `test/rulechanges.test.ts`. 18 focused rule change and source tests pass.
+
 ## 2026-10-19 Hearings: days to carry out a decision
 
 - The default days to carry out a reversed or remanded hearing decision is now 10, down from 30.

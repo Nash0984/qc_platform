@@ -12,6 +12,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, type Jar} from './support.js';
+import {hashSnippet} from '../src/rules/index.js';
+import type {RuleRecord} from '../src/rules/types.js';
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 const POLICY = 'policy@demo.example',
@@ -486,6 +488,65 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
   assert.equal(dec.status, 409);
   assert.equal(dec.json.error, 'proposal_altered');
   assert.equal(live(e), 50, 'the rule did not change');
+});
+
+// The record the rules screen sends (web/src/pages/rules/change_form.tsx): the shown version minus the fields the server owns, with `source` rebuilt from the form fields.
+const fromForm = (base: RuleRecord, from: string) => {
+  const {changedBy: _a, changedAt: _b, reason: _c, ...clean} = base;
+  const s = base.source;
+  return {
+    ...clean,
+    effective: {from},
+    source: {
+      citation: s.citation,
+      tier: s.tier,
+      ...(s.url ? {url: s.url} : {}),
+      ...(s.snippet ? {snippet: s.snippet} : {}),
+      verifiedBy: s.verifiedBy,
+      verifiedAt: s.verifiedAt,
+      ...(s.governing ? {governing: s.governing} : {}),
+    },
+  };
+};
+
+test('a new version of a tier 0 rule, sent the way the rules screen sends it, keeps its governing sources', async () => {
+  const e = await withFixture();
+  const pol = await e.signin(POLICY);
+  const tier0 = checked(await version(e, pol, TOL, FY27));
+  const ended = {
+    ...tier0,
+    effective: {from: FY27, to: '2026-09-30'},
+    source: {...tier0.source, snippetHash: hashSnippet(tier0.source.snippet)},
+  };
+  await e.db.query(
+    "UPDATE rule_records SET tier=0, effective_to='2026-09-30', record=$2::jsonb WHERE rule_key=$1",
+    [`${TOL}|${ended.jurisdiction}|${FY27}`, JSON.stringify(ended)],
+  );
+  await e.qc.reload(e.db);
+  const base = await version(e, pol, TOL, FY27);
+  assert.equal(base.source.tier, 0);
+  const r = await e.call(pol, 'POST', '/api/rule-changes', {
+    record: {...fromForm(base, '2026-10-01'), value: 55},
+    reason: 'FNS published the FY2027 threshold',
+  });
+  assert.equal(r.status, 200, r.json.message);
+  assert.equal(r.json.kind, 'new');
+});
+
+test('a tier 0 or 1 proposal with no governing sources gets a message that says what to do, and keeps its code', async () => {
+  const e = await withFixture();
+  const pol = await e.signin(POLICY);
+  const cur = await version(e, pol, TOL, FY27);
+  const {governing: _g, ...noGov} = checked(cur).source;
+  const r = await e.call(pol, 'POST', '/api/rule-changes', {
+    record: {...cur, value: 55, source: noGov},
+    reason: 'FNS published the FY2027 threshold',
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'governing_sources_required');
+  assert.match(r.json.message, /governing source/i);
+  assert.match(r.json.message, /choose a lower tier/i);
+  assert.doesNotMatch(r.json.message, /governing_sources_required/);
 });
 
 test('the database itself refuses an app-written tier 0 rule without governing sources, and does not exempt seeded rules', async () => {
