@@ -1,3 +1,11 @@
+## 2026-10-19 Hearings: days to carry out a decision
+
+- The default days to carry out a reversed or remanded hearing decision is now 10, down from 30.
+- 7 CFR 273.15(c)(1) says an increase "shall be reflected in the household's EBT account within 10 days of the receipt of the hearing decision".
+- An agency may still set more days in the hearing settings. The rule allows more days only to use the household's normal issuance cycle.
+- The default of 3 continuances a hearing may get stays. It is an agency choice. 7 CFR 273.15 sets no federal limit on the number of postponements.
+- Not fixed yet: a postponement still moves the final action date in every case. 7 CFR 273.15(c)(4) allows that only for a household request, up to 30 days.
+
 ## 2026-10-18 database: migration login setting names
 
 - The setting `allowOwner` is now `allowMigrationLogin`, and the result `owner-mapped` is now `migration-mapped`, to match the migration login. The word "owner" no longer appears in the database login code.
