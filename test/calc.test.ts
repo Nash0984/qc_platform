@@ -166,8 +166,13 @@ test('state option: net income rounded to the nearest dollar, half up (7 CFR 273
   const opt = P.rules.resolve('snap.opt.round_income_to_dollar', P.scope).rule;
   assert.equal(opt.value, false);
   const rules = new RuleSet(P.rules.all());
-  rules.add({...opt, layer: 'state', jurisdiction: 'ZZ', value: true} as any);
-  const on = {...P, rules, scope: {...P.scope, state: 'ZZ'}};
+  rules.add({
+    ...opt,
+    jurisdiction: 'AZ',
+    authority: 'option',
+    value: true,
+  } as any);
+  const on = {...P, rules, scope: {...P.scope, jurisdiction: 'AZ'}};
   // Net = unearned - standard deduction. Standard deduction for 1p is $217, so 900.49 -> 683.49 (rounds down) and 900.50 -> 683.50 (rounds up).
   for (const [u, want] of [
     [900.49, 683],
