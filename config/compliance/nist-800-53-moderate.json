@@ -552,7 +552,7 @@
         },
         {
           "type": "code",
-          "ref": "src/db/001_baseline.sql"
+          "ref": "src/db/schema.sql"
         },
         {
           "type": "test",

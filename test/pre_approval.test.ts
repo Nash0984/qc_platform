@@ -528,7 +528,7 @@ test('the service never names the QC sample, due dates, documents, letters or th
   ])
     assert.doesNotMatch(code, bad, String(bad));
   const sql = readFileSync(
-    new URL('../src/db/001_baseline.sql', import.meta.url),
+    new URL('../src/db/schema.sql', import.meta.url),
     'utf8',
   );
   const block = sql

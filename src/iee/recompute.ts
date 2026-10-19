@@ -4,7 +4,7 @@
 /**
  * @file Recomputes every case in a loaded extract with the platform's own engine and State rules, compares it with the agency's certified allotment, and keeps each run as append-only rows; a run can be resumed, and a rerun adds a new run rather than replacing an old one.
  * @module iee/recompute
- * @see docs/IEE_ADAPTERS_DESIGN.md; src/db/001_baseline.sql
+ * @see docs/IEE_ADAPTERS_DESIGN.md; src/db/schema.sql
  * @remarks
  * Data handled: keyed case digests and whole-cent amounts, including earned and unearned income (recomputed and agency-certified); never names, case numbers or addresses.
  * Access: iee:load to run or resume (qc_director), iee:read to read results; every refusal is audited. The agency figure is only compared, never an input.
