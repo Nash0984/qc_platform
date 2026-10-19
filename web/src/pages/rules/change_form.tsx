@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Dialog for proposing a change to a rule, or a new version of one, with evidence tier, citation and reason; nothing takes effect until a director approves it.
+ * @file Dialog for proposing a change to a rule, or a new version of one, with evidence tier, citation and reason. It carries the version's governing sources into the proposal and shows them read-only. Nothing takes effect until a director approves it.
  * @module pages/rules/change_form
  * @see docs/rules-layout.md
  * @remarks
@@ -11,7 +11,8 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, S} from '@/lib/api';
+import {api, ApiError, S} from '@/lib/api';
+import {fmtLong} from '@/lib/terms';
 import {Banner} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
 import {
@@ -31,6 +32,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {TIER} from './rule_display';
+import type {
+  GoverningRole,
+  GoverningSource,
+} from '../../../../src/rules/governing';
 
 const SERVER_OWNED = [
   'inForce',
@@ -46,9 +51,20 @@ const pretty = (v: unknown) =>
 /** What the server sends back for a rejected proposal: a message plus, for lint failures, the list of problems. */
 type Failure = {message: string; problems?: string[]};
 
+/** Plain words for what each governing document does for the rule. */
+const ROLE_WORDS: Record<GoverningRole, string> = {
+  establishes_requirement: 'Sets the requirement',
+  implements_requirement: 'Puts the requirement into effect',
+  adds_or_changes_requirement: 'Adds to or changes the requirement',
+  defines_procedure: 'Sets the steps to follow',
+  interprets_requirement: 'Explains the requirement',
+  authorizes_exception: 'Allows an exception',
+};
+
 /**
  * Proposes a new version of a rule, or a revision of an existing version. Nothing changes until a director approves it.
- * Identity fields (id, layer, jurisdiction, office, start date) are fixed when revising, because they are what names the version.
+ * Identity fields (id, jurisdiction, start date) are fixed when revising, because they are what names the version.
+ * The governing sources come from the version the form opened on and are sent unchanged. This form cannot add or edit them.
  */
 export function ChangeForm({
   base,
@@ -64,6 +80,7 @@ export function ChangeForm({
   const clean = Object.fromEntries(
     Object.entries(base).filter(([k]) => !SERVER_OWNED.includes(k)),
   );
+  const governing: GoverningSource[] = base.source.governing ?? [];
   const [f, setF] = useState(() => ({
     title: base.title as string,
     program: base.program as string,
@@ -136,6 +153,7 @@ export function ChangeForm({
                 verifiedAt: base.source.verifiedAt,
               }
             : {}),
+        ...(governing.length ? {governing} : {}),
       },
     };
     setBusy(true);
@@ -143,8 +161,14 @@ export function ChangeForm({
       await api('POST', '/api/rule-changes', {record, reason: f.why});
       toast.success('Change proposed. A director will review it.');
       onDone();
-    } catch (e: any) {
-      setFail({message: e.message, problems: e.detail?.problems});
+    } catch (e) {
+      setFail({
+        message: e instanceof Error ? e.message : String(e),
+        problems:
+          e instanceof ApiError
+            ? (e.detail as {problems?: string[]} | undefined)?.problems
+            : undefined,
+      });
     } finally {
       setBusy(false);
     }
@@ -169,7 +193,7 @@ export function ChangeForm({
       isParam ? 'Enter the value' : 'Enter the expression',
     ],
     [
-      'cite',
+      'citation',
       f.citation.trim().length > 0,
       'Enter the citation, for example 7 CFR 273.9',
     ],
@@ -183,6 +207,11 @@ export function ChangeForm({
       'at',
       tier > 1 || /^\d{4}-\d{2}-\d{2}$/.test(f.verifiedAt),
       'Enter the date it was checked',
+    ],
+    [
+      'gov',
+      tier > 1 || governing.length > 0,
+      'This rule lists no governing sources, so it cannot be tier 0 or 1. Choose a lower tier, such as "Not checked"',
     ],
     ['why', f.why.trim().length >= 5, 'Write at least 5 characters'],
   ]);
@@ -198,10 +227,8 @@ export function ChangeForm({
               : 'Propose a new version'}
           </DialogTitle>
           <DialogDescription>
-            <span className="mono">{base.id}</span> ·{' '}
-            {base.layer === 'federal' ? 'Federal' : base.jurisdiction}
-            {base.office ? ` · ${base.office}` : ''}. Nothing changes until a
-            director other than you approves it.
+            <span className="mono">{base.id}</span> · {base.jurisdiction}.
+            Nothing changes until a director other than you approves it.
           </DialogDescription>
         </DialogHeader>
         <Form check={chk} onSubmit={chk.submit(submit)}>
@@ -347,6 +374,46 @@ export function ChangeForm({
               )}
             </div>
           </Group>
+          {(tier <= 1 || governing.length > 0) && (
+            <Group
+              legend="Governing sources"
+              id={chk.id('gov')}
+              error={chk.err('gov')}
+            >
+              <p className="usa-hint">
+                The documents that set or explain this rule. They come from the
+                version you started from and are sent with it. You cannot change
+                them here.
+              </p>
+              {governing.length ? (
+                <ul className="usa-list">
+                  {governing.map(g => (
+                    <li key={g.identity} className="mb-3">
+                      <a
+                        className="usa-link"
+                        href={g.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {g.citation}
+                      </a>
+                      <div>
+                        {ROLE_WORDS[g.role]}. {g.roleExplanation}
+                      </div>
+                      <div className="usa-hint">
+                        Read on {fmtLong(g.retrievedAt)} by {g.reviewedBy}
+                        {g.readOnline
+                          ? ', online, with no copy stored here'
+                          : ''}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>None listed.</p>
+              )}
+            </Group>
+          )}
           <AreaField
             optional
             label="Notes for readers"
