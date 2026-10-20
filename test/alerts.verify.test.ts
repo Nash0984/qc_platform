@@ -13,9 +13,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {AlertService} from '../src/domain/alerts.js';
-import {CorrectiveActionService} from '../src/domain/corrective_actions.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {AlertService} from '../server/domain/alerts.js';
+import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();

@@ -3,7 +3,7 @@
 
 /**
  * @file Vite settings for the web app: the React plugin, the @ import alias for src/, the build output in ../public, and the /api proxy to the local server.
- * @module web/vite.config
+ * @module portal/vite.config
  * @remarks
  * Data handled: none.
  * Access: none - build configuration.

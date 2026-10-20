@@ -15,11 +15,11 @@ import {randomUUID} from 'node:crypto';
 import {apiEnv, bootWorld} from './support.js';
 import {workCase} from './case_work_fixture.js';
 import {seedDemo, synthCase} from '../tools/demo/seed.js';
-import {ReviewerReportService} from '../src/domain/reviewer_reports.js';
-import type {Db} from '../src/db/client.js';
-import type {AgencyConfig} from '../src/config.js';
-import type {CaseService} from '../src/domain/cases.js';
-import type {AuthService} from '../src/auth/service.js';
+import {ReviewerReportService} from '../server/domain/reviewer_reports.js';
+import type {Db} from '../server/db/client.js';
+import type {AgencyConfig} from '../server/config.js';
+import type {CaseService} from '../server/domain/cases.js';
+import type {AuthService} from '../server/auth/service.js';
 
 const S = [
   'Assigned',

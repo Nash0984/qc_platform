@@ -10,7 +10,7 @@
  * Access: none - reads the project files and writes docs/manual-link-candidates.json.
  */
 import {readdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {citedSections, seeText} from '../src/manual/citations.js';
+import {citedSections, seeText} from '../server/manual/citations.js';
 
 const out: {
   kind: 'test' | 'screen';
@@ -36,7 +36,7 @@ for (const f of readdirSync('test')
 }
 
 // A screen address comes from the route table in app.tsx: the route name whose component is imported from pages/<File>.
-const app = readFileSync('web/src/app.tsx', 'utf8');
+const app = readFileSync('portal/src/app.tsx', 'utf8');
 const fileOf = new Map(
   [...app.matchAll(/import\s+(\w+)\s+from\s+"@\/pages\/(\w+)"/g)].map(m => [
     m[1]!,
@@ -49,7 +49,7 @@ for (const m of app.matchAll(/(?:"([\w-]+)"|(\b[a-z]\w*)):\s*\[(\w+),/g)) {
   if (!file) continue;
   let src: string;
   try {
-    src = readFileSync(`web/src/pages/${file}.tsx`, 'utf8');
+    src = readFileSync(`portal/src/pages/${file}.tsx`, 'utf8');
   } catch {
     continue;
   }

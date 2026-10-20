@@ -3,7 +3,7 @@
 
 /**
  * @file Tells Vite to run Tailwind CSS and Autoprefixer over the web app's styles.
- * @module web/postcss.config
+ * @module portal/postcss.config
  * @remarks
  * Data handled: none.
  * Access: none - build configuration.

@@ -10,11 +10,11 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - Keep one source of truth for each kind of thing, and read from it everywhere else:
   - Scripts: `package.json`, checked by `scripts/check_scripts.ts`.
   - API contract: the route schemas, which `npm run api:spec` turns into `openapi.json`. `npm run check:api` fails when the two differ.
-  - Per-State settings: `src/config.ts` (`docs/CONVENTIONS.md`, "State settings").
+  - Per-State settings: `server/config.ts` (`docs/CONVENTIONS.md`, "State settings").
   - Code conventions: `docs/CONVENTIONS.md`.
 - No hard coding. Machine paths, hosts and ports come from settings, environment variables or command arguments in `package.json` scripts. A value that has a source of truth (copyright holder, license, product name, route list, permission id, version) is read from it, in tests too. Tests keep fixed expected results of behavior.
 - Look up current versions and standards online, give the date, and cite the primary source. Training memory is not a source.
-- Every per-State behavior is a setting in `src/config.ts` with a default that meets FNS rules.
+- Every per-State behavior is a setting in `server/config.ts` with a default that meets FNS rules.
 - Find a defect in a file you are already changing? Fix it in the same change. Defects anywhere else go in `.handoff/backlog.md` with the file and line.
 - Measure with the tools' own output, such as `node --test` durations or `npm run verify`. Throwaway timing or test scripts stay out of the repo.
 - No ADR files. Decisions go in the commit message and in `docs/CONVENTIONS.md` when they set a rule.

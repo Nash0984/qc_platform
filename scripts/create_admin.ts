@@ -10,12 +10,12 @@
  * Access: run by whoever deploys the system, with the same DATABASE_URL (or QCP_DB_DIR) and data key as the server; it creates a system_admin, so it is not exposed over the network.
  */
 import {randomBytes} from 'node:crypto';
-import {loadStateConfig} from '../src/config.js';
-import {openDbFromEnv, type Queryable} from '../src/db/client.js';
-import {bindAgency} from '../src/db/agency.js';
-import {loadDataKey} from '../src/auth/crypto.js';
-import {Audit} from '../src/audit/chain.js';
-import {AuthService} from '../src/auth/service.js';
+import {loadStateConfig} from '../server/config.js';
+import {openDbFromEnv, type Queryable} from '../server/db/client.js';
+import {bindAgency} from '../server/db/agency.js';
+import {loadDataKey} from '../server/auth/crypto.js';
+import {Audit} from '../server/audit/chain.js';
+import {AuthService} from '../server/auth/service.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 

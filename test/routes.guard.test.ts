@@ -30,8 +30,8 @@ const PUBLIC = [
 
 function registeredRoutes(): {method: string; url: string}[] {
   const files = [
-    'src/app.ts',
-    ...readdirSync('src/routes').map(f => `src/routes/${f}`),
+    'server/app.ts',
+    ...readdirSync('server/routes').map(f => `server/routes/${f}`),
   ];
   const out = new Map<string, {method: string; url: string}>();
   for (const f of files) {

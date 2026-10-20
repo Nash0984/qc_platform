@@ -3,7 +3,7 @@
 
 # Signing in through Okta (DE-7.1)
 
-Okta uses the same OIDC code as Keycloak (`src/auth/federation.ts`). Nothing is Okta-specific in the platform; the settings below are all configuration. Not yet checked against a live Okta tenant: that needs an Okta developer tenant (free at developer.okta.com/signup) or the State's own.
+Okta uses the same OIDC code as Keycloak (`server/auth/federation.ts`). Nothing is Okta-specific in the platform; the settings below are all configuration. Not yet checked against a live Okta tenant: that needs an Okta developer tenant (free at developer.okta.com/signup) or the State's own.
 
 ## 1. In Okta
 

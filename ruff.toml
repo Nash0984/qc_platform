@@ -3,7 +3,7 @@
 # Python lint rules for every script in the repo. Run with npm run lint:py.
 line-length = 80
 target-version = "py311"
-extend-exclude = ["archive", "web/node_modules", "node_modules", "data"]
+extend-exclude = ["archive", "portal/node_modules", "node_modules", "data"]
 
 [lint]
 select = ["E4", "E7", "E9", "F", "B", "UP"]

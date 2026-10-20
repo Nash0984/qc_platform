@@ -18,7 +18,7 @@ import {
   pct,
   RuleError,
   type RuleRecord,
-} from '../src/rules/index.js';
+} from '../server/rules/index.js';
 
 const src = (tier: 0 | 1 | 2 | 3 = 0) => ({
   citation: 'test',

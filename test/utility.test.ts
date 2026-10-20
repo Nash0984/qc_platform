@@ -10,11 +10,11 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {utilityStandard, type UtilityFacts} from '../src/domain/utility.js';
-import {seedRuleSet} from '../src/rules/load.js';
-import {RuleSet} from '../src/rules/ruleset.js';
-import {lintRule} from '../src/rules/index.js';
-import type {RuleRecord} from '../src/rules/types.js';
+import {utilityStandard, type UtilityFacts} from '../server/domain/utility.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import {lintRule} from '../server/rules/index.js';
+import type {RuleRecord} from '../server/rules/types.js';
 
 const rules = seedRuleSet();
 const F = (x: Partial<UtilityFacts> = {}): UtilityFacts => ({

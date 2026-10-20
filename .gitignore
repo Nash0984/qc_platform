@@ -1,5 +1,5 @@
 node_modules
-web/node_modules
+portal/node_modules
 # local database and its key: never committed
 /data
 *.log
@@ -11,5 +11,5 @@ qcp-secrets.env
 # Agent worktrees made by Claude Code sessions; never part of the repo.
 .claude/worktrees/
 
-# The built web app (npm run build writes it from web/); never committed.
+# The built web app (npm run build writes it from portal/); never committed.
 /public/

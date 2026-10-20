@@ -17,7 +17,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {inflateRawSync} from 'node:zlib';
 import {SignedXml} from 'xml-crypto';
-import {q} from '../src/db/client.js';
+import {q} from '../server/db/client.js';
 import {bootWorld} from './support.js';
 
 const IDP = 'https://idp.test.example/okta';

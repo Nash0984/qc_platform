@@ -16,7 +16,7 @@
  */
 import {bootWorld} from '../test/support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {ReviewerTaskService} from '../src/domain/reviewer_tasks.js';
+import {ReviewerTaskService} from '../server/domain/reviewer_tasks.js';
 
 const n = Number(process.argv[2] ?? 320);
 const {cfg, db, audit, auth, svc} = await bootWorld();

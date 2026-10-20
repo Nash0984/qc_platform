@@ -23,17 +23,17 @@ import {
   MODEL_ID,
   SECOND_LOOK_DIR,
   type SecondLookModel,
-} from '../src/domain/second_look_service.js';
+} from '../server/domain/second_look_service.js';
 import {
   indexRules,
   loadRuleList,
   secondLookIndexed,
-} from '../src/domain/second_look_rules.js';
+} from '../server/domain/second_look_rules.js';
 import {
   FEATURE_NAMES,
   type CertFacts,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_features.js';
 
 const LIST = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const HEAD =

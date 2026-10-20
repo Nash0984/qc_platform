@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {checkIdentifier} from '../src/domain/data_dictionary.js';
+import {checkIdentifier} from '../server/domain/data_dictionary.js';
 
 const POLICY = 'policy@demo.example',
   DIRECTOR = 'director@demo.example',

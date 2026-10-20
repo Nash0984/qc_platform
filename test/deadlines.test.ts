@@ -19,7 +19,7 @@ import {
   federalHolidays,
   isTimely,
   nextWorkDay,
-} from '../src/domain/deadlines.js';
+} from '../server/domain/deadlines.js';
 import {ARB, HOLIDAYS} from './support.js';
 
 // Handbook 310 chapter 14 examples. The Handbook gives no year; 2025 is used because the example dates fall on work days.

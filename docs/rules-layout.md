@@ -1,6 +1,6 @@
 # Rule file layout
 
-One rule record format (src/rules/types.ts). Files are organized by layer, jurisdiction, program, and citation unit. No file holds more than about 10 rules.
+One rule record format (server/rules/types.ts). Files are organized by layer, jurisdiction, program, and citation unit. No file holds more than about 10 rules.
 
 ```
 rules/

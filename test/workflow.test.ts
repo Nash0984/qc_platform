@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import {bootWorld, testParams, variance} from './support.js';
 import {workCase as workCaseFor} from './case_work_fixture.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import type {Principal} from '../src/policy/permissions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();

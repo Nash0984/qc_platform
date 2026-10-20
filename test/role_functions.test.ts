@@ -13,9 +13,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {rolesFor} from '../src/config.js';
-import {ReviewerReportService} from '../src/domain/reviewer_reports.js';
-import {q} from '../src/db/client.js';
+import {rolesFor} from '../server/config.js';
+import {ReviewerReportService} from '../server/domain/reviewer_reports.js';
+import {q} from '../server/db/client.js';
 
 /** A agency whose reviewers hold "case_examiner" and not "qc_reviewer". */
 async function world() {

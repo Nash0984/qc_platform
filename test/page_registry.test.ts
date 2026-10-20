@@ -11,11 +11,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PAGES, MENU_GROUPS, pagesFor} from '../src/domain/page_registry.js';
+import {PAGES, MENU_GROUPS, pagesFor} from '../server/domain/page_registry.js';
 import {apiEnv} from './support.js';
 
 const app = readFileSync(
-  new URL('../web/src/app.tsx', import.meta.url),
+  new URL('../portal/src/app.tsx', import.meta.url),
   'utf8',
 );
 const block = app.slice(

@@ -12,9 +12,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {AgencyConfigSchema, loadStateConfig} from '../src/config.js';
-import {PolicyChatService} from '../src/domain/policy_chat/service.js';
-import {ChatRecordKeepingService} from '../src/domain/policy_chat/retention.js';
+import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
+import {PolicyChatService} from '../server/domain/policy_chat/service.js';
+import {ChatRecordKeepingService} from '../server/domain/policy_chat/retention.js';
 
 const DAYS = 1100;
 

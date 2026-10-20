@@ -18,7 +18,7 @@ import {
   RuleSet,
   lintRule,
   type RuleRecord,
-} from '../src/rules/index.js';
+} from '../server/rules/index.js';
 
 const src = {citation: 'test', snippet: 'q', tier: 0 as const};
 const R = (

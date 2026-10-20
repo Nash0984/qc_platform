@@ -11,7 +11,7 @@
  * Access: the migration login only; the app, reporting and audit-read logins cannot change the map.
  */
 import {createHash, createHmac, pbkdf2Sync, randomBytes} from 'node:crypto';
-import {openDbFromEnv, type Db} from '../src/db/client.js';
+import {openDbFromEnv, type Db} from '../server/db/client.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 

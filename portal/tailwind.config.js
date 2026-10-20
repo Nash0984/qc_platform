@@ -3,7 +3,7 @@
 
 /**
  * @file Tailwind CSS settings for the web app: the files to scan, the 14px minimum text size, and colors read from the USWDS tokens in src/index.css.
- * @module web/tailwind.config
+ * @module portal/tailwind.config
  * @remarks
  * Data handled: none.
  * Access: none - build configuration.

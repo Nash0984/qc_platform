@@ -12,8 +12,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {HelpContentService, defaultHelp} from '../src/domain/help_content.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {
+  HelpContentService,
+  defaultHelp,
+} from '../server/domain/help_content.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const e = await apiEnv();

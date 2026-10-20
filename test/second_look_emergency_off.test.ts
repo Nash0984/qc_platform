@@ -12,9 +12,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {SecondLookService} from '../src/domain/second_look_service.js';
-import {SecondLookSettingsService} from '../src/domain/second_look_settings.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {SecondLookService} from '../server/domain/second_look_service.js';
+import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
+import type {Principal} from '../server/policy/permissions.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';

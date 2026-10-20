@@ -1,6 +1,6 @@
 # Architecture
 
-**Server** (`src/`): Fastify + TypeScript. **UI** (`web/`): React, Vite, Tailwind and USWDS; `npm run build` writes it to `public/`, which is not committed. **DB**: PGlite (embedded Postgres) or Postgres, schema in `src/db/schema.sql`.
+**Server** (`server/`): Fastify + TypeScript. **UI** (`portal/`): React, Vite, Tailwind and USWDS; `npm run build` writes it to `public/`, which is not committed. **DB**: PGlite (embedded Postgres) or Postgres, schema in `server/db/schema.sql`.
 
 | Module              | Role                                                                                                                                                                                                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,9 +32,9 @@ Intake is `POST /api/intake` with an API key (`intake:write` only). The IES push
 Spec rows X-19.1 to X-19.4. The manual serves every kind of policy document, with no document type in the code.
 
 - A split profile, kept in the database and edited on the admin screen, says how a kind of document is cut into pages: by heading pattern, XML element, size, or whole.
-- Loading a document stores a book (one edition of a manual family), its pages and its passages (`src/manual/pages.ts`, `src/domain/manual.ts`). An earlier edition stays, marked superseded, so editions can be compared and old cases keep the text they were read against.
+- Loading a document stores a book (one edition of a manual family), its pages and its passages (`server/manual/pages.ts`, `server/domain/manual.ts`). An earlier edition stays, marked superseded, so editions can be compared and old cases keep the text they were read against.
 - A page lists the rule records whose citations name its section. Rules that name no page are listed at the end.
-- Retrieval is keyword (BM25) over passages, the same ranking policy chat uses. Policy chat adds manual passages to what it retrieves and cites the section (`src/domain/policy_chat/service.ts`). The vector-index port stays the place for embeddings.
+- Retrieval is keyword (BM25) over passages, the same ranking policy chat uses. Policy chat adds manual passages to what it retrieves and cites the section (`server/domain/policy_chat/service.ts`). The vector-index port stays the place for embeddings.
 - Flags and edition changes share one table and one approval list, decided under gate HG-7 by someone other than the person who raised it.
 - Pages are stored at load time, not cut on every read. A changed profile does not re-cut a loaded book: load a new edition to apply it. Staff-written pages were rejected because they drift from the source text.
 - Open: embeddings; links from rules to the screens and tests built from them; caseworker-mode chat that records worker-confirmed facts in the case record.

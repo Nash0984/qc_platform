@@ -11,11 +11,11 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {backtest} from '../src/domain/second_look_backtest.js';
-import {leakageWarnings} from '../src/domain/second_look_evidence.js';
-import {forecastErrorRate} from '../src/domain/error_rate_forecast.js';
+import {backtest} from '../server/domain/second_look_backtest.js';
+import {leakageWarnings} from '../server/domain/second_look_evidence.js';
+import {forecastErrorRate} from '../server/domain/error_rate_forecast.js';
 import {syntheticCases} from './second_look_evidence_fixture.js';
-import {STRATA, type RuleIndex} from '../src/domain/second_look_rules.js';
+import {STRATA, type RuleIndex} from '../server/domain/second_look_rules.js';
 
 const idx: RuleIndex = {
   byStratum: new Map(

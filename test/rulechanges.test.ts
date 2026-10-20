@@ -12,8 +12,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, type Jar} from './support.js';
-import {hashSnippet} from '../src/rules/index.js';
-import type {RuleRecord} from '../src/rules/types.js';
+import {hashSnippet} from '../server/rules/index.js';
+import type {RuleRecord} from '../server/rules/types.js';
 
 type Env = Awaited<ReturnType<typeof apiEnv>>;
 const POLICY = 'policy@demo.example',
@@ -490,7 +490,7 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
   assert.equal(live(e), 50, 'the rule did not change');
 });
 
-// The record the rules screen sends (web/src/pages/rules/change_form.tsx): the shown version minus the fields the server owns, with `source` rebuilt from the form fields.
+// The record the rules screen sends (portal/src/pages/rules/change_form.tsx): the shown version minus the fields the server owns, with `source` rebuilt from the form fields.
 const fromForm = (base: RuleRecord, from: string) => {
   const {changedBy: _a, changedAt: _b, reason: _c, ...clean} = base;
   const s = base.source;

@@ -24,9 +24,9 @@ import {
   secondLookCase,
   RuleListError,
   LIMITS,
-} from '../src/domain/second_look_rules.js';
-import type {FeatureSet} from '../src/domain/second_look_features.js';
-import {FEATURE_NAMES} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_rules.js';
+import type {FeatureSet} from '../server/domain/second_look_features.js';
+import {FEATURE_NAMES} from '../server/domain/second_look_features.js';
 
 const DIR = 'settings/screening/giannella-snap-qc';
 const HEAD =
