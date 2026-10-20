@@ -13,7 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {apiEnv} from './support.js';
-import {stageMarks} from '../src/domain/stages.js';
+import {stageMarks} from '../server/domain/stages.js';
 
 /** Four synthetic reviews with known months, offices and error amounts (cents). The fourth is not finished, so no report may count it. */
 async function world() {

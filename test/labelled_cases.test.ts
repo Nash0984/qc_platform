@@ -12,8 +12,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {testParams} from './support.js';
-import {labelReview, type ClosedReview} from '../src/domain/labelled_cases.js';
-import type {QcRules} from '../src/domain/qc_rules.js';
+import {
+  labelReview,
+  type ClosedReview,
+} from '../server/domain/labelled_cases.js';
+import type {QcRules} from '../server/domain/qc_rules.js';
 
 // The tolerance here is a test value; the real one comes from the FNS table for each fiscal year.
 const qc = {

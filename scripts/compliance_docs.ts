@@ -10,7 +10,7 @@
  * Access: run by a developer from the command line; it reads and writes files in this repository.
  */
 import {readFileSync, writeFileSync} from 'node:fs';
-import {loadControls} from '../src/domain/security_review.js';
+import {loadControls} from '../server/domain/security_review.js';
 
 export function renderControlMap(): string {
   const {controls, baseline, scope, statuses} = loadControls() as ReturnType<

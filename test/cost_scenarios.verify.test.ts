@@ -15,12 +15,12 @@ import {workCase} from './case_work_fixture.js';
 import {
   scenariosCsv,
   type ScenarioResult,
-} from '../src/domain/cost_scenarios.js';
+} from '../server/domain/cost_scenarios.js';
 import {
   buildUpload,
   validateExport,
   type ExportCase,
-} from '../src/export/snapqcs.js';
+} from '../server/export/snapqcs.js';
 
 const BASE = {
   fiscalYear: 2028,

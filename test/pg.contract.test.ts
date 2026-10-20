@@ -15,7 +15,7 @@ import {
   openPgDb as open,
   transportFrom,
   type PgOptions,
-} from '../src/db/client.js';
+} from '../server/db/client.js';
 
 const url = process.env.TEST_DATABASE_URL,
   direct = process.env.TEST_DATABASE_URL_DIRECT ?? url;

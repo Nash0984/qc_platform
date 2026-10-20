@@ -8,10 +8,16 @@
  * Data handled: none; fixtures are the public upstream rule lists and synthetic feature values.
  * Access: none - pure computation; reads config files and writes only to a temp directory.
  */
-import {describe, it} from 'node:test';
+import {after, describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {copyFileSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,13 +30,13 @@ import {
   strataOf,
   RuleListError,
   type RuleList,
-} from '../src/domain/second_look_rules.js';
+} from '../server/domain/second_look_rules.js';
 import {
   FEATURE_NAMES,
   type Feature,
   type FeatureName,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_features.js';
 
 // ---------------------------------------------------------------------------------------------
 // Expectations come only from the upstream README, the data dictionary, the four CSVs, the
@@ -1196,6 +1202,7 @@ describe('loadRuleList: digest check against MANIFEST.json', () => {
   const f = 'blended_delivery_Delaware_2022_2024_budget05.csv';
   const good = MANIFEST.sha256[f]!;
   const dir = mkdtempSync(join(tmpdir(), 'secondlookrules-'));
+  after(() => rmSync(dir, {recursive: true, force: true}));
   const copy = (name: string, mutate?: (s: string) => string) => {
     const p = join(dir, name);
     if (!mutate) copyFileSync(join(LISTS, f), p);

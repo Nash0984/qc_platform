@@ -3,7 +3,7 @@
 
 # Signing in through Keycloak (development)
 
-Staff sign in through the State's identity provider over OpenID Connect (OIDC). Keycloak is the free provider used in development, and the option for a State that has no provider of its own. Okta and the others use the same code (`src/auth/federation.ts`).
+Staff sign in through the State's identity provider over OpenID Connect (OIDC). Keycloak is the free provider used in development, and the option for a State that has no provider of its own. Okta and the others use the same code (`server/auth/federation.ts`).
 
 ## Run it
 
@@ -36,7 +36,7 @@ Checked in a browser on 2026-10-15 against Keycloak 26.8.0:
 | Administrator signs the user out (Users, Sessions, Sign out; or the admin API logout) | Ended within 2 seconds                                                                             |
 | Administrator disables the user                                                       | Refused at the next hourly provider check, so within one hour (64 seconds with a one-minute check) |
 
-Disabling sends no signal, so the hourly provider check (docs/AUTH_DESIGN.md) is what ends access: at the check Keycloak shows its sign-in page and the platform keeps refusing the session. To end access at once, a Keycloak administrator disables the person and also signs them out. Okta sends SCIM deactivation, which ends sessions on its own (`src/routes/scim.ts`).
+Disabling sends no signal, so the hourly provider check (docs/AUTH_DESIGN.md) is what ends access: at the check Keycloak shows its sign-in page and the platform keeps refusing the session. To end access at once, a Keycloak administrator disables the person and also signs them out. Okta sends SCIM deactivation, which ends sessions on its own (`server/routes/scim.ts`).
 
 ## Not for production
 

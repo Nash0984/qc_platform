@@ -9,16 +9,16 @@
  * Data handled: none (configuration files only).
  * Access: none - pure computation.
  */
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
   AgencyConfigSchema,
   loadStateConfig,
   mergeConfig,
-} from '../src/config.js';
+} from '../server/config.js';
 
 test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
   const de = loadStateConfig('de'),
@@ -53,6 +53,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
     /not a State folder name|Cannot load/,
   );
   const d = mkdtempSync(join(tmpdir(), 'st-'));
+  after(() => rmSync(d, {recursive: true, force: true}));
   writeFileSync(
     join(d, 'policy.json'),
     JSON.stringify({extends: './policy.json'}),
@@ -60,6 +61,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
   writeFileSync(join(d, 'deployment.json'), '{}');
   assert.throws(() => loadStateConfig(d), /loop/);
   const e = mkdtempSync(join(tmpdir(), 'st-'));
+  after(() => rmSync(e, {recursive: true, force: true}));
   writeFileSync(
     join(e, 'policy.json'),
     JSON.stringify({extends: join(process.cwd(), 'settings/policy/base.json')}),
@@ -83,7 +85,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
   assert.throws(() => loadStateConfig(e), /federalOnly/);
 });
 
-import {openDecisions} from '../src/domain/deployment.js';
+import {openDecisions} from '../server/domain/deployment.js';
 test('open decisions are read from the configuration: Delaware lists what it has not chosen, and a decided value drops off the list', () => {
   const de = loadStateConfig('de');
   const keys = openDecisions(de).map(d => d.key);

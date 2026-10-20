@@ -70,7 +70,7 @@ function targetOf(input: unknown): string {
   return String((input as {url?: unknown})?.url ?? '');
 }
 
-/** X-21.1: a fetch that checks the host before every call. Every outbound HTTP call in src goes through this, or through checkOutbound for a client that is not fetch (the SMTP mail server). Libraries that take their own fetch type (openid-client, jose) get the same wrapper. */
+/** X-21.1: a fetch that checks the host before every call. Every outbound HTTP call in server goes through this, or through checkOutbound for a client that is not fetch (the SMTP mail server). Libraries that take their own fetch type (openid-client, jose) get the same wrapper. */
 export function guardFetch<
   F extends (input: any, init?: any) => Promise<unknown> = FetchFn,
 >(hosts: readonly string[], f: F = fetch as unknown as F): F {

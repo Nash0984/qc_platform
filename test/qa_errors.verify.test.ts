@@ -14,12 +14,12 @@ import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {startQaReview} from './qa_review_fixture.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {QaSamplingService} from '../src/domain/qa_sampling.js';
-import {QaReviewService} from '../src/domain/qa_reviews.js';
-import {QaErrorService} from '../src/domain/qa_errors.js';
-import {QaReportService} from '../src/domain/qa_reports.js';
-import {stageMarks} from '../src/domain/stages.js';
-import {one, q} from '../src/db/client.js';
+import {QaSamplingService} from '../server/domain/qa_sampling.js';
+import {QaReviewService} from '../server/domain/qa_reviews.js';
+import {QaErrorService} from '../server/domain/qa_errors.js';
+import {QaReportService} from '../server/domain/qa_reports.js';
+import {stageMarks} from '../server/domain/stages.js';
+import {one, q} from '../server/db/client.js';
 
 const KEY = '66'.repeat(32);
 const MONTH = '2026-08';

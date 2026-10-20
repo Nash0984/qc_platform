@@ -13,8 +13,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
-import {CorrectiveActionService} from '../src/domain/corrective_actions.js';
-import {AlertService} from '../src/domain/alerts.js';
+import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
+import {AlertService} from '../server/domain/alerts.js';
 
 async function world() {
   const {cfg, db, audit, auth} = await bootWorld();

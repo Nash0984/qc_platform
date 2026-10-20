@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, and boots the app and API environment on a fresh database.
+ * @file Shared test helpers: converts dollars to cents at the boundary, builds test rule parameters from the shipped rules, and boots the app and API environment on a fresh database (embedded, or a copy of one migrated template on the Postgres server in TEST_DATABASE_URL).
  * @module support
  * @see settings/rules
  * @remarks
  * Data handled: synthetic test data only.
- * Access: none - test helpers; sign-in helpers act as the seeded demo users.
+ * Access: none - test helpers; sign-in helpers act as the seeded demo users. When TEST_DATABASE_URL is set, connects to that Postgres server as a login that may create and drop databases named qcp_tpl_*, qcp_t_* and qcp_b_*; each test's copy is dropped when the test ends.
  */
 import {after, afterEach} from 'node:test';
 import {
@@ -18,13 +18,13 @@ import {
   type RuleContext,
   type CalcResult,
   type Variance,
-} from '../src/domain/calc.js';
-import {seedRuleSet} from '../src/rules/load.js';
-import {evaluate} from '../src/rules/evaluate.js';
-import {RuleSet} from '../src/rules/ruleset.js';
-import {QcRules} from '../src/domain/qc_rules.js';
-import {seedRules} from '../src/rules/store.js';
-import type {Db} from '../src/db/client.js';
+} from '../server/domain/calc.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {evaluate} from '../server/rules/evaluate.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import {QcRules} from '../server/domain/qc_rules.js';
+import {seedRules} from '../server/rules/store.js';
+import type {Db} from '../server/db/client.js';
 
 export type {Inputs};
 /** Tests are written in dollars, as the hand-worked cases were. These wrappers convert at the boundary only; the product itself uses whole cents. */
@@ -132,13 +132,21 @@ import {randomBytes} from 'node:crypto';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {openLocalDb, type Db as DbApi} from '../src/db/client.js';
+import pg from 'pg';
+import {
+  openLocalDb,
+  openPgDb,
+  schemaChecksum,
+  type Db as DbApi,
+} from '../server/db/client.js';
 import type {PGlite} from '@electric-sql/pglite';
-type TestDb = PGlite & DbApi;
-import {loadStateConfig} from '../src/config.js';
-import {buildApp} from '../src/app.js';
+/** What a test may rely on: the product's one database surface. The embedded database is also a PGlite, which only this file uses. */
+type TestDb = DbApi;
+type EmbeddedDb = PGlite & DbApi;
+import {loadStateConfig} from '../server/config.js';
+import {buildApp} from '../server/app.js';
 import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
-import {currentCode} from '../src/auth/totp.js';
+import {currentCode} from '../server/auth/totp.js';
 
 export type Jar = {cookie?: string; csrf?: string};
 /** A stand-in for the built web app, one per test process, so the tests never depend on a build: it holds one app page. Removed after the file's tests. */
@@ -148,17 +156,108 @@ writeFileSync(
   '<!doctype html><title>test</title>\n',
 );
 after(() => rmSync(WEB_ROOT, {recursive: true, force: true}));
+/** When set, tests run on this Postgres server instead of the embedded database. It must allow CREATE DATABASE. Each test gets its own copy of one migrated template database, made with CREATE DATABASE ... TEMPLATE (about 0.1 second, against 4 seconds to start and migrate the embedded database), and the copy is dropped when the test ends. */
+const SERVER_URL = process.env.TEST_DATABASE_URL;
+const TEMPLATE_PREFIX = 'qcp_tpl_';
+const COPY_PREFIX = 'qcp_t_';
+const BUILD_PREFIX = 'qcp_b_';
+/** One key so test processes take turns while one of them builds the template or copies it. */
+const COPY_LOCK = 7_261_027;
+const databaseUrl = (name: string): string => {
+  const u = new URL(SERVER_URL!);
+  u.pathname = `/${name}`;
+  return u.toString();
+};
+let admin: Promise<pg.Client> | undefined;
+const adminClient = (): Promise<pg.Client> =>
+  (admin ??= (async () => {
+    const c = new pg.Client({connectionString: SERVER_URL});
+    // An idle connection that the server drops emits 'error'; with no listener Node ends the whole test process (node-postgres, Client 'error' event).
+    c.on('error', e =>
+      console.error('test database admin connection error:', e.message),
+    );
+    await c.connect();
+    return c;
+  })());
+const processAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+/** Names like qcp_t_<pid>_<n> and qcp_b_<pid> carry the process that made them. A database whose process has gone is left over from a run that crashed. */
+const leftOver = (name: string): boolean => {
+  if (name.startsWith(TEMPLATE_PREFIX))
+    return name !== TEMPLATE_PREFIX + schemaChecksum().slice(0, 12);
+  if (name.startsWith(COPY_PREFIX) || name.startsWith(BUILD_PREFIX))
+    return !processAlive(Number(name.split('_')[2]));
+  return false;
+};
+/** Builds the migrated template under a build name and renames it when complete, so a crash never leaves a half-built template under the real name. Old templates and databases left by crashed runs are dropped first. */
+async function buildTemplate(c: pg.Client, template: string): Promise<void> {
+  const id = (n: string) => c.escapeIdentifier(n);
+  const {rows} = await c.query<{datname: string}>(
+    'SELECT datname FROM pg_database WHERE datname LIKE ANY ($1)',
+    [[`${TEMPLATE_PREFIX}%`, `${COPY_PREFIX}%`, `${BUILD_PREFIX}%`]],
+  );
+  for (const {datname} of rows)
+    if (leftOver(datname))
+      await c.query(`DROP DATABASE IF EXISTS ${id(datname)} WITH (FORCE)`);
+  const build = `${BUILD_PREFIX}${process.pid}`;
+  await c.query(`DROP DATABASE IF EXISTS ${id(build)} WITH (FORCE)`);
+  await c.query(`CREATE DATABASE ${id(build)}`);
+  await (await openPgDb({url: databaseUrl(build), max: 1})).close();
+  await c.query(`ALTER DATABASE ${id(build)} RENAME TO ${id(template)}`);
+}
+let copies = 0;
+const copyNames = new Map<DbApi, string>();
+/** A new database for one test: a copy of the template, which is built first if this schema has none yet. */
+async function openServerDb(): Promise<TestDb> {
+  const c = await adminClient();
+  const id = (n: string) => c.escapeIdentifier(n);
+  const template = TEMPLATE_PREFIX + schemaChecksum().slice(0, 12);
+  const name = `${COPY_PREFIX}${process.pid}_${++copies}`;
+  await c.query('SELECT pg_advisory_lock($1)', [COPY_LOCK]);
+  try {
+    const {rows} = await c.query(
+      'SELECT 1 FROM pg_database WHERE datname = $1',
+      [template],
+    );
+    if (!rows.length) await buildTemplate(c, template);
+    await c.query(`CREATE DATABASE ${id(name)} TEMPLATE ${id(template)}`);
+  } finally {
+    await c.query('SELECT pg_advisory_unlock($1)', [COPY_LOCK]);
+  }
+  const db = await openPgDb({url: databaseUrl(name), max: 2});
+  copyNames.set(db, name);
+  return db;
+}
+async function dropServerDb(d: DbApi): Promise<void> {
+  const name = copyNames.get(d);
+  copyNames.delete(d);
+  await d.close().catch(() => {});
+  if (!name) return;
+  const c = await adminClient();
+  await c.query(
+    `DROP DATABASE IF EXISTS ${c.escapeIdentifier(name)} WITH (FORCE)`,
+  );
+}
+
 /** A fresh migrated in-memory database. Starting PGlite costs seconds, cloning a migrated one costs a fraction of that, so each test process migrates once and clones. */
-let template: Promise<TestDb> | undefined;
-const opened: TestDb[] = [];
+let template: Promise<EmbeddedDb> | undefined;
+const opened: EmbeddedDb[] = [];
 // Registered when this module loads (the file's root), not inside a test, so it runs once after the whole file.
 // Clones hold the process open, so every one is closed here.
 after(async () => {
   for (const d of opened) await d.close().catch(() => {});
   if (template) await (await template).close().catch(() => {});
+  for (const d of [...copyNames.keys()]) await dropServerDb(d);
+  if (admin) await (await admin).end().catch(() => {});
 });
 /** One database per test file is reused: the first one a test opens is the file's pooled database, emptied after every test, and any further one in the same test is a fresh clone. Emptying keeps the migrated tables and costs a fraction of cloning (clone about 0.6 to 1 second, empty well under 0.1). */
-let pooled: TestDb | undefined;
+let pooled: EmbeddedDb | undefined;
 let pooledTaken = false;
 let current: TestDb[] = [];
 /** Removes every row from every table and restarts the counters. The append-only guards fire on row changes, so they are switched off for the emptying only. */
@@ -175,7 +274,8 @@ afterEach(async () => {
   const done = current;
   current = [];
   for (const d of done) {
-    if (d === pooled) {
+    if (copyNames.has(d)) await dropServerDb(d);
+    else if (d === pooled) {
       await emptyAll(d).catch(async () => {
         await d.close().catch(() => {});
         pooled = undefined;
@@ -184,18 +284,22 @@ afterEach(async () => {
     } else await d.close().catch(() => {});
   }
 });
-export async function openTestDb(): Promise<TestDb> {
-  template ??= openLocalDb() as Promise<TestDb>;
-  let d: TestDb;
+async function openEmbeddedDb(): Promise<TestDb> {
+  template ??= openLocalDb() as Promise<EmbeddedDb>;
+  let d: EmbeddedDb;
   if (!pooledTaken) {
-    pooled ??= (await (await template).clone()) as TestDb;
+    pooled ??= (await (await template).clone()) as EmbeddedDb;
     pooledTaken = true;
     d = pooled;
     if (!opened.includes(d)) opened.push(d);
   } else {
-    d = (await (await template).clone()) as TestDb;
+    d = (await (await template).clone()) as EmbeddedDb;
     opened.push(d);
   }
+  return d;
+}
+export async function openTestDb(): Promise<TestDb> {
+  const d = SERVER_URL ? await openServerDb() : await openEmbeddedDb();
   current.push(d);
   // The test login owns the tables; map it to the demo agency so new rows get an agency (bootWorld re-maps it to the configured one).
   await d.query(

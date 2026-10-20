@@ -11,7 +11,7 @@
  */
 import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {hashSnippet} from '../src/rules/integrity.js';
+import {hashSnippet} from '../server/rules/integrity.js';
 
 const dir = join(import.meta.dirname, '..', 'settings', 'rules');
 const write = process.argv.includes('--write'); // without it, only report what would change

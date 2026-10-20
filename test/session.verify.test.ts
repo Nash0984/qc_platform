@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {AgencyConfigSchema, loadStateConfig} from '../src/config.js';
+import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 
 const MIN = 60_000;
 

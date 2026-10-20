@@ -4,7 +4,7 @@
 /**
  * @file Fills a canonical case's State utility standard from the platform's own State rules for the case's State and sample month, never from an amount the eligibility system supplied; with no rule in force, or without the facts to choose one, it stays unavailable with the reason.
  * @module iee/parameters
- * @see docs/IEE_ADAPTERS_DESIGN.md; 7 CFR 273.9(d)(6)(iii)(D); src/domain/utility.ts
+ * @see docs/IEE_ADAPTERS_DESIGN.md; 7 CFR 273.9(d)(6)(iii)(D); server/domain/utility.ts
  * @remarks
  * Data handled: household size and age and disability facts of members as already held in the canonical case; nothing is stored here.
  * Access: none - pure computation; reads rules supplied by the caller.

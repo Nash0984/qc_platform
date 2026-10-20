@@ -11,8 +11,8 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {q} from '../src/db/client.js';
-import {Audit} from '../src/audit/chain.js';
+import {q} from '../server/db/client.js';
+import {Audit} from '../server/audit/chain.js';
 import {openTestDb} from './support.js';
 
 test('two writers appending at once make one intact chain with every entry kept', async () => {

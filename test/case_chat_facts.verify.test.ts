@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {CaseChatFactService} from '../src/domain/case_chat_facts.js';
+import {CaseChatFactService} from '../server/domain/case_chat_facts.js';
 
 const NUMERIC: Record<string, number> = {
   'hh.liquid_resources': 0,

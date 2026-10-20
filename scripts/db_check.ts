@@ -9,7 +9,11 @@
  * Data handled: none - reads only the database catalog (table, column, index, trigger, function, view, sequence, policy and grant definitions), never rows.
  * Access: needs DATABASE_URL (and DATABASE_TRANSPORT=websocket where only HTTPS is allowed out); the role only has to read the catalog.
  */
-import {openLocalDb, openDbFromEnv, type Queryable} from '../src/db/client.js';
+import {
+  openLocalDb,
+  openDbFromEnv,
+  type Queryable,
+} from '../server/db/client.js';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 

@@ -9,10 +9,10 @@
  * Data handled: synthetic rule lists written to a temp directory; no real data.
  * Access: none - pure computation.
  */
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -24,9 +24,9 @@ import {
   secondLookCase,
   RuleListError,
   LIMITS,
-} from '../src/domain/second_look_rules.js';
-import type {FeatureSet} from '../src/domain/second_look_features.js';
-import {FEATURE_NAMES} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_rules.js';
+import type {FeatureSet} from '../server/domain/second_look_features.js';
+import {FEATURE_NAMES} from '../server/domain/second_look_features.js';
 
 const DIR = 'settings/screening/giannella-snap-qc';
 const HEAD =
@@ -40,8 +40,11 @@ const row = (
 ) => `${rank},${role},"${rule}",${hh},national,${extra}`;
 const sha = (b: string | Buffer) =>
   createHash('sha256').update(b).digest('hex');
+const folders: string[] = [];
+after(() => folders.forEach(d => rmSync(d, {recursive: true, force: true})));
 const file = (text: string | Buffer) => {
   const d = mkdtempSync(join(tmpdir(), 'sr-'));
+  folders.push(d);
   const f = join(d, 'l.csv');
   writeFileSync(f, text);
   return {f, d};

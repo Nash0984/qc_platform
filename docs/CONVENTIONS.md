@@ -22,12 +22,12 @@ SQL files use `-- ` lines, and Python and shell files use `# ` lines, in the sam
 
 Rules:
 
-- `@module` is the path below its source root with no extension: `src/domain/identity.ts` is `domain/identity`, `test/headers.test.ts` is `headers.test`, `scripts/scan_secrets.ts` is `scripts/scan_secrets`.
+- `@module` is the path below its source root with no extension: `server/domain/identity.ts` is `domain/identity`, `test/headers.test.ts` is `headers.test`, `scripts/scan_secrets.ts` is `scripts/scan_secrets`.
 - `@file` says what the file is for today. When what a file does changes, change its header in the same commit.
 - `Access:` must name every permission the file checks. The checker compares it with the permission ids in `settings/policy/base.json` and fails if the code uses one the header does not mention.
 - Never invent an `@see`. No reference is better than a wrong one. The checker fails any `@see` spec id (prefixes DB, DE, DO, DQ, S, X) that is not a row or section in `settings/spec/row-ids.json`, and any `HG-` gate id not in `settings/policy/base.json`. Other codes (NIST controls such as AC-2, forms such as FNS-380) are not checked. `settings/spec/row-ids.json` is a snapshot of the spec's first-cell row ids: refresh it when rows are added or renumbered.
 - `Data handled:` must name every kind of personal data the code touches. The checker reads the code's syntax tree (comments, JSX text and sentence strings do not count) and fails a file that uses SSN, date-of-birth, address, name or income fields without naming that kind. Tests use synthetic data and are not checked. Whether `@file` still describes the code can only be judged by a reader.
-- Third-party files keep their own authors and license and get no top matter. `REUSE.toml` is the one list of them: shadcn/ui (`web/src/components/ui/`), the ml-pipeline guard (`ml_pipeline/guard.py`) and the snap_qc delivery lists (`settings/screening/giannella-snap-qc/`). The checker reads that list through `reuse lint --json`, so it never keeps a copy.
+- Third-party files keep their own authors and license and get no top matter. `REUSE.toml` is the one list of them: shadcn/ui (`portal/src/components/ui/`), the ml-pipeline guard (`ml_pipeline/guard.py`) and the snap_qc delivery lists (`settings/screening/giannella-snap-qc/`). The checker reads that list through `reuse lint --json`, so it never keeps a copy.
 - Files that are not source code (data, documentation, images, JSON and project configuration) get their license lines from `REUSE.toml`. The checker fails a source file that `REUSE.toml` also covers, so each file has one place to keep current.
 - Build output (`public/`) is not committed. `npm run build` writes it.
 
@@ -86,17 +86,17 @@ TypeScript and JavaScript follow Google's style guide through gts 7.0.0 (https:/
 `openapi.json` is the platform's OpenAPI 3.2.1 contract, built from the routes. The GSA API Standards ask for public documentation and an OpenAPI file; NIST SP 800-228 asks for a spec in a standard language (REC-API-2), request and reply schemas with field rules (REC-API-3, REC-API-5), and validation of every request and reply before business logic (REC-API-13).
 
 1. A route declares `schema` with zod: `params`, `querystring`, `body`, and `response` by status code. The same schemas validate the request and the reply at runtime and build the contract, so the two cannot differ.
-2. Each operation has an `operationId` named `area.action` (`cases.assign`), a one-line `summary` in plain words, and the tag of its area. A route with no `tags` gets its area's tag from its path (`src/api/openapi.ts`).
-3. Errors use the shared `Error` schema and responses in `src/api/openapi.ts`: `{error, message}`, where `error` is a stable code.
-4. Security follows the gate: the public list lives once in `isPublicPath` (`src/api/openapi.ts`), and the gate reads it.
+2. Each operation has an `operationId` named `area.action` (`cases.assign`), a one-line `summary` in plain words, and the tag of its area. A route with no `tags` gets its area's tag from its path (`server/api/openapi.ts`).
+3. Errors use the shared `Error` schema and responses in `server/api/openapi.ts`: `{error, message}`, where `error` is a stable code.
+4. Security follows the gate: the public list lives once in `isPublicPath` (`server/api/openapi.ts`), and the gate reads it.
 5. After a route change, run `npm run api:spec` and commit `openapi.json`. `npm run check:api` and `test/api_contract.test.ts` fail when the file is out of date, and `npm run lint:api` runs Redocly CLI with the rules in `redocly.yaml`.
 6. The checked-in file names no State. A deployment fills in its own name, contact and address when it serves `/api/openapi.json` and `/api/docs`. A State turns both off with `apiDocs.public: false`.
 
 ## State settings
 
-A behaviour a State may tune is a setting, never a constant. The first example is the `qcSafeguards` block in `src/config.ts` (sample wall, rule bound, error label).
+A behaviour a State may tune is a setting, never a constant. The first example is the `qcSafeguards` block in `server/config.ts` (sample wall, rule bound, error label).
 
-1. Add the field to the right block of `AgencyConfig` in `src/config.ts`, with a zod default that is the FNS-safe choice and bounds that stop a value below the legal floor.
+1. Add the field to the right block of `AgencyConfig` in `server/config.ts`, with a zod default that is the FNS-safe choice and bounds that stop a value below the legal floor.
 2. Read it as `cfg.<block>.<field>` where it is used. Do not copy it into a constant.
 3. Record the value a run used in its audit entry `detail` or its model card, so a reviewer can rebuild the run.
 4. Name the rule the default comes from (CFR section, Handbook 310 section, or the published source) in the doc comment on the field.
@@ -107,10 +107,20 @@ A behaviour a State may tune is a setting, never a constant. The first example i
 
 A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X-21.1). The default list is empty.
 
-1. Send every outbound HTTP call through `guardFetch(cfg.outboundHosts)` in `src/outbound.ts`. A client that is not fetch (the SMTP mail server) calls `checkOutbound(url, cfg.outboundHosts)` first.
+1. Send every outbound HTTP call through `guardFetch(cfg.outboundHosts)` in `server/outbound.ts`. A client that is not fetch (the SMTP mail server) calls `checkOutbound(url, cfg.outboundHosts)` first.
 2. A library that takes its own fetch gets the same wrapper: openid-client `customFetch`, jose `customFetch`.
 3. A host the deployment file itself names (an identity provider issuer, a hosted AI provider) is checked at start-up in `validateInvariants`. A host from the environment (SMTP_URL, SMS_GATEWAY_URL, SIEM_URL) is checked when its client starts.
 
 ## Copy standard
 
 Everything a person reads follows [COPY_STANDARD.md](COPY_STANDARD.md). Review new and changed text against it in the same change.
+
+## Running the tests
+
+- `npm test` runs every test file on an embedded database (PGlite). Each file starts and migrates its own, about 4 seconds.
+- Set `TEST_DATABASE_URL` to a Postgres server where the login may create databases (a local or throwaway server, never a hosted agency database). The tests then migrate one template database per schema version and give each test a copy made with `CREATE DATABASE ... TEMPLATE` (about 0.1 second). The copy is dropped when the test ends.
+- The template (`qcp_tpl_` plus the schema fingerprint) stays on the server between runs. Templates for older schemas and copies left by crashed runs are dropped the next time a template is built.
+- A full run takes about 567 seconds with `TEST_DATABASE_URL` set and about 992 seconds without it (2 CPUs). `npm run verify` allows 720 seconds with the variable and 1240 without.
+- `test/pg.contract.test.ts` already used the same variable and also runs against this server, in the database named in the URL.
+- To remove the template, run `DROP DATABASE` on the `qcp_tpl_` database on the test server. It is rebuilt on the next run.
+- `test/agency_separation.test.ts`, `test/db.migrations.test.ts` and `test/restart.test.ts` use the embedded database on purpose and ignore the variable.

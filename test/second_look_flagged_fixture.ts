@@ -16,9 +16,9 @@ import {
   SecondLookService,
   MODEL_ID,
   type SecondLookModel,
-} from '../src/domain/second_look_service.js';
-import {loadRuleList} from '../src/domain/second_look_rules.js';
-import type {CertFacts} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_service.js';
+import {loadRuleList} from '../server/domain/second_look_rules.js';
+import type {CertFacts} from '../server/domain/second_look_features.js';
 
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';

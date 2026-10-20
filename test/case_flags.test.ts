@@ -11,7 +11,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {workerFlags} from '../src/domain/case_flags.js';
+import {workerFlags} from '../server/domain/case_flags.js';
 
 const TODAY = '2026-10-15';
 

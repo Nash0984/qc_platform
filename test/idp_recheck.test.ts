@@ -15,7 +15,7 @@ import {createServer, type Server} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {SignJWT, exportJWK, generateKeyPair} from 'jose';
 import {apiEnv} from './support.js';
-import {loadStateConfig, AgencyConfigSchema} from '../src/config.js';
+import {loadStateConfig, AgencyConfigSchema} from '../server/config.js';
 
 const CLIENT = 'qc-platform-test';
 const {publicKey, privateKey} = await generateKeyPair('RS256');

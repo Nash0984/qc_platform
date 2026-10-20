@@ -13,11 +13,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {LetterService} from '../src/domain/letters.js';
-import {LanguageAccessService} from '../src/domain/language_access.js';
-import {NoticeClockService} from '../src/domain/notice_clocks.js';
-import {AlertService} from '../src/domain/alerts.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {LetterService} from '../server/domain/letters.js';
+import {LanguageAccessService} from '../server/domain/language_access.js';
+import {NoticeClockService} from '../server/domain/notice_clocks.js';
+import {AlertService} from '../server/domain/alerts.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {

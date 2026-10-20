@@ -1,10 +1,9 @@
-## 2026-10-19 rules: Z3 proof checks run inside Node
+## 2026-10-19 working rules: JAWN code may be copied in
 
-- The rule proof tests run Z3 through the npm package `z3-solver` 5.2.0 (MIT, WebAssembly). Python is no longer needed for them.
-- CI no longer installs the Python `z3-solver` package.
-- The 2 proof tests that skipped when Python Z3 was missing now always run. 3 of 3 pass in 14 seconds.
-- The test no longer writes temporary script files, so it leaves no folders behind.
-- This is step 1 of making Z3 the platform's single rules engine.
+- CLAUDE.md now allows copying JAWN code (the owner's own code). Before, JAWN was background reading only.
+- Only the parts that work come across. Broken parts are cut. Each piece is fixed to this repo's names, headers and tests, with equivalence tests for carried-over behavior.
+- Each commit names the JAWN source file and commit.
+- Owner decision D-66, 2026-10-19.
 
 ## 2026-10-19 rules: proposing a change keeps the governing sources
 

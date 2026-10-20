@@ -4,20 +4,20 @@
 /**
  * @file Unit tests for grade reads (DQ-1): a Level II reviewer reads, and only reads, a Level I reviewer's cases in the same unit; the settings that would let peers, other roles or the administrator read by grade are refused.
  * @module grade_reads.test
- * @see DQ-1 (Delaware Q&A); src/policy/read_lower_grade_cases.ts
+ * @see DQ-1 (Delaware Q&A); server/policy/read_lower_grade_cases.ts
  * @remarks
  * Data handled: none (ids, grades and roles only).
  * Access: none - pure computation.
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Policy, type Principal} from '../src/policy/permissions.js';
+import {Policy, type Principal} from '../server/policy/permissions.js';
 import {
   GRADE_READ,
   readsByGrade,
-} from '../src/policy/read_lower_grade_cases.js';
-import {checkLegalFloor} from '../src/policy/fixed_permission_limits.js';
-import {loadStateConfig, validateInvariants} from '../src/config.js';
+} from '../server/policy/read_lower_grade_cases.js';
+import {checkLegalFloor} from '../server/policy/fixed_permission_limits.js';
+import {loadStateConfig, validateInvariants} from '../server/config.js';
 
 const cfg = loadStateConfig('demo');
 const pol = new Policy(cfg);

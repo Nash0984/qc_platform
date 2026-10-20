@@ -16,20 +16,20 @@ import {mkdtempSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {bootWorld} from './support.js';
-import {PreApprovalService} from '../src/domain/pre_approval.js';
+import {PreApprovalService} from '../server/domain/pre_approval.js';
 import {
   learnElementRules,
   loadElementLists,
-} from '../src/domain/second_look_elements.js';
-import {publishElementLists} from '../src/domain/second_look_publish.js';
+} from '../server/domain/second_look_elements.js';
+import {publishElementLists} from '../server/domain/second_look_publish.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
-import type {LabelledCase} from '../src/domain/second_look_backtest.js';
-import {emptyCase, has, type CanonicalCase} from '../src/iee/canonical.js';
-import {caseKeyOf} from '../src/iee/mapping.js';
-import type {Principal} from '../src/policy/permissions.js';
+} from '../server/domain/second_look_features.js';
+import type {LabelledCase} from '../server/domain/second_look_backtest.js';
+import {emptyCase, has, type CanonicalCase} from '../server/iee/canonical.js';
+import {caseKeyOf} from '../server/iee/mapping.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const KEY = '33'.repeat(32);
 const NOW = new Date('2026-10-14T12:00:00Z');
@@ -508,7 +508,7 @@ test('a run and an answer change no table outside the extra-check tables and the
 
 test('the service never names the QC sample, due dates, documents, letters or the review queue, and no QC role holds the permissions', () => {
   const code = readFileSync(
-    new URL('../src/domain/pre_approval.ts', import.meta.url),
+    new URL('../server/domain/pre_approval.ts', import.meta.url),
     'utf8',
   )
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -528,7 +528,7 @@ test('the service never names the QC sample, due dates, documents, letters or th
   ])
     assert.doesNotMatch(code, bad, String(bad));
   const sql = readFileSync(
-    new URL('../src/db/schema.sql', import.meta.url),
+    new URL('../server/db/schema.sql', import.meta.url),
     'utf8',
   );
   const block = sql

@@ -11,10 +11,10 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {q} from '../src/db/client.js';
+import {q} from '../server/db/client.js';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import type {Principal} from '../src/policy/permissions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const {cfg, db, auth, svc, disputes: ds} = await bootWorld();

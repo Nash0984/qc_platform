@@ -18,7 +18,7 @@ import {everyoneModel, FullFacts} from './second_look_flagged_fixture.js';
 import {
   SecondLookService,
   loadSecondLookModel,
-} from '../src/domain/second_look_service.js';
+} from '../server/domain/second_look_service.js';
 
 async function world() {
   const e = await apiEnv();
@@ -377,15 +377,18 @@ test('every run is audited, with the model, list digest and result but no case f
 // ---- the screen cannot touch QC sample selection ----
 test('PROOF 1 (by reading the code and the schema): the screen modules never name the sample tables or the sampling code, and its tables never point at them', async () => {
   // Every screen file is found by name, so a file added later (settings, routes) is scanned without anyone remembering to list it.
-  const found = (readdirSync('src', {recursive: true}) as string[])
+  const serverDir = 'server';
+  // A file named second_look*.ts at any depth. Matches "domain/second_look_rules.ts"; rejects "domain/second_look_rules.test.js".
+  // https://regex101.com/?flavor=javascript&regex=%28%5E%7C%5B%5C%5C%2F%5D%29second_look%5Ba-z_%5D%2A%5C.ts%24&flags=gm&testString=domain%2Fsecond_look_rules.ts%0Adomain%2Fsecond_look_rules.test.js
+  const found = (readdirSync(serverDir, {recursive: true}) as string[])
     .filter(f => /(^|[\\/])second_look[a-z_]*\.ts$/.test(f))
-    .map(f => join('src', f))
+    .map(f => join(serverDir, f))
     .sort();
   for (const must of [
-    'src/domain/second_look_service.ts',
-    'src/domain/second_look_rules.ts',
-    'src/domain/second_look_features.ts',
-    'src/domain/second_look_settings.ts',
+    'server/domain/second_look_service.ts',
+    'server/domain/second_look_rules.ts',
+    'server/domain/second_look_features.ts',
+    'server/domain/second_look_settings.ts',
   ])
     assert.ok(found.includes(must), `the scan must cover ${must}`);
   for (const f of found) {

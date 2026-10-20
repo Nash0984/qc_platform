@@ -19,8 +19,8 @@ import {
   loadControls,
   renderReviewMarkdown,
   SecurityReviewService,
-} from '../src/domain/security_review.js';
-import {OpsService} from '../src/domain/ops.js';
+} from '../server/domain/security_review.js';
+import {OpsService} from '../server/domain/ops.js';
 import {renderControlMap} from '../scripts/compliance_docs.js';
 import {readFileSync} from 'node:fs';
 

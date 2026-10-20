@@ -15,12 +15,12 @@ import {
   Policy,
   type Principal,
   type CaseRef,
-} from '../src/policy/permissions.js';
+} from '../server/policy/permissions.js';
 import {
   loadStateConfig,
   validateInvariants,
   type AgencyConfig,
-} from '../src/config.js';
+} from '../server/config.js';
 
 const cfg = loadStateConfig('demo');
 const pol = new Policy(cfg);

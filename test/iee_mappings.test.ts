@@ -13,12 +13,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {apiEnv} from './support.js';
-import {MappingRegistry} from '../src/iee/field_mapping_approvals.js';
-import {IeeExtractStore} from '../src/iee/saved_extracts.js';
-import {mappingSchema, mapExtract} from '../src/iee/mapping.js';
-import {readDelimited, readJsonLines} from '../src/iee/readers.js';
+import {MappingRegistry} from '../server/iee/field_mapping_approvals.js';
+import {IeeExtractStore} from '../server/iee/saved_extracts.js';
+import {mappingSchema, mapExtract} from '../server/iee/mapping.js';
+import {readDelimited, readJsonLines} from '../server/iee/readers.js';
 import {generate, CASE_COLUMNS, MEMBER_COLUMNS} from './iee/composite.js';
-import type {Principal} from '../src/policy/permissions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const base = JSON.parse(
   readFileSync(
