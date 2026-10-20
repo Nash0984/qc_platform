@@ -18,7 +18,7 @@ These rules apply to every task, small or large, and to every subagent. Copy thi
 - Find a defect in a file you are already changing? Fix it in the same change. Defects anywhere else go in `.handoff/backlog.md` with the file and line.
 - Measure with the tools' own output, such as `node --test` durations or `npm run verify`. Throwaway timing or test scripts stay out of the repo.
 - No ADR files. Decisions go in the commit message and in `docs/CONVENTIONS.md` when they set a rule.
-- JAWN (`jawnarch`) is background reading only. Check each pattern against an outside standard before using it, and never copy code from it.
+- JAWN (`jawnarch`, owner's own code) may be copied in. Bring only the parts that work, cut the broken parts, then fix each piece to this repo's conventions: names approved, headers, tests (equivalence tests for any behavior carried over), and an outside standard checked. Name the JAWN source file and commit in the commit message.
 
 ## Git
 
