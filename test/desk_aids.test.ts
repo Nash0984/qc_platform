@@ -12,10 +12,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {ManualService} from '../src/domain/manual.js';
-import {AlertService} from '../src/domain/alerts.js';
-import {TrainingService} from '../src/domain/training.js';
-import {DeskAidService} from '../src/domain/desk_aids.js';
+import {ManualService} from '../server/domain/manual.js';
+import {AlertService} from '../server/domain/alerts.js';
+import {TrainingService} from '../server/domain/training.js';
+import {DeskAidService} from '../server/domain/desk_aids.js';
 
 const RULE = 'snap.ded.std_size_cap'; // cites 7 CFR 273.9(d)(1)(i)
 

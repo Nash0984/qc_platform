@@ -35,7 +35,7 @@ State QC reviewer, QC supervisor (restored; clearance authority), second-party r
 3. **Sampling module** (7 CFR 275.11): stratified monthly draw from the state's frame, seeded and reproducible, with a stored frame hash and a stored seed. Active and negative strata. Not built.
 4. **Case service**: lifecycle Assigned, Field work, Determination, File assembly, Clearance, Cleared, Transmitted; transitions guarded by permission checks; each transition audited.
 5. **Calculation and validation rules**: calc.ts (lines 1-34), variance and Item 8 codes, finding validation against Handbook code tables. Pure functions, no DB access, parameters injected by effective date.
-6. **Deadline calculator (built, backend: src/domain/deadlines.ts; 11 tests)**: computes the 115-day disposition date, days late, and the 20-day arbitration window (Handbook 310 ch.14: starts the day after the regional letter is received, reduced by days of late disposition, extended past weekends and federal/state holidays). Not yet built: per-case deadline fields in the case summary, persisted alerts, agency-defined internal clocks.
+6. **Deadline calculator (built, backend: server/domain/deadlines.ts; 11 tests)**: computes the 115-day disposition date, days late, and the 20-day arbitration window (Handbook 310 ch.14: starts the day after the regional letter is received, reduced by days of late disposition, extended past weekends and federal/state holidays). Not yet built: per-case deadline fields in the case summary, persisted alerts, agency-defined internal clocks.
 7. **Dispute and arbitration module**: federal re-review differences, state response, evidence packet, arbitrator decision, clock. Not built.
 8. **CAP module**: state machine (trigger, draft, approve, submit, monitor, close), trigger from agency PER vs the 6% threshold only after the 275.16 definition is verified. Not built.
 9. **Comparison II / FNS-245 and FNS-74A/B**: not built; layouts unverified.
@@ -128,5 +128,5 @@ GRAND_SYNTHESIS said qcWeightCalibration.service was not supplied; it is in the 
 
 ## Disputes and arbitration (built 2026-10-09)
 
-Source: Handbook 310 ch.14, Oct 2021 edition, Change 1 (current edition Oct 2025 + PM26-04/06 not checked). Backend: src/domain/disputes.ts, table `disputes`, gate HG-6 (director, step-up, reason). UI: Disputes and arbitration page. 9 tests.
+Source: Handbook 310 ch.14, Oct 2021 edition, Change 1 (current edition Oct 2025 + PM26-04/06 not checked). Backend: server/domain/disputes.ts, table `disputes`, gate HG-6 (director, step-up, reason). UI: Disputes and arbitration page. 9 tests.
 Unverified interpretations to confirm with the program: weekend/holiday extension applied after the late-disposition reduction; reduction also applied to a revised letter's new 20 days; the Handbook's Aug 3 example for an April sample month disagrees with 115-day arithmetic (Aug 23) and was not used.

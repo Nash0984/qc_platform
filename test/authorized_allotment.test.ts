@@ -12,8 +12,8 @@
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {testParams, toCents, type Inputs} from './support.js';
-import {variance} from '../src/domain/calc.js';
-import {authorizedNet} from '../src/domain/cases.js';
+import {variance} from '../server/domain/calc.js';
+import {authorizedNet} from '../server/domain/cases.js';
 
 /** One-person household, no shelter (see comparison2.test.ts): unearned 217 -> $306, 317 -> $276, 517 -> $216, 1547 -> $25. Test tolerance is $59. */
 const P = testParams();

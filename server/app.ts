@@ -317,7 +317,7 @@ export async function buildApp(d: Deps): Promise<{
     ieeStore,
     () => caseKeyFrom(loadDataKey()),
     () => scheduleEnvFromProcess(),
-    // The outbound call is injected here so no file under src/iee names it. X-21.1: it refuses a host not on outboundHosts.
+    // The outbound call is injected here so no file under server/iee names it. X-21.1: it refuses a host not on outboundHosts.
     ((u: string, i: unknown) =>
       guardFetch(d.cfg.outboundHosts)(
         u,

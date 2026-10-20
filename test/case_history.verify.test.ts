@@ -14,8 +14,8 @@ import assert from 'node:assert/strict';
 import {apiEnv, bootWorld} from './support.js';
 import {workCase} from './case_work_fixture.js';
 import {seedDemo, synthCase} from '../tools/demo/seed.js';
-import {StaffService} from '../src/domain/staff.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {StaffService} from '../server/domain/staff.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world(count = 0) {
   const w = await bootWorld();

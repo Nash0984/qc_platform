@@ -12,10 +12,10 @@
 import {randomBytes} from 'node:crypto';
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import prettier from 'prettier';
-import {buildApp} from '../src/app.js';
-import {loadStateConfig} from '../src/config.js';
-import {openLocalDb} from '../src/db/client.js';
-import {webRootFromEnv} from '../src/routes/web.js';
+import {buildApp} from '../server/app.js';
+import {loadStateConfig} from '../server/config.js';
+import {openLocalDb} from '../server/db/client.js';
+import {webRootFromEnv} from '../server/routes/web.js';
 
 const OUT = 'openapi.json';
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'query'] as const;

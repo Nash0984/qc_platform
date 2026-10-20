@@ -16,10 +16,10 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv} from './support.js';
 import {generate} from './iee/composite.js';
-import {MappingRegistry} from '../src/iee/field_mapping_approvals.js';
-import {IeeExtractStore} from '../src/iee/saved_extracts.js';
-import {IeeScheduleService} from '../src/iee/schedule.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {MappingRegistry} from '../server/iee/field_mapping_approvals.js';
+import {IeeExtractStore} from '../server/iee/saved_extracts.js';
+import {IeeScheduleService} from '../server/iee/schedule.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const base = JSON.parse(
   readFileSync(

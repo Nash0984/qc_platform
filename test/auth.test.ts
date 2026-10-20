@@ -11,8 +11,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
-import {loadStateConfig} from '../src/config.js';
-import {currentCode} from '../src/auth/totp.js';
+import {loadStateConfig} from '../server/config.js';
+import {currentCode} from '../server/auth/totp.js';
 
 async function setup() {
   const {cfg, db, audit, auth} = await bootWorld();
@@ -158,7 +158,7 @@ test('audit log is append-only and tampering is detected', async () => {
 });
 
 test('config invariants: a service account may never hold decision permissions', async () => {
-  const {validateInvariants} = await import('../src/config.js');
+  const {validateInvariants} = await import('../server/config.js');
   const cfg = loadStateConfig();
   cfg.roles.service_adapter.permissions.push('case:clear');
   assert.ok(validateInvariants(cfg).some(e => e.includes('service role')));

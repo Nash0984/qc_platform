@@ -3,7 +3,7 @@
 
 # Accounts from the State's identity provider
 
-Staff accounts come from the State's identity provider (Okta, Entra ID, Keycloak and others). Code: `src/auth/provisioning.ts` (the account model), `src/auth/scim.ts` (SCIM 2.0), `src/auth/federation.ts` (OIDC and SAML sign-in). Requirements and their primary sources: project note "Account provisioning and sign-in: requirements from primary sources" (RFC 7643, RFC 7644, Okta SCIM 2.0 reference, NIST SP 800-63C-4, NIST SP 800-53 Rev. 5, OpenID Connect Core 1.0).
+Staff accounts come from the State's identity provider (Okta, Entra ID, Keycloak and others). Code: `server/auth/provisioning.ts` (the account model), `server/auth/scim.ts` (SCIM 2.0), `server/auth/federation.ts` (OIDC and SAML sign-in). Requirements and their primary sources: project note "Account provisioning and sign-in: requirements from primary sources" (RFC 7643, RFC 7644, Okta SCIM 2.0 reference, NIST SP 800-63C-4, NIST SP 800-53 Rev. 5, OpenID Connect Core 1.0).
 
 ## One model for every role
 

@@ -39,7 +39,7 @@ function stateFolder(brand: Record<string, unknown>): string {
   return dir;
 }
 const start = (env: Record<string, string>) =>
-  spawnSync(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+  spawnSync(process.execPath, ['--import', 'tsx', 'server/server.ts'], {
     env: {PATH: process.env.PATH ?? '', NODE_ENV: 'production', ...env},
     cwd: ROOT,
     encoding: 'utf8',

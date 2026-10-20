@@ -20,7 +20,7 @@ import {
   hashSnippet,
   assertSnippetsIntact,
   type RuleRecord,
-} from '../src/rules/index.js';
+} from '../server/rules/index.js';
 
 const src = {citation: 'test', snippet: 'q', tier: 0 as const};
 const base = {
@@ -298,7 +298,7 @@ test('snippet hash: matches pass, edits are caught, orphan hashes are caught', (
 });
 
 test('lint: malformed expression trees are reported before evaluation', async () => {
-  const {exprProblems} = await import('../src/rules/index.js');
+  const {exprProblems} = await import('../server/rules/index.js');
   assert.deepEqual(exprProblems({op: 'add', args: [1, {fact: 'x'}]}), []);
   assert.ok(
     exprProblems({op: 'pow', args: [1, 2]})[0].includes('Unknown operator'),
@@ -329,7 +329,7 @@ test('lint: malformed expression trees are reported before evaluation', async ()
 });
 
 test('every checked (tier 0/1) shipped rule that quotes a source carries a matching hash', async () => {
-  const {loadRuleFiles} = await import('../src/rules/load.js');
+  const {loadRuleFiles} = await import('../server/rules/load.js');
   const missing = loadRuleFiles()
     .filter(
       r => r.source.tier <= 1 && r.source.snippet && !r.source.snippetHash,
@@ -339,8 +339,8 @@ test('every checked (tier 0/1) shipped rule that quotes a source carries a match
 });
 
 test('every seeded rule file entry passes the strict proposal schema (no unknown fields, valid kinds, units, dates, sources)', async () => {
-  const {readRuleFiles} = await import('../src/rules/store.js');
-  const {ProposedRuleSchema} = await import('../src/domain/rule_changes.js');
+  const {readRuleFiles} = await import('../server/rules/store.js');
+  const {ProposedRuleSchema} = await import('../server/domain/rule_changes.js');
   const files = readRuleFiles();
   assert.ok(files.length > 50, 'rule files were found');
   const bad = files
@@ -358,8 +358,8 @@ test('every seeded rule file entry passes the strict proposal schema (no unknown
 });
 
 test('tolerance follows the fiscal year: FY2026 is $58, FY2027 is $59, and a month with no published threshold fails with a clear error', async () => {
-  const {QcRules} = await import('../src/domain/qc_rules.js');
-  const {seedRuleSet} = await import('../src/rules/load.js');
+  const {QcRules} = await import('../server/domain/qc_rules.js');
+  const {seedRuleSet} = await import('../server/rules/load.js');
   const q = new QcRules(seedRuleSet());
   assert.equal(q.toleranceCents('2026-09'), 5800);
   assert.equal(q.toleranceCents('2026-10'), 5900);

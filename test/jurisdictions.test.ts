@@ -14,7 +14,7 @@ import {
   JurisdictionError,
   JurisdictionTree,
   loadJurisdictions,
-} from '../src/rules/jurisdictions.js';
+} from '../server/rules/jurisdictions.js';
 
 const J = (id: string, parents: string[] = [], type = 'test') => ({
   id,

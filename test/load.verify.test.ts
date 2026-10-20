@@ -13,7 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo, DEMO_PASSWORD} from '../tools/demo/seed.js';
-import {currentCode} from '../src/auth/totp.js';
+import {currentCode} from '../server/auth/totp.js';
 
 // Spec figures (DB-1, DQ-6), stated here as the fixed inputs of the test.
 const ACTIVE_PER_YEAR = 1140,

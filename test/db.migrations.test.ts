@@ -19,10 +19,10 @@ import {
   migrationChecksum,
   MigrationChangedError,
   transportFrom,
-} from '../src/db/client.js';
+} from '../server/db/client.js';
 
 const baseline = migrationChecksum(
-  readFileSync(new URL('../src/db/schema.sql', import.meta.url), 'utf8'),
+  readFileSync(new URL('../server/db/schema.sql', import.meta.url), 'utf8'),
 );
 async function withDir(fn: (dir: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'qcp-migrate-'));

@@ -16,7 +16,7 @@ import {
   findingProblems,
   agencyOrClient,
   type Finding,
-} from '../src/domain/findings.js';
+} from '../server/domain/findings.js';
 import {
   ELEMS,
   ELNAT,
@@ -28,8 +28,8 @@ import {
   DISC,
   OCC,
   FIND,
-} from '../src/domain/codes.js';
-import type {Variance} from '../src/domain/calc.js';
+} from '../server/domain/codes.js';
+import type {Variance} from '../server/domain/calc.js';
 import {ANY_NAT} from './support.js';
 
 const OK: Finding = {

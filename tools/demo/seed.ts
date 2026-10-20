@@ -8,35 +8,35 @@
  * Data handled: synthetic test data only: fictional names, a shared demo password and generated case values, including income amounts and street addresses on a fictional Demo Street; county detail files (synthetic person rows) for the evidence builder, of which only household counts, income amounts and a county name are kept.
  * Access: none - start-up script; blocked when the environment is production.
  */
-import {syncWorkflowMarks} from '../../src/domain/stages.js';
-import {openLocalDb, type Db} from '../../src/db/client.js';
-import {loadStateConfig, type AgencyConfig} from '../../src/config.js';
-import {Audit} from '../../src/audit/chain.js';
-import {AuthService} from '../../src/auth/service.js';
-import {seedRules} from '../../src/rules/store.js';
-import {bindAgency} from '../../src/db/agency.js';
-import {QcRules} from '../../src/domain/qc_rules.js';
-import {CaseService} from '../../src/domain/cases.js';
-import {loadDataKey} from '../../src/auth/crypto.js';
-import {calc, type Inputs} from '../../src/domain/calc.js';
+import {syncWorkflowMarks} from '../../server/domain/stages.js';
+import {openLocalDb, type Db} from '../../server/db/client.js';
+import {loadStateConfig, type AgencyConfig} from '../../server/config.js';
+import {Audit} from '../../server/audit/chain.js';
+import {AuthService} from '../../server/auth/service.js';
+import {seedRules} from '../../server/rules/store.js';
+import {bindAgency} from '../../server/db/agency.js';
+import {QcRules} from '../../server/domain/qc_rules.js';
+import {CaseService} from '../../server/domain/cases.js';
+import {loadDataKey} from '../../server/auth/crypto.js';
+import {calc, type Inputs} from '../../server/domain/calc.js';
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {
   backtest,
   wilson,
   type LabelledCase,
-} from '../../src/domain/second_look_backtest.js';
+} from '../../server/domain/second_look_backtest.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../../src/domain/second_look_features.js';
-import {indexRules} from '../../src/domain/second_look_rules.js';
-import {learnRules} from '../../src/domain/second_look_train.js';
+} from '../../server/domain/second_look_features.js';
+import {indexRules} from '../../server/domain/second_look_rules.js';
+import {learnRules} from '../../server/domain/second_look_train.js';
 import {
   ELEMENT_CODES,
   learnElementRules,
-} from '../../src/domain/second_look_elements.js';
-import {publishLearned} from '../../src/domain/second_look_publish.js';
+} from '../../server/domain/second_look_elements.js';
+import {publishLearned} from '../../server/domain/second_look_publish.js';
 
 export const DEMO_PASSWORD = 'Demo-Passphrase-2026!';
 /** Eligibility-system staff. Their roles come from the eligibility system's own sign-in and cannot be granted by hand, so the seed creates them the way that sign-in does (`viaIdp`), with a staff id and a manager id. */

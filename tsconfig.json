@@ -20,5 +20,5 @@
     "sourceMap": true,
     "stripInternal": true
   },
-  "include": ["src", "test", "scripts", "tools"]
+  "include": ["server", "test", "scripts", "tools"]
 }

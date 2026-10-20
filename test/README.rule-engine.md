@@ -16,7 +16,7 @@ Do not use `npm test` for these (it runs the slow API/auth suites).
 
 - Expected values are worked by hand from 7 CFR 273.9/273.10 and Handbook 310, with the arithmetic in a comment above each case. Never paste calc() output into an expectation.
 - Tests named `CHARACTERIZATION (unverified rule): ...` pin down current behaviour where no primary source fixes the answer. Review them with a policy SME before relying on them.
-- A failing test with a Handbook citation in its name or comment is a suspected defect in src/, not a test to adjust.
+- A failing test with a Handbook citation in its name or comment is a suspected defect in server/, not a test to adjust.
 - Property tests use a seeded PRNG so any failure reproduces.
 
 ## Adding a case

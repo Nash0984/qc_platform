@@ -11,11 +11,11 @@
  */
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
-import {loadStateConfig} from '../src/config.js';
+import {loadStateConfig} from '../server/config.js';
 import {
   checkLegalFloor,
   type RoleChange,
-} from '../src/policy/fixed_permission_limits.js';
+} from '../server/policy/fixed_permission_limits.js';
 import {apiEnv} from './support.js';
 
 const floor = (changes: RoleChange[], state = 'demo') => {

@@ -13,13 +13,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {apiEnv} from './support.js';
-import {SecondLookSettingsService} from '../src/domain/second_look_settings.js';
-import {AlertService} from '../src/domain/alerts.js';
+import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
+import {AlertService} from '../server/domain/alerts.js';
 import {
   ModelMonitoringService,
   classifyMonth,
-} from '../src/domain/model_monitoring.js';
-import type {Principal} from '../src/policy/permissions.js';
+} from '../server/domain/model_monitoring.js';
+import type {Principal} from '../server/policy/permissions.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';

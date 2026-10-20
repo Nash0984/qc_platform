@@ -13,12 +13,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {apiEnv} from './support.js';
-import {IeeExtractStore} from '../src/iee/saved_extracts.js';
-import {IeeRecompute} from '../src/iee/recompute.js';
-import {mappingSchema} from '../src/iee/mapping.js';
-import {prepareLoad} from '../src/iee/load_extract.js';
+import {IeeExtractStore} from '../server/iee/saved_extracts.js';
+import {IeeRecompute} from '../server/iee/recompute.js';
+import {mappingSchema} from '../server/iee/mapping.js';
+import {prepareLoad} from '../server/iee/load_extract.js';
 import {generate} from './iee/composite.js';
-import type {Principal} from '../src/policy/permissions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const base = JSON.parse(
   readFileSync(

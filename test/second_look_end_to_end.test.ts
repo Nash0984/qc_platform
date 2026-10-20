@@ -12,21 +12,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {SecondLookSettingsService} from '../src/domain/second_look_settings.js';
-import {ModelMonitoringService} from '../src/domain/model_monitoring.js';
-import {AlertService} from '../src/domain/alerts.js';
-import {SecondLookEvidenceService} from '../src/domain/second_look_evidence.js';
+import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
+import {ModelMonitoringService} from '../server/domain/model_monitoring.js';
+import {AlertService} from '../server/domain/alerts.js';
+import {SecondLookEvidenceService} from '../server/domain/second_look_evidence.js';
 import {
   indexRules,
   loadDeliveredList,
   secondLookIndexed,
   SECOND_LOOK_DIR,
-} from '../src/domain/second_look_rules.js';
+} from '../server/domain/second_look_rules.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
-import type {Principal} from '../src/policy/permissions.js';
+} from '../server/domain/second_look_features.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 let seed = 42;

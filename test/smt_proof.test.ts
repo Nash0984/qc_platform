@@ -16,8 +16,8 @@ import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv, testParams} from './support.js';
-import {proveResult} from '../src/rules/smt.js';
-import {RuleSet} from '../src/rules/ruleset.js';
+import {proveResult} from '../server/rules/smt.js';
+import {RuleSet} from '../server/rules/ruleset.js';
 
 const hasZ3 = spawnSync('python3', ['-I', '-c', 'import z3']).status === 0;
 const TARGETS = [

@@ -13,9 +13,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {SampleService} from '../src/domain/sample_service.js';
-import {OfficialRates} from '../src/domain/official_rates.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {SampleService} from '../server/domain/sample_service.js';
+import {OfficialRates} from '../server/domain/official_rates.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 type Fact = {
   sampleMonth: string;
