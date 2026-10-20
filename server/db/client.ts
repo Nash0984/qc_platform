@@ -37,6 +37,9 @@ const migrationSql = (f: string) =>
 /** SHA-256 of a migration file's text, recorded when the file runs. */
 export const migrationChecksum = (sql: string) =>
   createHash('sha256').update(sql).digest('hex');
+/** A short fingerprint of every schema file. A test database copied from a template is reused only while this value is unchanged. */
+export const schemaChecksum = (): string =>
+  migrationChecksum(MIGRATIONS.map(migrationSql).join('\n'));
 const TRACKING = [
   'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
   'ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT',

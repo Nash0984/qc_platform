@@ -9,9 +9,9 @@
  * Data handled: none (reads source files only).
  * Access: none - pure computation.
  */
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -70,6 +70,7 @@ test('@module is the path below the source root, without extension', () => {
 });
 
 const dir = mkdtempSync(join(tmpdir(), 'headers-'));
+after(() => rmSync(dir, {recursive: true, force: true}));
 const head = (see: string, data: string) =>
   `// SPDX-FileCopyrightText: 2026 Applied Policy Systems LLC\n// SPDX-License-Identifier: LicenseRef-Proprietary\n\n/**\n * @file Sample.\n * @module sample\n${see ? ` * @see ${see}\n` : ''} * @remarks\n * Data handled: ${data}\n * Access: none - pure computation.\n */\n`;
 const problems = (name: string, text: string) => {
