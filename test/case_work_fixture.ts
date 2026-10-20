@@ -8,8 +8,8 @@
  * Data handled: synthetic test data only.
  * Access: none - test helper.
  */
-import type {CaseService} from '../src/domain/cases.js';
-import type {Principal} from '../src/policy/permissions.js';
+import type {CaseService} from '../server/domain/cases.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 /** Takes a case from Open to the Determination stage with every gate on it met (tasks done, open suggestions decided, comparison reviewed, findings entered when over tolerance), ready to leave Determination. */
 export async function workCaseToDetermination(

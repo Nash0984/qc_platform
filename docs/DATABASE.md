@@ -33,7 +33,7 @@ The administering agency is the "State agency" of [7 CFR 271.2](https://www.ecfr
 | `qcp_audit_read` | Read the agency's audit log. Nothing else.                                                               |
 | migration        | Runs migrations and can change anything. The server refuses to run as the migration login in production. |
 
-- At start the server checks its login belongs to its configured agency (`src/db/agency.ts`) and stops otherwise.
+- At start the server checks its login belongs to its configured agency (`server/db/agency.ts`) and stops otherwise.
 - `test/agency_separation.test.ts` proves each grant with real logins (7 tests). The FedRAMP penetration test guidance (§3.1.4) still requires a tenant-to-tenant test on two live agencies before launch.
 
 Known limits, from the 2026-10-16 review:
@@ -49,11 +49,11 @@ Known limits, from the 2026-10-16 review:
 
 ## Federal tax information
 
-IRS data may reach household records (for example unearned income from the IEVS match under 7 CFR 272.8). IRS Pub 1075 §3.3.1 requires a FedRAMP-authorized cloud for it, and Neon lists no FedRAMP authorization ([Neon compliance](https://neon.com/docs/security/compliance)). Decision 2026-10-16: FTI goes in its own labeled tables in a second database on a FedRAMP-authorized Postgres (for example AWS RDS in GovCloud). Not built yet. Until it is, the product must not store FTI.
+The product accepts federal tax information (FTI). It is required: the income and eligibility verification match under 7 CFR 272.8 brings IRS unearned income into household records. IRS Pub 1075 §3.3.1 requires a FedRAMP-authorized cloud for it, and Neon lists no FedRAMP authorization ([Neon compliance](https://neon.com/docs/security/compliance)). Decision 2026-10-16: FTI goes in its own labeled tables in a second database on a FedRAMP-authorized Postgres (for example AWS RDS in GovCloud), with Pub 1075 safeguards. That database is not built yet. Until it is, each agency confirms its safeguards under Document checks (setting `restricted_income_allowed`) before IRS income loads.
 
 ## Schema files
 
-- Before launch there is one file, `src/db/schema.sql`, and it is edited in place. Every database is rebuilt from it after a change.
+- Before launch there is one file, `server/db/schema.sql`, and it is edited in place. Every database is rebuilt from it after a change.
 - After the first database holds data that must be kept, the baseline is frozen. Each change goes in a new numbered file that runs once. An applied file is never edited.
 - Each database records every file it ran, with the file's SHA-256 checksum, in `schema_migrations`. At start the server compares them. If a file has changed since it ran, the server stops with a message that says to rebuild.
 - `npm run db:check` compares a hosted database with a fresh one built from the files (columns, constraints, indexes, triggers, functions, views, sequences, row-level security policies, which tables have row-level security on and forced, and the grants to the three group roles). It also lists parts that exist only in the hosted database. It reads the catalog only.

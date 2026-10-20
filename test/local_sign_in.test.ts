@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {loadStateConfig, validateInvariants} from '../src/config.js';
+import {loadStateConfig, validateInvariants} from '../server/config.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 
 const BG = 'breakglass@demo.example';

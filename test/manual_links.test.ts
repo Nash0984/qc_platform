@@ -12,12 +12,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, testParams} from './support.js';
-import {ManualService} from '../src/domain/manual.js';
-import {AlertService} from '../src/domain/alerts.js';
-import {citedSections} from '../src/manual/citations.js';
-import {evaluate} from '../src/rules/evaluate.js';
-import {RuleSet} from '../src/rules/ruleset.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {ManualService} from '../server/domain/manual.js';
+import {AlertService} from '../server/domain/alerts.js';
+import {citedSections} from '../server/manual/citations.js';
+import {evaluate} from '../server/rules/evaluate.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 test('sections are read from @see text', () => {
   assert.deepEqual(

@@ -11,9 +11,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
-import {loadStateConfig} from '../src/config.js';
+import {loadStateConfig} from '../server/config.js';
 import {DEMO_PASSWORD, seedDemo, synthCase} from '../tools/demo/seed.js';
-import {currentCode} from '../src/auth/totp.js';
+import {currentCode} from '../server/auth/totp.js';
 
 type Jar = {cookie?: string; csrf?: string};
 async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {

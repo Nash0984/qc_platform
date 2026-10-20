@@ -10,7 +10,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {costShare} from '../src/domain/costshare.js';
+import {costShare} from '../server/domain/costshare.js';
 import {TIERS} from './support.js';
 
 test('cost share tiers: boundaries fall in the higher tier at 6, 8 and 10', () => {
@@ -38,8 +38,9 @@ test('cost share rejects bad input', () => {
 });
 
 test('the stored statute tiers: none before fiscal year 2028, then 0/5/10/15 percent with boundaries in the higher tier', async () => {
-  const {seedRuleSet} = await import('../src/rules/load.js');
-  const {rulesInForceOnForSampleMonth} = await import('../src/domain/calc.js');
+  const {seedRuleSet} = await import('../server/rules/load.js');
+  const {rulesInForceOnForSampleMonth} =
+    await import('../server/domain/calc.js');
   const rules = seedRuleSet();
   const scopeFor = (month: string) => ({
     rulesInForceOn: rulesInForceOnForSampleMonth(month),

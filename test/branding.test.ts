@@ -15,7 +15,7 @@ import {
   AgencyConfigSchema,
   loadStateConfig,
   validateInvariants,
-} from '../src/config.js';
+} from '../server/config.js';
 import {apiEnv} from './support.js';
 
 const brand = loadStateConfig().brand;

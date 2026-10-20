@@ -35,7 +35,7 @@ import {TIER} from './rule_display';
 import type {
   GoverningRole,
   GoverningSource,
-} from '../../../../src/rules/governing';
+} from '../../../../server/rules/governing';
 
 const SERVER_OWNED = [
   'inForce',

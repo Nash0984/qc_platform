@@ -16,8 +16,12 @@ import {
   AgencyConfigSchema,
   validateInvariants,
   loadStateConfig,
-} from '../src/config.js';
-import {deviceOf, localParts, networkOf} from '../src/domain/account_watch.js';
+} from '../server/config.js';
+import {
+  deviceOf,
+  localParts,
+  networkOf,
+} from '../server/domain/account_watch.js';
 
 const DAY = 86_400_000;
 

@@ -12,12 +12,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
-import {q} from '../src/db/client.js';
+import {q} from '../server/db/client.js';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {CaseFileService} from '../src/domain/case_file.js';
-import {DocumentService} from '../src/domain/documents/service.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {CaseFileService} from '../server/domain/case_file.js';
+import {DocumentService} from '../server/domain/documents/service.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 /** The text a PDF draws: every compressed page stream is opened and the strings of its text-show operators are joined, one line per operator. */
 function pdfText(pdf: Buffer): string {

@@ -10,22 +10,22 @@
  * Access: none - test support only.
  */
 import {randomUUID} from 'node:crypto';
-import type {Db} from '../src/db/client.js';
+import type {Db} from '../server/db/client.js';
 import {
   backtest,
   type LabelledCase,
-} from '../src/domain/second_look_backtest.js';
-import {defaultPolicy} from '../src/domain/second_look_evidence.js';
-import {fairnessReport} from '../src/domain/second_look_fairness.js';
+} from '../server/domain/second_look_backtest.js';
+import {defaultPolicy} from '../server/domain/second_look_evidence.js';
+import {fairnessReport} from '../server/domain/second_look_fairness.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_features.js';
 import {
   STRATA,
   type RuleIndex,
   type SecondLookRule,
-} from '../src/domain/second_look_rules.js';
+} from '../server/domain/second_look_rules.js';
 
 const v = (value: number) => ({ok: true as const, value});
 const feats = (kids: number): FeatureSet =>

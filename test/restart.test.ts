@@ -13,11 +13,11 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {openLocalDb} from '../src/db/client.js';
-import {seedRules} from '../src/rules/store.js';
-import {bindAgency} from '../src/db/agency.js';
-import {syncWorkflowMarks} from '../src/domain/stages.js';
-import {loadStateConfig} from '../src/config.js';
+import {openLocalDb} from '../server/db/client.js';
+import {seedRules} from '../server/rules/store.js';
+import {bindAgency} from '../server/db/agency.js';
+import {syncWorkflowMarks} from '../server/domain/stages.js';
+import {loadStateConfig} from '../server/config.js';
 
 test('restart: a database with the shipped rules (including read-online sources) opens again and still refuses bad rule sources', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'qcp-'));

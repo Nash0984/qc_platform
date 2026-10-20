@@ -20,11 +20,11 @@ import {
   SecondLookService,
   MODEL_ID,
   type SecondLookModel,
-} from '../src/domain/second_look_service.js';
-import {loadRuleList} from '../src/domain/second_look_rules.js';
-import {productionHealth} from '../src/domain/second_look_evidence.js';
+} from '../server/domain/second_look_service.js';
+import {loadRuleList} from '../server/domain/second_look_rules.js';
+import {productionHealth} from '../server/domain/second_look_evidence.js';
 import {insertEvidence} from './second_look_evidence_fixture.js';
-import type {Principal} from '../src/policy/permissions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
@@ -191,7 +191,7 @@ test('while a list is live its health is computed on the server and a supplied f
     } as Principal;
   })();
   const {SecondLookSettingsService} =
-    await import('../src/domain/second_look_settings.js');
+    await import('../server/domain/second_look_settings.js');
   const {syntheticCases} = await import('./second_look_evidence_fixture.js');
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit);
   const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';

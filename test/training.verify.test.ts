@@ -12,9 +12,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {TrainingService} from '../src/domain/training.js';
-import {AlertService} from '../src/domain/alerts.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {TrainingService} from '../server/domain/training.js';
+import {AlertService} from '../server/domain/alerts.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 

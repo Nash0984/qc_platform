@@ -13,9 +13,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {QaAuditService} from '../src/domain/qa_audits.js';
-import {stageMarks} from '../src/domain/stages.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {QaAuditService} from '../server/domain/qa_audits.js';
+import {stageMarks} from '../server/domain/stages.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld();

@@ -11,12 +11,12 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type {LabelledCase} from '../src/domain/second_look_backtest.js';
+import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
-import {learnRules} from '../src/domain/second_look_train.js';
+} from '../server/domain/second_look_features.js';
+import {learnRules} from '../server/domain/second_look_train.js';
 
 function rng(seed: number) {
   let s = seed;

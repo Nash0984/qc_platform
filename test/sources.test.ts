@@ -16,13 +16,13 @@ import {
   snippetProblems,
   lintAll,
   RuleSet,
-} from '../src/rules/index.js';
+} from '../server/rules/index.js';
 import {
   manifestProblems,
   ruleSourceProblems,
   loadSourceManifest,
   normalizeText,
-} from '../src/rules/sources.js';
+} from '../server/rules/sources.js';
 
 const rules = readRuleFiles().map(x => x.rule);
 

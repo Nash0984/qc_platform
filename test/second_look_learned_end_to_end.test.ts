@@ -15,20 +15,20 @@ import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv} from './support.js';
-import type {LabelledCase} from '../src/domain/second_look_backtest.js';
-import {SecondLookEvidenceService} from '../src/domain/second_look_evidence.js';
-import {publishLearned} from '../src/domain/second_look_publish.js';
+import type {LabelledCase} from '../server/domain/second_look_backtest.js';
+import {SecondLookEvidenceService} from '../server/domain/second_look_evidence.js';
+import {publishLearned} from '../server/domain/second_look_publish.js';
 import {
   loadDeliveredList,
   RuleListError,
   SECOND_LOOK_DIR,
-} from '../src/domain/second_look_rules.js';
+} from '../server/domain/second_look_rules.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
-import {learnRules} from '../src/domain/second_look_train.js';
-import type {Principal} from '../src/policy/permissions.js';
+} from '../server/domain/second_look_features.js';
+import {learnRules} from '../server/domain/second_look_train.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 function rng(seed: number) {
   let s = seed;

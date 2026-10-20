@@ -9,13 +9,13 @@
  * Data handled: synthetic test data only (review facts in cents with no household data); the published rates are FNS tables stored in the repo.
  * Access: enforced by SampleService (statewide access); the tests run as the demo director.
  */
-import {test} from 'node:test';
+import {afterEach, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {SampleService} from '../src/domain/sample_service.js';
-import {OfficialRates} from '../src/domain/official_rates.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {SampleService} from '../server/domain/sample_service.js';
+import {OfficialRates} from '../server/domain/official_rates.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 type Fact = {
   sampleMonth: string;
@@ -25,9 +25,12 @@ type Fact = {
   rated: boolean;
 };
 
-/** One booted world whose sample service reads the reviews in `facts`, so the rate under test is known to the cent. */
+/** One booted world per test, whose sample service reads the reviews in `facts`, so the rate under test is known to the cent. The test database is dropped or emptied after each test, so the world is rebuilt for the next one. */
 let shared: Promise<{sample: SampleService; dir: Principal}> | undefined;
 const facts: Fact[] = [];
+afterEach(() => {
+  shared = undefined;
+});
 function world() {
   return (shared ??= (async () => {
     const {cfg, db, audit, auth, svc} = await bootWorld(c => {

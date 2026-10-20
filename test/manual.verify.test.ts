@@ -12,9 +12,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {ManualService} from '../src/domain/manual.js';
-import {AlertService} from '../src/domain/alerts.js';
-import {citedPages} from '../src/manual/pages.js';
+import {ManualService} from '../server/domain/manual.js';
+import {AlertService} from '../server/domain/alerts.js';
+import {citedPages} from '../server/manual/pages.js';
 
 async function world() {
   const e = await apiEnv();

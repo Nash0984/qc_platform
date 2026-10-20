@@ -1,6 +1,6 @@
 # Eligibility-system (IEE) adapters: design (DRAFT for Graham's review)
 
-Status, 2026-10-19 (code check): built and tested are the extract store, mappings with the HG-11 approval gate (a mapping change takes effect only after the QC director approves it with a second sign-in check, and never the person who proposed it), the four connector kinds, scheduled loads and the API routes (`src/iee/`, `src/routes/iee.ts`, `test/iee*.ts`). Not built: a real SSH File Transfer Protocol (SFTP) client, the hand-worked golden set, screens, a link from each QC case to its extract (X-4.2), and a test that SSN and federal tax fields never load (X-4.3). It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the extra check list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per agency, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the agency allows; federal tax information goes only into a separate FedRAMP-authorized database, which is not built, so no federal tax information loads today; see `docs/DATABASE.md`), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
+Status, 2026-10-19 (code check): built and tested are the extract store, mappings with the HG-11 approval gate (a mapping change takes effect only after the QC director approves it with a second sign-in check, and never the person who proposed it), the four connector kinds, scheduled loads and the API routes (`server/iee/`, `server/routes/iee.ts`, `test/iee*.ts`). Not built: a real SSH File Transfer Protocol (SFTP) client, the hand-worked golden set, screens, a link from each QC case to its extract (X-4.2), and a test that SSN and federal tax fields never load (X-4.3). It answers requirement rows X-4.1 to X-4.4 (eligibility-system data intake) and supplies the case facts the extra check list, the QC review and the back-test all need. Rows: X-4.1 (load case data by file transfer or interface, mapped per agency, with a reject report), X-4.2 (keep the raw extract, mapping version and load time so the worker's view can be reproduced), X-4.3 (load only the fields the agency allows; federal tax information goes only into a separate FedRAMP-authorized database, which is not built, so no federal tax information loads today; see `docs/DATABASE.md`), X-4.4 (daily scheduled and on-request loads). Related: X-3 and X-16 (error prediction, model lifecycle), DB-3 and DB-4 (sample sizes, error rates).
 
 ## Why this exists
 
@@ -19,7 +19,7 @@ The historical case data for a State is not ours and not available to us. It liv
 4. **Integer cents** for money, with the unit in the field name. Dates are parsed to a calendar date or rejected; the raw string is kept beside it.
 5. **Per-field provenance.** Every canonical field carries one of three labels: **S** seen in a real reference layout (file named), **J** seen only in JAWN's own schema (so a checklist, not a State layout), **R** required by our engine with no layout seen.
 6. **Per-State parameters live in one place**, each with a primary citation, effective and expiry dates, an approver, a source digest and a verification status (verified, unverified, contested). Resolution is as of an explicit date, never the current date.
-7. **Data minimisation.** No names, no SSN (not even last four), no date of birth, no federal tax information. A pseudonymous case key and member sequence numbers only. Fields on the State's deny list are dropped at read time and the reject report says a field was dropped by policy.
+7. **Data minimisation.** No names, no SSN (not even last four), no date of birth. Federal tax information is accepted, because the income match under 7 CFR 272.8 requires IRS unearned income; it is held in its own labeled fields with IRS Publication 1075 safeguards (decided 2026-10-16, `docs/DATABASE.md`). A pseudonymous case key and member sequence numbers only. Fields on the State's deny list are dropped at read time and the reject report says a field was dropped by policy.
 8. **Everything audited, nothing silent.** Every load, every mapping change and every external call writes an audit entry, in the same transaction as the change where one exists; a failed audit write fails the load. Secrets and keys are redacted from audit details.
 9. **Synthetic data stays out of live paths.** The example IEE and its generator live in `test/` and `tools/`; no live code imports them, and a static scan proves it (the same approach as the sampling firewall).
 10. **The IEE data never selects the federal QC sample.** The sample frame comes from its own path (7 CFR 275.11). The canonical store may feed a frame as data, but the screen and the adapters have no path into sample selection.
@@ -187,7 +187,7 @@ One suite every connector, mapping and State configuration must pass:
 - The screen reads IEE facts as the agency certified them (never the reviewer's findings), consistent with the evidence contract.
 - **Back-test (slice 6)**: labels are final QC outcomes, joined to screen predictions; they are never the IEE's own confidence or verification results (the Replit conformal service calibrates on those, which is circular). The split is temporal-first with an evidence cutoff before the as-of date, approved parameters only, minimum class counts, and an empirical-coverage-style monitor. Scope is checked against the scope-conformance registry.
 - **Fairness and promotion (slice 7)**: aggregate-only fairness reports; a promotion gate wired into HG-10 (the Replit `adminBurdenReduction` equity-metrics idea is the only part worth keeping: disparity flags by group on aggregates).
-- The sampling firewall scan is extended to cover `src/iee/**`: nothing there may import sample selection, and sample selection may not import it.
+- The sampling firewall scan is extended to cover `server/iee/**`: nothing there may import sample selection, and sample selection may not import it.
 
 ## What to build in from the reference files (nothing left out)
 
@@ -242,14 +242,14 @@ Disposition for every idea read in the Replit/JAWN files. **Build** = in this in
 
 ## Build status (2026-10-19)
 
-Built and tested: items 1 to 3 below, the extract store (in the baseline schema), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set and screens. Routes were built later (`src/routes/iee.ts`, tested in `test/iee_routes.test.ts`).
+Built and tested: items 1 to 3 below, the extract store (in the baseline schema), `iee:*` permissions, the composite example mapping and generator, and the screen's `certFacts()` wiring. Also built later the same day: the mapping registry with the HG-11 gate, `parameters.ts` (thin, on the existing rule store), the four connector kinds with test doubles, and the failure-injection suite. Not built: a real SFTP client, the hand-worked golden set and screens. Routes were built later (`server/routes/iee.ts`, tested in `test/iee_routes.test.ts`).
 
 ## Build order (this increment)
 
 1. `docs/IEE_ADAPTERS_DESIGN.md` (this file). _Task 201._
-2. `src/iee/canonical.ts` (zod, versioned, integer cents, provenance map) and `src/iee/case_for_recompute.ts`, with tests: canonical case to `Inputs`, `EligibilityBlock` and `CertFacts`; unavailable propagation; recompute independent of the agency figure. _Task 202._
-3. `src/iee/mapping.ts`, `src/iee/readers.ts` (delimited, fixed-width, JSON lines), `src/iee/rejects.ts`, extract digest, policy field exclusion, with tests. _Task 203._
-4. `src/iee/parameters.ts` (resolver and scope registry) and the baseline schema (extract store, append-only). _Task 203 continued._
+2. `server/iee/canonical.ts` (zod, versioned, integer cents, provenance map) and `server/iee/case_for_recompute.ts`, with tests: canonical case to `Inputs`, `EligibilityBlock` and `CertFacts`; unavailable propagation; recompute independent of the agency figure. _Task 202._
+3. `server/iee/mapping.ts`, `server/iee/readers.ts` (delimited, fixed-width, JSON lines), `server/iee/rejects.ts`, extract digest, policy field exclusion, with tests. _Task 203._
+4. `server/iee/parameters.ts` (resolver and scope registry) and the baseline schema (extract store, append-only). _Task 203 continued._
 5. Composite example IEE config, fixtures, deterministic generator under `test/` and `tools/`; conformance suite with failure injection. _Task 204._
 6. Verify (tsc, fast suite, headers), update `SECOND_LOOK_DESIGN.md`, `CHANGELOG.md`, `TEST_MAP.md`; extend the sampling firewall scan; commit. _Task 205._
 
@@ -263,11 +263,11 @@ Later, in order: freshness monitor; screens for extracts, rejects and the case "
 - Read-replica SQL connector: needs a State to name a schema.
 - Sample frame loading from an IEE (7 CFR 275.11): separate path; do not couple to the screen.
 - Medicaid and other programs: SNAP first; the canonical model has a `program` field so others can follow.
-- Federal tax information: it goes only into a separate FedRAMP-authorized database (decided 2026-10-16, `docs/DATABASE.md`). That database is not built, so no federal tax information loads today. Still open: whether mode 2 fits IRS Publication 1075. Mode 2 means vendor staff reading production data. See tracker item 50 on the QC Platform Build Status dashboard.
+- Federal tax information: accepted, because 7 CFR 272.8 requires the IRS unearned income match. It is stored in its own labeled tables in a FedRAMP-authorized database with IRS Publication 1075 safeguards (decided 2026-10-16, `docs/DATABASE.md`). That database is not built yet; each agency confirms its safeguards under Document checks before IRS income loads. Still open: whether mode 2 fits IRS Publication 1075. Mode 2 means vendor staff reading production data. See tracker item 50 on the QC Platform Build Status dashboard.
 
 ## Open questions for Graham
 
-1. ANSWERED 2026-10-13: `iee:read`, `iee:load` (held by qc_director) and `iee:configure` (system_admin) as proposed. ANSWERED 2026-10-13: the QC director alone approves a mapping change, with step-up, and never the person who proposed it. The publication gate is built (`src/iee/field_mapping_approvals.ts`).
+1. ANSWERED 2026-10-13: `iee:read`, `iee:load` (held by qc_director) and `iee:configure` (system_admin) as proposed. ANSWERED 2026-10-13: the QC director alone approves a mapping change, with step-up, and never the person who proposed it. The publication gate is built (`server/iee/field_mapping_approvals.ts`).
 2. Is monthly income in a real State extract ever in dollars? (The reference schema is silent, so the mapping requires the unit; the question is only whether to ship a default unit in the composite example.)
 3. ANSWERED 2026-10-13: no single State first; the platform supports every State. Mappings, parameters and the composite example are therefore keyed by State code, and a State with no mapping reads "unavailable", never another State's layout.
 4. Retention for the raw allowed-field copy: State-set (my default) or a platform minimum?

@@ -12,8 +12,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {startSecurityExport} from '../src/audit/siem.js';
-import {maskForNonProduction} from '../src/db/mask.js';
+import {startSecurityExport} from '../server/audit/siem.js';
+import {maskForNonProduction} from '../server/db/mask.js';
 
 const BG = 'breakglass@demo.example';
 const withBG = (c: any) => {

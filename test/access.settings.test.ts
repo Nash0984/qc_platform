@@ -9,13 +9,13 @@
  * Data handled: synthetic test data only.
  * Access: enforced by the application under test; the tests act as administrator, director, security manager, auditor and reviewer.
  */
-import {test, describe} from 'node:test';
+import {test, describe, mock} from 'node:test';
 import assert from 'node:assert/strict';
-import {loadStateConfig} from '../src/config.js';
+import {loadStateConfig} from '../server/config.js';
 import {
   checkLegalFloor,
   type RoleChange,
-} from '../src/policy/fixed_permission_limits.js';
+} from '../server/policy/fixed_permission_limits.js';
 import {apiEnv} from './support.js';
 
 const floor = (changes: RoleChange[], state = 'demo') => {
@@ -322,15 +322,19 @@ test('if the audit entry cannot be saved, the change is refused and nothing is r
   await e.db.query(
     "ALTER TABLE audit_log ADD CONSTRAINT no_access_audit CHECK (action NOT LIKE 'access.propose%' OR outcome <> 'success')",
   );
+  // The route logs a failed save with console.error (routes/gate.ts). The test expects that one log, so it catches it instead of printing it.
+  const logged = mock.method(console, 'error', () => {});
   try {
     const r = await e.call(admin, 'POST', '/api/access/changes', body());
     assert.ok(r.status >= 400, `status ${r.status}`);
+    assert.equal(logged.mock.callCount(), 1, 'the failed save was logged once');
     assert.equal(
       (await e.db.query('SELECT 1 FROM access_changes')).rows.length,
       0,
       'the change was not saved',
     );
   } finally {
+    logged.mock.restore();
     await e.db.query('ALTER TABLE audit_log DROP CONSTRAINT no_access_audit');
   } // the database is reused by the next test
 });

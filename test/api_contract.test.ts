@@ -13,7 +13,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildContract, contractText} from '../scripts/api_spec.js';
-import {TAGS} from '../src/api/openapi.js';
+import {TAGS} from '../server/api/openapi.js';
 
 /** The routes that answer without sign-in, as the gate allows them. */
 const PUBLIC = [

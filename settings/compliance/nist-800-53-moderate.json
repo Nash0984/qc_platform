@@ -18,7 +18,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/service.ts"
+          "ref": "server/auth/service.ts"
         },
         {
           "type": "test",
@@ -38,11 +38,11 @@
         },
         {
           "type": "code",
-          "ref": "src/auth/provisioning.ts"
+          "ref": "server/auth/provisioning.ts"
         },
         {
           "type": "code",
-          "ref": "src/auth/scim.ts"
+          "ref": "server/auth/scim.ts"
         },
         {
           "type": "test",
@@ -50,7 +50,7 @@
         },
         {
           "type": "code",
-          "ref": "src/auth/federation.ts"
+          "ref": "server/auth/federation.ts"
         },
         {
           "type": "test",
@@ -58,7 +58,7 @@
         },
         {
           "type": "code",
-          "ref": "src/domain/account_watch.ts"
+          "ref": "server/domain/account_watch.ts"
         },
         {
           "type": "test",
@@ -75,7 +75,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/policy/permissions.ts"
+          "ref": "server/policy/permissions.ts"
         },
         {
           "type": "test",
@@ -96,7 +96,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         },
         {
           "type": "test",
@@ -130,7 +130,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/service.ts"
+          "ref": "server/auth/service.ts"
         },
         {
           "type": "test",
@@ -147,7 +147,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "web/src/components/app/shell.tsx"
+          "ref": "portal/src/components/app/shell.tsx"
         }
       ]
     },
@@ -160,7 +160,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/service.ts"
+          "ref": "server/auth/service.ts"
         },
         {
           "type": "test",
@@ -177,7 +177,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/config.ts"
+          "ref": "server/config.ts"
         },
         {
           "type": "test",
@@ -207,7 +207,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/training.ts"
+          "ref": "server/domain/training.ts"
         }
       ]
     },
@@ -220,7 +220,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/audit/chain.ts"
+          "ref": "server/audit/chain.ts"
         },
         {
           "type": "test",
@@ -237,7 +237,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/audit/chain.ts"
+          "ref": "server/audit/chain.ts"
         }
       ]
     },
@@ -250,7 +250,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/routes/ops.ts"
+          "ref": "server/routes/ops.ts"
         }
       ]
     },
@@ -263,7 +263,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/audit/chain.ts"
+          "ref": "server/audit/chain.ts"
         }
       ]
     },
@@ -276,7 +276,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/audit/chain.ts"
+          "ref": "server/audit/chain.ts"
         },
         {
           "type": "test",
@@ -293,7 +293,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/policy_chat/service.ts"
+          "ref": "server/domain/policy_chat/service.ts"
         },
         {
           "type": "test",
@@ -310,7 +310,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/audit/chain.ts"
+          "ref": "server/audit/chain.ts"
         }
       ]
     },
@@ -323,7 +323,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/audit/chain.ts"
+          "ref": "server/audit/chain.ts"
         }
       ]
     },
@@ -336,7 +336,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/security_review.ts"
+          "ref": "server/domain/security_review.ts"
         },
         {
           "type": "test",
@@ -353,7 +353,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         },
         {
           "type": "ops",
@@ -374,7 +374,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         },
         {
           "type": "ops",
@@ -391,7 +391,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/deployment.ts"
+          "ref": "server/domain/deployment.ts"
         },
         {
           "type": "code",
@@ -408,7 +408,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/rule_changes.ts"
+          "ref": "server/domain/rule_changes.ts"
         },
         {
           "type": "test",
@@ -425,7 +425,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/deployment.ts"
+          "ref": "server/domain/deployment.ts"
         },
         {
           "type": "test",
@@ -455,7 +455,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         },
         {
           "type": "ops",
@@ -515,15 +515,15 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/service.ts"
+          "ref": "server/auth/service.ts"
         },
         {
           "type": "code",
-          "ref": "src/auth/totp.ts"
+          "ref": "server/auth/totp.ts"
         },
         {
           "type": "code",
-          "ref": "src/auth/webauthn.ts"
+          "ref": "server/auth/webauthn.ts"
         },
         {
           "type": "test",
@@ -531,7 +531,7 @@
         },
         {
           "type": "code",
-          "ref": "src/auth/federation.ts"
+          "ref": "server/auth/federation.ts"
         },
         {
           "type": "test",
@@ -548,11 +548,11 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/service.ts"
+          "ref": "server/auth/service.ts"
         },
         {
           "type": "code",
-          "ref": "src/db/schema.sql"
+          "ref": "server/db/schema.sql"
         },
         {
           "type": "test",
@@ -569,7 +569,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/crypto.ts"
+          "ref": "server/auth/crypto.ts"
         },
         {
           "type": "test",
@@ -590,7 +590,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/federation.ts"
+          "ref": "server/auth/federation.ts"
         },
         {
           "type": "test",
@@ -607,7 +607,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         },
         {
           "type": "test",
@@ -624,7 +624,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         }
       ]
     },
@@ -637,7 +637,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/documents"
+          "ref": "server/domain/documents"
         }
       ]
     },
@@ -683,7 +683,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         },
         {
           "type": "ops",
@@ -751,7 +751,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/server.ts"
+          "ref": "server/server.ts"
         }
       ]
     },
@@ -764,7 +764,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/server.ts"
+          "ref": "server/server.ts"
         },
         {
           "type": "ops",
@@ -781,7 +781,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/crypto.ts"
+          "ref": "server/auth/crypto.ts"
         }
       ]
     },
@@ -794,7 +794,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/crypto.ts"
+          "ref": "server/auth/crypto.ts"
         }
       ]
     },
@@ -807,7 +807,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/auth/crypto.ts"
+          "ref": "server/auth/crypto.ts"
         },
         {
           "type": "ops",
@@ -824,7 +824,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/ops.ts"
+          "ref": "server/domain/ops.ts"
         }
       ]
     },
@@ -837,7 +837,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/audit/siem.ts"
+          "ref": "server/audit/siem.ts"
         }
       ]
     },
@@ -850,7 +850,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/routes/policy_chat.ts"
+          "ref": "server/routes/policy_chat.ts"
         },
         {
           "type": "test",
@@ -867,7 +867,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/documents"
+          "ref": "server/domain/documents"
         }
       ]
     },
@@ -880,7 +880,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "src/domain/policy_chat/anthropic.ts"
+          "ref": "server/domain/policy_chat/anthropic.ts"
         }
       ]
     }
