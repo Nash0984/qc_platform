@@ -114,3 +114,13 @@ A deployment calls only the hosts in `outboundHosts` in its `deployment.json` (X
 ## Copy standard
 
 Everything a person reads follows [COPY_STANDARD.md](COPY_STANDARD.md). Review new and changed text against it in the same change.
+
+## Running the tests
+
+- `npm test` runs every test file on an embedded database (PGlite). Each file starts and migrates its own, about 4 seconds.
+- Set `TEST_DATABASE_URL` to a Postgres server where the login may create databases (a local or throwaway server, never a hosted agency database). The tests then migrate one template database per schema version and give each test a copy made with `CREATE DATABASE ... TEMPLATE` (about 0.1 second). The copy is dropped when the test ends.
+- The template (`qcp_tpl_` plus the schema fingerprint) stays on the server between runs. Templates for older schemas and copies left by crashed runs are dropped the next time a template is built.
+- A full run takes about 567 seconds with `TEST_DATABASE_URL` set and about 992 seconds without it (2 CPUs). `npm run verify` allows 720 seconds with the variable and 1240 without.
+- `test/pg.contract.test.ts` already used the same variable and also runs against this server, in the database named in the URL.
+- To remove the template, run `DROP DATABASE` on the `qcp_tpl_` database on the test server. It is rebuilt on the next run.
+- `test/agency_separation.test.ts`, `test/db.migrations.test.ts` and `test/restart.test.ts` use the embedded database on purpose and ignore the variable.

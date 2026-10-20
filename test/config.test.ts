@@ -9,9 +9,9 @@
  * Data handled: none (configuration files only).
  * Access: none - pure computation.
  */
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
@@ -53,6 +53,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
     /not a State folder name|Cannot load/,
   );
   const d = mkdtempSync(join(tmpdir(), 'st-'));
+  after(() => rmSync(d, {recursive: true, force: true}));
   writeFileSync(
     join(d, 'policy.json'),
     JSON.stringify({extends: './policy.json'}),
@@ -60,6 +61,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
   writeFileSync(join(d, 'deployment.json'), '{}');
   assert.throws(() => loadStateConfig(d), /loop/);
   const e = mkdtempSync(join(tmpdir(), 'st-'));
+  after(() => rmSync(e, {recursive: true, force: true}));
   writeFileSync(
     join(e, 'policy.json'),
     JSON.stringify({extends: join(process.cwd(), 'settings/policy/base.json')}),

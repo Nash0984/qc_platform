@@ -6,7 +6,7 @@
 # @module scripts/verify
 # @remarks
 # Data handled: none; it runs code checks only and writes logs to a temporary folder that is deleted on exit.
-# Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory, with no credentials.
+# Access: run by a developer or CI job in the foreground; needs local node tooling and write access to a temp directory. When TEST_DATABASE_URL is set, the tests connect to that Postgres server (docs/CONVENTIONS.md, "Running the tests").
 set -u
 cd "$(dirname "$0")/.." || exit 1
 OUT="$(mktemp -d)"
@@ -43,7 +43,10 @@ step "scan-secrets" 60 npm run --silent scan:secrets
 step "typecheck-server" 120 npm run --silent typecheck
 # The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
 step "build-web" 300 npm run --silent build
-step "tests" 900 npm test --silent
+# Limit for the test step, about 25 percent above the measured full run: 567 s on a Postgres server (TEST_DATABASE_URL set, 720 s), 992 s on the embedded database (1240 s).
+tests_secs=1240
+[ -n "${TEST_DATABASE_URL:-}" ] && tests_secs=720
+step "tests" "$tests_secs" npm test --silent
 # Report the counts rather than trusting the exit code alone.
 grep -E "^# (tests|pass|fail|cancelled|skipped|todo)" "$OUT/tests.log" | tr '\n' ' '
 echo
