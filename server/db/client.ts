@@ -148,8 +148,10 @@ class PgDb implements Db {
       c.release();
     }
   }
-  close() {
-    return this.pool.end();
+  private closing?: Promise<void>;
+  /** Safe to call more than once: node-postgres throws on a second `pool.end()`, so every call waits for the one that is draining the pool. */
+  close(): Promise<void> {
+    return (this.closing ??= this.pool.end());
   }
 }
 
