@@ -49,7 +49,7 @@ Known limits, from the 2026-10-16 review:
 
 ## Federal tax information
 
-IRS data may reach household records (for example unearned income from the IEVS match under 7 CFR 272.8). IRS Pub 1075 §3.3.1 requires a FedRAMP-authorized cloud for it, and Neon lists no FedRAMP authorization ([Neon compliance](https://neon.com/docs/security/compliance)). Decision 2026-10-16: FTI goes in its own labeled tables in a second database on a FedRAMP-authorized Postgres (for example AWS RDS in GovCloud). Not built yet. Until it is, the product must not store FTI.
+The product accepts federal tax information (FTI). It is required: the income and eligibility verification match under 7 CFR 272.8 brings IRS unearned income into household records. IRS Pub 1075 §3.3.1 requires a FedRAMP-authorized cloud for it, and Neon lists no FedRAMP authorization ([Neon compliance](https://neon.com/docs/security/compliance)). Decision 2026-10-16: FTI goes in its own labeled tables in a second database on a FedRAMP-authorized Postgres (for example AWS RDS in GovCloud), with Pub 1075 safeguards. That database is not built yet. Until it is, each agency confirms its safeguards under Document checks (setting `restricted_income_allowed`) before IRS income loads.
 
 ## Schema files
 

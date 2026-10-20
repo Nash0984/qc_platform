@@ -19,7 +19,7 @@ The historical case data for a State is not ours and not available to us. It liv
 4. **Integer cents** for money, with the unit in the field name. Dates are parsed to a calendar date or rejected; the raw string is kept beside it.
 5. **Per-field provenance.** Every canonical field carries one of three labels: **S** seen in a real reference layout (file named), **J** seen only in JAWN's own schema (so a checklist, not a State layout), **R** required by our engine with no layout seen.
 6. **Per-State parameters live in one place**, each with a primary citation, effective and expiry dates, an approver, a source digest and a verification status (verified, unverified, contested). Resolution is as of an explicit date, never the current date.
-7. **Data minimisation.** No names, no SSN (not even last four), no date of birth, no federal tax information. A pseudonymous case key and member sequence numbers only. Fields on the State's deny list are dropped at read time and the reject report says a field was dropped by policy.
+7. **Data minimisation.** No names, no SSN (not even last four), no date of birth. Federal tax information is accepted, because the income match under 7 CFR 272.8 requires IRS unearned income; it is held in its own labeled fields with IRS Publication 1075 safeguards (decided 2026-10-16, `docs/DATABASE.md`). A pseudonymous case key and member sequence numbers only. Fields on the State's deny list are dropped at read time and the reject report says a field was dropped by policy.
 8. **Everything audited, nothing silent.** Every load, every mapping change and every external call writes an audit entry, in the same transaction as the change where one exists; a failed audit write fails the load. Secrets and keys are redacted from audit details.
 9. **Synthetic data stays out of live paths.** The example IEE and its generator live in `test/` and `tools/`; no live code imports them, and a static scan proves it (the same approach as the sampling firewall).
 10. **The IEE data never selects the federal QC sample.** The sample frame comes from its own path (7 CFR 275.11). The canonical store may feed a frame as data, but the screen and the adapters have no path into sample selection.
@@ -263,7 +263,7 @@ Later, in order: freshness monitor; screens for extracts, rejects and the case "
 - Read-replica SQL connector: needs a State to name a schema.
 - Sample frame loading from an IEE (7 CFR 275.11): separate path; do not couple to the screen.
 - Medicaid and other programs: SNAP first; the canonical model has a `program` field so others can follow.
-- Federal tax information: it goes only into a separate FedRAMP-authorized database (decided 2026-10-16, `docs/DATABASE.md`). That database is not built, so no federal tax information loads today. Still open: whether mode 2 fits IRS Publication 1075. Mode 2 means vendor staff reading production data. See tracker item 50 on the QC Platform Build Status dashboard.
+- Federal tax information: accepted, because 7 CFR 272.8 requires the IRS unearned income match. It is stored in its own labeled tables in a FedRAMP-authorized database with IRS Publication 1075 safeguards (decided 2026-10-16, `docs/DATABASE.md`). That database is not built yet; each agency confirms its safeguards under Document checks before IRS income loads. Still open: whether mode 2 fits IRS Publication 1075. Mode 2 means vendor staff reading production data. See tracker item 50 on the QC Platform Build Status dashboard.
 
 ## Open questions for Graham
 
