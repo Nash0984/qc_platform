@@ -13,8 +13,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {apiEnv} from './support.js';
-import {loadStateConfig, validateInvariants} from '../src/config.js';
-import {Provisioning} from '../src/auth/provisioning.js';
+import {loadStateConfig, validateInvariants} from '../server/config.js';
+import {Provisioning} from '../server/auth/provisioning.js';
 
 const TOKEN = 't'.repeat(48);
 const ISSUER = 'https://state.okta.example';

@@ -14,9 +14,9 @@ import assert from 'node:assert/strict';
 import {crc32, deflateSync} from 'node:zlib';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {DocumentService} from '../src/domain/documents/service.js';
-import {DocumentScreeningService} from '../src/domain/documents/screening.js';
-import {screenFile} from '../src/domain/documents/screen_file.js';
+import {DocumentService} from '../server/domain/documents/service.js';
+import {DocumentScreeningService} from '../server/domain/documents/screening.js';
+import {screenFile} from '../server/domain/documents/screen_file.js';
 
 /** A grey 8-bit PNG of `n` by `n` pixels; `px(x, y)` gives each pixel's grey value. */
 function png(n: number, px: (x: number, y: number) => number): Buffer {

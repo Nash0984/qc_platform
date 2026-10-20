@@ -170,7 +170,7 @@ export function specIdExists(id: string, ids: Set<string>): boolean {
 /** The @module a file must declare: its path below its source root, no extension. Scripts and tools keep their folder name. */
 export function expectedModule(file: string): string {
   const p = file.replace(/\.[^./]+$/, '');
-  for (const r of ['src/', 'test/', 'web/src/'])
+  for (const r of ['server/', 'test/', 'portal/src/'])
     if (p.startsWith(r)) return p.slice(r.length);
   return p;
 }
@@ -272,7 +272,7 @@ export function checkFile(
   if (!access || /^TODO/i.test(access))
     out.push(bad('"Access:" is missing or still a TODO'));
   // A permission the code names but the header does not is a header that has gone stale.
-  if (!file.startsWith('test/') && !file.startsWith('web/')) {
+  if (!file.startsWith('test/') && !file.startsWith('portal/')) {
     const body = text.slice(head.length);
     const used = new Set<string>();
     for (const x of body.matchAll(/['"`]([a-z][a-z_]*:[a-z_:]+)['"`]/g))

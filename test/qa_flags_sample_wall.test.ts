@@ -13,8 +13,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
 import {bootWorld} from './support.js';
-import {QaFlagService} from '../src/domain/qa_flags.js';
-import {caseKeyOf} from '../src/iee/mapping.js';
+import {QaFlagService} from '../server/domain/qa_flags.js';
+import {caseKeyOf} from '../server/iee/mapping.js';
 
 const KEY = '44'.repeat(32);
 
@@ -72,7 +72,7 @@ test('a sampled case is left off the daily flag list', async () => {
 
 test("a State's window leaves out only recently sampled cases, and the window is at least 12 months", async () => {
   const {sampledCaseKeys, firstMonth} =
-    await import('../src/domain/sample_wall.js');
+    await import('../server/domain/sample_wall.js');
   assert.equal(firstMonth(new Date('2026-10-16T00:00:00Z'), 12), '2025-11');
   const e = await bootWorld();
   const agency = e.cfg.agencyId;
@@ -101,7 +101,7 @@ test("a State's window leaves out only recently sampled cases, and the window is
 });
 
 test('the QC safeguard defaults are the FNS-safe ones, and a window under 12 months is refused', async () => {
-  const {AgencyConfigSchema} = await import('../src/config.js');
+  const {AgencyConfigSchema} = await import('../server/config.js');
   const e = await bootWorld();
   assert.equal(e.cfg.qcSafeguards.ruleZ, 2.326);
   assert.equal(e.cfg.qcSafeguards.errorLabel, 'fns');

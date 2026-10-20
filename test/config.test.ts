@@ -18,7 +18,7 @@ import {
   AgencyConfigSchema,
   loadStateConfig,
   mergeConfig,
-} from '../src/config.js';
+} from '../server/config.js';
 
 test('Delaware starts from its own files: its identity, the shared roles, and no invented choices', () => {
   const de = loadStateConfig('de'),
@@ -83,7 +83,7 @@ test('merging: objects change one value, arrays are replaced whole; a loop, a mi
   assert.throws(() => loadStateConfig(e), /federalOnly/);
 });
 
-import {openDecisions} from '../src/domain/deployment.js';
+import {openDecisions} from '../server/domain/deployment.js';
 test('open decisions are read from the configuration: Delaware lists what it has not chosen, and a decided value drops off the list', () => {
   const de = loadStateConfig('de');
   const keys = openDecisions(de).map(d => d.key);

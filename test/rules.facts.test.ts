@@ -10,7 +10,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseFacts} from '../web/src/pages/rules/parse_facts.js';
+import {parseFacts} from '../portal/src/pages/rules/parse_facts.js';
 
 test('facts text: typed values, comments, blank lines, and bad lines reported', () => {
   const r = parseFacts(

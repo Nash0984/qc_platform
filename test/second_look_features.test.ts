@@ -17,7 +17,7 @@ import {
   FEATURE_NAMES,
   type CertFacts,
   type FeatureName,
-} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_features.js';
 
 const P = testParams();
 const base: Inputs = {

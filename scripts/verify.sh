@@ -41,7 +41,7 @@ command -v reuse >/dev/null 2>&1 || {
 step "reuse-lint" 300 reuse lint
 step "scan-secrets" 60 npm run --silent scan:secrets
 step "typecheck-server" 120 npm run --silent typecheck
-# The web package's own build typechecks it (tsc -b) and writes public/, which git ignores.
+# The portal package's own build typechecks it (tsc -b) and writes public/, which git ignores.
 step "build-web" 300 npm run --silent build
 step "tests" 900 npm test --silent
 # Report the counts rather than trusting the exit code alone.

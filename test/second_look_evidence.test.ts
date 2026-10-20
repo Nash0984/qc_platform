@@ -12,17 +12,17 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {SecondLookSettingsService} from '../src/domain/second_look_settings.js';
+import {SecondLookSettingsService} from '../server/domain/second_look_settings.js';
 import {
   parseLabelledCases,
   MAX_EVIDENCE_AGE_DAYS,
   warningSummary,
-} from '../src/domain/second_look_evidence.js';
+} from '../server/domain/second_look_evidence.js';
 import {
   insertEvidence,
   syntheticCases,
 } from './second_look_evidence_fixture.js';
-import type {Principal} from '../src/policy/permissions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const FILE10 = 'blended_delivery_Delaware_2022_2024_budget10.csv';

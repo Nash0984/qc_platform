@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {loadStateConfig} from '../src/config.js';
+import {loadStateConfig} from '../server/config.js';
 
 test("X-21.2: a second State's file changes the client-facing labels, and the vendor name stays off", async () => {
   const de = loadStateConfig('de').brand;

@@ -13,8 +13,8 @@
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import type {PGlite} from '@electric-sql/pglite';
-import {openLocalDb} from '../src/db/client.js';
-import {bindAgency, AgencyLoginError} from '../src/db/agency.js';
+import {openLocalDb} from '../server/db/client.js';
+import {bindAgency, AgencyLoginError} from '../server/db/agency.js';
 import {createHash, createHmac} from 'node:crypto';
 import {makeLogin, scramVerifier} from '../scripts/db_login.js';
 import {usersInAgency} from '../scripts/create_admin.js';

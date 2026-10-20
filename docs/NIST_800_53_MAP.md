@@ -18,57 +18,57 @@ Controls the product itself addresses or inherits. This is not the full baseline
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| AC-2 | Account management | implemented | Accounts come from the State's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. A provider that sends no signal is checked again at least hourly, so a person switched off there loses access within one hour (AC-2(13), FedRAMP Moderate one hour). Every create, change, enable, disable and role change is audited. Accounts unused for 90 days are switched off after warnings at 14 and 3 days, and unused service keys are revoked (AC-2(3)(d)). The security manager is told of every switch-off, removed role and move within minutes (AC-2(h)). Access reviews open every 3 months for privileged accounts and every 12 for the rest (AC-2(j)). Unusual use of privileged accounts is reported to the security manager (AC-2(12)). See docs/ACCOUNT_MANAGEMENT.md. | code: `src/auth/service.ts`<br>test: `test/auth.test.ts`<br>test: `test/access.matrix.test.ts`<br>test: `test/local_sign_in.test.ts`<br>test: `test/oidc_backchannel_logout.test.ts`<br>code: `src/auth/provisioning.ts`<br>code: `src/auth/scim.ts`<br>test: `test/scim.test.ts`<br>code: `src/auth/federation.ts`<br>test: `test/idp_recheck.test.ts`<br>code: `src/domain/account_watch.ts`<br>test: `test/account_watch.test.ts` |
-| AC-3 | Access enforcement | implemented | Every service call checks a named permission; every route is covered by a guard test. | code: `src/policy/permissions.ts`<br>test: `test/routes.guard.test.ts`<br>test: `test/access.matrix.test.ts` |
-| AC-5 | Separation of duties | implemented | A reviewer cannot clear their own case; a release approver must differ from the recorder; a model approver must differ from its trainer. | code: `src/domain/ops.ts`<br>test: `test/workflow.test.ts` |
+| AC-2 | Account management | implemented | Accounts come from the State's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. A provider that sends no signal is checked again at least hourly, so a person switched off there loses access within one hour (AC-2(13), FedRAMP Moderate one hour). Every create, change, enable, disable and role change is audited. Accounts unused for 90 days are switched off after warnings at 14 and 3 days, and unused service keys are revoked (AC-2(3)(d)). The security manager is told of every switch-off, removed role and move within minutes (AC-2(h)). Access reviews open every 3 months for privileged accounts and every 12 for the rest (AC-2(j)). Unusual use of privileged accounts is reported to the security manager (AC-2(12)). See docs/ACCOUNT_MANAGEMENT.md. | code: `server/auth/service.ts`<br>test: `test/auth.test.ts`<br>test: `test/access.matrix.test.ts`<br>test: `test/local_sign_in.test.ts`<br>test: `test/oidc_backchannel_logout.test.ts`<br>code: `server/auth/provisioning.ts`<br>code: `server/auth/scim.ts`<br>test: `test/scim.test.ts`<br>code: `server/auth/federation.ts`<br>test: `test/idp_recheck.test.ts`<br>code: `server/domain/account_watch.ts`<br>test: `test/account_watch.test.ts` |
+| AC-3 | Access enforcement | implemented | Every service call checks a named permission; every route is covered by a guard test. | code: `server/policy/permissions.ts`<br>test: `test/routes.guard.test.ts`<br>test: `test/access.matrix.test.ts` |
+| AC-5 | Separation of duties | implemented | A reviewer cannot clear their own case; a release approver must differ from the recorder; a model approver must differ from its trainer. | code: `server/domain/ops.ts`<br>test: `test/workflow.test.ts` |
 | AC-6 | Least privilege | implemented | Roles are agency configuration with minimum permissions; service accounts get only adapter permissions. | doc: `docs/ROLE_MODEL.md`<br>test: `test/role_functions.test.ts` |
-| AC-7 | Unsuccessful logon attempts | implemented | Accounts lock after a set number of failures for a set time. | code: `src/auth/service.ts`<br>test: `test/auth.test.ts` |
-| AC-8 | System use notification | implemented | Every page shows the State's use and monitoring notice. | code: `web/src/components/app/shell.tsx` |
-| AC-11 | Device lock (session lock) | partial | Sessions end after an idle time. No screen lock exists in the browser beyond sign-out. | code: `src/auth/service.ts`<br>test: `test/auth.test.ts` |
-| AC-12 | Session termination | implemented | Idle and absolute session limits are configuration. | code: `src/config.ts`<br>test: `test/auth.test.ts` |
+| AC-7 | Unsuccessful logon attempts | implemented | Accounts lock after a set number of failures for a set time. | code: `server/auth/service.ts`<br>test: `test/auth.test.ts` |
+| AC-8 | System use notification | implemented | Every page shows the State's use and monitoring notice. | code: `portal/src/components/app/shell.tsx` |
+| AC-11 | Device lock (session lock) | partial | Sessions end after an idle time. No screen lock exists in the browser beyond sign-out. | code: `server/auth/service.ts`<br>test: `test/auth.test.ts` |
+| AC-12 | Session termination | implemented | Idle and absolute session limits are configuration. | code: `server/config.ts`<br>test: `test/auth.test.ts` |
 | AC-17 | Remote access | inherited | All access is over the web through the host's TLS; no other remote path exists. | ops: `tls_scan` |
 
 ## AT
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| AT-2 | Literacy training | partial | Staff training with pass marks and attempt limits is built; the State sets its own security awareness content. | code: `src/domain/training.ts` |
+| AT-2 | Literacy training | partial | Staff training with pass marks and attempt limits is built; the State sets its own security awareness content. | code: `server/domain/training.ts` |
 
 ## AU
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| AU-2 | Event logging | implemented | Sign-ins, denials, reads of case data, decisions and administration are logged. | code: `src/audit/chain.ts`<br>test: `test/audit.chain.test.ts` |
-| AU-3 | Content of audit records | implemented | Each record holds actor, roles, action, resource, outcome, detail and time. | code: `src/audit/chain.ts` |
-| AU-6 | Audit review and reporting | partial | Auditors can list and filter the log. No automated anomaly report. | code: `src/routes/ops.ts` |
-| AU-8 | Time stamps | implemented | Records use the database server's clock in UTC. | code: `src/audit/chain.ts` |
-| AU-9 | Protection of audit information | implemented | The log is append-only and hash chained; a trigger refuses change or delete; verification is an audited action. | code: `src/audit/chain.ts`<br>test: `test/audit.chain.test.ts` |
-| AU-10 | Non-repudiation | implemented | Decisions carry the signed-in person, step-up confirmation and the chain hash at the time. | code: `src/domain/policy_chat/service.ts`<br>test: `test/policy_chat.test.ts` |
-| AU-11 | Audit record retention | partial | Records are never deleted by the product; the State sets backup and archive retention. | code: `src/audit/chain.ts` |
-| AU-12 | Audit record generation | implemented | Services append through one audit class; no service writes its own log. | code: `src/audit/chain.ts` |
+| AU-2 | Event logging | implemented | Sign-ins, denials, reads of case data, decisions and administration are logged. | code: `server/audit/chain.ts`<br>test: `test/audit.chain.test.ts` |
+| AU-3 | Content of audit records | implemented | Each record holds actor, roles, action, resource, outcome, detail and time. | code: `server/audit/chain.ts` |
+| AU-6 | Audit review and reporting | partial | Auditors can list and filter the log. No automated anomaly report. | code: `server/routes/ops.ts` |
+| AU-8 | Time stamps | implemented | Records use the database server's clock in UTC. | code: `server/audit/chain.ts` |
+| AU-9 | Protection of audit information | implemented | The log is append-only and hash chained; a trigger refuses change or delete; verification is an audited action. | code: `server/audit/chain.ts`<br>test: `test/audit.chain.test.ts` |
+| AU-10 | Non-repudiation | implemented | Decisions carry the signed-in person, step-up confirmation and the chain hash at the time. | code: `server/domain/policy_chat/service.ts`<br>test: `test/policy_chat.test.ts` |
+| AU-11 | Audit record retention | partial | Records are never deleted by the product; the State sets backup and archive retention. | code: `server/audit/chain.ts` |
+| AU-12 | Audit record generation | implemented | Services append through one audit class; no service writes its own log. | code: `server/audit/chain.ts` |
 
 ## CA
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| CA-2 | Control assessments | partial | The biennial review package (7 CFR 277.18(m)) is generated from live records. No third party assessment has been done. | code: `src/domain/security_review.ts`<br>test: `test/security_review.test.ts` |
-| CA-7 | Continuous monitoring | partial | Status shows each scan, test and drill against its target. No scheduled collection yet. | code: `src/domain/ops.ts`<br>ops: `dependency_scan`<br>ops: `code_scan` |
-| CA-8 | Penetration testing | partial | The product records pen test reports and flags an overdue one. No pen test has been run. | code: `src/domain/ops.ts`<br>ops: `pen_test` |
+| CA-2 | Control assessments | partial | The biennial review package (7 CFR 277.18(m)) is generated from live records. No third party assessment has been done. | code: `server/domain/security_review.ts`<br>test: `test/security_review.test.ts` |
+| CA-7 | Continuous monitoring | partial | Status shows each scan, test and drill against its target. No scheduled collection yet. | code: `server/domain/ops.ts`<br>ops: `dependency_scan`<br>ops: `code_scan` |
+| CA-8 | Penetration testing | partial | The product records pen test reports and flags an overdue one. No pen test has been run. | code: `server/domain/ops.ts`<br>ops: `pen_test` |
 
 ## CM
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| CM-2 | Baseline configuration | implemented | A State is two files under version control; the environment and agency are checked at start. | code: `src/domain/deployment.ts`<br>code: `settings/agencies` |
-| CM-3 | Configuration change control | implemented | Rule and policy changes need a reason and approver; releases need a different approver. | code: `src/domain/rule_changes.ts`<br>test: `test/rulechanges.test.ts` |
-| CM-6 | Configuration settings | implemented | Production refuses to start with unsafe settings. | code: `src/domain/deployment.ts`<br>test: `test/restart.test.ts` |
+| CM-2 | Baseline configuration | implemented | A State is two files under version control; the environment and agency are checked at start. | code: `server/domain/deployment.ts`<br>code: `settings/agencies` |
+| CM-3 | Configuration change control | implemented | Rule and policy changes need a reason and approver; releases need a different approver. | code: `server/domain/rule_changes.ts`<br>test: `test/rulechanges.test.ts` |
+| CM-6 | Configuration settings | implemented | Production refuses to start with unsafe settings. | code: `server/domain/deployment.ts`<br>test: `test/restart.test.ts` |
 | CM-8 | System component inventory | partial | Dependencies are listed in package files. No generated software bill of materials yet. | code: `package.json` |
 
 ## CP
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| CP-2 | Contingency plan | partial | Targets for recovery time and point are recorded; a written plan is the State's. | code: `src/domain/ops.ts`<br>ops: `backup_run` |
+| CP-2 | Contingency plan | partial | Targets for recovery time and point are recorded; a written plan is the State's. | code: `server/domain/ops.ts`<br>ops: `backup_run` |
 | CP-4 | Contingency plan testing | partial | Restore tests and incident drills are recorded against targets; none has been run on a real backup. | ops: `restore_test`<br>ops: `incident_drill` |
 | CP-9 | System backup | inherited | Backups are the database host's. The product records each backup run as evidence. | ops: `backup_run` |
 | CP-10 | System recovery | partial | Recovery time is measured in the restore test record. | ops: `restore_test` |
@@ -77,23 +77,23 @@ Controls the product itself addresses or inherits. This is not the full baseline
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| IA-2 | Identification and authentication | implemented | Staff sign in through the State's identity provider (OIDC or SAML), identified by issuer plus subject; the platform's own second step applies unless the State trusts the provider's. Break-glass uses a password plus a passkey or security key only. | code: `src/auth/service.ts`<br>code: `src/auth/totp.ts`<br>code: `src/auth/webauthn.ts`<br>test: `test/auth.test.ts`<br>code: `src/auth/federation.ts`<br>test: `test/key_only.test.ts` |
-| IA-4 | Identifier management | implemented | Each person has one account id, never reused; a provider identity (issuer plus subject) belongs to one account, enforced by a unique index; accounts are disabled, not deleted, so ids are never reassigned. | code: `src/auth/service.ts`<br>code: `src/db/schema.sql`<br>test: `test/scim.test.ts` |
-| IA-5 | Authenticator management | implemented | Passwords are hashed with PBKDF2-HMAC-SHA-512, checked against common lists and length rules; recovery codes are one time. | code: `src/auth/crypto.ts`<br>test: `test/auth.test.ts`<br>test: `test/password_hash.test.ts` |
-| IA-8 | Non-organizational users | partial | Federation through OIDC or SAML for State staff is built; no outside users have accounts. | code: `src/auth/federation.ts`<br>test: `test/identity.test.ts` |
+| IA-2 | Identification and authentication | implemented | Staff sign in through the State's identity provider (OIDC or SAML), identified by issuer plus subject; the platform's own second step applies unless the State trusts the provider's. Break-glass uses a password plus a passkey or security key only. | code: `server/auth/service.ts`<br>code: `server/auth/totp.ts`<br>code: `server/auth/webauthn.ts`<br>test: `test/auth.test.ts`<br>code: `server/auth/federation.ts`<br>test: `test/key_only.test.ts` |
+| IA-4 | Identifier management | implemented | Each person has one account id, never reused; a provider identity (issuer plus subject) belongs to one account, enforced by a unique index; accounts are disabled, not deleted, so ids are never reassigned. | code: `server/auth/service.ts`<br>code: `server/db/schema.sql`<br>test: `test/scim.test.ts` |
+| IA-5 | Authenticator management | implemented | Passwords are hashed with PBKDF2-HMAC-SHA-512, checked against common lists and length rules; recovery codes are one time. | code: `server/auth/crypto.ts`<br>test: `test/auth.test.ts`<br>test: `test/password_hash.test.ts` |
+| IA-8 | Non-organizational users | partial | Federation through OIDC or SAML for State staff is built; no outside users have accounts. | code: `server/auth/federation.ts`<br>test: `test/identity.test.ts` |
 
 ## IR
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| IR-4 | Incident handling | implemented | An incident register records notices to the State against a notice target and flags an overdue one. | code: `src/domain/ops.ts`<br>test: `test/restart.test.ts` |
-| IR-6 | Incident reporting | implemented | The State notice time is recorded and compared to the target (provisional 24 hours, approved 2026-10-14). | code: `src/domain/ops.ts` |
+| IR-4 | Incident handling | implemented | An incident register records notices to the State against a notice target and flags an overdue one. | code: `server/domain/ops.ts`<br>test: `test/restart.test.ts` |
+| IR-6 | Incident reporting | implemented | The State notice time is recorded and compared to the target (provisional 24 hours, approved 2026-10-14). | code: `server/domain/ops.ts` |
 
 ## MP
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| MP-6 | Media sanitization | inherited | Disposal of storage is the host's; document disposal after the retention period is built. | code: `src/domain/documents` |
+| MP-6 | Media sanitization | inherited | Disposal of storage is the host's; document disposal after the retention period is built. | code: `server/domain/documents` |
 
 ## PE
 
@@ -117,7 +117,7 @@ Controls the product itself addresses or inherits. This is not the full baseline
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| RA-5 | Vulnerability monitoring and scanning | partial | Scan results are recorded by severity and age against fix-by-day targets; a late finding shows as not meeting target. | code: `src/domain/ops.ts`<br>ops: `dependency_scan`<br>ops: `code_scan` |
+| RA-5 | Vulnerability monitoring and scanning | partial | Scan results are recorded by severity and age against fix-by-day targets; a late finding shows as not meeting target. | code: `server/domain/ops.ts`<br>ops: `dependency_scan`<br>ops: `code_scan` |
 
 ## SA
 
@@ -131,26 +131,26 @@ Controls the product itself addresses or inherits. This is not the full baseline
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
 | SC-5 | Denial of service protection | partial | Rate limits are on; the host provides network protection. The load test measures capacity. | code: `scripts/load_check.ts` |
-| SC-7 | Boundary protection | inherited | Network boundary is the host's; the app trusts only named proxies. | code: `src/server.ts` |
-| SC-8 | Transmission confidentiality and integrity | partial | Production refuses a non-HTTPS base URL; the TLS scan result is recorded as evidence. | code: `src/server.ts`<br>ops: `tls_scan` |
-| SC-12 | Cryptographic key establishment and management | partial | A data key is read from the environment; no rotation tool or key management service yet. | code: `src/auth/crypto.ts` |
-| SC-13 | Cryptographic protection | partial | Node crypto (OpenSSL) for AES-256-GCM, SHA-256 and PBKDF2-HMAC-SHA-512, all in the OpenSSL FIPS provider. No FIPS 140 validated module is claimed: the host must run Node against a validated OpenSSL in FIPS mode. | code: `src/auth/crypto.ts` |
-| SC-28 | Protection of information at rest | partial | Sensitive case fields are encrypted by the application; storage encryption is the host's and is recorded as evidence. | code: `src/auth/crypto.ts`<br>ops: `encryption_check` |
+| SC-7 | Boundary protection | inherited | Network boundary is the host's; the app trusts only named proxies. | code: `server/server.ts` |
+| SC-8 | Transmission confidentiality and integrity | partial | Production refuses a non-HTTPS base URL; the TLS scan result is recorded as evidence. | code: `server/server.ts`<br>ops: `tls_scan` |
+| SC-12 | Cryptographic key establishment and management | partial | A data key is read from the environment; no rotation tool or key management service yet. | code: `server/auth/crypto.ts` |
+| SC-13 | Cryptographic protection | partial | Node crypto (OpenSSL) for AES-256-GCM, SHA-256 and PBKDF2-HMAC-SHA-512, all in the OpenSSL FIPS provider. No FIPS 140 validated module is claimed: the host must run Node against a validated OpenSSL in FIPS mode. | code: `server/auth/crypto.ts` |
+| SC-28 | Protection of information at rest | partial | Sensitive case fields are encrypted by the application; storage encryption is the host's and is recorded as evidence. | code: `server/auth/crypto.ts`<br>ops: `encryption_check` |
 
 ## SI
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| SI-2 | Flaw remediation | partial | Fix-by-day targets by severity; findings are tracked in the scan record. | code: `src/domain/ops.ts` |
-| SI-4 | System monitoring | partial | Audit events can go to the State's SIEM; no alert rules ship. | code: `src/audit/siem.ts` |
-| SI-10 | Information input validation | implemented | Every route validates input with a strict schema; unknown fields are refused. | code: `src/routes/policy_chat.ts`<br>test: `test/routes.guard.test.ts` |
-| SI-12 | Information management and retention | partial | Retention periods are State settings; none is assumed. | code: `src/domain/documents` |
+| SI-2 | Flaw remediation | partial | Fix-by-day targets by severity; findings are tracked in the scan record. | code: `server/domain/ops.ts` |
+| SI-4 | System monitoring | partial | Audit events can go to the State's SIEM; no alert rules ship. | code: `server/audit/siem.ts` |
+| SI-10 | Information input validation | implemented | Every route validates input with a strict schema; unknown fields are refused. | code: `server/routes/policy_chat.ts`<br>test: `test/routes.guard.test.ts` |
+| SI-12 | Information management and retention | partial | Retention periods are State settings; none is assumed. | code: `server/domain/documents` |
 
 ## SR
 
 | Control | Title | Status | What the product does | Evidence |
 | --- | --- | --- | --- | --- |
-| SR-3 | Supply chain controls and processes | partial | Dependencies are locked; an outside model provider is off until the State names it and approves the data flow. | code: `src/domain/policy_chat/anthropic.ts` |
+| SR-3 | Supply chain controls and processes | partial | Dependencies are locked; an outside model provider is off until the State names it and approves the data flow. | code: `server/domain/policy_chat/anthropic.ts` |
 
 ## GovRAMP readiness
 

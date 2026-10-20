@@ -177,7 +177,7 @@ test('a request without a logout token is refused', async () => {
 
 test('a production deployment refuses an identity provider reached over plain http', async () => {
   const {loadStateConfig, validateInvariants} =
-    await import('../src/config.js');
+    await import('../server/config.js');
   const c = loadStateConfig('dev-keycloak');
   assert.equal(validateInvariants(c).length, 0, 'fine for a test deployment');
   c.environment = 'production';

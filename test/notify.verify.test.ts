@@ -15,18 +15,18 @@ import {randomUUID} from 'node:crypto';
 import {createServer, type Server} from 'node:net';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {NotificationService} from '../src/domain/notify/service.js';
+import {NotificationService} from '../server/domain/notify/service.js';
 import {
   ConsoleProvider,
   registerProvider,
   resolveProvider,
   type OutboundMessage,
   type Provider,
-} from '../src/domain/notify/providers.js';
+} from '../server/domain/notify/providers.js';
 import {
   OpenSourceProvider,
   openProviderFromEnv,
-} from '../src/domain/notify/open_providers.js';
+} from '../server/domain/notify/open_providers.js';
 
 const consoleP = new ConsoleProvider('unused-secret');
 registerProvider(consoleP);

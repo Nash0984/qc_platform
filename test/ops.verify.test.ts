@@ -18,8 +18,8 @@ import {
   OpsService,
   assertDeployment,
   scanForProductionIdentifiers,
-} from '../src/domain/ops.js';
-import {loadStateConfig} from '../src/config.js';
+} from '../server/domain/ops.js';
+import {loadStateConfig} from '../server/config.js';
 
 const H = 3_600_000;
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();

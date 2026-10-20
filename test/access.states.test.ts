@@ -13,9 +13,9 @@ import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {loadStateConfig} from '../src/config.js';
-import {Policy, type Principal} from '../src/policy/permissions.js';
-import {standingProblems} from '../src/policy/fixed_permission_limits.js';
+import {loadStateConfig} from '../server/config.js';
+import {Policy, type Principal} from '../server/policy/permissions.js';
+import {standingProblems} from '../server/policy/fixed_permission_limits.js';
 
 const STATES = readdirSync(
   fileURLToPath(new URL('../settings/agencies/', import.meta.url)),

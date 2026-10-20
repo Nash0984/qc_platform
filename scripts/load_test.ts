@@ -12,7 +12,7 @@
 import {writeFileSync} from 'node:fs';
 import {bootWorld} from '../test/support.js';
 import {seedDemo, DEMO_PASSWORD} from '../tools/demo/seed.js';
-import {currentCode} from '../src/auth/totp.js';
+import {currentCode} from '../server/auth/totp.js';
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf(`--${k}`);

@@ -12,7 +12,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes, scryptSync} from 'node:crypto';
-import {hashPassword, needsRehash, verifyPassword} from '../src/auth/crypto.js';
+import {
+  hashPassword,
+  needsRehash,
+  verifyPassword,
+} from '../server/auth/crypto.js';
 import {apiEnv} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
 

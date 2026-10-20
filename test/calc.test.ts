@@ -162,7 +162,7 @@ test('initial month: no minimum benefit, and an allotment under $10 is not issue
 });
 
 test('state option: net income rounded to the nearest dollar, half up (7 CFR 273.10(e)(1)(ii)(A)); cents kept otherwise', async () => {
-  const {RuleSet} = await import('../src/rules/ruleset.js');
+  const {RuleSet} = await import('../server/rules/ruleset.js');
   const opt = P.rules.resolve('snap.opt.round_income_to_dollar', P.scope).rule;
   assert.equal(opt.value, false);
   const rules = new RuleSet(P.rules.all());

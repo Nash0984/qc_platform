@@ -28,15 +28,15 @@ import {
   SECOND_LOOK_DIR,
   seededShuffle,
   type SecondLookModel,
-} from '../src/domain/second_look_service.js';
+} from '../server/domain/second_look_service.js';
 import {
   loadRuleList,
   loadDeliveredList,
   indexRules,
   secondLookIndexed,
   secondLookCase,
-} from '../src/domain/second_look_rules.js';
-import type {Principal} from '../src/policy/permissions.js';
+} from '../server/domain/second_look_rules.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
@@ -669,7 +669,7 @@ test('the file run is audited with counts and the list digest but no case figure
 
 test('indexing the rules once gives exactly the answer of screening case by case, on the real Delaware list', async () => {
   const {loadSecondLookModel} =
-    await import('../src/domain/second_look_service.js');
+    await import('../server/domain/second_look_service.js');
   const model = loadSecondLookModel(
     'blended_delivery_Delaware_2022_2024_budget05.csv',
     SECOND_LOOK_DIR,
@@ -720,8 +720,8 @@ test('a list already loaded is reused only while its file and manifest are uncha
 
 test('PROOF 1 (by reading the code and the schema): the file run never names the sample tables or the sampling code, and its tables never point at them', async () => {
   for (const f of [
-    'src/domain/second_look_service.ts',
-    'src/domain/second_look_rules.ts',
+    'server/domain/second_look_service.ts',
+    'server/domain/second_look_rules.ts',
   ]) {
     const src = readFileSync(f, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')

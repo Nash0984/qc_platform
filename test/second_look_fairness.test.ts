@@ -19,20 +19,20 @@ import {
   evaluatePromotion,
   type PromotionPolicy,
   type PromotionEvidence,
-} from '../src/domain/second_look_fairness.js';
+} from '../server/domain/second_look_fairness.js';
 import {
   backtest,
   type LabelledCase,
-} from '../src/domain/second_look_backtest.js';
+} from '../server/domain/second_look_backtest.js';
 import {
   FEATURE_NAMES,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_features.js';
 import {
   STRATA,
   type RuleIndex,
   type SecondLookRule,
-} from '../src/domain/second_look_rules.js';
+} from '../server/domain/second_look_rules.js';
 
 const v = (value: number) => ({ok: true as const, value});
 const feats = (kids: number | null): FeatureSet =>

@@ -12,10 +12,10 @@
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {testParams, toCents, type Inputs} from './support.js';
-import {variance, rulesInForceOnForSampleMonth} from '../src/domain/calc.js';
-import {seedRuleSet} from '../src/rules/load.js';
-import {RuleSet} from '../src/rules/ruleset.js';
-import {evaluate} from '../src/rules/evaluate.js';
+import {variance, rulesInForceOnForSampleMonth} from '../server/domain/calc.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import {evaluate} from '../server/rules/evaluate.js';
 
 /**
  * One-person household, no shelter (see variance.test.ts): unearned 217 -> 306, 317 -> 276, 410 -> 248, 517 -> 216, 567 -> 201, 1547 -> 25.
