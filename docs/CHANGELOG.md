@@ -1,3 +1,10 @@
+## 2026-10-19 working rules: JAWN code may be copied in
+
+- CLAUDE.md now allows copying JAWN code (the owner's own code). Before, JAWN was background reading only.
+- Only the parts that work come across. Broken parts are cut. Each piece is fixed to this repo's names, headers and tests, with equivalence tests for carried-over behavior.
+- Each commit names the JAWN source file and commit.
+- Owner decision D-66, 2026-10-19.
+
 ## 2026-10-19 rules: proposing a change keeps the governing sources
 
 - The rule change form now sends the governing sources of the version it started from. Before, every tier 0 and 1 proposal from the screen was refused (tracker item 110).
