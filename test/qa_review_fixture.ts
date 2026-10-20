@@ -8,7 +8,7 @@
  * Data handled: synthetic test data only.
  * Access: none - test helper.
  */
-import type {Principal} from '../src/policy/permissions.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const QA_EW = {
   hh: 2,

@@ -18,7 +18,7 @@ import {everyoneModel, FullFacts} from './second_look_flagged_fixture.js';
 import {
   SecondLookService,
   loadSecondLookModel,
-} from '../src/domain/second_look_service.js';
+} from '../server/domain/second_look_service.js';
 
 async function world() {
   const e = await apiEnv();
@@ -382,10 +382,10 @@ test('PROOF 1 (by reading the code and the schema): the screen modules never nam
     .map(f => join('src', f))
     .sort();
   for (const must of [
-    'src/domain/second_look_service.ts',
-    'src/domain/second_look_rules.ts',
-    'src/domain/second_look_features.ts',
-    'src/domain/second_look_settings.ts',
+    'server/domain/second_look_service.ts',
+    'server/domain/second_look_rules.ts',
+    'server/domain/second_look_features.ts',
+    'server/domain/second_look_settings.ts',
   ])
     assert.ok(found.includes(must), `the scan must cover ${must}`);
   for (const f of found) {

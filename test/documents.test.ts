@@ -12,9 +12,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {DocumentService} from '../src/domain/documents/service.js';
-import type {Principal} from '../src/policy/permissions.js';
-import {AgencyConfigSchema, loadStateConfig} from '../src/config.js';
+import {DocumentService} from '../server/domain/documents/service.js';
+import type {Principal} from '../server/policy/permissions.js';
+import {AgencyConfigSchema, loadStateConfig} from '../server/config.js';
 
 const PDF = (s = 'a') => Buffer.from(`%PDF-1.4 ${s}`).toString('base64');
 const QUOTE = 'dependent child for purposes of this paragraph';

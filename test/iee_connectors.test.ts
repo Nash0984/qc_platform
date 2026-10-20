@@ -23,8 +23,8 @@ import {
   ConnectorError,
   redact,
   type FetchLike,
-} from '../src/iee/connector.js';
-import {readDelimited, ExtractRefused} from '../src/iee/readers.js';
+} from '../server/iee/connector.js';
+import {readDelimited, ExtractRefused} from '../server/iee/readers.js';
 import {generate, CASE_COLUMNS} from './iee/composite.js';
 
 const O = {timeoutMs: 80, maxBytes: 1_000_000};

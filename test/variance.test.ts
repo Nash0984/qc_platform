@@ -19,10 +19,10 @@ import {
   toCents,
   type Inputs,
 } from './support.js';
-import {variance as varianceC} from '../src/domain/calc.js';
-import {QcRules} from '../src/domain/qc_rules.js';
-import {seedRuleSet} from '../src/rules/load.js';
-import {RuleSet} from '../src/rules/ruleset.js';
+import {variance as varianceC} from '../server/domain/calc.js';
+import {QcRules} from '../server/domain/qc_rules.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {RuleSet} from '../server/rules/ruleset.js';
 
 /**
  * ew = EW (agency) figures = column 1; sq = State QC figures = column 2. Tolerance: error counts only when strictly greater than $59.

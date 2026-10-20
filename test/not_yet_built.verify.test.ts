@@ -17,16 +17,16 @@ import {
   AgencyConfigSchema,
   loadStateConfig,
   validateInvariants,
-} from '../src/config.js';
-import {guardFetch} from '../src/outbound.js';
+} from '../server/config.js';
+import {guardFetch} from '../server/outbound.js';
 import {
   bookInterpreter,
   registerInterpreterProvider,
-} from '../src/domain/interpreter_vendor.js';
-import {readRuleFiles} from '../src/rules/store.js';
+} from '../server/domain/interpreter_vendor.js';
+import {readRuleFiles} from '../server/rules/store.js';
 import {workCase} from './case_work_fixture.js';
-import {PolicyChatService} from '../src/domain/policy_chat/service.js';
-import type {ModelProvider} from '../src/domain/policy_chat/provider.js';
+import {PolicyChatService} from '../server/domain/policy_chat/service.js';
+import type {ModelProvider} from '../server/domain/policy_chat/provider.js';
 
 async function chatWith(compose: ModelProvider['compose']) {
   const e = await apiEnv();
@@ -81,7 +81,7 @@ test('X-19.12: when the model engine fails, the chat refuses and gives no weaker
 });
 
 test('X-19.13: desk aids come from a generator that prints the rule edition and manual section', async () => {
-  const m = await import('../src/domain/desk_aids.js' as string);
+  const m = await import('../server/domain/desk_aids.js' as string);
   assert.equal(typeof m.generateDeskAid, 'function');
 });
 
@@ -192,7 +192,7 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
 
 test('X-21.3: a release is a versioned package that lists the rule editions it carries', async () => {
   const {buildReleasePackage} =
-    await import('../src/domain/release_package.js');
+    await import('../server/domain/release_package.js');
   const rulesDir = new URL('../settings/rules/', import.meta.url);
   const version = JSON.parse(
     readFileSync(new URL('../package.json', import.meta.url), 'utf8'),

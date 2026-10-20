@@ -12,8 +12,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
-import {AlertService} from '../src/domain/alerts.js';
-import {stageMarks} from '../src/domain/stages.js';
+import {AlertService} from '../server/domain/alerts.js';
+import {stageMarks} from '../server/domain/stages.js';
 
 /** Four synthetic released reviews in two offices. Summit County has one error in two cases (50.0%); Riverside County has none in two (0.0%). */
 async function world() {

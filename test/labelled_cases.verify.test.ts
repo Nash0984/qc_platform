@@ -13,11 +13,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld, qcFor, testParams, calc} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {loadLabelledCases} from '../src/domain/labelled_cases.js';
-import {stageMarks} from '../src/domain/stages.js';
-import {secondLookFeatures} from '../src/domain/second_look_features.js';
-import {RegionalService} from '../src/domain/regional.js';
-import {q, type Db} from '../src/db/client.js';
+import {loadLabelledCases} from '../server/domain/labelled_cases.js';
+import {stageMarks} from '../server/domain/stages.js';
+import {secondLookFeatures} from '../server/domain/second_look_features.js';
+import {RegionalService} from '../server/domain/regional.js';
+import {q, type Db} from '../server/db/client.js';
 
 const HASH = 'a'.repeat(64);
 

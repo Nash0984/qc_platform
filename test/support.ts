@@ -18,13 +18,13 @@ import {
   type RuleContext,
   type CalcResult,
   type Variance,
-} from '../src/domain/calc.js';
-import {seedRuleSet} from '../src/rules/load.js';
-import {evaluate} from '../src/rules/evaluate.js';
-import {RuleSet} from '../src/rules/ruleset.js';
-import {QcRules} from '../src/domain/qc_rules.js';
-import {seedRules} from '../src/rules/store.js';
-import type {Db} from '../src/db/client.js';
+} from '../server/domain/calc.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {evaluate} from '../server/rules/evaluate.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import {QcRules} from '../server/domain/qc_rules.js';
+import {seedRules} from '../server/rules/store.js';
+import type {Db} from '../server/db/client.js';
 
 export type {Inputs};
 /** Tests are written in dollars, as the hand-worked cases were. These wrappers convert at the boundary only; the product itself uses whole cents. */
@@ -132,13 +132,13 @@ import {randomBytes} from 'node:crypto';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {openLocalDb, type Db as DbApi} from '../src/db/client.js';
+import {openLocalDb, type Db as DbApi} from '../server/db/client.js';
 import type {PGlite} from '@electric-sql/pglite';
 type TestDb = PGlite & DbApi;
-import {loadStateConfig} from '../src/config.js';
-import {buildApp} from '../src/app.js';
+import {loadStateConfig} from '../server/config.js';
+import {buildApp} from '../server/app.js';
 import {DEMO_PASSWORD, seedDemo} from '../tools/demo/seed.js';
-import {currentCode} from '../src/auth/totp.js';
+import {currentCode} from '../server/auth/totp.js';
 
 export type Jar = {cookie?: string; csrf?: string};
 /** A stand-in for the built web app, one per test process, so the tests never depend on a build: it holds one app page. Removed after the file's tests. */

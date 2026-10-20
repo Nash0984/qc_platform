@@ -10,7 +10,7 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {q} from '../src/db/client.js';
+import {q} from '../server/db/client.js';
 import {openTestDb} from './support.js';
 import {
   loadJurisdictionTree,
@@ -20,9 +20,9 @@ import {
   seedJurisdictions,
   seedRules,
   seedRulesReport,
-} from '../src/rules/store.js';
-import {readJurisdictionFile} from '../src/rules/jurisdictions.js';
-import {seedRuleSet} from '../src/rules/load.js';
+} from '../server/rules/store.js';
+import {readJurisdictionFile} from '../server/rules/jurisdictions.js';
+import {seedRuleSet} from '../server/rules/load.js';
 
 test('rules are seeded into the database once and read back from it', async () => {
   const db = await openTestDb();

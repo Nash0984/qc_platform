@@ -18,13 +18,17 @@ import {
   readJsonLines,
   readFixedWidth,
   ExtractRefused,
-} from '../src/iee/readers.js';
-import {mappingSchema, mapExtract, dollarsToCents} from '../src/iee/mapping.js';
+} from '../server/iee/readers.js';
+import {
+  mappingSchema,
+  mapExtract,
+  dollarsToCents,
+} from '../server/iee/mapping.js';
 import {
   toInputs,
   toCertFacts,
   compareAllotment,
-} from '../src/iee/case_for_recompute.js';
+} from '../server/iee/case_for_recompute.js';
 import {generate, CASE_COLUMNS, MEMBER_COLUMNS} from './iee/composite.js';
 
 const mapping = mappingSchema.parse(
@@ -260,14 +264,14 @@ import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {apiEnv} from './support.js';
-import {IeeExtractStore} from '../src/iee/saved_extracts.js';
+import {IeeExtractStore} from '../server/iee/saved_extracts.js';
 import {
   SecondLookService,
   MODEL_ID,
   type SecondLookModel,
-} from '../src/domain/second_look_service.js';
-import {loadRuleList} from '../src/domain/second_look_rules.js';
-import type {Principal} from '../src/policy/permissions.js';
+} from '../server/domain/second_look_service.js';
+import {loadRuleList} from '../server/domain/second_look_rules.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const e = await apiEnv();
@@ -486,8 +490,10 @@ test('the extra check list reads the case record: facts the IEE supplied are use
 
 // ---- static proofs ----
 import {readdirSync} from 'node:fs';
-test('PROOF: nothing under src/iee names the sample tables or sampling code, and only the extract store and the mapping registry touch the database', async () => {
-  const files = (readdirSync('src/iee') as string[]).map(f => `src/iee/${f}`);
+test('PROOF: nothing under server/iee names the sample tables or sampling code, and only the extract store and the mapping registry touch the database', async () => {
+  const files = (readdirSync('server/iee') as string[]).map(
+    f => `server/iee/${f}`,
+  );
   assert.ok(files.length >= 5);
   for (const f of files) {
     const src = readFileSync(f, 'utf8')
@@ -524,8 +530,8 @@ test('PROOF: nothing under src/iee names the sample tables or sampling code, and
 });
 
 // ---- State parameters come from the platform's rules ----
-import {seedRuleSet} from '../src/rules/load.js';
-import {withStateParameters} from '../src/iee/parameters.js';
+import {seedRuleSet} from '../server/rules/load.js';
+import {withStateParameters} from '../server/iee/parameters.js';
 test('the State utility anchor comes from the platform rules for that State and date, never from the extract, and is unavailable without a rule', () => {
   const rules = seedRuleSet();
   const c = load(generate('par', 5)).cases.find(

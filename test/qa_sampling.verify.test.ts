@@ -15,10 +15,10 @@ import {bootWorld} from './support.js';
 import {workCase} from './case_work_fixture.js';
 import {startQaReview} from './qa_review_fixture.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {QaSamplingService} from '../src/domain/qa_sampling.js';
-import {QaReviewService} from '../src/domain/qa_reviews.js';
-import {q} from '../src/db/client.js';
-import type {Principal} from '../src/policy/permissions.js';
+import {QaSamplingService} from '../server/domain/qa_sampling.js';
+import {QaReviewService} from '../server/domain/qa_reviews.js';
+import {q} from '../server/db/client.js';
+import type {Principal} from '../server/policy/permissions.js';
 
 const KEY = '55'.repeat(32);
 const MONTH = '2026-08';

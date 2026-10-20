@@ -13,12 +13,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {PolicyChatService} from '../src/domain/policy_chat/service.js';
+import {PolicyChatService} from '../server/domain/policy_chat/service.js';
 import type {
   ModelProvider,
   ComposeInput,
   ComposeOutput,
-} from '../src/domain/policy_chat/provider.js';
+} from '../server/domain/policy_chat/provider.js';
 
 /** A provider whose answer the test chooses. It records what it was given so the test can see what reached the model. */
 function fake(
@@ -454,7 +454,7 @@ test("S-15: sources that belong to another State are not shown; federal sources 
 
 test('S-15: the Anthropic provider is off without a key, sends no names, and a bad reply is dropped by the checks', async () => {
   const {AnthropicProvider} =
-    await import('../src/domain/policy_chat/anthropic.js');
+    await import('../server/domain/policy_chat/anthropic.js');
   assert.equal(
     new AnthropicProvider({apiKey: undefined}).configured(),
     !!process.env.ANTHROPIC_API_KEY,
@@ -520,7 +520,7 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
 
 test('S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instructions, read their own reply shapes and stay off without a key', async () => {
   const {OpenAiProvider, GeminiProvider, hostedProviders} =
-    await import('../src/domain/policy_chat/anthropic.js');
+    await import('../server/domain/policy_chat/anthropic.js');
   const input = {
     question: 'q',
     rulesInForceOn: '2026-10-01',

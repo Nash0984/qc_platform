@@ -11,13 +11,13 @@
  */
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
-import {calc, rulesInForceOnForSampleMonth} from '../src/domain/calc.js';
+import {calc, rulesInForceOnForSampleMonth} from '../server/domain/calc.js';
 import {
   evaluateEligibility,
   eligibilitySchema,
   type EligibilityBlock,
-} from '../src/domain/eligibility.js';
-import {DomainError} from '../src/domain/errors.js';
+} from '../server/domain/eligibility.js';
+import {DomainError} from '../server/domain/errors.js';
 import {testParams} from './support.js';
 
 const ctx = testParams('2026-10');

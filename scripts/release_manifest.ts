@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Writes the release package manifest (X-21.3) for the current commit: reads the package.json version, the git commit, settings/rules and docs/CHANGELOG.md, and prints the manifest or writes it to the file after --out. Warns when src or settings/rules has uncommitted changes.
+ * @file Writes the release package manifest (X-21.3) for the current commit: reads the package.json version, the git commit, settings/rules and docs/CHANGELOG.md, and prints the manifest or writes it to the file after --out. Warns when server or settings/rules has uncommitted changes.
  * @module scripts/release_manifest
- * @see X-21.3; src/domain/release_package.ts
+ * @see X-21.3; server/domain/release_package.ts
  * @remarks
  * Data handled: rule records and change notes only; no personal data.
  * Access: run by a developer or the release job from the repository root (npm run release:manifest); needs read access to the repository and no credentials.
@@ -12,7 +12,7 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {buildReleasePackage} from '../src/domain/release_package.js';
+import {buildReleasePackage} from '../server/domain/release_package.js';
 
 const RULES_DIR = 'settings/rules';
 const NOTES = 'docs/CHANGELOG.md';
@@ -33,7 +33,7 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
 const manifest = buildReleasePackage({
   version: pkg.version,
   commit: git('rev-parse', 'HEAD'),
-  uncommitted: git('status', '--porcelain', '--', RULES_DIR, 'src') !== '',
+  uncommitted: git('status', '--porcelain', '--', RULES_DIR, 'server') !== '',
   ruleFiles: readdirSync(RULES_DIR)
     .filter(f => f.endsWith('.json'))
     .map(file => ({
@@ -51,5 +51,5 @@ if (out) {
 } else process.stdout.write(text);
 if (manifest.uncommitted)
   console.error(
-    'Warning: src or settings/rules has changes that are not committed. Use this package for testing only.',
+    'Warning: server or settings/rules has changes that are not committed. Use this package for testing only.',
   );

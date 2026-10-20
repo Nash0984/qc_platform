@@ -24,13 +24,13 @@ import {
   strataOf,
   RuleListError,
   type RuleList,
-} from '../src/domain/second_look_rules.js';
+} from '../server/domain/second_look_rules.js';
 import {
   FEATURE_NAMES,
   type Feature,
   type FeatureName,
   type FeatureSet,
-} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_features.js';
 
 // ---------------------------------------------------------------------------------------------
 // Expectations come only from the upstream README, the data dictionary, the four CSVs, the

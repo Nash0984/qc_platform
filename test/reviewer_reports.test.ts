@@ -13,8 +13,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
-import {ReviewerReportService} from '../src/domain/reviewer_reports.js';
-import {q} from '../src/db/client.js';
+import {ReviewerReportService} from '../server/domain/reviewer_reports.js';
+import {q} from '../server/db/client.js';
 import {existsSync, readFileSync} from 'node:fs';
 import {dirname, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -163,7 +163,7 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
 });
 test('X-16.35: no per-person report reads extra-check or pre-approval flags or their outcomes', () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
-  const schema = readFileSync(resolve(root, 'src/db/schema.sql'), 'utf8');
+  const schema = readFileSync(resolve(root, 'server/db/schema.sql'), 'utf8');
   // Every flag and outcome table, read from the schema so a new table is covered without editing this test.
   const tables = [
     ...schema.matchAll(
@@ -179,11 +179,11 @@ test('X-16.35: no per-person report reads extra-check or pre-approval flags or t
   const anyFlagName = /second_?look|secondLook|pre_?approval|preApproval/i;
   // The modules that build per-person reports: reviewer coaching reports, QA reports by worker, and the routes that serve them.
   const perPerson = [
-    'src/domain/reviewer_reports.ts',
-    'src/domain/qa_reports.ts',
-    'src/routes/reports.ts',
-    'src/routes/qa.ts',
-    'src/routes/analytics.ts',
+    'server/domain/reviewer_reports.ts',
+    'server/domain/qa_reports.ts',
+    'server/routes/reports.ts',
+    'server/routes/qa.ts',
+    'server/routes/analytics.ts',
   ].map(f => resolve(root, f));
   for (const f of perPerson)
     assert.doesNotMatch(

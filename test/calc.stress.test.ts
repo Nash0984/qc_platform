@@ -15,7 +15,7 @@ import {calc, testParams, type Inputs} from './support.js';
 import {
   secondLookFeatures,
   FEATURE_NAMES,
-} from '../src/domain/second_look_features.js';
+} from '../server/domain/second_look_features.js';
 
 const P = testParams();
 /** Small seeded generator so a failure can be replayed. */
