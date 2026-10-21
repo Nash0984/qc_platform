@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a saved check record and delivered language for each letter, a contact record entry for each letter, and returned-mail tracking (a returned letter raises an alert to the case owners).
+ * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a saved check record and delivered language for each letter, a contact record entry for each letter, returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).
  * @module domain/letters
  * @see DE-4; DE-4.1; DE-4.2; DE-4.3; DE-4.4; DE-4.5; DE-4.6; X-11.1; X-13.1; X-13.2; X-13.3
  * @remarks
  * Data handled: household head name and mailing address are merged into letters and stored as plain text in the letters table; the address is sent to the State's configured change-of-address provider (none by default) and the result, any suggested address and the reviewer's decision are stored with the letter; protection is case-visibility checks and the audit log, not encryption here; mail-house CSV cells are neutralised against formula injection.
- * Access: `letter:edit` to write templates; `letter:approve` to approve and review translations; `letter:send` to preview, generate, batch and mark returned; each case must be readable by the user.
+ * Access: `letter:edit` to write templates; `letter:approve` to approve and review translations; `letter:send` to preview, generate, batch, mark returned and record certified mail; each case must be readable by the user.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -734,6 +734,72 @@ export class LetterService {
       check: l.address_check,
     });
     return {letterId, decision: b.decision};
+  }
+
+  // ---- certified mail (7 CFR 275.12(g)(1)(ii)) ----
+  /** Records the certified mail tracking number and, once it comes back, the date on the return receipt. Either one alone is accepted; a later call can add the other. */
+  async recordCertifiedMail(
+    p: Principal,
+    letterId: string,
+    input: {trackingNumber?: string; returnReceiptOn?: string},
+  ) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
+      return this.deny(
+        p,
+        'letter.certified_mail',
+        'no permission to record certified mail',
+      );
+    const b = z
+      .object({
+        trackingNumber: z
+          .string()
+          .trim()
+          .regex(
+            /^[A-Za-z0-9 -]{8,40}$/,
+            'Enter the tracking number from the mail receipt',
+          )
+          .optional(),
+        returnReceiptOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+      })
+      .refine(v => v.trackingNumber || v.returnReceiptOn, {
+        message: 'Give a tracking number, a return receipt date, or both',
+      })
+      .parse(input);
+    const l = await one<any>(
+      this.db,
+      'SELECT * FROM letters WHERE id=$1 AND agency_id=$2',
+      [letterId, this.cfg.agencyId],
+    );
+    if (!l) throw new DomainError('not_found', 'Letter not found', 404);
+    if (l.status !== 'batched')
+      throw new DomainError(
+        'wrong_state',
+        'Only a letter that has been mailed can have certified mail recorded',
+        409,
+      );
+    if (b.returnReceiptOn && !(b.trackingNumber ?? l.certified_tracking_number))
+      throw new DomainError(
+        'tracking_number_needed',
+        'Record the tracking number before the return receipt date',
+        409,
+      );
+    if (b.returnReceiptOn && b.returnReceiptOn < l.sent_on)
+      throw new DomainError(
+        'receipt_before_mailing',
+        'The return receipt date is before the letter was mailed',
+        409,
+      );
+    await this.db.query(
+      'UPDATE letters SET certified_tracking_number=COALESCE($2,certified_tracking_number), return_receipt_on=COALESCE($3,return_receipt_on) WHERE id=$1',
+      [letterId, b.trackingNumber ?? null, b.returnReceiptOn ?? null],
+    );
+    await this.log(p, 'letter.certified_mail', letterId, {
+      trackingNumber: b.trackingNumber ?? null,
+      returnReceiptOn: b.returnReceiptOn ?? null,
+    });
   }
 
   // ---- returned mail (DE-4.6) ----

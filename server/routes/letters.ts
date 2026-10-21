@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for letter templates (draft, edit, approve), translation review, merged letters for a case, letter batches and files, and returned mail.
+ * @file HTTP routes for letter templates (draft, edit, approve), translation review, merged letters for a case, letter batches and files, returned mail, and certified mail records.
  * @module routes/letters
  * @see DE-4.1 to DE-4.6 (docs/TEST_MAP.md), X-11.1, X-13.1, X-13.2
  * @remarks
@@ -94,6 +94,14 @@ export function registerLetterRoutes(
   app.post('/api/letters/:id/address-review', async req =>
     d.svc.reviewAddress(await d.principalOf(req), id(req), req.body),
   );
+  app.post('/api/letters/:id/certified-mail', async req => {
+    await d.svc.recordCertifiedMail(
+      await d.principalOf(req),
+      id(req),
+      req.body as {trackingNumber?: string; returnReceiptOn?: string},
+    );
+    return {ok: true};
+  });
   app.post('/api/letters/:id/returned', async req => {
     await d.svc.markReturned(
       await d.principalOf(req),
