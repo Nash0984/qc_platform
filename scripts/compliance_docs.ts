@@ -40,19 +40,19 @@ export function renderControlMap(): string {
     );
     for (const c of controls.filter(x => x.family === fam))
       L.push(
-        `| ${c.id} | ${c.title} | ${c.status} | ${c.how} | ${c.evidence.length ? c.evidence.map(e => `${e.type}: \`${e.ref}\``).join('<br>') : 'host or State evidence'} |`,
+        `| ${c.id} | ${c.title} | ${c.status} | ${c.how} | ${c.evidence.length ? c.evidence.map(e => `${e.type}: \`${e.ref}\``).join('<br>') : 'host or jurisdiction evidence'} |`,
       );
     L.push('');
   }
   L.push(
     '## GovRAMP readiness',
     '',
-    'GovRAMP (formerly StateRAMP) authorizes a cloud product for State use after an assessment by an approved third party assessor. These items are what the product team can see is missing today. Check each against the current GovRAMP Moderate baseline and process before relying on this list, because this document was not checked against the GovRAMP program office.',
+    'GovRAMP (formerly StateRAMP) authorizes a cloud product for jurisdiction use after an assessment by an approved third party assessor. These items are what the product team can see is missing today. Check each against the current GovRAMP Moderate baseline and process before relying on this list, because this document was not checked against the GovRAMP program office.',
     '',
     '| Gap | Why it matters | Who closes it |',
     '| --- | --- | --- |',
     '| No third party assessment | GovRAMP authorization requires one | Product owner, with an approved assessor |',
-    '| No FIPS 140 validated cryptographic module claimed (SC-13) | Federal and State baselines expect validated modules for protecting data | Engineering, or the host through its platform |',
+    '| No FIPS 140 validated cryptographic module claimed (SC-13) | Federal and jurisdiction baselines expect validated modules for protecting data | Engineering, or the host through its platform |',
     '| No key management service or rotation tool (SC-12) | Keys live in an environment variable | Engineering and host |',
     '| No scheduled continuous monitoring (CA-7) | GovRAMP expects monthly vulnerability scan reports | Engineering: schedule the scans and store results as evidence |',
     '| No software bill of materials (CM-8) | Needed for supply chain review | Engineering |',
@@ -60,7 +60,7 @@ export function renderControlMap(): string {
     '| No real backup restore on file (CP-4, CP-10) | The restore test proves the recovery time target | Host and engineering |',
     "| Host attestations missing (PE, MP, SC-7, CP-9) | Inherited controls need the host provider's own authorization letter | Product owner |",
     '| No written system security plan (PL-2) | The plan is the core authorization document | Product owner, using this map as its control section |',
-    '| Provisional operating targets (CA-7, IR-6) | The State has not agreed availability, recovery and notice targets | The State |',
+    '| Provisional operating targets (CA-7, IR-6) | The jurisdiction has not agreed availability, recovery and notice targets | The jurisdiction |',
     '',
   );
   return L.join('\n');

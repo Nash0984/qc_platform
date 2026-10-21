@@ -318,6 +318,22 @@ export class AuthService {
       : 'Sign in with your State account. Password sign-in here is only for the break-glass administrator.';
   }
 
+  /** Counts one failed attempt in a single statement, so parallel guesses cannot read the same count. Returns the lock end when this attempt reached the limit. */
+  private async recordFailedAttempt(userId: string): Promise<Date | null> {
+    const {maxFailures, lockMinutes} = this.cfg.auth.lockout;
+    const until = new Date(Date.now() + lockMinutes * 60_000);
+    const row = await one<{locked_until: string | null; reached: boolean}>(
+      this.db,
+      `UPDATE users SET
+         failed_attempts = CASE WHEN failed_attempts+1 >= $2 THEN 0 ELSE failed_attempts+1 END,
+         locked_until = CASE WHEN failed_attempts+1 >= $2 THEN $3 ELSE locked_until END
+       WHERE id=$1
+       RETURNING locked_until, (failed_attempts = 0) AS reached`,
+      [userId, maxFailures, until],
+    );
+    return row?.reached && row.locked_until ? new Date(row.locked_until) : null;
+  }
+
   // ---------- login ----------
   async login(emailRaw: string, password: string, ctx: Ctx) {
     const email = emailRaw.trim().toLowerCase();
@@ -368,15 +384,7 @@ export class AuthService {
       );
     }
     if (!ok) {
-      const n = u.failed_attempts + 1;
-      const lock =
-        n >= this.cfg.auth.lockout.maxFailures
-          ? new Date(Date.now() + this.cfg.auth.lockout.lockMinutes * 60_000)
-          : null;
-      await this.db.query(
-        'UPDATE users SET failed_attempts=$2, locked_until=$3 WHERE id=$1',
-        [u.id, lock ? 0 : n, lock],
-      );
+      const lock = await this.recordFailedAttempt(u.id);
       await this.audit.append({
         actorId: u.id,
         action: 'auth.login',
@@ -385,8 +393,10 @@ export class AuthService {
       });
       throw generic;
     }
+    // A person with an authenticator app keeps the count until the app code is right, so password sign-in cannot reset the guesses against the code.
     await this.db.query(
-      'UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1',
+      `UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1
+         AND NOT EXISTS (SELECT 1 FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL)`,
       [u.id],
     );
     // Replace an earlier scheme (scrypt) or a lower iteration count while the password is in hand.
@@ -832,10 +842,12 @@ export class AuthService {
       [s.userId],
     );
     const fail = async () => {
+      const lock = await this.recordFailedAttempt(s.userId);
       await this.audit.append({
         actorId: s.userId,
         action: `auth.mfa.${purpose}`,
         outcome: 'failure',
+        detail: {locked: !!lock},
       });
       throw new AuthError('bad_code', 'That code is not valid', 401);
     };
@@ -858,6 +870,10 @@ export class AuthService {
     await this.db.query(
       'UPDATE totp_secrets SET last_counter=$2 WHERE user_id=$1',
       [s.userId, counter],
+    );
+    await this.db.query(
+      'UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1',
+      [s.userId],
     );
     await this.promote(s.idHash, 2);
     await this.audit.append({

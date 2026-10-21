@@ -4,7 +4,7 @@
 /**
  * @file Tests the hourly check with the State's sign-in (DE-7.4): a session from a provider is refused once its check is due, a trip back to the same provider keeps it (same second factor, same end time, new token), and a refusal, another person or a planted return ends it.
  * @module idp_recheck.test
- * @see DE-7.4; FedRAMP Moderate AC-2(13); RFC 9700 sec. 4.7.1; OWASP Session Management Cheat Sheet
+ * @see DE-7.4; NIST AC-2(13); RFC 9700 sec. 4.7.1; OWASP Session Management Cheat Sheet
  * @remarks
  * Data handled: invented test accounts and a throwaway signing key; no real data.
  * Access: none - a stand-in OpenID provider runs on a local port; the platform runs in an in-memory test database.
@@ -435,7 +435,7 @@ test('sessions without a State sign-in are never sent back, and the check cannot
   assert.equal(
     AgencyConfigSchema.safeParse(over).success,
     false,
-    'FedRAMP Moderate AC-2(13): at most one hour',
+    'AC-2(13) platform limit: at most one hour',
   );
 });
 

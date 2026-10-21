@@ -145,6 +145,64 @@ test('lockout after repeated failures; unknown user looks the same as bad passwo
   );
 });
 
+test('parallel wrong passwords still reach the lockout', async () => {
+  const {auth} = await setup();
+  await auth.createUser({
+    email: 'p@x.gov',
+    name: 'P',
+    password: PW,
+    roles: ['qc_reviewer'],
+  });
+  await Promise.allSettled(
+    Array.from({length: 6}, () =>
+      auth.login('p@x.gov', 'nope nope nope nope nope', {}),
+    ),
+  );
+  await assert.rejects(
+    () => auth.login('p@x.gov', PW, {}),
+    (e: any) => e.code === 'locked',
+  );
+});
+
+test('wrong authenticator codes lock the account, and a password sign-in does not reset the count', async () => {
+  const {auth} = await setup();
+  await auth.createUser({
+    email: 't@x.gov',
+    name: 'T',
+    password: PW,
+    roles: ['qc_reviewer'],
+  });
+  const s = await auth.login('t@x.gov', PW, {});
+  const sess = (await auth.getSession(s.token))!;
+  const en = await auth.startTotpEnroll(sess, 't@x.gov');
+  await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
+  // Three wrong codes, then a good password: the count must stay at three.
+  for (let i = 0; i < 3; i++) {
+    const p = (await auth.getSession(
+      (await auth.login('t@x.gov', PW, {})).token,
+    ))!;
+    await assert.rejects(
+      () => auth.verifyTotp(p, '000000', 'login'),
+      (e: any) => e.code === 'bad_code',
+    );
+  }
+  const p = (await auth.getSession(
+    (await auth.login('t@x.gov', PW, {})).token,
+  ))!;
+  await assert.rejects(
+    () => auth.verifyTotp(p, '000000', 'login'),
+    (e: any) => e.code === 'bad_code',
+  );
+  await assert.rejects(
+    () => auth.verifyTotp(p, '000000', 'login'),
+    (e: any) => e.code === 'bad_code',
+  );
+  await assert.rejects(
+    () => auth.login('t@x.gov', PW, {}),
+    (e: any) => e.code === 'locked',
+  );
+});
+
 test('audit log is append-only and tampering is detected', async () => {
   const {db, audit} = await setup();
   await audit.append({action: 'a', outcome: 'success'});
