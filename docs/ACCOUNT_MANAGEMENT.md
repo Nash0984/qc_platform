@@ -3,7 +3,7 @@
 
 # Account management (NIST 800-53 AC-2)
 
-The platform switches off unused accounts, tells the security manager about account changes and unusual use, and runs access reviews. Each limit is the FedRAMP Rev. 5 Moderate value from the fedramp.gov baseline workbook (FedRAMP_Security_Controls_Baseline.xlsx, read 2026-10-15). The control text is NIST SP 800-53 Rev. 5, from NIST's OSCAL catalog.
+The platform switches off unused accounts, tells the security manager about account changes and unusual use, and runs access reviews. Each limit is the FedRAMP Rev. 5 Moderate value from the fedramp.gov baseline workbook (FedRAMP_Security_Controls_Baseline.xlsx, read 2026-10-15). The control text is NIST SP 800-53 Rev. 5, from NIST's OSCAL catalog. FedRAMP notice 0013 (2026) removes most FedRAMP-assigned parameter values from the Rev. 5 baselines, so these limits are now the platform's own. They keep the values read on 2026-10-15.
 
 Code: `server/domain/account_watch.ts` (the account watch), `server/routes/account_watch.ts`, `server/auth/service.ts` (`disableAccount`, `enableAccount`). Settings: `accountManagement` in `settings/policy/base.json`. Screens: Security notices and Access reviews, under Administration. Tests: `test/account_watch.test.ts`.
 
@@ -16,7 +16,7 @@ Code: `server/domain/account_watch.ts` (the account watch), `server/routes/accou
 | AC-2(h) notify        | 24 hours (account no longer needed); 8 hours (left, moved, need changed) | The security manager is told of every switch-off, removed role and change of office or manager within 5 minutes (the watch runs every 5 minutes).                                   |
 | AC-2(j) review        | Quarterly for privileged access, yearly for the rest                     | A review of privileged accounts opens every 3 months and of all other accounts every 12, each due in 30 days. A late review is reported.                                            |
 | AC-2(12) unusual use  | Report to at least the ISSO                                              | Privileged accounts are watched for the signals below and the security manager (the ISSO role) is told.                                                                             |
-| AC-2(13) high-risk    | 1 hour                                                                   | See docs/AUTH_DESIGN.md: the hourly check with the State's sign-in.                                                                                                                 |
+| AC-2(13) high-risk    | 1 hour (platform limit; FedRAMP no longer assigns a value)               | See docs/AUTH_DESIGN.md: the hourly check with the State's sign-in.                                                                                                                 |
 
 ## Who is privileged
 

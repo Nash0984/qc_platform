@@ -58,7 +58,7 @@ One append-only row per scored case and run: agency, case, as-of date, model id 
 - Report flag rates and review burden by groups the state names (X-16.3), aggregate only, with minimum group size and an `insufficient_data` state. Use error-parity and flag-rate comparisons with a statistical test, plus the review burden each group carries. Do not use the employment four-fifths rule by default (the Replit version borrows 29 CFR 1607, which is for employment selection).
 - Protected-class proxies (race, ethnicity, disability) are never model inputs. `elderly_disabled_i` and household composition are program features upstream; whether to keep them as inputs is a state decision with a recorded reason.
 - Equal-treatment rule: a flag changes who looks at a case first, never what the household receives. Procedural rules: no flag may delay a notice, issuance or hearing.
-- Federal AI governance: this is a rights-impacting use under the OMB AI memos (M-25-21 replaced M-24-10; read the primary text before citing). NIST AI RMF is the framework already named in S-15 and X-10. Requirement list to map: use-case inventory entry, impact assessment, human oversight, monitoring, notice and appeal path.
+- Federal AI governance: this is a use that M-25-21 tests as high-impact (M-25-21 replaced M-24-10; see docs/M-25-21_DETERMINATION.md). NIST AI RMF is the framework already named in S-15 and X-10. Requirement list to map: use-case inventory entry, impact assessment, human oversight, monitoring, notice and appeal path.
 - SNAP data and FTI: nothing from tax data is a feature. If a state later adds FTI-derived features, that is a separate decision under Publication 1075.
 
 ## Labels, validation and promotion

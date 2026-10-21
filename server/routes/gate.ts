@@ -10,6 +10,7 @@
  * Access: checks sign-in, CSRF and completed multi-factor sign-in for every /api route except the short public list; a session from a State identity provider whose hourly check is due may only sign out until the provider confirms the person again; service keys skip cookies and CSRF but must be valid.
  */
 import type {FastifyInstance, FastifyReply, FastifyRequest} from 'fastify';
+import {timingSafeEqual} from 'node:crypto';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
 import {AuthError, type AuthService} from '../auth/service.js';
@@ -174,7 +175,7 @@ export function installGate(
       !url.startsWith('/api/auth/login') &&
       !samlReturn
     ) {
-      if (req.headers['x-csrf-token'] !== req.sess.csrf)
+      if (!sameToken(req.headers['x-csrf-token'], req.sess.csrf))
         return reply
           .status(403)
           .send({error: 'csrf', message: 'Missing or invalid CSRF token'});
@@ -265,4 +266,12 @@ export function installGate(
     else off = stop;
   };
   return {ctxOf, setCookie, need, principalOf, openStream};
+}
+
+/** Compares two tokens without stopping at the first differing character. */
+function sameToken(sent: unknown, expected: string): boolean {
+  if (typeof sent !== 'string') return false;
+  const a = Buffer.from(sent);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

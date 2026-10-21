@@ -9,7 +9,7 @@
  * Data handled: recipient address or number and message body pass through to the State's own mail server or text gateway; nothing is stored here. Server credentials are read from the environment (SMTP_URL, SMS_GATEWAY_URL, SMS_GATEWAY_TOKEN) and never logged.
  * Access: enforced by caller; the provider is registered at start-up only when its settings are present.
  */
-import nodemailer from 'nodemailer';
+import nodemailer, {type Transporter} from 'nodemailer';
 import {DomainError} from '../errors.js';
 import {checkOutbound} from '../../outbound.js';
 import type {OutboundMessage, Provider, SendResult} from './providers.js';
@@ -25,7 +25,7 @@ export interface OpenProviderSettings {
 
 export class OpenSourceProvider implements Provider {
   name = 'open-source';
-  private mail?: nodemailer.Transporter;
+  private mail?: Transporter;
   constructor(
     private s: OpenProviderSettings,
     private fetcher: typeof fetch = fetch,
