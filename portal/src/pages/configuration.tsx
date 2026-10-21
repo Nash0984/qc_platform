@@ -78,7 +78,7 @@ export default function Configuration() {
   const dep = useApi<Dep>('/api/config/deployment');
   const code = dep.data?.brand.jurisdictionId;
   const cmp = useApi<{rulesInForceOn: string; rules: Row[]}>(
-    code ? `/api/rules/state-comparison?state=${code}` : null,
+    code ? `/api/rules/jurisdiction-comparison?jurisdiction=${code}` : null,
     [code],
   );
   if (dep.loading) return <Loading />;
