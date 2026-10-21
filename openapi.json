@@ -1667,6 +1667,34 @@
         "responses": {"200": {"description": "Default Response"}}
       }
     },
+    "/api/letters/{id}/letter.pdf": {
+      "get": {
+        "tags": ["letters"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {"200": {"description": "Default Response"}}
+      }
+    },
+    "/api/letter-batches/{id}/letters.pdf": {
+      "get": {
+        "tags": ["letters"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {"200": {"description": "Default Response"}}
+      }
+    },
     "/api/letters/{id}/address-review": {
       "post": {
         "tags": ["letters"],

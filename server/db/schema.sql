@@ -699,6 +699,15 @@ CREATE INDEX IF NOT EXISTS letters_case ON letters (agency_id, case_id);
 ALTER TABLE letters ADD COLUMN IF NOT EXISTS certified_tracking_number TEXT;
 ALTER TABLE letters ADD COLUMN IF NOT EXISTS return_receipt_on DATE;
 
+-- A-62: the PDF of each letter, made once when its batch is made and never changed. The sha256 lets an auditor prove the file is the one that was mailed. The bytes live here, not in letters, so the letters table stays small.
+CREATE TABLE IF NOT EXISTS letter_pdfs (
+  letter_id uuid PRIMARY KEY REFERENCES letters(id),
+  agency_id text NOT NULL,
+  pdf bytea NOT NULL,
+  sha256 text NOT NULL CHECK (sha256 ~* '^sha256:[0-9a-f]{64}$'),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 
 -- ===== Language access: household language choices (with where each came from), interpreter requests, the plain-language word list, and a saved check record for each letter.
 CREATE TABLE IF NOT EXISTS language_preferences (
@@ -1069,7 +1078,7 @@ CREATE INDEX IF NOT EXISTS ops_incident_updates_incident_idx ON ops_incident_upd
 CREATE OR REPLACE FUNCTION ops_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'operations records cannot be changed or removed; record a new one' USING ERRCODE = 'check_violation'; END $$;
 DO $$ DECLARE t TEXT; BEGIN
-  FOREACH t IN ARRAY ARRAY['deployment_marker','ops_evidence','ops_releases','ops_targets','ops_incidents','ops_incident_updates'] LOOP
+  FOREACH t IN ARRAY ARRAY['deployment_marker','ops_evidence','ops_releases','ops_targets','ops_incidents','ops_incident_updates','letter_pdfs'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I_append_only ON %I', t, t);
     EXECUTE format('CREATE TRIGGER %I_append_only BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION ops_append_only()', t, t);
   END LOOP;

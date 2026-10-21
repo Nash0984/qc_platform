@@ -9,6 +9,7 @@ White-label SNAP Quality Control platform. Runs standalone as a sidecar (receive
 ```
 npm install
 (cd web && pnpm install)
+npx playwright-core install chromium   # once per server: the browser that makes letter PDFs (also install the Noto Sans, Noto Sans CJK and Noto Naskh Arabic fonts)
 npm run build                    # the web app, into public/ (QCP_WEB_DIR to serve another folder)
 npm run admin:create -- --email you@example.org --name "Your Name"   # once, on an empty database
 npm start                        # http://localhost:3000

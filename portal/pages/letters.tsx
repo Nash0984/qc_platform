@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Letters to sampled households: choose cases and prepare letters or a print batch, list mailed letters (record certified mail proof, mark a letter returned), manage approved templates (non-English ones need a translation review), and record a household's consent to be contacted.
+ * @file Letters to sampled households: choose cases and prepare letters or a print batch, list mailed letters (record certified mail proof, mark a letter returned), view each letter and each batch as a PDF in a dialog, manage approved templates (non-English ones need a translation review), and record a household's consent to be contacted.
  * @module pages/letters
  * @see X-13.3
  * @remarks
- * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the Mailed letters tab shows each mailed letter's review number and certified mail tracking number; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
- * Access: letter:send, letter:edit or letter:approve to open the page; the Mailed letters tab and its two actions need letter:send; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
+ * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the PDF viewer fetches a letter's PDF (name, address, text) and holds it in memory only while open; the Mailed letters tab shows each mailed letter's review number and certified mail tracking number; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
+ * Access: letter:send, letter:edit or letter:approve to open the page; the PDF buttons, the Mailed letters tab and its two actions need letter:send; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
  */
-import {useState} from 'react';
+import {lazy, Suspense, useState} from 'react';
 import {toast} from 'sonner';
 import {api, fmtD, has} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
@@ -48,6 +48,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+
+const PdfViewer = lazy(() => import('@/components/pdf_viewer'));
+/** A PDF open in the viewer dialog. */
+type ViewedPdf = {url: string; title: string; filename: string};
 
 const KIND: Record<string, string> = {
   interview_request: 'Interview request',
@@ -124,6 +128,7 @@ function Send({go}: {go?: (to: string) => void}) {
   const langs = useApi<any>('/api/language-access/languages');
   const [out, setOut] = useState<any>(null);
   const [prev, setPrev] = useState<any>(null);
+  const [pdf, setPdf] = useState<ViewedPdf | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
   const one = useCheck([
     ['one', sel.length === 1, 'Choose exactly one case to preview'],
@@ -390,6 +395,28 @@ function Send({go}: {go?: (to: string) => void}) {
                   Skipped: {s.reason}
                 </p>
               ))}
+              {!out.batch && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {out.letterIds?.map((id: string, i: number) => (
+                    <Button
+                      key={id}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label={`View letter ${i + 1} of ${out.letterIds.length} (PDF)`}
+                      onClick={() =>
+                        setPdf({
+                          url: `/api/letters/${id}/letter.pdf`,
+                          title: `Letter ${i + 1} of ${out.letterIds.length}`,
+                          filename: `letter-${i + 1}.pdf`,
+                        })
+                      }
+                    >
+                      View letter (PDF)
+                    </Button>
+                  ))}
+                </div>
+              )}
               {out.held?.length > 0 && !out.batch && (
                 <div className="mt-3 grid gap-3">
                   <p className="font-medium">
@@ -425,15 +452,43 @@ function Send({go}: {go?: (to: string) => void}) {
                 </p>
               )}
               {out.batch && (
-                <p className="mt-2">
-                  <Chip tone="ok">Batch ready</Chip> The print file and the
-                  address list were created.
-                </p>
+                <>
+                  <p className="mt-2">
+                    <Chip tone="ok">Batch ready</Chip> The print file and the
+                    address list were created.
+                  </p>
+                  <Button
+                    type="button"
+                    className="mt-2"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setPdf({
+                        url: `/api/letter-batches/${out.batch}/letters.pdf`,
+                        title: 'All letters in this batch',
+                        filename: 'letters.pdf',
+                      })
+                    }
+                  >
+                    View all letters in this batch (PDF)
+                  </Button>
+                </>
               )}
             </div>
           )}
         </Form>
       </Panel>
+      {pdf && (
+        <Suspense fallback={null}>
+          <PdfViewer
+            key={pdf.url}
+            url={pdf.url}
+            title={pdf.title}
+            filename={pdf.filename}
+            onClose={() => setPdf(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -568,6 +623,7 @@ function AddressDecision({
 /** Letters that have gone out. Each row can record the certified mail proof or mark the letter as returned. */
 function Mailed() {
   const {data, error, loading, reload} = useApi<any[]>('/api/letters/mailed');
+  const [pdf, setPdf] = useState<ViewedPdf | null>(null);
   const [act, setAct] = useState<{
     kind: 'certified' | 'returned';
     row: any;
@@ -689,31 +745,58 @@ function Mailed() {
                   )}
                 </TableCell>
                 <TableCell>
-                  {r.status === 'batched' && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => open('certified', r)}
-                        aria-label={`Record certified mail for case ${r.reviewNo}`}
-                      >
-                        Record certified mail
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => open('returned', r)}
-                        aria-label={`Mark the ${KIND[r.kind] ?? r.kind} for case ${r.reviewNo} as returned`}
-                      >
-                        Mark as returned
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setPdf({
+                          url: `/api/letters/${r.id}/letter.pdf`,
+                          title: `${KIND[r.kind] ?? r.kind} for case ${r.reviewNo}`,
+                          filename: `letter-${r.reviewNo}.pdf`,
+                        })
+                      }
+                      aria-label={`View the ${KIND[r.kind] ?? r.kind} for case ${r.reviewNo} (PDF)`}
+                    >
+                      View letter (PDF)
+                    </Button>
+                    {r.status === 'batched' && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => open('certified', r)}
+                          aria-label={`Record certified mail for case ${r.reviewNo}`}
+                        >
+                          Record certified mail
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => open('returned', r)}
+                          aria-label={`Mark the ${KIND[r.kind] ?? r.kind} for case ${r.reviewNo} as returned`}
+                        >
+                          Mark as returned
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+      )}
+      {pdf && (
+        <Suspense fallback={null}>
+          <PdfViewer
+            key={pdf.url}
+            url={pdf.url}
+            title={pdf.title}
+            filename={pdf.filename}
+            onClose={() => setPdf(null)}
+          />
+        </Suspense>
       )}
       <Dialog open={!!act} onOpenChange={o => !o && setAct(null)}>
         <DialogContent>

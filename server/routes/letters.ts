@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file HTTP routes for letter templates (draft, edit, approve), translation review, merged letters for a case, letter batches and files, the list of mailed letters, returned mail, and certified mail records.
+ * @file HTTP routes for letter templates (draft, edit, approve), translation review, merged letters for a case, letter batches and files, letter and batch PDFs, the list of mailed letters, returned mail, and certified mail records.
  * @module routes/letters
  * @see DE-4.1 to DE-4.6 (docs/TEST_MAP.md), X-11.1, X-13.1, X-13.2
  * @remarks
@@ -90,6 +90,20 @@ export function registerLetterRoutes(
   );
   app.get('/api/letter-batches/:id/files', async req =>
     d.svc.files(await d.principalOf(req), id(req)),
+  );
+  app.get('/api/letters/:id/letter.pdf', async (req, reply) =>
+    reply
+      .header('content-type', 'application/pdf')
+      .header('content-disposition', 'inline; filename="letter.pdf"')
+      .header('cache-control', 'no-store')
+      .send(await d.svc.letterPdf(await d.principalOf(req), id(req))),
+  );
+  app.get('/api/letter-batches/:id/letters.pdf', async (req, reply) =>
+    reply
+      .header('content-type', 'application/pdf')
+      .header('content-disposition', 'inline; filename="letters.pdf"')
+      .header('cache-control', 'no-store')
+      .send(await d.svc.batchPdf(await d.principalOf(req), id(req))),
   );
   app.post('/api/letters/:id/address-review', async req =>
     d.svc.reviewAddress(await d.principalOf(req), id(req), req.body),
