@@ -1,3 +1,13 @@
+## 2026-10-20 letters: certified mail record
+
+- Each letter can now hold a certified mail tracking number and the date on the return receipt.
+- 7 CFR 275.12(g)(1)(ii) counts only certified mail with a return receipt toward a finding that a household refused to cooperate with a QC review.
+- New route `POST /api/letters/:id/certified-mail`. It needs the `letter:send` permission and a letter that has been mailed.
+- A return receipt date needs the tracking number first, and cannot be before the mailing date.
+- Letters still go by mail only. Text and email reminders already follow each household's consent through the notification service.
+- No screen records certified mail yet.
+- The extra test is in `test/delaware.letters.test.ts`.
+
 ## 2026-10-19 working rules: JAWN code may be copied in
 
 - CLAUDE.md now allows copying JAWN code (the owner's own code). Before, JAWN was background reading only.

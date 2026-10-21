@@ -247,7 +247,36 @@ test('letters: returned mail is recorded against the case; a case without an add
     ['no mailing address'],
   );
 
+  await assert.rejects(
+    w.letters.recordCertifiedMail(r1, run.letterIds[0], {
+      trackingNumber: '9407 1000 0000 0000 0000 00',
+    }),
+    /has been mailed/,
+    'an unmailed letter cannot have certified mail recorded',
+  );
   const batch = await w.letters.createBatch(r1, run.letterIds);
+  await assert.rejects(
+    w.letters.recordCertifiedMail(r1, run.letterIds[0], {
+      returnReceiptOn: '2026-10-20',
+    }),
+    /tracking number/,
+    'a return receipt needs the tracking number first',
+  );
+  await w.letters.recordCertifiedMail(r1, run.letterIds[0], {
+    trackingNumber: '9407 1000 0000 0000 0000 00',
+  });
+  await w.letters.recordCertifiedMail(r1, run.letterIds[0], {
+    returnReceiptOn: '2026-10-20',
+  });
+  const cm = await w.db.query(
+    'SELECT certified_tracking_number, return_receipt_on FROM letters WHERE id=$1',
+    [run.letterIds[0]],
+  );
+  assert.equal(
+    (cm as any).rows[0].certified_tracking_number,
+    '9407 1000 0000 0000 0000 00',
+  );
+  assert.ok((cm as any).rows[0].return_receipt_on);
   await assert.rejects(
     w.letters.markReturned(r1, run.letterIds[0], {
       returnedOn: '2026-11-02',

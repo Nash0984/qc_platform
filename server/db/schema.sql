@@ -695,6 +695,9 @@ CREATE TABLE IF NOT EXISTS letters (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS letters_case ON letters (agency_id, case_id);
+-- 7 CFR 275.12(g)(1)(ii): only certified mail with a return receipt counts toward a finding that a household refused to cooperate. These two fields hold the proof.
+ALTER TABLE letters ADD COLUMN IF NOT EXISTS certified_tracking_number TEXT;
+ALTER TABLE letters ADD COLUMN IF NOT EXISTS return_receipt_on DATE;
 
 
 -- ===== Language access: household language choices (with where each came from), interpreter requests, the plain-language word list, and a saved check record for each letter.

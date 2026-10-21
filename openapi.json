@@ -1681,6 +1681,20 @@
         "responses": {"200": {"description": "Default Response"}}
       }
     },
+    "/api/letters/{id}/certified-mail": {
+      "post": {
+        "tags": ["letters"],
+        "parameters": [
+          {
+            "schema": {"type": "string"},
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {"200": {"description": "Default Response"}}
+      }
+    },
     "/api/letters/{id}/returned": {
       "post": {
         "tags": ["letters"],
