@@ -40,12 +40,12 @@ test('every tracked source file is checked, and REUSE.toml covers none of them',
     '.githooks/pre-commit',
     'portal/vite.config.ts',
     'portal/index.html',
-    'portal/src/index.css',
+    'portal/index.css',
     'design/make.py',
   ])
     assert.ok(files.includes(f), `${f} is checked`);
   assert.ok(
-    !files.some(f => f.startsWith('portal/src/components/ui/')),
+    !files.some(f => f.startsWith('portal/components/ui/')),
     'third-party shadcn/ui files are skipped',
   );
   assert.deepEqual(
@@ -61,7 +61,7 @@ test('comment syntax comes from the extension, or from a shebang on a file with 
 });
 test('@module is the path below the source root, without extension', () => {
   assert.equal(expectedModule('server/domain/identity.ts'), 'domain/identity');
-  assert.equal(expectedModule('portal/src/pages/people.tsx'), 'pages/people');
+  assert.equal(expectedModule('portal/pages/people.tsx'), 'pages/people');
   assert.equal(expectedModule('test/headers.test.ts'), 'headers.test');
   assert.equal(
     expectedModule('scripts/scan_secrets.ts'),

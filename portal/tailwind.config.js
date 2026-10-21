@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tailwind CSS settings for the web app: the files to scan, the 14px minimum text size, and colors read from the USWDS tokens in src/index.css.
+ * @file Tailwind CSS settings for the web app: the files to scan, the 14px minimum text size, and colors read from the USWDS tokens in index.css.
  * @module portal/tailwind.config
  * @remarks
  * Data handled: none.
@@ -14,7 +14,11 @@ const c = v =>
   `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
 module.exports = {
   darkMode: ['class'],
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  content: [
+    './index.html',
+    './{components,lib,pages}/**/*.{js,ts,jsx,tsx}',
+    './*.{ts,tsx}',
+  ],
   theme: {
     extend: {
       // Nothing on screen is smaller than 14px (USWDS minimum for supporting text).

@@ -147,7 +147,7 @@
       "evidence": [
         {
           "type": "code",
-          "ref": "portal/src/components/app/shell.tsx"
+          "ref": "portal/components/app/shell.tsx"
         }
       ]
     },

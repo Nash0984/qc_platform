@@ -1,6 +1,6 @@
 # Design tokens
 
-Source of truth: `portal/src/index.css`. Built on USWDS 3.14.0 (precompiled CSS) with Public Sans. Light theme only for now; the dark theme is built last and is not yet defined.
+Source of truth: `portal/index.css`. Built on USWDS 3.14.0 (precompiled CSS) with Public Sans. Light theme only for now; the dark theme is built last and is not yet defined.
 
 ## Two layers
 

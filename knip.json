@@ -11,12 +11,12 @@
       "entry": ["scripts/*.ts", "tools/**/*.ts", "test/**/*.test.ts"]
     },
     "portal": {
-      "project": ["src/**/*.{ts,tsx}"]
+      "project": ["**/*.{ts,tsx}"]
     }
   },
   "ignoreBinaries": ["ruff", "shellcheck", "shfmt", "reuse", "openssl"],
   "ignoreIssues": {
-    "portal/src/components/ui/**": ["exports"]
+    "portal/components/ui/**": ["exports"]
   },
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["@fontsource/dm-mono"]
