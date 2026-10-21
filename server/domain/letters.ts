@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a saved check record and delivered language for each letter, a contact record entry for each letter, returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).
+ * @file Manages letter templates (versioned, translation-reviewed for non-English, approved by someone other than the author) and generates merged letters for cases, print and mail-house files, a saved check record and delivered language for each letter, a contact record entry for each letter, a tagged PDF of each letter saved when its print batch is made (and a joined PDF of the whole batch for printing), returned-mail tracking (a returned letter raises an alert to the case owners), and certified mail records (tracking number and return receipt date).
  * @module domain/letters
  * @see DE-4; DE-4.1; DE-4.2; DE-4.3; DE-4.4; DE-4.5; DE-4.6; X-11.1; X-13.1; X-13.2; X-13.3
  * @remarks
- * Data handled: household head name and mailing address are merged into letters and stored as plain text in the letters table; the address is sent to the State's configured change-of-address provider (none by default) and the result, any suggested address and the reviewer's decision are stored with the letter; protection is case-visibility checks and the audit log, not encryption here; mail-house CSV cells are neutralised against formula injection.
- * Access: `letter:edit` to write templates; `letter:approve` to approve and review translations; `letter:send` to preview, generate, batch, list mailed letters, mark returned and record certified mail; each case must be readable by the user.
+ * Data handled: household head name and mailing address are merged into letters and stored as plain text in the letters table; the address is sent to the State's configured change-of-address provider (none by default) and the result, any suggested address and the reviewer's decision are stored with the letter; protection is case-visibility checks and the audit log, not encryption here; mail-house CSV cells are neutralised against formula injection; the saved letter PDFs hold the same name, address and text as bytes in the letter_pdfs table (append-only, with a SHA-256 fingerprint), separate from the letters table.
+ * Access: `letter:edit` to write templates; `letter:approve` to approve and review translations; `letter:send` to preview, generate, batch, view letter and batch PDFs, list mailed letters, mark returned and record certified mail; each case must be readable by the user.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -23,6 +23,15 @@ import {createHash} from 'node:crypto';
 import {gradeLevel} from './reading_level.js';
 import type {LanguageAccessService} from './language_access.js';
 import type {NoticeClockService} from './notice_clocks.js';
+import {
+  esc,
+  LETTER_FONTS,
+  letterBlockHtml,
+  makeLetterPdfs,
+  mergePdfs,
+  pdfHash,
+  type LetterPage,
+} from './letters_pdf.js';
 
 /** A date column comes back from the database as a Date; letters and files must show it as YYYY-MM-DD. */
 const ymd = (v: unknown): string =>
@@ -58,15 +67,24 @@ export const TemplateSchema = z
   })
   .strict();
 
-const esc = (s: string) =>
-  s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 /** Spreadsheet programs run cells that start with these characters as formulas. */
 const csv = (s: string | null) =>
   `"${(s ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+
+/** "verification request" becomes "Verification request". */
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The columns policy.canReadCase needs, selected next to a letter. */
+const CASE_ACCESS =
+  'c.id AS case_id, c.reviewer_id, c.office, c.stage, c.cleared_by, u.supervisor_id AS reviewer_supervisor_id';
+const caseAccess = (r: any) => ({
+  id: r.case_id,
+  reviewer_id: r.reviewer_id,
+  office: r.office,
+  stage: r.stage,
+  cleared_by: r.cleared_by,
+  reviewer_supervisor_id: r.reviewer_supervisor_id,
+});
 
 export function unknownFields(body: string): string[] {
   return [
@@ -603,12 +621,19 @@ export class LetterService {
         `${waiting.length} letter(s) have an address that moved or cannot be delivered. A person must decide on each address before it is mailed.`,
         409,
       );
+    // The PDFs are made first. If the PDF browser is missing, nothing has been written and the batch is not made.
+    const rtl = await this.lang.rtlLanguages();
+    const pdfs = await makeLetterPdfs(rows.map(l => this.pageOf(l, rtl)));
     const batchId = randomUUID();
     await this.db.query(
       'INSERT INTO letter_batches (id,agency_id,created_by,letter_count) VALUES ($1,$2,$3,$4)',
       [batchId, this.cfg.agencyId, p.id, rows.length],
     );
-    for (const l of rows) {
+    for (const [i, l] of rows.entries()) {
+      await this.db.query(
+        'INSERT INTO letter_pdfs (letter_id,agency_id,pdf,sha256) VALUES ($1,$2,$3,$4)',
+        [l.id, this.cfg.agencyId, pdfs[i], pdfHash(pdfs[i])],
+      );
       await this.db.query(
         "UPDATE letters SET status='batched', batch_id=$2 WHERE id=$1",
         [l.id, batchId],
@@ -629,6 +654,77 @@ export class LetterService {
     return {batchId, ...(await this.files(p, batchId))};
   }
 
+  private pageOf(
+    r: {
+      kind: string;
+      language: string;
+      address: string | null;
+      rendered: string;
+    },
+    rtl: Set<string>,
+  ): LetterPage {
+    return {
+      title: sentence(r.kind.replace(/_/g, ' ')),
+      language: r.language,
+      rtl: rtl.has(r.language),
+      returnAddress: this.settings().letters.returnAddress,
+      address: r.address,
+      rendered: r.rendered,
+    };
+  }
+
+  /** One letter as a PDF. A letter in a batch gives the PDF saved when the batch was made, byte for byte. A letter not yet in a batch gives a fresh preview that is not saved. */
+  async letterPdf(p: Principal, letterId: string) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
+      return this.deny(p, 'letter.pdf', 'no permission to view letters');
+    z.string().uuid().parse(letterId);
+    const l = await one<any>(
+      this.db,
+      `SELECT l.kind, l.language, l.address, l.rendered, ${CASE_ACCESS}
+         FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id
+        WHERE l.id=$1 AND l.agency_id=$2`,
+      [letterId, this.cfg.agencyId],
+    );
+    if (!l || !this.policy.canReadCase(p, caseAccess(l)).allow)
+      throw new DomainError('not_found', 'Letter not found', 404);
+    const saved = await one<any>(
+      this.db,
+      'SELECT pdf FROM letter_pdfs WHERE letter_id=$1 AND agency_id=$2',
+      [letterId, this.cfg.agencyId],
+    );
+    const pdf: Uint8Array =
+      saved?.pdf ??
+      (
+        await makeLetterPdfs([this.pageOf(l, await this.lang.rtlLanguages())])
+      )[0];
+    await this.log(p, 'letter.pdf', letterId, {saved: Boolean(saved)});
+    return pdf;
+  }
+
+  /** Every letter of a batch as one PDF, from the PDFs saved when the batch was made, in the order the batch was made. */
+  async batchPdf(p: Principal, batchId: string) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
+      return this.deny(p, 'letter.pdf', 'no permission to view letters');
+    z.string().uuid().parse(batchId);
+    const rows = await q<any>(
+      this.db,
+      `SELECT f.pdf, ${CASE_ACCESS}
+         FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id
+         JOIN letter_pdfs f ON f.letter_id=l.id
+        WHERE l.batch_id=$1 AND l.agency_id=$2 ORDER BY l.created_at, l.id`,
+      [batchId, this.cfg.agencyId],
+    );
+    if (!rows.length)
+      throw new DomainError('not_found', 'Batch not found', 404);
+    const shown = rows.filter(
+      r => this.policy.canReadCase(p, caseAccess(r)).allow,
+    );
+    if (!shown.length)
+      throw new DomainError('not_found', 'Batch not found', 404);
+    await this.log(p, 'letter.pdf', batchId, {letters: shown.length});
+    return mergePdfs(shown.map(r => r.pdf));
+  }
+
   /** Print-ready file (one letter per page) and mail-house file (one row per letter). */
   async files(p: Principal, batchId: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
@@ -642,13 +738,8 @@ export class LetterService {
       throw new DomainError('not_found', 'Batch not found', 404);
     const rtl = await this.lang.rtlLanguages();
     const printHtml =
-      `<!doctype html><meta charset="utf-8"><title>Letters ${esc(batchId)}</title><style>.l{page-break-after:always;white-space:pre-wrap;font:12pt 'Noto Sans','Noto Sans CJK SC','Noto Naskh Arabic',serif;margin:1in}</style>` +
-      rows
-        .map(
-          r =>
-            `<div class="l" lang="${esc(r.language)}" dir="${rtl.has(r.language) ? 'rtl' : 'ltr'}"><div>${esc(this.settings().letters.returnAddress)}</div><br><div>${esc(r.address)}</div><br>${esc(r.rendered)}</div>`,
-        )
-        .join('\n');
+      `<!doctype html><meta charset="utf-8"><title>Letters ${esc(batchId)}</title><style>.l{page-break-after:always;white-space:pre-wrap;font:12pt ${LETTER_FONTS};margin:1in}</style>` +
+      rows.map(r => letterBlockHtml(this.pageOf(r, rtl))).join('\n');
     const mailHouseCsv = [
       'review_no,kind,template_version,address,sent_on,response_due',
       ...rows.map(r =>

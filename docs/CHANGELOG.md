@@ -1,3 +1,14 @@
+## 2026-10-21 letters: every letter and batch as a PDF, with a viewer
+
+- Each letter is now a PDF. The PDF is made when the print batch is made and saved with a SHA-256 fingerprint in the new `letter_pdfs` table. It cannot be changed or deleted.
+- New routes `GET /api/letters/:id/letter.pdf` and `GET /api/letter-batches/:id/letters.pdf`. Both need `letter:send` and access to the case. A letter not yet in a batch gets a fresh PDF that is not saved.
+- Buttons: View letter (PDF) on each prepared letter and on each Mailed letters row, and View all letters in this batch (PDF) once a batch is made.
+- The viewer opens as a dialog on the same page. It has page, zoom, download and print controls.
+- Each saved letter PDF is a tagged PDF (Section 508) with title, language and the PDF/UA-1 marker. veraPDF 1.28.2 passes it in English, Spanish, Chinese and Arabic. The joined batch PDF loses the tags, so it is a printing copy only.
+- The server needs the Playwright Chromium browser and Noto fonts. Without the browser, the routes answer 503 with a message to ask the administrator. See README, "Run it".
+- Libraries: playwright-core 1.64.1 (makes the PDF), pdf-lib 1.17.1 (joins PDFs, adds the PDF/UA marker), react-pdf 11.0.0 with pdfjs-dist 6.3.289 (the viewer and its worker file).
+- The extra test is in `test/delaware.letters.test.ts`.
+
 ## 2026-10-20 letters: Mailed letters tab, and open tabs stay in the address
 
 - Letters has a new tab, Mailed letters. It lists letters that went out in a print batch, with the certified mail tracking number, the receipt date and any return.

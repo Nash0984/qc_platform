@@ -9,15 +9,19 @@
  * Data handled: synthetic test data only (fabricated names and mailing addresses in merged letters).
  * Access: enforced by the application under test; the tests run as administrator, supervisor and reviewer roles.
  */
-import {test} from 'node:test';
+import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {LetterService} from '../server/domain/letters.js';
+import {closePdfBrowser, pdfHash} from '../server/domain/letters_pdf.js';
+import {PDFDocument, PDFName} from 'pdf-lib';
 import {LanguageAccessService} from '../server/domain/language_access.js';
 import {NoticeClockService} from '../server/domain/notice_clocks.js';
 import {AlertService} from '../server/domain/alerts.js';
 import type {Principal} from '../server/policy/permissions.js';
+
+after(closePdfBrowser);
 
 async function world() {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
@@ -203,6 +207,76 @@ test('letters: merged content is right, the due date skips weekends and state ho
   await assert.rejects(
     w.letters.createBatch(r1, made.letterIds),
     'the same letters cannot be batched twice',
+  );
+});
+
+test('letters: A-62 a batch saves one PDF per letter that never changes; a letter outside a batch gives a fresh preview; the batch PDF joins the saved ones', async () => {
+  const w = await world();
+  const policy = await w.P('policy@demo.example'),
+    sup = await w.P('supervisor@demo.example'),
+    r1 = await w.P('reviewer1@demo.example');
+  const tid = (await w.letters.createTemplate(policy, tmpl())).id;
+  await w.letters.approveTemplate(sup, tid);
+  const cases = (await w.svc.list(r1)).slice(0, 2);
+  const made = await w.letters.generate(r1, {
+    items: cases.map((c: any) => ({
+      caseId: c.id,
+      kind: 'verification_request' as const,
+    })),
+    sentOn: '2026-10-14',
+  });
+  const [first, second] = made.letterIds;
+  // Before the batch: a fresh PDF, nothing saved.
+  const preview = await w.letters.letterPdf(r1, first);
+  assert.equal(Buffer.from(preview).subarray(0, 5).toString(), '%PDF-');
+  assert.equal(
+    ((await w.db.query('SELECT 1 FROM letter_pdfs')) as any).rows.length,
+    0,
+    'a preview is not saved',
+  );
+  await w.letters.createBatch(r1, made.letterIds);
+  const saved = (
+    (await w.db.query('SELECT letter_id, pdf, sha256 FROM letter_pdfs')) as any
+  ).rows;
+  assert.equal(saved.length, 2, 'one saved PDF per letter');
+  for (const row of saved)
+    assert.equal(
+      row.sha256,
+      pdfHash(row.pdf),
+      'the saved fingerprint matches the bytes',
+    );
+  // After the batch: the saved bytes, every time.
+  const again = await w.letters.letterPdf(r1, first);
+  assert.equal(
+    pdfHash(again),
+    saved.find((x: any) => x.letter_id === first).sha256,
+    'a batched letter gives the PDF saved with the batch',
+  );
+  // The PDF is tagged (reading order for screen readers), names its language and carries the PDF/UA-1 metadata block.
+  const doc = await PDFDocument.load(again);
+  assert.equal(doc.getPageCount(), 1);
+  assert.ok(doc.catalog.get(PDFName.of('StructTreeRoot')), 'tagged PDF');
+  assert.ok(doc.catalog.get(PDFName.of('Metadata')), 'PDF/UA-1 metadata');
+  assert.match(String(doc.catalog.get(PDFName.of('Lang'))), /en/);
+  const batchId = (
+    (await w.db.query('SELECT batch_id FROM letters WHERE id=$1', [
+      second,
+    ])) as any
+  ).rows[0].batch_id;
+  const all = await PDFDocument.load(await w.letters.batchPdf(r1, batchId));
+  assert.equal(all.getPageCount(), 2, 'the batch PDF has one page per letter');
+  // Saved PDFs cannot be changed or removed.
+  await assert.rejects(
+    w.db.query("UPDATE letter_pdfs SET pdf='\\x00'::bytea WHERE letter_id=$1", [
+      first,
+    ]),
+  );
+  await assert.rejects(
+    w.db.query('DELETE FROM letter_pdfs WHERE letter_id=$1', [first]),
+  );
+  // Without letter:send nothing opens.
+  await assert.rejects(
+    w.letters.letterPdf(await w.P('policy@demo.example'), first),
   );
 });
 
