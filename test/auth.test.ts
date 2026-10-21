@@ -204,7 +204,7 @@ test('wrong authenticator codes lock the account, and a password sign-in does no
 });
 
 async function enrolledReviewer(email: string) {
-  const {auth, db} = await setup();
+  const {cfg, auth, db} = await setup();
   await auth.createUser({
     email,
     name: 'T',
@@ -219,7 +219,15 @@ async function enrolledReviewer(email: string) {
     const token = (await auth.login(email, PW, {})).token;
     return {...(await auth.getSession(token))!, token};
   };
-  return {auth, db, secret: en.secret, codes: rc.recoveryCodes, pendingSession};
+  const {maxFailures} = cfg.auth.lockout;
+  return {
+    auth,
+    db,
+    maxFailures,
+    secret: en.secret,
+    codes: rc.recoveryCodes,
+    pendingSession,
+  };
 }
 
 /** Runs fn with the clock one TOTP step ahead, so the code made at enrolment is not a replay. */
@@ -235,10 +243,11 @@ async function nextStep<T>(fn: (later: number) => Promise<T>): Promise<T> {
 }
 
 test('a session opened before the lock cannot keep guessing, and a right code does not lift the lock', async () => {
-  const {auth, secret, pendingSession} = await enrolledReviewer('lk@x.gov');
+  const {auth, secret, maxFailures, pendingSession} =
+    await enrolledReviewer('lk@x.gov');
   const first = await pendingSession();
   const second = await pendingSession();
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < maxFailures; i++)
     await assert.rejects(
       () => auth.verifyTotp(first, '000000', 'login'),
       (e: any) => e.code === 'bad_code',
@@ -262,9 +271,10 @@ test('a session opened before the lock cannot keep guessing, and a right code do
 });
 
 test('wrong recovery codes lock the account, and a right one is refused during the lock', async () => {
-  const {auth, codes, pendingSession} = await enrolledReviewer('rc@x.gov');
+  const {auth, db, codes, maxFailures, pendingSession} =
+    await enrolledReviewer('rc@x.gov');
   const first = await pendingSession();
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < maxFailures; i++)
     await assert.rejects(
       () => auth.verifyRecovery(first, 'aaaaa-aaaaa'),
       (e: any) => e.code === 'bad_code',
@@ -273,6 +283,15 @@ test('wrong recovery codes lock the account, and a right one is refused during t
     () => auth.verifyRecovery(first, codes[0]),
     (e: any) => e.code === 'locked',
   );
+  // A wrong code during the lock gets the same answer and does not move the count.
+  await assert.rejects(
+    () => auth.verifyRecovery(first, 'bbbbb-bbbbb'),
+    (e: any) => e.code === 'locked',
+  );
+  const u: any = (
+    await db.query("SELECT failed_attempts FROM users WHERE email='rc@x.gov'")
+  ).rows[0];
+  assert.equal(Number(u.failed_attempts), 0);
 });
 
 test('a lock that starts after the early check still refuses a right code', async () => {
