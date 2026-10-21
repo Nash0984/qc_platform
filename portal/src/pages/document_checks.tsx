@@ -12,7 +12,7 @@
 import {useRef, useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, errText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
@@ -522,13 +522,19 @@ function WageLoad() {
 /** Four separate jobs, one tab each, so each has its own heading and action. */
 export default function DocumentChecks() {
   const wage = has('wage:load');
+  const [tab, setTab] = useUrlTab('measure', [
+    'measure',
+    'income',
+    'restricted',
+    ...(wage ? ['wage'] : []),
+  ]);
   return (
     <div>
       <PageHead
         title="Document checks"
         sub="Measure the document checks and set the income verification rules."
       />
-      <Tabs defaultValue="measure">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
           <TabsTrigger value="measure">Measure the checks</TabsTrigger>
           <TabsTrigger value="income">Income settings</TabsTrigger>

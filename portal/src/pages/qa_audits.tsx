@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtM, errText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -427,6 +427,7 @@ function Feedback() {
 
 export default function QaAudits() {
   const lead = has('sample:manage');
+  const [tab, setTab] = useUrlTab('audits', ['audits', 'shares', 'feedback']);
   return (
     <div>
       <PageHead
@@ -435,7 +436,7 @@ export default function QaAudits() {
       />
       <Panel>
         {lead ? (
-          <Tabs defaultValue="audits">
+          <Tabs value={tab} onValueChange={setTab}>
             <TabsList>
               <TabsTrigger value="audits">Audits</TabsTrigger>
               <TabsTrigger value="shares">How many to audit</TabsTrigger>

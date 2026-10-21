@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Letters to sampled households: choose cases and prepare letters or a print batch, manage approved templates (non-English ones need a translation review), and record a household's consent to be contacted.
+ * @file Letters to sampled households: choose cases and prepare letters or a print batch, list mailed letters (record certified mail proof, mark a letter returned), manage approved templates (non-English ones need a translation review), and record a household's consent to be contacted.
  * @module pages/letters
  * @see X-13.3
  * @remarks
- * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
- * Access: letter:send, letter:edit or letter:approve to open the page; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
+ * Data handled: Household head names and case numbers; mailing addresses shown when the mail check flags a move or a bad address; the Mailed letters tab shows each mailed letter's review number and certified mail tracking number; the Contact permission tab collects a phone number, email or mailing address and quiet hours. All go to the server; nothing is kept in the browser.
+ * Access: letter:send, letter:edit or letter:approve to open the page; the Mailed letters tab and its two actions need letter:send; writing templates needs letter:edit; approving them and reviewing translations needs letter:approve. Languages, legal wording and the reading limit are on the Language access page. Enforced by App and the server.
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {api, fmtD, has} from '@/lib/api';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {
@@ -40,6 +40,14 @@ import {
   Panel,
 } from '@/components/app/bits';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 const KIND: Record<string, string> = {
   interview_request: 'Interview request',
@@ -60,23 +68,40 @@ const FIELDS = [
   'return_address',
 ];
 const err = (e: unknown) => toast.error((e as Error).message);
+/** Today in the person's own time zone as YYYY-MM-DD, the value a date field takes (the UTC date is wrong after 8 pm Eastern). */
+const today = () => new Date().toLocaleDateString('en-CA');
 
 export default function Letters({go}: {go?: (to: string) => void}) {
+  const sendLetters = has('letter:send');
+  const [tab, setTab] = useUrlTab('send', [
+    'send',
+    ...(sendLetters ? ['mailed'] : []),
+    'templates',
+    'consent',
+  ]);
   return (
     <>
       <PageHead
         title="Letters"
         sub="Letters to the households in your sample. A supervisor approves each template before it can be used."
       />
-      <Tabs defaultValue="send">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
           <TabsTrigger value="send">Prepare letters</TabsTrigger>
+          {sendLetters && (
+            <TabsTrigger value="mailed">Mailed letters</TabsTrigger>
+          )}
           <TabsTrigger value="templates">Templates</TabsTrigger>
           <TabsTrigger value="consent">Contact permission</TabsTrigger>
         </TabsList>
         <TabsContent value="send">
           <Send go={go} />
         </TabsContent>
+        {sendLetters && (
+          <TabsContent value="mailed">
+            <Mailed />
+          </TabsContent>
+        )}
         <TabsContent value="templates">
           <Templates />
         </TabsContent>
@@ -537,6 +562,268 @@ function AddressDecision({
         </Form>
       )}
     </div>
+  );
+}
+
+/** Letters that have gone out. Each row can record the certified mail proof or mark the letter as returned. */
+function Mailed() {
+  const {data, error, loading, reload} = useApi<any[]>('/api/letters/mailed');
+  const [act, setAct] = useState<{
+    kind: 'certified' | 'returned';
+    row: any;
+  } | null>(null);
+  const [tracking, setTracking] = useState('');
+  const [receipt, setReceipt] = useState('');
+  const [cameBack, setCameBack] = useState('');
+  const [reason, setReason] = useState('');
+  const row = act?.row;
+  const certified = useCheck([
+    [
+      'any',
+      tracking.trim() || receipt,
+      'Enter the tracking number, the receipt date, or both',
+    ],
+    [
+      'tracking',
+      !tracking.trim() || /^[A-Za-z0-9 -]{8,40}$/.test(tracking.trim()),
+      'Enter the tracking number from the mail receipt, 8 to 40 letters, numbers, spaces or dashes',
+    ],
+    [
+      'receipt',
+      !receipt || tracking.trim(),
+      'Enter the tracking number first. A receipt date needs it',
+    ],
+    [
+      'before',
+      !receipt || !row || receipt >= row.sentOn,
+      'The receipt date cannot be before the day the letter was mailed',
+    ],
+  ]);
+  const returned = useCheck([
+    ['on', cameBack, 'Enter the date the letter came back'],
+    [
+      'reason',
+      reason.trim().length >= 3,
+      'Write why it came back, at least 3 characters',
+    ],
+  ]);
+  if (loading) return <Loading />;
+  if (error) return <ErrorBox e={error} />;
+  const rows = data ?? [];
+  const open = (kind: 'certified' | 'returned', r: any) => {
+    setTracking(r.certifiedTrackingNumber ?? '');
+    setReceipt(r.returnReceiptOn ?? '');
+    setCameBack(today());
+    setReason('');
+    setAct({kind, row: r});
+  };
+  const save = async (path: string, body: object, done: string) => {
+    try {
+      await api('POST', `/api/letters/${row.id}/${path}`, body);
+      toast.success(done);
+      setAct(null);
+      await reload();
+    } catch (e) {
+      err(e);
+    }
+  };
+  return (
+    <Panel title="Mailed letters">
+      <p className="mb-3 max-w-3xl">
+        Letters that went out in a print batch. A household can be found to have
+        refused to cooperate only if the notice went by certified mail with a
+        return receipt (7 CFR 275.12). Record the tracking number when you mail
+        the letter and the receipt date when it comes back.
+      </p>
+      {rows.length === 0 ? (
+        <Empty>
+          No letters have been mailed yet. After you make a print batch on
+          Prepare letters, the letters appear here.
+        </Empty>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Case and letter</TableHead>
+              <TableHead>Mailed on</TableHead>
+              <TableHead>Certified mail</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map(r => (
+              <TableRow key={r.id}>
+                <TableCell>
+                  <span className="whitespace-nowrap font-bold">
+                    {r.reviewNo}
+                  </span>
+                  <br />
+                  {KIND[r.kind] ?? r.kind}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {fmtD(r.sentOn)}
+                </TableCell>
+                <TableCell>
+                  {r.certifiedTrackingNumber ? (
+                    <>
+                      {r.certifiedTrackingNumber}
+                      <br />
+                      {r.returnReceiptOn
+                        ? `Receipt ${fmtD(r.returnReceiptOn)}`
+                        : 'No receipt yet'}
+                    </>
+                  ) : (
+                    'Not recorded'
+                  )}
+                </TableCell>
+                <TableCell>
+                  {r.status === 'returned' ? (
+                    <>
+                      <Chip tone="warn">Came back</Chip>
+                      <br />
+                      {fmtD(r.returnedOn)}: {r.returnReason}
+                    </>
+                  ) : (
+                    <Chip tone="ok">Mailed</Chip>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {r.status === 'batched' && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => open('certified', r)}
+                        aria-label={`Record certified mail for case ${r.reviewNo}`}
+                      >
+                        Record certified mail
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => open('returned', r)}
+                        aria-label={`Mark the ${KIND[r.kind] ?? r.kind} for case ${r.reviewNo} as returned`}
+                      >
+                        Mark as returned
+                      </Button>
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      <Dialog open={!!act} onOpenChange={o => !o && setAct(null)}>
+        <DialogContent>
+          {act?.kind === 'certified' ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  Record certified mail for case {row?.reviewNo}
+                </DialogTitle>
+                <DialogDescription>
+                  Enter the tracking number now. Come back to add the receipt
+                  date when the return receipt arrives.
+                </DialogDescription>
+              </DialogHeader>
+              <Form
+                check={certified}
+                onSubmit={certified.submit(() =>
+                  save(
+                    'certified-mail',
+                    {
+                      ...(tracking.trim()
+                        ? {trackingNumber: tracking.trim()}
+                        : {}),
+                      ...(receipt ? {returnReceiptOn: receipt} : {}),
+                    },
+                    'Certified mail saved',
+                  ),
+                )}
+              >
+                <TextField
+                  label="Tracking number"
+                  optional
+                  id={certified.id('tracking')}
+                  error={certified.err('tracking')}
+                  value={tracking}
+                  onChange={e => setTracking(e.target.value)}
+                />
+                <TextField
+                  label="Date the return receipt came back"
+                  optional
+                  type="date"
+                  id={certified.id('receipt')}
+                  error={certified.err('receipt') ?? certified.err('before')}
+                  value={receipt}
+                  onChange={e => setReceipt(e.target.value)}
+                />
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setAct(null)}
+                  >
+                    Close without saving
+                  </Button>
+                  <Button type="submit">Save certified mail</Button>
+                </DialogFooter>
+              </Form>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  Mark the letter for case {row?.reviewNo} as returned
+                </DialogTitle>
+                <DialogDescription>
+                  This tells the reviewer the household did not get the letter.
+                  It cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <Form
+                check={returned}
+                onSubmit={returned.submit(() =>
+                  save(
+                    'returned',
+                    {returnedOn: cameBack, reason: reason.trim()},
+                    'Letter marked as returned',
+                  ),
+                )}
+              >
+                <TextField
+                  label="Date it came back"
+                  type="date"
+                  id={returned.id('on')}
+                  error={returned.err('on')}
+                  value={cameBack}
+                  onChange={e => setCameBack(e.target.value)}
+                />
+                <TextField
+                  label="Reason it came back"
+                  id={returned.id('reason')}
+                  error={returned.err('reason')}
+                  value={reason}
+                  onChange={e => setReason(e.target.value)}
+                />
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setAct(null)}
+                  >
+                    Keep the letter as mailed
+                  </Button>
+                  <Button type="submit">Mark as returned</Button>
+                </DialogFooter>
+              </Form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </Panel>
   );
 }
 

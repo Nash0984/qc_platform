@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, fmtM, errText} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -365,6 +365,10 @@ export default function QaFollowUp({go}: {go?: (to: string) => void}) {
   // While no QA error exists, the rate and accountability tabs would only repeat "nothing yet", so they stay hidden.
   const any = useApi<any[]>(manage ? '/api/qa/errors' : null);
   const none = manage && !any.loading && !any.error && !any.data?.length;
+  const [tab, setTab] = useUrlTab(
+    'errors',
+    none ? ['errors', 'causes'] : ['errors', 'rates', 'who', 'causes'],
+  );
   const empty = (
     <div className="px-2 py-6 text-center">
       <p className="text-muted-foreground">
@@ -394,7 +398,7 @@ export default function QaFollowUp({go}: {go?: (to: string) => void}) {
             empty={<Empty>You owe no QA corrections right now.</Empty>}
           />
         ) : (
-          <Tabs defaultValue="errors">
+          <Tabs value={tab} onValueChange={setTab}>
             <TabsList>
               <TabsTrigger value="errors">Errors and corrections</TabsTrigger>
               {!none && <TabsTrigger value="rates">Error rates</TabsTrigger>}

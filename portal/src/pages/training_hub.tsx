@@ -11,7 +11,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
 import {
@@ -51,10 +51,8 @@ const err = (e: unknown) => toast.error((e as Error).message);
 /** Training: take lessons, see what is assigned to you, and (for supervisors) assign training and see which errors need it. */
 export default function TrainingHub({go}: {go: (t: string) => void}) {
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState('mine');
   const manage = has('training:manage');
   const author = has('training:author') || has('training:verify');
-  if (open) return <ModuleView id={open} onBack={() => setOpen(null)} />;
   const tabs: [string, string, boolean][] = [
     ['mine', 'My training', true],
     ['library', 'All lessons', true],
@@ -64,6 +62,11 @@ export default function TrainingHub({go}: {go: (t: string) => void}) {
     ['patterns', 'Error patterns', has('ca:read')],
     ['create', 'Add or check lessons', author],
   ];
+  const [tab, setTab] = useUrlTab(
+    'mine',
+    tabs.filter(t => t[2]).map(t => t[0]),
+  );
+  if (open) return <ModuleView id={open} onBack={() => setOpen(null)} />;
   return (
     <>
       <PageHead title="Training" sub="Lessons on reviewing cases correctly." />

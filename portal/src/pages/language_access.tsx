@@ -13,7 +13,7 @@ import {InterpreterLists} from '@/components/app/interpreter_lists';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {
@@ -47,13 +47,19 @@ const onlyOn = (l: any[] | undefined) =>
   ) as Record<string, string>;
 
 export default function LanguageAccess() {
+  const [tab, setTab] = useUrlTab('languages', [
+    'languages',
+    'reading',
+    'interpreters',
+    'report',
+  ]);
   return (
     <>
       <PageHead
         title="Language access"
         sub="The languages your State uses in letters and other contact, the required wording for each, and help for people who need an interpreter."
       />
-      <Tabs defaultValue="languages">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
           <TabsTrigger value="languages">Languages</TabsTrigger>
           <TabsTrigger value="reading">Plain language</TabsTrigger>

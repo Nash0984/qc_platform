@@ -18,7 +18,7 @@ import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
 import {useEffect, useState} from 'react';
 import {Textarea} from '@/components/ui/textarea';
 import {S, api, has, money, fmtD, fmtM, marks, saveFile, cite} from '@/lib/api';
-import {useApi, useStepUp} from '@/lib/hooks';
+import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
 import {
   Banner,
   DueChip,
@@ -400,13 +400,15 @@ export default function CasePage({
   const {data: C, error, loading, reload} = useApi<any>(`/api/cases/${id}`);
   const stepUp = useStepUp();
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState(() => {
-    try {
-      return sessionStorage.getItem('tab:' + id) || 'overview';
-    } catch {
-      return 'overview';
-    }
-  });
+  const [tab, setTab] = useUrlTab('overview', [
+    'overview',
+    'field',
+    'comp',
+    'findings',
+    'narr',
+    'docs',
+    'record',
+  ]);
   const [addF, setAddF] = useState(false);
   const [savedAt, setSavedAt] = useState<Record<string, string>>({});
   const [comment, setComment] = useState('');
@@ -774,17 +776,7 @@ export default function CasePage({
         </Panel>
       )}
 
-      <Tabs
-        value={tab}
-        onValueChange={v => {
-          setTab(v);
-          try {
-            sessionStorage.setItem('tab:' + id, v);
-          } catch {
-            /* ignore */
-          }
-        }}
-      >
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-3 flex h-auto w-full flex-nowrap justify-start overflow-x-auto">
           {[
             ['overview', 'Overview'],

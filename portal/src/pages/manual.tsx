@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -42,7 +42,11 @@ export default function Manual({
   go?: (to: string) => void;
   caseId?: string;
 }) {
-  const [tab, setTab] = useState('read');
+  const [tab, setTab] = useUrlTab('read', [
+    'read',
+    'flags',
+    ...(has('param:propose') ? ['setup'] : []),
+  ]);
   return (
     <>
       <PageHead

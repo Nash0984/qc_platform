@@ -268,6 +268,19 @@ test('letters: returned mail is recorded against the case; a case without an add
   await w.letters.recordCertifiedMail(r1, run.letterIds[0], {
     returnReceiptOn: '2026-10-20',
   });
+  const mailed = await w.letters.listMailed(r1);
+  assert.equal(mailed.length, 1, 'only the mailed letter is listed');
+  assert.equal(mailed[0].status, 'batched');
+  assert.equal(
+    mailed[0].certifiedTrackingNumber,
+    '9407 1000 0000 0000 0000 00',
+  );
+  assert.equal(mailed[0].returnReceiptOn, '2026-10-20');
+  assert.equal(
+    'reviewer_id' in mailed[0],
+    false,
+    'case access columns stay private',
+  );
   const cm = await w.db.query(
     'SELECT certified_tracking_number, return_receipt_on FROM letters WHERE id=$1',
     [run.letterIds[0]],

@@ -11,7 +11,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD, roleName} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {
   Banner,
   Chip,
@@ -49,13 +49,17 @@ export default function Staff() {
   const rep = has('audit:read') || has('user:admin');
   const work =
     has('case:assign') || has('case:read:state') || has('user:admin');
+  const [tab, setTab] = useUrlTab(work ? 'work' : 'access', [
+    ...(work ? ['work'] : []),
+    ...(rep ? ['access'] : []),
+  ]);
   return (
     <>
       <PageHead
         title="Staff"
         sub="Reviewer grades, current workload, and the list of who can use the system."
       />
-      <Tabs defaultValue={work ? 'work' : 'access'}>
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
           {work && <TabsTrigger value="work">Workload and grades</TabsTrigger>}
           {rep && <TabsTrigger value="access">Who has access</TabsTrigger>}

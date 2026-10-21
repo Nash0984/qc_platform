@@ -12,7 +12,7 @@
 import {useMemo, useState} from 'react';
 import {toast} from 'sonner';
 import {ApiError, api, has, fmtD, fmtM, S} from '@/lib/api';
-import {useApi, useStepUp} from '@/lib/hooks';
+import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {
@@ -1213,10 +1213,11 @@ function SettingsTab() {
 
 /** The extra check list: the work list for people who look at cases, and the settings and evidence for those who govern it. */
 export default function SecondLookList() {
-  const [tab, setTab] = useState(
+  const [tab, setTab] = useUrlTab(
     has('second_look:work') || has('second_look:read') || has('second_look:run')
       ? 'work'
       : 'settings',
+    ['work', 'settings'],
   );
   return (
     <>

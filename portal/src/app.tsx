@@ -69,7 +69,8 @@ import PaymentRate from '@/pages/payment_rate';
 import PolicyChat from '@/pages/policy_chat';
 import {Users, Audit, How, Account} from '@/pages/admin';
 
-const hashPath = () => location.hash.replace(/^#/, '') || '/';
+/** The page path. A query such as `?tab=templates` stays in the address for the page itself and is not part of the route. */
+const hashPath = () => location.hash.replace(/^#/, '').split('?')[0] || '/';
 const homeFor = () => '/';
 /** Old addresses from before the navigation names were made consistent; saved links keep working. */
 const MOVED: Record<string, string> = {
@@ -144,7 +145,9 @@ export default function App() {
   useEffect(() => {
     const k0 = route.split('/').filter(Boolean)[0];
     if (k0 && Object.hasOwn(MOVED, k0))
-      location.replace(`#/${MOVED[k0]}${route.slice(k0.length + 1)}`);
+      location.replace(
+        `#/${MOVED[k0]}${route.slice(k0.length + 1)}${location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''}`,
+      );
   }, [route]);
   useEffect(() => {
     const k = route.split('/').filter(Boolean)[0];
