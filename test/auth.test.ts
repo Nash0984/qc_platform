@@ -203,6 +203,118 @@ test('wrong authenticator codes lock the account, and a password sign-in does no
   );
 });
 
+async function enrolledReviewer(email: string) {
+  const {auth, db} = await setup();
+  await auth.createUser({
+    email,
+    name: 'T',
+    password: PW,
+    roles: ['qc_reviewer'],
+  });
+  const s = await auth.login(email, PW, {});
+  const sess = (await auth.getSession(s.token))!;
+  const en = await auth.startTotpEnroll(sess, email);
+  const rc = await auth.confirmTotpEnroll(sess, currentCode(en.secret), {});
+  const pendingSession = async () => {
+    const token = (await auth.login(email, PW, {})).token;
+    return {...(await auth.getSession(token))!, token};
+  };
+  return {auth, db, secret: en.secret, codes: rc.recoveryCodes, pendingSession};
+}
+
+/** Runs fn with the clock one TOTP step ahead, so the code made at enrolment is not a replay. */
+async function nextStep<T>(fn: (later: number) => Promise<T>): Promise<T> {
+  const later = Date.now() + 30_000;
+  const realNow = Date.now;
+  Date.now = () => later;
+  try {
+    return await fn(later);
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+test('a session opened before the lock cannot keep guessing, and a right code does not lift the lock', async () => {
+  const {auth, secret, pendingSession} = await enrolledReviewer('lk@x.gov');
+  const first = await pendingSession();
+  const second = await pendingSession();
+  for (let i = 0; i < 5; i++)
+    await assert.rejects(
+      () => auth.verifyTotp(first, '000000', 'login'),
+      (e: any) => e.code === 'bad_code',
+    );
+  await assert.rejects(
+    () => auth.verifyTotp(second, '000000', 'login'),
+    (e: any) => e.code === 'locked',
+  );
+  const later = Date.now() + 30_000;
+  const realNow = Date.now;
+  Date.now = () => later;
+  try {
+    await assert.rejects(
+      () => auth.verifyTotp(second, currentCode(secret, later), 'login'),
+      (e: any) => e.code === 'locked',
+    );
+  } finally {
+    Date.now = realNow;
+  }
+  assert.equal((await auth.getSession(second.token))!.stage, 'pending');
+});
+
+test('wrong recovery codes lock the account, and a right one is refused during the lock', async () => {
+  const {auth, codes, pendingSession} = await enrolledReviewer('rc@x.gov');
+  const first = await pendingSession();
+  for (let i = 0; i < 5; i++)
+    await assert.rejects(
+      () => auth.verifyRecovery(first, 'aaaaa-aaaaa'),
+      (e: any) => e.code === 'bad_code',
+    );
+  await assert.rejects(
+    () => auth.verifyRecovery(first, codes[0]),
+    (e: any) => e.code === 'locked',
+  );
+});
+
+test('a lock that starts after the early check still refuses a right code', async () => {
+  const {auth, db, secret, pendingSession} = await enrolledReviewer('gd@x.gov');
+  const s = await pendingSession();
+  // Skip the early check to stand in for a lock that begins just after it.
+  (auth as any).refuseIfLocked = async () => {};
+  await db.query(
+    "UPDATE users SET locked_until = now() + interval '10 minutes' WHERE email='gd@x.gov'",
+  );
+  await nextStep(later =>
+    assert.rejects(
+      () => auth.verifyTotp(s, currentCode(secret, later), 'login'),
+      (e: any) => e.code === 'locked',
+    ),
+  );
+});
+
+test('two requests with the same right authenticator code cannot both sign in', async () => {
+  const {auth, secret, pendingSession} = await enrolledReviewer('rp@x.gov');
+  const a = await pendingSession();
+  const b = await pendingSession();
+  const out = await nextStep(later =>
+    Promise.allSettled([
+      auth.verifyTotp(a, currentCode(secret, later), 'login'),
+      auth.verifyTotp(b, currentCode(secret, later), 'login'),
+    ]),
+  );
+  assert.equal(out.filter(o => o.status === 'fulfilled').length, 1);
+});
+
+test('two requests with the same recovery code cannot both sign in', async () => {
+  const {auth, codes, pendingSession} = await enrolledReviewer('rr@x.gov');
+  const a = await pendingSession();
+  const b = await pendingSession();
+  const out = await Promise.allSettled([
+    auth.verifyRecovery(a, codes[0]),
+    auth.verifyRecovery(b, codes[0]),
+  ]);
+  assert.equal(out.filter(o => o.status === 'fulfilled').length, 1);
+});
+
 test('audit log is append-only and tampering is detected', async () => {
   const {db, audit} = await setup();
   await audit.append({action: 'a', outcome: 'success'});
