@@ -172,7 +172,7 @@ export const AgencyConfigSchema = z.object({
       /** Hours a session may last however busy it is. Whole hours, 1 to 24: NIST SP 800-63B-4 sec. 2.2.3 says the AAL2 overall reauthentication timeout SHOULD be no more than 24 hours. */
       absoluteHours: z.number().int().min(1).max(24),
       cookie: z.string(),
-      /** Minutes a session that came from a State identity provider may run before it goes back to that provider to confirm the person is still allowed in. At most 60: FedRAMP Moderate sets one hour for NIST 800-53 AC-2(13), and providers that send no switch-off signal are covered only by this check. */
+      /** Minutes a session that came from a jurisdiction identity provider may run before it goes back to that provider to confirm the person is still allowed in. At most 60: this is the platform's own limit for NIST 800-53 AC-2(13) (FedRAMP notice 0013 removes the assigned value), and providers that send no switch-off signal are covered only by this check. */
       idpRecheckMinutes: z.number().int().min(1).max(60).default(60),
     }),
     mfa: z.object({

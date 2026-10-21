@@ -1,11 +1,11 @@
 {
   "baseline": "NIST SP 800-53 Rev. 5, moderate",
-  "scope": "Controls the product itself addresses or inherits. This is not the full baseline: controls that are only organizational (policy, personnel, facilities) are listed where the product supplies evidence or the State must supply it.",
+  "scope": "Controls the product itself addresses or inherits. This is not the full baseline: controls that are only organizational (policy, personnel, facilities) are listed where the product supplies evidence or the jurisdiction must supply it.",
   "statuses": {
     "implemented": "built and covered by code and a test",
     "partial": "some of the control is built; the note says what is missing",
     "inherited": "provided by the hosting provider; the product records evidence",
-    "organizational": "the State's own process",
+    "organizational": "the jurisdiction's own process",
     "not_built": "nothing built"
   },
   "controls": [
@@ -14,7 +14,7 @@
       "family": "AC",
       "title": "Account management",
       "status": "implemented",
-      "how": "Accounts come from the State's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. A provider that sends no signal is checked again at least hourly, so a person switched off there loses access within one hour (AC-2(13), FedRAMP Moderate one hour). Every create, change, enable, disable and role change is audited. Accounts unused for 90 days are switched off after warnings at 14 and 3 days, and unused service keys are revoked (AC-2(3)(d)). The security manager is told of every switch-off, removed role and move within minutes (AC-2(h)). Access reviews open every 3 months for privileged accounts and every 12 for the rest (AC-2(j)). Unusual use of privileged accounts is reported to the security manager (AC-2(12)). See docs/ACCOUNT_MANAGEMENT.md.",
+      "how": "Accounts come from the jurisdiction's identity provider (SCIM pre-provisioning or first sign-in) or, for break-glass and demo only, an administrator. Roles come from provider groups through one map; excluded role pairs are refused. Provider deactivation disables the account and ends sessions at once. A provider that sends no signal is checked again at least hourly, so a person switched off there loses access within one hour (AC-2(13); the platform's own limit, because FedRAMP notice 0013 removes most FedRAMP-assigned values). Every create, change, enable, disable and role change is audited. Accounts unused for 90 days are switched off after warnings at 14 and 3 days, and unused service keys are revoked (AC-2(3)(d)). The security manager is told of every switch-off, removed role and move within minutes (AC-2(h)). Access reviews open every 3 months for privileged accounts and every 12 for the rest (AC-2(j)). Unusual use of privileged accounts is reported to the security manager (AC-2(12)). See docs/ACCOUNT_MANAGEMENT.md.",
       "evidence": [
         {
           "type": "code",
@@ -143,7 +143,7 @@
       "family": "AC",
       "title": "System use notification",
       "status": "implemented",
-      "how": "Every page shows the State's use and monitoring notice.",
+      "how": "Every page shows the jurisdiction's use and monitoring notice.",
       "evidence": [
         {
           "type": "code",
@@ -203,7 +203,7 @@
       "family": "AT",
       "title": "Literacy training",
       "status": "partial",
-      "how": "Staff training with pass marks and attempt limits is built; the State sets its own security awareness content.",
+      "how": "Staff training with pass marks and attempt limits is built; the jurisdiction sets its own security awareness content.",
       "evidence": [
         {
           "type": "code",
@@ -306,7 +306,7 @@
       "family": "AU",
       "title": "Audit record retention",
       "status": "partial",
-      "how": "Records are never deleted by the product; the State sets backup and archive retention.",
+      "how": "Records are never deleted by the product; the jurisdiction sets backup and archive retention.",
       "evidence": [
         {
           "type": "code",
@@ -387,7 +387,7 @@
       "family": "CM",
       "title": "Baseline configuration",
       "status": "implemented",
-      "how": "A State is two files under version control; the environment and agency are checked at start.",
+      "how": "A jurisdiction is two files under version control; the environment and agency are checked at start.",
       "evidence": [
         {
           "type": "code",
@@ -438,7 +438,7 @@
       "family": "CM",
       "title": "System component inventory",
       "status": "partial",
-      "how": "Dependencies are listed in package files. No generated software bill of materials yet.",
+      "how": "Dependencies are listed in package files. A CycloneDX and SPDX software bill of materials can be generated (npm sbom, cyclonedx-npm) but is not committed or checked yet. The CISA 2026 Minimum Elements also ask for supplier, hashes and licenses.",
       "evidence": [
         {
           "type": "code",
@@ -451,7 +451,7 @@
       "family": "CP",
       "title": "Contingency plan",
       "status": "partial",
-      "how": "Targets for recovery time and point are recorded; a written plan is the State's.",
+      "how": "Targets for recovery time and point are recorded; a written plan is the jurisdiction's.",
       "evidence": [
         {
           "type": "code",
@@ -511,7 +511,7 @@
       "family": "IA",
       "title": "Identification and authentication",
       "status": "implemented",
-      "how": "Staff sign in through the State's identity provider (OIDC or SAML), identified by issuer plus subject; the platform's own second step applies unless the State trusts the provider's. Break-glass uses a password plus a passkey or security key only.",
+      "how": "Staff sign in through the jurisdiction's identity provider (OIDC or SAML), identified by issuer plus subject; the platform's own second step applies unless the jurisdiction trusts the provider's. Break-glass uses a password plus a passkey or security key only.",
       "evidence": [
         {
           "type": "code",
@@ -586,7 +586,7 @@
       "family": "IA",
       "title": "Non-organizational users",
       "status": "partial",
-      "how": "Federation through OIDC or SAML for State staff is built; no outside users have accounts.",
+      "how": "Federation through OIDC or SAML for jurisdiction staff is built; no outside users have accounts.",
       "evidence": [
         {
           "type": "code",
@@ -603,7 +603,7 @@
       "family": "IR",
       "title": "Incident handling",
       "status": "implemented",
-      "how": "An incident register records notices to the State against a notice target and flags an overdue one.",
+      "how": "An incident register records notices to the jurisdiction against a notice target and flags an overdue one.",
       "evidence": [
         {
           "type": "code",
@@ -620,7 +620,7 @@
       "family": "IR",
       "title": "Incident reporting",
       "status": "implemented",
-      "how": "The State notice time is recorded and compared to the target (provisional 24 hours, approved 2026-10-14).",
+      "how": "The jurisdiction notice time is recorded and compared to the target (provisional 24 hours, approved 2026-10-14).",
       "evidence": [
         {
           "type": "code",
@@ -654,7 +654,7 @@
       "family": "PL",
       "title": "System security and privacy plans",
       "status": "partial",
-      "how": "This map, the architecture notes and the auth design are the product's part of the plan; the State writes its own.",
+      "how": "This map, the architecture notes and the auth design are the product's part of the plan; the jurisdiction writes its own.",
       "evidence": [
         {
           "type": "doc",
@@ -671,7 +671,7 @@
       "family": "PS",
       "title": "Personnel screening",
       "status": "organizational",
-      "how": "The State screens its own staff.",
+      "how": "The jurisdiction screens its own staff.",
       "evidence": []
     },
     {
@@ -699,8 +699,8 @@
       "id": "SA-11",
       "family": "SA",
       "title": "Developer testing and evaluation",
-      "status": "implemented",
-      "how": "Automated tests run before release; headers, types and secret scans run before every commit.",
+      "status": "partial",
+      "how": "Automated tests run before release; headers, types and secret scans run before every commit. No static code analysis or dependency audit runs in scripts/verify.sh yet.",
       "evidence": [
         {
           "type": "code",
@@ -833,7 +833,7 @@
       "family": "SI",
       "title": "System monitoring",
       "status": "partial",
-      "how": "Audit events can go to the State's SIEM; no alert rules ship.",
+      "how": "Audit events can go to the jurisdiction's SIEM; no alert rules ship.",
       "evidence": [
         {
           "type": "code",
@@ -845,8 +845,8 @@
       "id": "SI-10",
       "family": "SI",
       "title": "Information input validation",
-      "status": "implemented",
-      "how": "Every route validates input with a strict schema; unknown fields are refused.",
+      "status": "partial",
+      "how": "Routes check input with zod schemas in the handler, and 9 of 51 route schemas refuse unknown fields. 9 of 387 routes also declare a Fastify schema. The rest are not yet checked against a strict schema.",
       "evidence": [
         {
           "type": "code",
@@ -863,7 +863,7 @@
       "family": "SI",
       "title": "Information management and retention",
       "status": "partial",
-      "how": "Retention periods are State settings; none is assumed.",
+      "how": "Retention periods are jurisdiction settings; none is assumed.",
       "evidence": [
         {
           "type": "code",
@@ -876,13 +876,21 @@
       "family": "SR",
       "title": "Supply chain controls and processes",
       "status": "partial",
-      "how": "Dependencies are locked; an outside model provider is off until the State names it and approves the data flow.",
+      "how": "Dependencies are locked; an outside model provider is off until the jurisdiction names it and approves the data flow. Two locked packages run install scripts, and no provenance check exists.",
       "evidence": [
         {
           "type": "code",
           "ref": "server/domain/policy_chat/anthropic.ts"
         }
       ]
+    },
+    {
+      "id": "SR-4",
+      "family": "SR",
+      "title": "Provenance",
+      "status": "not_built",
+      "how": "The product does not record where each dependency came from or check a signature or provenance statement.",
+      "evidence": []
     }
   ]
 }
