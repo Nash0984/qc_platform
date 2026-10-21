@@ -13,9 +13,9 @@ import {after, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {init} from 'z3-solver';
 import {apiEnv, testParams} from './support.js';
-import {proveResult} from '../src/rules/smt.js';
-import {RuleSet} from '../src/rules/ruleset.js';
-import type {Facts} from '../src/rules/types.js';
+import {proveResult} from '../server/rules/smt.js';
+import {RuleSet} from '../server/rules/ruleset.js';
+import type {Facts} from '../server/rules/types.js';
 
 const TARGETS = [
   'snap.l1',
