@@ -490,7 +490,7 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
   assert.equal(live(e), 50, 'the rule did not change');
 });
 
-// The record the rules screen sends (portal/src/pages/rules/change_form.tsx): the shown version minus the fields the server owns, with `source` rebuilt from the form fields.
+// The record the rules screen sends (portal/pages/rules/change_form.tsx): the shown version minus the fields the server owns, with `source` rebuilt from the form fields.
 const fromForm = (base: RuleRecord, from: string) => {
   const {changedBy: _a, changedAt: _b, reason: _c, ...clean} = base;
   const s = base.source;

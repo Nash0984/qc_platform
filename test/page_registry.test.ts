@@ -14,10 +14,7 @@ import {readFileSync} from 'node:fs';
 import {PAGES, MENU_GROUPS, pagesFor} from '../server/domain/page_registry.js';
 import {apiEnv} from './support.js';
 
-const app = readFileSync(
-  new URL('../portal/src/app.tsx', import.meta.url),
-  'utf8',
-);
+const app = readFileSync(new URL('../portal/app.tsx', import.meta.url), 'utf8');
 const block = app.slice(
   app.indexOf('const P: Record<string, ComponentType<any>> = {'),
 );

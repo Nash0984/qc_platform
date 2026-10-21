@@ -23,7 +23,7 @@ Controls the product itself addresses or inherits. This is not the full baseline
 | AC-5 | Separation of duties | implemented | A reviewer cannot clear their own case; a release approver must differ from the recorder; a model approver must differ from its trainer. | code: `server/domain/ops.ts`<br>test: `test/workflow.test.ts` |
 | AC-6 | Least privilege | implemented | Roles are agency configuration with minimum permissions; service accounts get only adapter permissions. | doc: `docs/ROLE_MODEL.md`<br>test: `test/role_functions.test.ts` |
 | AC-7 | Unsuccessful logon attempts | implemented | Accounts lock after a set number of failures for a set time. | code: `server/auth/service.ts`<br>test: `test/auth.test.ts` |
-| AC-8 | System use notification | implemented | Every page shows the State's use and monitoring notice. | code: `portal/src/components/app/shell.tsx` |
+| AC-8 | System use notification | implemented | Every page shows the State's use and monitoring notice. | code: `portal/components/app/shell.tsx` |
 | AC-11 | Device lock (session lock) | partial | Sessions end after an idle time. No screen lock exists in the browser beyond sign-out. | code: `server/auth/service.ts`<br>test: `test/auth.test.ts` |
 | AC-12 | Session termination | implemented | Idle and absolute session limits are configuration. | code: `server/config.ts`<br>test: `test/auth.test.ts` |
 | AC-17 | Remote access | inherited | All access is over the web through the host's TLS; no other remote path exists. | ops: `tls_scan` |
