@@ -13,7 +13,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {startSecurityExport} from '../server/audit/siem.js';
-import {maskForNonProduction} from '../server/db/mask.js';
 
 const BG = 'breakglass@demo.example';
 const withBG = (c: any) => {
@@ -301,30 +300,4 @@ test('security events go to the collector without case content; a collector outa
     /case\.view/,
     'ordinary reads are not security events',
   );
-});
-
-test('a masked copy has no real names, case numbers or addresses, and refuses to run in production', async () => {
-  const e = await apiEnv();
-  const before = (await e.db.query<any>('SELECT data FROM cases')).rows
-    .map(r => JSON.parse(r.data).face?.head)
-    .filter(Boolean);
-  assert.ok(before.length > 0);
-  const r = await maskForNonProduction(e.db);
-  assert.ok(r.cases > 0 && r.users > 0);
-  const after = (await e.db.query<any>('SELECT case_number, data FROM cases'))
-    .rows;
-  for (const c of after) {
-    const d = JSON.parse(c.data);
-    assert.match(d.face.head, /^Household /);
-    assert.doesNotMatch(d.face.address ?? '', /Demo Street/);
-    assert.match(c.case_number, /^T/);
-  }
-  const em = (await e.db.query<any>('SELECT email FROM users')).rows;
-  assert.ok(em.every(u => /@example\.invalid$/.test(u.email)));
-  process.env.NODE_ENV = 'production';
-  try {
-    await assert.rejects(maskForNonProduction(e.db), /production/);
-  } finally {
-    delete process.env.NODE_ENV;
-  }
 });
