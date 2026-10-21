@@ -10,7 +10,7 @@
  * Access: Open to any signed-in user; the Changes tab needs config:read or param:propose. The server enforces the rest.
  */
 import {useState} from 'react';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {PageHead, Loading, ErrorBox} from '@/components/app/bits';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {RulesList} from './rules/rules_list';
@@ -29,7 +29,14 @@ export default function Rules() {
     health: Health;
   }>('/api/rules');
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState('rules');
+  const [tab, setTab] = useUrlTab('rules', [
+    'rules',
+    'try',
+    'el',
+    'na',
+    'ca',
+    ...(hasAny('config:read', 'param:propose') ? ['changes'] : []),
+  ]);
   const [form, setForm] = useState<{
     mode: 'revise' | 'new';
     base: any;

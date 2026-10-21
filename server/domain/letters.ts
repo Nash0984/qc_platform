@@ -7,7 +7,7 @@
  * @see DE-4; DE-4.1; DE-4.2; DE-4.3; DE-4.4; DE-4.5; DE-4.6; X-11.1; X-13.1; X-13.2; X-13.3
  * @remarks
  * Data handled: household head name and mailing address are merged into letters and stored as plain text in the letters table; the address is sent to the State's configured change-of-address provider (none by default) and the result, any suggested address and the reviewer's decision are stored with the letter; protection is case-visibility checks and the audit log, not encryption here; mail-house CSV cells are neutralised against formula injection.
- * Access: `letter:edit` to write templates; `letter:approve` to approve and review translations; `letter:send` to preview, generate, batch, mark returned and record certified mail; each case must be readable by the user.
+ * Access: `letter:edit` to write templates; `letter:approve` to approve and review translations; `letter:send` to preview, generate, batch, list mailed letters, mark returned and record certified mail; each case must be readable by the user.
  */
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -734,6 +734,50 @@ export class LetterService {
       check: l.address_check,
     });
     return {letterId, decision: b.decision};
+  }
+
+  // ---- mailed letters ----
+  /** Letters that have gone out in a batch (newest first, at most 200), with their certified mail proof and any return. Only letters on cases the person may read. */
+  async listMailed(p: Principal) {
+    if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
+      return this.deny(
+        p,
+        'letter.mailed',
+        'no permission to see mailed letters',
+      );
+    const rows = await q<any>(
+      this.db,
+      `SELECT l.id, l.kind, l.language, l.sent_on::text AS "sentOn", l.response_due::text AS "responseDue", l.status,
+              l.returned_on::text AS "returnedOn", l.return_reason AS "returnReason",
+              l.certified_tracking_number AS "certifiedTrackingNumber", l.return_receipt_on::text AS "returnReceiptOn",
+              c.id AS "caseId", c.review_no AS "reviewNo", c.reviewer_id, c.office, c.stage, c.cleared_by, u.supervisor_id AS reviewer_supervisor_id
+         FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id
+        WHERE l.agency_id=$1 AND l.status IN ('batched','returned')
+        ORDER BY l.created_at DESC LIMIT 200`,
+      [this.cfg.agencyId],
+    );
+    return rows
+      .filter(
+        r =>
+          this.policy.canReadCase(p, {
+            id: r.caseId,
+            reviewer_id: r.reviewer_id,
+            office: r.office,
+            stage: r.stage,
+            cleared_by: r.cleared_by,
+            reviewer_supervisor_id: r.reviewer_supervisor_id,
+          }).allow,
+      )
+      .map(
+        ({
+          reviewer_id: _a,
+          office: _b,
+          stage: _c,
+          cleared_by: _d,
+          reviewer_supervisor_id: _e,
+          ...r
+        }) => r,
+      );
   }
 
   // ---- certified mail (7 CFR 275.12(g)(1)(ii)) ----

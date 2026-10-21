@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Data-loading hook (useApi) and the step-up provider that asks for a fresh second sign-in step when the server says a decision needs one, then retries.
+ * @file Data-loading hook (useApi), the open-tab hook (useUrlTab, which keeps the tab in the address) and the step-up provider that asks for a fresh second sign-in step when the server says a decision needs one, then retries.
  * @module lib/hooks
  * @see docs/AUTH_DESIGN.md
  * @remarks
- * Data handled: Collects a 6-digit authenticator code, held in component state only and sent to the server, never stored.
+ * Data handled: Collects a 6-digit authenticator code, held in component state only and sent to the server, never stored. The open tab name is written to the address (`?tab=`); it holds no personal data.
  * Access: none - the server decides when step-up is required; the dialog appears when it answers step_up_required.
  */
 import {
@@ -14,6 +14,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   createContext,
   useContext,
   type ReactNode,
@@ -28,6 +29,42 @@ import {
 } from '@/components/ui/dialog';
 import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
+
+const TAB_EVENT = 'qc:tab';
+const onTabChange = (cb: () => void) => {
+  for (const e of ['hashchange', 'popstate', TAB_EVENT])
+    window.addEventListener(e, cb);
+  return () => {
+    for (const e of ['hashchange', 'popstate', TAB_EVENT])
+      window.removeEventListener(e, cb);
+  };
+};
+/**
+ * The open tab, kept in the address (`#/letters?tab=templates`) so a refresh, a shared link and the Back button all return to the same tab.
+ * A tab that is missing, unknown or not allowed for this person falls back to `fallback`. Uses React's useSyncExternalStore (react 19) and the History API.
+ */
+export function useUrlTab(
+  fallback: string,
+  allowed?: readonly string[],
+): [string, (tab: string) => void] {
+  const raw = useSyncExternalStore(
+    onTabChange,
+    () =>
+      new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab') ?? '',
+  );
+  const tab = raw && (!allowed || allowed.includes(raw)) ? raw : fallback;
+  const setTab = useCallback((next: string) => {
+    const [path, query] = location.hash.split('?');
+    const params = new URLSearchParams(query ?? '');
+    // Radix calls this on both mouse down and focus for one click; the second call finds the address already updated.
+    if (params.get('tab') === next) return;
+    params.set('tab', next);
+    // pushState adds a Back entry and, unlike assigning location.hash, does not redraw the whole page.
+    history.pushState(null, '', `${path}?${params}`);
+    window.dispatchEvent(new Event(TAB_EVENT));
+  }, []);
+  return [tab, setTab];
+}
 
 export function useApi<T>(url: string | null, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);

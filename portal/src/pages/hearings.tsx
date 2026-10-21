@@ -11,7 +11,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
   Actions,
@@ -55,7 +55,11 @@ const AID: Record<string, string> = {
 };
 
 export default function Hearings() {
-  const [tab, setTab] = useState('hearings');
+  const [tab, setTab] = useUrlTab('hearings', [
+    'hearings',
+    'notices',
+    'settings',
+  ]);
   return (
     <>
       <PageHead

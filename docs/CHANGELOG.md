@@ -1,3 +1,14 @@
+## 2026-10-20 letters: Mailed letters tab, and open tabs stay in the address
+
+- Letters has a new tab, Mailed letters. It lists letters that went out in a print batch, with the certified mail tracking number, the receipt date and any return.
+- Each mailed letter has two buttons: Record certified mail and Mark as returned. Both open a short form. They need `letter:send`.
+- New route `GET /api/letters/mailed`. It lists at most 200 letters, newest first, and only for cases the person may read.
+- The open tab now shows in the address, for example `#/letters?tab=templates`. A refresh, a shared link and the Back button all return to the same tab.
+- This applies to every page with tabs: Alerts, Case, Document checks, Fair hearings, Language access, Letters, Policy manual, System health, Payment error rate, Post-QA audits, QA follow-up, Reports, Rules and sources, Extra check list, Staff and Training.
+- A tab the person is not allowed to see, or that does not exist, opens the first tab instead.
+- The case page no longer remembers its tab in the browser session. The address does that now.
+- The extra test is in `test/delaware.letters.test.ts`.
+
 ## 2026-10-20 letters: certified mail record
 
 - Each letter can now hold a certified mail tracking number and the date on the return receipt.
@@ -5,7 +16,7 @@
 - New route `POST /api/letters/:id/certified-mail`. It needs the `letter:send` permission and a letter that has been mailed.
 - A return receipt date needs the tracking number first, and cannot be before the mailing date.
 - Letters still go by mail only. Text and email reminders already follow each household's consent through the notification service.
-- No screen records certified mail yet.
+- The Mailed letters tab (same date, below) now records it on screen.
 - The extra test is in `test/delaware.letters.test.ts`.
 
 ## 2026-10-19 working rules: JAWN code may be copied in

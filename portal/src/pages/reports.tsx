@@ -10,7 +10,7 @@
  */
 import {useState} from 'react';
 import {fmtM, has} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {
   PageHead,
   Panel,
@@ -295,6 +295,11 @@ function ErrorTypes({q}: {q: string}) {
   );
 }
 export default function Reports() {
+  const [tab, setTab] = useUrlTab('activity', [
+    'activity',
+    'monthly',
+    ...(has('coaching:errors:unit') ? ['errors'] : []),
+  ]);
   const [from, setFrom] = useState(iso(new Date(Date.now() - 90 * 864e5)));
   const [to, setTo] = useState(iso(new Date()));
   const q = `from=${from}&to=${to}`;
@@ -331,7 +336,7 @@ export default function Reports() {
           </Button>
         </div>
       </Panel>
-      <Tabs defaultValue="activity">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
           <TabsTrigger value="activity">Activity</TabsTrigger>
           <TabsTrigger value="monthly">By month</TabsTrigger>

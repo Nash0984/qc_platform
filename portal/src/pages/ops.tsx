@@ -11,7 +11,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
   Table,
@@ -113,7 +113,13 @@ const SEV: Record<string, string> = {
 export default function Ops() {
   const manage = has('ops:manage');
   const rel = has('ops:release');
-  const [tab, setTab] = useState('status');
+  const [tab, setTab] = useUrlTab('status', [
+    'status',
+    'targets',
+    'incidents',
+    'releases',
+    ...(manage ? ['evidence', 'scan'] : []),
+  ]);
   return (
     <>
       <PageHead

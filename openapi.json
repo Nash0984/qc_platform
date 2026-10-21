@@ -1681,6 +1681,12 @@
         "responses": {"200": {"description": "Default Response"}}
       }
     },
+    "/api/letters/mailed": {
+      "get": {
+        "tags": ["letters"],
+        "responses": {"200": {"description": "Default Response"}}
+      }
+    },
     "/api/letters/{id}/certified-mail": {
       "post": {
         "tags": ["letters"],

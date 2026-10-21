@@ -15,7 +15,7 @@ import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, cite, fmtM} from '@/lib/api';
 import {Button} from '@/components/ui/button';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {
   PageHead,
   Panel,
@@ -342,6 +342,7 @@ const noRate = (missing: string[]) =>
 
 /** The State's own weighted payment error rate beside the published State and national rates, the review results, the cost-share tier, what-if scenarios and the sample plan. */
 export default function PaymentRate() {
+  const [tab, setTab] = useUrlTab('results', ['results', 'agreement']);
   const [fy, setFy] = useState(String(fy0()));
   const ok = /^\d{4}$/.test(fy);
   const rate = useApi<any>(ok ? `/api/payment-error-rate?fy=${fy}` : null, [
@@ -441,7 +442,7 @@ export default function PaymentRate() {
           );
         })()
       )}
-      <Tabs defaultValue="results" className="mb-4">
+      <Tabs value={tab} onValueChange={setTab} className="mb-4">
         <TabsList className="mb-3 flex h-auto flex-wrap justify-start">
           <TabsTrigger value="results">State review results</TabsTrigger>
           <TabsTrigger value="agreement">

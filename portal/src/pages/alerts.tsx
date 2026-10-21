@@ -11,7 +11,7 @@
 import {useState} from 'react';
 import {toast} from 'sonner';
 import {api, has, fmtD} from '@/lib/api';
-import {useApi} from '@/lib/hooks';
+import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio_group';
@@ -99,6 +99,7 @@ const err = (e: unknown) => toast.error((e as Error).message);
 export default function Alerts() {
   const admin = has('alert:admin');
   const own = has('alert:own');
+  const [tab, setTab] = useUrlTab('inbox', ['inbox', 'prefs', 'rules']);
   if (!own)
     return (
       <>
@@ -122,7 +123,7 @@ export default function Alerts() {
         title="Alerts"
         sub="Reminders from the alert rules your State sets up. The Notifications page holds deadlines and decisions on your own cases."
       />
-      <Tabs defaultValue="inbox">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mb-4">
           {own && <TabsTrigger value="inbox">My alerts</TabsTrigger>}
           {own && <TabsTrigger value="prefs">How I get alerts</TabsTrigger>}
