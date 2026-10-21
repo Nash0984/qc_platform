@@ -334,6 +334,61 @@ export class AuthService {
     return row?.reached && row.locked_until ? new Date(row.locked_until) : null;
   }
 
+  /** Records a refused attempt on a locked account and throws. */
+  private async denyLocked(userId: string, action: string): Promise<never> {
+    await this.audit.append({
+      actorId: userId,
+      action,
+      outcome: 'deny',
+      detail: {why: 'locked'},
+    });
+    throw new AuthError(
+      'locked',
+      'Account is temporarily locked. Try again later.',
+      423,
+    );
+  }
+
+  /** Records a replayed authenticator code and throws. */
+  private async denyReplay(
+    userId: string,
+    purpose: 'login' | 'stepup',
+  ): Promise<never> {
+    await this.audit.append({
+      actorId: userId,
+      action: `auth.mfa.${purpose}`,
+      outcome: 'failure',
+      detail: {why: 'replay'},
+    });
+    throw new AuthError(
+      'code_reused',
+      'That code was already used. Wait for the next one.',
+      401,
+    );
+  }
+
+  /** Refuses a second-factor check while the account is locked, so a session opened before the lock cannot keep guessing. */
+  private async refuseIfLocked(userId: string, action: string): Promise<void> {
+    const row = await one<{locked_until: string | null}>(
+      this.db,
+      'SELECT locked_until FROM users WHERE id=$1',
+      [userId],
+    );
+    if (row?.locked_until && new Date(row.locked_until).getTime() > Date.now())
+      await this.denyLocked(userId, action);
+  }
+
+  /** Clears the failed-attempt count after a right second factor, in one statement that does nothing while a lock is active. Returns false when a lock began after the early check. */
+  private async clearFailedAttempts(userId: string): Promise<boolean> {
+    const row = await one<{id: string}>(
+      this.db,
+      `UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1
+         AND (locked_until IS NULL OR locked_until <= $2) RETURNING id`,
+      [userId, new Date(Date.now())],
+    );
+    return !!row;
+  }
+
   // ---------- login ----------
   async login(emailRaw: string, password: string, ctx: Ctx) {
     const email = emailRaw.trim().toLowerCase();
@@ -370,7 +425,7 @@ export class AuthService {
       });
       throw generic;
     }
-    if (lockedUntil && lockedUntil > new Date()) {
+    if (lockedUntil && lockedUntil.getTime() > Date.now()) {
       await this.audit.append({
         actorId: u.id,
         action: 'auth.login',
@@ -836,6 +891,7 @@ export class AuthService {
 
   async verifyTotp(s: SessionInfo, code: string, purpose: 'login' | 'stepup') {
     await this.refuseIfKeyOnly(s.userId, 'authenticator app code');
+    await this.refuseIfLocked(s.userId, `auth.mfa.${purpose}`);
     const row = await one<any>(
       this.db,
       'SELECT * FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL',
@@ -854,27 +910,18 @@ export class AuthService {
     if (!row) return fail();
     const counter = checkTotp(open(this.key, row.secret_enc), code);
     if (counter === null) return fail();
-    if (row.last_counter !== null && counter <= Number(row.last_counter)) {
-      await this.audit.append({
-        actorId: s.userId,
-        action: `auth.mfa.${purpose}`,
-        outcome: 'failure',
-        detail: {why: 'replay'},
-      });
-      throw new AuthError(
-        'code_reused',
-        'That code was already used. Wait for the next one.',
-        401,
-      );
-    }
-    await this.db.query(
-      'UPDATE totp_secrets SET last_counter=$2 WHERE user_id=$1',
+    if (row.last_counter !== null && counter <= Number(row.last_counter))
+      return this.denyReplay(s.userId, purpose);
+    // One statement claims the code, so two requests with the same right code cannot both pass the replay check above.
+    const claimed = await one<{user_id: string}>(
+      this.db,
+      `UPDATE totp_secrets SET last_counter=$2 WHERE user_id=$1
+         AND (last_counter IS NULL OR last_counter < $2) RETURNING user_id`,
       [s.userId, counter],
     );
-    await this.db.query(
-      'UPDATE users SET failed_attempts=0, locked_until=NULL WHERE id=$1',
-      [s.userId],
-    );
+    if (!claimed) return this.denyReplay(s.userId, purpose);
+    if (!(await this.clearFailedAttempts(s.userId)))
+      return this.denyLocked(s.userId, `auth.mfa.${purpose}`);
     await this.promote(s.idHash, 2);
     await this.audit.append({
       actorId: s.userId,
@@ -886,6 +933,7 @@ export class AuthService {
 
   async verifyRecovery(s: SessionInfo, code: string) {
     await this.refuseIfKeyOnly(s.userId, 'recovery code');
+    await this.refuseIfLocked(s.userId, 'auth.mfa.recovery');
     const h = sha256(code.trim().toLowerCase());
     const row = await one<any>(
       this.db,
@@ -893,16 +941,31 @@ export class AuthService {
       [s.userId, h],
     );
     if (!row) {
+      const lock = await this.recordFailedAttempt(s.userId);
       await this.audit.append({
         actorId: s.userId,
         action: 'auth.mfa.recovery',
         outcome: 'failure',
+        detail: {locked: !!lock},
       });
       throw new AuthError('bad_code', 'That recovery code is not valid', 401);
     }
-    await this.db.query('UPDATE recovery_codes SET used_at=now() WHERE id=$1', [
-      row.id,
-    ]);
+    if (!(await this.clearFailedAttempts(s.userId)))
+      return this.denyLocked(s.userId, 'auth.mfa.recovery');
+    const used = await one<{id: string}>(
+      this.db,
+      'UPDATE recovery_codes SET used_at=now() WHERE id=$1 AND used_at IS NULL RETURNING id',
+      [row.id],
+    );
+    if (!used) {
+      await this.audit.append({
+        actorId: s.userId,
+        action: 'auth.mfa.recovery',
+        outcome: 'failure',
+        detail: {why: 'replay'},
+      });
+      throw new AuthError('bad_code', 'That recovery code is not valid', 401);
+    }
     await this.promote(s.idHash, 2);
     await this.audit.append({
       actorId: s.userId,

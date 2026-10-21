@@ -165,7 +165,12 @@ export const AgencyConfigSchema = z.object({
       /** PBKDF2-HMAC-SHA-512 iterations for platform-held passwords. 210,000 is the OWASP figure; tests lower it for speed. */
       pbkdf2Iterations: z.number().int().min(1000).default(210_000),
     }),
-    lockout: z.object({maxFailures: z.number(), lockMinutes: z.number()}),
+    lockout: z.object({
+      /** Wrong attempts before the lock. Whole number, 1 to 100: NIST SP 800-63B-4 sec. 3.2.2 caps consecutive failures at 100. */
+      maxFailures: z.number().int().min(1).max(100),
+      /** Minutes the account stays locked. At least 1, so the lock cannot be set to zero by mistake. */
+      lockMinutes: z.number().int().min(1),
+    }),
     session: z.object({
       /** Minutes without use before a session ends. Whole minutes, 1 to 60: NIST SP 800-63B-4 sec. 2.2.3 says the AAL2 inactivity timeout SHOULD be no more than 1 hour. */
       idleMinutes: z.number().int().min(1).max(60),
