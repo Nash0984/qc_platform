@@ -76,7 +76,7 @@ test('letters: only an approved template is used, never by its author, and each 
   const policy = await w.P('policy@demo.example'),
     sup = await w.P('supervisor@demo.example'),
     r1 = await w.P('reviewer1@demo.example');
-  const mine = (await w.svc.list(r1)).map((c: any) => c.id);
+  const mine = (await w.svc.list(r1)).map(c => c.id);
   assert.ok(mine.length >= 3);
 
   await assert.rejects(
@@ -138,19 +138,16 @@ test('letters: only an approved template is used, never by its author, and each 
     items: [{caseId: mine[3] ?? mine[0], kind: 'verification_request'}],
     sentOn: '2026-10-14',
   });
-  const vers = await w.db.query(
+  const vers = await w.db.query<{id: string; v: number; rendered: string}>(
     'SELECT id, template_version AS v, rendered FROM letters ORDER BY created_at',
   );
-  const byId = new Map((vers as any).rows.map((r: any) => [r.id, r]));
+  const byId = new Map(vers.rows.map(r => [r.id, r]));
   assert.deepEqual(
-    first.letterIds.map((id: string) => (byId.get(id) as any).v),
+    first.letterIds.map((id: string) => byId.get(id)!.v),
     [1, 1, 1],
   );
-  assert.equal((byId.get(second.letterIds[0]) as any).v, 2);
-  assert.match(
-    (byId.get(second.letterIds[0]) as any).rendered,
-    /Second version/,
-  );
+  assert.equal(byId.get(second.letterIds[0])!.v, 2);
+  assert.match(byId.get(second.letterIds[0])!.rendered, /Second version/);
 });
 
 test('letters: merged content is right, the due date skips weekends and state holidays, a batch gives print and mail-house files and writes the contact record', async () => {
@@ -177,7 +174,7 @@ test('letters: merged content is right, the due date skips weekends and state ho
   assert.doesNotMatch(prev.text, /\{\{/, 'no merge field is left unfilled');
 
   const made = await w.letters.generate(r1, {
-    items: cases.map((c: any) => ({
+    items: cases.map(c => ({
       caseId: c.id,
       kind: 'verification_request' as const,
     })),
@@ -192,16 +189,18 @@ test('letters: merged content is right, the due date skips weekends and state ho
   const rows = out.mailHouseCsv.trim().split('\n');
   assert.equal(rows.length, 3, 'header plus one row per letter');
   assert.match(rows[1], /2026-10-27/);
-  const contacts = await w.db.query(
-    "SELECT case_id, kind, outcome FROM contacts WHERE kind='Letter sent'",
-  );
+  const contacts = await w.db.query<{
+    case_id: string;
+    kind: string;
+    outcome: string;
+  }>("SELECT case_id, kind, outcome FROM contacts WHERE kind='Letter sent'");
   assert.equal(
-    (contacts as any).rows.length,
+    contacts.rows.length,
     2,
     'each letter is written to its case contact record',
   );
   assert.match(
-    (contacts as any).rows[0].outcome,
+    contacts.rows[0].outcome,
     /template v1, sent 2026-10-14, response due 2026-10-27/,
   );
   await assert.rejects(
@@ -219,7 +218,7 @@ test('letters: A-62 a batch saves one PDF per letter that never changes; a lette
   await w.letters.approveTemplate(sup, tid);
   const cases = (await w.svc.list(r1)).slice(0, 2);
   const made = await w.letters.generate(r1, {
-    items: cases.map((c: any) => ({
+    items: cases.map(c => ({
       caseId: c.id,
       kind: 'verification_request' as const,
     })),
@@ -230,13 +229,15 @@ test('letters: A-62 a batch saves one PDF per letter that never changes; a lette
   const preview = await w.letters.letterPdf(r1, first);
   assert.equal(Buffer.from(preview).subarray(0, 5).toString(), '%PDF-');
   assert.equal(
-    ((await w.db.query('SELECT 1 FROM letter_pdfs')) as any).rows.length,
+    (await w.db.query('SELECT 1 FROM letter_pdfs')).rows.length,
     0,
     'a preview is not saved',
   );
   await w.letters.createBatch(r1, made.letterIds);
   const saved = (
-    (await w.db.query('SELECT letter_id, pdf, sha256 FROM letter_pdfs')) as any
+    await w.db.query<{letter_id: string; pdf: Uint8Array; sha256: string}>(
+      'SELECT letter_id, pdf, sha256 FROM letter_pdfs',
+    )
   ).rows;
   assert.equal(saved.length, 2, 'one saved PDF per letter');
   for (const row of saved)
@@ -249,7 +250,7 @@ test('letters: A-62 a batch saves one PDF per letter that never changes; a lette
   const again = await w.letters.letterPdf(r1, first);
   assert.equal(
     pdfHash(again),
-    saved.find((x: any) => x.letter_id === first).sha256,
+    saved.find(x => x.letter_id === first)!.sha256,
     'a batched letter gives the PDF saved with the batch',
   );
   // The PDF is tagged (reading order for screen readers), names its language and carries the PDF/UA-1 metadata block.
@@ -259,11 +260,12 @@ test('letters: A-62 a batch saves one PDF per letter that never changes; a lette
   assert.ok(doc.catalog.get(PDFName.of('Metadata')), 'PDF/UA-1 metadata');
   assert.match(String(doc.catalog.get(PDFName.of('Lang'))), /en/);
   const batchId = (
-    (await w.db.query('SELECT batch_id FROM letters WHERE id=$1', [
-      second,
-    ])) as any
+    await w.db.query<{batch_id: string | null}>(
+      'SELECT batch_id FROM letters WHERE id=$1',
+      [second],
+    )
   ).rows[0].batch_id;
-  const all = await PDFDocument.load(await w.letters.batchPdf(r1, batchId));
+  const all = await PDFDocument.load(await w.letters.batchPdf(r1, batchId!));
   assert.equal(all.getPageCount(), 2, 'the batch PDF has one page per letter');
   // Saved PDFs cannot be changed or removed.
   await assert.rejects(
@@ -297,9 +299,9 @@ test('letters: returned mail is recorded against the case; a case without an add
     )
     .catch(async () => {
       const row = (
-        (await w.db.query('SELECT data FROM cases WHERE id=$1', [
+        await w.db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [
           noAddr,
-        ])) as any
+        ])
       ).rows[0];
       const d = JSON.parse(row.data);
       delete d.face.address;
@@ -317,7 +319,7 @@ test('letters: returned mail is recorded against the case; a case without an add
   });
   assert.equal(run.letterIds.length, 1);
   assert.deepEqual(
-    run.skipped.map((s: any) => s.reason),
+    run.skipped.map(s => s.reason),
     ['no mailing address'],
   );
 
@@ -360,10 +362,10 @@ test('letters: returned mail is recorded against the case; a case without an add
     [run.letterIds[0]],
   );
   assert.equal(
-    (cm as any).rows[0].certified_tracking_number,
+    cm.rows[0].certified_tracking_number,
     '9407 1000 0000 0000 0000 00',
   );
-  assert.ok((cm as any).rows[0].return_receipt_on);
+  assert.ok(cm.rows[0].return_receipt_on);
   await assert.rejects(
     w.letters.markReturned(r1, run.letterIds[0], {
       returnedOn: '2026-11-02',
@@ -375,11 +377,11 @@ test('letters: returned mail is recorded against the case; a case without an add
     returnedOn: '2026-11-02',
     reason: 'Moved, no forwarding address',
   });
-  const c = await w.db.query(
+  const c = await w.db.query<{outcome: string}>(
     "SELECT outcome FROM contacts WHERE kind='Letter returned'",
   );
-  assert.equal((c as any).rows.length, 1);
-  assert.match((c as any).rows[0].outcome, /Moved, no forwarding address/);
+  assert.equal(c.rows.length, 1);
+  assert.match(c.rows[0].outcome, /Moved, no forwarding address/);
   assert.ok(batch.batchId);
 });
 
@@ -393,7 +395,7 @@ test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer 
   await w.letters.approveTemplate(sup, t);
   const cs = await w.svc.list(r1);
   const run = await w.letters.generate(r1, {
-    items: cs.slice(0, 2).map((c: any) => ({
+    items: cs.slice(0, 2).map(c => ({
       caseId: c.id,
       kind: 'verification_request' as const,
     })),
@@ -403,9 +405,9 @@ test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer 
   const count = async () =>
     Number(
       (
-        (await w.db.query(
+        await w.db.query(
           "SELECT count(*)::int AS n FROM alerts a JOIN alert_rules r ON r.id=a.rule_id WHERE r.trigger='returned_mail'",
-        )) as any
+        )
       ).rows[0].n,
     );
 
@@ -432,9 +434,9 @@ test('letters: DE-4.6 marking a letter returned raises an alert to the reviewer 
     'the rule is on, so the reviewer gets one alert',
   );
   const a = (
-    (await w.db.query(
+    await w.db.query<{message: string; recipient_id: string}>(
       "SELECT a.message, a.recipient_id FROM alerts a JOIN alert_rules r ON r.id=a.rule_id WHERE r.trigger='returned_mail'",
-    )) as any
+    )
   ).rows[0];
   assert.match(a.message, /Not at this address/);
   assert.equal(a.recipient_id, r1.id);

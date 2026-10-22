@@ -111,7 +111,7 @@ test('DE-7.6: the longest session length comes from the setting and ends a busy 
 
 test('DE-7.6: idle and session limits must be whole numbers inside the NIST SP 800-63B-4 AAL2 limits (1 hour idle, 24 hours overall)', () => {
   const load = (k: 'idleMinutes' | 'absoluteHours', v: number) => {
-    const c = structuredClone(loadStateConfig()) as any;
+    const c = structuredClone(loadStateConfig());
     c.auth.session[k] = v;
     return AgencyConfigSchema.safeParse(c).success;
   };

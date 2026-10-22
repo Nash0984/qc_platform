@@ -127,7 +127,7 @@ test('the director cannot approve evidence they prepared, even though a differen
         approve: true,
         note: 'Approving my own evidence',
       }),
-    (x: any) =>
+    (x: {code: string; message: string; status: number}) =>
       x.status === 409 &&
       x.code === 'evidence_failing' &&
       /separation|prepared/.test(x.message),
@@ -195,8 +195,16 @@ test('labelled cases are checked field by field; a bad file is refused whole', (
     parseLabelledCases(JSON.parse(JSON.stringify(good))).length,
     good.length,
   );
+  type Bad = {
+    key: unknown;
+    month: unknown;
+    error: unknown;
+    errorDollars: unknown;
+    features: Record<string, unknown>;
+    groups: Record<string, unknown>;
+  };
   const clone = () => JSON.parse(JSON.stringify(good));
-  const bads: Array<(c: any[]) => void> = [
+  const bads: Array<(c: Bad[]) => void> = [
     c => {
       c[0].month = '2024-13';
     },
@@ -210,7 +218,7 @@ test('labelled cases are checked field by field; a bad file is refused whole', (
       c[0].errorDollars = -1;
     },
     c => {
-      const i = c.findIndex((x: any) => !x.error);
+      const i = c.findIndex(x => !x.error);
       c[i].errorDollars = 5;
     },
     c => {
@@ -246,7 +254,7 @@ test('prepare scores the delivered list, keeps only aggregates, needs the attest
     () =>
       settings.evidence.prepare(admin, {
         ...base,
-        attestRandomSample: false as any,
+        attestRandomSample: false,
       }),
     code('attestation_required'),
   );

@@ -95,13 +95,14 @@ async function world() {
 }
 type W = Awaited<ReturnType<typeof world>>;
 const causeId = async (w: W, name: string) =>
-  ((await w.errors.causes(w.sup)) as any[]).find(c => c.name === name)
-    .id as string;
+  ((await w.errors.causes(w.sup)) as {id: string; name: string}[]).find(
+    c => c.name === name,
+  )!.id;
 
 test('X-2.5: a State with no causes starts with policy, process, technology and worker, and may add its own', async () => {
   const w = await world();
   const names = async (retired = false) =>
-    ((await w.errors.causes(w.sup, retired)) as any[]).map(c => c.name);
+    (await w.errors.causes(w.sup, retired)).map(c => c.name);
   assert.deepEqual(await names(), [
     'Policy',
     'Process',
@@ -133,7 +134,7 @@ test('X-2.5: a State with no causes starts with policy, process, technology and 
   );
   await assert.rejects(
     () => w.errors.addCause(w.sup, 'x'),
-    (e: any) => e.name === 'ZodError',
+    (e: {name?: string; status?: number}) => e.name === 'ZodError',
   );
   const rev2 = await w.P('reviewer2@demo.example');
   await assert.rejects(
@@ -205,7 +206,7 @@ test('X-2.3: error rates by office, unit, worker and month match the finished QA
   // The case list shows three finished reviews (A1, A2, B1) and one not yet started (B2).
   const list = (await w.qa.reviews(w.sup, MONTH)).reviews;
   assert.deepEqual(
-    list.map((r: any) => [r.caseRef, r.status]),
+    list.map(r => [r.caseRef, r.status]),
     [
       ['A1', 'done'],
       ['A2', 'done'],
@@ -260,7 +261,7 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
     due: '2026-09-15',
   });
   assert.equal(rec.workerFound, true);
-  const open = (await w.errors.list(w.sup, 'open')) as any[];
+  const open = await w.errors.list(w.sup, 'open');
   assert.equal(open.length, 1);
   assert.equal(open[0].due, '2026-09-15');
   assert.equal(open[0].status, 'open');
@@ -271,21 +272,21 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
     w.seeded.ids['ieesupervisor@demo.example'],
   );
   // The worker and the supervisor each see it; a person it was not sent to sees none.
-  assert.equal(((await w.errors.mine(worker)) as any[]).length, 1);
-  assert.equal(((await w.errors.mine(boss)) as any[]).length, 1);
+  assert.equal((await w.errors.mine(worker)).length, 1);
+  assert.equal((await w.errors.mine(boss)).length, 1);
   assert.deepEqual(await w.errors.mine(rev2).catch(e => e.status), 403);
 
   // A correction with no real text is refused and the error stays open.
   await assert.rejects(
     () => w.errors.correct(worker, rec.id, 'ok'),
-    (e: any) => e.name === 'ZodError',
+    (e: {name?: string; status?: number}) => e.name === 'ZodError',
   );
   // Someone who is neither the worker, the supervisor nor a QA lead cannot log it.
   await assert.rejects(
     () => w.errors.correct(rev2, rec.id, 'Fixed the income on the case'),
     (e: {status?: number}) => e.status === 403,
   );
-  assert.equal(((await w.errors.list(w.sup, 'open')) as any[]).length, 1);
+  assert.equal((await w.errors.list(w.sup, 'open')).length, 1);
 
   // The worker logs what was done; the error closes with the text, who and when.
   await w.errors.correct(
@@ -293,8 +294,8 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
     rec.id,
     'Reissued the notice with the right income',
   );
-  assert.equal(((await w.errors.list(w.sup, 'open')) as any[]).length, 0);
-  const done = (await w.errors.list(w.sup, 'corrected')) as any[];
+  assert.equal((await w.errors.list(w.sup, 'open')).length, 0);
+  const done = await w.errors.list(w.sup, 'corrected');
   assert.equal(done.length, 1);
   assert.equal(done[0].correction, 'Reissued the notice with the right income');
   assert.ok(done[0].correctedAt);
@@ -311,7 +312,7 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
       e.code === 'already_corrected' && e.status === 409,
   );
   assert.equal(
-    ((await w.errors.list(w.sup, 'corrected')) as any[])[0].correction,
+    (await w.errors.list(w.sup, 'corrected'))[0].correction,
     'Reissued the notice with the right income',
   );
 });
@@ -358,7 +359,7 @@ test('X-2.7: management sees each open correction and plan by owner with its age
     {owner: 'W9', open: 1, late: 1, oldestDays: 19},
   ]);
   assert.deepEqual(
-    v.plans.map((p: any) => [p.id, p.owner, p.status, p.ageDays, p.late]),
+    v.plans.map(p => [p.id, p.owner, p.status, p.ageDays, p.late]),
     [['p1', 'Victor Almeida', 'in_progress', 20, false]],
   );
   // Logging the late correction takes it off the late count.

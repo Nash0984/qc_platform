@@ -66,7 +66,7 @@ async function fixture(
     const id = await svc.intake(adapter, {
       ...synthCase(80 + n),
       reviewNo: String(420000 + n),
-    } as any);
+    });
     await svc.assign(sup, id, reviewer);
     await db.query(
       'UPDATE cases SET created_at=$2, assigned_date=$3, due_date=$4, stage=$5, data=$6 WHERE id=$1',

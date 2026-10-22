@@ -37,6 +37,8 @@ import {
   secondLookCase,
 } from '../server/domain/second_look_rules.js';
 import type {Principal} from '../server/policy/permissions.js';
+import type {Db} from '../server/db/client.js';
+import type {FeatureSet} from '../server/domain/second_look_features.js';
 
 const HEAD =
   'rank,role,rule,hh,pool,precision_train,precision_train_lcb,dollars_per_flag_train,n_flagged_state';
@@ -143,7 +145,7 @@ async function world(n = 50, negatives = 2) {
     reviewer: human('rev-1', 'qc_reviewer'),
   };
 }
-const snapshot = async (e: any) => {
+const snapshot = async (e: {db: Db}) => {
   const out: Record<string, string> = {};
   for (const t of ['sample_frames', 'sample_plans', 'sample_list'])
     out[t] = createHash('sha256')
@@ -358,7 +360,7 @@ test('decisions: a case not reviewed needs a reason, a reviewer cannot decide, t
         supervisor,
         run.id,
         item.predictionId,
-        'bogus' as any,
+        'bogus' as never,
       ),
     /Choose/,
   );
@@ -705,13 +707,13 @@ test('indexing the rules once gives exactly the answer of screening case by case
     ['core', 'buffer'],
   );
   const idx = indexRules(model.list, ['core', 'buffer']);
-  const f: any = new Proxy(
+  const f = new Proxy(
     {},
     {
       get: (_t, k) =>
         k === 'HH_size_n' ? {ok: true, value: 3} : {ok: true, value: 0},
     },
-  );
+  ) as FeatureSet;
   assert.deepEqual(
     secondLookIndexed(idx, f),
     secondLookCase(model.list, f, {roles: ['core', 'buffer']}),

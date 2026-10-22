@@ -248,7 +248,7 @@ test('propose, approve, concur: roles change only at the end, and every step is 
   );
   assert.equal(
     (await e.call(aud, 'GET', '/api/access')).json.changes.find(
-      (x: any) => x.id === id,
+      (x: {id: string}) => x.id === id,
     ).status,
     'superseded',
   );

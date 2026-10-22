@@ -44,7 +44,7 @@ const P = (
 });
 const C = (
   id: string,
-  expr: any,
+  expr: RuleRecord['expr'],
   inputs: string[],
   extra: Partial<RuleRecord> = {},
 ): RuleRecord => ({

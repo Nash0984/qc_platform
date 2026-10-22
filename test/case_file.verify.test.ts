@@ -89,9 +89,11 @@ test('DB-10.1: the PDF holds the findings, contacts and document list of the cas
     periodEnd: '2026-10-01',
   });
   const row = (
-    await q<any>(w.db, 'SELECT data, version FROM cases WHERE id=$1', [
-      w.mine.id,
-    ])
+    await q<{data: string; version: number}>(
+      w.db,
+      'SELECT data, version FROM cases WHERE id=$1',
+      [w.mine.id],
+    )
   )[0];
   const d = JSON.parse(row.data);
   d.findings = [
@@ -135,7 +137,7 @@ test('DB-10.1: the PDF holds the findings, contacts and document list of the cas
   assert.equal(/No contacts recorded/.test(text), false);
   assert.equal(/No documents stored/.test(text), false);
   // The print is audited.
-  const logged = await q<any>(
+  const logged = await q<{detail: string}>(
     w.db,
     "SELECT detail FROM audit_log WHERE action='case.file.print' AND resource_id=$1",
     [w.mine.id],

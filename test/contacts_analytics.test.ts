@@ -74,7 +74,7 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
   const {svc, db} = w;
   const sup = await w.P('supervisor@demo.example');
   // Force three completed reviews: one real error, one below-tolerance variance (item 8 and the actual amount recorded, not counted), one negative case.
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 3',
   );
@@ -101,7 +101,7 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
   assert.ok(a.issuedDollars > 0);
   assert.equal(a.dollarErrorRate, 10000 / a.issuedDollars);
   const monthIssued = Object.values(a.byMonth).reduce(
-    (t: number, m: any) => t + m.issued,
+    (t: number, m) => t + m.issued,
     0,
   );
   assert.equal(
@@ -110,7 +110,7 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
     'month series adds up to the total',
   );
   assert.equal(a.overissuedDollars + a.underissuedDollars, a.errorDollars);
-  const fy = Object.values(a.byFiscalYear) as any[];
+  const fy = Object.values(a.byFiscalYear);
   assert.equal(
     fy.reduce((t, b) => t + b.issued, 0),
     a.issuedDollars,
@@ -151,7 +151,7 @@ test('audit log: a fork of the chain and TRUNCATE are refused by the database', 
   const audit = w.audit;
   await audit.append({action: 'test.one', outcome: 'success'});
   await audit.append({action: 'test.two', outcome: 'success'});
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     db,
     'SELECT prev_hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 2',
     [cfg.agencyId],
@@ -222,7 +222,7 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
     () => {},
   );
   // Completed reviews: only the reviewer's own supervisor and the director see them in analytics.
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 2',
   );

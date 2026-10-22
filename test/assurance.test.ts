@@ -16,7 +16,7 @@ import {apiEnv} from './support.js';
 const QA = 'qa.contractor@demo.example';
 async function withContractor() {
   const e = await apiEnv();
-  await (e as any).auth.createUser({
+  await e.auth.createUser({
     email: QA,
     name: 'Independent QA',
     password: 'Demo-Passphrase-2026!',
@@ -92,7 +92,7 @@ test('other roles are refused, and every read and refusal is logged', async () =
     )
   ).rows;
   assert.deepEqual(
-    rows.map((r: any) => `${r.outcome}:${r.resource_id}`),
+    rows.map(r => `${r.outcome}:${r.resource_id}`),
     ['deny:rules', 'success:tests'],
   );
 });

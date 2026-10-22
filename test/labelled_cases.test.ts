@@ -37,7 +37,9 @@ const ew = {
   homeless: false,
 };
 const review = (
-  o: Omit<Partial<ClosedReview>, 'data'> & {data?: any} = {},
+  o: Omit<Partial<ClosedReview>, 'data'> & {
+    data?: Record<string, unknown>;
+  } = {},
 ): ClosedReview => ({
   id: 'c1',
   sampleMonth: '2026-10',
@@ -52,7 +54,7 @@ const review = (
     authorized: {cents: 30000, restoredCents: 0, source: 'intake'},
     findings: [],
     ...(o.data ?? {}),
-  } as any,
+  } as unknown as ClosedReview['data'],
 });
 
 test('a correct review is labelled no error, with features from the certified figures and the authorized allotment', () => {

@@ -30,7 +30,7 @@ async function world() {
   const r1 = seeded.ids['reviewer1@demo.example'];
   // Two of reviewer1's cases get a known history: one submitted on time, then returned once and resubmitted; one still open and overdue.
   const mine = (
-    await q<any>(
+    await q<{id: string}>(
       db,
       'SELECT id FROM cases WHERE reviewer_id=$1 AND agency_id=$2 ORDER BY id LIMIT 2',
       [r1, cfg.agencyId],

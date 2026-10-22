@@ -21,10 +21,8 @@ async function world() {
   const {db, cfg} = env;
   const released = stageMarks(cfg).released;
   const ids = (
-    (await db.query(
-      "SELECT id FROM cases WHERE kind='qc' ORDER BY id LIMIT 4",
-    )) as any
-  ).rows.map((r: any) => r.id as string);
+    await db.query("SELECT id FROM cases WHERE kind='qc' ORDER BY id LIMIT 4")
+  ).rows.map(r => r.id as string);
   assert.equal(ids.length, 4);
   const set = async (
     id: string,
@@ -35,7 +33,7 @@ async function world() {
     found: number[] = [],
   ) => {
     const row = (
-      (await db.query('SELECT data FROM cases WHERE id=$1', [id])) as any
+      await db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [id])
     ).rows[0];
     const d = JSON.parse(row.data);
     d.findings = found.map(elem => ({elem}));
@@ -71,13 +69,15 @@ test('X-15.1: the review results report counts finished reviews by month and off
   assert.equal(rep.status, 200);
   const r = rep.json;
   assert.deepEqual(
-    r.rows.map((x: any) => [
-      x.month,
-      x.office,
-      x.cases,
-      x.errorCases,
-      x.errorDollars,
-    ]),
+    r.rows.map(
+      (x: {
+        month: string;
+        office: string;
+        cases: number;
+        errorCases: number;
+        errorDollars: number;
+      }) => [x.month, x.office, x.cases, x.errorCases, x.errorDollars],
+    ),
     [
       ['2026-05', 'Riverside County', 1, 0, 0],
       ['2026-05', 'Summit County', 1, 1, 10000],
@@ -94,9 +94,9 @@ test('X-15.1: the review results report counts finished reviews by month and off
   // The same finished cases through the analytics service.
   const p = await w.auth.principalOf(
     (
-      (await w.db.query(
+      await w.db.query<{id: string}>(
         "SELECT id FROM users WHERE email='director@demo.example'",
-      )) as any
+      )
     ).rows[0].id,
     2,
     new Date(),
@@ -109,7 +109,10 @@ test('X-15.1: the review results report counts finished reviews by month and off
   assert.equal(r.total.overissuedDollars, a.overissuedDollars);
   assert.equal(r.total.underissuedDollars, a.underissuedDollars);
   assert.equal(
-    r.rows.reduce((t: number, x: any) => t + x.issuedDollars, 0),
+    r.rows.reduce(
+      (t: number, x: {issuedDollars: number}) => t + x.issuedDollars,
+      0,
+    ),
     a.issuedDollars,
     'the rows add up to the total',
   );
@@ -125,7 +128,15 @@ test('X-15.2: the federal agreement report matches the comparison data for a tes
   const rep = await w.call(jar, 'GET', '/api/reports/federal-agreement');
   assert.equal(rep.status, 200);
   const r = rep.json;
-  const pick = (x: any) => ({
+  const pick = (x: {
+    month: string;
+    element: number | null;
+    compared: number;
+    agreed: number;
+    differed: number;
+    agreementPct: number | null;
+    returned: number;
+  }) => ({
     month: x.month,
     element: x.element,
     compared: x.compared,

@@ -52,7 +52,7 @@ async function world(mut?: (c: AgencyConfig) => void) {
   });
   const policy = await P('policy@demo.example');
   const r1 = await P('reviewer1@demo.example');
-  const cases = (await svc.list(r1)) as any[];
+  const cases = await svc.list(r1);
   const approve = async (over: Record<string, unknown> = {}) => {
     const t = await letters.createTemplate(policy, {
       kind: 'verification_request',
@@ -68,9 +68,8 @@ async function world(mut?: (c: AgencyConfig) => void) {
     return t;
   };
   const setAddress = async (caseId: string, address: string) => {
-    const row = (
-      (await db.query('SELECT data FROM cases WHERE id=$1', [caseId])) as any
-    ).rows[0];
+    const row = (await db.query('SELECT data FROM cases WHERE id=$1', [caseId]))
+      .rows[0];
     const d = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
     d.face.address = address;
     await db.query('UPDATE cases SET data=$2 WHERE id=$1', [
@@ -108,9 +107,10 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
   });
   assert.equal(made.letterIds.length, 1);
   const l = (
-    (await w.db.query('SELECT rendered FROM letters WHERE id=$1', [
-      made.letterIds[0],
-    ])) as any
+    await w.db.query<{rendered: string}>(
+      'SELECT rendered FROM letters WHERE id=$1',
+      [made.letterIds[0]],
+    )
   ).rows[0];
   assert.ok(
     l.rendered.startsWith(
@@ -119,10 +119,10 @@ test("X-13.1: a letter opens with its plain-language summary and a plain letter 
     'the summary is the first line of the letter, before the body',
   );
   const chk = (
-    (await w.db.query(
+    await w.db.query<{grade: number | null; max_grade: number}>(
       'SELECT grade, max_grade FROM letter_checks WHERE letter_id=$1',
       [made.letterIds[0]],
-    )) as any
+    )
   ).rows[0];
   assert.equal(
     Number(chk.max_grade),
@@ -162,9 +162,10 @@ test('X-13.2: a Spanish letter carries the Spanish fair hearing text and tagline
   });
   assert.equal(made.letterIds.length, 1);
   const text: string = (
-    (await w.db.query('SELECT rendered FROM letters WHERE id=$1', [
-      made.letterIds[0],
-    ])) as any
+    await w.db.query<{rendered: string}>(
+      'SELECT rendered FROM letters WHERE id=$1',
+      [made.letterIds[0]],
+    )
   ).rows[0].rendered;
   const iHear = text.indexOf('Su derecho a una audiencia\nES hearing text');
   const iEs = text.indexOf('ES tagline: ayuda gratis');
@@ -259,10 +260,8 @@ test('X-13.3: a forced outage of the address check still allows the mailing, and
   assert.equal(run.letterIds.length, 2);
   assert.equal(run.held.length, 0, 'an outage and an ok address hold nothing');
   const rows = (
-    (await w.db.query(
-      'SELECT address_check FROM letters ORDER BY address_check',
-    )) as any
-  ).rows.map((r: any) => r.address_check);
+    await w.db.query('SELECT address_check FROM letters ORDER BY address_check')
+  ).rows.map(r => r.address_check);
   assert.deepEqual(rows, ['ok', 'unavailable']);
   const batch = await w.letters.createBatch(w.r1, run.letterIds);
   assert.equal(
@@ -287,17 +286,17 @@ test('X-13.5: a booked interpreter appears on the contact log with language, ser
   assert.equal(out.booking, 'booked');
   assert.equal(out.bookingReference, 'TEST-es-phone');
   const log = (
-    (await w.db.query(
+    await w.db.query(
       "SELECT outcome FROM contacts WHERE case_id=$1 AND kind='Interpreter request'",
       [w.cases[0].id],
-    )) as any
+    )
   ).rows;
   assert.equal(log.length, 1);
   assert.equal(
     log[0].outcome,
     'Interpreter booked: es, phone, interview, on 2026-11-05. Reference TEST-es-phone.',
   );
-  const req = (await w.lang.requests(w.r1)).find((r: any) => r.id === out.id)!;
+  const req = (await w.lang.requests(w.r1)).find(r => r.id === out.id)!;
   assert.equal(req.status, 'confirmed');
   assert.equal(req.language, 'es');
 });

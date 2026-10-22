@@ -213,7 +213,7 @@ test('a rejected or withdrawn proposal never becomes active, and only its propos
 test('an extract can only be loaded under the mapping approved for its State', async () => {
   const {e, dir, store, approve, reg, admin} = await world();
   const g = generate('reg', 4);
-  const load = (m: any) => {
+  const load = (m: unknown) => {
     const mp = mappingSchema.parse(m);
     const c = readDelimited(g.cases, {delimiter: '|', columns: CASE_COLUMNS}),
       mm = readJsonLines(g.members, {columns: MEMBER_COLUMNS});
@@ -264,7 +264,7 @@ test('mapping rows are append-only and a test-only mapping cannot be proposed in
     await assert.rejects(e.db.query(sql), /append-only/, sql);
   const prod = new MappingRegistry(
     e.db,
-    {...e.cfg, environment: 'production'} as any,
+    {...e.cfg, environment: 'production'},
     e.audit,
   );
   await assert.rejects(

@@ -55,7 +55,12 @@ const intakeFrom = async (
   w: Awaited<ReturnType<typeof world>>,
   over: Record<string, unknown> = {},
 ) => {
-  const row = (await q<any>(w.db, 'SELECT data, office FROM cases LIMIT 1'))[0];
+  const row = (
+    await q<{data: string; office: string}>(
+      w.db,
+      'SELECT data, office FROM cases LIMIT 1',
+    )
+  )[0];
   const d = JSON.parse(row.data);
   return {
     reviewNo: '900001',
@@ -72,7 +77,7 @@ const intakeFrom = async (
 test('sample size: the four 275.11(b) formulas give the values worked by hand, exactly', () => {
   const bands = (id: string) =>
     JSON.parse(require_('settings/rules/snap-qc-sampling.json')).rules.find(
-      (r: any) => r.id === id,
+      (r: {id: string}) => r.id === id,
     ).value.bands;
   const std = bands('qc.sample.active.standard'),
     red = bands('qc.sample.active.reduced'),
@@ -271,9 +276,7 @@ test('plan: the annual sample size comes from the stored rule and the caseload, 
     '38,000 is 8.6% over, inside the 20% allowance',
   );
   assert.ok(
-    (await w.audit.recent(200)).some(
-      (x: any) => x.action === 'sample.plan.set',
-    ),
+    (await w.audit.recent(200)).some(x => x.action === 'sample.plan.set'),
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
@@ -342,7 +345,7 @@ test('sample list: loaded once, intake takes only listed records, each once; an 
   const id = await w.svc.intake(w.adapter, await intakeFrom(w));
   assert.equal(
     (
-      await q<any>(
+      await q<{case_id: string | null}>(
         w.db,
         "SELECT case_id FROM sample_list WHERE review_no='900001'",
       )
@@ -378,7 +381,7 @@ test('payment error rate: weighted by the frame, beside the published State and 
   const w = await world();
   const dir = await w.P('director@demo.example'),
     rev = await w.P('reviewer1@demo.example');
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     w.db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 5',
   );

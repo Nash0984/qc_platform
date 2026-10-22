@@ -126,7 +126,7 @@ test('DE-6.8: telling the State in time, or late, is recorded once; a closed inc
     (e: {code?: string}) => e.code === 'closed',
   );
   assert.equal(
-    ((await w.ops.incidents(admin)).find(r => r.id === a.id) as any).closed,
+    (await w.ops.incidents(admin)).find(r => r.id === a.id)!.closed,
     true,
   );
 });
@@ -168,7 +168,11 @@ test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the
     ...over,
   });
   await w.ops.recordEvidence(admin, drill());
-  const ok = (await w.ops.status(admin)).incidentDrill as any;
+  const ok = (await w.ops.status(admin)).incidentDrill as {
+    notifyMinutes: number;
+    ref: string;
+    status: string;
+  };
   assert.equal(ok.notifyMinutes, 90);
   assert.equal(ok.ref, 'Tabletop report 2026-10');
   assert.equal(ok.status, 'meets target (provisional target)');
@@ -178,7 +182,7 @@ test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the
     drill({notifyMinutes: 1500, reportRef: 'Tabletop report 2026-10b'}),
   );
   assert.equal(
-    ((await w.ops.status(admin)).incidentDrill as any).status,
+    (await w.ops.status(admin)).incidentDrill.status,
     'does not meet target (provisional target)',
   );
   // A drill older than a year is out of date even if it was fast.
@@ -189,10 +193,8 @@ test('DE-6.8: a tabletop exercise is recorded as evidence and judged against the
     drill({performedOn: old}),
   );
   assert.equal(
-    (
-      (await w2.ops.status(await w2.P('admin@demo.example')))
-        .incidentDrill as any
-    ).status,
+    (await w2.ops.status(await w2.P('admin@demo.example'))).incidentDrill
+      .status,
     'does not meet target (provisional target)',
   );
   // A drill must say how long notice took.
@@ -336,11 +338,11 @@ test('DE-10.7: a trainee works a case in the training database; no production da
       ...w.cfg,
       environment: 'production',
       agencyId: 'de',
-    } as any),
+    }),
     /Refusing to start: this database is the training database for "training-state"/,
   );
   await assert.rejects(
-    assertDeployment(w.db, {...w.cfg, environment: 'production'} as any),
+    assertDeployment(w.db, {...w.cfg, environment: 'production'}),
     /Refusing to start/,
   );
   // And a production-marked database refuses a training configuration.
@@ -353,13 +355,7 @@ test('DE-10.7: a trainee works a case in the training database; no production da
   );
   // The seed itself refuses to run on a production configuration.
   await assert.rejects(
-    seedDemo(
-      w.db,
-      {...w.cfg, environment: 'production'} as any,
-      w.auth,
-      w.svc,
-      1,
-    ),
+    seedDemo(w.db, {...w.cfg, environment: 'production'}, w.auth, w.svc, 1),
     /only for test and training/,
   );
 });

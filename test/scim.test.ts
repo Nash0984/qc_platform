@@ -51,7 +51,7 @@ async function world(over: (c: AgencyConfig) => void = () => {}) {
     token = TOKEN,
   ) => {
     const r = await e.app.inject({
-      method: method as any,
+      method: method as 'GET',
       url,
       payload: body === undefined ? undefined : JSON.stringify(body),
       headers: {
@@ -61,7 +61,7 @@ async function world(over: (c: AgencyConfig) => void = () => {}) {
           : {'content-type': 'application/scim+json'}),
       },
     });
-    let json: any = null;
+    let json = null;
     try {
       json = r.json();
     } catch {
@@ -248,7 +248,7 @@ test('Okta group push gives roles through the same map as sign-in; rename and re
   assert.deepEqual(await roles(u.id), ['qc_reviewer']);
   const got = await call('GET', `/scim/v2/Groups/${g.json.id}`);
   assert.deepEqual(
-    got.json.members.map((m: any) => m.value),
+    got.json.members.map((m: {value: string}) => m.value),
     [u.id],
   );
   assert.equal(
@@ -465,7 +465,7 @@ test("the break-glass administrator, service accounts and other agencies' people
   );
   const all = (
     await call('GET', '/scim/v2/Users?startIndex=1&count=200')
-  ).json.Resources.map((r: any) => r.userName);
+  ).json.Resources.map((r: {userName: string}) => r.userName);
   assert.ok(
     !all.includes('breakglass@demo.example') &&
       !all.includes('x@other.example'),
@@ -534,7 +534,7 @@ test('discovery documents describe what is supported', async () => {
   );
   assert.deepEqual(
     (await call('GET', '/scim/v2/ResourceTypes')).json.Resources.map(
-      (r: any) => r.id,
+      (r: {id: string}) => r.id,
     ),
     ['User', 'Group'],
   );

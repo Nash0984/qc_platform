@@ -118,13 +118,15 @@ test("helpers: network to /24 or /48, browser family without version, local time
 });
 
 test('configuration: FedRAMP limits are the ceiling, roles must exist, the time zone must be real', () => {
-  const c: any = loadStateConfig('demo');
+  const c = loadStateConfig('demo');
   for (const [path, v] of [
     [['inactivity', 'disableAfterDays'], 91],
     [['reviews', 'privilegedMonths'], 4],
     [['reviews', 'otherMonths'], 13],
   ] as const) {
-    const x = structuredClone(c);
+    const x = structuredClone(c) as unknown as {
+      accountManagement: Record<string, Record<string, number>>;
+    };
     x.accountManagement[path[0]][path[1]] = v;
     assert.equal(
       AgencyConfigSchema.safeParse(x).success,
@@ -557,7 +559,7 @@ test('AC-2(12): repeated refusals, bulk reads, a privileged role given, the emer
     detail: {method: 'webauthn'},
   });
   await w.e.audit.append({
-    actorId: null as any,
+    actorId: null,
     action: 'breakglass.use',
     outcome: 'success',
   });

@@ -34,7 +34,7 @@ class Flaky implements Provider {
   }
 }
 const flaky = new Flaky();
-registerProvider(flaky as any);
+registerProvider(flaky);
 
 async function world(provider = 'console') {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
@@ -98,7 +98,7 @@ test('reminders: nothing is sent without consent; messages hold only the case re
     'Case 260001: Call to book your interview. Call 555-0100. Reply STOP to opt out.',
   );
   assert.equal(console_.sent[0].to, '+13025550123');
-  const list = (await w.n.list(w.admin, '260001')) as any[];
+  const list = await w.n.list(w.admin, '260001');
   assert.equal(list[0].status, 'sent');
   assert.ok(s.id);
   const long = 'R'.repeat(60);
@@ -146,17 +146,14 @@ test('reminders: a STOP reply from the phone ends texts at once, cancels what is
     0,
   );
   assert.equal(console_.sent.length, 0, 'nothing was sent after STOP');
-  assert.equal(
-    ((await w.n.list(w.admin, '260001')) as any[])[0].status,
-    'cancelled',
-  );
+  assert.equal((await w.n.list(w.admin, '260001'))[0].status, 'cancelled');
   await assert.rejects(
     w.n.schedule(w.admin, sched({milestone: 'again'})),
     /not consented/,
   );
   const ev = (
     await w.db.query('SELECT event, source FROM consent_events ORDER BY at')
-  ).rows as any[];
+  ).rows as {event: string; source: string}[];
   assert.deepEqual(
     ev.map(e => e.event),
     ['granted', 'revoked'],
@@ -209,7 +206,7 @@ test('reminders: a failed send is retried on the set schedule, then shown as fai
   const t0 = new Date('2026-10-14T15:01:00Z');
   assert.equal((await w.n.dispatchDue(t0)).failed, 1);
   assert.equal(
-    ((await w.n.list(w.admin)) as any[])[0].status,
+    (await w.n.list(w.admin))[0].status,
     'scheduled',
     'still waiting for a retry',
   );
@@ -228,7 +225,7 @@ test('reminders: a failed send is retried on the set schedule, then shown as fai
     1,
     'third and last try',
   );
-  const m = ((await w.n.list(w.admin)) as any[])[0];
+  const m = (await w.n.list(w.admin))[0];
   assert.equal(m.status, 'failed');
   assert.equal(m.attempts, 3);
   assert.equal(flaky.calls, 3);

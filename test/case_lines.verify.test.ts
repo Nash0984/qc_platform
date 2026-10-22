@@ -30,7 +30,7 @@ test('X-22.18: lines 1 to 34 carry both figures, and a 100 dollar QC income chan
     g.summary.version,
   );
   const V = (await e.svc.get(r1, c.id)).variance!;
-  const shown = g.lines.map((l: any) => l[0]);
+  const shown = g.lines.map(l => l[0]);
   assert.deepEqual(
     shown,
     [

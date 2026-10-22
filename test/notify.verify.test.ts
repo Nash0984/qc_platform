@@ -27,6 +27,8 @@ import {
   OpenSourceProvider,
   openProviderFromEnv,
 } from '../server/domain/notify/open_providers.js';
+import type {AddressInfo} from 'node:net';
+import type {AgencyConfig} from '../server/config.js';
 
 const consoleP = new ConsoleProvider('unused-secret');
 registerProvider(consoleP);
@@ -53,7 +55,9 @@ const REMINDER = {
 async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.notifications!.provider = provider;
-    c.notifications!.reminders = reminders as any;
+    c.notifications!.reminders = reminders as NonNullable<
+      AgencyConfig['notifications']
+    >['reminders'];
   });
   const seeded = await seedDemo(db, cfg, auth, svc, 3);
   const admin = await auth.principalOf(
@@ -101,7 +105,14 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
       timezone: 'America/New_York',
     });
   const list = async (caseRef: string) =>
-    ((await n.list(admin, caseRef)) as any[])
+    (
+      (await n.list(admin, caseRef)) as {
+        channel: string;
+        milestone: string;
+        sendAfter: string;
+        status: string;
+      }[]
+    )
       .map(m => ({
         channel: m.channel,
         milestone: m.milestone.replace(/^letter:[0-9a-f-]+:/, ''),
@@ -324,16 +335,22 @@ function fakeSmtp(): Promise<{
   });
   return new Promise(res =>
     server.listen(0, '127.0.0.1', () =>
-      res({server, port: (server.address() as any).port, mails}),
+      res({server, port: (server.address() as AddressInfo).port, mails}),
     ),
   );
 }
 
 test("DE-5.6: the open-source provider sends email through the State's SMTP server and text through its gateway, from settings alone", async () => {
   const smtp = await fakeSmtp();
-  const calls: {url: string; init: any}[] = [];
+  const calls: {
+    url: string;
+    init: {method: string; headers: Record<string, string>; body: string};
+  }[] = [];
   let gatewayOk = true;
-  const fetcher = (async (url: string, init: any) => {
+  const fetcher = (async (
+    url: string,
+    init: (typeof calls)[number]['init'],
+  ) => {
     calls.push({url, init});
     return gatewayOk
       ? {ok: true, json: async () => ({id: 'gw-77'})}
@@ -450,7 +467,10 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
   );
   const textOnly = new OpenSourceProvider(
     {smsUrl: 'http://gateway.test/send', outboundHosts: hosts},
-    (async () => ({ok: true, json: async () => ({})})) as any,
+    (async () => ({
+      ok: true,
+      json: async () => ({}),
+    })) as unknown as typeof fetch,
   );
   await assert.rejects(
     textOnly.send({
