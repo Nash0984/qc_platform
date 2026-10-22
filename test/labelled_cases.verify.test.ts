@@ -21,7 +21,7 @@ import {q, type Db} from '../server/db/client.js';
 
 const HASH = 'a'.repeat(64);
 
-/** Freezes a result for a case in the given round, as clearance does. */
+/** Freezes a result for a case in the given round, as supervisory review does. */
 const freeze = (
   db: Db,
   agencyId: string,
@@ -276,7 +276,7 @@ test('X-16.40: a QC-verified value handed in as a feature input is refused', () 
         result: calc(ew, P),
         cert: {},
         sq,
-      } as any),
+      } as unknown as Parameters<typeof secondLookFeatures>[0]),
     /certified figures only\. Remove: sq\./,
   );
   assert.throws(
@@ -287,7 +287,7 @@ test('X-16.40: a QC-verified value handed in as a feature input is refused', () 
         cert: {},
         verified: sq,
         reviewer: {},
-      } as any),
+      } as unknown as Parameters<typeof secondLookFeatures>[0]),
     /Remove: verified, reviewer\./,
   );
 });

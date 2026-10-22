@@ -39,6 +39,19 @@ export interface ExtractRow {
   loadedAt: string;
 }
 
+type ExtractTableRow = {
+  id: string;
+  agency_id: string;
+  source_label: string;
+  mapping_id: string;
+  mapping_version: number;
+  files_sha256: string;
+  n_cases: number;
+  n_rejects: number;
+  loaded_by: string;
+  loaded_at: Date;
+};
+
 export class IeeExtractStore {
   private policy: Policy;
   constructor(
@@ -124,7 +137,7 @@ export class IeeExtractStore {
     const label = input.sourceLabel.trim();
     if (!label)
       throw new DomainError('invalid', 'Name the source of this extract', 400);
-    const existing = await one<any>(
+    const existing = await one<ExtractTableRow>(
       this.db,
       'SELECT * FROM iee_extracts WHERE agency_id=$1 AND source_label=$2 AND files_sha256=$3',
       [this.cfg.agencyId, label, sha],
@@ -186,13 +199,17 @@ export class IeeExtractStore {
     });
     return {
       ...this.shape(
-        await one<any>(this.db, 'SELECT * FROM iee_extracts WHERE id=$1', [id]),
+        (await one<ExtractTableRow>(
+          this.db,
+          'SELECT * FROM iee_extracts WHERE id=$1',
+          [id],
+        ))!,
       ),
       alreadyLoaded: false,
     };
   }
 
-  private shape(r: any): ExtractRow {
+  private shape(r: ExtractTableRow): ExtractRow {
     return {
       id: r.id,
       sourceLabel: r.source_label,
@@ -209,7 +226,7 @@ export class IeeExtractStore {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read'))
       return this.deny(p, 'iee.list', 'no permission to read IEE extracts');
     return (
-      await q<any>(
+      await q<ExtractTableRow>(
         this.db,
         'SELECT * FROM iee_extracts WHERE agency_id=$1 ORDER BY loaded_at DESC, id',
         [this.cfg.agencyId],
@@ -225,7 +242,7 @@ export class IeeExtractStore {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read'))
       return this.deny(p, 'iee.read', 'no permission to read IEE extracts');
     return (
-      await q<any>(
+      await q<{source: string; line_no: number | null; reason: string}>(
         this.db,
         'SELECT r.source, r.line_no, r.reason FROM iee_rejects r JOIN iee_extracts e ON e.id=r.extract_id WHERE r.extract_id=$1 AND e.agency_id=$2 ORDER BY r.source, r.line_no NULLS LAST, r.id LIMIT 500',
         [extractId, this.cfg.agencyId],
@@ -237,7 +254,7 @@ export class IeeExtractStore {
   async cases(p: Principal, extractId: string): Promise<CanonicalCase[]> {
     if (p.kind !== 'human' || !this.policy.has(p, 'iee:read'))
       return this.deny(p, 'iee.read', 'no permission to read IEE extracts');
-    const rows = await q<any>(
+    const rows = await q<{canonical: string}>(
       this.db,
       'SELECT canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key',
       [extractId, this.cfg.agencyId],

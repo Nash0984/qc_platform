@@ -12,7 +12,7 @@
 import type {FastifyInstance, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
-import type {AlertService} from '../domain/alerts.js';
+import {ALERT_EMAIL_MODES, type AlertService} from '../domain/alerts.js';
 
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
 
@@ -78,7 +78,7 @@ export function registerAlertRoutes(
       await d.principalOf(req),
       z
         .object({
-          mode: z.enum(['individual', 'digest']),
+          mode: z.enum(ALERT_EMAIL_MODES),
           emailEnabled: z.boolean(),
         })
         .parse(req.body),

@@ -49,8 +49,8 @@ export function JumpTo({
   useEffect(() => {
     if (!open || !canCases()) return;
     let on = true;
-    api('GET', '/api/cases')
-      .then((c: Case[]) => on && setCases(c.filter(isOpen).slice(0, 200)))
+    api<Case[]>('GET', '/api/cases')
+      .then(c => on && setCases(c.filter(isOpen).slice(0, 200)))
       .catch(() => on && setCases([]));
     return () => {
       on = false;

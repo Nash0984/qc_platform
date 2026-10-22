@@ -17,12 +17,12 @@ import {Input} from '@/components/ui/input';
 /** The code lists a reviewer picks from (elements, nature, cause). */
 export function Codes({kind}: {kind: 'el' | 'na' | 'ca'}) {
   const [q, setQ] = useState('');
-  const R = S.ref;
+  const R = S.ref!;
   const m = (t: unknown) => String(t).toLowerCase().includes(q.toLowerCase());
   const rows = useMemo<string[][]>(() => {
     if (kind === 'el')
-      return R.ELEMS.flatMap((g: any) =>
-        g[1].map((e: any) => [String(e[0]), e[1], g[0]]),
+      return R.ELEMS.flatMap(g =>
+        g[1].map(e => [String(e[0]), e[1], g[0]]),
       ).filter(([c, t, g]: string[]) => m(c) || m(t) || m(g));
     return Object.entries<string>(kind === 'na' ? R.NAT : R.CAUSE)
       .filter(([c, t]) => m(c) || m(t))

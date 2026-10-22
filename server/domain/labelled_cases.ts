@@ -164,7 +164,7 @@ export async function loadLabelledCases(
   if (missing.length)
     throw new DomainError(
       'no_frozen_result',
-      `These cases have no result frozen at clearance: ${missing.join(', ')}`,
+      `These cases have no result frozen at supervisory review: ${missing.join(', ')}`,
       409,
     );
   const skipped: Record<SkipReason, number> = {

@@ -99,7 +99,7 @@ function response(o: {
 
 async function world() {
   const w = await bootWorld(c => {
-    (c.auth.saml.providers as any[]).push({
+    c.auth.saml.providers.push({
       id: 'okta',
       label: 'State SSO',
       entryPoint: IDP + '/sso',
@@ -170,7 +170,7 @@ test('S-1.1: a signed SAML answer creates the account on first sign-in and gives
   const me = await w.who();
   assert.deepEqual(me.user.roles, ['qc_supervisor']);
   assert.equal(me.stage, 'enroll');
-  const made = await q<any>(
+  const made = await q<Record<string, unknown>>(
     w.db,
     "SELECT email FROM users WHERE email='sam.sup@state.example'",
   );
@@ -179,7 +179,10 @@ test('S-1.1: a signed SAML answer creates the account on first sign-in and gives
 
 test('S-1.2: a SAML answer signed by another key, not asked for by this platform, or replayed is refused and signs nobody in', async () => {
   const w = await world();
-  const refused = async (res: {statusCode: number; headers: any}) => {
+  const refused = async (res: {
+    statusCode: number;
+    headers: Record<string, unknown>;
+  }) => {
     assert.equal(res.statusCode, 302);
     assert.match(String(res.headers.location), /signin=saml_invalid/);
   };
@@ -218,7 +221,7 @@ test('S-1.2: a SAML answer signed by another key, not asked for by this platform
   });
   assert.equal((await w.acs(good)).headers.location, '/');
   await refused(await w.acs(good));
-  const none = await q<any>(
+  const none = await q<Record<string, unknown>>(
     w.db,
     "SELECT email FROM users WHERE email IN ('forged@state.example','unasked@state.example')",
   );

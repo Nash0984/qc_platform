@@ -17,6 +17,7 @@ import {z} from 'zod';
 import {stageProblems} from './domain/stages.js';
 import {OutboundHost, hostAllowed} from './outbound.js';
 import {hostedProviderUrl} from './domain/policy_chat/anthropic.js';
+import type {OidcProvider, SamlProvider} from './auth/federation.js';
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
 const USWDS_COLORS = new Set<string>(
@@ -32,6 +33,22 @@ const USWDS_COLORS = new Set<string>(
     ) as {colors: string[]}
   ).colors,
 );
+/** A 24-hour clock time "HH:MM". Matches "08:00" and "23:59"; rejects "24:00", "8:00" and "08:60".
+ * https://regex101.com/?flavor=javascript&regex=%5E%28%5B01%5D%5Cd%7C2%5B0-3%5D%29%3A%5B0-5%5D%5Cd%24&flags=gm&testString=08%3A00%0A23%3A59%0A24%3A00%0A8%3A00%0A08%3A60 */
+const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** A six-digit hex color, any letter case. Matches "#1a4480" and "#1A4480"; rejects "#fff" and "1a4480".
+ * https://regex101.com/?flavor=javascript&regex=%5E%23%5B0-9a-f%5D%7B6%7D%24&flags=gim&testString=%231a4480%0A%231A4480%0A%23fff%0A1a4480 */
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+/** A path on this site: one leading slash, then no spaces. Matches "/logo.svg"; rejects "//cdn.example/logo.svg" and "logo.svg".
+ * https://regex101.com/?flavor=javascript&regex=%5E%5C%2F%5B%5E%5Cs%2F%5D%5B%5E%5Cs%5D%2A%24&flags=gm&testString=%2Flogo.svg%0A%2F%2Fcdn.example%2Flogo.svg%0Alogo.svg */
+const SITE_PATH = /^\/[^\s/][^\s]*$/;
+/** A plain https address with no user name. Matches "https://dhss.delaware.gov"; rejects "http://dhss.delaware.gov" and "https://user@host".
+ * https://regex101.com/?flavor=javascript&regex=%5Ehttps%3A%5C%2F%5C%2F%5B%5E%5Cs%40%5D%2B%24&flags=gm&testString=https%3A%2F%2Fdhss.delaware.gov%0Ahttp%3A%2F%2Fdhss.delaware.gov%0Ahttps%3A%2F%2Fuser%40host */
+const HTTPS_ADDRESS = /^https:\/\/[^\s@]+$/;
+/** An environment variable name: capital letter first, then capitals, digits or underscores. Matches "SCIM_TOKEN"; rejects "scim_token" and "1TOKEN".
+ * https://regex101.com/?flavor=javascript&regex=%5E%5BA-Z%5D%5BA-Z0-9_%5D%2A%24&flags=gm&testString=SCIM_TOKEN%0Ascim_token%0A1TOKEN */
+const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
+
 const Duty = z.object({text: z.string(), source: z.string()});
 const Role = z.object({
   kind: z.enum(['human', 'service']),
@@ -92,7 +109,7 @@ export const AgencyConfigSchema = z.object({
     /** Menu brand color. It must be a USWDS system color (settings/design/uswds-system-colors.json), so every State stays inside the federal design system. */
     accent: z
       .string()
-      .regex(/^#[0-9a-f]{6}$/i, 'Use a six-digit hex color')
+      .regex(HEX_COLOR, 'Use a six-digit hex color')
       .refine(
         v => USWDS_COLORS.has(v.toLowerCase()),
         'Use a USWDS system color; see settings/design/uswds-system-colors.json',
@@ -102,16 +119,16 @@ export const AgencyConfigSchema = z.object({
       .string()
       .trim()
       .max(300)
-      .regex(/^\/[^\s/][^\s]*$/, 'Use a path on this site that starts with /')
+      .regex(SITE_PATH, 'Use a path on this site that starts with /')
       .optional(),
     /** The State's public web address, shown in the footer. */
     webAddress: z
       .string()
       .trim()
       .max(300)
-      .regex(/^https:\/\/[^\s@]+$/, 'Use a plain https address')
+      .regex(HTTPS_ADDRESS, 'Use a plain https address')
       .optional(),
-    /** The address system email comes from. */
+    /** The address every email from the platform comes from: household notifications, staff alerts and security notices. Email is refused until it is set. */
     emailSender: z.string().trim().max(200).email().optional(),
     /** The State's own legal footer text, shown on every screen in production. */
     legalFooter: z.string().trim().max(600).optional(),
@@ -123,13 +140,13 @@ export const AgencyConfigSchema = z.object({
       .string()
       .trim()
       .max(300)
-      .regex(/^https:\/\/[^\s@]+$/, 'Use a plain https address')
+      .regex(HTTPS_ADDRESS, 'Use a plain https address')
       .optional(),
     privacyUrl: z
       .string()
       .trim()
       .max(300)
-      .regex(/^https:\/\/[^\s@]+$/, 'Use a plain https address')
+      .regex(HTTPS_ADDRESS, 'Use a plain https address')
       .optional(),
     /** One line on how to get help in another language, shown in the footer. */
     languageAccessNotice: z.string().trim().max(300).optional(),
@@ -188,8 +205,8 @@ export const AgencyConfigSchema = z.object({
       /** Roles whose second factor must be phishing resistant: a passkey or security key (WebAuthn), never an app code or a recovery code. The break-glass administrator always is. NIST SP 800-63B-4 sec. 3.2.5; OMB M-22-09. */
       phishingResistantRoles: z.array(z.string()).default([]),
     }),
-    oidc: z.object({providers: z.array(z.any())}),
-    saml: z.object({providers: z.array(z.any())}),
+    oidc: z.object({providers: z.array(z.custom<OidcProvider>())}),
+    saml: z.object({providers: z.array(z.custom<SamlProvider>())}),
     idpRoleMapping: z.object({
       claim: z.string(),
       map: z.record(z.string(), z.array(z.string())),
@@ -204,10 +221,7 @@ export const AgencyConfigSchema = z.object({
     scim: z
       .object({
         provider: z.string().min(1),
-        tokenEnv: z
-          .string()
-          .regex(/^[A-Z][A-Z0-9_]*$/)
-          .default('SCIM_TOKEN'),
+        tokenEnv: z.string().regex(ENV_NAME).default('SCIM_TOKEN'),
       })
       .optional(),
   }),
@@ -218,7 +232,7 @@ export const AgencyConfigSchema = z.object({
       field_work: z.string(),
       determination: z.string(),
       file_assembly: z.string(),
-      clearance: z.string(),
+      supervisory_review: z.string(),
       cleared: z.string(),
       released: z.string(),
     }),
@@ -229,7 +243,7 @@ export const AgencyConfigSchema = z.object({
     stateHolidays: z.array(z.string()).default([]),
     /** How many days before a case's due date screens start calling it due soon. */
     dueSoonDays: z.number().int().min(1).max(60).default(14),
-    clearance: z.object({
+    supervisoryReview: z.object({
       enabled: z.boolean(),
       scope: z.string(),
       amendmentsRequireRecord: z.boolean(),
@@ -237,13 +251,21 @@ export const AgencyConfigSchema = z.object({
     }),
   }),
 
+  /** The one registered sender every message uses: household notifications, staff alerts and security notices to staff. Each kind keeps its own rules and wording. */
+  messageProvider: z.string().min(1).optional(),
+  /** Staff alerts. dailySummaryTime: when the "One summary a day" email goes out, 24-hour "HH:MM" in accountManagement.workHours.timeZone. */
+  alerts: z
+    .object({
+      dailySummaryTime: z.string().regex(CLOCK_TIME).default('08:00'),
+    })
+    .prefault({}),
+  /** Household notifications (texts and emails about a case): consent, quiet hours, retries and reminders. */
   notifications: z
     .object({
-      provider: z.string().min(1),
       contactNumber: z.string().min(7),
       quietHours: z.object({
-        start: z.string().regex(/^\d{2}:\d{2}$/),
-        end: z.string().regex(/^\d{2}:\d{2}$/),
+        start: z.string().regex(CLOCK_TIME),
+        end: z.string().regex(CLOCK_TIME),
       }),
       maxAttempts: z.number().int().min(1),
       retryMinutes: z.array(z.number().int().min(1)).min(1),
@@ -425,14 +447,8 @@ export const AgencyConfigSchema = z.object({
           days: z
             .array(z.number().int().min(1).max(7))
             .default([1, 2, 3, 4, 5]),
-          start: z
-            .string()
-            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-            .default('06:00'),
-          end: z
-            .string()
-            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-            .default('20:00'),
+          start: z.string().regex(CLOCK_TIME).default('06:00'),
+          end: z.string().regex(CLOCK_TIME).default('20:00'),
         })
         .prefault({}),
       /** A day of reads or exports is "bulk" at factor times the person's median day over baselineDays, and never below minimum. */
@@ -492,10 +508,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
     );
-  for (const p of [
-    ...(c.auth.oidc.providers as any[]),
-    ...(c.auth.saml.providers as any[]),
-  ])
+  for (const p of [...c.auth.oidc.providers, ...c.auth.saml.providers])
     if (
       p.accountResolution !== undefined &&
       !['subject', 'verified_email'].includes(p.accountResolution)
@@ -637,8 +650,11 @@ export function validateInvariants(c: AgencyConfig): string[] {
     errs.push(
       `brand.jurisdictionId ${c.brand.jurisdictionId} is not in the jurisdiction list (reference_data/jurisdictions.json); rules cannot be read for it`,
     );
-  if (c.workflow.clearance.enabled && !c.humanGates.some(g => g.id === 'HG-3'))
-    errs.push('clearance enabled but gate HG-3 is missing');
+  if (
+    c.workflow.supervisoryReview.enabled &&
+    !c.humanGates.some(g => g.id === 'HG-3')
+  )
+    errs.push('workflow.supervisoryReview is enabled but gate HG-3 is missing');
   return errs;
 }
 
@@ -689,9 +705,9 @@ export function loadStateConfig(
       JSON.parse(readFileSync(resolve(dir, 'deployment.json'), 'utf8')),
     );
     pol = readPolicy(resolve(dir, 'policy.json'));
-  } catch (e: any) {
+  } catch (e) {
     throw new Error(
-      `Cannot load the configuration for "${state}" from ${dir}: ${e.message}`,
+      `Cannot load the configuration for "${state}" from ${dir}: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
   const c = AgencyConfigSchema.parse(mergeConfig(pol, dep));

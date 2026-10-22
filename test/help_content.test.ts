@@ -20,8 +20,9 @@ import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (
     id: string,
     role: string,
@@ -51,6 +52,7 @@ async function world() {
     auditor = await mk('aud-1', 'security_auditor');
   return {
     e,
+    cfg: e.cfg,
     svc: new HelpContentService(e.db, e.cfg, e.audit),
     sup,
     rev,
@@ -77,12 +79,12 @@ test('with nothing approved each role sees the default contacts for that role, a
 });
 
 test('a change is proposed by one person and approved by a different director with a reason; then it is what users see', async () => {
-  const {svc, rev, admin, dir} = await world();
-  const body = structuredClone(defaultHelp((svc as any).cfg));
+  const {cfg, svc, rev, admin, dir} = await world();
+  const body = structuredClone(defaultHelp(cfg));
   body.contacts.find(c => c.id === 'state_qc_office')!.phone = '555-0199';
   await assert.rejects(
     () => svc.propose(rev, {body, reason: 'Adding the QC office number'}),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   const {id} = await svc.propose(admin, {
     body,
@@ -96,11 +98,11 @@ test('a change is proposed by one person and approved by a different director wi
   await assert.rejects(
     () =>
       svc.decide(admin, id, {approve: true, note: 'Approving my own change'}),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () => svc.decide(dir, id, {approve: true, note: 'ok'}),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
   assert.deepEqual(
     await svc.decide(dir, id, {
@@ -118,30 +120,30 @@ test('a change is proposed by one person and approved by a different director wi
 });
 
 test('a director cannot approve their own proposal, and only the proposer can withdraw', async () => {
-  const {svc, admin, dir} = await world();
-  const body = defaultHelp((svc as any).cfg);
+  const {cfg, svc, admin, dir} = await world();
+  const body = defaultHelp(cfg);
   const {id} = await svc.propose(dir, {
     body,
     reason: 'Director proposing a change',
   });
   await assert.rejects(
     () => svc.decide(dir, id, {approve: true, note: 'Approving my own change'}),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () => svc.withdraw(admin, id),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await svc.withdraw(dir, id);
   await assert.rejects(
     () => svc.withdraw(dir, id),
-    (x: any) => x.status === 409,
+    (x: {status?: number}) => x.status === 409,
   );
 });
 
 test('unknown roles, unlisted contacts and bad emails are refused; a stale proposal cannot be approved', async () => {
-  const {svc, admin, dir} = await world();
-  const base = defaultHelp((svc as any).cfg);
+  const {cfg, svc, admin, dir} = await world();
+  const base = defaultHelp(cfg);
   await assert.rejects(
     () =>
       svc.propose(admin, {
@@ -154,7 +156,7 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
         },
         reason: 'Adding a role that does not exist',
       }),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
   await assert.rejects(
     () =>
@@ -172,7 +174,7 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
         },
         reason: 'Naming a contact that is not listed',
       }),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
   await assert.rejects(
     () =>
@@ -183,7 +185,7 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
         },
         reason: 'A contact with a bad email address',
       }),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
   const a = await svc.propose(admin, {
     body: base,
@@ -197,7 +199,8 @@ test('unknown roles, unlisted contacts and bad emails are refused; a stale propo
   await assert.rejects(
     () =>
       svc.decide(dir, b.id, {approve: true, note: 'Second change approved'}),
-    (x: any) => x.status === 409 && x.code === 'stale',
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.status === 409 && x.code === 'stale',
   );
 });
 

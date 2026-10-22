@@ -33,7 +33,24 @@ export interface MappingChange {
   decidedAt: string | null;
   decisionNote: string | null;
 }
-const toChange = (r: any): MappingChange => ({
+type MappingRow = {
+  id: string;
+  agency_id: string;
+  state_code: string;
+  version: number | null;
+  base_version: number;
+  mapping: string;
+  mapping_sha256: string;
+  test_only: boolean;
+  reason: string;
+  status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn';
+  proposed_by: string;
+  proposed_at: Date;
+  decided_by: string | null;
+  decided_at: Date | null;
+  decision_note: string | null;
+};
+const toChange = (r: MappingRow): MappingChange => ({
   id: r.id,
   stateCode: r.state_code,
   version: r.version,
@@ -105,7 +122,7 @@ export class MappingRegistry {
     );
   }
   private async row(id: string) {
-    const r = await one<any>(
+    const r = await one<MappingRow>(
       this.db,
       'SELECT * FROM iee_mappings WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -118,14 +135,14 @@ export class MappingRegistry {
   async active(
     stateCode: string,
   ): Promise<{version: number; mapping: Mapping; sha256: string} | null> {
-    const r = await one<any>(
+    const r = await one<MappingRow>(
       this.db,
       "SELECT * FROM iee_mappings WHERE agency_id=$1 AND state_code=$2 AND status='active' ORDER BY version DESC LIMIT 1",
       [this.cfg.agencyId, stateCode],
     );
     return r
       ? {
-          version: r.version,
+          version: r.version!,
           mapping: mappingSchema.parse(JSON.parse(r.mapping)),
           sha256: r.mapping_sha256,
         }
@@ -221,12 +238,12 @@ export class MappingRegistry {
         'no permission to read eligibility-system mappings',
       );
     const rows = stateCode
-      ? await q<any>(
+      ? await q<MappingRow>(
           this.db,
           'SELECT * FROM iee_mappings WHERE agency_id=$1 AND state_code=$2 ORDER BY proposed_at DESC, id',
           [this.cfg.agencyId, stateCode.toUpperCase()],
         )
-      : await q<any>(
+      : await q<MappingRow>(
           this.db,
           'SELECT * FROM iee_mappings WHERE agency_id=$1 ORDER BY proposed_at DESC, id',
           [this.cfg.agencyId],
@@ -330,7 +347,7 @@ export class MappingRegistry {
       );
     const done = await this.db.transaction(async tx => {
       const next = (
-        await tx.query<any>(
+        await tx.query<{v: number}>(
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM iee_mappings WHERE agency_id=$1 AND state_code=$2',
           [this.cfg.agencyId, r.state_code],
         )

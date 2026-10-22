@@ -164,12 +164,58 @@ export default function Ops() {
   );
 }
 
+type AccountWatch = {running?: boolean; lastRun?: string} | null | undefined;
+type OpsStatus = Record<string, unknown> & {accountWatch?: AccountWatch};
+type Target = {
+  value?: number;
+  provisional?: boolean;
+  agreementRef?: string;
+  agreedOn?: string;
+};
+type Release = {
+  id: string;
+  action: string;
+  version: string;
+  rolledBackTo?: string | null;
+  at?: string;
+  createdAt: string;
+  notes: string;
+};
+type Incident = {
+  id: string;
+  notice: string;
+  severity: string;
+  closed?: boolean;
+  detectedAt: string;
+  noticeDueAt: string;
+  stateNotifiedAt?: string | null;
+  summary: string;
+};
+type IdentifierScan = {
+  clean: boolean;
+  casesNotMarkedSynthetic?: number;
+  casesWithSsnPattern?: number;
+  usersWithRealLookingEmail?: number;
+};
+type EvidenceForm = {
+  kind: string;
+  performedOn: string;
+  performedBy: string;
+  result: string;
+  findingsOpen: string;
+  restoreMinutes: string;
+  notifyMinutes: string;
+  reportRef: string;
+  summary: string;
+  sev: Record<string, {open: string; oldest: string}>;
+};
+
 const opts = (o: Record<string, string>) =>
   Object.entries(o).map(([value, label]) => ({value, label}));
 
 /** Where a status row stands: nothing on file, needs attention, or fine. */
-const state = (k: string, v: any): 'missing' | 'bad' | 'ok' | null => {
-  if (k === 'accountWatch') return v?.running ? 'ok' : 'bad';
+const state = (k: string, v: unknown): 'missing' | 'bad' | 'ok' | null => {
+  if (k === 'accountWatch') return (v as AccountWatch)?.running ? 'ok' : 'bad';
   if (k === 'lastRelease') return null;
   const t = show(v).toLowerCase();
   if (
@@ -187,15 +233,15 @@ const TAG = {
 };
 
 function Status({onRecord}: {onRecord?: () => void}) {
-  const st = useApi<any>('/api/ops/status', []);
+  const st = useApi<OpsStatus>('/api/ops/status', []);
   if (st.loading && !st.data) return <Loading />;
   if (st.error) return <ErrorBox e={st.error} />;
   // The system name is in the site banner; incidents show only when one is overdue.
-  const entries: [string, any][] = Object.entries(st.data ?? {}).filter(
+  const entries: [string, unknown][] = Object.entries(st.data ?? {}).filter(
     ([k, v]) =>
       k !== 'targets' &&
       k !== 'environment' &&
-      !(k === 'incidents' && !(v as any)?.overdue),
+      !(k === 'incidents' && !(v as {overdue?: number} | null)?.overdue),
   );
   const watch = st.data?.accountWatch;
   return (
@@ -235,13 +281,13 @@ function Status({onRecord}: {onRecord?: () => void}) {
                     <TableCell>{s ? TAG[s] : null}</TableCell>
                     <TableCell className="whitespace-normal break-words">
                       {k === 'accountWatch'
-                        ? v?.running
+                        ? (v as AccountWatch)?.running
                           ? 'Running'
-                          : v?.lastRun
-                            ? `Not running. Last ran ${fmtD(v.lastRun)}`
+                          : (v as AccountWatch)?.lastRun
+                            ? `Not running. Last ran ${fmtD((v as NonNullable<AccountWatch>).lastRun!)}`
                             : 'Has never run'
                         : k === 'incidents'
-                          ? `${v.overdue} overdue: the State has not been told in time`
+                          ? `${(v as {overdue: number}).overdue} overdue: the State has not been told in time`
                           : show(v)}
                       {s === 'missing' && onRecord && (
                         <div>
@@ -272,7 +318,7 @@ function Status({onRecord}: {onRecord?: () => void}) {
 
 function Targets({manage}: {manage: boolean}) {
   const {data, error, loading, reload} =
-    useApi<Record<string, any>>('/api/ops/targets');
+    useApi<Record<string, Target>>('/api/ops/targets');
   const [f, setF] = useState({
     name: 'availability_pct',
     value: '',
@@ -409,7 +455,7 @@ function Targets({manage}: {manage: boolean}) {
 }
 
 function Evidence() {
-  const [f, setF] = useState<any>({
+  const [f, setF] = useState<EvidenceForm>({
     kind: 'dependency_scan',
     performedOn: '',
     performedBy: '',
@@ -426,13 +472,14 @@ function Evidence() {
       low: {open: '', oldest: ''},
     },
   });
-  const set = (k: string) => (e: any) => setF({...f, [k]: e.target.value});
+  const set = (k: string) => (e: {target: {value: string}}) =>
+    setF({...f, [k]: e.target.value});
   const scan =
     (f.kind === 'dependency_scan' || f.kind === 'code_scan') &&
     f.result !== 'pass';
-  const sevRows = Object.entries(
-    f.sev as Record<string, {open: string; oldest: string}>,
-  ).filter(([, v]) => v.open !== '' || v.oldest !== '');
+  const sevRows = Object.entries(f.sev).filter(
+    ([, v]) => v.open !== '' || v.oldest !== '',
+  );
   const sevOk =
     !scan ||
     (sevRows.length > 0 &&
@@ -468,7 +515,7 @@ function Evidence() {
   ]);
   const save = async () => {
     if (!ok) return;
-    const b: any = {
+    const b: Record<string, unknown> = {
       kind: f.kind,
       performedOn: f.performedOn,
       performedBy: f.performedBy.trim(),
@@ -637,8 +684,10 @@ function Evidence() {
 }
 
 function Releases({can}: {can: boolean}) {
-  const rel = useApi<any[]>('/api/ops/releases', []);
-  const people = useApi<any[]>(can ? '/api/reports/access' : null);
+  const rel = useApi<Release[]>('/api/ops/releases', []);
+  const people = useApi<{id: string; name: string; status: string}[]>(
+    can ? '/api/reports/access' : null,
+  );
   const [f, setF] = useState({
     action: 'release',
     version: '',
@@ -664,7 +713,7 @@ function Releases({can}: {can: boolean}) {
   ]);
   const save = async () => {
     if (!ok) return;
-    const b: any = {
+    const b: Record<string, string> = {
       action: f.action,
       version: f.version.trim(),
       approvedBy: f.approvedBy,
@@ -690,7 +739,7 @@ function Releases({can}: {can: boolean}) {
           </Empty>
         ) : (
           <ul className="divide-y">
-            {(rel.data ?? []).map((r: any) => (
+            {(rel.data ?? []).map(r => (
               <li key={r.id} className="py-3">
                 <Chip tone={r.action === 'rollback' ? 'warn' : 'info'}>
                   {r.action === 'rollback' ? 'Rolled back' : 'Released'}
@@ -798,12 +847,12 @@ function Releases({can}: {can: boolean}) {
 }
 
 function Scan() {
-  const [scan, setScan] = useState<any>(null);
+  const [scan, setScan] = useState<IdentifierScan | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
     try {
-      setScan(await api('GET', '/api/ops/identifier-scan'));
+      setScan(await api<IdentifierScan>('GET', '/api/ops/identifier-scan'));
     } catch (e) {
       err(e);
     }
@@ -845,7 +894,7 @@ function Scan() {
 }
 
 function Incidents({manage}: {manage: boolean}) {
-  const inc = useApi<any[]>('/api/ops/incidents', []);
+  const inc = useApi<Incident[]>('/api/ops/incidents', []);
   const [f, setF] = useState({
     detectedAt: '',
     severity: 'moderate',
@@ -903,7 +952,7 @@ function Incidents({manage}: {manage: boolean}) {
           <Empty>No incidents have been recorded.</Empty>
         ) : (
           <ul className="divide-y">
-            {(inc.data ?? []).map((i: any) => (
+            {(inc.data ?? []).map(i => (
               <li key={i.id} className="py-3">
                 <Chip tone={tone(i.notice)}>{i.notice}</Chip>{' '}
                 <Chip>{SEV[i.severity]}</Chip>{' '}

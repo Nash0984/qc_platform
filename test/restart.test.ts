@@ -34,13 +34,15 @@ async function checkRestart(dir: string) {
   await bindAgency(db, cfg.agencyId, {allowMigrationLogin: true});
   await seedRules(db);
   await syncWorkflowMarks(db, cfg);
-  const n = (await db.query<any>('SELECT count(*)::int n FROM rule_records'))
-    .rows[0].n;
+  const n = (
+    await db.query<{n: number}>('SELECT count(*)::int n FROM rule_records')
+  ).rows[0].n;
   assert.ok(n > 100);
   await db.close();
   db = await openLocalDb(dir);
   assert.equal(
-    (await db.query<any>('SELECT count(*)::int n FROM rule_records')).rows[0].n,
+    (await db.query<{n: number}>('SELECT count(*)::int n FROM rule_records'))
+      .rows[0].n,
     n,
   );
   await assert.rejects(

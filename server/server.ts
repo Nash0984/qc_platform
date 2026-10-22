@@ -77,7 +77,11 @@ if (userCount === 0)
 // The console provider only records messages. It is registered only when explicitly allowed, so a production state cannot run on it by accident.
 if (process.env.NOTIFY_ALLOW_CONSOLE === '1')
   registerProvider(new ConsoleProvider());
-const openProvider = openProviderFromEnv(process.env, cfg.outboundHosts);
+const openProvider = openProviderFromEnv(
+  process.env,
+  cfg.outboundHosts,
+  cfg.brand.emailSender,
+);
 if (openProvider) registerProvider(openProvider);
 const {app} = await buildApp({
   db,

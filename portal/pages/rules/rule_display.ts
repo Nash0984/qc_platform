@@ -10,6 +10,7 @@
  * Access: none - pure computation.
  */
 import {fmtD, money} from '@/lib/api';
+import type {GoverningSource} from '../../../server/rules/governing';
 
 export type RuleRow = {
   id: string;
@@ -28,6 +29,79 @@ export type RuleRow = {
   inForce: boolean;
   hash: 'ok' | 'missing' | 'mismatch' | 'none';
   problems: number;
+};
+/** One version of a rule as /api/rules/:id sends it. */
+export type RuleVersion = {
+  id: string;
+  title: string;
+  layer: string;
+  jurisdiction: string;
+  office?: string | null;
+  program: string;
+  kind: string;
+  status: string;
+  unit: string;
+  value?: unknown;
+  expr?: unknown;
+  inputs?: string[];
+  notes?: string | null;
+  inForce: boolean;
+  hash: string;
+  problems: string[];
+  changedBy?: string | null;
+  changedAt?: string | null;
+  reason?: string | null;
+  effective: {from: string; to?: string | null};
+  source: {
+    tier: number;
+    citation: string;
+    url?: string | null;
+    snippet?: string | null;
+    verifiedBy?: string | null;
+    verifiedAt?: string | null;
+    governing?: GoverningSource[];
+  };
+};
+/** One line of the rule change list (/api/rule-changes). */
+export type RuleChangeRow = {
+  id: string;
+  title: string;
+  ruleId: string;
+  kind: string;
+  status: string;
+  reason: string;
+  proposedBy?: string | null;
+  proposedAt: string;
+  changes: {field: string; from: unknown; to: unknown}[];
+};
+/** One rule change in full (/api/rule-changes/:id). */
+export type RuleChangeDetail = RuleChangeRow & {
+  proposedById?: string;
+  proposed: RuleVersion;
+  stale?: boolean;
+  problems: string[];
+  canDecide?: boolean;
+  decideBlockedBy?: string | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+};
+/** What /api/rules/evaluate sends back: every value and the trace of rules read. */
+export type RuleEvaluation = {
+  values: Record<string, unknown>;
+  trace: {
+    id: string;
+    title: string;
+    unit: string;
+    value: unknown;
+    tier: number;
+    layer: string;
+    jurisdiction: string;
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    citation: string;
+    overrides?: {layer: string}[];
+  }[];
 };
 export type Health = {
   rulesInForceOn: string;
@@ -92,7 +166,7 @@ export const span = (r: {from: string; to?: string | null}) =>
   `${fmtD(r.from)} to ${r.to ? fmtD(r.to) : 'no end date'}`;
 
 /** Show a rule value: cents as dollars (with the raw cents), tables compactly, everything else as is. */
-export function showValue(v: unknown, unit: string): string {
+export function showValue(v: unknown, unit?: string): string {
   if (typeof v === 'number' && unit === 'cents')
     return `${money(v)} (${v} cents)`;
   if (typeof v === 'number' && unit === 'percent') return `${v}%`;

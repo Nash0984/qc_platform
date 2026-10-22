@@ -26,7 +26,13 @@ async function world() {
 type W = Awaited<ReturnType<typeof world>>;
 const caseRow = async (w: W, id: string) =>
   (
-    await w.db.query<any>(
+    await w.db.query<{
+      data: string;
+      item8: number | null;
+      error_amount: number | null;
+      stage: number;
+      version: number;
+    }>(
       'SELECT data, item8, error_amount, stage, version FROM cases WHERE id=$1',
       [id],
     )
@@ -49,7 +55,12 @@ test("X-10.2: a model suggestion changes no finding and no case data, blocks mov
   );
   assert.equal(scored.result, 'flagged');
   const tasks = (
-    await w.db.query<any>(
+    await w.db.query<{
+      id: string;
+      status: string;
+      decision: string | null;
+      assignee_id: string | null;
+    }>(
       "SELECT id, status, decision, assignee_id FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-2' AND kind='second-look'",
       [id],
     )
@@ -65,7 +76,8 @@ test("X-10.2: a model suggestion changes no finding and no case data, blocks mov
 
   await assert.rejects(
     () => w.svc.advance(rev1, id, before.version),
-    (e: any) => e.code === 'suggestions_open' && e.status === 409,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'suggestions_open' && e.status === 409,
   );
   assert.deepEqual(
     await caseRow(w, id),
@@ -75,11 +87,11 @@ test("X-10.2: a model suggestion changes no finding and no case data, blocks mov
 
   await assert.rejects(
     () => w.svc.decideSuggestion(rev2, tasks[0].id, true, 'Not my case'),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
   );
   await assert.rejects(
     () => w.svc.decideSuggestion(rev1, tasks[0].id, true, '   '),
-    (e: any) => e.code === 'reason_required',
+    (e: {code?: string}) => e.code === 'reason_required',
   );
 
   await w.svc.decideSuggestion(
@@ -89,20 +101,22 @@ test("X-10.2: a model suggestion changes no finding and no case data, blocks mov
     'Checked the file, agree',
   );
   const t = (
-    await w.db.query<any>(
+    await w.db.query<{status: string; decision: string | null}>(
       'SELECT status, decision FROM hitl_tasks WHERE id=$1',
       [tasks[0].id],
     )
   ).rows[0];
   assert.deepEqual([t.status, t.decision], ['decided', 'accepted']);
   const after = await caseRow(w, id);
-  assert.deepEqual(after.data.findings, before.data.findings);
+  const findingsOf = (data: string) =>
+    (JSON.parse(data) as {findings: unknown}).findings;
+  assert.deepEqual(findingsOf(after.data), findingsOf(before.data));
   assert.equal(after.item8, before.item8);
   assert.equal(after.error_amount, before.error_amount);
   assert.equal(after.stage, before.stage);
   await assert.rejects(
     () => w.svc.decideSuggestion(rev1, tasks[0].id, false, 'Again'),
-    (e: any) => e.code === 'already_decided',
+    (e: {code?: string}) => e.code === 'already_decided',
   );
 });
 
@@ -116,15 +130,20 @@ test('X-10.4: each case result stores a rule-set hash, and a rule change alters 
   await w.svc.clearance(sup, a.summary.id, {decision: 'cleared'});
   const frozen = async (id: string) =>
     (
-      await w.db.query<any>(
+      await w.db.query<{rule_set_hash: string; rule_trace: string}>(
         'SELECT rule_set_hash, rule_trace FROM case_results WHERE case_id=$1',
         [id],
       )
     ).rows[0];
   const fa = await frozen(a.summary.id);
   assert.match(fa.rule_set_hash, /^[0-9a-f]{64}$/);
-  const trace = JSON.parse(fa.rule_trace) as any[];
-  const hit = trace.find(t => typeof t.value === 'number');
+  const trace = JSON.parse(fa.rule_trace) as {
+    id: string;
+    effectiveFrom: string;
+    value?: unknown;
+  }[];
+  const hit = trace.find(t => typeof t.value === 'number') as
+    {id: string; effectiveFrom: string; value: number} | undefined;
   assert.ok(hit, 'the trace holds a numeric rule to change');
 
   // The same rules give the same hash on a second case from the same month.
@@ -147,7 +166,9 @@ test('X-10.4: each case result stores a rule-set hash, and a rule change alters 
     'the changed rule changes the hash',
   );
   assert.equal(
-    (JSON.parse(fb.rule_trace) as any[]).find(t => t.id === hit.id).value,
+    (JSON.parse(fb.rule_trace) as {id: string; value: number}[]).find(
+      t => t.id === hit.id,
+    )!.value,
     hit.value + 1,
   );
   assert.equal(

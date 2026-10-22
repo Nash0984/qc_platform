@@ -18,10 +18,11 @@ import {
   isOpen,
   isLate,
   isDueSoon,
-  clearanceQueue,
+  supervisoryReviewQueue,
   type Case,
+  type HitlTask,
 } from '@/lib/api';
-import {TERMS, clearanceStage, inSentence, plural} from '@/lib/terms';
+import {TERMS, supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
 import {
@@ -40,7 +41,7 @@ export default function Home({go}: {go: (t: string) => void}) {
   const {data, error, loading} = useApi<Case[]>(
     canCases() ? '/api/cases' : null,
   );
-  const tasks = useApi<any[]>(has('case:clear') ? '/api/hitl' : null);
+  const tasks = useApi<HitlTask[]>(has('case:clear') ? '/api/hitl' : null);
   const canRules = hasAny('config:read', 'param:propose');
   const changes = useApi<unknown[]>(
     canRules ? '/api/rule-changes?status=proposed' : null,
@@ -51,9 +52,9 @@ export default function Home({go}: {go: (t: string) => void}) {
   const next = [...open].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
-  const waiting = clearanceQueue(tasks.data ?? [], data ?? []).length;
+  const waiting = supervisoryReviewQueue(tasks.data ?? [], data ?? []).length;
   const mine = open
-    .filter(c => c.reviewerId === S.me.user.id)
+    .filter(c => c.reviewerId === S.me!.user!.id)
     .sort((a, b) => a.due.localeCompare(b.due));
   const step = nextStep();
   function nextStep(): {
@@ -73,14 +74,14 @@ export default function Home({go}: {go: (t: string) => void}) {
     }
     if (has('case:clear') && waiting)
       return {
-        text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(clearanceStage())}`,
+        text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(supervisoryReviewStage())}`,
         why: `A supervisor must clear each case before it goes in the ${TERMS.uploadFile}.`,
-        label: `Open ${inSentence(clearanceStage())}`,
+        label: `Open ${inSentence(supervisoryReviewStage())}`,
         to: '/review',
       };
     if (late)
       return {
-        text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${S.ref.dispositionDays}-day limit`,
+        text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${S.ref!.dispositionDays}-day limit`,
         why: 'Late cases are counted against timeliness.',
         label: 'See late cases',
         to: '/timeliness',
@@ -110,7 +111,7 @@ export default function Home({go}: {go: (t: string) => void}) {
   }
   /** Pages to start from when nothing is waiting: the first three this person can open, with the page's own menu name. */
   function shortcuts(): {to: string; label: string; what: string}[] {
-    const pages: {key: string; label: string}[] = S.me.pages ?? [];
+    const pages: {key: string; label: string}[] = S.me!.pages ?? [];
     const what: [string, string][] = [
       ['accounts', 'Add people and change their roles.'],
       ['access-reviews', 'Confirm who still needs access.'],
@@ -132,7 +133,10 @@ export default function Home({go}: {go: (t: string) => void}) {
   }
   return (
     <>
-      <PageHead title="Home" sub={`Welcome, ${S.me.user.name.split(' ')[0]}`} />
+      <PageHead
+        title="Home"
+        sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
+      />
       {step ? (
         <section aria-labelledby="next-step" className="usa-summary-box mb-6">
           <div className="usa-summary-box__body">
@@ -191,13 +195,13 @@ export default function Home({go}: {go: (t: string) => void}) {
             tone={soon ? 'warn' : undefined}
           />
           <Stat
-            label={`Past the ${S.ref.dispositionDays}-day limit`}
+            label={`Past the ${S.ref!.dispositionDays}-day limit`}
             value={late}
             tone={late ? 'bad' : undefined}
           />
           {has('case:clear') && (
             <Stat
-              label={`Waiting for ${inSentence(clearanceStage())}`}
+              label={`Waiting for ${inSentence(supervisoryReviewStage())}`}
               value={waiting}
             />
           )}
@@ -207,7 +211,7 @@ export default function Home({go}: {go: (t: string) => void}) {
         {canCases() && (
           <Panel
             title="Due next"
-            hint={`Cases with the earliest due dates first. The limit for a final decision is ${S.ref.dispositionDays} days.`}
+            hint={`Cases with the earliest due dates first. The limit for a final decision is ${S.ref!.dispositionDays} days.`}
           >
             {next.length === 0 ? (
               <Empty>

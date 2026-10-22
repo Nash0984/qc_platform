@@ -234,11 +234,33 @@ export class DocumentService {
     action: string,
     opts: {review?: boolean} = {},
   ) {
-    const d = await one<any>(
-      this.db,
-      'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2',
-      [docId, this.t],
-    );
+    const d = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      doc_type: string;
+      category: string;
+      title: string;
+      period_start: Date | null;
+      period_end: Date | null;
+      state:
+        | 'received'
+        | 'under_review'
+        | 'accepted'
+        | 'rejected'
+        | 'superseded'
+        | 'disposed';
+      retention_category: string;
+      keep_until: Date | null;
+      hold: boolean;
+      hold_reason: string | null;
+      scheduled_for_disposal: boolean;
+      uploaded_by: string;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2', [
+      docId,
+      this.t,
+    ]);
     if (!d) throw new DomainError('not_found', 'Document not found', 404);
     await this.caseFor(p, d.case_id, action, opts);
     return d;
@@ -300,7 +322,30 @@ export class DocumentService {
       let docId = b.documentId;
       let version = 1;
       if (docId) {
-        const d = await one<any>(
+        const d = await one<{
+          id: string;
+          agency_id: string;
+          case_id: string;
+          doc_type: string;
+          category: string;
+          title: string;
+          period_start: Date | null;
+          period_end: Date | null;
+          state:
+            | 'received'
+            | 'under_review'
+            | 'accepted'
+            | 'rejected'
+            | 'superseded'
+            | 'disposed';
+          retention_category: string;
+          keep_until: Date | null;
+          hold: boolean;
+          hold_reason: string | null;
+          scheduled_for_disposal: boolean;
+          uploaded_by: string;
+          created_at: Date;
+        }>(
           tx,
           'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3 FOR UPDATE',
           [docId, this.t, caseId],
@@ -325,7 +370,7 @@ export class DocumentService {
           );
         version =
           Number(
-            (await one<any>(
+            (await one<{v: number | null}>(
               tx,
               'SELECT max(version) AS v FROM case_document_versions WHERE document_id=$1',
               [docId],
@@ -393,7 +438,42 @@ export class DocumentService {
 
   async list(p: Principal, caseId: string) {
     await this.caseFor(p, caseId, 'document.list', {review: true});
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      doc_type: string;
+      category: string;
+      title: string;
+      period_start: Date | null;
+      period_end: Date | null;
+      state:
+        | 'received'
+        | 'under_review'
+        | 'accepted'
+        | 'rejected'
+        | 'superseded'
+        | 'disposed';
+      retention_category: string;
+      keep_until: Date | null;
+      hold: boolean;
+      hold_reason: string | null;
+      scheduled_for_disposal: boolean;
+      uploaded_by: string;
+      created_at: Date;
+      versions:
+        | {
+            version: number;
+            fileName: string;
+            mediaType: string;
+            sizeBytes: number;
+            contentHash: string;
+            uploadedBy: string;
+            createdAt: string;
+            disposed: boolean;
+          }[]
+        | null;
+    }>(
       this.db,
       `SELECT d.*, (SELECT json_agg(json_build_object('version',v.version,'fileName',v.file_name,'mediaType',v.media_type,'sizeBytes',v.size_bytes,'contentHash',v.content_hash,'uploadedBy',v.uploaded_by,'createdAt',v.created_at,'disposed',v.content IS NULL) ORDER BY v.version) FROM case_document_versions v WHERE v.document_id=d.id) AS versions
       FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2 ORDER BY d.created_at`,
@@ -419,7 +499,19 @@ export class DocumentService {
   /** Returns the bytes after re-checking them against the stored hash; a mismatch fails closed. */
   async download(p: Principal, docId: string, version?: number) {
     const d = await this.docFor(p, docId, 'document.read', {review: true});
-    const v = await one<any>(
+    const v = await one<{
+      id: string;
+      document_id: string;
+      agency_id: string;
+      version: number;
+      file_name: string;
+      media_type: string;
+      size_bytes: number;
+      content_hash: string;
+      content: Uint8Array | null;
+      uploaded_by: string;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM case_document_versions WHERE document_id=$1 AND version=COALESCE($2,(SELECT max(version) FROM case_document_versions WHERE document_id=$1))',
       [docId, version ?? null],
@@ -465,7 +557,33 @@ export class DocumentService {
     if (p.kind !== 'human')
       return this.deny(p, 'document.requirement.list', 'people only');
     await this.ensureSeeded();
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      code: string;
+      kind:
+        | 'exemption'
+        | 'income'
+        | 'identity'
+        | 'residence'
+        | 'expense'
+        | 'resource'
+        | 'other';
+      title: string;
+      plain_language: string;
+      accepted_types: string[];
+      max_age_days: number | null;
+      basis: string | null;
+      basis_source_id: string | null;
+      basis_quote: string | null;
+      rule_id: string | null;
+      status: 'candidate' | 'approved' | 'retired';
+      origin: string;
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM document_requirements WHERE agency_id=$1 ORDER BY code',
       [this.t],
@@ -555,7 +673,33 @@ export class DocumentService {
       })
       .strict()
       .parse(input);
-    const r = await one<any>(
+    const r = await one<{
+      id: string;
+      agency_id: string;
+      code: string;
+      kind:
+        | 'exemption'
+        | 'income'
+        | 'identity'
+        | 'residence'
+        | 'expense'
+        | 'resource'
+        | 'other';
+      title: string;
+      plain_language: string;
+      accepted_types: string[];
+      max_age_days: number | null;
+      basis: string | null;
+      basis_source_id: string | null;
+      basis_quote: string | null;
+      rule_id: string | null;
+      status: 'candidate' | 'approved' | 'retired';
+      origin: string;
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM document_requirements WHERE id=$1 AND agency_id=$2',
       [id, this.t],
@@ -588,7 +732,7 @@ export class DocumentService {
     );
     if (reason.trim().length < 5)
       throw new DomainError('reason_required', 'Give a reason', 400);
-    const r = await one<any>(
+    const r = await one<{code: string}>(
       this.db,
       'SELECT code FROM document_requirements WHERE id=$1 AND agency_id=$2',
       [id, this.t],
@@ -617,7 +761,33 @@ export class DocumentService {
       })
       .strict()
       .parse(input);
-    const req = await one<any>(
+    const req = await one<{
+      id: string;
+      agency_id: string;
+      code: string;
+      kind:
+        | 'exemption'
+        | 'income'
+        | 'identity'
+        | 'residence'
+        | 'expense'
+        | 'resource'
+        | 'other';
+      title: string;
+      plain_language: string;
+      accepted_types: string[];
+      max_age_days: number | null;
+      basis: string | null;
+      basis_source_id: string | null;
+      basis_quote: string | null;
+      rule_id: string | null;
+      status: 'candidate' | 'approved' | 'retired';
+      origin: string;
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      created_at: Date;
+    }>(
       this.db,
       "SELECT * FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved'",
       [this.t, b.requirementCode],
@@ -628,7 +798,30 @@ export class DocumentService {
         'No approved requirement with that code',
         404,
       );
-    const d = await one<any>(
+    const d = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      doc_type: string;
+      category: string;
+      title: string;
+      period_start: Date | null;
+      period_end: Date | null;
+      state:
+        | 'received'
+        | 'under_review'
+        | 'accepted'
+        | 'rejected'
+        | 'superseded'
+        | 'disposed';
+      retention_category: string;
+      keep_until: Date | null;
+      hold: boolean;
+      hold_reason: string | null;
+      scheduled_for_disposal: boolean;
+      uploaded_by: string;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
       [b.documentId, this.t, caseId],
@@ -647,11 +840,11 @@ export class DocumentService {
         'This kind of document does not satisfy that requirement',
         422,
       );
-    const v = await one<any>(
+    const v = (await one<{version: number; uploaded_by: string}>(
       this.db,
       'SELECT version, uploaded_by FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
       [d.id],
-    );
+    ))!;
     if (v.uploaded_by === p.id)
       return this.deny(
         p,
@@ -706,15 +899,54 @@ export class DocumentService {
     const rulesInForceOn = opts.rulesInForceOn
       ? DATE.parse(opts.rulesInForceOn)
       : this.today();
-    const all = await q<any>(
+    const all = await q<{
+      id: string;
+      agency_id: string;
+      code: string;
+      kind:
+        | 'exemption'
+        | 'income'
+        | 'identity'
+        | 'residence'
+        | 'expense'
+        | 'resource'
+        | 'other';
+      title: string;
+      plain_language: string;
+      accepted_types: string[];
+      max_age_days: number | null;
+      basis: string | null;
+      basis_source_id: string | null;
+      basis_quote: string | null;
+      rule_id: string | null;
+      status: 'candidate' | 'approved' | 'retired';
+      origin: string;
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      created_at: Date;
+    }>(
       this.db,
       "SELECT * FROM document_requirements WHERE agency_id=$1 AND status IN ('approved','candidate') ORDER BY code",
       [this.t],
     );
-    const want = (r: any) => !opts.codes || opts.codes.includes(r.code);
+    const want = (r: {code: string}) =>
+      !opts.codes || opts.codes.includes(r.code);
     const reqs: ReqRow[] = all.filter(r => r.status === 'approved' && want(r));
     const docs = (
-      await q<any>(
+      await q<{
+        id: string;
+        doc_type: string;
+        state:
+          | 'received'
+          | 'under_review'
+          | 'accepted'
+          | 'rejected'
+          | 'superseded'
+          | 'disposed';
+        period_end: Date | null;
+        latest_version: number | null;
+      }>(
         this.db,
         'SELECT d.id,d.doc_type,d.state,d.period_end,(SELECT max(version) FROM case_document_versions WHERE document_id=d.id) AS latest_version FROM case_documents d WHERE d.agency_id=$1 AND d.case_id=$2',
         [this.t, caseId],
@@ -727,7 +959,13 @@ export class DocumentService {
       latest_version: Number(d.latest_version),
     }));
     const vers = (
-      await q<any>(
+      await q<{
+        requirement_code: string;
+        document_id: string;
+        version: number;
+        outcome: 'verified' | 'not_acceptable';
+        verified_at: Date;
+      }>(
         this.db,
         'SELECT requirement_code,document_id,version,outcome,verified_at FROM document_verifications WHERE agency_id=$1 AND case_id=$2',
         [this.t, caseId],
@@ -756,7 +994,20 @@ export class DocumentService {
     if (p.kind !== 'human')
       return this.deny(p, 'document.source.list', 'people only');
     await this.ensureSeeded();
-    const rows = await q<any>(
+    const rows = await q<{
+      agency_id: string;
+      source_id: string;
+      display_name: string;
+      regulatory_basis: string;
+      degradation: string;
+      activation_path: string;
+      readiness: 'unconfigured' | 'sandbox' | 'live';
+      readiness_reason: string | null;
+      changed_by: string | null;
+      changed_at: Date | null;
+      basis_source_id: string | null;
+      basis_quote: string | null;
+    }>(
       this.db,
       'SELECT * FROM verification_sources WHERE agency_id=$1 ORDER BY source_id',
       [this.t],
@@ -810,7 +1061,20 @@ export class DocumentService {
       .strict()
       .parse(input);
     await this.ensureSeeded();
-    const s = await one<any>(
+    const s = await one<{
+      agency_id: string;
+      source_id: string;
+      display_name: string;
+      regulatory_basis: string;
+      degradation: string;
+      activation_path: string;
+      readiness: 'unconfigured' | 'sandbox' | 'live';
+      readiness_reason: string | null;
+      changed_by: string | null;
+      changed_at: Date | null;
+      basis_source_id: string | null;
+      basis_quote: string | null;
+    }>(
       this.db,
       'SELECT * FROM verification_sources WHERE agency_id=$1 AND source_id=$2',
       [this.t, sourceId],
@@ -951,7 +1215,19 @@ export class DocumentService {
     note?: string,
   ) {
     await this.human(p, 'doc:dispose:approve', 'document.disposal.decide');
-    const x = await one<any>(
+    const x = await one<{
+      id: string;
+      agency_id: string;
+      document_id: string;
+      proposed_by: string;
+      proposed_at: Date;
+      reason: string;
+      status: 'proposed' | 'approved' | 'rejected' | 'executed';
+      decided_by: string | null;
+      decided_at: Date | null;
+      executed_at: Date | null;
+      hashes: string;
+    }>(
       this.db,
       'SELECT * FROM document_disposals WHERE id=$1 AND agency_id=$2',
       [id, this.t],
@@ -977,11 +1253,30 @@ export class DocumentService {
       });
       return {status: 'rejected' as const};
     }
-    const d = await one<any>(
-      this.db,
-      'SELECT * FROM case_documents WHERE id=$1',
-      [x.document_id],
-    );
+    const d = (await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      doc_type: string;
+      category: string;
+      title: string;
+      period_start: Date | null;
+      period_end: Date | null;
+      state:
+        | 'received'
+        | 'under_review'
+        | 'accepted'
+        | 'rejected'
+        | 'superseded'
+        | 'disposed';
+      retention_category: string;
+      keep_until: Date | null;
+      hold: boolean;
+      hold_reason: string | null;
+      scheduled_for_disposal: boolean;
+      uploaded_by: string;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM case_documents WHERE id=$1', [x.document_id]))!;
     if (d.hold)
       throw new DomainError(
         'document_on_hold',

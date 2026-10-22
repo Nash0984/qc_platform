@@ -78,7 +78,7 @@ describe('findingProblems: every message path', () => {
   });
   test('finding must be 2, 3 or 4: 0, 1 and 5 are rejected', () => {
     for (const f of [0, 1, 5])
-      assert.deepEqual(fp({finding: f as any}), [
+      assert.deepEqual(fp({finding: f as never}), [
         'Finding 1: finding must be 2, 3 or 4',
       ]);
   });
@@ -116,7 +116,7 @@ describe('findingProblems: every message path', () => {
         elem: 999,
         nature: 555,
         cause: 5,
-        finding: 1 as any,
+        finding: 1 as never,
         discovery: 0,
         verified: 0,
         occurrence: 0,
@@ -144,7 +144,7 @@ describe('findingProblems: every message path', () => {
   });
   test('non-numeric and NaN codes are rejected as unknown', () => {
     assert.deepEqual(fp({elem: NaN}), ['Finding 1: unknown element NaN']);
-    assert.deepEqual(fp({cause: 'abc' as any}), [
+    assert.deepEqual(fp({cause: 'abc' as never}), [
       'Finding 1: unknown cause code abc',
     ]);
   });
@@ -187,12 +187,12 @@ describe('findingProblems: defects against Handbook 310', () => {
       'hasOwnProperty',
     ]) {
       assert.deepEqual(
-        fp({elem: k as any}),
+        fp({elem: k as never}),
         [`Finding 1: unknown element ${k}`],
         `elem ${k}`,
       );
       assert.deepEqual(
-        fp({cause: k as any}),
+        fp({cause: k as never}),
         [`Finding 1: unknown cause code ${k}`],
         `cause ${k}`,
       );

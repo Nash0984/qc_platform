@@ -111,7 +111,7 @@ export class ModelMonitoringService {
     listFile: string;
     precision: number;
   } | null> {
-    const r = await one<any>(
+    const r = await one<{list_file: string; backtest: unknown}>(
       this.db,
       "SELECT s.list_file, e.backtest FROM second_look_settings s LEFT JOIN second_look_evidence e ON e.id=s.evidence_id WHERE s.agency_id=$1 AND s.status='active' AND s.enabled ORDER BY s.version DESC LIMIT 1",
       [this.cfg.agencyId],
@@ -135,7 +135,11 @@ export class ModelMonitoringService {
         latest: null,
         note: 'The extra check list is off, or has no approval evidence. Nothing to track.',
       };
-    const rows = await q<any>(
+    const rows = await q<{
+      month: string;
+      disposition:
+        'reviewed_no_issue' | 'reviewed_corrected' | 'not_reviewed' | null;
+    }>(
       this.db,
       `
       SELECT r.sample_month AS month, (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition

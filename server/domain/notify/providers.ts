@@ -14,6 +14,8 @@ import {DomainError} from '../errors.js';
 
 export interface OutboundMessage {
   to: string;
+  /** Email subject line. Staff messages set their own; household messages use the office's default. */
+  subject?: string;
   body: string;
   language: string;
   channel: 'sms' | 'email' | 'voice' | 'mail';
@@ -78,7 +80,7 @@ export function resolveProvider(name: string | undefined): Provider {
   if (!name)
     throw new DomainError(
       'PROVIDER_NOT_CONFIGURED',
-      'No notification provider is configured for this state.',
+      'No message sender is set up for this agency. Set messageProvider in the agency settings.',
       503,
     );
   const p = registry.get(name);

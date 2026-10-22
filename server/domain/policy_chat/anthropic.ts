@@ -49,11 +49,11 @@ abstract class Hosted implements ModelProvider {
   configured(): boolean {
     return !!this.key();
   }
-  protected async post(
+  protected async post<T>(
     url: string,
     headers: Record<string, string>,
     body: unknown,
-  ): Promise<any> {
+  ): Promise<T> {
     checkOutbound(url, this.opts.outboundHosts ?? []);
     const res = await (this.opts.fetchFn ?? fetch)(url, {
       method: 'POST',
@@ -62,7 +62,7 @@ abstract class Hosted implements ModelProvider {
       signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`${this.id} returned ${res.status}`);
-    return res.json();
+    return (await res.json()) as T;
   }
   protected need(): string {
     const k = this.key();
@@ -81,7 +81,7 @@ export class AnthropicProvider extends Hosted {
     this.id = `anthropic:${o.model ?? DEFAULT_MODEL}`;
   }
   async compose(input: ComposeInput): Promise<ComposeOutput> {
-    const b = await this.post(
+    const b = await this.post<{content?: {type: string; text: string}[]}>(
       `${this.opts.baseUrl ?? DEFAULT_BASE.anthropic}/v1/messages`,
       {'x-api-key': this.need(), 'anthropic-version': '2023-06-01'},
       {
@@ -94,8 +94,8 @@ export class AnthropicProvider extends Hosted {
     );
     return readModelJson(
       (b.content ?? [])
-        .filter((x: any) => x.type === 'text')
-        .map((x: any) => x.text)
+        .filter(x => x.type === 'text')
+        .map(x => x.text)
         .join(''),
     );
   }
@@ -119,7 +119,9 @@ export class OpenAiProvider extends Hosted {
   }
   private model: string;
   async compose(input: ComposeInput): Promise<ComposeOutput> {
-    const b = await this.post(
+    const b = await this.post<{
+      choices?: {message?: {content?: unknown}}[];
+    }>(
       `${this.opts.baseUrl ?? DEFAULT_BASE.openai}/chat/completions`,
       {authorization: `Bearer ${this.need()}`},
       {
@@ -145,7 +147,9 @@ export class GeminiProvider extends Hosted {
   }
   async compose(input: ComposeInput): Promise<ComposeOutput> {
     const model = this.opts.model ?? 'gemini-2.5-pro';
-    const b = await this.post(
+    const b = await this.post<{
+      candidates?: {content?: {parts?: {text?: string}[]}}[];
+    }>(
       `${this.opts.baseUrl ?? DEFAULT_BASE.gemini}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {'x-goog-api-key': this.need()},
       {
@@ -155,9 +159,7 @@ export class GeminiProvider extends Hosted {
       },
     );
     return readModelJson(
-      (b.candidates?.[0]?.content?.parts ?? [])
-        .map((x: any) => x.text ?? '')
-        .join(''),
+      (b.candidates?.[0]?.content?.parts ?? []).map(x => x.text ?? '').join(''),
     );
   }
 }

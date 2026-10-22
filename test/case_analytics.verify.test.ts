@@ -16,6 +16,7 @@ import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {ReviewerTaskService} from '../server/domain/reviewer_tasks.js';
 import {AGENCY_C, CAUSE, CLIENT_C} from '../server/domain/codes.js';
+import type {Db} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world(n = 8) {
@@ -25,8 +26,11 @@ async function world(n = 8) {
     auth.principalOf(seeded.ids[email], 2, new Date());
   return {cfg, db, svc, audit, P, seeded};
 }
-const byReviewNo = (db: any) =>
-  q<any>(db, 'SELECT id, review_no, data FROM cases ORDER BY review_no');
+const byReviewNo = (db: Db) =>
+  q<{id: string; review_no: string; data: string}>(
+    db,
+    'SELECT id, review_no, data FROM cases ORDER BY review_no',
+  );
 
 // ---------- DB-6 ----------
 test('DB-6.1: errors by element, cause, office and month add up to the case list', async () => {
@@ -79,7 +83,7 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
 
   const a = await w.svc.analytics(sup);
   const done = (await w.svc.list(sup)).filter(
-    (c: any) => c.stage >= 4 && c.type === 'Active',
+    c => c.stage >= 4 && c.type === 'Active',
   );
   // The report counts the same reviews the case list shows.
   assert.equal(a.cases, 4);
@@ -115,11 +119,11 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
     party: 'other',
   });
   const elemTotal = Object.values(a.byElem).reduce(
-    (t: number, e: any) => t + e.dollars,
+    (t: number, e) => t + e.dollars,
     0,
   );
   const causeTotal = Object.values(a.byCause).reduce(
-    (t: number, c: any) => t + c.dollars,
+    (t: number, c) => t + c.dollars,
     0,
   );
   assert.equal(
@@ -134,8 +138,8 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
   );
 
   // By office and by month, against the case list.
-  const sum = (o: Record<string, any>, k: string) =>
-    Object.values(o).reduce((t: number, b: any) => t + b[k], 0);
+  const sum = (o: Record<string, Record<string, number>>, k: string) =>
+    Object.values(o).reduce((t: number, b) => t + b[k], 0);
   for (const key of ['n', 'err', 'dollars'])
     assert.equal(
       sum(a.byOffice, key),
@@ -143,14 +147,12 @@ test('DB-6.1: errors by element, cause, office and month add up to the case list
       `office and month agree on ${key}`,
     );
   assert.equal(sum(a.byOffice, 'n'), done.length);
-  const officesInList = [...new Set(done.map((c: any) => c.office))].sort();
+  const officesInList = [...new Set(done.map(c => c.office))].sort();
   assert.deepEqual(Object.keys(a.byOffice).sort(), officesInList);
   for (const c of done) {
-    const inList = done.filter((x: any) => x.office === c.office).length;
+    const inList = done.filter(x => x.office === c.office).length;
     assert.equal(a.byOffice[c.office].n, inList, `${c.office} count`);
-    const monthList = done.filter(
-      (x: any) => x.sampleMonth === c.sampleMonth,
-    ).length;
+    const monthList = done.filter(x => x.sampleMonth === c.sampleMonth).length;
     assert.equal(
       a.byMonth[c.sampleMonth].n,
       monthList,
@@ -196,7 +198,7 @@ test('DB-7.1: a state-system record, a household document and a client interview
   });
   const got = await w.svc.get(rev, mine.id);
   assert.equal(got.contacts.length, 3);
-  const pick = (k: string) => got.contacts.find((c: any) => c.kind === k)!;
+  const pick = (k: string) => got.contacts.find(c => c.kind === k)!;
   assert.deepEqual(
     [pick('State system record').source, pick('State system record').infoDate],
     ['State wage database', '2026-09-30'],
@@ -224,15 +226,15 @@ test("DB-9.1: a reviewer's list shows every open task, missing document and noth
   const tasks = new ReviewerTaskService(w.db, w.cfg, w.audit);
   const rev = await w.P('reviewer1@demo.example'),
     other = await w.P('reviewer2@demo.example');
-  const mine = new Set((await w.svc.list(rev)).map((c: any) => c.id));
-  const mineAll = await q<any>(
+  const mine = new Set((await w.svc.list(rev)).map(c => c.id));
+  const mineAll = await q<Record<string, unknown>>(
     w.db,
     'SELECT id, review_no FROM cases WHERE reviewer_id=$1 ORDER BY review_no',
     [rev.id],
   );
   // The demo gives reviewer 1 cases 260001, 260003, 260005 and 260007: 3 + 3 + 4 + 3 open tasks and 2 + 2 + 3 + 2 missing documents.
   assert.deepEqual(
-    mineAll.map((c: any) => c.review_no),
+    mineAll.map(c => c.review_no),
     ['260001', '260003', '260005', '260007'],
   );
   const list = await tasks.mine(rev);

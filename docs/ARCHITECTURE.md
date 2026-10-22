@@ -13,11 +13,11 @@
 
 ## Case life cycle (configurable)
 
-Assigned -> Field work -> Determination -> File assembly -> Clearance -> Cleared -> Transmitted. Each stage has a gate checklist the server enforces. The 115-day clock runs from the end of the sample month.
+Assigned -> Field work -> Determination -> File assembly -> Supervisory review -> Cleared -> Transmitted. Each stage has a gate checklist the server enforces. The 115-day clock runs from the end of the sample month.
 
 ## Human decision gates
 
-HG-1 findings, HG-2 model suggestions, HG-3 second-party clearance, HG-4 intake exceptions, HG-5 transmittal approval, HG-6 disputes. Each names who may decide, whether recent MFA is needed, whether a written reason is needed. The system can suggest (extra check list) but `systemMayDecide` is forced false and a service account cannot decide anything.
+HG-1 findings, HG-2 model suggestions, HG-3 supervisory review, HG-4 intake exceptions, HG-5 transmittal approval, HG-6 disputes. Each names who may decide, whether recent MFA is needed, whether a written reason is needed. The system can suggest (extra check list) but `systemMayDecide` is forced false and a service account cannot decide anything.
 
 ## Separation of duties
 

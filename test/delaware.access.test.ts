@@ -13,9 +13,17 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {startSecurityExport} from '../server/audit/siem.js';
+import type {AgencyConfig} from '../server/config.js';
 
+type AdminUser = {
+  id: string;
+  email: string;
+  roles: string[];
+  status: string;
+};
+type AccessRow = {id: string; roles: string; status: string};
 const BG = 'breakglass@demo.example';
-const withBG = (c: any) => {
+const withBG = (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
 };
 
@@ -27,9 +35,10 @@ test('disabling an account ends its sessions at once and is logged; you cannot d
     (await e.call(rev, 'GET', '/api/auth/me')).json.authenticated,
     true,
   );
-  const users = (await e.call(admin, 'GET', '/api/admin/users')).json as any[];
-  const target = users.find(u => u.email === 'reviewer1@demo.example');
-  const self = users.find(u => u.email === 'admin@demo.example');
+  const users = (await e.call(admin, 'GET', '/api/admin/users'))
+    .json as AdminUser[];
+  const target = users.find(u => u.email === 'reviewer1@demo.example')!;
+  const self = users.find(u => u.email === 'admin@demo.example')!;
   assert.equal(
     (await e.call(admin, 'POST', `/api/admin/users/${self.id}/disable`)).status,
     400,
@@ -55,7 +64,7 @@ test('disabling an account ends its sessions at once and is logged; you cannot d
   });
   assert.notEqual(again.status, 200);
   const rows = (
-    await e.db.query<any>(
+    await e.db.query<{action: string}>(
       "SELECT action FROM audit_log WHERE action='user.disable'",
     )
   ).rows;
@@ -66,8 +75,10 @@ test('access report lists exactly the users and roles in the system; a role chan
   const e = await apiEnv();
   const admin = await e.signin('admin@demo.example');
   const aud = await e.signin('auditor@demo.example');
-  const users = (await e.call(admin, 'GET', '/api/admin/users')).json as any[];
-  const rep1 = (await e.call(aud, 'GET', '/api/reports/access')).json as any[];
+  const users = (await e.call(admin, 'GET', '/api/admin/users'))
+    .json as AdminUser[];
+  const rep1 = (await e.call(aud, 'GET', '/api/reports/access'))
+    .json as AccessRow[];
   assert.equal(rep1.length, users.length);
   for (const u of users) {
     const r = rep1.find(x => x.id === u.id);
@@ -88,15 +99,15 @@ test('access report lists exactly the users and roles in the system; a role chan
     ).status,
     403,
   );
-  const t = users.find(u => u.email === 'reviewer2@demo.example');
+  const t = users.find(u => u.email === 'reviewer2@demo.example')!;
   const bad = await e.call(admin, 'POST', `/api/admin/users/${t.id}/roles`, {
     roles: ['qc_reviewer', 'security_auditor'],
   });
   assert.equal(bad.status, 400, 'incompatible duties are refused');
   assert.match(
-    (await e.call(aud, 'GET', '/api/reports/access')).json.find(
-      (x: any) => x.id === t.id,
-    ).roles,
+    (
+      (await e.call(aud, 'GET', '/api/reports/access')).json as AccessRow[]
+    ).find(x => x.id === t.id)!.roles,
     /^qc_reviewer$/,
   );
   const sess = await e.signin('reviewer2@demo.example');
@@ -113,10 +124,11 @@ test('access report lists exactly the users and roles in the system; a role chan
     false,
     'a role change forces sign-in again',
   );
-  const rep2 = (await e.call(aud, 'GET', '/api/reports/access')).json as any[];
-  assert.match(rep2.find(x => x.id === t.id).roles, /^policy_staff$/);
+  const rep2 = (await e.call(aud, 'GET', '/api/reports/access'))
+    .json as AccessRow[];
+  assert.match(rep2.find(x => x.id === t.id)!.roles, /^policy_staff$/);
   const logged = (
-    await e.db.query<any>(
+    await e.db.query<{action: string}>(
       "SELECT action FROM audit_log WHERE action='user.roles'",
     )
   ).rows;
@@ -165,8 +177,12 @@ test('break-glass: not configured means refused; needs two other people to enabl
     'set-up state shows the account and its time limit',
   );
   const status = async () =>
-    (await e.db.query<any>('SELECT status FROM users WHERE email=$1', [BG]))
-      .rows[0].status;
+    (
+      await e.db.query<{status: string}>(
+        'SELECT status FROM users WHERE email=$1',
+        [BG],
+      )
+    ).rows[0].status;
   assert.equal(await status(), 'disabled', 'created disabled');
   const rq = await e.call(admin, 'POST', '/api/break-glass/requests', {
     reason: 'identity provider outage, no one can sign in',
@@ -236,7 +252,7 @@ test('break-glass: not configured means refused; needs two other people to enabl
       `/api/break-glass/requests/${rq2.json.id}/close`,
     );
   const acts = (
-    await e.db.query<any>(
+    await e.db.query<{action: string}>(
       "SELECT action FROM audit_log WHERE resource_type='break_glass' OR action LIKE 'breakglass.%'",
     )
   ).rows.map(r => r.action);
@@ -253,11 +269,11 @@ test('security events go to the collector without case content; a collector outa
   const e = await apiEnv();
   const seen: string[] = [];
   let up = false;
-  const fetchFn = (async (_u: string, init: any) => {
-    if (!up) return {ok: false, status: 503} as any;
-    seen.push(init.body);
-    return {ok: true, status: 200} as any;
-  }) as any;
+  const fetchFn = (async (_u: string, init?: RequestInit) => {
+    if (!up) return {ok: false, status: 503};
+    seen.push(init!.body as string);
+    return {ok: true, status: 200};
+  }) as unknown as typeof fetch;
   await assert.rejects(
     async () =>
       startSecurityExport(e.audit, {

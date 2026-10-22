@@ -108,7 +108,7 @@ export default function Board({go}: {go: (to: string) => void}) {
           value={all.filter(c => c.stage < marks().cleared).length}
         />
         <Stat
-          label={`Past the ${S.ref.dispositionDays}-day limit`}
+          label={`Past the ${S.ref!.dispositionDays}-day limit`}
           value={pastDue}
           tone={pastDue ? 'bad' : 'ok'}
         />
@@ -283,7 +283,7 @@ export function MoveStage({
           <DialogTitle>Move case to another stage</DialogTitle>
           <DialogDescription>
             This is recorded in the case history with your reason. Cases cannot
-            be moved into or out of clearance this way.
+            be moved into or out of supervisory review this way.
           </DialogDescription>
         </DialogHeader>
         <ErrorSummary errors={chk.errors} />

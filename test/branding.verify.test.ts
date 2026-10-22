@@ -19,14 +19,14 @@ test("X-21.2: a second State's file changes the client-facing labels, and the ve
   const e = await apiEnv(c => {
     c.brand = {...de, vendorName: 'Example Vendor LLC', showVendor: false};
   });
-  const pub = (await e.call({} as any, 'GET', '/api/config/public')).json;
+  const pub = (await e.call({}, 'GET', '/api/config/public')).json;
   assert.equal(
     pub.brand.agency,
     'Delaware Department of Health and Social Services',
   );
   assert.equal(pub.brand.jurisdictionName, 'Delaware');
   assert.equal(pub.brand.showVendor, false);
-  const spec = (await e.call({} as any, 'GET', '/api/openapi.json')).json;
+  const spec = (await e.call({}, 'GET', '/api/openapi.json')).json;
   assert.equal(
     spec.info.contact.name,
     'Delaware Department of Health and Social Services',

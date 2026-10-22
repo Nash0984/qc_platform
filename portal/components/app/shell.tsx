@@ -14,12 +14,14 @@ import {
   S,
   api,
   has,
-  clearanceQueue,
+  supervisoryReviewQueue,
   isOpen,
   isLate,
   roleName,
   canOpen,
   type PageView,
+  type Case,
+  type HitlTask,
 } from '@/lib/api';
 import {cn} from '@/lib/utils';
 import {loadNotes, unreadCount} from '@/pages/notifications';
@@ -168,8 +170,8 @@ function onAccent(hex: string): string {
 
 /** State brand block at the top of the menu: the State's logo or a two-letter mark, the agency name and the product name, on the State's accent color. */
 function BrandMark() {
-  const b = S.pub?.brand ?? {};
-  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent : '#162e51';
+  const b: Partial<NonNullable<typeof S.pub>['brand']> = S.pub?.brand ?? {};
+  const bg = /^#[0-9a-f]{6}$/i.test(b.accent ?? '') ? b.accent! : '#162e51';
   const fg = onAccent(bg);
   const initials = String(b.agency ?? b.product ?? '')
     .split(/\s+/)
@@ -229,16 +231,18 @@ export function Shell({
     void (async () => {
       if (!canCases()) return;
       const unread = unreadCount(await loadNotes().catch(() => []));
-      const cases: any[] = await api('GET', '/api/cases').catch(() => []);
-      const tasks: any[] = has('case:clear')
-        ? await api('GET', '/api/hitl').catch(() => [])
+      const cases: Case[] = await api<Case[]>('GET', '/api/cases').catch(
+        () => [],
+      );
+      const tasks: HitlTask[] = has('case:clear')
+        ? await api<HitlTask[]>('GET', '/api/hitl').catch(() => [])
         : [];
       const open = cases.filter(isOpen);
       if (live)
         setCounts({
           unread,
           open: open.length,
-          review: clearanceQueue(tasks, cases).length,
+          review: supervisoryReviewQueue(tasks, cases).length,
           late: open.filter(isLate).length,
         });
     })();

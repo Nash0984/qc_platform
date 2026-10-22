@@ -220,7 +220,7 @@ test('propose, approve, concur: roles change only at the end, and every step is 
     'the State files are unchanged',
   );
   const acts = (
-    await e.db.query<any>(
+    await e.db.query<{action: string; outcome: string}>(
       "SELECT action, outcome FROM audit_log WHERE action LIKE 'access.%' ORDER BY seq",
     )
   ).rows.map(r => `${r.action}:${r.outcome}`);
@@ -248,7 +248,7 @@ test('propose, approve, concur: roles change only at the end, and every step is 
   );
   assert.equal(
     (await e.call(aud, 'GET', '/api/access')).json.changes.find(
-      (x: any) => x.id === id,
+      (x: {id: string}) => x.id === id,
     ).status,
     'superseded',
   );
@@ -381,7 +381,9 @@ test('after sign-off, policy staff read transmitted cases only, county staff onl
   const pol = await e.signin('policy@demo.example'),
     cty = await e.signin('county@demo.example');
   const cases = (
-    await e.db.query<any>('SELECT id, office FROM cases ORDER BY id')
+    await e.db.query<{id: string; office: string}>(
+      'SELECT id, office FROM cases ORDER BY id',
+    )
   ).rows;
   const ownOffice = 'Riverside County';
   const mine = cases.find(c => c.office === ownOffice) ?? cases[0],
@@ -448,7 +450,7 @@ test('after sign-off, policy staff read transmitted cases only, county staff onl
     403,
   );
   assert.ok(
-    ((await e.call(pol, 'GET', '/api/cases')).json as any[]).every(c =>
+    ((await e.call(pol, 'GET', '/api/cases')).json as {id: string}[]).every(c =>
       [mine.id, other.id].includes(c.id),
     ),
     'the list holds transmitted cases only',

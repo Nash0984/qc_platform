@@ -19,13 +19,17 @@ type Env = Awaited<ReturnType<typeof apiEnv>>;
 const POLICY = 'policy@demo.example',
   DIRECTOR = 'director@demo.example',
   REVIEWER = 'reviewer1@demo.example';
-const asRecord = (v: any) => {
+type Ver = RuleRecord;
+type Served = Ver & {inForce?: boolean; hash?: string; problems?: unknown};
+const asRecord = (v: Served): Ver => {
   const {inForce: _i, hash: _h, problems: _p, ...r} = v;
   return r;
 };
 async function version(e: Env, jar: Jar, id: string, from: string) {
   const r = await e.call(jar, 'GET', `/api/rules/${id}`);
-  return asRecord(r.json.versions.find((v: any) => v.effective.from === from));
+  return asRecord(
+    r.json.versions.find((v: Served) => v.effective.from === from),
+  );
 }
 const GOV = {
   identity: 'fns-notice',
@@ -38,7 +42,7 @@ const GOV = {
   role: 'adds_or_changes_requirement',
   roleExplanation: 'The notice sets the threshold for the year',
 };
-const checked = (r: any, extra: any = {}) => ({
+const checked = (r: Ver, extra: Record<string, unknown> = {}) => ({
   ...r,
   source: {
     ...r.source,
@@ -54,14 +58,18 @@ const checked = (r: any, extra: any = {}) => ({
 // The tests own their rule: a test-only tier 2 parameter is added to each test database, so nothing here depends on how far the shipped rules have been verified.
 const TOL = 'test.param.fixture_threshold',
   FY27 = '2016-12-22';
-const live = (e: any) => e.qc.value(TOL, '2026-10') as number;
+const live = (e: Env) =>
+  (e.qc as unknown as {value(id: string, month: string): number}).value(
+    TOL,
+    '2026-10',
+  );
 async function withFixture(mut?: Parameters<typeof apiEnv>[0]) {
   const e = await apiEnv(mut);
   const base = (
     await e.db.query(
       "SELECT record FROM rule_records WHERE id='snap.param.shelter_threshold_pct' ORDER BY effective_from LIMIT 1",
     )
-  ).rows[0] as any;
+  ).rows[0] as {record: RuleRecord};
   const rec = {
     ...base.record,
     id: TOL,
@@ -120,10 +128,13 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   assert.equal(pr.json.kind, 'revise');
   assert.ok(
     pr.json.changes.some(
-      (c: any) => c.field === 'value' && c.from === 50 && c.to === 55,
+      (c: {field: string; from: unknown; to: unknown}) =>
+        c.field === 'value' && c.from === 50 && c.to === 55,
     ),
   );
-  assert.ok(pr.json.changes.some((c: any) => c.field === 'source.tier'));
+  assert.ok(
+    pr.json.changes.some((c: {field: string}) => c.field === 'source.tier'),
+  );
 
   assert.equal(
     (
@@ -159,7 +170,7 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   assert.equal(ok.status, 200);
   assert.equal(ok.json.status, 'approved');
   const after = await e.call(dir, 'GET', `/api/rules/${TOL}`);
-  const v = after.json.versions.find((x: any) => x.effective.from === FY27);
+  const v = after.json.versions.find((x: Served) => x.effective.from === FY27);
   assert.equal(v.value, 55);
   assert.equal(v.source.tier, 0);
   assert.equal(v.hash, 'ok');
@@ -182,7 +193,7 @@ test('propose by policy staff, approve by the director: the rule changes, is has
   const audit = await e.db.query(
     "SELECT action, outcome FROM audit_log WHERE action LIKE 'rule.%' ORDER BY seq",
   );
-  const acts = (audit.rows as any[]).map(r => `${r.action}:${r.outcome}`);
+  const acts = audit.rows.map(r => `${r.action}:${r.outcome}`);
   assert.ok(
     acts.includes('rule.propose:success') &&
       acts.includes('rule.change.approve:success') &&
@@ -229,7 +240,7 @@ test('SOD-4: the proposer cannot decide their own change; only the proposer can 
   );
   assert.equal(
     (await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find(
-      (x: any) => x.effective.from === FY27,
+      (x: Served) => x.effective.from === FY27,
     ).value,
     50,
     'nothing was applied',
@@ -261,7 +272,7 @@ test('reject needs a reason and leaves the rule alone', async () => {
   assert.equal(rj.json.status, 'rejected');
   assert.equal(
     (await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find(
-      (x: any) => x.effective.from === FY27,
+      (x: Served) => x.effective.from === FY27,
     ).value,
     50,
   );
@@ -276,7 +287,7 @@ test('proposals are checked: lint, evidence, overlap, no-op and scope', async ()
   });
   const pol = await e.signin(POLICY);
   const cur = await version(e, pol, TOL, FY27);
-  const post = (record: any) =>
+  const post = (record: object) =>
     e.call(pol, 'POST', '/api/rule-changes', {
       record,
       reason: 'because the source changed',
@@ -432,7 +443,7 @@ test('a director whose second factor is not recent is asked to step up, and the 
   assert.equal(r.json.error, 'step_up_required');
   assert.equal(
     (await e.call(dir, 'GET', `/api/rules/${TOL}`)).json.versions.find(
-      (x: any) => x.effective.from === FY27,
+      (x: Served) => x.effective.from === FY27,
     ).value,
     50,
   );
@@ -443,7 +454,7 @@ test('a tier 0 or 1 rule must name complete governing sources, and a tampered pr
   const pol = await e.signin(POLICY);
   const dir = await e.signin(DIRECTOR);
   const cur = await version(e, pol, TOL, FY27);
-  const bad = async (governing: any) =>
+  const bad = async (governing: unknown) =>
     await e.call(pol, 'POST', '/api/rule-changes', {
       record: checked(cur, {
         value: 55,

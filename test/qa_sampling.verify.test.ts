@@ -92,7 +92,7 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
     1,
   );
 
-  // One QC case and the QA case both reach second-party review and are cleared.
+  // One QC case and the QA case both reach supervisory review and are cleared.
   const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
   const qc = await workCase(svc, rev1, mine[1].id);
   await svc.clearance(sup, qc.summary.id, {decision: 'cleared'});
@@ -114,7 +114,7 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
   assert.equal((tx.file_text as string).includes('QA9001'), false);
 });
 
-test('X-2.1: a QA case cannot go past second-party review or be sent to the Federal office, and a QC-sample case number cannot be a QA case', async () => {
+test('X-2.1: a QA case cannot go past supervisory review or be sent to the Federal office, and a QC-sample case number cannot be a QA case', async () => {
   const w = await world();
   const {svc, db} = w;
   const sup = await w.P('supervisor@demo.example');
@@ -132,7 +132,7 @@ test('X-2.1: a QA case cannot go past second-party review or be sent to the Fede
   const g = await svc.get(sup, caseId);
   await assert.rejects(
     () => svc.advance(dir, caseId, g.summary.version),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   assert.equal(
     (await svc.get(sup, caseId)).summary.stageName,
@@ -154,7 +154,8 @@ test('X-2.1: a QA case cannot go past second-party review or be sent to the Fede
         period: MONTH,
         rows: rows('W1', 'QC7002', 'QA9003'),
       }),
-    (e: any) => e.code === 'in_qc_sample' && e.status === 409,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'in_qc_sample' && e.status === 409,
   );
 });
 
@@ -173,7 +174,7 @@ test('X-2.2: the per-worker count sets how many reviews each worker gets, and a 
   await w.qa.loadPool(sup, pool('2026-06'));
   await assert.rejects(
     () => w.qa.draw(sup, {period: '2026-06', source: 'upload'}),
-    (e: any) => e.code === 'count_not_set',
+    (e: {code?: string}) => e.code === 'count_not_set',
   );
   // Two per worker over two workers gives four reviews, two each.
   await w.qa.setCount(sup, 2);
@@ -195,7 +196,7 @@ test('X-2.2: the per-worker count sets how many reviews each worker gets, and a 
   assert.equal(d2.drawn, 6);
   const draws = await w.qa.draws(sup);
   assert.deepEqual(
-    (draws as any[]).map(x => [x.period, x.perWorkerCount, x.drawn]),
+    draws.map(x => [x.period, x.perWorkerCount, x.drawn]),
     [
       ['2026-07', 3, 6],
       ['2026-06', 2, 4],
@@ -206,7 +207,7 @@ test('X-2.2: the per-worker count sets how many reviews each worker gets, and a 
   assert.deepEqual(await w.qa.settings(sup), {perWorkerCount: 3});
   await assert.rejects(
     () => w.qa.setCount(rev1, 1),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   assert.deepEqual(await w.qa.settings(sup), {perWorkerCount: 3});
 });

@@ -145,11 +145,34 @@ export class TrainingService {
     return p.kind === 'human' && this.policy.has(p, perm);
   }
   private async mod(id: string) {
-    const m = await one<any>(
-      this.db,
-      'SELECT * FROM training_modules WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const m = await one<{
+      id: string;
+      agency_id: string;
+      code: string;
+      kind: 'module' | 'guide';
+      title: string;
+      description: string | null;
+      element: number | null;
+      program: string | null;
+      difficulty: string | null;
+      minutes: number | null;
+      prerequisites: string;
+      objectives: string;
+      refs: string;
+      required: boolean;
+      pass_score: number | null;
+      max_attempts: number | null;
+      valid_months: number | null;
+      refresher_days: number | null;
+      status: 'draft' | 'published' | 'retired';
+      created_by: string;
+      published_by: string | null;
+      published_at: Date | null;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM training_modules WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!m) throw new DomainError('not_found', 'Module not found', 404);
     return m;
   }
@@ -253,11 +276,11 @@ export class TrainingService {
         'Only a draft module can take new lessons',
         409,
       );
-    const n = await one<any>(
+    const n = (await one<{n: number}>(
       this.db,
       'SELECT COALESCE(max(seq),0)+1 AS n FROM training_lessons WHERE module_id=$1',
       [moduleId],
-    );
+    ))!;
     await this.insertLesson(
       p,
       moduleId,
@@ -278,7 +301,24 @@ export class TrainingService {
         'training.lesson.verify',
         'no permission to verify training content',
       );
-    const l = await one<any>(
+    const l = await one<{
+      id: string;
+      module_id: string;
+      seq: number;
+      title: string;
+      body: string;
+      citations: string;
+      key_terms: string;
+      scenarios: string;
+      common_errors: string;
+      questions: string;
+      verification: 'pending' | 'verified';
+      verified_by: string | null;
+      verified_at: Date | null;
+      verified_note: string | null;
+      authored_by: string;
+      agency_id: string;
+    }>(
       this.db,
       'SELECT l.*, m.agency_id FROM training_lessons l JOIN training_modules m ON m.id=l.module_id WHERE l.id=$1',
       [lessonId],
@@ -318,7 +358,7 @@ export class TrainingService {
         'Only a draft can be published',
         409,
       );
-    const ls = await q<any>(
+    const ls = await q<{verification: 'pending' | 'verified'}>(
       this.db,
       'SELECT verification FROM training_lessons WHERE module_id=$1',
       [id],
@@ -336,7 +376,7 @@ export class TrainingService {
         409,
       );
     const quizzed = (
-      await q<any>(
+      await q<{questions: string}>(
         this.db,
         'SELECT questions FROM training_lessons WHERE module_id=$1',
         [id],
@@ -375,7 +415,22 @@ export class TrainingService {
       this.can(p, 'training:author') ||
       this.can(p, 'training:manage') ||
       this.can(p, 'training:verify');
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      code: string;
+      kind: 'module' | 'guide';
+      title: string;
+      description: string | null;
+      element: number | null;
+      program: string | null;
+      difficulty: string | null;
+      minutes: number | null;
+      required: boolean;
+      status: 'draft' | 'published' | 'retired';
+      lessons: number;
+      myStatus: 'in_progress' | 'passed' | 'failed' | null;
+      myScore: number | null;
+    }>(
       this.db,
       `SELECT m.id, m.code, m.kind, m.title, m.description, m.element, m.program, m.difficulty, m.minutes, m.required, m.status,
         (SELECT count(*)::int FROM training_lessons WHERE module_id=m.id) AS lessons,
@@ -404,7 +459,23 @@ export class TrainingService {
       this.can(p, 'training:verify');
     if (m.status !== 'published' && !author)
       throw new DomainError('not_found', 'Module not found', 404);
-    const ls = await q<any>(
+    const ls = await q<{
+      id: string;
+      module_id: string;
+      seq: number;
+      title: string;
+      body: string;
+      citations: string;
+      key_terms: string;
+      scenarios: string;
+      common_errors: string;
+      questions: string;
+      verification: 'pending' | 'verified';
+      verified_by: string | null;
+      verified_at: Date | null;
+      verified_note: string | null;
+      authored_by: string;
+    }>(
       this.db,
       'SELECT * FROM training_lessons WHERE module_id=$1 ORDER BY seq',
       [id],
@@ -432,7 +503,7 @@ export class TrainingService {
         scenarios: unj(l.scenarios),
         commonErrors: unj(l.common_errors),
         verification: l.verification,
-        questions: unj(l.questions).map((x: any) =>
+        questions: unj(l.questions).map((x: z.infer<typeof Question>) =>
           author ? x : {prompt: x.prompt, options: x.options},
         ),
       })),
@@ -460,13 +531,17 @@ export class TrainingService {
       if (!ok)
         throw new DomainError('prerequisite', `Complete ${pre} first`, 409);
     }
-    const ls = await q<any>(
+    const ls = await q<{id: string; questions: string}>(
       this.db,
       'SELECT id, questions FROM training_lessons WHERE module_id=$1 ORDER BY seq',
       [moduleId],
     );
     const qs = ls.flatMap(l =>
-      (unj(l.questions) as any[]).map((x, i) => ({lesson: l.id, i, x})),
+      (unj(l.questions) as z.infer<typeof Question>[]).map((x, i) => ({
+        lesson: l.id,
+        i,
+        x,
+      })),
     );
     if (!qs.length)
       throw new DomainError(
@@ -474,7 +549,17 @@ export class TrainingService {
         'This module has no questions; mark it complete instead',
         409,
       );
-    let prev = await one<any>(
+    let prev = await one<{
+      id: string;
+      agency_id: string;
+      module_id: string;
+      user_id: string;
+      status: 'in_progress' | 'passed' | 'failed';
+      best_score: number | null;
+      attempts: number;
+      started_at: Date;
+      completed_at: Date | null;
+    }>(
       this.db,
       'SELECT * FROM training_completions WHERE module_id=$1 AND user_id=$2',
       [moduleId, p.id],
@@ -489,7 +574,7 @@ export class TrainingService {
       );
       prev = {...prev, status: 'in_progress', attempts: 0};
     }
-    if (prev && prev.attempts >= m.max_attempts)
+    if (prev && prev.attempts >= m.max_attempts!)
       throw new DomainError(
         'no_attempts',
         'No attempts left. Ask your supervisor to reset it.',
@@ -499,7 +584,7 @@ export class TrainingService {
       s => (answers[s.lesson] ?? [])[s.i] === s.x.correct,
     ).length;
     const score = Math.round((100 * right) / qs.length);
-    const passed = score >= m.pass_score;
+    const passed = score >= m.pass_score!;
     const id = prev?.id ?? randomUUID();
     if (prev)
       await this.db.query(
@@ -542,7 +627,7 @@ export class TrainingService {
     const m = await this.mod(moduleId);
     if (m.status !== 'published')
       throw new DomainError('not_found', 'Module not found', 404);
-    const quiz = await one<any>(
+    const quiz = await one<{'1': number}>(
       this.db,
       "SELECT 1 FROM training_lessons WHERE module_id=$1 AND questions <> '[]'",
       [moduleId],
@@ -580,7 +665,7 @@ export class TrainingService {
   private async assertMayManage(p: Principal, userId: string, action: string) {
     if (!this.can(p, 'training:manage'))
       return this.deny(p, action, 'no permission to manage training');
-    const u = await one<any>(
+    const u = await one<{supervisor_id: string | null}>(
       this.db,
       "SELECT supervisor_id FROM users WHERE id=$1 AND agency_id=$2 AND status='active'",
       [userId, this.cfg.agencyId],
@@ -734,7 +819,7 @@ export class TrainingService {
     const curFrom = shift(b.endMonth, -(b.months - 1)),
       prevFrom = shift(b.endMonth, -(2 * b.months - 1));
     const all = this.can(p, 'user:admin') || this.can(p, 'case:read:state');
-    const rows = await q<any>(
+    const rows = await q<{sample_month: string; data: string}>(
       this.db,
       "SELECT c.sample_month, c.data FROM cases c WHERE c.agency_id=$1 AND c.kind='qc' AND c.stage>=$2 AND c.sample_month BETWEEN $3 AND $4 AND ($5 OR c.reviewer_id IN (SELECT id FROM users WHERE supervisor_id=$6))",
       [
@@ -753,7 +838,7 @@ export class TrainingService {
         if (r.sample_month >= curFrom) e.cur++;
         else e.prev++;
       }
-    const mods = await q<any>(
+    const mods = await q<{element: number; code: string; title: string}>(
       this.db,
       "SELECT element, code, title FROM training_modules WHERE agency_id=$1 AND status='published' AND element IS NOT NULL",
       [this.cfg.agencyId],
@@ -793,7 +878,7 @@ export class TrainingService {
     moduleId: string,
     userId: string,
   ): Promise<boolean> {
-    const c = await one<any>(
+    const c = await one<{expires_on: Date}>(
       this.db,
       "SELECT expires_on FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current' ORDER BY issued_on DESC, serial DESC LIMIT 1",
       [moduleId, userId],
@@ -803,18 +888,18 @@ export class TrainingService {
   /** Issues a certificate when the module has a validity period and the person has no certificate that is still good. An older one is marked superseded and its reminder is closed. */
   private async ensureCertificate(
     userId: string,
-    m: any,
+    m: {id: string; code: string; title: string; valid_months: number | null},
     score: number | null,
   ): Promise<void> {
     if (m.valid_months === null || m.valid_months === undefined) return;
     const today = toYmd(new Date());
-    const live = await one<any>(
+    const live = await one<{'1': number}>(
       this.db,
       "SELECT 1 FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current' AND expires_on >= $3",
       [m.id, userId, today],
     );
     if (live) return;
-    const old = await q<any>(
+    const old = await q<{id: string}>(
       this.db,
       "SELECT id FROM training_certificates WHERE module_id=$1 AND user_id=$2 AND status='current'",
       [m.id, userId],
@@ -857,7 +942,15 @@ export class TrainingService {
     if (p.kind !== 'human')
       return this.deny(p, 'training.certificates', 'sign in as a person');
     const today = toYmd(new Date());
-    const rows = await q<any>(
+    const rows = await q<{
+      serial: string;
+      moduleCode: string;
+      moduleTitle: string;
+      score: number | null;
+      issuedOn: Date;
+      expiresOn: Date;
+      status: 'current' | 'superseded';
+    }>(
       this.db,
       'SELECT serial, module_code AS "moduleCode", module_title AS "moduleTitle", score, issued_on AS "issuedOn", expires_on AS "expiresOn", status FROM training_certificates WHERE agency_id=$1 AND user_id=$2 ORDER BY (status=\'current\') DESC, issued_on DESC',
       [this.cfg.agencyId, p.id],
@@ -874,7 +967,12 @@ export class TrainingService {
    * Runs on a timer, and on request for a person who can manage training.
    */
   async refresherSweep(today = toYmd(new Date())): Promise<{reminded: number}> {
-    const due = await q<any>(
+    const due = await q<{
+      id: string;
+      user_id: string;
+      module_code: string;
+      expires_on: Date;
+    }>(
       this.db,
       `SELECT c.id, c.user_id, c.module_code, c.expires_on FROM training_certificates c JOIN training_modules m ON m.id=c.module_id
       WHERE c.agency_id=$1 AND c.status='current' AND c.refresher_sent_on IS NULL AND m.refresher_days IS NOT NULL AND m.status<>'retired'
@@ -960,13 +1058,13 @@ export class TrainingService {
   }
   private async awardBadges(userId: string): Promise<string[]> {
     const passed = Number(
-      (await one<any>(
+      (await one<{n: number}>(
         this.db,
         "SELECT count(*)::int AS n FROM training_completions WHERE user_id=$1 AND status='passed'",
         [userId],
       ))!.n,
     );
-    const rows = await q<any>(
+    const rows = await q<{id: string; title: string}>(
       this.db,
       `SELECT b.id, b.title FROM training_badges b WHERE b.agency_id=$1 AND NOT EXISTS (SELECT 1 FROM training_badge_awards a WHERE a.badge_id=b.id AND a.user_id=$2)
       AND ((b.module_id IS NOT NULL AND EXISTS (SELECT 1 FROM training_completions c WHERE c.module_id=b.module_id AND c.user_id=$2 AND c.status='passed')) OR (b.modules_needed IS NOT NULL AND $3 >= b.modules_needed))`,

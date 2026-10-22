@@ -40,7 +40,7 @@ test('a source is recorded with its license or permission proof and listed', asy
   );
   const rows = (await e.call(pol, 'GET', '/api/model-sources')).json;
   assert.deepEqual(
-    rows.map((r: any) => r.name),
+    rows.map((r: {name: string}) => r.name),
     ['Example open model', 'Vendor model'],
   );
   assert.equal(

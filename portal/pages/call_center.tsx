@@ -40,11 +40,19 @@ type Pop = {
   at: string;
   caseId: string | null;
 };
+type Callback = {
+  id: string;
+  reviewNo: string;
+  language: string;
+  dueAt: string;
+  overdue: boolean;
+  status: string;
+};
 const err = (e: unknown) => toast.error((e as Error).message);
 
 /** Optional phone module: incoming calls pop up with the case, and callbacks wait in a queue. */
 export default function CallCenter({go}: {go: (t: string) => void}) {
-  const cb = useApi<any[]>('/api/callbacks');
+  const cb = useApi<Callback[]>('/api/callbacks');
   const [calls, setCalls] = useState<Pop[]>([]);
   const [live, setLive] = useState(false);
   const [fin, setFin] = useState<string | null>(null);

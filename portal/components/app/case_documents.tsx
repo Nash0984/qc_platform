@@ -11,7 +11,14 @@
  */
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText} from '@/lib/api';
+import {
+  api,
+  has,
+  errText,
+  type CaseDocument,
+  type Checklist,
+  usd,
+} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -39,7 +46,6 @@ import {
 import {fmtLong} from '@/lib/terms';
 
 const err = (e: unknown) => toast.error(errText(e));
-const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const today = () => new Date().toISOString().slice(0, 10);
 const METHODS = [
   ['document', 'Document'],
@@ -49,6 +55,33 @@ const METHODS = [
   ['client_statement', 'Household statement'],
 ].map(([value, label]) => ({value, label}));
 
+type Standard = {code: string; title: string; kind: string; status: string};
+type IncomeLine = {
+  id: string;
+  label: string;
+  origin: string;
+  amountCents: number;
+  verification?: {
+    methodLabel?: string;
+    verifiedOn?: string;
+    standard?: string;
+  } | null;
+  flags: {code: string; reason: string}[];
+};
+type DocFlags = {
+  measurement?: {runAt: string; agreement: number; sampleSize: number} | null;
+  flags: {
+    id: string;
+    title: string;
+    reason: string;
+    measured?: boolean;
+    status: string;
+    decidedBy?: string;
+    decidedAt: string;
+    note?: string | null;
+  }[];
+};
+
 function VerifyForm({
   caseId,
   lineId,
@@ -57,10 +90,10 @@ function VerifyForm({
 }: {
   caseId: string;
   lineId: string;
-  docs: any[];
+  docs: CaseDocument[];
   done: () => void;
 }) {
-  const standards = useApi<any[]>('/api/document-requirements');
+  const standards = useApi<Standard[]>('/api/document-requirements');
   const [f, setF] = useState({
     method: '',
     verifiedOn: today(),
@@ -175,8 +208,8 @@ function VerifyForm({
   );
 }
 
-function Income({id, docs}: {id: string; docs: any[]}) {
-  const inc = useApi<any>(`/api/cases/${id}/income`);
+function Income({id, docs}: {id: string; docs: CaseDocument[]}) {
+  const inc = useApi<{lines: IncomeLine[]}>(`/api/cases/${id}/income`);
   const [open, setOpen] = useState<string | null>(null);
   const [n, setN] = useState({label: '', kind: 'earned', amount: ''});
   const can = has('doc:verify');
@@ -205,7 +238,11 @@ function Income({id, docs}: {id: string; docs: any[]}) {
   };
   const imp = async () => {
     try {
-      const r = await api<any>('POST', `/api/cases/${id}/income/import`, {});
+      const r = await api<{imported: number}>(
+        'POST',
+        `/api/cases/${id}/income/import`,
+        {},
+      );
       toast.success(
         r.imported
           ? `${r.imported} line(s) read from the extract`
@@ -218,7 +255,7 @@ function Income({id, docs}: {id: string; docs: any[]}) {
   };
   return (
     <div>
-      {!inc.data.lines.length ? (
+      {!inc.data!.lines.length ? (
         <Empty>No income lines on this case yet.</Empty>
       ) : (
         <div className="overflow-x-auto">
@@ -235,7 +272,7 @@ function Income({id, docs}: {id: string; docs: any[]}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {inc.data.lines.map((l: any) => (
+              {inc.data!.lines.map(l => (
                 <TableRow key={l.id}>
                   <TableCell>
                     {l.label}
@@ -253,7 +290,7 @@ function Income({id, docs}: {id: string; docs: any[]}) {
                   <TableCell>{l.verification?.standard ?? 'None'}</TableCell>
                   <TableCell>
                     {l.flags.length
-                      ? l.flags.map((f: any) => (
+                      ? l.flags.map(f => (
                           <div key={f.code}>
                             <Chip tone="bad">
                               {f.code === 'unverified'
@@ -346,8 +383,8 @@ function Income({id, docs}: {id: string; docs: any[]}) {
   );
 }
 
-function Flags({id, docs}: {id: string; docs: any[]}) {
-  const fl = useApi<any>(`/api/cases/${id}/document-flags`);
+function Flags({id, docs}: {id: string; docs: CaseDocument[]}) {
+  const fl = useApi<DocFlags>(`/api/cases/${id}/document-flags`);
   const [note, setNote] = useState<Record<string, string>>({});
   const [miss, setMiss] = useState<Record<string, boolean>>({});
   const can = has('doc:verify');
@@ -355,7 +392,11 @@ function Flags({id, docs}: {id: string; docs: any[]}) {
   if (fl.error) return <ErrorBox e={fl.error} />;
   const run = async (docId: string) => {
     try {
-      const r = await api<any>('POST', `/api/documents/${docId}/screen`, {});
+      const r = await api<{flags: unknown[]}>(
+        'POST',
+        `/api/documents/${docId}/screen`,
+        {},
+      );
       toast.success(
         r.flags.length
           ? `${r.flags.length} thing(s) to look at`
@@ -382,8 +423,8 @@ function Flags({id, docs}: {id: string; docs: any[]}) {
       <p className="mb-2 text-sm text-muted-foreground">
         These checks are advice. They never decide whether a document is
         accepted.{' '}
-        {fl.data.measurement
-          ? `Last measured ${fmtLong(fl.data.measurement.runAt)}: they matched the State's labels on ${fl.data.measurement.agreement}% of ${fl.data.measurement.sampleSize} sample files.`
+        {fl.data!.measurement
+          ? `Last measured ${fmtLong(fl.data!.measurement.runAt)}: they matched the State's labels on ${fl.data!.measurement.agreement}% of ${fl.data!.measurement.sampleSize} sample files.`
           : 'The checks have not been measured against a State-labelled sample yet.'}
       </p>
       {can && !!docs.length && (
@@ -400,7 +441,7 @@ function Flags({id, docs}: {id: string; docs: any[]}) {
           ))}
         </div>
       )}
-      {!fl.data.flags.length ? (
+      {!fl.data!.flags.length ? (
         <Empty>No flags on this case's documents.</Empty>
       ) : (
         <div className="overflow-x-auto">
@@ -413,7 +454,7 @@ function Flags({id, docs}: {id: string; docs: any[]}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {fl.data.flags.map((f: any) => (
+              {fl.data!.flags.map(f => (
                 <TableRow key={f.id}>
                   <TableCell>{f.title}</TableCell>
                   <TableCell>
@@ -479,9 +520,9 @@ function Flags({id, docs}: {id: string; docs: any[]}) {
 
 /** The "Documents and income" tab. */
 export function CaseDocuments({id}: {id: string}) {
-  const docs = useApi<any[]>(`/api/cases/${id}/documents`);
+  const docs = useApi<CaseDocument[]>(`/api/cases/${id}/documents`);
   const list = docs.data ?? [];
-  const cl = useApi<any>(`/api/cases/${id}/document-checklist`);
+  const cl = useApi<Checklist>(`/api/cases/${id}/document-checklist`);
   const reloadAll = () => {
     void docs.reload();
     void cl.reload();
@@ -502,7 +543,7 @@ export function CaseDocuments({id}: {id: string}) {
         ) : cl.error ? (
           <ErrorBox e={cl.error} />
         ) : (
-          <DocumentChecklist caseId={id} list={cl.data} reload={reloadAll} />
+          <DocumentChecklist caseId={id} list={cl.data!} reload={reloadAll} />
         )}
       </Panel>
       <Panel title="Documents on this case">

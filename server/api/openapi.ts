@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The OpenAPI 3.2.1 document head for the platform's API: version, title, contact, license, servers, tags, the four ways a caller proves who it is, and the shared error replies the gate sends. It imports no routes, services or database, so the contract generator can load it without starting the platform.
+ * @file The OpenAPI 3.2.1 document head for the platform's API: version, title, contact, license, servers, tags, the four ways a caller proves who it is, the shared error replies the gate sends, and the step that lists those replies on every operation. It imports no routes, services or database, so the contract generator can load it without starting the platform.
  * @module api/openapi
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -11,6 +11,11 @@
  */
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
+import type {
+  FastifyDynamicSwaggerOptions,
+  SwaggerTransform,
+  SwaggerTransformObject,
+} from '@fastify/swagger';
 import type {AgencyConfig} from '../config.js';
 
 declare module 'fastify' {
@@ -51,7 +56,7 @@ export const TAGS = [
   {
     name: 'cases',
     description:
-      'QC review cases: intake, assignment, review work, findings and clearance.',
+      'QC review cases: intake, assignment, review work, findings and supervisory review.',
   },
   {
     name: 'documents',
@@ -139,7 +144,10 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
     ],
     tags: TAGS.map(t => ({...t})),
     // A session needs both the cookie and the CSRF header; a service uses its key alone.
-    security: [{session: [], csrf: []}, {serviceKey: []}],
+    security: [{session: [], csrf: []}, {serviceKey: []}] as Record<
+      string,
+      string[]
+    >[],
     components: {
       securitySchemes: {
         session: {
@@ -188,7 +196,7 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
         ),
       },
     },
-  };
+  } satisfies NonNullable<FastifyDynamicSwaggerOptions['openapi']>;
 }
 
 /** The first path segment after /api/ (or "scim") for each tag. A route may set its own `tags` instead. */
@@ -273,14 +281,24 @@ export function tagFor(url: string): string | undefined {
   return AREA[seg ?? ''];
 }
 
+/** Operations whose route sets its own rate limit, as "method /path". Rate limiting is per route (`global: false`), so only these can answer 429. Filled while the contract is built and read when the finished document is checked. */
+const rateLimited = new Set<string>();
+
+// Turns a route address into the OpenAPI form. In "/api/cases/:id" it matches ":id" and captures "id", so the address becomes "/api/cases/{id}"; "/api/cases" has none.
+// https://regex101.com/?flavor=javascript&regex=%3A%28%5Cw%2B%29&flags=g&testString=%2Fapi%2Fcases%2F%3Aid%0A%2Fapi%2Fcases
+const ROUTE_PARAM = /:(\w+)/g;
+const openapiPath = (url: string): string => url.replace(ROUTE_PARAM, '{$1}');
+const operationKey = (method: string, path: string): string =>
+  `${method.toLowerCase()} ${path}`;
+
 /**
  * Wraps the zod transform: a route with no `tags` gets its area's tag, a route marked `config: { public: true }` gets no security, and a SCIM route
- * needs the SCIM token. Security follows the gate, so the contract says what the gate does.
+ * needs the SCIM token. Security follows the gate, so the contract says what the gate does. A route with its own rate limit is noted for withContractReplies.
  */
-export function withContractDefaults<T extends (arg: any) => any>(
-  transform: T,
-) {
-  return (arg: Parameters<T>[0]) => {
+export function withContractDefaults(
+  transform: SwaggerTransform,
+): SwaggerTransform {
+  return arg => {
     const isPublic = arg.route?.config?.public === true;
     const out = transform(arg);
     const schema = {...(out.schema ?? {})};
@@ -293,6 +311,110 @@ export function withContractDefaults<T extends (arg: any) => any>(
       if (url.startsWith('/scim/')) schema.security = [{scimToken: []}];
       else if (isPublic) schema.security = [];
     }
+    if (arg.route?.config?.rateLimit)
+      for (const method of [arg.route.method].flat())
+        rateLimited.add(operationKey(method, openapiPath(url)));
     return {...out, schema};
+  };
+}
+
+/** Each error reply code and the shared reply in `components.responses` that describes it. */
+const REPLY_COMPONENT = {
+  '400': 'BadRequest',
+  '401': 'Unauthenticated',
+  '403': 'Forbidden',
+  '429': 'RateLimited',
+  '500': 'ServerError',
+} as const;
+type ReplyCode = keyof typeof REPLY_COMPONENT;
+
+type OperationKind = 'protected' | 'public' | 'scim';
+
+/**
+ * The replies the gate and the error handler send to every operation of a kind (routes/gate.ts): a protected route is refused with 401 (no session, or a
+ * key or provider check failed) or 403 (CSRF header, second sign-in step), and any route can fail with 500. A SCIM route answers in SCIM's own error format
+ * (RFC 7644 sec. 3.12), which the shared replies do not describe, so it gets none here.
+ */
+const GATE_REPLIES = {
+  protected: ['401', '403', '500'],
+  public: ['500'],
+  scim: [],
+} as const satisfies Record<OperationKind, readonly ReplyCode[]>;
+
+const HTTP_METHODS: readonly string[] = [
+  'get',
+  'put',
+  'post',
+  'delete',
+  'patch',
+];
+const SCIM_PREFIX = '/scim/';
+
+interface Operation {
+  readonly responses?: Readonly<Record<string, unknown>>;
+  readonly security?: readonly unknown[];
+  readonly parameters?: readonly unknown[];
+  readonly requestBody?: unknown;
+}
+
+const kindOf = (path: string, op: Operation): OperationKind => {
+  if (path.startsWith(SCIM_PREFIX)) return 'scim';
+  return Array.isArray(op.security) && !op.security.length
+    ? 'public'
+    : 'protected';
+};
+
+/** A route that reads a path value, a query value or a body is checked by its schema, and the error handler answers a failed check with 400 (routes/gate.ts). */
+const takesInput = (op: Operation): boolean =>
+  Boolean(op.requestBody) || Boolean(op.parameters?.length);
+
+/** Adds the gate's shared replies to an operation, keeping any reply the route already declares. */
+function withGateReplies(
+  path: string,
+  method: string,
+  op: Operation,
+): Operation {
+  const kind = kindOf(path, op);
+  if (kind === 'scim') return op;
+  const codes: ReplyCode[] = [...GATE_REPLIES[kind]];
+  if (takesInput(op)) codes.push('400');
+  if (rateLimited.has(operationKey(method, path))) codes.push('429');
+  const added = Object.fromEntries(
+    codes
+      .filter(code => !(code in (op.responses ?? {})))
+      .map(code => [
+        code,
+        {$ref: `#/components/responses/${REPLY_COMPONENT[code]}`},
+      ]),
+  );
+  return {...op, responses: {...op.responses, ...added}};
+}
+
+/**
+ * Wraps the document transform so every operation lists the error replies the gate and the error handler send, as references to the shared replies.
+ * It runs on the finished document (the swagger plugin's `transformObject`) because a route's own `response` map cannot point at `components.responses`.
+ */
+export function withContractReplies(
+  transformObject: SwaggerTransformObject,
+): SwaggerTransformObject {
+  return arg => {
+    // The swagger plugin hands back a plain OpenAPI document; only its paths are read here.
+    const doc = transformObject(arg) as {
+      paths?: Record<string, Record<string, unknown>>;
+    };
+    const paths = Object.fromEntries(
+      Object.entries(doc.paths ?? {}).map(([path, item]) => [
+        path,
+        Object.fromEntries(
+          Object.entries(item).map(([method, op]) => [
+            method,
+            HTTP_METHODS.includes(method)
+              ? withGateReplies(path, method, op as Operation)
+              : op,
+          ]),
+        ),
+      ]),
+    );
+    return {...doc, paths};
   };
 }

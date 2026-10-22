@@ -12,7 +12,14 @@
 import {InterpreterLists} from '@/components/app/interpreter_lists';
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD} from '@/lib/api';
+import {
+  api,
+  has,
+  fmtD,
+  type InterpreterOption,
+  type InterpreterOptions,
+  type Languages as LanguageList,
+} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -36,15 +43,43 @@ import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 
 const err = (e: unknown) => toast.error((e as Error).message);
 /** Names for the codes in one of the State's interpreter lists. A switched-off choice keeps its name for old requests. */
-const names = (l: any[] | undefined) =>
+const names = (l: InterpreterOption[] | undefined) =>
   Object.fromEntries((l ?? []).map(o => [o.code, o.label])) as Record<
     string,
     string
   >;
-const onlyOn = (l: any[] | undefined) =>
+const onlyOn = (l: InterpreterOption[] | undefined) =>
   Object.fromEntries(
     (l ?? []).filter(o => o.enabled).map(o => [o.code, o.label]),
   ) as Record<string, string>;
+
+type LanguageItem = LanguageList['languages'][number];
+type Section = {
+  key: string;
+  title: string;
+  content: string;
+  source: string;
+  sortOrder: number;
+  enabled: boolean;
+};
+type Term = {term: string; plain: string; enabled: boolean};
+type InterpreterRequest = {
+  id: string;
+  language: string;
+  serviceType: string;
+  context: string;
+  neededOn: string | null;
+  status: string;
+  booking: 'not_booked' | 'booked' | 'declined' | 'unavailable';
+  bookingReference: string | null;
+  bookedFor: string | null;
+  bookingNote: string | null;
+};
+type LangReport = {
+  letters: {language: string; letters: number}[];
+  households: {language: string; households: number}[];
+  interpreterRequests: {language: string; status: string; n: number}[];
+};
 
 export default function LanguageAccess() {
   const [tab, setTab] = useUrlTab('languages', [
@@ -84,10 +119,12 @@ export default function LanguageAccess() {
 }
 
 function Languages() {
-  const {data, error, loading, reload} = useApi<any>(
+  const {data, error, loading, reload} = useApi<LanguageList>(
     '/api/language-access/languages',
   );
-  const lib = useApi<any[]>('/api/language-access/library');
+  const lib = useApi<{code: string; name: string; native: string}[]>(
+    '/api/language-access/library',
+  );
   const [pick, setPick] = useState('');
   const chk = useCheck([['pick', !!pick, 'Choose a language to add']]);
   if (loading) return <Loading />;
@@ -109,7 +146,7 @@ function Languages() {
       err(e);
     }
   };
-  const have = new Set((data?.languages ?? []).map((l: any) => l.code));
+  const have = new Set((data?.languages ?? []).map(l => l.code));
   return (
     <>
       <Panel title="Your languages" className="mb-4">
@@ -148,7 +185,7 @@ function Languages() {
           <Empty>No languages yet. Add one below.</Empty>
         ) : (
           <div className="space-y-4">
-            {data.languages.map((l: any) => (
+            {data.languages.map(l => (
               <LanguageRow
                 key={l.code}
                 l={l}
@@ -192,7 +229,7 @@ function LanguageRow({
   canEdit,
   onSaved,
 }: {
-  l: any;
+  l: LanguageItem;
   canEdit: boolean;
   onSaved: () => void;
 }) {
@@ -332,7 +369,7 @@ function Sections({
   canEdit: boolean;
   onSaved: () => void;
 }) {
-  const {data, error, loading, reload} = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<Section[]>(
     `/api/language-access/languages/${code}/sections`,
   );
   const blank = {
@@ -360,7 +397,12 @@ function Sections({
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const list = data ?? [];
-  const put = (s: any, sortOrder: number) =>
+  const put = (
+    s: Pick<Section, 'key' | 'title' | 'content' | 'source'> & {
+      enabled?: boolean;
+    },
+    sortOrder: number,
+  ) =>
     api('PUT', `/api/language-access/languages/${code}/sections/${s.key}`, {
       title: s.title,
       content: s.content,
@@ -514,8 +556,8 @@ function Sections({
 }
 
 function Reading() {
-  const langs = useApi<any>('/api/language-access/languages');
-  const terms = useApi<any[]>('/api/language-access/terms');
+  const langs = useApi<LanguageList>('/api/language-access/languages');
+  const terms = useApi<Term[]>('/api/language-access/terms');
   const [grade, setGrade] = useState('');
   const [t, setT] = useState({term: '', plain: ''});
   const g = Number(grade);
@@ -655,10 +697,12 @@ function Reading() {
 }
 
 function Interpreters() {
-  const {data, error, loading, reload} = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<InterpreterRequest[]>(
     '/api/language-access/interpreter-requests',
   );
-  const opts = useApi<any>('/api/language-access/interpreter-options');
+  const opts = useApi<InterpreterOptions>(
+    '/api/language-access/interpreter-options',
+  );
   const SERVICE = names(opts.data?.serviceTypes),
     CONTEXT = names(opts.data?.contexts),
     STATUS = names(opts.data?.statuses);
@@ -702,7 +746,7 @@ function Interpreters() {
   };
   const rebook = async (id: string) => {
     try {
-      const r: any = await api(
+      const r = await api<{booking: string; bookingReference?: string}>(
         'POST',
         `/api/language-access/interpreter-requests/${id}/book`,
         {},
@@ -867,13 +911,20 @@ function Interpreters() {
 }
 
 function Report() {
-  const {data, error, loading} = useApi<any>('/api/language-access/report');
+  const {data, error, loading} = useApi<LangReport>(
+    '/api/language-access/report',
+  );
   const STATUS = names(
-    useApi<any>('/api/language-access/interpreter-options').data?.statuses,
+    useApi<InterpreterOptions>('/api/language-access/interpreter-options').data
+      ?.statuses,
   );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const rows = (title: string, items: any[], line: (r: any) => string) => (
+  const rows = <T,>(
+    title: string,
+    items: T[] | undefined,
+    line: (r: T) => string,
+  ) => (
     <Panel title={title} className="mb-4">
       {!items?.length ? (
         <Empty>Nothing yet.</Empty>

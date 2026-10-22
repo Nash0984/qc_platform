@@ -82,7 +82,7 @@ test('X-19.13: a desk aid prints the rule edition, the manual section and the tr
   assert.match(aid.text, /training module DED-1: Deductions basics/);
   const again = await w.aids.get(w.reviewer, aid.id);
   assert.equal(again.edition, aid.edition, 'same rules give the same edition');
-  assert.equal((again as any).moduleFlagged, undefined);
+  assert.equal(Reflect.get(again, 'moduleFlagged'), undefined);
 });
 
 test("X-19.13: changing a rule changes the aid's edition and flags its module", async () => {

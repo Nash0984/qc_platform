@@ -62,7 +62,7 @@ export async function federalAgreement(
   releasedStage: number,
   range?: {from?: string; to?: string},
 ) {
-  const cases = await q<any>(
+  const cases = await q<{id: string; sample_month: string; data: string}>(
     db,
     "SELECT id, sample_month, data FROM cases WHERE agency_id=$1 AND kind='qc' AND case_type='Active' AND stage>=$2",
     [agencyId, releasedStage],
@@ -72,20 +72,32 @@ export async function federalAgreement(
   const used = cases.filter(c => inRange(c.sample_month));
   const ids = used.map(c => c.id);
   const outs = ids.length
-    ? await q<any>(
+    ? await q<{
+        case_id: string;
+        outcome: 'approved' | 'returned' | 'disagreement';
+        elements: string;
+        dispute_id: string | null;
+      }>(
         db,
         'SELECT case_id, outcome, elements, dispute_id FROM regional_outcomes WHERE agency_id=$1 AND case_id = ANY($2)',
         [agencyId, ids],
       )
     : [];
   const decisions = ids.length
-    ? await q<any>(
+    ? await q<{
+        case_id: string;
+        decision:
+          | 'State finding upheld'
+          | 'Regional finding upheld'
+          | 'Alternate finding'
+          | null;
+      }>(
         db,
         'SELECT case_id, decision FROM disputes WHERE agency_id=$1 AND case_id = ANY($2)',
         [agencyId, ids],
       )
     : [];
-  const byCase = new Map<string, any[]>();
+  const byCase = new Map<string, typeof outs>();
   for (const o of outs)
     (byCase.get(o.case_id) ?? byCase.set(o.case_id, []).get(o.case_id)!).push(
       o,

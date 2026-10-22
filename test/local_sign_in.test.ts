@@ -14,10 +14,11 @@ import assert from 'node:assert/strict';
 import {apiEnv} from './support.js';
 import {loadStateConfig, validateInvariants} from '../server/config.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import type {AgencyConfig} from '../server/config.js';
 
 const BG = 'breakglass@demo.example';
 const BG_PW = 'Correct-Horse-Battery-Staple-42!';
-const mode = (m: 'off' | 'break_glass_only' | 'demo') => (c: any) => {
+const mode = (m: 'off' | 'break_glass_only' | 'demo') => (c: AgencyConfig) => {
   c.breakGlass = {email: BG, maxHours: 4};
   c.auth.localSignIn = m;
 };
@@ -80,7 +81,7 @@ test('break_glass_only: staff are sent to the State sign-in, the break-glass adm
     'email case does not matter',
   );
   const denies = (
-    await e.db.query<any>(
+    await e.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='auth.login' AND outcome='deny'",
     )
   ).rows;
@@ -96,7 +97,7 @@ test('break_glass_only: staff are sent to the State sign-in, the break-glass adm
 });
 
 test('break_glass_only with no break-glass account configured: nobody signs in with a password', async () => {
-  const e = await apiEnv((c: any) => {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.auth.localSignIn = 'break_glass_only';
     delete c.breakGlass;
   });

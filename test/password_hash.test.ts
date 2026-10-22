@@ -79,13 +79,13 @@ test('an account with an earlier scrypt hash signs in once and is moved to PBKDF
     200,
   );
   const h = (
-    await e.db.query<any>(
+    await e.db.query<{password_hash: string | null}>(
       "SELECT password_hash FROM users WHERE email='reviewer1@demo.example'",
     )
   ).rows[0].password_hash as string;
   assert.ok(h.startsWith('pbkdf2-sha512$1000$'));
   const acts = (
-    await e.db.query<any>(
+    await e.db.query<{action: string}>(
       "SELECT action FROM audit_log WHERE action='auth.password.rehash'",
     )
   ).rows;
@@ -105,7 +105,7 @@ test('an account with an earlier scrypt hash signs in once and is moved to PBKDF
 test('demo accounts are created with PBKDF2 hashes', async () => {
   const e = await apiEnv();
   const rows = (
-    await e.db.query<any>(
+    await e.db.query<{password_hash: string | null}>(
       'SELECT password_hash FROM users WHERE password_hash IS NOT NULL',
     )
   ).rows;

@@ -35,8 +35,8 @@ async function chatWith(compose: ModelProvider['compose']) {
     configured: () => true,
     compose,
   };
-  (e.cfg as any).policyChat = {
-    ...(e.cfg as any).policyChat,
+  e.cfg.policyChat = {
+    ...e.cfg.policyChat,
     enabled: true,
     provider: 'fake',
     maxPassages: 6,
@@ -62,7 +62,7 @@ test('X-19.12: a half-covered question names the part the rules do not cover', a
     text: 'The standard deduction is in the cited passage.',
     cites: [i.passages[0].id],
   }));
-  const r: any = await w.chat.ask(w.p, {
+  const r = await w.chat.ask(w.p, {
     question:
       'What is the standard deduction for a household, and what is the bus fare in Atlantis?',
   });
@@ -73,7 +73,7 @@ test('X-19.12: when the model engine fails, the chat refuses and gives no weaker
   const w = await chatWith(async () => {
     throw new Error('engine down');
   });
-  const r: any = await w.chat.ask(w.p, {
+  const r = await w.chat.ask(w.p, {
     question: 'What is the standard deduction for a household?',
   });
   assert.equal(r.mode, 'no_answer');
@@ -181,7 +181,7 @@ test('X-21.1: the deployment file lists the outbound hosts the deployment may ca
     assert.deepEqual(sent, [], 'the review cycle called no outside host');
     await assert.rejects(
       globalThis.fetch('https://vendor.example/collect'),
-      (err: any) => err.code === 'OUTBOUND_HOST_BLOCKED',
+      (err: {code?: string}) => err.code === 'OUTBOUND_HOST_BLOCKED',
     );
     await globalThis.fetch(`https://${listed}/v1/messages`);
     assert.deepEqual(sent, [`https://${listed}/v1/messages`]);

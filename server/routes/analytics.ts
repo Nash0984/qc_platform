@@ -42,7 +42,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
       string,
       {month: string; cases: number; errors: number}
     >();
-    for (const r of reviewResults(a as any).rows) {
+    for (const r of reviewResults(a).rows) {
       const m = per.get(r.month) ?? {month: r.month, cases: 0, errors: 0};
       m.cases += r.cases;
       m.errors += r.errorCases;
@@ -83,7 +83,7 @@ export function registerAnalyticsRoutes(h: Hub): void {
       .parse(req.query);
     // Released cases only, the same cases the office error-rate alerts use (X-18.3), so the two rates match.
     const a = await svc.analytics(p, {releasedOnly: true});
-    const r = reviewResults(a as any, b);
+    const r = reviewResults(a, b);
     await audit.append({
       actorId: p.id,
       actorRoles: p.roles,
@@ -198,14 +198,20 @@ export function registerAnalyticsRoutes(h: Hub): void {
     }
     // Reviewer quality view: workload and rework rates only. Deliberately NOT error counts per reviewer (QC Policy Memo 16-02: metrics must not incentivize undercounting errors). Error types by reviewer exist only as a supervisor-only training report, /api/reports/error-types, labelled not for ranking.
     const statewide = auth.policy.has(p, 'coaching:read:state'); // the director oversees all supervisors; a supervisor sees only their own reviewers
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      display_name: string;
+      cases: number;
+      submitted: number | null;
+      returned: number | null;
+    }>(
       d.db,
       `SELECT u.id, u.display_name, COUNT(c.id) AS cases, SUM(CASE WHEN c.stage>=$2 THEN 1 ELSE 0 END) AS submitted,
       (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.agency_id=u.agency_id AND cl.decision='returned') AS returned
       FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(d.cfg, 'reviewer')}) LEFT JOIN cases c ON c.reviewer_id=u.id AND c.agency_id=u.agency_id AND c.kind='qc' WHERE u.agency_id=$1${statewide ? '' : ' AND u.supervisor_id=$3'} GROUP BY u.id, u.display_name`,
       statewide
-        ? [d.cfg.agencyId, stageMarks(d.cfg).clearance]
-        : [d.cfg.agencyId, stageMarks(d.cfg).clearance, p.id],
+        ? [d.cfg.agencyId, stageMarks(d.cfg).supervisory_review]
+        : [d.cfg.agencyId, stageMarks(d.cfg).supervisory_review, p.id],
     );
     return rows.map(r => ({
       id: r.id,

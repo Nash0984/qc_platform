@@ -53,11 +53,37 @@ const scopeName = (s: string) =>
     ? 'Privileged accounts (every 3 months)'
     : 'All other accounts (every 12 months)';
 
+type AccessReview = {
+  id: string;
+  scope: string;
+  openedAt: string;
+  dueAt: string;
+  completedAt?: string | null;
+  accounts: number;
+  decided: number;
+  removed: number;
+};
+type ReviewAccount = {
+  userId: string;
+  name: string;
+  email: string;
+  office?: string | null;
+  kind?: string;
+  roles?: string | null;
+  lastActiveAt?: string | null;
+  decision?: 'keep' | 'remove' | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  self?: boolean;
+};
+
 export default function AccessReviews() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/access-reviews');
+  const {data, error, loading, reload} = useApi<AccessReview[]>(
+    '/api/access-reviews',
+  );
   const [pick, setPick] = useState<string | null>(null);
   // Only people who can read System health learn whether the scheduled checks run.
-  const watch = useApi<any>(
+  const watch = useApi<{accountWatch?: {running?: boolean}}>(
     hasAny('ops:read', 'ops:manage') ? '/api/ops/status' : null,
   );
   if (loading) return <Loading />;
@@ -159,10 +185,10 @@ function ReviewAccounts({
   closed: boolean;
   onChange: () => void;
 }) {
-  const {data, error, loading, reload} = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<ReviewAccount[]>(
     `/api/access-reviews/${id}`,
   );
-  const [removing, setRemoving] = useState<any | null>(null);
+  const [removing, setRemoving] = useState<ReviewAccount | null>(null);
   const stepUp = useStepUp();
   const [note, setNote] = useState('');
   if (loading) return <Loading />;
@@ -233,7 +259,7 @@ function ReviewAccounts({
                         {a.decision === 'keep' ? 'Kept' : 'Removed'}
                       </Chip>
                       <div className="text-xs text-muted-foreground">
-                        {a.decidedBy}, {fmtD(a.decidedAt)}
+                        {a.decidedBy}, {fmtD(a.decidedAt!)}
                       </div>
                     </>
                   ) : a.self ? (
@@ -289,7 +315,7 @@ function ReviewAccounts({
             </Button>
             <Button
               onClick={() =>
-                decide(removing.userId, 'remove', note.trim() || undefined)
+                decide(removing!.userId, 'remove', note.trim() || undefined)
               }
             >
               Remove access

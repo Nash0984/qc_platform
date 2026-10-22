@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
-import {fmtM} from '@/lib/api';
+import {fmtM, usd} from '@/lib/api';
 import {Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {TextField} from '@/components/app/form';
 import {
@@ -24,10 +24,24 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-const usd = (c: number) =>
-  (c / 100).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
 const pc = (v: number | null) => (v === null ? 'No data' : `${v.toFixed(2)}%`);
 const ym = /^\d{4}-\d{2}$/;
+type ResultRow = {
+  month: string;
+  office: string;
+  cases: number;
+  errorCases: number;
+  caseErrorRatePct: number | null;
+  issuedDollars: number;
+  errorDollars: number;
+  dollarErrorRatePct: number | null;
+};
+type Results = {
+  csv: string;
+  rows: ResultRow[];
+  total: ResultRow;
+  unrated: {month: string}[];
+};
 
 /** The report panel. */
 export function ReviewResults() {
@@ -40,13 +54,13 @@ export function ReviewResults() {
   ]
     .filter(Boolean)
     .join('&');
-  const {data, error, loading} = useApi<any>(
+  const {data, error, loading} = useApi<Results>(
     `/api/reports/review-results${q ? `?${q}` : ''}`,
     [q],
   );
   const save = () => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data.csv], {type: 'text/csv'}));
+    a.href = URL.createObjectURL(new Blob([data!.csv], {type: 'text/csv'}));
     a.download = `state-review-results${from ? `-from-${from}` : ''}${to ? `-to-${to}` : ''}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -109,7 +123,7 @@ export function ReviewResults() {
         <ErrorBox e={error} />
       ) : (
         <>
-          {!data.rows.length ? (
+          {!data!.rows.length ? (
             <Empty>
               No active-case reviews sent to the Federal office in this view
               yet.
@@ -131,41 +145,37 @@ export function ReviewResults() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[...data.rows, data.total].map(
-                  (r: any, i: number, all: any[]) => (
-                    <TableRow
-                      key={`${r.month}|${r.office}`}
-                      className={i === all.length - 1 ? 'font-semibold' : ''}
-                    >
-                      <TableHead scope="row">{fmtM(r.month)}</TableHead>
-                      <TableCell>{r.office}</TableCell>
-                      <TableCell className="text-right">{r.cases}</TableCell>
-                      <TableCell className="text-right">
-                        {r.errorCases}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {pc(r.caseErrorRatePct)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {usd(r.issuedDollars)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {usd(r.errorDollars)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {pc(r.dollarErrorRatePct)}
-                      </TableCell>
-                    </TableRow>
-                  ),
-                )}
+                {[...data!.rows, data!.total].map((r, i, all) => (
+                  <TableRow
+                    key={`${r.month}|${r.office}`}
+                    className={i === all.length - 1 ? 'font-semibold' : ''}
+                  >
+                    <TableHead scope="row">{fmtM(r.month)}</TableHead>
+                    <TableCell>{r.office}</TableCell>
+                    <TableCell className="text-right">{r.cases}</TableCell>
+                    <TableCell className="text-right">{r.errorCases}</TableCell>
+                    <TableCell className="text-right">
+                      {pc(r.caseErrorRatePct)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {usd(r.issuedDollars)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {usd(r.errorDollars)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {pc(r.dollarErrorRatePct)}
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           )}
-          {data.unrated.length > 0 && (
+          {data!.unrated.length > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
               No published error limit is on file for{' '}
-              {data.unrated.map((u: any) => fmtM(u.month)).join(', ')}. Those
-              reviews are counted but cannot be marked as errors.
+              {data!.unrated.map(u => fmtM(u.month)).join(', ')}. Those reviews
+              are counted but cannot be marked as errors.
             </p>
           )}
         </>

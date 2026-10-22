@@ -64,7 +64,7 @@ export const PAGES: readonly Page[] = [
   },
   {
     key: 'review',
-    label: 'Clearance',
+    label: 'Supervisory review',
     group: 'My work',
     rule: any('case:clear'),
   },

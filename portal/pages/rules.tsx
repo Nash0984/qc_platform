@@ -20,7 +20,12 @@ import {Codes} from './rules/codes';
 import {ChangeForm} from './rules/change_form';
 import {ChangesTab} from './rules/changes_tab';
 import {has, hasAny} from '@/lib/api';
-import type {Health, RuleRow} from './rules/rule_display';
+import type {
+  Health,
+  RuleChangeRow,
+  RuleRow,
+  RuleVersion,
+} from './rules/rule_display';
 
 /** Rules workspace: what is in force, how well each rule is sourced, a what-if evaluator, and the reviewer code lists. */
 export default function Rules() {
@@ -39,10 +44,10 @@ export default function Rules() {
   ]);
   const [form, setForm] = useState<{
     mode: 'revise' | 'new';
-    base: any;
+    base: RuleVersion;
   } | null>(null);
   const canSee = hasAny('config:read', 'param:propose');
-  const pending = useApi<any[]>(
+  const pending = useApi<RuleChangeRow[]>(
     canSee ? '/api/rule-changes?status=proposed' : null,
   );
   void has;

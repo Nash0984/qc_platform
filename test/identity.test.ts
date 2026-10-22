@@ -20,8 +20,9 @@ import {
   parsePersonNo,
 } from '../server/domain/identity.js';
 import type {Principal} from '../server/policy/permissions.js';
+import type {AgencyConfig} from '../server/config.js';
 
-async function world(mut?: (c: any) => void) {
+async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.brand.jurisdictionId = 'DE';
     mut?.(c);
@@ -154,7 +155,7 @@ test('person numbers: only a supervisor can confirm or undo, a reason is require
   const undone = await w.id.unlink(sup, b.id, {reason: 'Mistaken match'});
   assert.notEqual(undone.personNo, a.personNo);
   assert.equal((await w.id.members(sup, c1))[0].personNo, undone.personNo);
-  const hist = await q<any>(
+  const hist = await q<Record<string, unknown>>(
     w.db,
     'SELECT event, method FROM person_links WHERE member_id=$1 ORDER BY seq',
     [b.id],
@@ -163,7 +164,7 @@ test('person numbers: only a supervisor can confirm or undo, a reason is require
     hist.map(h => `${h.event}:${h.method}`),
     ['link:new', 'link:confirmed', 'unlink:undone', 'link:new'],
   );
-  const audit = await q<any>(
+  const audit = await q<Record<string, unknown>>(
     w.db,
     "SELECT action FROM audit_log WHERE action LIKE 'person.%' ORDER BY seq",
   ).catch(() => []);

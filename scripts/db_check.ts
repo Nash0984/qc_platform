@@ -7,7 +7,7 @@
  * @see docs/DATABASE.md
  * @remarks
  * Data handled: none - reads only the database catalog (table, column, index, trigger, function, view, sequence, policy and grant definitions), never rows.
- * Access: needs DATABASE_URL (and DATABASE_TRANSPORT=websocket where only HTTPS is allowed out); the role only has to read the catalog.
+ * Access: needs DATABASE_URL; the role only has to read the catalog.
  */
 import {
   openLocalDb,

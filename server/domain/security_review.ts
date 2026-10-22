@@ -123,15 +123,29 @@ export class SecurityReviewService {
         403,
       );
     }
-    const status: any = await this.ops.status(p);
-    const evidence = await q<any>(
+    const status = await this.ops.status(p);
+    const evidence = await q<{
+      kind:
+        | 'dependency_scan'
+        | 'code_scan'
+        | 'pen_test'
+        | 'restore_test'
+        | 'incident_drill'
+        | 'tls_scan'
+        | 'encryption_check'
+        | 'backup_run';
+      on: string;
+      result: 'pass' | 'fail' | 'findings';
+      ref: string;
+      summary: string;
+    }>(
       this.db,
       'SELECT kind, to_char(performed_on,\'YYYY-MM-DD\') AS "on", result, report_ref AS ref, summary FROM ops_evidence WHERE agency_id=$1 ORDER BY performed_on DESC, created_at DESC LIMIT 500',
       [this.cfg.agencyId],
     );
     const incidents = await this.ops.incidents(p);
     const chain = await this.audit.verify();
-    const roles = await q<any>(
+    const roles = await q<{role: unknown; people: number}>(
       this.db,
       "SELECT r AS role, count(*)::int AS people FROM users, unnest(roles) AS r WHERE agency_id=$1 AND status='active' GROUP BY r ORDER BY r",
       [this.cfg.agencyId],
@@ -157,10 +171,9 @@ export class SecurityReviewService {
           .filter(x => x.state !== 'on file')
           .map(x => `No ${x.kind.replace(/_/g, ' ')} record on file.`),
         ...proofs
-          .filter((x: any) => x.result && x.result !== 'pass')
+          .filter(x => x.result && x.result !== 'pass')
           .map(
-            (x: any) =>
-              `Latest ${x.kind.replace(/_/g, ' ')} did not pass (${x.on}).`,
+            x => `Latest ${x.kind.replace(/_/g, ' ')} did not pass (${x.on}).`,
           ),
         ...cs
           .filter(c => c.status === 'partial' || c.status === 'not_built')
@@ -201,7 +214,7 @@ export class SecurityReviewService {
           code: status.scans?.code?.status,
         },
         provisionalTargets: Object.entries(status.targets ?? {})
-          .filter(([, v]: any) => v.provisional)
+          .filter(([, v]) => v.provisional)
           .map(([k]) => k),
       },
       auditChain: {intact: chain.ok, recordsChecked: chain.checked},
@@ -215,9 +228,9 @@ export class SecurityReviewService {
       },
       incidents: {
         total: incidents.length,
-        open: incidents.filter((i: any) => !i.closed).length,
+        open: incidents.filter(i => !i.closed).length,
         noticeOverdue: incidents.filter(
-          (i: any) => i.notice === 'Notice overdue' && !i.closed,
+          i => i.notice === 'Notice overdue' && !i.closed,
         ).length,
       },
       controlCounts: controls.reduce(
@@ -271,7 +284,7 @@ export function renderReviewMarkdown(
       L.push(
         'Operating evidence:',
         ...a.operatingEvidence.map(
-          (e: any) =>
+          e =>
             `- ${e.kind.replace(/_/g, ' ')}: ${e.state === 'on file' ? `${e.result} on ${e.on} (${e.ref})` : 'none on file'}`,
         ),
         '',
@@ -288,7 +301,7 @@ export function renderReviewMarkdown(
     `- Second step required for everyone: ${r.access.mfaRequiredForAll ? 'yes' : 'no'} (${r.access.mfaMethods.join(', ')})`,
     `- Session ends after ${r.access.idleMinutes} idle minutes or ${r.access.absoluteHours} hours`,
     `- Account locks after ${r.access.lockoutAfter} failed sign-ins`,
-    ...r.access.roles.map((x: any) => `- ${x.role}: ${x.people} active`),
+    ...r.access.roles.map(x => `- ${x.role}: ${x.people} active`),
     '',
     '## Incidents',
     '',

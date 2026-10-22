@@ -19,10 +19,11 @@ const GROUPS = {
   'iee-supervisors': ['iee_supervisor'],
   admins: ['qc_admin'],
 };
+type World = Awaited<ReturnType<typeof world>>;
 async function world() {
   const w = await bootWorld(c => {
     c.brand.jurisdictionId = 'DE';
-    c.auth.idpRoleMapping.map = GROUPS as any;
+    c.auth.idpRoleMapping.map = GROUPS;
   });
   const seeded = await seedDemo(w.db, w.cfg, w.auth, w.svc, 4);
   const mk = async (
@@ -59,7 +60,7 @@ async function world() {
     withFinding: boolean,
   ) => {
     const row = (await w.db.query('SELECT data FROM cases WHERE id=$1', [id]))
-      .rows[0] as any;
+      .rows[0] as {data: string};
     const data = JSON.parse(row.data);
     data.findings = withFinding ? [finding] : [];
     await w.db.query(
@@ -76,10 +77,10 @@ async function world() {
 
 test('an eligibility worker sees only their own cases that have been sent to FNA, with findings', async () => {
   const w = await world();
-  const r: any = await w.svc.staffFindings(w.a);
+  const r = await w.svc.staffFindings(w.a);
   assert.equal(r.scope, 'self');
   assert.deepEqual(
-    r.cases.map((c: any) => c.id),
+    r.cases.map(c => c.id),
     [w.ids.c0],
   );
   assert.equal(r.cases[0].findings.length, 1);
@@ -92,20 +93,17 @@ test('an eligibility worker sees only their own cases that have been sent to FNA
 
 test('nothing is shown before the case is sent to FNA (QC Policy Memo 16-02)', async () => {
   const w = await world();
-  const r: any = await w.svc.staffFindings(w.a);
-  assert.ok(!r.cases.some((c: any) => c.id === w.ids.c3));
+  const r = await w.svc.staffFindings(w.a);
+  assert.ok(!r.cases.some(c => c.id === w.ids.c3));
 });
 
 test('a supervisor sees cases handled by the people the eligibility system names them manager of, and no one else', async () => {
   const w = await world();
-  const r: any = await w.svc.staffFindings(w.sup);
+  const r = await w.svc.staffFindings(w.sup);
   assert.equal(r.scope, 'team');
-  assert.deepEqual(
-    r.cases.map((c: any) => c.id).sort(),
-    [w.ids.c0, w.ids.c1].sort(),
-  );
+  assert.deepEqual(r.cases.map(c => c.id).sort(), [w.ids.c0, w.ids.c1].sort());
   assert.ok(
-    !r.cases.some((c: any) => c.id === w.ids.c2),
+    !r.cases.some(c => c.id === w.ids.c2),
     "another supervisor's worker is outside the team",
   );
   const keys = JSON.stringify(r);
@@ -121,7 +119,8 @@ test('a worker with no staff id gets a plain 409, not an empty list', async () =
   const p = await w.mk('nostaff@iee.example', ['iee_worker']);
   await assert.rejects(
     () => w.svc.staffFindings(p),
-    (e: any) => e.status === 409 && e.code === 'no_staff_ref',
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.status === 409 && e.code === 'no_staff_ref',
   );
 });
 
@@ -145,12 +144,12 @@ test('an administrator cannot hand out the eligibility staff roles', async () =>
         roles: ['iee_worker'],
         password: 'Correct-Horse-9!x',
       }),
-    (e: any) => e.code === 'iee_role_from_idp',
+    (e: {code?: string}) => e.code === 'iee_role_from_idp',
   );
   const id = w.seeded.ids['supervisor@demo.example'];
   await assert.rejects(
     () => w.auth.setRoles(id, ['iee_supervisor'], 'admin'),
-    (e: any) => e.code === 'iee_role_from_idp',
+    (e: {code?: string}) => e.code === 'iee_role_from_idp',
   );
 });
 
@@ -167,7 +166,7 @@ test('the trainer writes lessons but cannot verify, assign, or touch corrective 
 });
 
 /** SCIM is set up for this State: the eligibility system's identity provider pushes its staff and groups (RFC 7644; docs/PROVISIONING.md). */
-function scimOn(w: any) {
+function scimOn(w: World) {
   process.env.IEE_SCIM_TOKEN = 'x'.repeat(40);
   w.cfg.auth.oidc.providers = [
     {
@@ -182,14 +181,14 @@ function scimOn(w: any) {
   w.cfg.auth.scim = {provider: 'iee', tokenEnv: 'IEE_SCIM_TOKEN'};
 }
 async function scim(
-  w: any,
+  w: World,
   method: string,
   url: string,
-  body?: any,
+  body?: unknown,
   token = 'x'.repeat(40),
 ) {
   return w.app.inject({
-    method,
+    method: method as 'GET',
     url,
     payload: body === undefined ? undefined : JSON.stringify(body),
     headers: {
@@ -200,7 +199,7 @@ async function scim(
 }
 const ENT = 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User';
 const GROUP = 'urn:ietf:params:scim:schemas:core:2.0:Group';
-const user = (over: any = {}) => ({
+const user = (over: Record<string, unknown> = {}) => ({
   schemas: ['urn:ietf:params:scim:schemas:core:2.0:User', ENT],
   userName: 'new@iee.example',
   displayName: 'New Worker',
@@ -212,13 +211,13 @@ const user = (over: any = {}) => ({
   },
   ...over,
 });
-const rolesOf = async (w: any, email: string) =>
+const rolesOf = async (w: World, email: string) =>
   (
     await w.db.query(
       'SELECT ur.role_id FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE lower(u.email)=$1',
       [email],
     )
-  ).rows.map((r: any) => r.role_id);
+  ).rows.map(r => r.role_id);
 
 test('SCIM creates an eligibility worker with staff id, office and manager and no password; the group push gives the role', async () => {
   const w = await world();
@@ -229,7 +228,7 @@ test('SCIM creates an eligibility worker with staff id, office and manager and n
     await w.db.query(
       "SELECT staff_ref, staff_manager_ref, office, password_hash FROM users WHERE lower(email)='new@iee.example'",
     )
-  ).rows[0] as any;
+  ).rows[0];
   assert.deepEqual(
     [row.staff_ref, row.staff_manager_ref, row.office, row.password_hash],
     ['W77', 'S1', 'Dover', null],

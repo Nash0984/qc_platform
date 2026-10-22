@@ -29,7 +29,7 @@ The screen is not a principal basis for any decision about a household:
 1. It ranks cases for a human supervisor. A reviewer or supervisor accepts or rejects each suggestion and the disposition is recorded with a reason (gate HG-2).
 2. The federal QC sample stays random. A static scan in the test suite fails if any screen file can reach sample selection (7 CFR 275.11 to 275.12).
 3. A case with missing evidence shows `unavailable` with a reason and goes to manual review. It is never shown as low or as high.
-4. It does not change benefits, eligibility, notices or findings. Findings and clearance remain human gates (HG-1, HG-3).
+4. It does not change benefits, eligibility, notices or findings. Findings and supervisory review remain human gates (HG-1, HG-3).
 5. Every prediction is stored append-only with the model, version, digest and provenance `unvalidated_prior`.
 
 On those facts the screen is outside the high-impact definition. A QC error review is not a determination of continued eligibility and not a fraud finding, so item (m) does not name it. If the decision-maker reads item (m) more widely, the written notice above applies.

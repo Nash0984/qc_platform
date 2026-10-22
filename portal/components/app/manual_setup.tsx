@@ -54,8 +54,22 @@ export default function ManualSetup() {
   );
 }
 
+type Profile = {id: string; name: string; profile: {mode: string}};
+type Comparison = {
+  changed: unknown[];
+  added: unknown[];
+  removed: unknown[];
+  impact: {
+    pageId: string;
+    ruleId: string;
+    section: string;
+    title: string;
+    openCases: number;
+  }[];
+};
+
 function Profiles() {
-  const {data, loading, reload} = useApi<any[]>('/api/manual/profiles');
+  const {data, loading, reload} = useApi<Profile[]>('/api/manual/profiles');
   const [id, setId] = useState<string | undefined>();
   const [name, setName] = useState('');
   const [json, setJson] = useState(JSON.stringify(SAMPLE.heading, null, 2));
@@ -154,7 +168,7 @@ function Profiles() {
 }
 
 function Load() {
-  const profiles = useApi<any[]>('/api/manual/profiles');
+  const profiles = useApi<Profile[]>('/api/manual/profiles');
   const [f, setF] = useState({
     family: '',
     title: '',
@@ -258,10 +272,13 @@ function Load() {
 }
 
 function Compare() {
-  const books = useApi<any[]>('/api/manual/books');
+  const books =
+    useApi<{id: string; family: string; edition: string}[]>(
+      '/api/manual/books',
+    );
   const [a, setA] = useState('');
   const [b, setB] = useState('');
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<Comparison | null>(null);
   const opts = (books.data ?? []).map(x => ({
     value: x.id,
     label: `${x.family} · ${x.edition}`,
@@ -269,7 +286,11 @@ function Compare() {
   const run = async (raise: boolean) => {
     try {
       setR(
-        await api('POST', '/api/manual/compare', {oldId: a, newId: b, raise}),
+        await api<Comparison>('POST', '/api/manual/compare', {
+          oldId: a,
+          newId: b,
+          raise,
+        }),
       );
       if (raise) toast.success('Sent for review');
     } catch (e) {
@@ -312,7 +333,7 @@ function Compare() {
             {r.removed.length} removed · {r.impact.length} rule(s) touched
           </p>
           <ul className="mt-2 list-disc pl-5">
-            {r.impact.map((i: any) => (
+            {r.impact.map(i => (
               <li key={i.pageId + i.ruleId}>
                 Section {i.section}: {i.title} — {i.openCases} open case(s)
               </li>

@@ -59,7 +59,7 @@ export function HelpDrawer() {
     return () => window.removeEventListener(EVENT, on);
   }, []);
   const {data, error} = useApi<Help>(open ? '/api/help/me' : null, [open]);
-  const b = S.pub?.brand ?? {};
+  const b = S.pub?.brand;
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
@@ -70,7 +70,7 @@ export function HelpDrawer() {
         {error && (
           <p className="mt-4 text-sm">
             Help could not load. Try again, or call{' '}
-            {b.helpPhone ?? 'your supervisor'}.
+            {b?.helpPhone ?? 'your supervisor'}.
           </p>
         )}
         {data && (
@@ -151,20 +151,22 @@ export function HelpDrawer() {
                 </ul>
               </section>
             )}
-            {(b.languageAccessNotice || b.accessibilityUrl || b.privacyUrl) && (
+            {(b?.languageAccessNotice ||
+              b?.accessibilityUrl ||
+              b?.privacyUrl) && (
               <section aria-labelledby="help-more" className="border-t pt-4">
                 <h3 id="help-more" className="sr-only">
                   More help
                 </h3>
-                {b.languageAccessNotice && <p>{b.languageAccessNotice}</p>}
+                {b?.languageAccessNotice && <p>{b?.languageAccessNotice}</p>}
                 <p className="mt-2 flex gap-4">
-                  {b.accessibilityUrl && (
-                    <a className="underline" href={b.accessibilityUrl}>
+                  {b?.accessibilityUrl && (
+                    <a className="underline" href={b?.accessibilityUrl}>
                       Accessibility
                     </a>
                   )}
-                  {b.privacyUrl && (
-                    <a className="underline" href={b.privacyUrl}>
+                  {b?.privacyUrl && (
+                    <a className="underline" href={b?.privacyUrl}>
                       Privacy
                     </a>
                   )}

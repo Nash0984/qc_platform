@@ -34,8 +34,8 @@ export class CaseFileService {
     p: Principal,
     caseId: string,
   ): Promise<{fileName: string; bytes: Buffer}> {
-    const c: any = await this.cases.get(p, caseId); // the case service checks who may read it
-    const docs: any[] = await this.docs.list(p, caseId);
+    const c = await this.cases.get(p, caseId); // the case service checks who may read it
+    const docs = await this.docs.list(p, caseId);
     const s = c.summary;
     const at = this.now().toISOString();
     const reviewer = s.reviewerId
@@ -69,9 +69,9 @@ export class CaseFileService {
         hh: s.hh,
         address: c.data.face.address,
         item8: s.item8,
-        errorAmount: s.errorAmount,
+        errorAmount: s.errorAmount === null ? null : s.errorAmount / 100,
       },
-      findings: (c.data.findings ?? []).map((f: any) => ({
+      findings: (c.data.findings ?? []).map(f => ({
         element: ELNAME[String(f.elem)] ?? String(f.elem),
         nature: NAT[String(f.nature)] ?? String(f.nature),
         cause: CAUSE[String(f.cause)] ?? String(f.cause),
@@ -81,13 +81,13 @@ export class CaseFileService {
         occurrence: OCC[String(f.occurrence)] ?? String(f.occurrence),
         note: f.note,
       })),
-      contacts: c.contacts.map((x: any) => ({
+      contacts: c.contacts.map(x => ({
         at: new Date(x.at).toISOString(),
         kind: x.kind,
         by: x.by,
         outcome: x.outcome,
       })),
-      clearances: c.clearances.map((x: any) => ({
+      clearances: c.clearances.map(x => ({
         at: new Date(x.at).toISOString(),
         decision: x.decision,
         comment: x.comment ?? null,

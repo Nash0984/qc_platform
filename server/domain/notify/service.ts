@@ -85,7 +85,7 @@ export class NotificationService {
     if (!n)
       throw new DomainError(
         'NOTIFICATIONS_NOT_CONFIGURED',
-        'This state has not configured notifications.',
+        'This agency has not set up household notifications. Add a notifications block to the agency settings.',
         503,
       );
     return n;
@@ -191,7 +191,22 @@ export class NotificationService {
       );
     const n = this.settings();
     const b = ScheduleSchema.parse(input);
-    const pref = await one<any>(
+    const pref = await one<{
+      agency_id: string;
+      case_ref: string;
+      channel: 'sms' | 'email' | 'voice' | 'mail';
+      address: string;
+      consent: 'granted' | 'revoked' | 'none';
+      consented_at: Date | null;
+      revoked_at: Date | null;
+      source: string;
+      language: string;
+      timezone: string;
+      quiet_start: string | null;
+      quiet_end: string | null;
+      address_hash: string | null;
+      updated_at: Date;
+    }>(
       this.db,
       'SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3',
       [this.cfg.agencyId, b.caseRef, b.channel],
@@ -262,14 +277,29 @@ export class NotificationService {
     const today = now.toISOString().slice(0, 10);
     let queued = 0;
     for (const r of n.reminders) {
-      const letters = await q<any>(
+      const letters = await q<{id: string; due: string; case_number: string}>(
         this.db,
         `SELECT l.id, l.response_due::text AS due, c.case_number FROM letters l JOIN cases c ON c.id=l.case_id
         WHERE l.agency_id=$1 AND l.kind = ANY($2) AND l.status='batched' AND l.response_due >= $3::date`,
         [this.cfg.agencyId, r.letterKinds, today],
       );
       for (const l of letters) {
-        const prefs = await q<any>(
+        const prefs = await q<{
+          agency_id: string;
+          case_ref: string;
+          channel: 'sms' | 'email' | 'voice' | 'mail';
+          address: string;
+          consent: 'granted' | 'revoked' | 'none';
+          consented_at: Date | null;
+          revoked_at: Date | null;
+          source: string;
+          language: string;
+          timezone: string;
+          quiet_start: string | null;
+          quiet_end: string | null;
+          address_hash: string | null;
+          updated_at: Date;
+        }>(
           this.db,
           "SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND consent='granted'",
           [this.cfg.agencyId, l.case_number],
@@ -337,16 +367,49 @@ export class NotificationService {
     deferred: number;
   }> {
     const n = this.settings();
-    const provider = resolveProvider(n.provider);
+    const provider = resolveProvider(this.cfg.messageProvider);
     const out = {sent: 0, failed: 0, blocked: 0, deferred: 0};
     if (now.getTime() < this.pausedUntil) return out;
-    const due = await q<any>(
+    const due = await q<{
+      id: string;
+      agency_id: string;
+      case_ref: string;
+      channel: 'sms' | 'email' | 'voice' | 'mail';
+      template: string;
+      milestone: string;
+      body: string;
+      language: string;
+      status: 'scheduled' | 'sent' | 'failed' | 'blocked' | 'cancelled';
+      attempts: number;
+      send_after: Date;
+      next_attempt_at: Date;
+      last_error: string | null;
+      provider_ref: string | null;
+      block_reason: string | null;
+      created_at: Date;
+      sent_at: Date | null;
+    }>(
       this.db,
       "SELECT * FROM notification_messages WHERE agency_id=$1 AND status='scheduled' AND next_attempt_at <= $2 ORDER BY next_attempt_at LIMIT 100",
       [this.cfg.agencyId, now.toISOString()],
     );
     for (const m of due) {
-      const pref = await one<any>(
+      const pref = await one<{
+        agency_id: string;
+        case_ref: string;
+        channel: 'sms' | 'email' | 'voice' | 'mail';
+        address: string;
+        consent: 'granted' | 'revoked' | 'none';
+        consented_at: Date | null;
+        revoked_at: Date | null;
+        source: string;
+        language: string;
+        timezone: string;
+        quiet_start: string | null;
+        quiet_end: string | null;
+        address_hash: string | null;
+        updated_at: Date;
+      }>(
         this.db,
         'SELECT * FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel=$3',
         [this.cfg.agencyId, m.case_ref, m.channel],
@@ -452,7 +515,8 @@ export class NotificationService {
     body: unknown,
     url: string,
   ): Promise<{revoked: number}> {
-    const provider = resolveProvider(this.settings().provider);
+    this.settings();
+    const provider = resolveProvider(this.cfg.messageProvider);
     if (!provider.parseInbound)
       throw new DomainError(
         'INBOUND_UNSUPPORTED',
@@ -462,7 +526,7 @@ export class NotificationService {
     const m = provider.parseInbound(headers, body, url);
     if (!/^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*$/i.test(m.text))
       return {revoked: 0};
-    const rows = await q<any>(
+    const rows = await q<{case_ref: string}>(
       this.db,
       "SELECT case_ref FROM contact_preferences WHERE agency_id=$1 AND channel='sms' AND address=$2 AND consent='granted'",
       [this.cfg.agencyId, m.from],

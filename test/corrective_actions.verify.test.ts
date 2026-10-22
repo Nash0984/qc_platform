@@ -61,7 +61,8 @@ test('X-18.1: a draft plan cannot jump to closed, approved or in progress', asyn
   for (const to of ['closed', 'approved', 'in_progress'] as const)
     await assert.rejects(
       w.ca.move(w.author, id, to),
-      (e: any) => e.code === 'wrong_state' && e.status === 409,
+      (e: {status?: number; code?: string; message?: string}) =>
+        e.code === 'wrong_state' && e.status === 409,
       `draft -> ${to} must be refused`,
     );
   const row = await w.db.query<{status: string}>(
@@ -90,7 +91,7 @@ test('X-18.1: a plan walks draft, submitted, approved, in progress, closed with 
   assert.deepEqual(await w.ca.move(w.approver, id, 'closed'), {
     status: 'closed',
   });
-  const h = (await w.ca.history(w.author, id)) as any[];
+  const h = await w.ca.history(w.author, id);
   assert.deepEqual(
     h.map(e => `${e.from ?? '-'}>${e.to}`),
     [
@@ -105,7 +106,7 @@ test('X-18.1: a plan walks draft, submitted, approved, in progress, closed with 
   for (const to of ['draft', 'in_progress', 'withdrawn'] as const)
     await assert.rejects(
       w.ca.move(w.approver, id, to, 'long enough note'),
-      (e: any) => e.code === 'wrong_state',
+      (e: {code?: string}) => e.code === 'wrong_state',
     );
 });
 
@@ -145,7 +146,7 @@ test('X-18.2: due-soon and overdue alerts reach the owner and supervisor; far-of
   const r = await w.alerts.evaluate(new Date());
   assert.equal(r.created, 4, '2 plans x (owner + supervisor)');
   for (const who of [w.owner, w.sup]) {
-    const msgs = (await w.alerts.inbox(who)).map((a: any) => a.message).sort();
+    const msgs = (await w.alerts.inbox(who)).map(a => a.message).sort();
     assert.deepEqual(msgs, [
       'Corrective action plan "Plan late" is 3 day(s) past its due date.',
       'Corrective action plan "Plan near" is due in 5 day(s).',
@@ -173,7 +174,8 @@ test('X-2.7: a plan cannot be submitted until it names an owner', async () => {
   const {id} = await w.ca.create(w.author, {title: 'Fix wage checks'});
   await assert.rejects(
     w.ca.move(w.author, id, 'submitted', undefined, ymd(30)),
-    (e: any) => e.code === 'owner_required' && e.status === 400,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'owner_required' && e.status === 400,
   );
   const draft = await w.db.query<{status: string}>(
     'SELECT status FROM corrective_actions WHERE id=$1',
@@ -185,7 +187,9 @@ test('X-2.7: a plan cannot be submitted until it names an owner', async () => {
     await w.ca.move(w.author, id, 'submitted', undefined, ymd(30), 'Dana Ruiz'),
     {status: 'submitted'},
   );
-  const plan = ((await w.ca.list(w.author)) as any[]).find(p => p.id === id);
+  const plan = (
+    (await w.ca.list(w.author)) as {id: string; owner: string}[]
+  ).find(p => p.id === id)!;
   assert.equal(plan.owner, 'Dana Ruiz');
 });
 
@@ -216,7 +220,8 @@ test('X-18.4: a plan stays open until its owner has passed the module, then clos
   const w = await world();
   const mod = await module_(w, 'INC1');
   const id = await inProgress(w, mod);
-  const stays = (e: any) => e.code === 'training_required' && e.status === 409;
+  const stays = (e: {status?: number; code?: string; message?: string}) =>
+    e.code === 'training_required' && e.status === 409;
   await assert.rejects(
     w.ca.move(w.approver, id, 'closed'),
     stays,
