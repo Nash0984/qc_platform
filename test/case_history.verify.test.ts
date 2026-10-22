@@ -24,12 +24,14 @@ async function world(count = 0) {
     w.auth.principalOf(seeded.ids[email], 2, new Date());
   const adapter = w.auth.principalOf(seeded.adapterId);
   let n = 0;
-  const newCase = async (over: Record<string, unknown> = {}) =>
+  const newCase = async (
+    over: Partial<Parameters<typeof w.svc.intake>[1]> = {},
+  ) =>
     w.svc.intake(await adapter, {
       ...synthCase(70 + n++),
       reviewNo: String(410000 + n),
       ...over,
-    } as any);
+    });
   return {...w, seeded, P, newCase};
 }
 
@@ -51,10 +53,12 @@ test('DE-1.6: one reviewer holding ten cases in five stages sees all ten, two in
       Math.floor(i / 2),
     ]);
   const stages = w.cfg.workflow.stages;
-  const view = (await new StaffService(w.db, w.cfg, w.audit).workload(
-    sup,
-  )) as any[];
-  const mine = view.find(r => r.id === r1.id);
+  const view = (await new StaffService(w.db, w.cfg, w.audit).workload(sup)) as {
+    id: string;
+    open: number;
+    byStage: Record<string, number>;
+  }[];
+  const mine = view.find(r => r.id === r1.id)!;
   assert.equal(mine.open, 10);
   assert.deepEqual(mine.byStage, {
     [stages[0]]: 2,
@@ -72,7 +76,7 @@ test('DE-1.6: one reviewer holding ten cases in five stages sees all ten, two in
     [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],
   );
   assert.equal((await w.svc.board(r2)).cases.length, 0);
-  assert.equal(view.find(r => r.id === r2.id).open, 0);
+  assert.equal(view.find(r => r.id === r2.id)!.open, 0);
 });
 
 test('DE-2.1: the history of a closed case lists every stage change in order, with who, when and why, through release and Regional Office approval', async () => {
@@ -91,9 +95,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   await e.svc.clearance(sup, caseId, {decision: 'cleared'});
   const t = await e.svc.draftTransmittal(dir, 2026);
   await e.svc.approveTransmittal(dir, t.id);
-  const ev = ((await e.svc.events(sup, caseId)) as any[]).filter(
-    x => x.kind === 'stage',
-  );
+  const ev = (await e.svc.events(sup, caseId)).filter(x => x.kind === 'stage');
   assert.deepEqual(
     ev.map(x => [x.from, x.to]),
     [
@@ -152,7 +154,13 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
     outcomes.map(o => o.outcome),
     ['approved'],
   );
-  const all = (await e.svc.events(sup, caseId)) as any[];
+  const all = (await e.svc.events(sup, caseId)) as unknown as {
+    kind: string;
+    to: string;
+    byName: string;
+    reason: string;
+    at: string;
+  }[];
   assert.equal(all.filter(x => x.kind === 'stage').length, 7);
   // The history runs through the Regional Office approval: it is the last entry, after release, with who and why.
   const last = all[all.length - 1];
@@ -251,7 +259,7 @@ test('DE-2.3: a stage change reaches every signed-in board that may see the case
   await w.svc.update(
     r1,
     mine.id,
-    {tasks: g.data.tasks.map((x: any) => ({...x, st: 'Done' as const}))},
+    {tasks: g.data.tasks.map(x => ({...x, st: 'Done' as const}))},
     g.summary.version,
   );
   assert.equal(seen.sup.length, 1);

@@ -196,7 +196,7 @@ test('X-2.2: the per-worker count sets how many reviews each worker gets, and a 
   assert.equal(d2.drawn, 6);
   const draws = await w.qa.draws(sup);
   assert.deepEqual(
-    (draws as any[]).map(x => [x.period, x.perWorkerCount, x.drawn]),
+    draws.map(x => [x.period, x.perWorkerCount, x.drawn]),
     [
       ['2026-07', 3, 6],
       ['2026-06', 2, 4],

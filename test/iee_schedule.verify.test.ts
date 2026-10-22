@@ -77,9 +77,9 @@ test('X-4.4: an enabled schedule loads its files once a day after its time, logs
     store,
     () => '77'.repeat(32),
     () => ({root, hosts: [], headers: {}}),
-    (() => {
+    () => {
       throw new Error('no network in tests');
-    }) as any,
+    },
   );
   const {id} = await svc.create(admin, {
     stateCode: 'DE',
@@ -116,7 +116,7 @@ test('X-4.4: an enabled schedule loads its files once a day after its time, logs
     )
   ).rows;
   assert.deepEqual(
-    logged.map((r: any) => r.outcome),
+    logged.map(r => r.outcome),
     ['success'],
   );
   // Same day again: it does not run twice.

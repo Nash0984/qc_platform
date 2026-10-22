@@ -52,6 +52,7 @@ async function world() {
     auditor = await mk('aud-1', 'security_auditor');
   return {
     e,
+    cfg: e.cfg,
     svc: new HelpContentService(e.db, e.cfg, e.audit),
     sup,
     rev,
@@ -78,8 +79,8 @@ test('with nothing approved each role sees the default contacts for that role, a
 });
 
 test('a change is proposed by one person and approved by a different director with a reason; then it is what users see', async () => {
-  const {svc, rev, admin, dir} = await world();
-  const body = structuredClone(defaultHelp((svc as any).cfg));
+  const {cfg, svc, rev, admin, dir} = await world();
+  const body = structuredClone(defaultHelp(cfg));
   body.contacts.find(c => c.id === 'state_qc_office')!.phone = '555-0199';
   await assert.rejects(
     () => svc.propose(rev, {body, reason: 'Adding the QC office number'}),
@@ -119,8 +120,8 @@ test('a change is proposed by one person and approved by a different director wi
 });
 
 test('a director cannot approve their own proposal, and only the proposer can withdraw', async () => {
-  const {svc, admin, dir} = await world();
-  const body = defaultHelp((svc as any).cfg);
+  const {cfg, svc, admin, dir} = await world();
+  const body = defaultHelp(cfg);
   const {id} = await svc.propose(dir, {
     body,
     reason: 'Director proposing a change',
@@ -141,8 +142,8 @@ test('a director cannot approve their own proposal, and only the proposer can wi
 });
 
 test('unknown roles, unlisted contacts and bad emails are refused; a stale proposal cannot be approved', async () => {
-  const {svc, admin, dir} = await world();
-  const base = defaultHelp((svc as any).cfg);
+  const {cfg, svc, admin, dir} = await world();
+  const base = defaultHelp(cfg);
   await assert.rejects(
     () =>
       svc.propose(admin, {

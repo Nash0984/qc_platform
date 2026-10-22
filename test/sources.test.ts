@@ -87,6 +87,6 @@ test('a governing source read online needs its address and reviewer but no store
   delete unmarked[0].readOnline;
   assert.match(governingProblems(unmarked).join(' '), /sha256 digest/);
   const noUrl = structuredClone(r.source.governing!);
-  (noUrl[0] as any).url = 'http://example.test/x';
+  noUrl[0].url = 'http://example.test/x';
   assert.match(governingProblems(noUrl).join(' '), /https/);
 });

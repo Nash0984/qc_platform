@@ -19,6 +19,7 @@ import {
   pathConnector,
   httpConnector,
   sftpConnector,
+  type SftpReadClient,
   CircuitBreaker,
   ConnectorError,
   redact,
@@ -133,7 +134,7 @@ test('http: only https, and a missing setting fails closed rather than using a d
     (e: {code?: string}) => e.code === 'bad_config',
   );
   assert.throws(
-    () => sftpConnector({host: 'h', path: '', client: {} as any}),
+    () => sftpConnector({host: 'h', path: '', client: {} as never}),
     (e: {code?: string}) => e.code === 'bad_config',
   );
 });
@@ -184,7 +185,7 @@ test('path: reads inside the folder; refuses .., absolute paths and symlinks; sa
 });
 
 test('sftp: reads through a read-only client; timeout, transport failure and oversize are distinct; the client interface has no way to write', async () => {
-  const mk = (readFile: any) =>
+  const mk = (readFile: SftpReadClient['readFile']) =>
     sftpConnector({
       host: 'sftp.example.test',
       path: '/out/cases.txt',

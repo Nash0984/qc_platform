@@ -68,8 +68,8 @@ test('a user sees only the pages their abilities unlock, and the calls page also
 test('the sign-in session returns the page list for the signed-in role', async () => {
   const e = await apiEnv();
   const jar = await e.signin('policy@demo.example');
-  const me: any = (await e.call(jar, 'GET', '/api/auth/me')).json;
-  const keys = me.pages.map((p: any) => p.key);
+  const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
+  const keys = me.pages.map((p: {key: string}) => p.key);
   assert.ok(keys.includes('rules'));
   assert.ok(!keys.includes('audit'), 'policy staff cannot read the audit log');
 });

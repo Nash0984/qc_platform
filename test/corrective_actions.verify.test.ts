@@ -91,7 +91,7 @@ test('X-18.1: a plan walks draft, submitted, approved, in progress, closed with 
   assert.deepEqual(await w.ca.move(w.approver, id, 'closed'), {
     status: 'closed',
   });
-  const h = (await w.ca.history(w.author, id)) as any[];
+  const h = await w.ca.history(w.author, id);
   assert.deepEqual(
     h.map(e => `${e.from ?? '-'}>${e.to}`),
     [
@@ -146,7 +146,7 @@ test('X-18.2: due-soon and overdue alerts reach the owner and supervisor; far-of
   const r = await w.alerts.evaluate(new Date());
   assert.equal(r.created, 4, '2 plans x (owner + supervisor)');
   for (const who of [w.owner, w.sup]) {
-    const msgs = (await w.alerts.inbox(who)).map((a: any) => a.message).sort();
+    const msgs = (await w.alerts.inbox(who)).map(a => a.message).sort();
     assert.deepEqual(msgs, [
       'Corrective action plan "Plan late" is 3 day(s) past its due date.',
       'Corrective action plan "Plan near" is due in 5 day(s).',
@@ -187,7 +187,9 @@ test('X-2.7: a plan cannot be submitted until it names an owner', async () => {
     await w.ca.move(w.author, id, 'submitted', undefined, ymd(30), 'Dana Ruiz'),
     {status: 'submitted'},
   );
-  const plan = ((await w.ca.list(w.author)) as any[]).find(p => p.id === id);
+  const plan = (
+    (await w.ca.list(w.author)) as {id: string; owner: string}[]
+  ).find(p => p.id === id)!;
   assert.equal(plan.owner, 'Dana Ruiz');
 });
 

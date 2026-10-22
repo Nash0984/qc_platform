@@ -216,10 +216,10 @@ test('X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 
   ).rows[0].review_no;
   await assert.rejects(
     e.svc.draftTransmittal(dir, 2026),
-    (x: any) =>
+    (x: {code?: string; status?: number; extra?: string[]}) =>
       x.code === 'export_invalid' &&
       x.status === 422 &&
-      x.extra.includes(
+      x.extra!.includes(
         `Review ${reviewNo}: case number is longer than 10 characters`,
       ),
   );

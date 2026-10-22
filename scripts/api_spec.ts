@@ -20,6 +20,7 @@ import {webRootFromEnv} from '../server/routes/web.js';
 const OUT = 'openapi.json';
 type Operation = {
   tags?: string[];
+  security?: unknown[];
   requestBody?: unknown;
   parameters?: unknown[];
   responses?: Record<string, {content?: unknown} | undefined>;

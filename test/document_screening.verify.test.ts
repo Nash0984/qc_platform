@@ -115,7 +115,7 @@ test('X-5.2: a flag is advice; a person other than the uploader dismisses it wit
   // The uploader cannot decide, and a dismissal needs a reason.
   await assert.rejects(
     () => w.screening.decide(w.r1, open[0].id, {outcome: 'confirmed'}),
-    (e: any) => e.status >= 400 && e.status < 500,
+    (e: {code: string; status: number}) => e.status >= 400 && e.status < 500,
   );
   await assert.rejects(
     () => w.screening.decide(sup, open[0].id, {outcome: 'dismissed'}),

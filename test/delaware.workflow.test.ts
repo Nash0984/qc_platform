@@ -66,7 +66,7 @@ test('grades: set by the supervisor for their own unit only; shown in the assign
   ).rows[0].n;
   assert.equal(r1.open, caseCount, 'the view agrees with the case rows');
   assert.equal(
-    Object.values(r1.byStage).reduce((a: number, b: any) => a + b, 0),
+    Object.values(r1.byStage).reduce((a: number, b) => a + b, 0),
     r1.open,
   );
   const only = (await e.call(sup, 'GET', '/api/workload?grade=PCS%20I'))

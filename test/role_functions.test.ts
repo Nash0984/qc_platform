@@ -74,14 +74,16 @@ test('the supervisor sees the examiner in the reviewer list and can assign a cas
     act.reviewers.some(r => r.reviewerId === examiner),
     'the examiner appears in the reviewer report',
   );
-  const [c] = await q<any>(
+  const [c] = await q<{id: string}>(
     db,
     "SELECT id FROM cases WHERE agency_id=$1 AND kind='qc' LIMIT 1",
     [cfg.agencyId],
   );
   await svc.assign(P, c.id, examiner, 'role function test');
-  const [row] = await q<any>(db, 'SELECT reviewer_id FROM cases WHERE id=$1', [
-    c.id,
-  ]);
+  const [row] = await q<Record<string, unknown>>(
+    db,
+    'SELECT reviewer_id FROM cases WHERE id=$1',
+    [c.id],
+  );
   assert.equal(row.reviewer_id, examiner);
 });

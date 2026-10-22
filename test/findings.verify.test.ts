@@ -137,8 +137,13 @@ test('X-10.4: each case result stores a rule-set hash, and a rule change alters 
     ).rows[0];
   const fa = await frozen(a.summary.id);
   assert.match(fa.rule_set_hash, /^[0-9a-f]{64}$/);
-  const trace = JSON.parse(fa.rule_trace) as any[];
-  const hit = trace.find(t => typeof t.value === 'number');
+  const trace = JSON.parse(fa.rule_trace) as {
+    id: string;
+    effectiveFrom: string;
+    value?: unknown;
+  }[];
+  const hit = trace.find(t => typeof t.value === 'number') as
+    {id: string; effectiveFrom: string; value: number} | undefined;
   assert.ok(hit, 'the trace holds a numeric rule to change');
 
   // The same rules give the same hash on a second case from the same month.
@@ -161,7 +166,9 @@ test('X-10.4: each case result stores a rule-set hash, and a rule change alters 
     'the changed rule changes the hash',
   );
   assert.equal(
-    (JSON.parse(fb.rule_trace) as any[]).find(t => t.id === hit.id).value,
+    (JSON.parse(fb.rule_trace) as {id: string; value: number}[]).find(
+      t => t.id === hit.id,
+    )!.value,
     hit.value + 1,
   );
   assert.equal(

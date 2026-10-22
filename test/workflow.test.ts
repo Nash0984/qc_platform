@@ -316,7 +316,7 @@ test('case patch rejects wrong types instead of storing them', async () => {
   await svc.advance(rev1, c.id, g.summary.version);
   g = await svc.get(rev1, c.id);
   await assert.rejects(
-    () => svc.update(rev1, c.id, {tasks: 'nope'} as any, g.summary.version),
+    () => svc.update(rev1, c.id, {tasks: 'nope'} as never, g.summary.version),
     (e: {code?: string}) => e.code === 'bad_value',
   );
   await assert.rejects(
@@ -324,7 +324,7 @@ test('case patch rejects wrong types instead of storing them', async () => {
       svc.update(
         rev1,
         c.id,
-        {sq: {...g.data.sq, earned: -5}} as any,
+        {sq: {...g.data.sq, earned: -5}},
         g.summary.version,
       ),
     (e: {code?: string}) => e.code === 'bad_value',
@@ -342,13 +342,14 @@ test('a case cannot be drafted into two transmittals, a wrong fiscal year finds 
   await svc.clearance(sup, first.summary.id, {decision: 'cleared'});
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2031),
-    (e: any) => /No cleared cases for fiscal year 2031/.test(e.message),
+    (e: {message: string}) =>
+      /No cleared cases for fiscal year 2031/.test(e.message),
   );
   const t = await svc.draftTransmittal(dir, 2026);
   assert.equal(t.count, 1);
   await assert.rejects(
     () => svc.draftTransmittal(dir, 2026),
-    (e: any) => /not already in an upload file/.test(e.message),
+    (e: {message: string}) => /not already in an upload file/.test(e.message),
     'the same case is not drafted twice',
   );
   await svc.approveTransmittal(dir, t.id);
@@ -367,10 +368,9 @@ test('the required review tasks cannot be added, removed or relabelled', async (
   let g = await svc.get(rev1, c.id);
   await svc.advance(rev1, c.id, g.summary.version);
   g = await svc.get(rev1, c.id);
-  const tasks = g.data.tasks as any[];
+  const tasks = g.data.tasks;
   await assert.rejects(
-    () =>
-      svc.update(rev1, c.id, {tasks: tasks.slice(1)} as any, g.summary.version),
+    () => svc.update(rev1, c.id, {tasks: tasks.slice(1)}, g.summary.version),
     (e: {code?: string}) => e.code === 'bad_value',
     'removing a task',
   );
@@ -379,7 +379,7 @@ test('the required review tasks cannot be added, removed or relabelled', async (
       svc.update(
         rev1,
         c.id,
-        {tasks: [...tasks, {...tasks[0], k: 'extra'}]} as any,
+        {tasks: [...tasks, {...tasks[0], k: 'extra'}]},
         g.summary.version,
       ),
     (e: {code?: string}) => e.code === 'bad_value',
@@ -390,7 +390,7 @@ test('the required review tasks cannot be added, removed or relabelled', async (
       svc.update(
         rev1,
         c.id,
-        {tasks: tasks.map((t, i) => (i ? t : {...t, req: false}))} as any,
+        {tasks: tasks.map((t, i) => (i ? t : {...t, req: false}))},
         g.summary.version,
       ),
     (e: {code?: string}) => e.code === 'bad_value',
@@ -412,7 +412,7 @@ test('household size must be a whole number from 1 to 30', async () => {
         svc.update(
           rev1,
           c.id,
-          {sq: {...g.data.sq, hh}} as any,
+          {sq: {...g.data.sq, hh}} as never,
           g.summary.version,
         ),
       (e: {code?: string}) => e.code === 'bad_value',
@@ -430,10 +430,22 @@ test('clearance freezes the result; it cannot be changed, and a cleared case wit
   const a = await workCase(w, rev1, mine[0].id);
   await svc.clearance(sup, a.summary.id, {decision: 'cleared'});
   const fr = (
-    await db.query('SELECT * FROM case_results WHERE case_id=$1', [
-      a.summary.id,
-    ])
-  ).rows as any[];
+    await db.query<{
+      case_id: string;
+      round: number;
+      agency_id: string;
+      item8: number;
+      allotment_cents: unknown;
+      error_amount_cents: unknown;
+      below_tier: boolean;
+      item71: number | null;
+      input_hash: string;
+      rule_trace: string;
+      rule_set_hash: string;
+      frozen_by: string;
+      frozen_at: Date;
+    }>('SELECT * FROM case_results WHERE case_id=$1', [a.summary.id])
+  ).rows;
   assert.equal(fr.length, 1);
   assert.match(fr[0].input_hash, /^[0-9a-f]{64}$/);
   assert.ok(

@@ -199,14 +199,14 @@ test('with no rules in force for the State and month the run is refused loudly: 
   const x = await load('rc5', g.cases, g.members);
   await assert.rejects(
     rc.start(dir, x.id, 'DE', '2001-01'),
-    (er: any) =>
+    (er: {code: string; message: string; status: number}) =>
       er.code === 'no_rules_in_force' &&
       er.status === 409 &&
       /federal benefit rules/.test(er.message),
   );
   await assert.rejects(
     rc.start(dir, x.id, 'ZZ', '2026-10'),
-    (er: any) =>
+    (er: {code: string; message: string}) =>
       er.code === 'no_rules_in_force' && /ZZ State rules/.test(er.message),
   );
   assert.equal(

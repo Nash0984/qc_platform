@@ -158,7 +158,7 @@ test('turning the screen back on after an emergency off still needs evidence and
         roles: 'core',
         reason: 'Turn it back on please',
       }),
-    (x: any) =>
+    (x: {error?: string; code?: string}) =>
       x.error === 'evidence_required' || x.code === 'evidence_required',
   );
   const {id} = await settings.propose(admin, {

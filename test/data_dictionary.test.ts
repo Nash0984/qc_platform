@@ -71,10 +71,14 @@ test('a reviewer cannot read or set the dictionary; a policy user can', async ()
   );
   const rows = (await e.call(pol, 'GET', '/api/data-dictionary')).json;
   assert.equal(
-    rows.find((r: any) => r.identifier === 'household_id').stateField,
+    rows.find((r: {identifier: string}) => r.identifier === 'household_id')
+      .stateField,
     'HH_ID in the eligibility system',
   );
-  assert.equal(rows.find((r: any) => r.identifier === 'client_id').set, false);
+  assert.equal(
+    rows.find((r: {identifier: string}) => r.identifier === 'client_id').set,
+    false,
+  );
   assert.equal(
     (
       await e.call(pol, 'PUT', '/api/data-dictionary', {

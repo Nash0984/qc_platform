@@ -26,7 +26,7 @@ async function world() {
       fresh ? new Date() : new Date(Date.now() - 3600_000),
     );
   // one transmitted case, sample month 2025-04, cleared on time (deadline 2025-08-23)
-  const [c] = await q<any>(
+  const [c] = await q<Record<string, unknown>>(
     db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 1',
   );
@@ -106,7 +106,7 @@ test('informal resolution does not stop the clock; a revised letter starts a new
 test('only an open case that was cleared can be disputed; one open dispute per case; no future letter dates', async () => {
   const w = await world();
   const sup = await w.P('supervisor@demo.example');
-  const [other] = await q<any>(
+  const [other] = await q<{id: string}>(
     w.db,
     'SELECT id FROM cases WHERE stage<5 LIMIT 1',
   );
@@ -307,7 +307,7 @@ test('the packet checklist follows Handbook s.1421', async () => {
     '1': true,
     '8': true,
     '99': true,
-  } as any);
+  });
   const d = await w.ds.get(sup, id);
   assert.equal(d.packetItems.length, 9);
   assert.equal(

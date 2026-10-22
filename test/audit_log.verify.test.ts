@@ -22,7 +22,17 @@ async function world() {
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
   const rows = (action: string, outcome: string, rid?: string) =>
-    q<any>(
+    q<{
+      seq: unknown;
+      ts: Date;
+      actor_id: string | null;
+      actor_roles: string | null;
+      action: string;
+      resource_type: string | null;
+      resource_id: string | null;
+      outcome: string;
+      detail: string;
+    }>(
       db,
       `SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail FROM audit_log
        WHERE action=$1 AND outcome=$2 AND ($3::text IS NULL OR resource_id=$3) ORDER BY seq`,

@@ -139,7 +139,7 @@ test('lockout after repeated failures; unknown user looks the same as bad passwo
   );
   await assert.rejects(
     () => auth.login('ghost@x.gov', 'whatever whatever', {}),
-    (e: any) =>
+    (e: {code?: string; message?: string}) =>
       e.code === 'invalid_credentials' &&
       e.message === 'Email or password is incorrect',
   );
@@ -288,7 +288,7 @@ test('wrong recovery codes lock the account, and a right one is refused during t
     () => auth.verifyRecovery(first, 'bbbbb-bbbbb'),
     (e: {code?: string}) => e.code === 'locked',
   );
-  const u: any = (
+  const u = (
     await db.query("SELECT failed_attempts FROM users WHERE email='rc@x.gov'")
   ).rows[0];
   assert.equal(Number(u.failed_attempts), 0);
@@ -298,7 +298,8 @@ test('a lock that starts after the early check still refuses a right code', asyn
   const {auth, db, secret, pendingSession} = await enrolledReviewer('gd@x.gov');
   const s = await pendingSession();
   // Skip the early check to stand in for a lock that begins just after it.
-  (auth as any).refuseIfLocked = async () => {};
+  (auth as unknown as {refuseIfLocked: () => Promise<void>}).refuseIfLocked =
+    async () => {};
   await db.query(
     "UPDATE users SET locked_until = now() + interval '10 minutes' WHERE email='gd@x.gov'",
   );

@@ -21,7 +21,7 @@ import {insertEvidence} from './second_look_evidence_fixture.js';
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const FILE10 = 'blended_delivery_Delaware_2022_2024_budget10.csv';
 const MONTH = '2026-09';
-const status = (n: number) => (x: any) => x.status === n;
+const status = (n: number) => (x: {status?: number}) => x.status === n;
 
 async function world() {
   const e = await apiEnv();
@@ -258,7 +258,7 @@ test('a proposal is refused if the list is not a delivered list, the roles are o
     status(400),
   );
   await assert.rejects(
-    () => settings.propose(admin, {...ok, enabled: 'yes' as any}),
+    () => settings.propose(admin, {...ok, enabled: 'yes' as never}),
     status(400),
   );
   for (const p of [

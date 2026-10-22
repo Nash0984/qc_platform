@@ -50,8 +50,8 @@ async function world(provider?: ModelProvider) {
     provider ? {fake: () => provider} : {},
   );
   if (provider)
-    (w.cfg as any).policyChat = {
-      ...(w.cfg as any).policyChat,
+    w.cfg.policyChat = {
+      ...w.cfg.policyChat,
       enabled: true,
       provider: 'fake',
       maxPassages: 6,
@@ -248,7 +248,7 @@ test('X-10.1: each ask is on the audit chain and the chain still verifies', asyn
           .exchangeId === r.id,
     ),
   );
-  const v = await (w.audit as any).verify?.();
+  const v = await w.audit.verify?.();
   if (v !== undefined) assert.equal(v.ok ?? v, true);
 });
 
@@ -533,7 +533,7 @@ test("S-15: sources that belong to another State are not shown; federal sources 
   const r = await w.chat.ask(await w.P('reviewer1@demo.example'), {
     question: 'standard deduction household size shelter',
   });
-  const state = (w.cfg as any).brand.jurisdictionId;
+  const state = w.cfg.brand.jurisdictionId;
   const labels = r.passages.map(x => x.label + ' ' + x.citation).join(' | ');
   for (const other of ['Ill. Adm. Code', 'Virginia DSS', 'COMAR', 'CDSS'])
     if (state !== undefined)
@@ -557,15 +557,15 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
   const ok = new AnthropicProvider({
     apiKey: 'test-key',
     outboundHosts: ['api.anthropic.com'],
-    fetchFn: (async (_u: any, init: any) => {
-      sent = init.body;
+    fetchFn: async (_u: unknown, init?: RequestInit) => {
+      sent = init!.body as string;
       return new Response(
         JSON.stringify({
           content: [{type: 'text', text: '{"text":"See it.","cites":["a"]}'}],
         }),
         {status: 200},
       );
-    }) as any,
+    },
   });
   const out = await ok.compose({
     question: 'q',
@@ -578,7 +578,7 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
   const bad = new AnthropicProvider({
     apiKey: 'k',
     outboundHosts: ['api.anthropic.com'],
-    fetchFn: (async () => new Response('no', {status: 500})) as any,
+    fetchFn: async () => new Response('no', {status: 500}),
   });
   await assert.rejects(
     () =>
@@ -597,7 +597,7 @@ test('S-15: the Anthropic provider is off without a key, sends no names, and a b
     fetchFn: (async () => {
       calls++;
       return new Response('{}', {status: 200});
-    }) as any,
+    }) as unknown as typeof fetch,
   });
   await assert.rejects(
     () =>
@@ -622,11 +622,10 @@ test('S-15: OpenAI, Gemini and OpenAI-compatible providers send the shared instr
     computed: [],
   };
   const seen: string[] = [];
-  const reply = (body: unknown) =>
-    (async (u: any, init: any) => {
-      seen.push(String(u) + ' ' + init.body);
-      return new Response(JSON.stringify(body), {status: 200});
-    }) as any;
+  const reply = (body: unknown) => async (u: unknown, init?: RequestInit) => {
+    seen.push(String(u) + ' ' + String(init!.body));
+    return new Response(JSON.stringify(body), {status: 200});
+  };
   const text = '{"text":"Done.","cites":["a"]}';
   const oa = new OpenAiProvider({
     apiKey: 'k',
@@ -663,14 +662,18 @@ test('X-9.2: a warm ask reuses the rule and manual indexes, is under 100 ms, and
     });
   // Reuse is counted, not timed: a full load of the rule table is the only
   // expensive step, and the count does not change when the machine is busy.
-  const db = w.db as any;
+  const db = w.db;
   const realQuery = db.query.bind(db);
   let fullLoads = 0;
-  db.query = (sql: any, ...rest: any[]) => {
-    if (/FROM rule_records ORDER BY/i.test(String(sql?.text ?? sql)))
+  db.query = ((sql: string | {text: string}, ...rest: unknown[]) => {
+    if (
+      /FROM rule_records ORDER BY/i.test(
+        String((sql as {text?: string}).text ?? sql),
+      )
+    )
       fullLoads++;
-    return realQuery(sql, ...rest);
-  };
+    return (realQuery as (...a: unknown[]) => unknown)(sql, ...rest);
+  }) as typeof db.query;
   const cold = await ask();
   assert.equal(fullLoads, 1, 'the cold ask loads the rule table once');
   // Speed is measured in CPU time of this test process (each test file runs in

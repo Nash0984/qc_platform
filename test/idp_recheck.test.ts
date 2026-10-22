@@ -17,6 +17,7 @@ import {SignJWT, exportJWK, generateKeyPair} from 'jose';
 import {apiEnv} from './support.js';
 import {loadStateConfig, AgencyConfigSchema} from '../server/config.js';
 import type {AgencyConfig} from '../server/config.js';
+import type {AddressInfo} from 'node:net';
 
 const CLIENT = 'qc-platform-test';
 const {publicKey, privateKey} = await generateKeyPair('RS256');
@@ -36,7 +37,7 @@ const codes = new Map<string, {nonce: string; sub: string}>();
 
 /** A stand-in OpenID provider: discovery, keys, an authorization endpoint that answers at once, and a token endpoint. */
 const idp: Server = createServer(async (req, res) => {
-  const base = `http://127.0.0.1:${(idp.address() as any).port}`;
+  const base = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
   const u = new URL(req.url!, base);
   if (u.pathname === '/.well-known/openid-configuration') {
     res.setHeader('content-type', 'application/json');
@@ -105,7 +106,7 @@ const idp: Server = createServer(async (req, res) => {
 });
 await new Promise<void>(r => idp.listen(0, '127.0.0.1', r));
 after(() => idp.close());
-const ISSUER = `http://127.0.0.1:${(idp.address() as any).port}`;
+const ISSUER = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
 
 /** A browser: cookies by name, sent on every request. */
 class Browser {
@@ -173,8 +174,8 @@ async function world() {
         ...(csrf ? {'x-csrf-token': csrf} : {}),
       },
     });
-    b.take(r.headers['set-cookie'] as any);
-    let json: any = null;
+    b.take(r.headers['set-cookie']);
+    let json = null;
     try {
       json = r.json();
     } catch {
@@ -444,7 +445,7 @@ test('sessions without a State sign-in are never sent back, and the check cannot
   const me = await w.e.call(jar, 'GET', '/api/auth/me');
   assert.equal(me.json.recheck, null);
   assert.equal((await w.e.call(jar, 'GET', '/api/cases')).status, 200);
-  const cfg: any = loadStateConfig('demo');
+  const cfg = loadStateConfig('demo');
   assert.equal(cfg.auth.session.idpRecheckMinutes, 60);
   const over = structuredClone(cfg);
   over.auth.session.idpRecheckMinutes = 61;

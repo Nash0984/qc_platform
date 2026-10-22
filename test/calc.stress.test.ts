@@ -68,8 +68,7 @@ test(`stress: ${N} random households keep the computation's invariants`, () => {
       assert.ok(Number.isFinite(c.L[+n]), `line ${n} is finite ${tag}`);
     const f = secondLookFeatures({ew: i, result: c, cert: {}});
     for (const n of FEATURE_NAMES)
-      if (f[n].ok)
-        assert.ok(Number.isFinite((f[n] as any).value), `${n} finite ${tag}`);
+      if (f[n].ok) assert.ok(Number.isFinite(f[n].value), `${n} finite ${tag}`);
   }
 });
 

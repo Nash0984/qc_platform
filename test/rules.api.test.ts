@@ -25,13 +25,15 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   assert.equal(list.json.health.lintProblems, 0);
   assert.deepEqual(list.json.health.overlaps, []);
   const tfp = list.json.rows.find(
-    (r: any) => r.id === 'snap.param.tfp' && r.inForce,
+    (r: {id: string; inForce: boolean}) =>
+      r.id === 'snap.param.tfp' && r.inForce,
   );
   assert.ok(tfp, 'the food plan cost is in force today');
   assert.equal(tfp.jurisdiction, 'US');
   assert.equal(typeof tfp.tier, 'number');
   const tolerance = list.json.rows.find(
-    (r: any) => r.id === 'snap.param.tolerance' && r.inForce,
+    (r: {id: string; inForce: boolean}) =>
+      r.id === 'snap.param.tolerance' && r.inForce,
   );
   assert.ok(tolerance, 'the FY2027 tolerance is in force today');
 
@@ -43,7 +45,8 @@ test('rules API: needs a full session; lists rules with health; shows versions; 
   );
   assert.ok(
     one.json.versions.every(
-      (v: any) => Array.isArray(v.problems) && v.source.citation,
+      (v: {problems: unknown; source: {citation: string}}) =>
+        Array.isArray(v.problems) && v.source.citation,
     ),
   );
   assert.equal(
@@ -173,7 +176,7 @@ test('case utility check: needs the facts, then compares the entered utilities w
   });
   const rev = await e.signin('reviewer1@demo.example');
   const mine = (await e.call(rev, 'GET', '/api/cases')).json.find(
-    (x: any) => x.stage < 99,
+    (x: {stage: number}) => x.stage < 99,
   );
   const c = (await e.call(rev, 'GET', `/api/cases/${mine.id}`)).json;
   const first = await e.call(rev, 'GET', `/api/cases/${mine.id}/utility-check`);

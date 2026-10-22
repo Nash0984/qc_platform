@@ -45,7 +45,7 @@ const P = (
 });
 const C = (
   id: string,
-  expr: any,
+  expr: unknown,
   inputs: string[] = [],
   extra: Partial<RuleRecord> = {},
 ): RuleRecord => ({
@@ -54,7 +54,7 @@ const C = (
   kind: 'computation',
   title: id,
   unit: 'cents',
-  expr,
+  expr: expr as RuleRecord['expr'],
   inputs,
   ...extra,
 });
@@ -321,7 +321,7 @@ test('lint: malformed expression trees are reported before evaluation', async ()
   assert.ok(exprProblems([1]).length > 0);
   assert.ok(exprProblems({}).length > 0);
   assert.ok(exprProblems(Infinity).length > 0);
-  let deep: any = 1;
+  let deep: unknown = 1;
   for (let i = 0; i < 30; i++) deep = {op: 'not', args: [deep]};
   assert.ok(exprProblems(deep).some(p => /nested/.test(p)));
   const bad = lintRule(C('x', {op: 'pow', args: [1, 2]}, []), new RuleSet());
@@ -352,7 +352,11 @@ test('every seeded rule file entry passes the strict proposal schema (no unknown
     .filter(x => !x.r.success)
     .map(
       x =>
-        `${x.file} ${x.id}: ${(x.r as any).error.issues.map((i: any) => i.path.join('.') + ' ' + i.message).join('; ')}`,
+        `${x.file} ${x.id}: ${(
+          x.r as {error: {issues: {path: PropertyKey[]; message: string}[]}}
+        ).error.issues
+          .map(i => i.path.join('.') + ' ' + i.message)
+          .join('; ')}`,
     );
   assert.deepEqual(bad, []);
 });
@@ -366,7 +370,7 @@ test('tolerance follows the fiscal year: FY2026 is $58, FY2027 is $59, and a mon
   assert.equal(q.toleranceCents('2027-09'), 5900);
   assert.throws(
     () => q.toleranceCents('2027-10'),
-    (e: any) =>
+    (e: {code: string; message: string; status: number}) =>
       e.code === 'tolerance_not_published' &&
       e.status === 409 &&
       /not been published/.test(e.message),

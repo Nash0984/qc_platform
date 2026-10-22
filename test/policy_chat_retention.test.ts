@@ -21,7 +21,7 @@ const DAYS = 1100;
 async function world(days: number | null = DAYS) {
   const e = await apiEnv(c => {
     c.policyChat = {
-      ...(c.policyChat as any),
+      ...c.policyChat!,
       keepDays: days ?? undefined,
     };
   });
@@ -100,7 +100,10 @@ test('X-19.14: a held exchange survives the retention sweep; an expired one is r
   ).rows[0];
   const detail = JSON.parse(log.detail);
   assert.deepEqual(
-    detail.removed.map((x: any) => [x.id, x.keepUntil]),
+    detail.removed.map((x: {id: string; keepUntil: string}) => [
+      x.id,
+      x.keepUntil,
+    ]),
     [[gone, '2020-01-01']],
   );
   assert.equal(detail.keptOnHold, 1);

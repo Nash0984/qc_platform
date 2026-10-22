@@ -16,6 +16,7 @@ import {randomUUID} from 'node:crypto';
 import {SignJWT, exportJWK, generateKeyPair} from 'jose';
 import {apiEnv} from './support.js';
 import type {AgencyConfig} from '../server/config.js';
+import type {AddressInfo} from 'node:net';
 
 const CLIENT = 'qc-platform-test';
 const {publicKey, privateKey} = await generateKeyPair('RS256');
@@ -29,7 +30,7 @@ const jwk = {
 
 /** A stand-in provider: discovery document and published keys, nothing else. */
 const idp: Server = createServer((req, res) => {
-  const base = `http://127.0.0.1:${(idp.address() as any).port}`;
+  const base = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
   res.setHeader('content-type', 'application/json');
   if (req.url === '/.well-known/openid-configuration')
     return res.end(
@@ -50,7 +51,7 @@ const idp: Server = createServer((req, res) => {
 });
 await new Promise<void>(r => idp.listen(0, '127.0.0.1', r));
 after(() => idp.close());
-const ISSUER = `http://127.0.0.1:${(idp.address() as any).port}`;
+const ISSUER = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
 
 async function world() {
   const e = await apiEnv((c: AgencyConfig) => {

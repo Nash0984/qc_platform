@@ -15,6 +15,7 @@ import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {QaAuditService} from '../server/domain/qa_audits.js';
 import {stageMarks} from '../server/domain/stages.js';
+import type {Db} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
@@ -27,9 +28,9 @@ async function world() {
   const r1 = await P('reviewer1@demo.example');
   const r2 = await P('reviewer2@demo.example');
   const all = (
-    (await db.query(
+    await db.query(
       "SELECT id, reviewer_id FROM cases WHERE kind='qc' ORDER BY id",
-    )) as any
+    )
   ).rows as {id: string; reviewer_id: string}[];
   // Four reviews finished in September 2026; the rest are still open.
   const done = all.slice(0, 4);
@@ -55,20 +56,20 @@ async function world() {
     ids: seeded.ids as Record<string, string>,
   };
 }
-const rows = async (w: any, sql: string, args: unknown[] = []) =>
-  ((await w.db.query(sql, args)) as any).rows;
+const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>
+  (await w.db.query(sql, args)).rows;
 
 test("X-14.2: an audited review shows the auditor's score and escalation", async () => {
   const w = await world();
   await w.audits.setPercent(w.lead, 'peer', 100);
   await w.audits.draw(w.lead, '2026-09');
-  const list = (await w.audits.list(w.lead, '2026-09')) as any[];
+  const list = await w.audits.list(w.lead, '2026-09');
   assert.equal(list.length, 4);
   const mine = (await rows(
     w,
     'SELECT a.id, c.reviewer_id FROM qa_audits a JOIN cases c ON c.id=a.case_id ORDER BY a.id',
-  )) as any[];
-  const other = mine.find(a => a.reviewer_id !== w.r1.id);
+  )) as {id: string; reviewer_id: string}[];
+  const other = mine.find(a => a.reviewer_id !== w.r1.id)!;
   const own = mine.find(a => a.reviewer_id === w.r1.id);
   await w.audits.assign(w.lead, other.id, {userId: w.r1.id});
   if (own)
@@ -98,16 +99,16 @@ test("X-14.2: an audited review shows the auditor's score and escalation", async
     escalate: true,
     escalationNote: 'Needs a supervisor look',
   });
-  const after = ((await w.audits.list(w.lead, '2026-09')) as any[]).find(
+  const after = (await w.audits.list(w.lead, '2026-09')).find(
     a => a.id === other.id,
-  );
+  )!;
   assert.equal(after.status, 'done');
   assert.equal(after.score, 40);
   assert.equal(after.result, 'Income was not verified');
   assert.equal(after.escalate, true);
   assert.equal(after.escalationNote, 'Needs a supervisor look');
   assert.equal(after.auditorType, 'peer');
-  const others = ((await w.audits.list(w.lead, '2026-09')) as any[]).filter(
+  const others = (await w.audits.list(w.lead, '2026-09')).filter(
     a => a.id !== other.id,
   );
   for (const a of others) {
@@ -139,8 +140,8 @@ test("X-14.3: a reviewer's report matches the feedback rows by reviewer and mont
   await w.audits.addFeedback(w.lead, {reviewerId: w.r2.id, score: 50});
   const month = new Date().toISOString().slice(0, 7);
   const rep = await w.audits.feedbackReport(w.lead, {});
-  const g1 = rep.groups.find((g: any) => g.reviewerId === w.r1.id);
-  const g2 = rep.groups.find((g: any) => g.reviewerId === w.r2.id);
+  const g1 = rep.groups.find(g => g.reviewerId === w.r1.id);
+  const g2 = rep.groups.find(g => g.reviewerId === w.r2.id);
   assert.deepEqual(
     {...g1},
     {
@@ -170,11 +171,11 @@ test("X-14.3: a reviewer's report matches the feedback rows by reviewer and mont
     'every group total can be checked against its rows',
   );
   assert.deepEqual(
-    rep.rows.map((r: any) => r.score).sort((a: number, b: number) => a - b),
+    rep.rows.map(r => r.score).sort((a: number, b: number) => a - b),
     [50, 70, 90],
   );
   assert.equal(
-    rep.rows.find((r: any) => r.score === 70)?.note,
+    rep.rows.find(r => r.score === 70)?.note,
     'Missed a rent change',
   );
   const later = await w.audits.feedbackReport(w.lead, {from: '2999-01'});

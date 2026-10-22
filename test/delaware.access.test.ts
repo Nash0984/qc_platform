@@ -269,11 +269,11 @@ test('security events go to the collector without case content; a collector outa
   const e = await apiEnv();
   const seen: string[] = [];
   let up = false;
-  const fetchFn = (async (_u: string, init: any) => {
-    if (!up) return {ok: false, status: 503} as any;
-    seen.push(init.body);
-    return {ok: true, status: 200} as any;
-  }) as any;
+  const fetchFn = (async (_u: string, init?: RequestInit) => {
+    if (!up) return {ok: false, status: 503};
+    seen.push(init!.body as string);
+    return {ok: true, status: 200};
+  }) as unknown as typeof fetch;
   await assert.rejects(
     async () =>
       startSecurityExport(e.audit, {

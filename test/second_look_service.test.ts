@@ -19,6 +19,7 @@ import {
   SecondLookService,
   loadSecondLookModel,
 } from '../server/domain/second_look_service.js';
+import type {Db} from '../server/db/client.js';
 
 async function world() {
   const e = await apiEnv();
@@ -34,7 +35,7 @@ async function world() {
   ).rows;
   return {e, svc, cases};
 }
-const sampleSnapshot = async (e: any) => {
+const sampleSnapshot = async (e: {db: Db}) => {
   const out: Record<string, string> = {};
   for (const t of ['sample_frames', 'sample_plans', 'sample_list'])
     out[t] = createHash('sha256')
