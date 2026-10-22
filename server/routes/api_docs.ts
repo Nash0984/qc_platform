@@ -25,10 +25,9 @@ export async function registerApiDocsRoutes(
   if (!cfg.apiDocs.public || !existsSync(CONTRACT)) return;
   // Read once at start: the file is the published contract, and the build check keeps it equal to the routes.
   // The checked-in file is State-neutral; this deployment fills in its own name, contact and address, and nothing else.
-  const file = JSON.parse(readFileSync(CONTRACT, 'utf8')) as Record<
-    string,
-    any
-  >;
+  const file = JSON.parse(readFileSync(CONTRACT, 'utf8')) as {
+    info: Record<string, unknown>;
+  } & Record<string, unknown>;
   const head = documentHead(cfg, baseUrl);
   const doc = {
     ...file,

@@ -51,7 +51,19 @@ export function registerAdminRoutes(h: Hub): void {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))
       throw new AuthError('forbidden', 'Not permitted', 403);
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      email: string;
+      display_name: string;
+      kind: 'human' | 'service';
+      status: 'active' | 'disabled' | 'pending';
+      office: string | null;
+      locked_until: Date | null;
+      grade: string | null;
+      roles: string | null;
+      totp: boolean;
+      keys: number | null;
+    }>(
       d.db,
       `SELECT u.id, u.email, u.display_name, u.kind, u.status, u.office, u.locked_until, u.grade,
       (SELECT string_agg(role_id, ',') FROM user_roles WHERE user_id=u.id) AS roles,
@@ -93,15 +105,15 @@ export function registerAdminRoutes(h: Hub): void {
     if (!auth.policy.has(p, 'user:admin'))
       throw new AuthError('forbidden', 'Not permitted', 403);
     const b = z.object({roles: z.array(z.string()).min(1)}).parse(req.body);
-    await keepWatchers(p.id, (req.params as any).id, b.roles);
-    await auth.setRoles((req.params as any).id, b.roles, p.id);
+    await keepWatchers(p.id, (req.params as {id: string}).id, b.roles);
+    await auth.setRoles((req.params as {id: string}).id, b.roles, p.id);
     return {ok: true};
   });
   app.post('/api/admin/users/:id/disable', async req => {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))
       throw new AuthError('forbidden', 'Not permitted', 403);
-    const id = (req.params as any).id;
+    const id = (req.params as {id: string}).id;
     if (id === p.id)
       throw new DomainError('self', 'You cannot disable your own account', 400);
     const b = z
@@ -137,7 +149,7 @@ export function registerAdminRoutes(h: Hub): void {
       });
       throw new AuthError('forbidden', 'Not permitted', 403);
     }
-    const id = (req.params as any).id;
+    const id = (req.params as {id: string}).id;
     if (id === p.id)
       throw new DomainError(
         'self',
@@ -162,10 +174,10 @@ export function registerAdminRoutes(h: Hub): void {
     const p = await principalOf(req);
     if (!auth.policy.has(p, 'user:admin'))
       throw new AuthError('forbidden', 'Not permitted', 403);
-    const u = await one<any>(
+    const u = await one<{kind: 'human' | 'service'}>(
       d.db,
       'SELECT kind FROM users WHERE id=$1 AND agency_id=$2',
-      [(req.params as any).id, d.cfg.agencyId],
+      [(req.params as {id: string}).id, d.cfg.agencyId],
     );
     if (u?.kind !== 'service')
       throw new DomainError(
@@ -174,7 +186,11 @@ export function registerAdminRoutes(h: Hub): void {
         400,
       );
     return {
-      key: await auth.createApiKey((req.params as any).id, 'adapter key', p.id),
+      key: await auth.createApiKey(
+        (req.params as {id: string}).id,
+        'adapter key',
+        p.id,
+      ),
     };
   });
   app.get('/api/admin/config', async req => {
@@ -187,13 +203,13 @@ export function registerAdminRoutes(h: Hub): void {
       auth: {
         ...a,
         oidc: {
-          providers: a.oidc.providers.map((x: any) => ({
+          providers: a.oidc.providers.map(x => ({
             id: x.id,
             label: x.label,
           })),
         },
         saml: {
-          providers: a.saml.providers.map((x: any) => ({
+          providers: a.saml.providers.map(x => ({
             id: x.id,
             label: x.label,
           })),
@@ -207,7 +223,7 @@ export function registerAdminRoutes(h: Hub): void {
       throw new AuthError('forbidden', 'Not permitted', 403);
     // The log stores only the actor's id; the reader also needs the name. Names are read at view time and never written into the log.
     const rows = await audit.recent(300);
-    const ids = [...new Set(rows.map((r: any) => r.actor_id).filter(Boolean))];
+    const ids = [...new Set(rows.map(r => r.actor_id).filter(Boolean))];
     const names = ids.length
       ? await q<{id: string; display_name: string}>(
           d.db,
@@ -217,7 +233,7 @@ export function registerAdminRoutes(h: Hub): void {
       : [];
     const byId = new Map(names.map(n => [n.id, n.display_name]));
     return {
-      rows: rows.map((r: any) => ({
+      rows: rows.map(r => ({
         ...r,
         actor_name: r.actor_id ? (byId.get(r.actor_id) ?? null) : null,
       })),
@@ -232,7 +248,7 @@ export function registerAdminRoutes(h: Hub): void {
       actorId: p.id,
       action: 'audit.verify',
       outcome: r.ok ? 'success' : 'failure',
-      detail: r as any,
+      detail: r,
     });
     return r;
   });

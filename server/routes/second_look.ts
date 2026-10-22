@@ -35,7 +35,8 @@ export function registerSecondLookRoutes(
 ): void {
   const p = (req: FastifyRequest, k = 'id') =>
     (req.params as Record<string, string>)[k]!;
-  const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, any>;
+  const body = (req: FastifyRequest) =>
+    (req.body ?? {}) as Record<string, unknown>;
 
   app.get('/api/second-look/runs', async req =>
     d.svc.runs(await d.principalOf(req)),
@@ -54,8 +55,8 @@ export function registerSecondLookRoutes(
       await d.principalOf(req),
       p(req),
       p(req, 'pid'),
-      body(req).disposition,
-      body(req).reason,
+      body(req).disposition as Parameters<typeof d.svc.recordDisposition>[3],
+      body(req).reason as string | undefined,
     ),
   );
   app.post('/api/second-look/runs/:id/work/:pid/assign', async req =>
@@ -86,12 +87,15 @@ export function registerSecondLookRoutes(
     d.settings.list(await d.principalOf(req)),
   );
   app.post('/api/second-look/settings/changes', async req =>
-    d.settings.propose(await d.principalOf(req), body(req) as any),
+    d.settings.propose(
+      await d.principalOf(req),
+      body(req) as Parameters<typeof d.settings.propose>[1],
+    ),
   );
   app.post('/api/second-look/settings/changes/:id/decision', async req =>
     d.settings.decide(await d.principalOf(req), p(req), {
       approve: body(req).approve === true,
-      note: body(req).note,
+      note: body(req).note as string | undefined,
     }),
   );
   app.post('/api/second-look/settings/emergency-off', async req =>
@@ -119,6 +123,9 @@ export function registerSecondLookRoutes(
     '/api/second-look/evidence',
     {bodyLimit: EVIDENCE_BODY_LIMIT},
     async req =>
-      d.settings.evidence.prepare(await d.principalOf(req), body(req) as any),
+      d.settings.evidence.prepare(
+        await d.principalOf(req),
+        body(req) as Parameters<typeof d.settings.evidence.prepare>[1],
+      ),
   );
 }
