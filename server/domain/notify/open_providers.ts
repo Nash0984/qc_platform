@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Sends email through any SMTP server (Nodemailer, open source) and text messages through any self-hosted HTTP text gateway, as one notification provider named "open-source". A State runs its own mail server and gateway, so no vendor sees the messages. Both must be on the deployment's outboundHosts list (X-21.1).
+ * @file Sends email through any SMTP server (Nodemailer, open source, one pooled connection set for the whole server) and text messages through any self-hosted HTTP text gateway, as one provider named "open-source". Household notifications and staff email (alerts, security notices) both send through it; each sets its own subject line. A State runs its own mail server and gateway, so no vendor sees the messages. Both must be on the deployment's outboundHosts list (X-21.1).
  * @module domain/notify/open_providers
  * @see DE-5.6; X-21.1
  * @remarks
@@ -33,7 +33,9 @@ export class OpenSourceProvider implements Provider {
     // X-21.1: refuse at start-up a mail server or text gateway that is not on the deployment's list.
     if (s.smtpUrl) checkOutbound(s.smtpUrl, s.outboundHosts);
     if (s.smsUrl) checkOutbound(s.smsUrl, s.outboundHosts);
-    if (s.smtpUrl) this.mail = nodemailer.createTransport(s.smtpUrl);
+    // One pooled transporter for every email this server sends, as the Nodemailer docs advise (nodemailer.com/smtp/pooled).
+    if (s.smtpUrl)
+      this.mail = nodemailer.createTransport({url: s.smtpUrl, pool: true});
   }
 
   async send(m: OutboundMessage): Promise<SendResult> {
@@ -48,7 +50,7 @@ export class OpenSourceProvider implements Provider {
       const r = await this.mail.sendMail({
         from: this.s.from,
         to: m.to,
-        subject: 'Message from your SNAP office',
+        subject: m.subject ?? 'Message from your SNAP office',
         text: m.body,
       });
       return {providerRef: String(r.messageId)};

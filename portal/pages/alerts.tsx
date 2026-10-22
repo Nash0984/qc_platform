@@ -287,7 +287,7 @@ function EscalateForm({
 }
 
 function Prefs() {
-  const [mode, setMode] = useState<'individual' | 'digest'>('individual');
+  const [mode, setMode] = useState<'individual' | 'summary'>('individual');
   const emailReady = useEmailReady();
   const [email, setEmail] = useState(true);
   const save = async () => {
@@ -307,14 +307,14 @@ function Prefs() {
         <Group legend="How often">
           <RadioGroup
             value={mode}
-            onValueChange={v => setMode(v as 'individual' | 'digest')}
+            onValueChange={v => setMode(v as 'individual' | 'summary')}
           >
             <label className="flex min-h-11 cursor-pointer items-center gap-3">
               <RadioGroupItem value="individual" />
               Each alert as it happens
             </label>
             <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <RadioGroupItem value="digest" />
+              <RadioGroupItem value="summary" />
               One summary a day
             </label>
           </RadioGroup>

@@ -22,6 +22,8 @@ import {DomainError} from './cases.js';
 const DAY = 86_400_000;
 type Kind = 'account_change' | 'unusual_use' | 'inactivity' | 'access_review';
 
+/** Subject line of every security notice emailed to staff. */
+const SECURITY_NOTICE_SUBJECT = 'Security notice';
 /** Reads, prints and exports counted for the bulk-read signal (a Postgres and JavaScript regular expression). */
 const READ_ACTION =
   /^(case\.(read|list|file\.print)|report\.[a-z_.]+\.read)$|export/;
@@ -335,7 +337,7 @@ export class AccountWatch {
     userId: string,
     body: string,
   ): Promise<'sent' | 'failed' | 'not_configured'> {
-    const provider = this.cfg.notifications?.provider;
+    const provider = this.cfg.messageProvider;
     if (!provider) return 'not_configured';
     const u = await one<{email: string}>(
       this.db,
@@ -346,6 +348,7 @@ export class AccountWatch {
     try {
       await resolveProvider(provider).send({
         to: u.email,
+        subject: SECURITY_NOTICE_SUBJECT,
         body,
         language: 'en',
         channel: 'email',
@@ -356,11 +359,12 @@ export class AccountWatch {
     }
   }
   private async emailPerson(to: string, body: string) {
-    const provider = this.cfg.notifications?.provider;
+    const provider = this.cfg.messageProvider;
     if (!provider) return;
     try {
       await resolveProvider(provider).send({
         to,
+        subject: SECURITY_NOTICE_SUBJECT,
         body,
         language: 'en',
         channel: 'email',

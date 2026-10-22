@@ -38,7 +38,7 @@ registerProvider(flaky);
 
 async function world(provider = 'console') {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
-    if (c.notifications) c.notifications.provider = provider;
+    c.messageProvider = provider;
   });
   const seeded = await seedDemo(db, cfg, auth, svc, 2);
   const admin: Principal = await auth.principalOf(

@@ -30,3 +30,6 @@ Defects found outside the file being changed. Each entry names the file and line
 - `server/config.ts` near line 388 cites a FedRAMP baseline workbook that could not be read.
 - A-67: no id found in the repo. 7 CFR 272.1(f) 3-year retention is confirmed; `settings/rules/snap-procedure.json` holds 36 months.
 - `test/letters.verify.test.ts`: all 6 tests pass but the process does not exit (an open handle keeps it alive), also on main db248fb. Runs need `--test-force-exit` until the handle is closed.
+- `README.md` line 11: `cd web && pnpm install` names a folder that no longer exists; the web app is in `portal/`.
+- Portal styling overlap (known, decided visually later): USWDS classes appear 339 times in 45 files; Tailwind 3.4.1 with Radix and shadcn appears in 11 files. Other design systems are likely in other places (old `web/` screens on the 2026-10-16 branches, `design/`, docs) and need an inventory before a choice.
+- `redocly.yaml` line 2 cites `.handoff/plan.md`, which does not exist.
