@@ -79,7 +79,13 @@ const page = (
 
 /** Problems with a profile, in plain words. Empty means it can be used. */
 export function profileProblems(p: unknown): string[] {
-  const o = p as any;
+  const o = p as {
+    mode?: unknown;
+    pattern?: unknown;
+    element?: unknown;
+    sectionAttr?: unknown;
+    maxChars?: unknown;
+  } | null;
   if (!o || typeof o !== 'object') return ['The profile is empty'];
   if (o.mode === 'heading') {
     if (typeof o.pattern !== 'string' || o.pattern.length > 300)
@@ -102,7 +108,8 @@ export function profileProblems(p: unknown): string[] {
       ? []
       : ['Name the page element and the section attribute'];
   if (o.mode === 'size')
-    return Number.isInteger(o.maxChars) &&
+    return typeof o.maxChars === 'number' &&
+      Number.isInteger(o.maxChars) &&
       o.maxChars >= 500 &&
       o.maxChars <= 20000
       ? []

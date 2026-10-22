@@ -11,6 +11,10 @@
  */
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
+import type {
+  FastifyDynamicSwaggerOptions,
+  SwaggerTransform,
+} from '@fastify/swagger';
 import type {AgencyConfig} from '../config.js';
 
 declare module 'fastify' {
@@ -139,7 +143,10 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
     ],
     tags: TAGS.map(t => ({...t})),
     // A session needs both the cookie and the CSRF header; a service uses its key alone.
-    security: [{session: [], csrf: []}, {serviceKey: []}],
+    security: [{session: [], csrf: []}, {serviceKey: []}] as Record<
+      string,
+      string[]
+    >[],
     components: {
       securitySchemes: {
         session: {
@@ -188,7 +195,7 @@ export function documentHead(cfg: AgencyConfig, baseUrl: string) {
         ),
       },
     },
-  };
+  } satisfies NonNullable<FastifyDynamicSwaggerOptions['openapi']>;
 }
 
 /** The first path segment after /api/ (or "scim") for each tag. A route may set its own `tags` instead. */
@@ -277,10 +284,10 @@ export function tagFor(url: string): string | undefined {
  * Wraps the zod transform: a route with no `tags` gets its area's tag, a route marked `config: { public: true }` gets no security, and a SCIM route
  * needs the SCIM token. Security follows the gate, so the contract says what the gate does.
  */
-export function withContractDefaults<T extends (arg: any) => any>(
-  transform: T,
-) {
-  return (arg: Parameters<T>[0]) => {
+export function withContractDefaults(
+  transform: SwaggerTransform,
+): SwaggerTransform {
+  return arg => {
     const isPublic = arg.route?.config?.public === true;
     const out = transform(arg);
     const schema = {...(out.schema ?? {})};

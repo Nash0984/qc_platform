@@ -203,7 +203,7 @@ export async function buildApp(d: Deps): Promise<{
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   await app.register(swagger, {
-    openapi: documentHead(d.cfg, d.baseUrl) as any,
+    openapi: documentHead(d.cfg, d.baseUrl),
     exposeHeadRoutes: false,
     transform: withContractDefaults(jsonSchemaTransform),
     transformObject: jsonSchemaTransformObject,
