@@ -26,7 +26,7 @@ const S = [
   'Field work',
   'Determination',
   'File assembly',
-  'Clearance',
+  'Supervisory review',
   'Cleared',
   'Transmitted',
 ];
@@ -239,7 +239,7 @@ test('DO-4.1: the activity report for a reviewer matches the case history, figur
         'Field work': 78, // A 72 and 48, B 48, C 144
         Determination: 48,
         'File assembly': 72,
-        Clearance: 36, // A 24, C 48
+        'Supervisory review': 36, // A 24, C 48
       },
       regionalOutcomes: {approved: 1, returned: 1},
     },
@@ -329,7 +329,7 @@ test('DO-4.1: a case worked through the real stages shows as submitted and clear
     'Field work',
     'Determination',
     'File assembly',
-    'Clearance',
+    'Supervisory review',
   ])
     assert.equal(typeof me.avgHoursInStage[k], 'number', k);
 });

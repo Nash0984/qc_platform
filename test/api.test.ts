@@ -216,7 +216,7 @@ test('step-up: supervisor must re-confirm with a fresh code before clearing', as
   const stale = (await e.call(sup, 'GET', '/api/auth/me')).json;
   assert.equal(stale.stepUpValid, false);
   const cases = (await e.call(rev, 'GET', '/api/cases')).json;
-  // push a case to clearance directly in the database for brevity
+  // push a case to supervisory review directly in the database for brevity
   await e.db.query('UPDATE cases SET stage=4 WHERE id=$1', [cases[0].id]);
   const r = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
     decision: 'cleared',

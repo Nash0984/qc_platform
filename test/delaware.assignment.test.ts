@@ -107,6 +107,6 @@ test('skipping a stage: reviewers cannot; a supervisor needs a reason; the move 
   assert.match(last.reason!, /paper/);
   await assert.rejects(
     w.svc.moveStage(sup, id, 5, 'Straight to cleared', g.summary.version),
-    'second-party review cannot be skipped',
+    'supervisory review cannot be skipped',
   );
 });

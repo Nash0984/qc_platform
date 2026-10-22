@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Tests the review workflow end to end: reviewer completes, supervisor clears as second party, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; and fixed review tasks.
+ * @file Tests the review workflow end to end: reviewer completes, supervisor clears it in supervisory review, director transmits; visibility for statewide and county roles; service adapter limits; transmittal drafting rules; and fixed review tasks.
  * @module workflow.test
  * @see HG-2; Handbook 310 section 1240
  * @remarks
@@ -36,7 +36,7 @@ async function workCase(
   return workCaseFor(w.svc, rev, caseId);
 }
 
-test('full review: reviewer completes, supervisor clears (second-party), director transmits; SoD and step-up enforced', async () => {
+test('full review: reviewer completes, supervisor clears in supervisory review, director transmits; SoD and step-up enforced', async () => {
   const w = await world();
   const {svc} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
@@ -68,12 +68,12 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
     (e: {code?: string}) => e.code === 'gate_open',
   );
 
-  // work two cases through to clearance (one reviewer1, one reviewer1)
+  // work two cases through to supervisory review (one reviewer1, one reviewer1)
   const a = await (async () => {
     const c = mine[1];
     return workCase(w, rev1, c.id);
   })();
-  assert.equal(a.summary.stageName, 'Clearance');
+  assert.equal(a.summary.stageName, 'Supervisory review');
   // the reviewer cannot clear their own case, nor can a reviewer role clear at all
   await assert.rejects(
     () => svc.clearance(rev1, a.summary.id, {decision: 'cleared'}),
@@ -110,7 +110,7 @@ test('full review: reviewer completes, supervisor clears (second-party), directo
     g = await svc.get(rev1, a.summary.id);
   }
   g = await svc.get(rev1, a.summary.id);
-  assert.equal(g.summary.stageName, 'Clearance');
+  assert.equal(g.summary.stageName, 'Supervisory review');
   // reviewers cannot edit once submitted
   await assert.rejects(
     () =>
@@ -420,7 +420,7 @@ test('household size must be a whole number from 1 to 30', async () => {
     );
 });
 
-test('clearance freezes the result; it cannot be changed, and a cleared case with no frozen result is not drafted', async () => {
+test('clearing freezes the result; it cannot be changed, and a cleared case with no frozen result is not drafted', async () => {
   const w = await world();
   const {svc, db} = w;
   const rev1 = await w.P('reviewer1@demo.example'),
@@ -463,7 +463,7 @@ test('clearance freezes the result; it cannot be changed, and a cleared case wit
     () => db.query('DELETE FROM case_results WHERE case_id=$1', [a.summary.id]),
     /cannot be changed/,
   );
-  // A case forced to Cleared without going through clearance has nothing frozen, so it cannot enter a transmittal.
+  // A case forced to Cleared without going through supervisory review has nothing frozen, so it cannot enter a transmittal.
   const b = await workCase(w, rev1, mine[1].id);
   await svc.clearance(sup, b.summary.id, {decision: 'cleared'});
   await db.query(

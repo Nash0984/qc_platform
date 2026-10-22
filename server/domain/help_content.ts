@@ -92,7 +92,7 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
         true,
         [
           'Assigning cases',
-          'Clearance (second-party review)',
+          'Supervisory review',
           'Interim deadlines',
           'Coaching',
         ],

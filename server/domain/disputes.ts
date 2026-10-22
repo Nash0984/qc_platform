@@ -270,7 +270,7 @@ export class DisputeService {
     if (!disposed)
       throw new DomainError(
         'disposed_required',
-        'Enter the date the State disposed of the review (no clearance date is on file)',
+        'Enter the date the State disposed of the review (no date cleared is on file)',
         400,
       );
     const late = daysLate(

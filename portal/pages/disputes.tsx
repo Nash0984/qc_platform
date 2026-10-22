@@ -507,7 +507,7 @@ export default function Disputes() {
             optional
             className="max-w-[12rem]"
             label="Date the State disposed of the review"
-            hint="Disposed means the State gave its final decision on the review. Fill this in only if the review has no clearance date."
+            hint="Disposed means the State gave its final decision on the review. Fill this in only if the review has no date cleared."
             type="date"
             value={f.disposedOn}
             onChange={e => setF({...f, disposedOn: e.target.value})}

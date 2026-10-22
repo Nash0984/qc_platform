@@ -296,7 +296,7 @@ test('DE-10.7: a trainee works a case in the training database; no production da
   );
   const mine = (await w.svc.list(trainee))[0];
   const done = await workCase(w.svc, trainee, mine.id);
-  assert.equal(done.summary.stageName, 'Clearance');
+  assert.equal(done.summary.stageName, 'Supervisory review');
   // Every row the work wrote belongs to the training agency.
   for (const t of ['users', 'cases', 'audit_log', 'case_events']) {
     const other = (

@@ -21,7 +21,7 @@ import {q, type Db} from '../server/db/client.js';
 
 const HASH = 'a'.repeat(64);
 
-/** Freezes a result for a case in the given round, as clearance does. */
+/** Freezes a result for a case in the given round, as supervisory review does. */
 const freeze = (
   db: Db,
   agencyId: string,

@@ -210,8 +210,8 @@ export function registerAnalyticsRoutes(h: Hub): void {
       (SELECT COUNT(*) FROM clearances cl WHERE cl.reviewer_id=u.id AND cl.agency_id=u.agency_id AND cl.decision='returned') AS returned
       FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(d.cfg, 'reviewer')}) LEFT JOIN cases c ON c.reviewer_id=u.id AND c.agency_id=u.agency_id AND c.kind='qc' WHERE u.agency_id=$1${statewide ? '' : ' AND u.supervisor_id=$3'} GROUP BY u.id, u.display_name`,
       statewide
-        ? [d.cfg.agencyId, stageMarks(d.cfg).clearance]
-        : [d.cfg.agencyId, stageMarks(d.cfg).clearance, p.id],
+        ? [d.cfg.agencyId, stageMarks(d.cfg).supervisory_review]
+        : [d.cfg.agencyId, stageMarks(d.cfg).supervisory_review, p.id],
     );
     return rows.map(r => ({
       id: r.id,

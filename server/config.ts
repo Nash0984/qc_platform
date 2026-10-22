@@ -232,7 +232,7 @@ export const AgencyConfigSchema = z.object({
       field_work: z.string(),
       determination: z.string(),
       file_assembly: z.string(),
-      clearance: z.string(),
+      supervisory_review: z.string(),
       cleared: z.string(),
       released: z.string(),
     }),
@@ -243,7 +243,7 @@ export const AgencyConfigSchema = z.object({
     stateHolidays: z.array(z.string()).default([]),
     /** How many days before a case's due date screens start calling it due soon. */
     dueSoonDays: z.number().int().min(1).max(60).default(14),
-    clearance: z.object({
+    supervisoryReview: z.object({
       enabled: z.boolean(),
       scope: z.string(),
       amendmentsRequireRecord: z.boolean(),
@@ -650,8 +650,11 @@ export function validateInvariants(c: AgencyConfig): string[] {
     errs.push(
       `brand.jurisdictionId ${c.brand.jurisdictionId} is not in the jurisdiction list (reference_data/jurisdictions.json); rules cannot be read for it`,
     );
-  if (c.workflow.clearance.enabled && !c.humanGates.some(g => g.id === 'HG-3'))
-    errs.push('clearance enabled but gate HG-3 is missing');
+  if (
+    c.workflow.supervisoryReview.enabled &&
+    !c.humanGates.some(g => g.id === 'HG-3')
+  )
+    errs.push('workflow.supervisoryReview is enabled but gate HG-3 is missing');
   return errs;
 }
 

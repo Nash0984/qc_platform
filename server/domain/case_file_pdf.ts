@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Draws a case file as a printable PDF: the case summary and result, findings, contacts, clearance decisions, narratives and the document list, with page numbers and a stamp saying whether the case is complete.
+ * @file Draws a case file as a printable PDF: the case summary and result, findings, contacts, supervisory review decisions, narratives and the document list, with page numbers and a stamp saying whether the case is complete.
  * @module domain/case_file_pdf
  * @see DB-10
  * @remarks
@@ -154,7 +154,7 @@ export function renderCaseFile(m: CaseFileModel): Promise<Buffer> {
         .moveDown(0.2);
     }
 
-    H('Clearance (second-party review)');
+    H('Supervisory review');
     if (!m.clearances.length) doc.text('No review decisions recorded.');
     for (const c of m.clearances) {
       need(30);
