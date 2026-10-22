@@ -96,7 +96,7 @@ export function Timeliness({go}: {go: (t: string) => void}) {
     <>
       <PageHead
         title="Timeliness"
-        sub={`Each case is due ${S.ref.dispositionDays} calendar days after the end of its sample month. Late cases are listed first.`}
+        sub={`Each case is due ${S.ref!.dispositionDays} calendar days after the end of its sample month. Late cases are listed first.`}
       />
       <Panel className="mb-4">
         <ul

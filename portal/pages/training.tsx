@@ -9,7 +9,7 @@
  * Data handled: Aggregate error figures and corrective-action titles; the signed-in person's own training certificates (module, score, dates).
  * Access: Any signed-in user can open it as a tab of Training; error figures need analytics:read:state, :office or :unit.
  */
-import {S, hasAny, money, fmtD} from '@/lib/api';
+import {S, hasAny, money, fmtD, type Analytics} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {
   Panel,
@@ -31,9 +31,19 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
+type Certificate = {
+  serial: string;
+  moduleCode: string;
+  moduleTitle: string;
+  issuedOn: string;
+  expiresOn?: string | null;
+  status: string;
+  expired?: boolean;
+};
+
 /** Error patterns and the training that answers them. Rank is by error dollars, and no trend is shown because results carry no time series yet. */
 export default function Training({go}: {go: (t: string) => void}) {
-  const an = useApi<any>(
+  const an = useApi<Analytics>(
     hasAny(
       'analytics:read:state',
       'analytics:read:office',
@@ -42,14 +52,19 @@ export default function Training({go}: {go: (t: string) => void}) {
       ? '/api/analytics'
       : null,
   );
-  const ca = useApi<any[]>('/api/corrective-actions');
-  const certs = useApi<any[]>('/api/training/certificates/mine');
+  const ca = useApi<
+    {
+      id: string;
+      title: string;
+      element?: string | number | null;
+      status: string;
+    }[]
+  >('/api/corrective-actions');
+  const certs = useApi<Certificate[]>('/api/training/certificates/mine');
   if (an.loading || ca.loading) return <Loading />;
   if (ca.error) return <ErrorBox e={ca.error} />;
   const elems = an.data
-    ? Object.entries<any>(an.data.byElem).sort(
-        (x, y) => y[1].dollars - x[1].dollars,
-      )
+    ? Object.entries(an.data.byElem).sort((x, y) => y[1].dollars - x[1].dollars)
     : [];
   const total = elems.reduce((s, [, v]) => s + v.dollars, 0) || 1;
   const actions = ca.data ?? [];
@@ -97,7 +112,7 @@ export default function Training({go}: {go: (t: string) => void}) {
               {elems.map(([e, v], i) => (
                 <TableRow key={e}>
                   <TableCell>
-                    {e} {S.ref.ELNAME[e] ?? ''}
+                    {e} {S.ref!.ELNAME[e] ?? ''}
                   </TableCell>
                   <TableCell className="text-right">{v.n}</TableCell>
                   <TableCell className="w-48">

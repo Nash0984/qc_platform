@@ -44,8 +44,29 @@ const SRC = [
 ];
 
 /** The wage data panel. */
+type WageRecord = {
+  periodMonth: string;
+  employer: string;
+  amountCents: number;
+  dataSource: string;
+  route: string;
+};
+type WageComparison = {
+  flagged: boolean;
+  periodMonth: string;
+  wageCents: number;
+  earnedCents: number;
+  differenceCents: number;
+  thresholdCents: number;
+  thresholdSet: boolean;
+};
+
 export function WageData({caseId}: {caseId: string}) {
-  const w = useApi<any>(`/api/cases/${caseId}/wage-data`);
+  const w = useApi<{
+    comparison?: WageComparison | null;
+    hiddenRestrictedRows: number;
+    records: WageRecord[];
+  }>(`/api/cases/${caseId}/wage-data`);
   const [f, setF] = useState({
     employer: '',
     periodMonth: '',
@@ -67,7 +88,7 @@ export function WageData({caseId}: {caseId: string}) {
   ]);
   if (w.loading) return <Loading />;
   if (w.error) return <ErrorBox e={w.error} />;
-  const cmp = w.data.comparison;
+  const cmp = w.data!.comparison;
   const add = async () => {
     try {
       await api('POST', `/api/cases/${caseId}/wage-data`, {
@@ -102,16 +123,16 @@ export function WageData({caseId}: {caseId: string}) {
               : 'Your State has not set a limit yet, so nothing is flagged.'}
           </p>
         ))}
-      {w.data.hiddenRestrictedRows > 0 && (
+      {w.data!.hiddenRestrictedRows > 0 && (
         <p className="mb-2 text-sm text-muted-foreground">
-          {w.data.hiddenRestrictedRows === 1
+          {w.data!.hiddenRestrictedRows === 1
             ? '1 wage row from the IRS or SSA is'
-            : `${w.data.hiddenRestrictedRows} wage rows from the IRS or SSA are`}{' '}
+            : `${w.data!.hiddenRestrictedRows} wage rows from the IRS or SSA are`}{' '}
           hidden and left out of the comparison while your State has that data
           turned off.
         </p>
       )}
-      {!w.data.records.length ? (
+      {!w.data!.records.length ? (
         <Empty>No wage data on file for this case.</Empty>
       ) : (
         <div className="overflow-x-auto">
@@ -126,7 +147,7 @@ export function WageData({caseId}: {caseId: string}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {w.data.records.map((r: any, i: number) => (
+              {w.data!.records.map((r, i) => (
                 <TableRow key={i}>
                   <TableCell>{r.periodMonth}</TableCell>
                   <TableCell>{r.employer}</TableCell>

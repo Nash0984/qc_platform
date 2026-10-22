@@ -39,16 +39,45 @@ const num = (v: number | null | undefined, d = 1, none = 'None') =>
 /** True when every figure in the table would be zero or blank, so a one-line note can stand in for it. */
 const allZero = (vals: (number | null | undefined)[]) => vals.every(v => !v);
 
+type ReviewerRow = {
+  reviewerId: string;
+  name: string;
+  open: number;
+  submitted: number;
+  cleared: number;
+  returnedForRework: number;
+  submittedLate: number;
+  overdueOpen: number;
+  avgCycleDays: number | null;
+  avgHoursInStage: Record<string, number | null>;
+  regionalOutcomes: Record<string, number | undefined>;
+};
+type MonthRow = {
+  month: string;
+  submitted: number;
+  returned: number;
+  avgReviewDays: number | null;
+  returnedRate: number | null;
+};
+type ErrorTypeRow = {
+  reviewerId: string;
+  name: string;
+  reviews: number;
+  byElement: Record<string, {n: number; dollars: number}>;
+  byCause: Record<string, number>;
+};
+
 function Activity({q}: {q: string}) {
-  const {data, error, loading} = useApi<any>(`/api/reports/reviewers?${q}`, [
-    q,
-  ]);
+  const {
+    data: raw,
+    error,
+    loading,
+  } = useApi<{reviewers: ReviewerRow[]}>(`/api/reports/reviewers?${q}`, [q]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const data = raw!;
   const stages = [
-    ...new Set(
-      (data.reviewers as any[]).flatMap(r => Object.keys(r.avgHoursInStage)),
-    ),
+    ...new Set(data.reviewers.flatMap(r => Object.keys(r.avgHoursInStage))),
   ];
   return (
     <>
@@ -75,7 +104,7 @@ function Activity({q}: {q: string}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.reviewers.map((r: any) => (
+              {data.reviewers.map(r => (
                 <TableRow key={r.reviewerId}>
                   <TableCell className="font-medium">{r.name}</TableCell>
                   <TableCell className="text-right">{r.open}</TableCell>
@@ -109,9 +138,7 @@ function Activity({q}: {q: string}) {
       </Panel>
       {stages.length > 0 &&
         (allZero(
-          data.reviewers.flatMap((r: any) =>
-            stages.map(s => r.avgHoursInStage[s]),
-          ),
+          data.reviewers.flatMap(r => stages.map(s => r.avgHoursInStage[s])),
         ) ? (
           <p className="mb-4 text-base">
             <b>Average hours in each stage:</b> no case left a stage in these
@@ -135,7 +162,7 @@ function Activity({q}: {q: string}) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.reviewers.map((r: any) => (
+                {data.reviewers.map(r => (
                   <TableRow key={r.reviewerId}>
                     <TableCell>{r.name}</TableCell>
                     {stages.map(s => (
@@ -150,7 +177,7 @@ function Activity({q}: {q: string}) {
           </Panel>
         ))}
       {allZero(
-        data.reviewers.flatMap((r: any) =>
+        data.reviewers.flatMap(r =>
           ['approved', 'returned', 'disagreement'].map(
             k => r.regionalOutcomes[k],
           ),
@@ -172,7 +199,7 @@ function Activity({q}: {q: string}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.reviewers.map((r: any) => (
+              {data.reviewers.map(r => (
                 <TableRow key={r.reviewerId}>
                   <TableCell>{r.name}</TableCell>
                   {['approved', 'returned', 'disagreement'].map(k => (
@@ -190,9 +217,14 @@ function Activity({q}: {q: string}) {
   );
 }
 function Monthly({q}: {q: string}) {
-  const {data, error, loading} = useApi<any>(`/api/reports/monthly?${q}`, [q]);
+  const {
+    data: raw,
+    error,
+    loading,
+  } = useApi<{months: MonthRow[]}>(`/api/reports/monthly?${q}`, [q]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const data = raw!;
   return (
     <Panel
       title="Review time and returns by month"
@@ -219,7 +251,7 @@ function Monthly({q}: {q: string}) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.months.map((m: any) => (
+            {data.months.map(m => (
               <TableRow key={m.month}>
                 <TableCell>{fmtM(m.month)}</TableCell>
                 <TableCell className="text-right">{m.submitted}</TableCell>
@@ -241,16 +273,22 @@ function Monthly({q}: {q: string}) {
   );
 }
 function ErrorTypes({q}: {q: string}) {
-  const {data, error, loading} = useApi<any>(`/api/reports/error-types?${q}`, [
-    q,
-  ]);
+  const {
+    data: raw,
+    error,
+    loading,
+  } = useApi<{notice: string; reviewers: ErrorTypeRow[]}>(
+    `/api/reports/error-types?${q}`,
+    [q],
+  );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const data = raw!;
   return (
     <>
       <Banner tone="warn">{data.notice}</Banner>
       <div className="mt-4 space-y-3">
-        {data.reviewers.map((r: any) => (
+        {data.reviewers.map(r => (
           <Panel
             key={r.reviewerId}
             title={r.name}
@@ -268,7 +306,7 @@ function ErrorTypes({q}: {q: string}) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {Object.entries<any>(r.byElement).map(([k, v]) => (
+                  {Object.entries(r.byElement).map(([k, v]) => (
                     <TableRow key={k}>
                       <TableCell>{k}</TableCell>
                       <TableCell className="text-right">{v.n}</TableCell>

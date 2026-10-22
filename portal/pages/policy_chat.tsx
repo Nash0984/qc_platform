@@ -47,6 +47,31 @@ type Turn = {
   state: 'waiting' | 'sources' | 'done' | 'failed';
   problem?: string;
 };
+/** What the answer stream sends with each event. */
+type StreamData = {
+  passages?: Passage[];
+  computed?: Computed[];
+  threadId?: string;
+  id?: string;
+  answer?: string | null;
+  mode?: string;
+  provider?: string;
+  modelRejected?: string;
+  notCoveredBySources?: string[];
+  auditHead?: string;
+  message?: string;
+};
+type ThreadRow = {
+  id: string;
+  title: string;
+  lastAt?: string | null;
+  startedAt: string;
+};
+type Thread = {
+  id: string;
+  caseId?: string | null;
+  exchanges: (Omit<Turn, 'key' | 'state' | 'id'> & {id: string})[];
+};
 const SUGGESTIONS = [
   'What is the standard deduction for a household?',
   'How does the excess shelter deduction work?',
@@ -62,7 +87,7 @@ const DECISIONS: {key: 'used' | 'not_useful' | 'wrong'; label: string}[] = [
 /** Reads the server's event stream: sources first, the finished answer last, or a problem. */
 async function askStream(
   body: object,
-  on: (event: string, data: any) => void,
+  on: (event: string, data: StreamData) => void,
 ): Promise<void> {
   const res = await fetch('/api/policy-chat/ask-stream', {
     method: 'POST',
@@ -74,7 +99,7 @@ async function askStream(
     body: JSON.stringify(body),
   });
   if (!res.ok || !res.body) {
-    let j: any = null;
+    let j: {message?: string} | null = null;
     try {
       j = await res.json();
     } catch {
@@ -282,7 +307,7 @@ export default function PolicyChat() {
     provider?: string;
     modelConfigured?: boolean;
   }>('/api/policy-chat/status');
-  const threads = useApi<any[]>('/api/policy-chat/threads', [
+  const threads = useApi<ThreadRow[]>('/api/policy-chat/threads', [
     threadId,
     turns.length,
   ]);
@@ -382,12 +407,12 @@ export default function PolicyChat() {
   };
   const openThread = async (id: string) => {
     try {
-      const t = await api<any>('GET', `/api/policy-chat/threads/${id}`);
+      const t = await api<Thread>('GET', `/api/policy-chat/threads/${id}`);
       setThreadId(t.id);
       setCaseId(t.caseId ?? '');
       setShowList(false);
       setTurns(
-        t.exchanges.map((x: any) => ({
+        t.exchanges.map(x => ({
           key: x.id,
           id: x.id,
           question: x.question,

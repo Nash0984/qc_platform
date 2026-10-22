@@ -11,7 +11,7 @@
  * Access: dispute:respond or dispute:decide to open the page. Starting and recording the clock follows the server; requesting arbitration, closing and recording the decision need dispute:decide with step-up.
  */
 import {useState} from 'react';
-import {api, has, fmtD, marks, cite} from '@/lib/api';
+import {api, has, fmtD, marks, cite, type Case} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {
   Chip,
@@ -52,7 +52,38 @@ import {
 import {toast} from 'sonner';
 import {fmtLong, plural} from '@/lib/terms';
 
-const clockChip = (d: any) => {
+type DisputeClock = {
+  status: string;
+  windowOpen: boolean;
+  overdue: boolean;
+  daysRemaining: number;
+};
+type DisputeDetail = DisputeClock & {
+  lastDay: string;
+  extendedFrom?: string | null;
+  letterReceived: string;
+  daysLateDisposition: number;
+  letters: {received: string; finding: string}[];
+  packet: Record<string, boolean>;
+  packetItems: string[];
+  requestDate: string;
+  requestBasis?: string;
+  regionCopiedOn: string;
+  requestReason?: string;
+  decision?: string;
+  decisionDate: string;
+  decisionNote?: string | null;
+  closedReason?: string | null;
+};
+type DisputeRow = DisputeClock & {
+  id: string;
+  reviewNo: string;
+  office: string;
+  letterReceived: string;
+  lastDay: string;
+};
+
+const clockChip = (d: DisputeClock) => {
   if (d.status !== 'Informal resolution')
     return <Chip tone="neutral">{d.status}</Chip>;
   if (!d.windowOpen) return <Chip tone="bad">No time left to request</Chip>;
@@ -79,11 +110,11 @@ function Detail({
   reload: () => void;
 }) {
   const {
-    data: d,
+    data,
     error,
     loading,
     reload: again,
-  } = useApi<any>(`/api/disputes/${id}`);
+  } = useApi<DisputeDetail>(`/api/disputes/${id}`);
   const stepUp = useStepUp();
   const [f, setF] = useState({
     requestDate: '',
@@ -108,6 +139,7 @@ function Detail({
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const decide = has('dispute:decide');
+  const d = data!;
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
@@ -140,7 +172,7 @@ function Detail({
       </p>
       <Panel title="Regional Office findings">
         <ul className="space-y-1 text-sm">
-          {d.letters.map((l: any, i: number) => (
+          {d.letters.map((l, i) => (
             <li key={i}>
               <span className="mono text-xs">{fmtD(l.received)}</span> ·{' '}
               {l.finding}
@@ -385,8 +417,8 @@ function Detail({
 }
 
 export default function Disputes() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/disputes');
-  const cases = useApi<any[]>('/api/cases');
+  const {data, error, loading, reload} = useApi<DisputeRow[]>('/api/disputes');
+  const cases = useApi<Case[]>('/api/cases');
   const [open, setOpen] = useState<string | null>(null);
   const [f, setF] = useState({
     caseId: '',
@@ -405,9 +437,7 @@ export default function Disputes() {
   ]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const eligible = (cases.data ?? []).filter(
-    (c: any) => c.stage >= marks().cleared,
-  );
+  const eligible = (cases.data ?? []).filter(c => c.stage >= marks().cleared);
   return (
     <>
       <PageHead
@@ -427,12 +457,12 @@ export default function Disputes() {
           check={chk}
           onSubmit={chk.submit(async () => {
             try {
-              const b: any = {
+              const b: Record<string, string> = {
                 letterReceived: f.letterReceived,
                 finding: f.finding.trim(),
               };
               if (f.disposedOn) b.disposedOn = f.disposedOn;
-              const r: any = await api(
+              const r = await api<{id: string}>(
                 'POST',
                 `/api/cases/${f.caseId}/disputes`,
                 b,
@@ -459,7 +489,7 @@ export default function Disputes() {
             placeholder="Choose a cleared review"
             value={f.caseId}
             onChange={v => setF({...f, caseId: v})}
-            options={eligible.map((c: any) => ({
+            options={eligible.map(c => ({
               value: c.id,
               label: `${c.reviewNo} · ${c.head}`,
             }))}

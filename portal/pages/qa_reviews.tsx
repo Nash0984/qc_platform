@@ -72,22 +72,46 @@ const BLANK = {
   homeless: false,
 };
 
+type Draw = {
+  id: string;
+  period: string;
+  source: string;
+  perWorkerCount: number;
+  poolSize: number;
+  excludedQc: number;
+  drawn: number;
+};
+type DrawReviews = {
+  workers: {workerRef: string; target: number; drawn: number; done: number}[];
+  reviews: {
+    id: string;
+    workerRef: string;
+    reviewNo?: string | null;
+    source: string;
+    caseRef?: string | null;
+    office?: string | null;
+    status: string;
+    caseId?: string | null;
+  }[];
+};
+
 export default function QaReviews({go}: {go: (t: string) => void}) {
   const settings = useApi<{perWorkerCount: number | null}>('/api/qa/settings');
-  const draws = useApi<any[]>('/api/qa/draws');
+  const draws = useApi<Draw[]>('/api/qa/draws');
   const [count, setCount] = useState('');
   const [period, setPeriod] = useState(thisMonth());
   const [source, setSource] = useState('extract');
   const [rows, setRows] = useState('');
   const [viewed, setViewed] = useState('');
-  const reviews = useApi<any>(
+  const reviews = useApi<DrawReviews>(
     viewed ? `/api/qa/reviews?period=${viewed}` : null,
   );
-  const people = useApi<any[]>('/api/coaching');
+  const people = useApi<{id: string; name: string}[]>('/api/coaching');
   const [starting, setStarting] = useState<string | null>(null);
   const [recording, setRecording] = useState<string | null>(null);
-  const [f, setF] = useState<any>(BLANK);
-  const set = (k: string, v: any) => setF({...f, [k]: v});
+  const [f, setF] = useState(BLANK);
+  const set = (k: keyof typeof BLANK, v: string | boolean) =>
+    setF({...f, [k]: v});
   const perWorker = settings.data?.perWorkerCount ?? null;
   const n = Number(count);
   const countChk = useCheck([
@@ -140,7 +164,10 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
         };
       });
     try {
-      const r = await api('POST', '/api/qa/pool', {period, rows: parsed});
+      const r = await api<{loaded: number}>('POST', '/api/qa/pool', {
+        period,
+        rows: parsed,
+      });
       toast.success(`${r.loaded} cases loaded for ${fmtM(period)}`);
       setRows('');
     } catch (e) {
@@ -162,16 +189,20 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
       homeless: f.homeless,
     };
     try {
-      const r = await api('POST', `/api/qa/reviews/${starting}/start`, {
-        reviewerId: f.reviewerId,
-        caseNumber: f.caseNumber,
-        type: f.type,
-        office: f.office,
-        head: f.head,
-        program: f.program,
-        participation: f.participation,
-        ew,
-      });
+      const r = await api<{caseId: string}>(
+        'POST',
+        `/api/qa/reviews/${starting}/start`,
+        {
+          reviewerId: f.reviewerId,
+          caseNumber: f.caseNumber,
+          type: f.type,
+          office: f.office,
+          head: f.head,
+          program: f.program,
+          participation: f.participation,
+          ew,
+        },
+      );
       toast.success('Review started and assigned');
       setStarting(null);
       setF(BLANK);
@@ -183,7 +214,11 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
   };
   const draw = async () => {
     try {
-      const r = await api('POST', '/api/qa/draws', {period, source});
+      const r = await api<{drawn: number; workers: number}>(
+        'POST',
+        '/api/qa/draws',
+        {period, source},
+      );
       toast.success(`${r.drawn} reviews drawn for ${r.workers} workers`);
       void draws.reload();
       setViewed(period);
@@ -349,7 +384,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {reviews.data.workers.map((w: any) => (
+                {reviews.data.workers.map(w => (
                   <TableRow key={w.workerRef}>
                     <TableCell>{w.workerRef}</TableCell>
                     <TableCell>{w.target}</TableCell>
@@ -382,7 +417,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {reviews.data.reviews.map((r: any) => (
+                {reviews.data.reviews.map(r => (
                   <TableRow key={r.id}>
                     <TableCell>{r.workerRef}</TableCell>
                     <TableCell>
@@ -419,7 +454,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
                             setF({
                               ...BLANK,
                               caseNumber:
-                                r.source === 'upload' ? r.caseRef : '',
+                                r.source === 'upload' ? (r.caseRef ?? '') : '',
                               office: r.office ?? '',
                             });
                           }}
@@ -456,7 +491,7 @@ export default function QaReviews({go}: {go: (t: string) => void}) {
               label="Reviewer"
               value={f.reviewerId}
               onChange={v => set('reviewerId', v)}
-              options={(people.data ?? []).map((u: any) => ({
+              options={(people.data ?? []).map(u => ({
                 value: u.id,
                 label: u.name,
               }))}

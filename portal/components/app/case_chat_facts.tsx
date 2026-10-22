@@ -48,6 +48,17 @@ const parse = (s: string): boolean | number | string =>
         ? Number(s)
         : s;
 
+type ChatFact = {
+  id: string;
+  factKey?: string | null;
+  memberId?: string | null;
+  value: string;
+  status: string;
+  statement: string;
+  proposedBy: string;
+  decidedBy?: string | null;
+};
+
 export default function CaseChatFacts({
   caseId,
   canWork,
@@ -59,8 +70,10 @@ export default function CaseChatFacts({
   members: string[];
   onApplied: () => void;
 }) {
-  const list = useApi<any[]>(`/api/cases/${caseId}/chat-facts`, [caseId]);
-  const cat = useApi<any[]>('/api/chat-facts/catalogue');
+  const list = useApi<ChatFact[]>(`/api/cases/${caseId}/chat-facts`, [caseId]);
+  const cat = useApi<{scope: string; key: string; label: string}[]>(
+    '/api/chat-facts/catalogue',
+  );
   const [kind, setKind] = useState('household');
   const [key, setKey] = useState('');
   const [member, setMember] = useState('');

@@ -45,9 +45,19 @@ const WORD: Record<string, string> = {
   expired: 'Ran out',
 };
 
+type BreakGlassRow = {
+  id: string;
+  status: string;
+  reason: string;
+  approvals: number;
+  createdAt: string;
+  expiresAt: string | null;
+};
+
 /** Emergency account: two different people must approve before it switches on, and it switches off by itself. */
 export default function BreakGlass() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/break-glass');
+  const {data, error, loading, reload} =
+    useApi<BreakGlassRow[]>('/api/break-glass');
   const st = useApi<{
     configured: boolean;
     accountExists: boolean;

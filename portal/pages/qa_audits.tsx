@@ -50,7 +50,31 @@ const TYPES: Record<string, string> = {
   peer: 'Peer reviewer',
 };
 
-function Result({a, done}: {a: any; done: () => void}) {
+type Audit = {
+  id: string;
+  reviewNo: string;
+  office: string;
+  reviewer?: string;
+  auditorType: string;
+  auditor?: string | null;
+  status: string;
+  score?: number | null;
+  escalate?: boolean;
+  result?: string | null;
+};
+type Person = {id: string; name: string};
+type FeedbackReport = {
+  groups: {
+    reviewerId: string;
+    reviewer: string;
+    month: string;
+    count: number;
+    averageScore: number;
+    escalated: number;
+  }[];
+};
+
+function Result({a, done}: {a: Audit; done: () => void}) {
   const [f, setF] = useState({
     score: '',
     result: '',
@@ -136,12 +160,16 @@ function Result({a, done}: {a: any; done: () => void}) {
 
 function Audits({lead}: {lead: boolean}) {
   const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
-  const rows = useApi<any[]>(`/api/qa/audits?period=${period}`, [period]);
-  const auditors = useApi<any[]>(lead ? '/api/qa/auditors' : null);
+  const rows = useApi<Audit[]>(`/api/qa/audits?period=${period}`, [period]);
+  const auditors = useApi<Person[]>(lead ? '/api/qa/auditors' : null);
   const [open, setOpen] = useState<string | null>(null);
   const draw = async () => {
     try {
-      const r = await api<any>('POST', '/api/qa/audits/draw', {period});
+      const r = await api<{finishedReviews: number}>(
+        'POST',
+        '/api/qa/audits/draw',
+        {period},
+      );
       toast.success(`Drawn from ${r.finishedReviews} finished reviews`);
       void rows.reload();
     } catch (e) {
@@ -255,7 +283,9 @@ function Audits({lead}: {lead: boolean}) {
 }
 
 function Shares() {
-  const s = useApi<any[]>('/api/qa/audit-settings');
+  const s = useApi<{auditorType: string; percent: number}[]>(
+    '/api/qa/audit-settings',
+  );
   const [v, setV] = useState<Record<string, string>>({});
   if (s.loading) return <Loading />;
   if (s.error) return <ErrorBox e={s.error} />;
@@ -296,9 +326,9 @@ function Shares() {
 }
 
 function Feedback() {
-  const rep = useApi<any>('/api/qa/feedback/report');
-  const people = useApi<any[]>('/api/coaching');
-  const audits = useApi<any[]>('/api/qa/audits');
+  const rep = useApi<FeedbackReport>('/api/qa/feedback/report');
+  const people = useApi<Person[]>('/api/coaching');
+  const audits = useApi<Audit[]>('/api/qa/audits');
   const [f, setF] = useState({
     reviewerId: '',
     score: '',
@@ -351,7 +381,7 @@ function Feedback() {
           label="Reviewer"
           value={f.reviewerId}
           onChange={v => setF({...f, reviewerId: v})}
-          options={(people.data ?? []).map((u: any) => ({
+          options={(people.data ?? []).map(u => ({
             value: u.id,
             label: u.name,
           }))}
@@ -393,7 +423,7 @@ function Feedback() {
         </Actions>
       </Form>
       <h3 className="mb-1 text-lg font-bold">By reviewer and month</h3>
-      {!rep.data.groups.length ? (
+      {!rep.data!.groups.length ? (
         <Empty>No feedback yet.</Empty>
       ) : (
         <div className="overflow-x-auto">
@@ -408,7 +438,7 @@ function Feedback() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rep.data.groups.map((g: any) => (
+              {rep.data!.groups.map(g => (
                 <TableRow key={g.reviewerId + g.month}>
                   <TableCell>{g.reviewer}</TableCell>
                   <TableCell>{fmtM(g.month)}</TableCell>
