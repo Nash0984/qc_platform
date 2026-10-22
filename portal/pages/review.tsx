@@ -10,7 +10,14 @@
  * Access: case:clear. The count of cases close to review needs a case read permission.
  */
 import {useApi} from '@/lib/hooks';
-import {S, money, marks, clearanceQueue, type Case} from '@/lib/api';
+import {
+  S,
+  money,
+  marks,
+  clearanceQueue,
+  type Case,
+  type HitlTask,
+} from '@/lib/api';
 import {clearanceStage, inSentence} from '@/lib/terms';
 import {canCases} from '@/components/app/shell';
 import {
@@ -33,7 +40,7 @@ import {Button} from '@/components/ui/button';
 
 const FIND = ['', '', 'Overissuance', 'Underissuance', 'Ineligible'];
 export default function Review({go}: {go: (t: string) => void}) {
-  const {data, error, loading} = useApi<any[]>('/api/hitl');
+  const {data, error, loading} = useApi<HitlTask[]>('/api/hitl');
   const cs = useApi<Case[]>(canCases() ? '/api/cases' : null);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
@@ -76,7 +83,7 @@ export default function Review({go}: {go: (t: string) => void}) {
                 <>
                   {' '}
                   {near} {near === 1 ? 'case is' : 'cases are'} at{' '}
-                  {S.ref.stages[marks().clearance - 1]} now.
+                  {S.ref!.stages[marks().clearance - 1]} now.
                 </>
               )}{' '}
               <a

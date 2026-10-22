@@ -11,7 +11,12 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, errText} from '@/lib/api';
+import {
+  api,
+  errText,
+  type InterpreterOption,
+  type InterpreterOptions,
+} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Actions, CheckRow, Form, TextField} from '@/components/app/form';
 import {Panel} from '@/components/app/bits';
@@ -23,7 +28,15 @@ const LISTS: [string, string, string][] = [
 ];
 const err = (e: unknown) => toast.error(errText(e));
 
-function Row({kind, o, reload}: {kind: string; o: any; reload: () => void}) {
+function Row({
+  kind,
+  o,
+  reload,
+}: {
+  kind: string;
+  o: InterpreterOption;
+  reload: () => void;
+}) {
   const [label, setLabel] = useState(o.label);
   const [order, setOrder] = useState(String(o.sortOrder));
   const save = async (enabled: boolean) => {
@@ -124,7 +137,7 @@ export function InterpreterLists({
   data,
   reload,
 }: {
-  data: any;
+  data: InterpreterOptions | undefined | null;
   reload: () => void;
 }) {
   return (
@@ -137,7 +150,7 @@ export function InterpreterLists({
           className="mb-4"
         >
           <ul className="divide-y">
-            {(data?.[key] ?? []).map((o: any) => (
+            {(data?.[key as keyof InterpreterOptions] ?? []).map(o => (
               <Row
                 key={o.code + o.label + o.enabled + o.sortOrder}
                 kind={kind}

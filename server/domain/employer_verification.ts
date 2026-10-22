@@ -100,7 +100,7 @@ export class EmployerVerificationService {
     await this.docs.caseFor(p, caseId, action);
   }
   private async settings() {
-    return one<any>(
+    return one<{offered: boolean; wording: string}>(
       this.db,
       'SELECT consent_verification_offered AS offered, consent_letter_wording AS wording FROM income_settings WHERE agency_id=$1',
       [this.t],
@@ -115,7 +115,21 @@ export class EmployerVerificationService {
       );
   }
   private async activeConsent(caseId: string, consentId: string) {
-    const c = await one<any>(
+    const c = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      person_name: string;
+      method: 'written' | 'verbal' | 'electronic';
+      given_on: Date;
+      expires_on: Date | null;
+      status: 'active' | 'withdrawn';
+      note: string | null;
+      recorded_by: string;
+      withdrawn_on: Date | null;
+      withdrawn_by: string | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM income_consents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
       [consentId, this.t, caseId],
@@ -139,12 +153,44 @@ export class EmployerVerificationService {
 
   async forCase(p: Principal, caseId: string) {
     await this.need(p, caseId, 'employer.read', false);
-    const consents = await q<any>(
+    const consents = await q<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      person_name: string;
+      method: 'written' | 'verbal' | 'electronic';
+      given_on: Date;
+      expires_on: Date | null;
+      status: 'active' | 'withdrawn';
+      note: string | null;
+      recorded_by: string;
+      withdrawn_on: Date | null;
+      withdrawn_by: string | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM income_consents WHERE agency_id=$1 AND case_id=$2 ORDER BY created_at',
       [this.t, caseId],
     );
-    const reqs = await q<any>(
+    const reqs = await q<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      income_id: string;
+      consent_id: string;
+      employer_name: string;
+      channel: 'mail' | 'email' | 'portal' | 'phone';
+      letter_body: string | null;
+      sent_on: Date;
+      status: 'sent' | 'answered' | 'no_answer';
+      answered_on: Date | null;
+      response_amount_cents: number | null;
+      response_note: string | null;
+      recorded_by: string;
+      answered_by: string | null;
+      created_at: Date;
+      income_label: string;
+    }>(
       this.db,
       'SELECT r.*, s.label AS income_label FROM employer_requests r JOIN income_sources s ON s.id=r.income_id WHERE r.agency_id=$1 AND r.case_id=$2 ORDER BY r.created_at',
       [this.t, caseId],
@@ -232,7 +278,7 @@ export class EmployerVerificationService {
   ) {
     await this.need(p, caseId, 'employer.consent.withdraw', true);
     const b = Withdraw.parse(input);
-    const r = await one<any>(
+    const r = await one<{id: string}>(
       this.db,
       "UPDATE income_consents SET status='withdrawn', withdrawn_on=$4, withdrawn_by=$5, note=COALESCE(note || ' | ', '') || $6 WHERE id=$1 AND agency_id=$2 AND case_id=$3 AND status='active' RETURNING id",
       [consentId, this.t, caseId, this.today(), p.id, 'Withdrawn: ' + b.note],
@@ -266,7 +312,7 @@ export class EmployerVerificationService {
         409,
       );
     const c = await this.activeConsent(caseId, b.consentId);
-    const line = await one<any>(
+    const line = await one<{label: string}>(
       this.db,
       'SELECT label FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3',
       [b.incomeId, this.t, caseId],
@@ -297,7 +343,7 @@ export class EmployerVerificationService {
     const b = Request.parse(input);
     await this.activeConsent(caseId, b.consentId);
     if (
-      !(await one<any>(
+      !(await one<{x: number}>(
         this.db,
         'SELECT 1 AS x FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3',
         [b.incomeId, this.t, caseId],
@@ -356,7 +402,24 @@ export class EmployerVerificationService {
         'The date of the answer cannot be in the future',
         422,
       );
-    const r = await one<any>(
+    const r = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      income_id: string;
+      consent_id: string;
+      employer_name: string;
+      channel: 'mail' | 'email' | 'portal' | 'phone';
+      letter_body: string | null;
+      sent_on: Date;
+      status: 'sent' | 'answered' | 'no_answer';
+      answered_on: Date | null;
+      response_amount_cents: number | null;
+      response_note: string | null;
+      recorded_by: string;
+      answered_by: string | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM employer_requests WHERE id=$1 AND agency_id=$2 AND case_id=$3',
       [requestId, this.t, caseId],

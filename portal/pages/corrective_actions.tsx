@@ -107,8 +107,8 @@ export default function CorrectiveActions() {
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF({...f, [k]: e.target.value});
   // Element codes come from FNS Handbook 310; each is listed with its plain name so nobody has to know the number.
-  const elOpts = (S.ref?.ELEMS ?? []).flatMap((g: any) =>
-    g[1].map((e: any) => ({value: String(e[0]), label: `${e[0]} ${e[1]}`})),
+  const elOpts = (S.ref?.ELEMS ?? []).flatMap(g =>
+    g[1].map(e => ({value: String(e[0]), label: `${e[0]} ${e[1]}`})),
   );
   const elName = (code?: string | null) =>
     code ? `${code} ${S.ref?.ELNAME?.[code] ?? ''}`.trim() : '';

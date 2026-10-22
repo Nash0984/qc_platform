@@ -15,6 +15,8 @@ import {createServer, type Server} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {SignJWT, exportJWK, generateKeyPair} from 'jose';
 import {apiEnv} from './support.js';
+import type {AgencyConfig} from '../server/config.js';
+import type {AddressInfo} from 'node:net';
 
 const CLIENT = 'qc-platform-test';
 const {publicKey, privateKey} = await generateKeyPair('RS256');
@@ -28,7 +30,7 @@ const jwk = {
 
 /** A stand-in provider: discovery document and published keys, nothing else. */
 const idp: Server = createServer((req, res) => {
-  const base = `http://127.0.0.1:${(idp.address() as any).port}`;
+  const base = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
   res.setHeader('content-type', 'application/json');
   if (req.url === '/.well-known/openid-configuration')
     return res.end(
@@ -49,10 +51,10 @@ const idp: Server = createServer((req, res) => {
 });
 await new Promise<void>(r => idp.listen(0, '127.0.0.1', r));
 after(() => idp.close());
-const ISSUER = `http://127.0.0.1:${(idp.address() as any).port}`;
+const ISSUER = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
 
 async function world() {
-  const e = await apiEnv((c: any) => {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.auth.oidc.providers = [
       {
         id: 'test',
@@ -67,7 +69,7 @@ async function world() {
     c.outboundHosts = [new URL(ISSUER).host];
   });
   const uid = (
-    await e.db.query<any>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
   ).rows[0].id as string;
@@ -79,7 +81,7 @@ async function world() {
   await e.auth.newSession(uid, 'full', {});
   const sessions = async () =>
     (
-      await e.db.query<any>(
+      await e.db.query<{1: unknown}>(
         'SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
         [uid],
       )
@@ -118,7 +120,7 @@ test('a valid logout token ends every session of that person, with no cookie or 
   assert.equal(r.headers['cache-control'], 'no-store');
   assert.equal(await sessions(), 0);
   const a = (
-    await e.db.query<any>(
+    await e.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='auth.backchannel_logout' AND outcome='success'",
     )
   ).rows;
@@ -140,7 +142,7 @@ test('refused: wrong audience, wrong issuer, another key, a nonce, no logout eve
   for (const t of bad) assert.equal((await post(t)).statusCode, 400);
   assert.equal(await sessions(), 2);
   const denies = (
-    await e.db.query<any>(
+    await e.db.query<{1: unknown}>(
       "SELECT 1 FROM audit_log WHERE action='auth.backchannel_logout' AND outcome='deny'",
     )
   ).rows.length;

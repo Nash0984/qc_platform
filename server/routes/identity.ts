@@ -20,7 +20,7 @@ export function registerIdentityRoutes(
     principalOf: (req: FastifyRequest) => Promise<Principal>;
   },
 ): void {
-  const id = (req: FastifyRequest) => (req.params as any).id as string;
+  const id = (req: FastifyRequest) => (req.params as {id: string}).id as string;
   app.post('/api/cases/:id/members', async req =>
     d.svc.addMembers(await d.principalOf(req), id(req), req.body),
   );
@@ -38,6 +38,6 @@ export function registerIdentityRoutes(
     d.svc.unlink(await d.principalOf(req), id(req), req.body),
   );
   app.get('/api/persons/:no', async req =>
-    d.svc.person(await d.principalOf(req), (req.params as any).no),
+    d.svc.person(await d.principalOf(req), (req.params as {no: string}).no),
   );
 }

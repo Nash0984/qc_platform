@@ -13,12 +13,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {apiEnv, type Jar} from './support.js';
 import {DEMO_PASSWORD} from '../tools/demo/seed.js';
+import type {AgencyConfig} from '../server/config.js';
 
 const BG = 'breakglass@demo.example';
 const BG_PW = 'Correct-Horse-Battery-Staple-42!';
 
-async function withBreakGlass(mut?: (c: any) => void) {
-  const e = await apiEnv((c: any) => {
+async function withBreakGlass(mut?: (c: AgencyConfig) => void) {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.breakGlass = {email: BG, maxHours: 4};
     mut?.(c);
   });
@@ -62,7 +63,7 @@ test('the break-glass administrator is sent to register a passkey or security ke
     403,
   );
   const denies = (
-    await e.db.query<any>(
+    await e.db.query<{1: unknown}>(
       "SELECT 1 FROM audit_log WHERE action='auth.mfa' AND outcome='deny'",
     )
   ).rows.length;
@@ -96,7 +97,7 @@ test('an authenticator app already set up does not count for a key-only account;
     403,
   );
   const d = (
-    await e.db.query<any>(
+    await e.db.query<{1: unknown}>(
       "SELECT 1 FROM audit_log WHERE action='auth.mfa' AND outcome='deny'",
     )
   ).rows.length;

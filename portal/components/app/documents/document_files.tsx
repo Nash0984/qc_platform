@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText, fmtD} from '@/lib/api';
+import {api, has, errText, fmtD, type CaseDocument} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Actions, TextField} from '@/components/app/form';
@@ -37,10 +37,11 @@ const STATE: Record<string, string> = {
 
 async function save(docId: string, version: number) {
   try {
-    const r = await api<any>(
-      'GET',
-      `/api/documents/${docId}/content?version=${version}`,
-    );
+    const r = await api<{
+      contentBase64: string;
+      mediaType: string;
+      fileName: string;
+    }>('GET', `/api/documents/${docId}/content?version=${version}`);
     const bytes = Uint8Array.from(atob(r.contentBase64), c => c.charCodeAt(0));
     const a = document.createElement('a');
     const url = URL.createObjectURL(new Blob([bytes], {type: r.mediaType}));
@@ -53,7 +54,7 @@ async function save(docId: string, version: number) {
   }
 }
 
-function Lifecycle({d, reload}: {d: any; reload: () => void}) {
+function Lifecycle({d, reload}: {d: CaseDocument; reload: () => void}) {
   const [reason, setReason] = useState('');
   const [until, setUntil] = useState(d.keepUntil ?? '');
   const [cat, setCat] = useState(d.retentionCategory ?? '');
@@ -166,7 +167,9 @@ function Lifecycle({d, reload}: {d: any; reload: () => void}) {
 }
 
 function Disposals({reload}: {reload: () => void}) {
-  const log = useApi<any[]>('/api/document-disposals');
+  const log = useApi<
+    {id: string; status: string; proposedAt: string; reason: string}[]
+  >('/api/document-disposals');
   const approve = has('doc:dispose:approve');
   if (log.loading || log.error) return null;
   const open = (log.data ?? []).filter(x => x.status === 'proposed');
@@ -220,12 +223,16 @@ export function DocumentFiles({
   docs,
   reload,
 }: {
-  docs: any[];
+  docs: CaseDocument[];
   reload: () => void;
 }) {
   const sweep = async () => {
     try {
-      const r = await api<any>('POST', '/api/document-retention/sweep', {});
+      const r = await api<{marked: string[]}>(
+        'POST',
+        '/api/document-retention/sweep',
+        {},
+      );
       toast.success(
         r.marked.length
           ? `${r.marked.length} document(s) are past their date and can be proposed for disposal`
@@ -286,7 +293,7 @@ export function DocumentFiles({
                 </TableCell>
                 <TableCell>{d.keepUntil ?? 'Not set'}</TableCell>
                 <TableCell>
-                  {d.versions.map((v: any) => (
+                  {d.versions.map(v => (
                     <div key={v.version} className="text-sm">
                       Version {v.version}: {v.fileName}{' '}
                       {v.disposed ? (

@@ -19,18 +19,23 @@ import {
   SecondLookService,
   loadSecondLookModel,
 } from '../server/domain/second_look_service.js';
+import type {Db} from '../server/db/client.js';
 
 async function world() {
   const e = await apiEnv();
   const svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const cases = (
-    await e.db.query<any>(
+    await e.db.query<{
+      id: string;
+      reviewer_id: string | null;
+      case_type: string;
+    }>(
       'SELECT id, reviewer_id, case_type FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number',
     )
   ).rows;
   return {e, svc, cases};
 }
-const sampleSnapshot = async (e: any) => {
+const sampleSnapshot = async (e: {db: Db}) => {
   const out: Record<string, string> = {};
   for (const t of ['sample_frames', 'sample_plans', 'sample_list'])
     out[t] = createHash('sha256')
@@ -84,11 +89,13 @@ test('the real Delaware list with no case-record facts: every result is recorded
     'with no months-since-certification or ABAWD facts, most rules cannot be checked',
   );
   const n = (
-    await e.db.query<any>('SELECT count(*)::int n FROM second_look_predictions')
+    await e.db.query<{n: number}>(
+      'SELECT count(*)::int n FROM second_look_predictions',
+    )
   ).rows[0].n;
   assert.equal(n, cases.length);
   const blocking = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int n FROM hitl_tasks h JOIN second_look_predictions p ON p.case_id=h.case_id WHERE h.kind='second-look' AND p.result='unavailable' AND NOT EXISTS (SELECT 1 FROM second_look_predictions f WHERE f.case_id=h.case_id AND f.result='flagged')",
     )
   ).rows[0].n;
@@ -105,7 +112,22 @@ test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer;
   await svc.scoreSampledCase(c.id, model, 'job:second_look');
   assert.equal((await svc.history(c.id)).length, 2);
   const tasks = (
-    await e.db.query<any>(
+    await e.db.query<{
+      id: string;
+      agency_id: string;
+      gate_id: string;
+      kind: string;
+      case_id: string | null;
+      required_role: string;
+      assignee_id: string | null;
+      status: string;
+      payload: string;
+      decision: string | null;
+      reason: string | null;
+      decided_by: string | null;
+      created_at: Date;
+      decided_at: Date | null;
+    }>(
       "SELECT * FROM hitl_tasks WHERE case_id=$1 AND gate_id='HG-2' AND kind='second-look'",
       [c.id],
     )
@@ -120,9 +142,10 @@ test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer;
   assert.equal(p.rules[0], 'HH_size_n >= 1');
   // The assigned reviewer decides through the existing HG-2 route.
   const users = (
-    await e.db.query<any>('SELECT id, email FROM users WHERE id=$1', [
-      c.reviewer_id,
-    ])
+    await e.db.query<{id: string; email: string}>(
+      'SELECT id, email FROM users WHERE id=$1',
+      [c.reviewer_id],
+    )
   ).rows[0];
   const jar = await e.signin(users.email);
   assert.equal(
@@ -145,7 +168,12 @@ test('a flagged sampled case opens exactly one HG-2 suggestion for its reviewer;
     200,
   );
   const after = (
-    await e.db.query<any>(
+    await e.db.query<{
+      status: string;
+      decision: string | null;
+      reason: string | null;
+      decided_by: string | null;
+    }>(
       'SELECT status, decision, reason, decided_by FROM hitl_tasks WHERE id=$1',
       [tasks[0].id],
     )
@@ -165,13 +193,13 @@ test('another reviewer cannot decide the suggestion', async () => {
   const {e, svc, cases} = await world();
   await svc.scoreSampledCase(cases[0].id, everyoneModel(), 'job:second_look');
   const t = (
-    await e.db.query<any>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM hitl_tasks WHERE case_id=$1 AND kind='second-look'",
       [cases[0].id],
     )
   ).rows[0];
   const other = (
-    await e.db.query<any>(
+    await e.db.query<{email: string}>(
       "SELECT email FROM users WHERE id<>$1 AND email LIKE 'reviewer%'",
       [cases[0].reviewer_id],
     )
@@ -192,14 +220,14 @@ test('an open second-look suggestion blocks moving a sampled case past determina
   const {e, svc, cases} = await world();
   const c =
     (
-      await e.db.query<any>(
+      await e.db.query<{id: string}>(
         'SELECT id FROM cases WHERE reviewer_id IS NOT NULL AND stage >= $1 ORDER BY case_number LIMIT 1',
         [e.cfg.workflow.stages.length > 3 ? 3 : 1],
       )
     ).rows[0] ?? cases[0];
   await svc.scoreSampledCase(c.id, everyoneModel(), 'job:second_look');
   const open = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int n FROM hitl_tasks WHERE case_id=$1 AND status='open' AND gate_id IN ('HG-2','HG-4')",
       [c.id],
     )
@@ -255,8 +283,11 @@ test('a negative case, unreadable case data, and a figure the computation refuse
   ]);
   await e.db.query("UPDATE cases SET data='{}' WHERE id=$1", [cases[1].id]);
   const d = JSON.parse(
-    (await e.db.query<any>('SELECT data FROM cases WHERE id=$1', [cases[2].id]))
-      .rows[0].data,
+    (
+      await e.db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [
+        cases[2].id,
+      ])
+    ).rows[0].data,
   );
   d.ew.rent = null;
   await e.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
@@ -285,8 +316,11 @@ test('a negative case, unreadable case data, and a figure the computation refuse
 test('X-16.6: a case from another program is recorded as unavailable, never scored, because the list was built from SNAP cases only', async () => {
   const {e, svc, cases} = await world();
   const d = JSON.parse(
-    (await e.db.query<any>('SELECT data FROM cases WHERE id=$1', [cases[0].id]))
-      .rows[0].data,
+    (
+      await e.db.query<{data: string}>('SELECT data FROM cases WHERE id=$1', [
+        cases[0].id,
+      ])
+    ).rows[0].data,
   );
   for (const program of ['Medicaid', 'TANF']) {
     d.face.program = program;
@@ -323,11 +357,11 @@ test('an unknown case is a 404 and nothing is written', async () => {
   const {e, svc} = await world();
   await assert.rejects(
     svc.scoreSampledCase('no-such-case', everyoneModel(), 'job:second_look'),
-    (x: any) => x.status === 404,
+    (x: {status?: number}) => x.status === 404,
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         'SELECT count(*)::int n FROM second_look_predictions',
       )
     ).rows[0].n,
@@ -353,7 +387,7 @@ test('with a full set of case-record facts the screen can reach not_flagged, and
 test('every run is audited, with the model, list digest and result but no case figures', async () => {
   const {e, svc, cases} = await world();
   const before = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int n FROM audit_log WHERE action='second_look.run'",
     )
   ).rows[0].n;
@@ -363,12 +397,15 @@ test('every run is audited, with the model, list digest and result but no case f
     'job:second_look',
   );
   const rows = (
-    await e.db.query<any>(
+    await e.db.query<{detail: string; actor_id: string | null}>(
       "SELECT detail, actor_id FROM audit_log WHERE action='second_look.run'",
     )
   ).rows;
   assert.equal(rows.length, before + 1);
-  const d = JSON.parse(rows[rows.length - 1].detail);
+  const d = JSON.parse(rows[rows.length - 1]!.detail) as {
+    result: string;
+    sha256: string;
+  };
   assert.equal(d.result, 'flagged');
   assert.equal(d.sha256, r.listSha256);
   assert.ok(!('features' in d));

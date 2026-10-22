@@ -44,7 +44,7 @@ const P = (
 });
 const C = (
   id: string,
-  expr: any,
+  expr: RuleRecord['expr'],
   inputs: string[],
   extra: Partial<RuleRecord> = {},
 ): RuleRecord => ({
@@ -120,15 +120,15 @@ test('missing facts, cycles and absent rules fail with a typed error', () => {
   ]);
   assert.throws(
     () => evaluate(rs, {}, {rulesInForceOn: '2026-01-01'}, ['a']),
-    (e: any) => e.code === 'cycle',
+    (e: {code?: string}) => e.code === 'cycle',
   );
   assert.throws(
     () => evaluate(rs, {}, {rulesInForceOn: '2026-01-01'}, ['f']),
-    (e: any) => e.code === 'missing_fact',
+    (e: {code?: string}) => e.code === 'missing_fact',
   );
   assert.throws(
     () => evaluate(rs, {}, {rulesInForceOn: '2026-01-01'}, ['zzz']),
-    (e: any) => e.code === 'no_rule',
+    (e: {code?: string}) => e.code === 'no_rule',
   );
 });
 
@@ -160,7 +160,7 @@ test('effective dates choose the version in force on the day; a nearer jurisdict
   ]);
   assert.throws(
     () => v('1999-01-01'),
-    (e: any) => e.code === 'no_rule',
+    (e: {code?: string}) => e.code === 'no_rule',
   );
 });
 
@@ -168,7 +168,7 @@ test('retired and draft rules are never used', () => {
   const rs = new RuleSet([P('x', 1, {status: 'draft'})]);
   assert.throws(
     () => evaluate(rs, {}, {rulesInForceOn: '2026-01-01'}, ['x']),
-    (e: any) => e.code === 'no_rule',
+    (e: {code?: string}) => e.code === 'no_rule',
   );
 });
 
@@ -185,7 +185,7 @@ test('evidence tier: flagged by default, refused when enforced', () => {
         minTier: 1,
         enforceTier: true,
       }),
-    (e: any) => e.code === 'tier',
+    (e: {code?: string}) => e.code === 'tier',
   );
 });
 

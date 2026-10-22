@@ -20,6 +20,7 @@ import {
   isDueSoon,
   clearanceQueue,
   type Case,
+  type HitlTask,
 } from '@/lib/api';
 import {TERMS, clearanceStage, inSentence, plural} from '@/lib/terms';
 import {Button} from '@/components/ui/button';
@@ -40,7 +41,7 @@ export default function Home({go}: {go: (t: string) => void}) {
   const {data, error, loading} = useApi<Case[]>(
     canCases() ? '/api/cases' : null,
   );
-  const tasks = useApi<any[]>(has('case:clear') ? '/api/hitl' : null);
+  const tasks = useApi<HitlTask[]>(has('case:clear') ? '/api/hitl' : null);
   const canRules = hasAny('config:read', 'param:propose');
   const changes = useApi<unknown[]>(
     canRules ? '/api/rule-changes?status=proposed' : null,
@@ -53,7 +54,7 @@ export default function Home({go}: {go: (t: string) => void}) {
   const soon = open.filter(isDueSoon).length;
   const waiting = clearanceQueue(tasks.data ?? [], data ?? []).length;
   const mine = open
-    .filter(c => c.reviewerId === S.me.user.id)
+    .filter(c => c.reviewerId === S.me!.user!.id)
     .sort((a, b) => a.due.localeCompare(b.due));
   const step = nextStep();
   function nextStep(): {
@@ -80,7 +81,7 @@ export default function Home({go}: {go: (t: string) => void}) {
       };
     if (late)
       return {
-        text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${S.ref.dispositionDays}-day limit`,
+        text: `${late} ${late === 1 ? 'case is' : 'cases are'} past the ${S.ref!.dispositionDays}-day limit`,
         why: 'Late cases are counted against timeliness.',
         label: 'See late cases',
         to: '/timeliness',
@@ -110,7 +111,7 @@ export default function Home({go}: {go: (t: string) => void}) {
   }
   /** Pages to start from when nothing is waiting: the first three this person can open, with the page's own menu name. */
   function shortcuts(): {to: string; label: string; what: string}[] {
-    const pages: {key: string; label: string}[] = S.me.pages ?? [];
+    const pages: {key: string; label: string}[] = S.me!.pages ?? [];
     const what: [string, string][] = [
       ['accounts', 'Add people and change their roles.'],
       ['access-reviews', 'Confirm who still needs access.'],
@@ -132,7 +133,10 @@ export default function Home({go}: {go: (t: string) => void}) {
   }
   return (
     <>
-      <PageHead title="Home" sub={`Welcome, ${S.me.user.name.split(' ')[0]}`} />
+      <PageHead
+        title="Home"
+        sub={`Welcome, ${S.me!.user!.name.split(' ')[0]}`}
+      />
       {step ? (
         <section aria-labelledby="next-step" className="usa-summary-box mb-6">
           <div className="usa-summary-box__body">
@@ -191,7 +195,7 @@ export default function Home({go}: {go: (t: string) => void}) {
             tone={soon ? 'warn' : undefined}
           />
           <Stat
-            label={`Past the ${S.ref.dispositionDays}-day limit`}
+            label={`Past the ${S.ref!.dispositionDays}-day limit`}
             value={late}
             tone={late ? 'bad' : undefined}
           />
@@ -207,7 +211,7 @@ export default function Home({go}: {go: (t: string) => void}) {
         {canCases() && (
           <Panel
             title="Due next"
-            hint={`Cases with the earliest due dates first. The limit for a final decision is ${S.ref.dispositionDays} days.`}
+            hint={`Cases with the earliest due dates first. The limit for a final decision is ${S.ref!.dispositionDays} days.`}
           >
             {next.length === 0 ? (
               <Empty>

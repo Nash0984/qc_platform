@@ -84,7 +84,43 @@ export class HearingService {
     return p.kind === 'human' && this.policy.has(p, perm);
   }
   private async get(id: string) {
-    const h = await one<any>(
+    const h = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      anchor_id: string;
+      requested_on: Date;
+      status:
+        | 'requested'
+        | 'scheduled'
+        | 'held'
+        | 'decision_review'
+        | 'decided'
+        | 'withdrawn';
+      scheduled_for: Date | null;
+      scheduled_by: string | null;
+      hearing_officer: string | null;
+      final_action_due: Date;
+      aid_pending: 'none' | 'active' | 'resolved' | 'opted_out';
+      frozen_benefit: string | null;
+      opt_out_note: string | null;
+      interpreter_request_id: string | null;
+      record_ref: string | null;
+      outcome: 'upheld' | 'reversed' | 'remanded' | 'dismissed' | null;
+      findings: string | null;
+      conclusions: string | null;
+      order_text: string | null;
+      drafted_by: string | null;
+      reviewed_by: string | null;
+      decided_on: Date | null;
+      compliance_due: Date | null;
+      complied_on: Date | null;
+      created_by: string;
+      created_at: Date;
+      notice_date: Date;
+      effective_date: Date | null;
+      prior_benefit: string | null;
+    }>(
       this.db,
       'SELECT h.*, a.notice_date, a.effective_date, a.prior_benefit FROM hearings h JOIN notice_anchors a ON a.id=h.anchor_id WHERE h.id=$1 AND h.agency_id=$2',
       [id, this.cfg.agencyId],
@@ -106,10 +142,13 @@ export class HearingService {
       .passthrough()
       .parse(input);
     if (
-      !(await one<any>(
+      !(await one<{x: number}>(
         this.db,
         'SELECT 1 AS x FROM cases WHERE id=$1 AND agency_id=$2',
-        [(input as any)?.caseId, this.cfg.agencyId],
+        [
+          (input as {caseId?: unknown} | null | undefined)?.caseId,
+          this.cfg.agencyId,
+        ],
       ))
     )
       throw new DomainError('not_found', 'Case not found', 404);
@@ -134,11 +173,22 @@ export class HearingService {
       })
       .strict()
       .parse(input);
-    const a = await one<any>(
-      this.db,
-      'SELECT * FROM notice_anchors WHERE id=$1 AND agency_id=$2',
-      [b.anchorId, this.cfg.agencyId],
-    );
+    const a = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      kind: string;
+      notice_date: Date;
+      effective_date: Date | null;
+      prior_benefit: string | null;
+      source: 'state_system' | 'letter' | 'worker_entered';
+      letter_id: string | null;
+      recorded_by: string;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM notice_anchors WHERE id=$1 AND agency_id=$2', [
+      b.anchorId,
+      this.cfg.agencyId,
+    ]);
     if (!a)
       throw new DomainError(
         'not_found',
@@ -154,7 +204,7 @@ export class HearingService {
         409,
       );
     if (
-      await one<any>(
+      await one<{x: number}>(
         this.db,
         "SELECT 1 AS x FROM hearings WHERE agency_id=$1 AND anchor_id=$2 AND status <> 'withdrawn'",
         [this.cfg.agencyId, b.anchorId],
@@ -226,7 +276,7 @@ export class HearingService {
     frozenBenefit: number | null;
     hearingId: string | null;
   }> {
-    const h = await one<any>(
+    const h = await one<{id: string; frozen_benefit: string | null}>(
       this.db,
       "SELECT id, frozen_benefit FROM hearings WHERE agency_id=$1 AND case_id=$2 AND aid_pending='active' LIMIT 1",
       [this.cfg.agencyId, caseId],
@@ -300,11 +350,16 @@ export class HearingService {
       .object({grant: z.boolean(), newDate: Ymd.optional()})
       .strict()
       .parse(input);
-    const k = await one<any>(
-      this.db,
-      'SELECT * FROM hearing_continuances WHERE id=$1',
-      [contId],
-    );
+    const k = await one<{
+      id: string;
+      hearing_id: string;
+      requested_by: string;
+      reason: string;
+      status: 'requested' | 'granted' | 'denied';
+      decided_by: string | null;
+      new_date: Date | null;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM hearing_continuances WHERE id=$1', [contId]);
     if (!k || k.status !== 'requested')
       throw new DomainError(
         'not_found',
@@ -322,7 +377,7 @@ export class HearingService {
       const c = await this.clocks.clocks();
       const used = Number(
         (
-          await one<any>(
+          await one<{n: number}>(
             this.db,
             "SELECT count(*) AS n FROM hearing_continuances WHERE hearing_id=$1 AND status='granted'",
             [h.id],
@@ -534,7 +589,32 @@ export class HearingService {
     if (!(this.can(p, 'hearing:manage') || this.can(p, 'hearing:decide')))
       return this.deny(p, 'hearing.list', 'no permission to view hearings');
     const today = toYmd(new Date());
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      caseId: string;
+      reviewNo: string;
+      status:
+        | 'requested'
+        | 'scheduled'
+        | 'held'
+        | 'decision_review'
+        | 'decided'
+        | 'withdrawn';
+      requestedOn: Date;
+      scheduledFor: Date | null;
+      officer: string | null;
+      finalActionDue: Date;
+      aidPending: 'none' | 'active' | 'resolved' | 'opted_out';
+      frozenBenefit: string | null;
+      outcome: 'upheld' | 'reversed' | 'remanded' | 'dismissed' | null;
+      complianceDue: Date | null;
+      compliedOn: Date | null;
+      interpreterRequestId: string | null;
+      noticeDate: Date;
+      noticeKind: string;
+      continuances: number;
+      openContinuances: unknown;
+    }>(
       this.db,
       `SELECT h.id, h.case_id AS "caseId", c.review_no AS "reviewNo", h.status, h.requested_on AS "requestedOn", h.scheduled_for AS "scheduledFor", h.hearing_officer AS "officer", h.final_action_due AS "finalActionDue", h.aid_pending AS "aidPending", h.frozen_benefit AS "frozenBenefit", h.outcome, h.compliance_due AS "complianceDue", h.complied_on AS "compliedOn", h.interpreter_request_id AS "interpreterRequestId", a.notice_date AS "noticeDate", a.kind AS "noticeKind",
       (SELECT count(*)::int FROM hearing_continuances k WHERE k.hearing_id=h.id AND k.status='granted') AS continuances,
@@ -554,7 +634,17 @@ export class HearingService {
   async notices(p: Principal) {
     if (!this.can(p, 'hearing:manage'))
       return this.deny(p, 'hearing.notices', 'no permission to view notices');
-    return q<any>(
+    return q<{
+      id: string;
+      caseId: string;
+      reviewNo: string;
+      kind: string;
+      noticeDate: Date;
+      effectiveDate: Date | null;
+      priorBenefit: string | null;
+      source: 'state_system' | 'letter' | 'worker_entered';
+      hasHearing: boolean;
+    }>(
       this.db,
       `SELECT a.id, a.case_id AS "caseId", c.review_no AS "reviewNo", a.kind, a.notice_date AS "noticeDate", a.effective_date AS "effectiveDate", a.prior_benefit AS "priorBenefit", a.source,
       EXISTS (SELECT 1 FROM hearings h WHERE h.anchor_id=a.id AND h.status <> 'withdrawn') AS "hasHearing" FROM notice_anchors a JOIN cases c ON c.id=a.case_id WHERE a.agency_id=$1 ORDER BY a.notice_date DESC LIMIT 200`,

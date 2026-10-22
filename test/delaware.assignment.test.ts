@@ -22,16 +22,18 @@ async function world() {
     auth.principalOf(seeded.ids[email], 2, new Date());
   const adapter = await auth.principalOf(seeded.adapterId);
   let n = 0;
-  const newCase = (over: Record<string, unknown> = {}) =>
+  const newCase = (over: Partial<Parameters<typeof svc.intake>[1]> = {}) =>
     svc.intake(adapter, {
       ...synthCase(50 + n++),
       reviewNo: String(300000 + n),
       ...over,
-    } as any);
+    });
   return {svc, P, newCase, db};
 }
 const reject = (p: Promise<unknown>, re: RegExp) =>
-  assert.rejects(p, (e: any) => re.test(String(e?.message) + String(e?.code)));
+  assert.rejects(p, (e: {code?: string; message?: string}) =>
+    re.test(String(e?.message) + String(e?.code)),
+  );
 
 test('a sampled case must say whether it is Active or Negative; neither is guessed', async () => {
   const w = await world();
@@ -40,8 +42,8 @@ test('a sampled case must say whether it is Active or Negative; neither is guess
     n = await w.newCase({type: 'Negative'});
   const sup = await w.P('supervisor@demo.example');
   const types = (await w.svc.list(sup))
-    .filter((c: any) => c.id === a || c.id === n)
-    .map((c: any) => c.type ?? c.caseType);
+    .filter(c => c.id === a || c.id === n)
+    .map(c => c.type);
   assert.deepEqual(types.sort(), ['Active', 'Negative']);
 });
 
@@ -64,18 +66,16 @@ test('a supervisor reassigns a case: a reason is required, the old reviewer lose
     w.svc.get(r1, id),
     'the previous reviewer no longer does',
   );
-  const ev = (await w.svc.events(sup, id)).filter(
-    (e: any) => e.kind === 'assignment',
-  );
+  const ev = (await w.svc.events(sup, id)).filter(e => e.kind === 'assignment');
   assert.equal(ev.length, 2);
   assert.deepEqual(
-    ev.map((e: any) => [e.from, e.to]),
+    ev.map(e => [e.from, e.to]),
     [
       [null, 'Rosa Alvarez'],
       ['Rosa Alvarez', 'Tom Brennan'],
     ],
   );
-  assert.match(ev[1].reason, /out until Monday/);
+  assert.match(ev[1].reason!, /out until Monday/);
   assert.equal(ev[1].byName, 'Dana Whitfield');
 });
 
@@ -101,10 +101,10 @@ test('skipping a stage: reviewers cannot; a supervisor needs a reason; the move 
   g = await w.svc.get(sup, id);
   assert.equal(g.summary.stage, 3);
   const last = (await w.svc.events(sup, id))
-    .filter((e: any) => e.kind === 'stage')
+    .filter(e => e.kind === 'stage')
     .pop()!;
   assert.equal(last.how, 'skip');
-  assert.match(last.reason, /paper/);
+  assert.match(last.reason!, /paper/);
   await assert.rejects(
     w.svc.moveStage(sup, id, 5, 'Straight to cleared', g.summary.version),
     'second-party review cannot be skipped',

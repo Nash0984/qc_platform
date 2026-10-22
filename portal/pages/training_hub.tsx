@@ -45,6 +45,60 @@ import {
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import Patterns from '@/pages/training';
 
+type Assigned = {
+  id: string;
+  title: string;
+  reason: string;
+  due?: string | null;
+  overdue?: boolean;
+};
+type ModuleRow = {
+  id: string;
+  title: string;
+  status: string;
+  kind?: string;
+  required?: boolean;
+  description?: string;
+  minutes?: number | null;
+  element?: string | number | null;
+};
+type Badge = {code: string; title: string; awardedAt: string};
+type Lesson = {
+  id: string;
+  title: string;
+  body: string;
+  verification: string;
+  keyTerms: {term: string; meaning: string}[];
+  scenarios: {title: string; facts: string; answer: string}[];
+  commonErrors: {title: string; explanation: string}[];
+  citations: string[];
+  questions: {prompt: string; options: string[]}[];
+};
+type ModuleDetail = ModuleRow & {objectives: string[]; lessons: Lesson[]};
+type Attempt = {
+  score: number;
+  passScore: number;
+  passed: boolean;
+  badges?: string[];
+  review: {lesson: string; i: number; correct: number; explanation: string}[];
+};
+type Progress = {
+  userId: string;
+  name: string;
+  passed: number;
+  outstanding: number;
+};
+type Trend = {
+  elements: {
+    element: string | number;
+    current: number;
+    previous: number;
+    trend: 'up' | 'down' | 'flat';
+    modules: {title: string}[];
+  }[];
+  uncovered: (string | number)[];
+};
+
 const today = () => new Date().toISOString().slice(0, 7);
 const err = (e: unknown) => toast.error((e as Error).message);
 
@@ -121,7 +175,7 @@ function Mine({
   onOpen: (id: string) => void;
   toLibrary: () => void;
 }) {
-  const {data, error, loading} = useApi<any[]>('/api/training/mine');
+  const {data, error, loading} = useApi<Assigned[]>('/api/training/mine');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (
@@ -167,7 +221,7 @@ function Mine({
 }
 
 function Library({onOpen}: {onOpen: (id: string) => void}) {
-  const {data, error, loading} = useApi<any[]>('/api/training/modules');
+  const {data, error, loading} = useApi<ModuleRow[]>('/api/training/modules');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const list = (data ?? []).filter(m => m.status === 'published');
@@ -202,7 +256,7 @@ function Library({onOpen}: {onOpen: (id: string) => void}) {
 }
 
 function Badges() {
-  const {data, error, loading} = useApi<any[]>('/api/training/badges/mine');
+  const {data, error, loading} = useApi<Badge[]>('/api/training/badges/mine');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (
@@ -226,29 +280,27 @@ function Badges() {
 }
 
 function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
-  const {data: m, error, loading} = useApi<any>(`/api/training/modules/${id}`);
+  const {data, error, loading} = useApi<ModuleDetail>(
+    `/api/training/modules/${id}`,
+  );
   const [ans, setAns] = useState<Record<string, number[]>>({});
-  const [res, setRes] = useState<any>(null);
+  const [res, setRes] = useState<Attempt | null>(null);
   const [busy, setBusy] = useState(false);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const hasQuiz = m.lessons.some((l: any) => l.questions.length);
+  const m = data!;
+  const hasQuiz = m.lessons.some(l => l.questions.length);
   const pick = (lid: string, qi: number, v: number) =>
     setAns(a => {
       const x = [...(a[lid] ?? [])];
       x[qi] = v;
       return {...a, [lid]: x};
     });
-  const total = m.lessons.reduce(
-    (s: number, l: any) => s + l.questions.length,
-    0,
-  );
+  const total = m.lessons.reduce((s, l) => s + l.questions.length, 0);
   const answered = m.lessons.reduce(
-    (s: number, l: any) =>
+    (s, l) =>
       s +
-      l.questions.filter(
-        (_: any, i: number) => (ans[l.id] ?? [])[i] !== undefined,
-      ).length,
+      l.questions.filter((_, i) => (ans[l.id] ?? [])[i] !== undefined).length,
     0,
   );
   const submit = async () => {
@@ -287,7 +339,7 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
           </ul>
         </Panel>
       )}
-      {m.lessons.map((l: any) => (
+      {m.lessons.map(l => (
         <Panel
           key={l.id}
           title={l.title}
@@ -301,7 +353,7 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
           <div className="whitespace-pre-line text-sm">{l.body}</div>
           {l.keyTerms.length > 0 && (
             <dl className="mt-3 text-sm">
-              {l.keyTerms.map((k: any) => (
+              {l.keyTerms.map(k => (
                 <div key={k.term} className="mt-1">
                   <dt className="inline font-semibold">{k.term}: </dt>
                   <dd className="inline">{k.meaning}</dd>
@@ -309,7 +361,7 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
               ))}
             </dl>
           )}
-          {l.scenarios.map((s: any) => (
+          {l.scenarios.map(s => (
             <details key={s.title} className="mt-3 text-sm">
               <summary className="cursor-pointer font-medium">
                 Example: {s.title}
@@ -322,7 +374,7 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
             <div className="mt-3 text-sm">
               <h3 className="font-semibold">Mistakes to avoid</h3>
               <ul className="list-disc pl-5">
-                {l.commonErrors.map((c: any) => (
+                {l.commonErrors.map(c => (
                   <li key={c.title}>
                     <b>{c.title}.</b> {c.explanation}
                   </li>
@@ -335,7 +387,7 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
               Where this comes from: {l.citations.join('; ')}
             </p>
           )}
-          {l.questions.map((q: any, qi: number) => (
+          {l.questions.map((q, qi) => (
             <fieldset key={qi} className="mt-4 border-t pt-3" disabled={!!res}>
               <legend className="font-medium">
                 Question {qi + 1}. {q.prompt}
@@ -363,7 +415,7 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
               {res &&
                 (() => {
                   const r = res.review.find(
-                    (x: any) => x.lesson === l.id && x.i === qi,
+                    x => x.lesson === l.id && x.i === qi,
                   );
                   return r ? (
                     <p
@@ -406,8 +458,8 @@ function ModuleView({id, onBack}: {id: string; onBack: () => void}) {
 }
 
 function Team() {
-  const prog = useApi<any[]>('/api/training/progress');
-  const mods = useApi<any[]>('/api/training/modules');
+  const prog = useApi<Progress[]>('/api/training/progress');
+  const mods = useApi<ModuleRow[]>('/api/training/modules');
   const [f, setF] = useState({moduleId: '', due: '', reason: ''});
   const [who, setWho] = useState<string[]>([]);
   const chk = useCheck([
@@ -523,7 +575,7 @@ function Team() {
 function Trends() {
   const [end, setEnd] = useState(today());
   const [n, setN] = useState(3);
-  const {data, error, loading} = useApi<any>(
+  const {data, error, loading} = useApi<Trend>(
     `/api/training/error-trends?endMonth=${end}&months=${n}`,
     [],
   );
@@ -556,14 +608,14 @@ function Trends() {
         <Loading />
       ) : error ? (
         <ErrorBox e={error} />
-      ) : !data.elements.length ? (
+      ) : !data!.elements.length ? (
         <Empty>No errors in this period.</Empty>
       ) : (
         <>
-          {data.uncovered.length > 0 && (
+          {data!.uncovered.length > 0 && (
             <Banner tone="warn">
-              No training covers element{data.uncovered.length > 1 ? 's' : ''}{' '}
-              {data.uncovered.join(', ')}, and errors were found there.
+              No training covers element{data!.uncovered.length > 1 ? 's' : ''}{' '}
+              {data!.uncovered.join(', ')}, and errors were found there.
             </Banner>
           )}
           <Table aria-label="Errors by element, now and before">
@@ -580,7 +632,7 @@ function Trends() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.elements.map((e: any) => (
+              {data!.elements.map(e => (
                 <TableRow key={e.element}>
                   <TableCell className="font-medium">{e.element}</TableCell>
                   <TableCell>{e.current}</TableCell>
@@ -596,7 +648,7 @@ function Trends() {
                   </TableCell>
                   <TableCell>
                     {e.modules.length ? (
-                      e.modules.map((m: any) => m.title).join(', ')
+                      e.modules.map(m => m.title).join(', ')
                     ) : (
                       <Chip tone="warn">None</Chip>
                     )}
@@ -612,7 +664,7 @@ function Trends() {
 }
 
 function Author() {
-  const list = useApi<any[]>('/api/training/modules');
+  const list = useApi<ModuleRow[]>('/api/training/modules');
   const [json, setJson] = useState('');
   const add = async () => {
     try {
@@ -671,8 +723,8 @@ function Author() {
   );
 }
 
-function Draft({m, onDone}: {m: any; onDone: () => void}) {
-  const {data, reload} = useApi<any>(`/api/training/modules/${m.id}`);
+function Draft({m, onDone}: {m: ModuleRow; onDone: () => void}) {
+  const {data, reload} = useApi<ModuleDetail>(`/api/training/modules/${m.id}`);
   const [note, setNote] = useState('');
   const verify = async (lid: string) => {
     try {
@@ -698,7 +750,7 @@ function Draft({m, onDone}: {m: any; onDone: () => void}) {
   return (
     <li className="py-3">
       <div className="font-semibold">{m.title}</div>
-      {(data?.lessons ?? []).map((l: any) => (
+      {(data?.lessons ?? []).map(l => (
         <div key={l.id} className="mt-2 flex flex-wrap items-end gap-3">
           <span>{l.title}</span>
           {l.verification === 'verified' ? (

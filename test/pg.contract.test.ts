@@ -45,7 +45,7 @@ test(
     try {
       const {
         rows: [r],
-      } = await db.query<any>(
+      } = await db.query<{big: number; d: Date; n: string; ts: Date}>(
         "SELECT 5::bigint AS big, DATE '2026-10-13' AS d, 1.50::numeric AS n, now() AS ts",
       );
       assert.equal(r.big, 5);

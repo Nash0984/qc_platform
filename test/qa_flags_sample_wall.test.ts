@@ -56,11 +56,11 @@ test('a sampled case is left off the daily flag list', async () => {
   const r = (await svc.generate('2026-10-16'))!;
   assert.equal(r.items, 1);
   const keys = (
-    await e.db.query<any>('SELECT case_key FROM qa_flag_items')
+    await e.db.query<{case_key: string}>('SELECT case_key FROM qa_flag_items')
   ).rows.map(x => x.case_key);
   assert.deepEqual(keys, [caseKeyOf(KEY, '2002')]);
   const detail = (
-    await e.db.query<any>(
+    await e.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='qa.flags.generate'",
     )
   ).rows[0]?.detail;

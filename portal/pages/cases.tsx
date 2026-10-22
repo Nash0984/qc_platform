@@ -11,7 +11,16 @@
 import type React from 'react';
 import {ReassignDialog} from '@/pages/case_extras';
 import {useEffect, useMemo, useState} from 'react';
-import {dueSoonDays, S, api, has, isOpen, isDueSoon, isLate} from '@/lib/api';
+import {
+  dueSoonDays,
+  S,
+  api,
+  has,
+  isOpen,
+  isDueSoon,
+  isLate,
+  type Case,
+} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {
   PageHead,
@@ -44,7 +53,7 @@ import {toast} from 'sonner';
 import {plural} from '@/lib/terms';
 
 export default function Cases({go}: {go: (t: string) => void}) {
-  const {data, error, loading, reload} = useApi<any[]>('/api/cases');
+  const {data, error, loading, reload} = useApi<Case[]>('/api/cases');
   const [view, setView] = useState(() => {
     try {
       return localStorage.getItem('view') || 'list';
@@ -54,8 +63,8 @@ export default function Cases({go}: {go: (t: string) => void}) {
   });
   const [f, setF] = useState({stage: '', office: '', q: ''});
   const [people, setPeople] = useState<Record<string, string>>({});
-  const [re, setRe] = useState<{c: any; v: string} | null>(null);
-  const assignTo = async (c: any, v: string, reason?: string) => {
+  const [re, setRe] = useState<{c: Case; v: string} | null>(null);
+  const assignTo = async (c: Case, v: string, reason?: string) => {
     try {
       await api('POST', `/api/cases/${c.id}/assign`, {
         reviewerId: v,
@@ -74,10 +83,8 @@ export default function Cases({go}: {go: (t: string) => void}) {
     !has('case:read:all');
   useEffect(() => {
     if (has('case:assign'))
-      api('GET', '/api/coaching')
-        .then((u: any[]) =>
-          setPeople(Object.fromEntries(u.map(x => [x.id, x.name]))),
-        )
+      api<{id: string; name: string}[]>('GET', '/api/coaching')
+        .then(u => setPeople(Object.fromEntries(u.map(x => [x.id, x.name]))))
         .catch(() => {});
   }, []);
   const list = useMemo(
@@ -98,7 +105,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const all = data ?? [];
-  const stages: string[] = S.ref.stages;
+  const stages: string[] = S.ref!.stages;
   const offices = [...new Set(all.map(c => c.office))];
   const open = all.filter(isOpen);
   const soon = open.filter(isDueSoon).length;
@@ -118,7 +125,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
         title="Cases"
         sub={
           mineOnly
-            ? `Cases assigned to you. Each needs a final decision (disposition) within ${S.ref.dispositionDays} days of the end of the sample month.`
+            ? `Cases assigned to you. Each needs a final decision (disposition) within ${S.ref!.dispositionDays} days of the end of the sample month.`
             : undefined
         }
         actions={
@@ -142,7 +149,7 @@ export default function Cases({go}: {go: (t: string) => void}) {
           tone={soon ? 'warn' : undefined}
         />
         <Stat
-          label={`Past the ${S.ref.dispositionDays}-day limit`}
+          label={`Past the ${S.ref!.dispositionDays}-day limit`}
           value={late}
           tone={late ? 'bad' : undefined}
         />
@@ -264,7 +271,9 @@ export default function Cases({go}: {go: (t: string) => void}) {
                         >
                           <SelectTrigger className="w-40" aria-label="Reviewer">
                             <SelectValue
-                              placeholder={people[c.reviewerId] ?? 'Unassigned'}
+                              placeholder={
+                                people[c.reviewerId ?? ''] ?? 'Unassigned'
+                              }
                             />
                           </SelectTrigger>
                           <SelectContent>

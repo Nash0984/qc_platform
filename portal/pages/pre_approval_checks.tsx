@@ -337,7 +337,7 @@ export default function PreApprovalChecks() {
         <div className="usa-alert__body">
           <p className="usa-alert__text">
             <b>Advice only.</b> A check never delays approval or the{' '}
-            {S.ref.processingDays}-day clock.
+            {S.ref!.processingDays}-day clock.
           </p>
         </div>
       </div>

@@ -17,9 +17,9 @@ import {createHash} from 'node:crypto';
 
 /** What every query runner offers: the database itself and the transaction handed to a `transaction()` callback. */
 export interface Queryable {
-  query<T = Record<string, any>>(
+  query<T = Record<string, unknown>>(
     sql: string,
-    params?: any[],
+    params?: unknown[],
   ): Promise<{rows: T[]; affectedRows?: number}>;
 }
 /** The one database surface the product codes against. PGlite (dev, tests) and node-postgres (Neon, RDS, Aurora) both provide it. */
@@ -59,7 +59,10 @@ export class MigrationChangedError extends Error {
 
 type MigrationRunner = {
   exec(sql: string): Promise<unknown>;
-  query(sql: string, params?: any[]): Promise<{rows: any[]}>;
+  query(
+    sql: string,
+    params?: unknown[],
+  ): Promise<{rows: Record<string, unknown>[]}>;
 };
 /**
  * Runs each schema file that has not run yet and records it with its checksum, so a file runs once.
@@ -112,7 +115,7 @@ export async function openLocalDb(dataDir?: string): Promise<PGlite> {
  * bigint (int8) as a number, and a date as UTC midnight rather than local midnight.
  */
 const types = {
-  getTypeParser(oid: number, format?: any) {
+  getTypeParser(oid: number, format?: 'text' | 'binary') {
     if (oid === 20) return (v: string) => Number(v);
     if (oid === 1082) return (v: string) => new Date(`${v}T00:00:00Z`);
     return pg.types.getTypeParser(oid, format);
@@ -121,7 +124,10 @@ const types = {
 
 class PgDb implements Db {
   constructor(private readonly pool: pg.Pool) {}
-  async query<T = Record<string, any>>(sql: string, params: any[] = []) {
+  async query<T = Record<string, unknown>>(
+    sql: string,
+    params: unknown[] = [],
+  ) {
     const r = await this.pool.query(sql, params);
     return {rows: r.rows as T[], affectedRows: r.rowCount ?? 0};
   }
@@ -131,7 +137,10 @@ class PgDb implements Db {
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
     const c = await this.pool.connect();
     const tx: Queryable = {
-      async query<R = Record<string, any>>(sql: string, params: any[] = []) {
+      async query<R = Record<string, unknown>>(
+        sql: string,
+        params: unknown[] = [],
+      ) {
         const r = await c.query(sql, params);
         return {rows: r.rows as R[], affectedRows: r.rowCount ?? 0};
       },
@@ -239,18 +248,18 @@ export async function openDbFromEnv(
   return openLocalDb(env.QCP_DB_DIR ?? 'data/pgdata');
 }
 
-export async function q<T = Record<string, any>>(
+export async function q<T = Record<string, unknown>>(
   db: Queryable,
   sql: string,
-  params: any[] = [],
+  params: unknown[] = [],
 ): Promise<T[]> {
   const r = await db.query<T>(sql, params);
   return r.rows;
 }
-export async function one<T = Record<string, any>>(
+export async function one<T = Record<string, unknown>>(
   db: Queryable,
   sql: string,
-  params: any[] = [],
+  params: unknown[] = [],
 ): Promise<T | undefined> {
   return (await q<T>(db, sql, params))[0];
 }

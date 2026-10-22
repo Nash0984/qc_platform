@@ -46,6 +46,17 @@ const verify = (w: W, id: string, body: Record<string, unknown>) =>
     `/api/cases/${w.caseId}/income/${id}/verification`,
     body,
   );
+type Line = {
+  id: string;
+  flags: {code: string; reason: string}[];
+  verification: {
+    method: string;
+    methodLabel: string;
+    verifiedOn: string;
+    standardCode: string;
+    standard: string;
+  };
+};
 const lines = async (w: W, rulesInForceOn: string) => {
   const r = await w.e.call(
     w.rev,
@@ -53,7 +64,7 @@ const lines = async (w: W, rulesInForceOn: string) => {
     `/api/cases/${w.caseId}/income?rulesInForceOn=${rulesInForceOn}`,
   );
   assert.equal(r.status, 200);
-  return r.json.lines as any[];
+  return r.json.lines as Line[];
 };
 async function standard(w: W) {
   await w.e.db.query(
@@ -146,17 +157,17 @@ test('X-6.2: unverified, stale, self statement and conflict flags each fire, and
   });
 
   const by = new Map((await lines(w, '2026-10-01')).map(l => [l.id, l]));
-  const codes = (id: string) => by.get(id).flags.map((f: any) => f.code);
+  const codes = (id: string) => by.get(id)!.flags.map(f => f.code);
   assert.deepEqual(codes(unv), ['unverified']);
   assert.deepEqual(codes(stale), ['out_of_date']);
   assert.equal(
-    by.get(stale).flags[0].reason,
+    by.get(stale)!.flags[0].reason,
     'The last verification is 122 days old. The limit is 30 days.',
   );
   assert.deepEqual(codes(self), ['self_statement']);
   assert.deepEqual(codes(conf), ['conflict']);
   assert.equal(
-    by.get(conf).flags[0].reason,
+    by.get(conf)!.flags[0].reason,
     'A data match showed $1500.00, but the case has $1000.00.',
   );
   assert.deepEqual(
@@ -235,7 +246,7 @@ test('X-6.3: a consent produces a logged request and a logged result that feeds 
   assert.equal(l.verification.method, 'employer_payroll');
   assert.equal(l.verification.verifiedOn, '2026-09-10');
   assert.deepEqual(
-    l.flags.map((f: any) => f.code),
+    l.flags.map(f => f.code),
     ['conflict'],
   );
   const again = await w.e.call(

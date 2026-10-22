@@ -231,7 +231,13 @@ export class SecondLookService {
     model: SecondLookModel,
     runBy: string,
   ): Promise<PredictionRow> {
-    const c = await one<any>(
+    const c = await one<{
+      id: string;
+      case_type: 'Active' | 'Negative';
+      sample_month: string;
+      reviewer_id: string | null;
+      data: string;
+    }>(
       this.db,
       'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE id=$1 AND agency_id=$2',
       [caseId, this.cfg.agencyId],
@@ -273,7 +279,7 @@ export class SecondLookService {
         ],
       );
       if (row.result === 'flagged' && gate) {
-        const prior = await q<any>(
+        const prior = await q<{payload: string}>(
           tx,
           "SELECT payload FROM hitl_tasks WHERE case_id=$1 AND agency_id=$2 AND gate_id='HG-2' AND kind='second-look'",
           [row.caseId, this.cfg.agencyId],
@@ -330,14 +336,19 @@ export class SecondLookService {
 
   /** Scores one case row against an indexed list and returns the prediction (not yet stored). Never throws for bad case data: that is recorded as unavailable. */
   private evaluate(
-    c: any,
+    c: {
+      id: string;
+      sample_month: string;
+      case_type: 'Active' | 'Negative';
+      data: string;
+    },
     model: SecondLookModel,
     idx: RuleIndex,
     kind: PredictionRow['runKind'],
     runBy: string,
   ): PredictionRow {
     const base = {
-      caseId: c.id as string,
+      caseId: c.id,
       sampleMonth: String(c.sample_month),
     };
     let screen:
@@ -442,7 +453,13 @@ export class SecondLookService {
   ): Promise<RunSummary> {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth))
       throw new DomainError('bad_month', 'Month must look like 2026-09', 400);
-    const cases = await q<any>(
+    const cases = await q<{
+      id: string;
+      case_type: 'Active' | 'Negative';
+      sample_month: string;
+      reviewer_id: string | null;
+      data: string;
+    }>(
       this.db,
       'SELECT id, case_type, sample_month, reviewer_id, data FROM cases WHERE agency_id=$1 AND sample_month=$2 ORDER BY id',
       [this.cfg.agencyId, sampleMonth],
@@ -612,7 +629,18 @@ export class SecondLookService {
       );
     const unblinded = canReport; // report readers see the whole list and why each case is on it; they cannot decide
     const seesAll = canReport || this.policy.has(p, 'case:assign'); // a supervisor sees the whole list; anyone else sees only what was given to them
-    const rows = await q<any>(
+    const rows = await q<{
+      position: number;
+      prediction_id: string;
+      case_id: string;
+      arm: 'flagged' | 'comparison';
+      case_number: string;
+      fired_ranks: string;
+      disposition:
+        'reviewed_no_issue' | 'reviewed_corrected' | 'not_reviewed' | null;
+      decided_at: Date | null;
+      assigned_to: string | null;
+    }>(
       this.db,
       `
       SELECT w.position, w.prediction_id, w.case_id, w.arm, c.case_number, pr.fired_ranks,
@@ -673,7 +701,7 @@ export class SecondLookService {
         'Say why the case was not reviewed (at least 10 characters)',
         400,
       );
-    const item = await one<any>(
+    const item = await one<{ok: number}>(
       this.db,
       'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND agency_id=$3',
       [runId, predictionId, this.cfg.agencyId],
@@ -686,7 +714,7 @@ export class SecondLookService {
       );
     if (!this.policy.has(p, 'case:assign')) {
       // a reviewer decides only the cases a supervisor gave them
-      const mine = await one<any>(
+      const mine = await one<{assigned_to: string}>(
         this.db,
         'SELECT assigned_to FROM second_look_assignments WHERE run_id=$1 AND prediction_id=$2 ORDER BY assigned_at DESC, id DESC LIMIT 1',
         [runId, predictionId],
@@ -746,7 +774,7 @@ export class SecondLookService {
         'second_look.assign',
         'no permission to assign cases on the screen work list',
       );
-    const item = await one<any>(
+    const item = await one<{ok: number}>(
       this.db,
       'SELECT 1 AS ok FROM second_look_worklist WHERE run_id=$1 AND prediction_id=$2 AND agency_id=$3',
       [runId, predictionId, this.cfg.agencyId],
@@ -757,7 +785,7 @@ export class SecondLookService {
         'That case is not on this work list',
         404,
       );
-    const who = await one<any>(
+    const who = await one<{id: string}>(
       this.db,
       `SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id IN (${roleSql(this.cfg, 'reviewer')})
       WHERE u.id=$1 AND u.agency_id=$2 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$3`,
@@ -856,13 +884,35 @@ export class SecondLookService {
         'second_look.report',
         'no permission to read screen reports',
       );
-    const run = await one<any>(
-      this.db,
-      'SELECT * FROM second_look_runs WHERE id=$1 AND agency_id=$2',
-      [runId, this.cfg.agencyId],
-    );
+    const run = await one<{
+      id: string;
+      agency_id: string;
+      sample_month: string;
+      model_id: string;
+      model_version: string;
+      list_file: string;
+      list_sha256: string;
+      budget: '05' | '10' | 'learned';
+      roles: string;
+      comparison_seed: string;
+      n_cases: number;
+      n_flagged: number;
+      n_not_flagged: number;
+      n_unavailable: number;
+      n_comparison: number;
+      run_by: string;
+      created_at: Date;
+      settings_version: number | null;
+    }>(this.db, 'SELECT * FROM second_look_runs WHERE id=$1 AND agency_id=$2', [
+      runId,
+      this.cfg.agencyId,
+    ]);
     if (!run) throw new DomainError('not_found', 'Run not found', 404);
-    const rows = await q<any>(
+    const rows = await q<{
+      arm: 'flagged' | 'comparison';
+      disposition:
+        'reviewed_no_issue' | 'reviewed_corrected' | 'not_reviewed' | null;
+    }>(
       this.db,
       `
       SELECT w.arm, (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
@@ -914,7 +964,26 @@ export class SecondLookService {
         'second_look.runs',
         'no permission to list screen runs',
       );
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      sample_month: string;
+      model_id: string;
+      model_version: string;
+      list_file: string;
+      list_sha256: string;
+      budget: '05' | '10' | 'learned';
+      roles: string;
+      comparison_seed: string;
+      n_cases: number;
+      n_flagged: number;
+      n_not_flagged: number;
+      n_unavailable: number;
+      n_comparison: number;
+      run_by: string;
+      created_at: Date;
+      settings_version: number | null;
+    }>(
       this.db,
       'SELECT * FROM second_look_runs WHERE agency_id=$1 ORDER BY created_at DESC, id LIMIT 100',
       [this.cfg.agencyId],
@@ -949,7 +1018,7 @@ export class SecondLookService {
         'second_look.reviewers',
         'no permission to assign cases on the screen work list',
       );
-    const rows = await q<any>(
+    const rows = await q<{id: string; display_name: string}>(
       this.db,
       `SELECT u.id, u.display_name FROM users u JOIN user_roles r ON r.user_id=u.id AND r.role_id IN (${roleSql(this.cfg, 'reviewer')})
       WHERE u.agency_id=$1 AND u.kind='human' AND u.status='active' AND u.supervisor_id=$2 ORDER BY u.display_name, u.id`,
@@ -971,7 +1040,27 @@ export class SecondLookService {
 
   /** Every recorded look at a case, newest first. The caller checks that the person may read the case. */
   async history(caseId: string): Promise<PredictionRow[]> {
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      run_kind: 'sampled_case' | 'file_run';
+      sample_month: string;
+      model_id: string;
+      model_version: string;
+      list_file: string;
+      list_sha256: string;
+      budget: '05' | '10' | 'learned';
+      roles: string;
+      result: 'flagged' | 'not_flagged' | 'unavailable';
+      unavailable_reason: string | null;
+      fired_ranks: string;
+      needs: string;
+      features: string;
+      provenance: 'unvalidated_prior' | 'validated';
+      run_by: string;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM second_look_predictions WHERE case_id=$1 AND agency_id=$2 ORDER BY created_at DESC, id',
       [caseId, this.cfg.agencyId],
@@ -987,7 +1076,7 @@ export class SecondLookService {
       listSha256: r.list_sha256,
       budget: r.budget,
       result: r.result,
-      unavailableReason: r.unavailable_reason,
+      unavailableReason: r.unavailable_reason as UnavailableReason | null,
       firedRanks: JSON.parse(r.fired_ranks),
       needs: JSON.parse(r.needs),
       features: JSON.parse(r.features),

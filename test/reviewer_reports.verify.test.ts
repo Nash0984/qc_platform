@@ -66,7 +66,7 @@ async function fixture(
     const id = await svc.intake(adapter, {
       ...synthCase(80 + n),
       reviewNo: String(420000 + n),
-    } as any);
+    });
     await svc.assign(sup, id, reviewer);
     await db.query(
       'UPDATE cases SET created_at=$2, assigned_date=$3, due_date=$4, stage=$5, data=$6 WHERE id=$1',
@@ -78,8 +78,12 @@ async function fixture(
         stage,
         JSON.stringify({
           ...JSON.parse(
-            (await db.query<any>('SELECT data FROM cases WHERE id=$1', [id]))
-              .rows[0].data,
+            (
+              await db.query<{data: string}>(
+                'SELECT data FROM cases WHERE id=$1',
+                [id],
+              )
+            ).rows[0].data,
           ),
           findings,
         }),
@@ -292,7 +296,7 @@ test('DO-4.1: a Regional Office outcome counts in the period it was recorded; a 
       '2026-05-01',
       '2026-05-31',
     ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
 });
 
@@ -376,7 +380,7 @@ test("DO-4.3: only the reviewer's own supervisor reads the report; another super
       '2026-05-01',
       '2026-05-31',
     ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     w.reports.errorTypes(
@@ -384,7 +388,7 @@ test("DO-4.3: only the reviewer's own supervisor reads the report; another super
       '2026-05-01',
       '2026-05-31',
     ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   // A second supervisor with no reviewers of their own sees an empty list.
   const other = await w.auth.createUser({
@@ -452,14 +456,16 @@ test('DO-4.4: the monthly trend gives submitted, returned, average review days a
       '2026-04-01',
       '2026-06-30',
     ),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
 });
 
 test('DO-4.4: the monthly trend exports as a CSV file with the same figures', async () => {
   const e = await apiEnv();
-  const ids = await e.db.query<any>('SELECT id, email FROM users');
-  const idOf = (m: string) => ids.rows.find(r => r.email === m).id as string;
+  const ids = await e.db.query<{id: string; email: string}>(
+    'SELECT id, email FROM users',
+  );
+  const idOf = (m: string) => ids.rows.find(r => r.email === m)!.id;
   const adapterId = idOf('ies-extract@demo.example');
   await fixture(e.db, e.cfg, e.auth, e.svc, idOf, adapterId);
   const dir = await e.signin('director@demo.example');

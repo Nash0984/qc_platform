@@ -762,7 +762,7 @@ function SettingsTab() {
       }
       const names = [
         ...new Set(
-          data.flatMap((c: any) =>
+          data.flatMap((c: {groups?: Record<string, unknown>} | null) =>
             c && typeof c.groups === 'object' && c.groups
               ? Object.keys(c.groups)
               : [],

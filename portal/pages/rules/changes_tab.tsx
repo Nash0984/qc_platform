@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/table';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle_group';
 import {ChangeReview} from './change_review';
-import {CHANGE_TONE, STATUS_WORDS} from './rule_display';
+import {CHANGE_TONE, STATUS_WORDS, type RuleChangeRow} from './rule_display';
 
 /** "waiting for a decision", "approved": the status inside a sentence. */
 const inSentenceStatus = (s: string) => (STATUS_WORDS[s] ?? s).toLowerCase();
@@ -38,7 +38,7 @@ export function ChangesTab({
 }) {
   const [status, setStatus] = useState('proposed');
   const [open, setOpen] = useState<string | null>(focus ?? null);
-  const {data, error, loading, reload} = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<RuleChangeRow[]>(
     `/api/rule-changes?status=${status}`,
   );
   return (
@@ -100,8 +100,7 @@ export function ChangesTab({
                     <TableCell className="text-sm">
                       {c.kind === 'new'
                         ? 'New version'
-                        : (c.changes as any[]).map(d => d.field).join(', ') ||
-                          'Revision'}
+                        : c.changes.map(d => d.field).join(', ') || 'Revision'}
                       <div
                         className="max-w-xs truncate text-xs text-muted-foreground"
                         title={c.reason}

@@ -94,7 +94,7 @@ export class ReviewerReportService {
     const statewide = !ownOnly && this.policy.has(p, 'coaching:read:state');
     if (!statewide && !this.policy.has(p, 'coaching:read:unit'))
       return this.deny(p, action, 'no permission to read reviewer reports');
-    const rows = await q<any>(
+    const rows = await q<{id: string; display_name: string}>(
       this.db,
       `SELECT u.id, u.display_name FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.role_id IN (${roleSql(this.cfg, 'reviewer')}) WHERE u.agency_id=$1${statewide ? '' : ' AND u.supervisor_id=$2'} ORDER BY u.display_name`,
       statewide ? [this.cfg.agencyId] : [this.cfg.agencyId, p.id],
@@ -106,7 +106,11 @@ export class ReviewerReportService {
       return {
         cases: [] as CaseRow[],
         events: new Map<string, Ev[]>(),
-        ro: [] as any[],
+        ro: [] as {
+          case_id: string;
+          outcome: 'approved' | 'returned' | 'disagreement';
+          at: Date;
+        }[],
       };
     const ids = reviewers.map(r => r.id);
     const cases = await q<CaseRow>(
@@ -125,7 +129,11 @@ export class ReviewerReportService {
           events.get(e.case_id) ?? events.set(e.case_id, []).get(e.case_id)!
         ).push({...e, at: new Date(e.at)});
     const ro = cases.length
-      ? await q<any>(
+      ? await q<{
+          case_id: string;
+          outcome: 'approved' | 'returned' | 'disagreement';
+          at: Date;
+        }>(
           this.db,
           'SELECT case_id, outcome, at FROM regional_outcomes WHERE agency_id=$1 AND case_id = ANY($2)',
           [this.cfg.agencyId, cases.map(c => c.id)],

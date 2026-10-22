@@ -71,10 +71,14 @@ test('a reviewer cannot read or set the dictionary; a policy user can', async ()
   );
   const rows = (await e.call(pol, 'GET', '/api/data-dictionary')).json;
   assert.equal(
-    rows.find((r: any) => r.identifier === 'household_id').stateField,
+    rows.find((r: {identifier: string}) => r.identifier === 'household_id')
+      .stateField,
     'HH_ID in the eligibility system',
   );
-  assert.equal(rows.find((r: any) => r.identifier === 'client_id').set, false);
+  assert.equal(
+    rows.find((r: {identifier: string}) => r.identifier === 'client_id').set,
+    false,
+  );
   assert.equal(
     (
       await e.call(pol, 'PUT', '/api/data-dictionary', {
@@ -111,7 +115,7 @@ test('a sample list that breaks the dictionary is refused whole; a good one keep
   assert.equal(
     Number(
       (
-        await e.db.query<any>(
+        await e.db.query<{n: number}>(
           "SELECT count(*)::int AS n FROM sample_list WHERE review_no LIKE '9100%'",
         )
       ).rows[0].n,
@@ -126,7 +130,7 @@ test('a sample list that breaks the dictionary is refused whole; a good one keep
   });
   assert.equal(ok.status, 200);
   const row = (
-    await e.db.query<any>(
+    await e.db.query<{household_id: string | null; client_id: string | null}>(
       "SELECT household_id, client_id FROM sample_list WHERE review_no='910001'",
     )
   ).rows[0];

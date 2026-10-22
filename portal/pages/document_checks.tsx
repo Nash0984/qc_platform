@@ -100,8 +100,48 @@ const DollarField = ({
   </Field>
 );
 
+type Measurement = {
+  id: string;
+  runAt: string;
+  sampleSize: number;
+  agreement: number;
+  byFlag: {code: string; expected: number; raised: number; matched: number}[];
+};
+type IncomeSettingsData = {
+  selfAttestationAllowed: boolean;
+  defaultWindowDays: number | null;
+  conflictToleranceCents: number;
+  consentVerificationOffered: boolean;
+  consentLetterWording: string;
+  wageThresholdCents: number | null;
+  restrictedIncomeAllowed: boolean;
+  restrictedIncomeReason?: string | null;
+  restrictedIncomeChangedAt?: string | null;
+};
+type SettingsDraft = {
+  self: boolean;
+  days: string;
+  tol: string;
+  consent: boolean;
+  wording: string;
+  wage: string;
+};
+type WageRow = {
+  caseNumber: string;
+  employer: string;
+  periodMonth: string;
+  amountCents: number;
+  dataSource?: string;
+};
+type WageResult = {
+  loaded: number;
+  received: number;
+  rejects: {row: number; reason: string}[];
+  unreadable: string[];
+};
+
 function Measure() {
-  const past = useApi<any[]>('/api/document-screening/measurements');
+  const past = useApi<Measurement[]>('/api/document-screening/measurements');
   const [files, setFiles] = useState<{file: File; expected: string[]}[]>([]);
   const chk = useCheck([
     [
@@ -120,9 +160,13 @@ function Measure() {
           expected: x.expected,
         })),
       );
-      const r = await api<any>('POST', '/api/document-screening/measurements', {
-        samples,
-      });
+      const r = await api<Measurement>(
+        'POST',
+        '/api/document-screening/measurements',
+        {
+          samples,
+        },
+      );
       toast.success(
         `Measured ${r.sampleSize} files: the checks matched your labels on ${r.agreement}%`,
       );
@@ -205,7 +249,7 @@ function Measure() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {m.byFlag.map((b: any) => (
+                {m.byFlag.map(b => (
                   <TableRow key={b.code}>
                     <TableCell>{problem(b.code)}</TableCell>
                     <TableCell>{b.expected}</TableCell>
@@ -223,26 +267,26 @@ function Measure() {
 }
 
 function IncomeSettings() {
-  const s = useApi<any>('/api/income-settings');
-  const [f, setF] = useState<any>(null);
+  const s = useApi<IncomeSettingsData>('/api/income-settings');
+  const [f, setF] = useState<SettingsDraft | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   if (s.loading) return <Loading />;
   if (s.error) return <ErrorBox e={s.error} what="section" />;
-  const v = f ?? {
-    self: s.data.selfAttestationAllowed,
+  const v: SettingsDraft = f ?? {
+    self: s.data!.selfAttestationAllowed,
     days:
-      s.data.defaultWindowDays === null ||
-      s.data.defaultWindowDays === undefined
+      s.data!.defaultWindowDays === null ||
+      s.data!.defaultWindowDays === undefined
         ? ''
-        : String(s.data.defaultWindowDays),
-    tol: String(s.data.conflictToleranceCents / 100),
-    consent: s.data.consentVerificationOffered,
-    wording: s.data.consentLetterWording,
+        : String(s.data!.defaultWindowDays),
+    tol: String(s.data!.conflictToleranceCents / 100),
+    consent: s.data!.consentVerificationOffered,
+    wording: s.data!.consentLetterWording,
     wage:
-      s.data.wageThresholdCents === null ||
-      s.data.wageThresholdCents === undefined
+      s.data!.wageThresholdCents === null ||
+      s.data!.wageThresholdCents === undefined
         ? ''
-        : String(s.data.wageThresholdCents / 100),
+        : String(s.data!.wageThresholdCents / 100),
   };
   const save = async () => {
     try {
@@ -341,7 +385,7 @@ function IncomeSettings() {
 }
 
 function Restricted() {
-  const s = useApi<any>('/api/income-settings');
+  const s = useApi<IncomeSettingsData>('/api/income-settings');
   const [reason, setReason] = useState('');
   const chk = useCheck([
     [
@@ -352,7 +396,7 @@ function Restricted() {
   ]);
   if (s.loading) return <Loading />;
   if (s.error) return <ErrorBox e={s.error} what="section" />;
-  const on = s.data.restrictedIncomeAllowed;
+  const on = s.data!.restrictedIncomeAllowed;
   const set = chk.submit(async () => {
     try {
       await api('PUT', '/api/income-settings/restricted', {
@@ -388,13 +432,13 @@ function Restricted() {
         </a>{' '}
         and its data exchange agreement with SSA.
       </p>
-      {s.data.restrictedIncomeReason && (
+      {s.data!.restrictedIncomeReason && (
         <p className="mb-2 text-sm text-muted-foreground">
           Last change
-          {s.data.restrictedIncomeChangedAt
-            ? ` on ${fmtLong(s.data.restrictedIncomeChangedAt)}`
+          {s.data!.restrictedIncomeChangedAt
+            ? ` on ${fmtLong(s.data!.restrictedIncomeChangedAt)}`
             : ''}
-          : {s.data.restrictedIncomeReason}
+          : {s.data!.restrictedIncomeReason}
         </p>
       )}
       <Form onSubmit={set} check={chk}>
@@ -424,7 +468,7 @@ function parseCsv(text: string) {
     .split(/\r?\n/)
     .map(l => l.trim())
     .filter(Boolean);
-  const rows: any[] = [];
+  const rows: WageRow[] = [];
   const bad: string[] = [];
   const head = lines[0]?.toLowerCase().replace(/\s/g, '');
   const start = head?.startsWith('casenumber') ? 1 : 0;
@@ -448,8 +492,17 @@ function parseCsv(text: string) {
 }
 
 function WageLoad() {
-  const past = useApi<any[]>('/api/wage-data/batches');
-  const [res, setRes] = useState<any>(null);
+  const past = useApi<
+    {
+      id: string;
+      loadedAt: string;
+      route: string;
+      loaded: number;
+      received: number;
+      rejects: unknown[];
+    }[]
+  >('/api/wage-data/batches');
+  const [res, setRes] = useState<WageResult | null>(null);
   if (past.loading) return <Loading />;
   if (past.error) return <ErrorBox e={past.error} what="section" />;
   const run = async (file: File | null) => {
@@ -462,7 +515,13 @@ function WageLoad() {
         );
         return;
       }
-      const r = await api<any>('POST', '/api/wage-data/load', {rows});
+      const r = await api<Omit<WageResult, 'unreadable'>>(
+        'POST',
+        '/api/wage-data/load',
+        {
+          rows,
+        },
+      );
       setRes({...r, unreadable: bad});
       toast.success(`${r.loaded} of ${r.received} rows loaded`);
       void past.reload();
@@ -492,7 +551,7 @@ function WageLoad() {
           </p>
           {!!res.rejects.length && (
             <ul className="list-disc pl-5 text-sm">
-              {res.rejects.map((r: any) => (
+              {res.rejects.map(r => (
                 <li key={r.row}>
                   Row {r.row}: {r.reason}
                 </li>

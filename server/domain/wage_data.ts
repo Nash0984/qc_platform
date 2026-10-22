@@ -133,7 +133,7 @@ export class WageDataService {
         });
         continue;
       }
-      const c = await one<any>(
+      const c = await one<{id: string}>(
         this.db,
         'SELECT id FROM cases WHERE agency_id=$1 AND case_number=$2',
         [this.t, r.caseNumber],
@@ -199,7 +199,14 @@ export class WageDataService {
   /** The wage rows for a case and the comparison for the latest month: wage total against the case's earned income. No threshold set means nothing is flagged, and the answer says so. */
   async forCase(p: Principal, caseId: string) {
     await this.docs.caseFor(p, caseId, 'wage.read');
-    const all = await q<any>(
+    const all = await q<{
+      employer: string;
+      period_month: string;
+      amount_cents: number;
+      data_source: 'case' | 'irs' | 'ssa';
+      load_route: 'file' | 'feed' | 'reviewer';
+      loaded_at: Date;
+    }>(
       this.db,
       'SELECT employer, period_month, amount_cents, data_source, load_route, loaded_at FROM wage_records WHERE agency_id=$1 AND case_id=$2 ORDER BY period_month DESC, employer',
       [this.t, caseId],
@@ -209,7 +216,7 @@ export class WageDataService {
     const recs = restricted ? all : all.filter(r => r.data_source === 'case');
     const hidden = all.length - recs.length;
     const thr = (
-      await one<any>(
+      await one<{t: number | null}>(
         this.db,
         'SELECT wage_threshold_cents AS t FROM income_settings WHERE agency_id=$1',
         [this.t],
@@ -224,7 +231,7 @@ export class WageDataService {
           .reduce((n, r) => n + Number(r.amount_cents), 0)
       : null;
     const earned = Number(
-      (await one<any>(
+      (await one<{s: number}>(
         this.db,
         "SELECT COALESCE(SUM(amount_cents),0) AS s FROM income_sources WHERE agency_id=$1 AND case_id=$2 AND kind='earned'",
         [this.t, caseId],
@@ -263,7 +270,14 @@ export class WageDataService {
     if (!this.docs.policy.has(p, 'wage:load'))
       return this.deny(p, 'wage.batches', 'wage:load');
     return (
-      await q<any>(
+      await q<{
+        id: string;
+        load_route: string;
+        rows_received: number;
+        rows_loaded: number;
+        rejects: string;
+        loaded_at: Date;
+      }>(
         this.db,
         'SELECT id, load_route, rows_received, rows_loaded, rejects, loaded_at FROM wage_batches WHERE agency_id=$1 ORDER BY loaded_at DESC LIMIT 20',
         [this.t],

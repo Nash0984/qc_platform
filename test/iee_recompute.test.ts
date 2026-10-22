@@ -30,8 +30,9 @@ const KEY = '22'.repeat(32);
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -91,7 +92,7 @@ test('every loaded case gets a result, and a rerun adds a new run without touchi
   assert.equal((await rc.runs(dir, x.id)).length, 2);
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         'SELECT count(*)::int n FROM iee_recompute_results WHERE run_id=$1',
         [run.id],
       )
@@ -116,7 +117,7 @@ test('resuming a finished run adds nothing', async () => {
   await rc.resume(dir, run.id);
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         'SELECT count(*)::int n FROM iee_recompute_results WHERE run_id=$1',
         [run.id],
       )
@@ -151,7 +152,11 @@ test('the agency figure is only compared: changing it changes the difference, ne
   );
   const rows = async (id: string) =>
     (
-      await e.db.query<any>(
+      await e.db.query<{
+        case_key: string;
+        recomputed_cents: number | null;
+        status: string;
+      }>(
         'SELECT case_key, recomputed_cents, status FROM iee_recompute_results WHERE run_id=$1 ORDER BY case_key',
         [id],
       )
@@ -179,7 +184,7 @@ test('only the QC director runs a recompute; the reviewer and administrator are 
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         "SELECT count(*)::int n FROM audit_log WHERE action='iee.recompute' AND outcome='deny'",
       )
     ).rows[0].n,
@@ -194,24 +199,27 @@ test('with no rules in force for the State and month the run is refused loudly: 
   const x = await load('rc5', g.cases, g.members);
   await assert.rejects(
     rc.start(dir, x.id, 'DE', '2001-01'),
-    (er: any) =>
+    (er: {code: string; message: string; status: number}) =>
       er.code === 'no_rules_in_force' &&
       er.status === 409 &&
       /federal benefit rules/.test(er.message),
   );
   await assert.rejects(
     rc.start(dir, x.id, 'ZZ', '2026-10'),
-    (er: any) =>
+    (er: {code: string; message: string}) =>
       er.code === 'no_rules_in_force' && /ZZ State rules/.test(er.message),
   );
   assert.equal(
-    (await e.db.query<any>('SELECT count(*)::int n FROM iee_recompute_runs'))
-      .rows[0].n,
+    (
+      await e.db.query<{n: number}>(
+        'SELECT count(*)::int n FROM iee_recompute_runs',
+      )
+    ).rows[0].n,
     0,
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         "SELECT count(*)::int n FROM audit_log WHERE action='iee.recompute.start' AND outcome='deny'",
       )
     ).rows[0].n,

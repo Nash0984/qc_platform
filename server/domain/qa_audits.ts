@@ -76,7 +76,10 @@ export class QaAuditService {
   // ---------- shares ----------
   async settings(p: Principal) {
     await this.needLead(p, 'qa.audit.settings.read');
-    const rows = await q<any>(
+    const rows = await q<{
+      t: 'state' | 'vendor' | 'federal' | 'peer';
+      percent: number;
+    }>(
       this.db,
       'SELECT auditor_type AS t, percent FROM qa_audit_settings WHERE agency_id=$1',
       [this.cfg.agencyId],
@@ -216,7 +219,7 @@ export class QaAuditService {
           'Nobody can audit a review they did',
           409,
         );
-      const u = await one<any>(
+      const u = await one<{id: string}>(
         this.db,
         "SELECT id FROM users WHERE id=$1 AND agency_id=$2 AND status='active'",
         [userId, this.cfg.agencyId],
@@ -239,7 +242,28 @@ export class QaAuditService {
     });
   }
   private async get(id: string) {
-    const a = await one<any>(
+    const a = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      period: string;
+      auditor_type: 'state' | 'vendor' | 'federal' | 'peer';
+      auditor_user_id: string | null;
+      auditor_name: string | null;
+      seed: string;
+      status: 'drawn' | 'done';
+      score: number | null;
+      result: string | null;
+      escalate: boolean;
+      escalation_note: string | null;
+      drawn_by: string | null;
+      drawn_at: Date;
+      recorded_by: string | null;
+      done_at: Date | null;
+      reviewer_id: string | null;
+      review_no: string;
+      office: string;
+    }>(
       this.db,
       'SELECT a.*, c.reviewer_id, c.review_no, c.office FROM qa_audits a JOIN cases c ON c.id=a.case_id WHERE a.id=$1 AND a.agency_id=$2',
       [id, this.cfg.agencyId],
@@ -268,7 +292,24 @@ export class QaAuditService {
       );
     }
     const period = periodIn ? Period.parse(periodIn) : null;
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      period: string;
+      auditor_type: 'state' | 'vendor' | 'federal' | 'peer';
+      auditor_user_id: string | null;
+      auditor_name: string | null;
+      status: 'drawn' | 'done';
+      score: number | null;
+      result: string | null;
+      escalate: boolean;
+      escalation_note: string | null;
+      done_at: Date | null;
+      review_no: string;
+      office: string;
+      reviewer_id: string | null;
+      reviewer_name: string | null;
+      auditor_user_name: string | null;
+    }>(
       this.db,
       `SELECT a.id, a.period, a.auditor_type, a.auditor_user_id, a.auditor_name, a.status, a.score, a.result, a.escalate, a.escalation_note, a.done_at, c.review_no, c.office, c.reviewer_id, ru.display_name AS reviewer_name, au.display_name AS auditor_user_name
       FROM qa_audits a JOIN cases c ON c.id=a.case_id LEFT JOIN users ru ON ru.id=c.reviewer_id LEFT JOIN users au ON au.id=a.auditor_user_id
@@ -385,7 +426,7 @@ export class QaAuditService {
           422,
         );
     }
-    const u = await one<any>(
+    const u = await one<{id: string}>(
       this.db,
       'SELECT id FROM users WHERE id=$1 AND agency_id=$2',
       [f.reviewerId, this.cfg.agencyId],
@@ -424,7 +465,16 @@ export class QaAuditService {
     const r = z
       .object({from: Period.optional(), to: Period.optional()})
       .parse(q_ ?? {});
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      reviewer_id: string;
+      reviewer: string;
+      month: string;
+      score: number;
+      escalate: boolean;
+      note: string | null;
+      audit_id: string | null;
+    }>(
       this.db,
       `SELECT f.id, f.reviewer_id, u.display_name AS reviewer, to_char(f.created_at,'YYYY-MM') AS month, f.score, f.escalate, f.note, f.audit_id
       FROM qa_feedback f JOIN users u ON u.id=f.reviewer_id WHERE f.agency_id=$1 AND ($2::text IS NULL OR to_char(f.created_at,'YYYY-MM')>=$2) AND ($3::text IS NULL OR to_char(f.created_at,'YYYY-MM')<=$3) ORDER BY month, u.display_name`,

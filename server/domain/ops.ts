@@ -64,10 +64,10 @@ export async function assertDeployment(
   db: Db,
   cfg: AgencyConfig,
 ): Promise<void> {
-  const m = await one<any>(
-    db,
-    'SELECT environment, agency_id FROM deployment_marker',
-  );
+  const m = await one<{
+    environment: 'production' | 'test' | 'training';
+    agency_id: string;
+  }>(db, 'SELECT environment, agency_id FROM deployment_marker');
   if (!m)
     await db.query(
       'INSERT INTO deployment_marker (environment, agency_id) VALUES ($1,$2)',
@@ -78,7 +78,7 @@ export async function assertDeployment(
       `Refusing to start: this database is the ${m.environment} database for "${m.agency_id}", but the configuration says ${cfg.environment} for "${cfg.agencyId}".`,
     );
   for (const t of ['users', 'cases', 'audit_log']) {
-    const other = await one<any>(
+    const other = await one<{n: number}>(
       db,
       `SELECT count(*)::int AS n FROM ${t} WHERE agency_id <> $1`,
       [cfg.agencyId],
@@ -98,7 +98,7 @@ export async function scanForProductionIdentifiers(db: Db, cfg: AgencyConfig) {
       'This scan is for test and training databases.',
       400,
     );
-  const cases = await q<any>(
+  const cases = await q<{id: string; case_number: string; data: string}>(
     db,
     'SELECT id, case_number, data FROM cases WHERE agency_id=$1',
     [cfg.agencyId],
@@ -110,7 +110,7 @@ export async function scanForProductionIdentifiers(db: Db, cfg: AgencyConfig) {
     .map(c => c.id);
   const ssnLike = cases.filter(c => ssn.test(c.data)).map(c => c.id);
   const emails = Number(
-    (await one<any>(
+    (await one<{n: number}>(
       db,
       "SELECT count(*)::int AS n FROM users WHERE agency_id=$1 AND email !~ '@(example\\.invalid|demo\\.example)$'",
       [cfg.agencyId],
@@ -218,12 +218,37 @@ export class OpsService {
     >
   > {
     await this.need(p, 'ops:read', 'ops.targets');
-    const rows = await q<any>(
+    const rows = await q<{
+      name:
+        | 'availability_pct'
+        | 'backup_interval_hours'
+        | 'rpo_minutes'
+        | 'rto_minutes'
+        | 'restore_test_interval_days'
+        | 'scan_fix_days_critical'
+        | 'scan_fix_days_high'
+        | 'scan_fix_days_moderate'
+        | 'scan_fix_days_low'
+        | 'pen_test_interval_days'
+        | 'incident_notify_hours'
+        | 'incident_drill_interval_days';
+      value: number;
+      agreementRef: string;
+      agreedOn: string;
+    }>(
       this.db,
       'SELECT DISTINCT ON (name) name, value::float AS value, agreement_ref AS "agreementRef", to_char(agreed_on,\'YYYY-MM-DD\') AS "agreedOn" FROM ops_targets WHERE agency_id=$1 ORDER BY name, agreed_on DESC, created_at DESC',
       [this.cfg.agencyId],
     );
-    const out: Record<string, any> = Object.fromEntries(
+    const out: Record<
+      string,
+      {
+        value: number;
+        agreementRef: string | null;
+        agreedOn: string | null;
+        provisional: boolean;
+      }
+    > = Object.fromEntries(
       TARGETS.map(t => [
         t,
         {
@@ -451,7 +476,7 @@ export class OpsService {
       })
       .strict()
       .parse(input);
-    const inc = await one<any>(
+    const inc = await one<{detected_at: Date}>(
       this.db,
       'SELECT detected_at FROM ops_incidents WHERE id=$1 AND agency_id=$2',
       [incidentId, this.cfg.agencyId],
@@ -465,7 +490,7 @@ export class OpsService {
         'The time cannot be before the incident was detected',
         400,
       );
-    const done = await q<any>(
+    const done = await q<{kind: 'state_notified' | 'note' | 'closed'}>(
       this.db,
       "SELECT kind FROM ops_incident_updates WHERE incident_id=$1 AND kind IN ('closed','state_notified')",
       [incidentId],
@@ -493,7 +518,15 @@ export class OpsService {
   async incidents(p: Principal) {
     await this.need(p, 'ops:read', 'ops.incidents');
     const hours = (await this.targets(p)).incident_notify_hours!.value;
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      detectedAt: Date;
+      severity: 'low' | 'moderate' | 'high' | 'critical';
+      involvesClientData: boolean;
+      summary: string;
+      stateNotifiedAt: Date | null;
+      closedAt: Date | null;
+    }>(
       this.db,
       `SELECT i.id, i.detected_at AS "detectedAt", i.severity, i.involves_client_data AS "involvesClientData", i.summary,
       (SELECT min(at) FROM ops_incident_updates u WHERE u.incident_id=i.id AND u.kind='state_notified') AS "stateNotifiedAt",
@@ -528,11 +561,29 @@ export class OpsService {
     const T = await this.targets(p);
     const today = toYmd(new Date());
     const latest = async (kinds: string[]) =>
-      one<any>(
+      one<{
+        kind:
+          | 'dependency_scan'
+          | 'code_scan'
+          | 'pen_test'
+          | 'restore_test'
+          | 'incident_drill'
+          | 'tls_scan'
+          | 'encryption_check'
+          | 'backup_run';
+        on: string;
+        result: 'pass' | 'fail' | 'findings';
+        findingsOpen: number | null;
+        findingsBySeverity: unknown;
+        restoreMinutes: number | null;
+        notifyMinutes: number | null;
+        ref: string;
+      }>(
         this.db,
         'SELECT kind, to_char(performed_on,\'YYYY-MM-DD\') AS on, result, findings_open AS "findingsOpen", findings_by_severity AS "findingsBySeverity", restore_minutes AS "restoreMinutes", notify_minutes AS "notifyMinutes", report_ref AS ref FROM ops_evidence WHERE agency_id=$1 AND kind = ANY($2) ORDER BY performed_on DESC, created_at DESC LIMIT 1',
         [this.cfg.agencyId, kinds],
       );
+    type Evidence = NonNullable<Awaited<ReturnType<typeof latest>>>;
     const scanDeps = await latest(['dependency_scan']),
       scanCode = await latest(['code_scan']),
       pen = await latest(['pen_test']),
@@ -545,10 +596,12 @@ export class OpsService {
     /** Adds "provisional target" to a verdict when any target it used has not yet been agreed. */
     const verdict = (ok: boolean, used: Target[]) =>
       `${ok ? 'meets target' : 'does not meet target'}${used.some(n => T[n]!.provisional) ? ' (provisional target)' : ''}`;
-    const scanRow = (s: any) => {
+    const scanRow = (s: Evidence | null | undefined) => {
       if (!s) return {status: 'no report on file'};
-      const by: Record<string, {open: number; oldest: string}> =
-        s.findingsBySeverity ?? {};
+      const by = (s.findingsBySeverity ?? {}) as Record<
+        string,
+        {open: number; oldest: string}
+      >;
       const late = SEVERITIES.filter(
         sev =>
           by[sev] &&
@@ -564,7 +617,11 @@ export class OpsService {
       };
     };
     /** A check that must be repeated: how old the latest is against the interval. */
-    const due = (e: any, interval: Target, label: string) =>
+    const due = (
+      e: Evidence | null | undefined,
+      interval: Target,
+      label: string,
+    ) =>
       !e
         ? {status: `no ${label} on file`}
         : {
@@ -591,7 +648,7 @@ export class OpsService {
         : {
             ...restore,
             status: verdict(
-              restore.restoreMinutes <= v('rto_minutes') &&
+              restore.restoreMinutes! <= v('rto_minutes') &&
                 restore.result === 'pass' &&
                 diffDays(today, restore.on) <= v('restore_test_interval_days'),
               ['rto_minutes', 'restore_test_interval_days'],
@@ -602,7 +659,7 @@ export class OpsService {
         : {
             ...drill,
             status: verdict(
-              drill.notifyMinutes <= v('incident_notify_hours') * 60 &&
+              drill.notifyMinutes! <= v('incident_notify_hours') * 60 &&
                 diffDays(today, drill.on) <= v('incident_drill_interval_days'),
               ['incident_notify_hours', 'incident_drill_interval_days'],
             ),

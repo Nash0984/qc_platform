@@ -246,7 +246,16 @@ export class DeskAidService {
   }
 
   private async manual(): Promise<ManualSection[]> {
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      book_id: string;
+      section: string;
+      title: string;
+      body: string;
+      hash: string;
+      book: string;
+      edition: string;
+    }>(
       this.db,
       "SELECT g.id, g.book_id, g.section, g.title, g.body, g.hash, k.title AS book, k.edition FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE k.agency_id=$1 AND k.status='current' ORDER BY k.title, g.ordinal",
       [this.cfg.agencyId],
@@ -264,7 +273,7 @@ export class DeskAidService {
   }
   private async moduleOf(id: string | null) {
     if (!id) return null;
-    const m = await one<any>(
+    const m = await one<{id: string; code: string; title: string}>(
       this.db,
       'SELECT id, code, title FROM training_modules WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -365,11 +374,22 @@ export class DeskAidService {
   /** Generates the aid from the rule store as it is now. If its edition changed since it was last generated, the new edition is kept and its module is flagged. */
   async get(p: Principal, id: string) {
     if (p.kind !== 'human') await this.deny(p, 'desk_aid.read', id);
-    const row = await one<any>(
-      this.db,
-      'SELECT * FROM desk_aids WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const row = await one<{
+      id: string;
+      agency_id: string;
+      kind: 'desk_aid' | 'handout';
+      title: string;
+      rule_ids: string;
+      module_id: string | null;
+      edition: string;
+      rule_editions: string;
+      created_by: string;
+      created_at: Date;
+      generated_at: Date;
+    }>(this.db, 'SELECT * FROM desk_aids WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!row) throw new DomainError('not_found', 'Desk aid not found', 404);
     const aid = await this.build(row);
     const flag = await this.recordEdition(row, aid, p.id);
@@ -378,7 +398,19 @@ export class DeskAidService {
 
   /** Called after a rule change is approved: regenerates every aid that prints the rule, so its module is flagged without waiting for someone to open the aid. */
   async ruleChanged(ruleId: string, actorId: string) {
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      kind: 'desk_aid' | 'handout';
+      title: string;
+      rule_ids: string;
+      module_id: string | null;
+      edition: string;
+      rule_editions: string;
+      created_by: string;
+      created_at: Date;
+      generated_at: Date;
+    }>(
       this.db,
       'SELECT * FROM desk_aids WHERE agency_id=$1 AND rule_ids::jsonb ? $2',
       [this.cfg.agencyId, ruleId],
@@ -392,15 +424,25 @@ export class DeskAidService {
   /** Open flags on training modules: an aid the module uses has a new edition. */
   async flags(p: Principal, moduleId?: string) {
     if (p.kind !== 'human') await this.deny(p, 'desk_aid.flags');
-    return q(
+    return q<{
+      id: string;
+      moduleId: string;
+      moduleCode: string;
+      moduleTitle: string;
+      deskAidId: string;
+      deskAidTitle: string;
+      oldEdition: string;
+      newEdition: string;
+      ruleIds: string;
+      status: 'open' | 'reviewed';
+      raisedAt: Date;
+    }>(
       this.db,
       `SELECT f.id, f.module_id AS "moduleId", m.code AS "moduleCode", m.title AS "moduleTitle", f.desk_aid_id AS "deskAidId", a.title AS "deskAidTitle", f.old_edition AS "oldEdition", f.new_edition AS "newEdition", f.rule_ids AS "ruleIds", f.status, f.raised_at AS "raisedAt"
       FROM training_modules_to_review f JOIN training_modules m ON m.id=f.module_id JOIN desk_aids a ON a.id=f.desk_aid_id
       WHERE f.agency_id=$1 AND f.status='open' AND ($2::text IS NULL OR f.module_id=$2) ORDER BY f.raised_at DESC`,
       [this.cfg.agencyId, moduleId ?? null],
-    ).then(rows =>
-      rows.map((r: any) => ({...r, ruleIds: JSON.parse(r.ruleIds)})),
-    );
+    ).then(rows => rows.map(r => ({...r, ruleIds: JSON.parse(r.ruleIds)})));
   }
 
   /** A training lead has checked the module against the new edition. */
@@ -426,7 +468,12 @@ export class DeskAidService {
   }
 
   private async recordEdition(
-    row: any,
+    row: {
+      id: string;
+      edition: string;
+      rule_editions: string;
+      module_id: string | null;
+    },
     aid: DeskAid,
     actorId: string,
   ): Promise<{moduleId: string; flagId: string} | null> {

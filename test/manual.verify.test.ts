@@ -58,8 +58,8 @@ test('X-19.1: a page lists the rules that cite its section, and a rule with no p
   const b = await load(w, '2026', EDITION_1);
   assert.equal(b.pages, 2);
   const book = await w.svc.book(w.policy, b.id);
-  const p3 = book.pages.find((p: any) => p.section === '1220')!;
-  const ids = p3.rules.map((r: any) => r.id);
+  const p3 = book.pages.find(p => p.section === '1220')!;
+  const ids = p3.rules.map(r => r.id);
   assert.ok(
     ids.includes('qc.chosen_allot'),
     'qc.chosen_allot cites Handbook 310 Section 1220',
@@ -70,17 +70,17 @@ test('X-19.1: a page lists the rules that cite its section, and a rule with no p
       /1220/,
       `${r.id} is listed on 1220 only because it cites it`,
     );
-  const p22 = book.pages.find((p: any) => p.section === '622')!;
+  const p22 = book.pages.find(p => p.section === '622')!;
   assert.ok(
-    !p22.rules.some((r: any) => r.id === 'qc.chosen_allot'),
+    !p22.rules.some(r => r.id === 'qc.chosen_allot'),
     'a rule is not listed on a page it does not cite',
   );
   assert.ok(
-    book.notPlaced.some((r: any) => r.id === 'qc.amount'),
+    book.notPlaced.some(r => r.id === 'qc.amount'),
     'qc.amount cites only FNS-380-1, which this book does not carry',
   );
   assert.ok(
-    !book.notPlaced.some((r: any) => r.id === 'qc.chosen_allot'),
+    !book.notPlaced.some(r => r.id === 'qc.chosen_allot'),
     'a placed rule is not in the not placed list',
   );
 });
@@ -94,9 +94,7 @@ test('X-19.1: a rule that cites Handbook 310 as s.1170 or s.621.3 is listed on t
   );
   const book = await w.svc.book(w.policy, b.id);
   const on = (section: string) =>
-    book.pages
-      .find((p: any) => p.section === section)!
-      .rules.map((r: any) => r.id);
+    book.pages.find(p => p.section === section)!.rules.map(r => r.id);
   assert.ok(
     on('1170').includes('snap.param.medical_threshold'),
     'cites "FNS Handbook 310 s.1170, element 365"',
@@ -131,7 +129,7 @@ test('X-19.2: loading a changed edition lists changed pages, the rules they touc
   });
   const e1 = await load(w, '2026', EDITION_1);
   const e2 = await load(w, '2027', EDITION_2);
-  const books = (await w.svc.books(w.policy)) as any[];
+  const books = await w.svc.books(w.policy);
   assert.deepEqual(books.map(b => `${b.edition}:${b.status}`).sort(), [
     '2026:superseded',
     '2027:current',
@@ -143,17 +141,17 @@ test('X-19.2: loading a changed edition lists changed pages, the rules they touc
   assert.deepEqual(cmp.added, [{section: '623', title: 'New section'}]);
   assert.deepEqual(cmp.removed, []);
   assert.equal(cmp.raised, 0, 'a plain compare raises nothing');
-  const row = cmp.impact.find((i: any) => i.ruleId === 'qc.chosen_allot')!;
+  const row = cmp.impact.find(i => i.ruleId === 'qc.chosen_allot')!;
   assert.equal(row.section, '1220');
   assert.equal(row.openCases, 4, 'the 4 seeded demo cases are open');
   assert.ok(
-    cmp.impact.every((i: any) => i.section === '1220'),
+    cmp.impact.every(i => i.section === '1220'),
     'the unchanged section 622 touches no rule',
   );
 
   // The load itself raised one edition-change flag per touched rule, on the new page.
   const director = await w.P('director@demo.example');
-  const flags = ((await w.svc.flags(director, 'open')) as any[]).filter(
+  const flags = (await w.svc.flags(director, 'open')).filter(
     f => f.kind === 'edition_change',
   );
   assert.equal(flags.length, cmp.impact.length);
@@ -180,7 +178,7 @@ test('X-19.4: a flag on a page with a case reference appears in the approval que
   const w = await world();
   const b = await load(w, '2026', EDITION_1);
   const pageId = (await w.svc.book(w.policy, b.id)).pages.find(
-    (p: any) => p.section === '622',
+    p => p.section === '622',
   )!.id;
   const reviewer = await w.P('reviewer1@demo.example');
   const caseId = (
@@ -195,9 +193,7 @@ test('X-19.4: a flag on a page with a case reference appears in the approval que
     note: 'This text conflicts with the budget month rule.',
   });
   const director = await w.P('director@demo.example');
-  const q = ((await w.svc.flags(director, 'open')) as any[]).filter(
-    f => f.id === id,
-  );
+  const q = (await w.svc.flags(director, 'open')).filter(f => f.id === id);
   assert.equal(q.length, 1);
   assert.equal(q[0].pageId, pageId);
   assert.equal(q[0].section, '622');
@@ -210,9 +206,8 @@ test('X-19.4: a flag on a page with a case reference appears in the approval que
   assert.equal(q[0].canDecide, true);
   // The page shows an open flag.
   assert.equal(
-    (await w.svc.book(w.policy, b.id)).pages.find(
-      (p: any) => p.section === '622',
-    )!.openFlags,
+    (await w.svc.book(w.policy, b.id)).pages.find(p => p.section === '622')!
+      .openFlags,
     1,
   );
 });

@@ -37,6 +37,7 @@ import {
 } from './retrieval.js';
 import {uncoveredParts} from './coverage.js';
 import type {ManualService} from '../manual.js';
+import type {CaseService} from '../cases.js';
 
 const usd = (c: number) =>
   '$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
@@ -87,7 +88,7 @@ export type ChatEvent =
       computed: ComputedFact[];
     }
   | {type: 'answer'; answer: ChatAnswer};
-type CaseReader = {get(p: Principal, id: string): Promise<any>};
+type CaseReader = Pick<CaseService, 'get'>;
 
 /**
  * Policy chat. The rules engine computes; stored rules and source text are retrieved and cited; a model, when one is configured, only words
@@ -99,7 +100,7 @@ export class PolicyChatService {
   private ruleCache?: {fp: string; rules: RuleRecord[]};
   /** Rule records, reloaded only when the table changes. The fingerprint (row count, latest update time) costs one small query; every write to a rule row sets updated_at, so a change on any server instance is seen on the next ask. */
   private async rules(): Promise<RuleRecord[]> {
-    const f = await one<any>(
+    const f = await one<{n: number; m: string | null}>(
       this.db,
       'SELECT count(*)::int AS n, max(updated_at)::text AS m FROM rule_records',
       [],
@@ -127,7 +128,11 @@ export class PolicyChatService {
   }
 
   async status() {
-    const row = await one<any>(
+    const row = await one<{
+      enabled: boolean;
+      reason: string | null;
+      changed_at: Date;
+    }>(
       this.db,
       'SELECT enabled, reason, changed_at FROM feature_switches WHERE agency_id=$1 AND key=$2',
       [this.cfg.agencyId, SWITCH_KEY],
@@ -212,7 +217,11 @@ export class PolicyChatService {
     let caseId = b.caseId;
     let earlier: string[] = [];
     if (b.threadId) {
-      const t = await one<any>(
+      const t = await one<{
+        id: string;
+        user_id: string;
+        case_id: string | null;
+      }>(
         this.db,
         'SELECT id, user_id, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2',
         [b.threadId, this.cfg.agencyId],
@@ -221,7 +230,7 @@ export class PolicyChatService {
         throw new DomainError('not_found', 'Conversation not found', 404);
       caseId = t.case_id ?? caseId;
       earlier = (
-        await q<any>(
+        await q<{question: string}>(
           this.db,
           'SELECT question FROM policy_chat_exchanges WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 4',
           [b.threadId],
@@ -277,7 +286,7 @@ export class PolicyChatService {
           },
         ];
         traceRuleIds = [
-          ...new Set<string>((V.trace ?? []).map((t: any) => t.id)),
+          ...new Set<string>((V.trace ?? []).map(t => t.id)),
         ].slice(0, 8);
       }
     }
@@ -361,9 +370,9 @@ export class PolicyChatService {
           answer = out.text;
           mode = 'model';
         }
-      } catch (e: any) {
+      } catch (e) {
         // X-19.12: an engine error is a refusal. The sources alone are a weaker answer, so none are shown in its place.
-        modelRejected = `provider error: ${String(e?.message ?? e).slice(0, 160)}`;
+        modelRejected = `provider error: ${String((e as {message?: unknown} | null)?.message ?? e).slice(0, 160)}`;
         mode = 'no_answer';
       }
     }
@@ -468,7 +477,7 @@ export class PolicyChatService {
     note?: string,
   ) {
     const d = z.enum(['used', 'not_useful', 'wrong']).parse(decision);
-    const ex = await one<any>(
+    const ex = await one<{id: string; asked_by: string}>(
       this.db,
       'SELECT id, asked_by FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2',
       [exchangeId, this.cfg.agencyId],
@@ -504,13 +513,26 @@ export class PolicyChatService {
 
   /** One conversation with each answer's sources (as stored: id and label) and your current decision on it. */
   async thread(p: Principal, threadId: string) {
-    const t = await one<any>(
+    const t = await one<{id: string; title: string; case_id: string | null}>(
       this.db,
       'SELECT id, title, case_id FROM policy_chat_threads WHERE id=$1 AND agency_id=$2 AND user_id=$3',
       [threadId, this.cfg.agencyId, p.id],
     );
     if (!t) throw new DomainError('not_found', 'Conversation not found', 404);
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      question: string;
+      rulesInForceOn: string;
+      answer: string | null;
+      mode: 'retrieval_only' | 'model' | 'no_answer';
+      provider: string;
+      passages: string;
+      computed: string;
+      not_covered_by_sources: string;
+      auditHead: string;
+      at: Date;
+      decision: 'used' | 'not_useful' | 'wrong' | null;
+    }>(
       this.db,
       `SELECT e.id, e.question, e.as_of AS "rulesInForceOn", e.answer, e.mode, e.provider, e.passages, e.computed, e.not_covered_by_sources, e.audit_head AS "auditHead", e.created_at AS "at",
       (SELECT f.decision FROM policy_chat_feedback f WHERE f.exchange_id=e.id AND f.user_id=$2 ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS decision
@@ -533,7 +555,7 @@ export class PolicyChatService {
         passages:
           r.mode === 'no_answer'
             ? []
-            : JSON.parse(r.passages).map((x: any) => ({
+            : (JSON.parse(r.passages) as ChatAnswer['passages']).map(x => ({
                 ...x,
                 ...citationFor(x.id, rules),
                 text: textFor(x.id, r.rulesInForceOn),

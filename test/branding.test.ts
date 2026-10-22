@@ -17,6 +17,7 @@ import {
   validateInvariants,
 } from '../server/config.js';
 import {apiEnv} from './support.js';
+import type {AgencyConfig} from '../server/config.js';
 
 const brand = loadStateConfig().brand;
 const BrandOnly = AgencyConfigSchema.shape.brand;
@@ -76,7 +77,7 @@ test('keeping the vendor credit needs the vendor name', () => {
 });
 
 test('the public config carries the brand without the email sender', async () => {
-  const e = await apiEnv((c: any) => {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.brand = {
       ...c.brand,
       emailSender: 'qc@state.example.gov',
@@ -84,7 +85,7 @@ test('the public config carries the brand without the email sender', async () =>
       webAddress: 'https://state.example.gov',
     };
   });
-  const pub = (await e.call({} as any, 'GET', '/api/config/public')).json;
+  const pub = (await e.call({}, 'GET', '/api/config/public')).json;
   assert.equal(pub.brand.legalFooter, 'Example footer');
   assert.equal(pub.brand.webAddress, 'https://state.example.gov');
   assert.equal('emailSender' in pub.brand, false);
@@ -108,14 +109,14 @@ test('help, accessibility and privacy settings are checked and reach the public 
     }).success,
     true,
   );
-  const e = await apiEnv((c: any) => {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.brand = {
       ...c.brand,
       helpPhone: '555-0100',
       languageAccessNotice: 'Interpreters are free.',
     };
   });
-  const pub = (await e.call({} as any, 'GET', '/api/config/public')).json;
+  const pub = (await e.call({}, 'GET', '/api/config/public')).json;
   assert.equal(pub.brand.helpPhone, '555-0100');
   assert.equal(pub.brand.languageAccessNotice, 'Interpreters are free.');
 });

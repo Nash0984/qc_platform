@@ -69,7 +69,7 @@ const MemberIn = z
 
 type CaseReader = {
   get(p: Principal, id: string, opts?: {review?: boolean}): Promise<unknown>;
-  list(p: Principal): Promise<any[]>;
+  list(p: Principal): Promise<{id: string}[]>;
 };
 type Matcher = 'dob' | 'ssn4' | 'family';
 
@@ -213,7 +213,16 @@ export class IdentityService {
   /** The people on a case, with person numbers. Names are shown only to someone who can open the case; dates of birth and SSN digits are never returned. */
   async members(p: Principal, caseId: string) {
     await this.cases.get(p, caseId, {review: true}); // throws when the case is not theirs to see; a grade read (DQ-1) may look
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      relationship: string;
+      given_enc: string;
+      family_enc: string;
+      facts: string;
+      has_dob: boolean;
+      has_ssn4: boolean;
+      person_no: number | null;
+    }>(
       this.db,
       `SELECT h.id, h.relationship, h.given_enc, h.family_enc, h.facts, h.dob_hash IS NOT NULL AS has_dob, h.ssn4_hash IS NOT NULL AS has_ssn4, c.person_no
       FROM household_members h LEFT JOIN (${this.current}) c ON c.member_id=h.id AND c.event='link' WHERE h.case_id=$2 AND h.agency_id=$1 ORDER BY h.created_at, h.id`,
@@ -241,7 +250,22 @@ export class IdentityService {
 
   /** Near matches for a member: two of the three identifiers agree, but not all three. Nothing is linked from here. */
   async proposals(p: Principal, memberId: string) {
-    const me = await one<any>(
+    const me = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      relationship: string;
+      given_enc: string;
+      family_enc: string;
+      family_hash: string | null;
+      dob_hash: string | null;
+      ssn4_hash: string | null;
+      hash_version: number;
+      facts: string;
+      created_by: string;
+      created_at: Date;
+      person_no: number | null;
+    }>(
       this.db,
       'SELECT h.*, c.person_no FROM household_members h LEFT JOIN (' +
         this.current +
@@ -250,7 +274,13 @@ export class IdentityService {
     );
     if (!me) throw new DomainError('not_found', 'Member not found', 404);
     await this.cases.get(p, me.case_id);
-    const rows = await q<any>(
+    const rows = await q<{
+      person_no: number;
+      case_id: string;
+      dob_hash: string | null;
+      ssn4_hash: string | null;
+      family_hash: string | null;
+    }>(
       this.db,
       `SELECT c.person_no, h.case_id, h.dob_hash, h.ssn4_hash, h.family_hash FROM (${this.current}) c JOIN household_members h ON h.id=c.member_id
       WHERE c.event='link' AND h.id<>$2 AND c.person_no IS DISTINCT FROM $3 AND ((h.dob_hash=$4 AND h.family_hash=$5) OR (h.dob_hash=$4 AND h.ssn4_hash=$6) OR (h.ssn4_hash=$6 AND h.family_hash=$5))`,
@@ -278,7 +308,7 @@ export class IdentityService {
       e.cases.add(r.case_id);
       byPerson.set(r.person_no, e);
     }
-    const visible = new Set((await this.cases.list(p)).map((c: any) => c.id));
+    const visible = new Set((await this.cases.list(p)).map(c => c.id));
     return [...byPerson]
       .filter(([, e]) => e.matched.size === 2)
       .map(([no, e]) => ({
@@ -387,14 +417,14 @@ export class IdentityService {
         'Person number looks like P0000123',
         422,
       );
-    const rows = await q<any>(
+    const rows = await q<{case_id: string; relationship: string}>(
       this.db,
       `SELECT h.case_id, h.relationship FROM (${this.current}) c JOIN household_members h ON h.id=c.member_id WHERE c.event='link' AND c.person_no=$2`,
       [this.t, no],
     );
     if (!rows.length)
       throw new DomainError('not_found', 'No such person number', 404);
-    const visible = new Set((await this.cases.list(p)).map((c: any) => c.id));
+    const visible = new Set((await this.cases.list(p)).map(c => c.id));
     return {
       personNo,
       cases: rows

@@ -187,11 +187,35 @@ export class PolicyDocumentService {
     id: string,
     b: {applies: boolean; note: string; linkedChanges?: string[]},
   ): Promise<{status: 'applies' | 'not_applicable'}> {
-    const d = await one<any>(
-      this.db,
-      'SELECT * FROM policy_documents WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const d = await one<{
+      id: string;
+      agency_id: string;
+      doc_type:
+        | 'action_transmittal'
+        | 'information_memo'
+        | 'fns_memo'
+        | 'qc_policy_memo'
+        | 'regulation'
+        | 'handbook'
+        | 'other';
+      identifier: string;
+      title: string;
+      issuer: string;
+      program: string;
+      url: string;
+      sha256: string;
+      effective_on: Date | null;
+      status: 'pending_review' | 'applies' | 'not_applicable';
+      registered_by: string;
+      registered_at: Date;
+      reviewed_by: string | null;
+      reviewed_at: Date | null;
+      review_note: string | null;
+      linked_changes: unknown;
+    }>(this.db, 'SELECT * FROM policy_documents WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!d) throw new DomainError('not_found', 'Document not found', 404);
     const dec = this.policy.canDecide(p, 'HG-7', {
       proposedBy: d.registered_by,
