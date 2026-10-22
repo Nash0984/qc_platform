@@ -91,7 +91,7 @@ test('informal resolution does not stop the clock; a revised letter starts a new
         letterReceived: '2025-10-01',
         finding: 'Older than the one on file',
       }),
-    (e: any) => e.code === 'not_newer',
+    (e: {code?: string}) => e.code === 'not_newer',
   );
   await w.ds.reviseLetter(sup, id, {
     letterReceived: '2025-10-20',
@@ -116,7 +116,7 @@ test('only an open case that was cleared can be disputed; one open dispute per c
         letterReceived: '2025-10-06',
         finding: 'Region disagrees',
       }),
-    (e: any) => e.code === 'not_disposed',
+    (e: {code?: string}) => e.code === 'not_disposed',
   );
   await w.ds.open(sup, w.caseId, {
     letterReceived: '2025-10-06',
@@ -128,7 +128,7 @@ test('only an open case that was cleared can be disputed; one open dispute per c
         letterReceived: '2025-10-07',
         finding: 'Again',
       }),
-    (e: any) => e.code === 'already_open',
+    (e: {code?: string}) => e.code === 'already_open',
   );
   const w2 = await world();
   const sup2 = await w2.P('supervisor@demo.example');
@@ -138,7 +138,7 @@ test('only an open case that was cleared can be disputed; one open dispute per c
         letterReceived: '2099-01-01',
         finding: 'Future',
       }),
-    (e: any) => e.code === 'future_date',
+    (e: {code?: string}) => e.code === 'future_date',
   );
 });
 
@@ -161,27 +161,27 @@ test('requesting arbitration needs the director, a fresh multi-factor check, a r
   };
   await assert.rejects(
     () => w.ds.requestArbitration(sup, id, body),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
     'supervisor cannot request',
   );
   await assert.rejects(
     () => w.ds.requestArbitration(stale, id, body),
-    (e: any) => e.code === 'step_up_required',
+    (e: {code?: string}) => e.code === 'step_up_required',
   );
   await assert.rejects(
     () => w.ds.requestArbitration(dir, id, {...body, reason: ''}),
-    (e: any) => e.code === 'text_required',
+    (e: {code?: string}) => e.code === 'text_required',
   );
   await assert.rejects(
     () => w.ds.requestArbitration(dir, id, {...body, requestDate: received}),
-    (e: any) => e.code === 'late_request',
+    (e: {code?: string}) => e.code === 'late_request',
     'the day of receipt is not in the period',
   );
   await w.ds.requestArbitration(dir, id, body);
   assert.equal((await w.ds.get(dir, id)).status, 'Arbitration requested');
   await assert.rejects(
     () => w.ds.requestArbitration(dir, id, body),
-    (e: any) => e.code === 'wrong_state',
+    (e: {code?: string}) => e.code === 'wrong_state',
     'only once',
   );
 });
@@ -203,7 +203,7 @@ test('a request after the last day is refused', async () => {
         regionCopiedOn: past(1),
         reason: 'Disagree with finding',
       }),
-    (e: any) => e.code === 'late_request',
+    (e: {code?: string}) => e.code === 'late_request',
   );
 });
 
@@ -223,7 +223,7 @@ test('the arbitrator decision is recorded once, after the request, and the dispu
         decisionDate: past(0),
         note: 'Too early',
       }),
-    (e: any) => e.code === 'wrong_state',
+    (e: {code?: string}) => e.code === 'wrong_state',
   );
   await w.ds.requestArbitration(dir, id, {
     requestDate: past(2),
@@ -238,7 +238,7 @@ test('the arbitrator decision is recorded once, after the request, and the dispu
         decisionDate: past(3),
         note: 'Before the request',
       }),
-    (e: any) => e.code === 'bad_date',
+    (e: {code?: string}) => e.code === 'bad_date',
   );
   await assert.rejects(
     () =>
@@ -247,7 +247,7 @@ test('the arbitrator decision is recorded once, after the request, and the dispu
         decisionDate: past(0),
         note: 'Not a decision',
       }),
-    (e: any) => e.code === 'bad_decision',
+    (e: {code?: string}) => e.code === 'bad_decision',
   );
   await w.ds.recordDecision(dir, id, {
     decision: 'Regional finding upheld',
@@ -264,7 +264,7 @@ test('the arbitrator decision is recorded once, after the request, and the dispu
         decisionDate: past(0),
         note: 'Change of mind',
       }),
-    (e: any) => e.code === 'wrong_state',
+    (e: {code?: string}) => e.code === 'wrong_state',
     'the decision is final',
   );
 });
@@ -280,11 +280,11 @@ test('closing without arbitration needs the director and a reason; reviewers can
   });
   await assert.rejects(
     () => w.ds.close(sup, id, 'State accepts the finding'),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     () => w.ds.list(rev),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await w.ds.close(dir, id, 'State accepts the regional finding');
   assert.equal((await w.ds.get(dir, id)).status, 'Closed');

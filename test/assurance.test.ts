@@ -87,7 +87,7 @@ test('other roles are refused, and every read and refusal is logged', async () =
   assert.equal((await e.call(rev, 'GET', '/api/assurance/rules')).status, 403);
   await e.call(jar, 'GET', '/api/assurance/tests');
   const rows = (
-    await e.db.query<any>(
+    await e.db.query<{outcome: string; resource_id: string | null}>(
       "SELECT outcome, resource_id FROM audit_log WHERE action='assurance.read' ORDER BY seq",
     )
   ).rows;

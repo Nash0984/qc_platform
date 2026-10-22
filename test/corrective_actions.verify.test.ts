@@ -61,7 +61,8 @@ test('X-18.1: a draft plan cannot jump to closed, approved or in progress', asyn
   for (const to of ['closed', 'approved', 'in_progress'] as const)
     await assert.rejects(
       w.ca.move(w.author, id, to),
-      (e: any) => e.code === 'wrong_state' && e.status === 409,
+      (e: {status?: number; code?: string; message?: string}) =>
+        e.code === 'wrong_state' && e.status === 409,
       `draft -> ${to} must be refused`,
     );
   const row = await w.db.query<{status: string}>(
@@ -105,7 +106,7 @@ test('X-18.1: a plan walks draft, submitted, approved, in progress, closed with 
   for (const to of ['draft', 'in_progress', 'withdrawn'] as const)
     await assert.rejects(
       w.ca.move(w.approver, id, to, 'long enough note'),
-      (e: any) => e.code === 'wrong_state',
+      (e: {code?: string}) => e.code === 'wrong_state',
     );
 });
 
@@ -173,7 +174,8 @@ test('X-2.7: a plan cannot be submitted until it names an owner', async () => {
   const {id} = await w.ca.create(w.author, {title: 'Fix wage checks'});
   await assert.rejects(
     w.ca.move(w.author, id, 'submitted', undefined, ymd(30)),
-    (e: any) => e.code === 'owner_required' && e.status === 400,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'owner_required' && e.status === 400,
   );
   const draft = await w.db.query<{status: string}>(
     'SELECT status FROM corrective_actions WHERE id=$1',
@@ -216,7 +218,8 @@ test('X-18.4: a plan stays open until its owner has passed the module, then clos
   const w = await world();
   const mod = await module_(w, 'INC1');
   const id = await inProgress(w, mod);
-  const stays = (e: any) => e.code === 'training_required' && e.status === 409;
+  const stays = (e: {status?: number; code?: string; message?: string}) =>
+    e.code === 'training_required' && e.status === 409;
   await assert.rejects(
     w.ca.move(w.approver, id, 'closed'),
     stays,

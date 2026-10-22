@@ -63,7 +63,7 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
   );
   const n = new NotificationService(db, cfg, audit);
   const caseRows = (
-    await db.query<any>(
+    await db.query<{id: string; case_number: string}>(
       'SELECT id, case_number FROM cases ORDER BY case_number LIMIT 3',
     )
   ).rows as {id: string; case_number: string}[];
@@ -266,11 +266,11 @@ test('DE-5.6: the provider named in configuration is the one that sends; changin
   // Negative: no name, or a name nobody registered, never falls back to another sender.
   assert.throws(
     () => resolveProvider(undefined),
-    (e: any) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
   );
   assert.throws(
     () => resolveProvider('gamma'),
-    (e: any) => e.code === 'PROVIDER_UNKNOWN',
+    (e: {code?: string}) => e.code === 'PROVIDER_UNKNOWN',
   );
 });
 
@@ -398,7 +398,11 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
     const f = await w.n.dispatchDue(new Date('2026-10-14T16:01:00Z'));
     assert.deepEqual([f.sent, f.failed], [0, 1]);
     const row = (
-      await w.db.query<any>(
+      await w.db.query<{
+        status: string;
+        attempts: number;
+        last_error: string | null;
+      }>(
         "SELECT status, attempts, last_error FROM notification_messages WHERE milestone='m-again'",
       )
     ).rows[0];
@@ -434,7 +438,7 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
   assert.throws(
     () =>
       openProviderFromEnv({SMS_GATEWAY_URL: 'http://gateway.test/send'}, []),
-    (e: any) => e.code === 'OUTBOUND_HOST_BLOCKED',
+    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
   );
   assert.throws(
     () =>
@@ -442,7 +446,7 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
         {SMTP_URL: 'smtp://mail.elsewhere.example:25'},
         hosts,
       ),
-    (e: any) => e.code === 'OUTBOUND_HOST_BLOCKED',
+    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
   );
   const textOnly = new OpenSourceProvider(
     {smsUrl: 'http://gateway.test/send', outboundHosts: hosts},
@@ -455,7 +459,7 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
       language: 'en',
       channel: 'email',
     }),
-    (e: any) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
   );
   const mailOnly = new OpenSourceProvider({
     smtpUrl: 'smtp://127.0.0.1:1',
@@ -469,10 +473,10 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
       language: 'en',
       channel: 'sms',
     }),
-    (e: any) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
   );
   await assert.rejects(
     mailOnly.send({to: 'x', body: 'x', language: 'en', channel: 'voice'}),
-    (e: any) => e.code === 'CHANNEL_UNSUPPORTED',
+    (e: {code?: string}) => e.code === 'CHANNEL_UNSUPPORTED',
   );
 });

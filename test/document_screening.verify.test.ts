@@ -119,7 +119,8 @@ test('X-5.2: a flag is advice; a person other than the uploader dismisses it wit
   );
   await assert.rejects(
     () => w.screening.decide(sup, open[0].id, {outcome: 'dismissed'}),
-    (e: any) => e.code === 'note_required' && e.status === 422,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'note_required' && e.status === 422,
   );
   assert.equal(
     (await w.screening.forCase(sup, w.caseId)).flags[0].status,
@@ -136,7 +137,7 @@ test('X-5.2: a flag is advice; a person other than the uploader dismisses it wit
   assert.equal(done.note, 'A short note is enough for this item');
   await assert.rejects(
     () => w.screening.decide(sup, open[0].id, {outcome: 'confirmed'}),
-    (e: any) => e.code === 'already_decided',
+    (e: {code?: string}) => e.code === 'already_decided',
   );
 });
 
@@ -190,6 +191,6 @@ test('X-5.4: flags are not yet measured until a labelled sample is measured, and
   // A supervisor cannot record a measurement.
   await assert.rejects(
     () => w.screening.measure(sup, {samples}),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
 });

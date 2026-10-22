@@ -79,7 +79,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   const e = await apiEnv();
   const id = (m: string) =>
     e.db
-      .query<any>('SELECT id FROM users WHERE email=$1', [m])
+      .query<{id: string}>('SELECT id FROM users WHERE email=$1', [m])
       .then(r => r.rows[0].id as string);
   const P = async (m: string) => e.auth.principalOf(await id(m), 2, new Date());
   const rev = await P('reviewer1@demo.example'),
@@ -147,7 +147,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   assert.equal(ro.status, 200, JSON.stringify(ro.json));
   const outcomes = (
     await e.call(dirJar, 'GET', `/api/cases/${caseId}/regional-outcomes`)
-  ).json as any[];
+  ).json as {outcome: string}[];
   assert.deepEqual(
     outcomes.map(o => o.outcome),
     ['approved'],
@@ -169,7 +169,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
   const other = await P('reviewer2@demo.example');
   await assert.rejects(
     e.svc.events(other, caseId),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
 });
 

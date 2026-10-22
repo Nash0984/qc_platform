@@ -25,8 +25,9 @@ const status = (n: number) => (x: any) => x.status === n;
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -51,7 +52,32 @@ async function world() {
   const settings = new SecondLookSettingsService(e.db, e.cfg, e.audit),
     svc = new SecondLookService(e.db, e.cfg, e.audit, e.qc);
   const t = (
-    await e.db.query<any>(
+    await e.db.query<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: string;
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: unknown;
+      due_date: unknown;
+      data: string;
+      item8: number | null;
+      error_amount: number | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: string;
+    }>(
       'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
     )
   ).rows[0];
@@ -115,11 +141,12 @@ test('with nothing approved the screen is off, and neither a person nor the job 
   assert.equal(await settings.current(), null);
   await assert.rejects(
     () => svc.runAs(director, MONTH),
-    (x: any) => x.status === 409 && x.code === 'second_look_off',
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.status === 409 && x.code === 'second_look_off',
   );
   await assert.rejects(
     () => svc.runJob(MONTH, 'job:second_look'),
-    (x: any) => x.status === 409,
+    (x: {status?: number}) => x.status === 409,
   );
 });
 
@@ -140,7 +167,7 @@ test('the administrator proposes, a different director approves with a reason, t
         approve: true,
         note: 'Approving my own proposal',
       }),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
     'not the administrator',
   );
   await assert.rejects(
@@ -162,7 +189,7 @@ test('the administrator proposes, a different director approves with a reason, t
   assert.equal(run.nCases, 6);
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{settings_version: number | null}>(
         'SELECT settings_version FROM second_look_runs WHERE id=$1',
         [run.id],
       )
@@ -185,10 +212,10 @@ test('a second change supersedes the first; turning the screen off stops runs; t
   await activate(false, FILE10);
   await assert.rejects(
     () => svc.runAs(director, MONTH),
-    (x: any) => x.code === 'second_look_off',
+    (x: {code?: string}) => x.code === 'second_look_off',
   );
   const rows = (
-    await e.db.query<any>(
+    await e.db.query<{version: number | null; status: string}>(
       'SELECT version, status FROM second_look_settings ORDER BY version',
     )
   ).rows;
@@ -298,7 +325,7 @@ test('approval needs a director who is human, at AAL2, with a fresh second facto
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{n: number}>(
         "SELECT count(*)::int n FROM audit_log WHERE action LIKE 'second_look.settings.%' AND outcome='deny'",
       )
     ).rows[0].n,
@@ -331,7 +358,7 @@ test('a change proposed against old settings is refused when the settings have m
         approve: true,
         note: 'Approved for the pilot',
       }),
-    (x: any) => x.code === 'stale',
+    (x: {code?: string}) => x.code === 'stale',
   );
   const other = await mk('adm-2', 'system_admin');
   await assert.rejects(() => settings.withdraw(other, b.id), status(403));
@@ -385,7 +412,7 @@ test('the audit entries record the settings and the people, not any case data', 
   const {e, activate} = await world();
   await activate(true);
   const rows = (
-    await e.db.query<any>(
+    await e.db.query<{action: string; actor_id: string | null; detail: string}>(
       "SELECT action, actor_id, detail FROM audit_log WHERE action LIKE 'second_look.settings.%' ORDER BY seq",
     )
   ).rows;

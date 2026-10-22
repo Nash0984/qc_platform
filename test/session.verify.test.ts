@@ -22,7 +22,11 @@ async function session(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
   const jar = await e.signin('supervisor@demo.example');
   const row = async () =>
     (
-      await e.db.query<any>(
+      await e.db.query<{
+        id_hash: string;
+        absolute_expires: Date;
+        last_seen: Date;
+      }>(
         "SELECT s.id_hash, s.absolute_expires, s.last_seen FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='supervisor@demo.example' AND s.stage='full' AND s.revoked_at IS NULL ORDER BY s.created_at DESC LIMIT 1",
       )
     ).rows[0];

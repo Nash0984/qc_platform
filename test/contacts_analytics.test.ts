@@ -41,15 +41,15 @@ test('contact log: assigned reviewer logs contacts; bad type, empty outcome and 
   assert.equal(g.contacts[0].kind, 'Phone call');
   await assert.rejects(
     () => svc.addContact(rev1, mine.id, 'Carrier pigeon', 'Sent a bird'),
-    (e: any) => e.code === 'bad_kind',
+    (e: {code?: string}) => e.code === 'bad_kind',
   );
   await assert.rejects(
     () => svc.addContact(rev1, mine.id, 'Email', ' '),
-    (e: any) => e.code === 'outcome_required',
+    (e: {code?: string}) => e.code === 'outcome_required',
   );
   await assert.rejects(
     () => svc.addContact(rev2, mine.id, 'Email', 'Not my case'),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
 });
 
@@ -65,7 +65,7 @@ test('draft letter: returns placeholder text marked as not sent; unknown task is
   assert.ok(L.body.includes('[QC office number]'));
   await assert.rejects(
     () => svc.draftLetter(rev1, mine.id, 'nope'),
-    (e: any) => e.status === 404,
+    (e: {status?: number}) => e.status === 404,
   );
 });
 
@@ -141,7 +141,7 @@ test('agency filters: user, transmittal and reviewer queries are scoped to the a
   );
   await assert.rejects(
     () => svc.getTransmittal(dir, 'other-t'),
-    (e: any) => e.status === 404,
+    (e: {status?: number}) => e.status === 404,
   );
 });
 
@@ -162,7 +162,7 @@ test('audit log: a fork of the chain and TRUNCATE are refused by the database', 
         "INSERT INTO audit_log (agency_id, action, outcome, prev_hash, hash) VALUES ($1,'fork','success',$2,'x')",
         [cfg.agencyId, rows[1].prev_hash],
       ),
-    (e: any) => e.code === '23505',
+    (e: {code?: string}) => e.code === '23505',
   );
   await assert.rejects(() => db.query('TRUNCATE audit_log'), /append-only/);
   assert.equal((await audit.verify()).ok, true);
@@ -202,16 +202,16 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
   const caseId = (await svc.list(sup1))[0].id;
   await assert.rejects(
     () => svc.get(sup2, caseId),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     () => svc.assign(sup2, caseId, w.seeded.ids['reviewer1@demo.example']),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
     'sup2 cannot assign to sup1 reviewer',
   );
   await assert.rejects(
     () => svc.assign(sup1, caseId, rev3Id),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
     'sup1 cannot assign to sup2 reviewer',
   );
   await svc.assign(sup2, caseId, rev3Id).then(
@@ -254,7 +254,7 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
         roles: ['qc_reviewer'],
         supervisorId: rev,
       }),
-    (e: any) => e.code === 'bad_supervisor',
+    (e: {code?: string}) => e.code === 'bad_supervisor',
   );
   await assert.rejects(
     () =>
@@ -265,7 +265,7 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
         roles: ['qc_reviewer'],
         supervisorId: 'nobody',
       }),
-    (e: any) => e.code === 'bad_supervisor',
+    (e: {code?: string}) => e.code === 'bad_supervisor',
   );
   await assert.rejects(
     () =>
@@ -276,6 +276,6 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
         roles: ['county_staff'],
         supervisorId: sup,
       }),
-    (e: any) => e.code === 'bad_supervisor',
+    (e: {code?: string}) => e.code === 'bad_supervisor',
   );
 });

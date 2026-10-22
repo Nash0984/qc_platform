@@ -78,7 +78,7 @@ async function world() {
   const e = await apiEnv();
   const svc = new FullFacts(e.db, e.cfg, e.audit, e.qc);
   const cases = (
-    await e.db.query<any>(
+    await e.db.query<{id: string; reviewer_id: string | null}>(
       'SELECT id, reviewer_id FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number',
     )
   ).rows;
@@ -173,7 +173,7 @@ test('X-3.3: a score changes no case, finding, assignment or outcome by itself',
   assert.equal(await snap(), before);
   // What it did write: predictions and open HG-2 suggestions, each still waiting for a person.
   const n = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int n FROM hitl_tasks WHERE kind='second-look' AND status='open' AND gate_id='HG-2'",
     )
   ).rows[0].n;
@@ -183,7 +183,7 @@ test('X-3.3: a score changes no case, finding, assignment or outcome by itself',
 test('X-3.3: an open suggestion holds the case at Determination until the assigned reviewer decides it', async () => {
   const {e, svc, cases} = await world();
   const c = cases[0];
-  const rev = await e.auth.principalOf(c.reviewer_id, 2, new Date());
+  const rev = await e.auth.principalOf(c.reviewer_id!, 2, new Date());
   await workCaseToDetermination(e.svc, rev, c.id);
   assert.equal((await e.svc.get(rev, c.id)).summary.stageName, 'Determination');
   await svc.scoreSampledCase(c.id, everyoneModel(), 'job:second_look');
@@ -191,7 +191,8 @@ test('X-3.3: an open suggestion holds the case at Determination until the assign
   const g = await e.svc.get(rev, c.id);
   await assert.rejects(
     () => e.svc.advance(rev, c.id, g.summary.version),
-    (x: any) => x.code === 'suggestions_open' && x.status === 409,
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.code === 'suggestions_open' && x.status === 409,
   );
   assert.equal((await e.svc.get(rev, c.id)).summary.stageName, 'Determination');
 
@@ -201,7 +202,7 @@ test('X-3.3: an open suggestion holds the case at Determination until the assign
   )!;
   await assert.rejects(
     () => e.svc.decideSuggestion(rev, task.id, false, ' '),
-    (x: any) => x.code === 'reason_required',
+    (x: {code?: string}) => x.code === 'reason_required',
   );
   await e.svc.decideSuggestion(
     rev,

@@ -33,10 +33,12 @@ test('classifyMonth: thin, ok, warning and alert', () => {
 
 test('a bad month raises one alert for QA leads; a thin month is never judged; no permission is refused', async () => {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
-  const caseId = (await e.db.query<any>('SELECT id FROM cases LIMIT 1')).rows[0]
-    .id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
+  const caseId = (
+    await e.db.query<{id: string}>('SELECT id FROM cases LIMIT 1')
+  ).rows[0].id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -121,7 +123,8 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
   const mon = new ModelMonitoringService(e.db, e.cfg, e.audit, alerts);
   await assert.rejects(
     () => mon.check({...director, roles: ['reviewer']}),
-    (x: any) => x.status === 403 || x.code === 'forbidden',
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.status === 403 || x.code === 'forbidden',
   );
   const r1 = await mon.check(admin);
   assert.equal(r1.months.find(m => m.month === '2026-09')!.level, 'thin');
@@ -131,7 +134,7 @@ test('a bad month raises one alert for QA leads; a thin month is never judged; n
   const r2 = await mon.check(admin);
   assert.equal(r2.alertsRaised, 0, 'a second run must not repeat the alert');
   const n = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int AS n FROM alerts WHERE subject_kind='model'",
     )
   ).rows[0].n;

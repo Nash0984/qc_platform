@@ -122,19 +122,19 @@ test('http: a good transfer, a refused connection, a 5xx, no body, a slow start,
 test('http: only https, and a missing setting fails closed rather than using a default', () => {
   assert.throws(
     () => httpConnector({url: 'http://x.example.test/a', fetchImpl: ok([])}),
-    (e: any) => e.code === 'bad_config',
+    (e: {code?: string}) => e.code === 'bad_config',
   );
   assert.throws(
     () => httpConnector({url: '', fetchImpl: ok([])}),
-    (e: any) => e.code === 'bad_config',
+    (e: {code?: string}) => e.code === 'bad_config',
   );
   assert.throws(
     () => pathConnector({root: '', file: 'a'}),
-    (e: any) => e.code === 'bad_config',
+    (e: {code?: string}) => e.code === 'bad_config',
   );
   assert.throws(
     () => sftpConnector({host: 'h', path: '', client: {} as any}),
-    (e: any) => e.code === 'bad_config',
+    (e: {code?: string}) => e.code === 'bad_config',
   );
 });
 

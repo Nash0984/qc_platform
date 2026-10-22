@@ -15,15 +15,16 @@ import {randomUUID} from 'node:crypto';
 import {apiEnv} from './support.js';
 import {loadStateConfig, validateInvariants} from '../server/config.js';
 import {Provisioning} from '../server/auth/provisioning.js';
+import type {AgencyConfig} from '../server/config.js';
 
 const TOKEN = 't'.repeat(48);
 const ISSUER = 'https://state.okta.example';
 const ENT = 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User';
 const PATCH = 'urn:ietf:params:scim:api:messages:2.0:PatchOp';
 
-async function world(over: (c: any) => void = () => {}) {
+async function world(over: (c: AgencyConfig) => void = () => {}) {
   process.env.TEST_SCIM_TOKEN = TOKEN;
-  const e = await apiEnv((c: any) => {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.auth.oidc.providers = [
       {
         id: 'okta',
@@ -70,10 +71,37 @@ async function world(over: (c: any) => void = () => {}) {
   };
   const prov = new Provisioning(e.db, e.cfg, e.audit, e.auth);
   const user = async (id: string) =>
-    (await e.db.query<any>('SELECT * FROM users WHERE id=$1', [id])).rows[0];
+    (
+      await e.db.query<{
+        id: string;
+        agency_id: string;
+        email: string;
+        display_name: string;
+        kind: string;
+        password_hash: string | null;
+        status: string;
+        failed_attempts: number;
+        locked_until: Date | null;
+        must_change_password: boolean;
+        idp_issuer: string | null;
+        idp_subject: string | null;
+        office: string | null;
+        staff_ref: string | null;
+        staff_manager_ref: string | null;
+        supervisor_id: string | null;
+        grade: string | null;
+        given_name: string | null;
+        family_name: string | null;
+        provisioned_by: string;
+        scim_external_id: string | null;
+        last_active_at: Date | null;
+        updated_at: Date;
+        created_at: Date;
+      }>('SELECT * FROM users WHERE id=$1', [id])
+    ).rows[0];
   const roles = async (id: string) =>
     (
-      await e.db.query<any>(
+      await e.db.query<{role_id: string}>(
         'SELECT role_id FROM user_roles WHERE user_id=$1 ORDER BY role_id',
         [id],
       )
@@ -183,7 +211,7 @@ test('Okta create: the two set-up reads, the userName check, then POST; 201 with
     'userName matching ignores case (RFC 7643 caseExact false)',
   );
   const audit = (
-    await e.db.query<any>(
+    await e.db.query<{detail: string}>(
       "SELECT detail FROM audit_log WHERE action='user.provision'",
     )
   ).rows;
@@ -298,7 +326,7 @@ test('deactivation by PATCH (Okta OIN apps) and by PUT (Okta custom apps): disab
     assert.deepEqual([row.status, row.idp_subject], ['disabled', null]);
     assert.equal(
       (
-        await e.db.query<any>(
+        await e.db.query<{1: unknown}>(
           'SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
           [u.id],
         )
@@ -307,7 +335,7 @@ test('deactivation by PATCH (Okta OIN apps) and by PUT (Okta custom apps): disab
     );
     assert.equal(
       (
-        await e.db.query<any>(
+        await e.db.query<{kind: string}>(
           'SELECT kind FROM account_notices WHERE user_id=$1',
           [u.id],
         )
@@ -325,7 +353,7 @@ test('deactivation by PATCH (Okta OIN apps) and by PUT (Okta custom apps): disab
     );
   }
   const acts = (
-    await e.db.query<any>(
+    await e.db.query<{action: string}>(
       "SELECT action FROM audit_log WHERE action IN ('user.disable','user.enable')",
     )
   ).rows.map(r => r.action);
@@ -394,7 +422,7 @@ test('a group change that would give a person two roles the State keeps apart is
   );
   assert.ok(
     (
-      await e.db.query<any>(
+      await e.db.query<{1: unknown}>(
         "SELECT 1 FROM audit_log WHERE action='group.update' AND outcome='deny'",
       )
     ).rows.length,
@@ -415,7 +443,9 @@ test("the break-glass administrator, service accounts and other agencies' people
   );
   assert.equal(bg.json.totalResults, 0);
   const svcId = (
-    await e.db.query<any>("SELECT id FROM users WHERE kind='service' LIMIT 1")
+    await e.db.query<{id: string}>(
+      "SELECT id FROM users WHERE kind='service' LIMIT 1",
+    )
   ).rows[0].id;
   assert.equal((await call('GET', `/scim/v2/Users/${svcId}`)).status, 404);
   const other = randomUUID();
@@ -533,7 +563,7 @@ test('an existing account matched by userName is taken over at the first SCIM wr
   );
   await assert.rejects(
     () => e.auth.setRoles(m.id, ['qc_reviewer'], 'admin-1'),
-    (x: any) => x.code === 'role_from_idp',
+    (x: {code?: string}) => x.code === 'role_from_idp',
   );
 });
 
@@ -545,7 +575,7 @@ test("first sign-in: 'subject' finds the account bound at provisioning; an unkno
   ).json;
   await assert.rejects(
     () => prov.resolveAtSignIn(okta, {sub: '00us', emailVerified: true}),
-    (x: any) => x.code === 'no_role',
+    (x: {code?: string}) => x.code === 'no_role',
   );
   await call('POST', '/scim/v2/Groups', {
     schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
@@ -569,7 +599,7 @@ test("first sign-in: 'subject' finds the account bound at provisioning; an unkno
         email: 's@okta.local',
         emailVerified: true,
       }),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
     'email alone never finds an account in subject mode',
   );
   await call('PATCH', `/scim/v2/Users/${u.id}`, {
@@ -578,7 +608,7 @@ test("first sign-in: 'subject' finds the account bound at provisioning; an unkno
   });
   await assert.rejects(
     () => prov.resolveAtSignIn(okta, {sub: '00us', emailVerified: true}),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
     'the link was removed at deactivation',
   );
 });
@@ -608,7 +638,7 @@ test("first sign-in: 'verified_email' links a SCIM account once by a verified em
         email: 'v@okta.local',
         emailVerified: false,
       }),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
   );
   assert.equal(
     (
@@ -621,9 +651,10 @@ test("first sign-in: 'verified_email' links a SCIM account once by a verified em
     u.id,
   );
   const n = (
-    await e.db.query<any>('SELECT kind FROM account_notices WHERE user_id=$1', [
-      u.id,
-    ])
+    await e.db.query<{kind: string}>(
+      'SELECT kind FROM account_notices WHERE user_id=$1',
+      [u.id],
+    )
   ).rows;
   assert.deepEqual(
     n.map(x => x.kind),
@@ -636,7 +667,7 @@ test("first sign-in: 'verified_email' links a SCIM account once by a verified em
         email: 'v@okta.local',
         emailVerified: true,
       }),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
     'a bound account is never linked to a second identity by email',
   );
 });
@@ -669,9 +700,10 @@ test('first sign-in without SCIM: created from the group claim, roles follow the
   });
   assert.deepEqual(
     (
-      await e.db.query<any>('SELECT role_id FROM user_roles WHERE user_id=$1', [
-        a.id,
-      ])
+      await e.db.query<{role_id: string}>(
+        'SELECT role_id FROM user_roles WHERE user_id=$1',
+        [a.id],
+      )
     ).rows.map(r => r.role_id),
     ['qc_supervisor'],
   );
@@ -683,7 +715,7 @@ test('first sign-in without SCIM: created from the group claim, roles follow the
         emailVerified: true,
         groups: ['qcp-qc_reviewer'],
       }),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
     'an existing account is never taken by email (OpenID Connect Core sec. 5.7)',
   );
   await assert.rejects(
@@ -694,7 +726,7 @@ test('first sign-in without SCIM: created from the group claim, roles follow the
         emailVerified: true,
         groups: ['nothing'],
       }),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
   );
   await assert.rejects(
     () =>
@@ -704,7 +736,7 @@ test('first sign-in without SCIM: created from the group claim, roles follow the
         emailVerified: true,
         groups: [],
       }),
-    (x: any) => x.code === 'no_role',
+    (x: {code?: string}) => x.code === 'no_role',
     'DE-7.2: no mapped group, no entry',
   );
 });
@@ -750,7 +782,7 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
     accountResolution: 'verified_email' as const,
   };
   const id = (
-    await e.db.query<any>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
   ).rows[0].id;
@@ -766,7 +798,7 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
   );
   assert.equal(
     (
-      await e.db.query<any>(
+      await e.db.query<{kind: string}>(
         'SELECT kind FROM account_notices WHERE user_id=$1',
         [id],
       )
@@ -786,7 +818,7 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
         email: 'breakglass@demo.example',
         emailVerified: true,
       }),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
   );
   await assert.rejects(
     () =>
@@ -794,7 +826,7 @@ test("without SCIM, 'verified_email' lets an account an administrator made meet 
         {...p, accountResolution: 'subject'},
         {sub: 'r2', email: 'reviewer2@demo.example', emailVerified: true},
       ),
-    (x: any) => x.code === 'no_account',
+    (x: {code?: string}) => x.code === 'no_account',
     "'subject' never links by email",
   );
 });

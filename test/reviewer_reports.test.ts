@@ -111,7 +111,7 @@ test('activity: a reviewer sees nothing here; the period must be valid; the read
       '2026-05-01',
       '2026-05-31',
     ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     w.reports.activity(
@@ -119,7 +119,7 @@ test('activity: a reviewer sees nothing here; the period must be valid; the read
       '2026-06-01',
       '2026-05-01',
     ),
-    (e: any) => e.code === 'bad_period',
+    (e: {code?: string}) => e.code === 'bad_period',
   );
 });
 test('monthly: submitted, returned and the returned rate, and a CSV for export', async () => {
@@ -149,7 +149,7 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
       '2026-05-01',
       '2026-05-31',
     ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     w.reports.errorTypes(
@@ -157,7 +157,7 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
       '2026-05-01',
       '2026-05-31',
     ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   assert.equal((await w.audit.verify()).ok, true);
 });

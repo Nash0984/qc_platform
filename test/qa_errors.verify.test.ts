@@ -128,7 +128,8 @@ test('X-2.5: a State with no causes starts with policy, process, technology and 
   // The same name twice and a worker who is not a QA lead are refused.
   await assert.rejects(
     () => w.errors.addCause(w.sup, 'Training'),
-    (e: any) => e.code === 'duplicate' && e.status === 409,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'duplicate' && e.status === 409,
   );
   await assert.rejects(
     () => w.errors.addCause(w.sup, 'x'),
@@ -137,7 +138,7 @@ test('X-2.5: a State with no causes starts with policy, process, technology and 
   const rev2 = await w.P('reviewer2@demo.example');
   await assert.rejects(
     () => w.errors.addCause(rev2, 'Not allowed'),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
 });
 
@@ -159,14 +160,16 @@ test('X-2.5: each error carries a cause from the list, and the report groups err
         causeId: 'not-a-cause',
         due: '2026-09-15',
       }),
-    (e: any) => e.code === 'bad_cause' && e.status === 400,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'bad_cause' && e.status === 400,
   );
   await rec('A1', 0, policy);
   await rec('A1', 1, worker);
   // A finding is recorded once.
   await assert.rejects(
     () => rec('A1', 0, worker),
-    (e: any) => e.code === 'already_recorded' && e.status === 409,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'already_recorded' && e.status === 409,
   );
   assert.deepEqual((await w.reports.report(w.sup, {})).byCause, [
     {cause: 'Policy', n: 1},
@@ -176,7 +179,7 @@ test('X-2.5: each error carries a cause from the list, and the report groups err
   await w.errors.setCauseActive(w.sup, worker, false);
   await assert.rejects(
     () => rec('B1', 0, worker),
-    (e: any) => e.code === 'bad_cause',
+    (e: {code?: string}) => e.code === 'bad_cause',
   );
   await rec('B1', 0, policy);
   assert.deepEqual((await w.reports.report(w.sup, {})).byCause, [
@@ -241,7 +244,7 @@ test('X-2.3: error rates by office, unit, worker and month match the finished QA
   // A reviewer cannot read the report.
   await assert.rejects(
     async () => w.reports.report(await w.P('reviewer2@demo.example'), {}),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
 });
 
@@ -280,7 +283,7 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
   // Someone who is neither the worker, the supervisor nor a QA lead cannot log it.
   await assert.rejects(
     () => w.errors.correct(rev2, rec.id, 'Fixed the income on the case'),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   assert.equal(((await w.errors.list(w.sup, 'open')) as any[]).length, 1);
 
@@ -304,7 +307,8 @@ test('X-2.4: a found error goes to the worker and supervisor with a due date and
   // A second correction is refused and the first text stays.
   await assert.rejects(
     () => w.errors.correct(boss, rec.id, 'A different correction text'),
-    (e: any) => e.code === 'already_corrected' && e.status === 409,
+    (e: {status?: number; code?: string; message?: string}) =>
+      e.code === 'already_corrected' && e.status === 409,
   );
   assert.equal(
     ((await w.errors.list(w.sup, 'corrected')) as any[])[0].correction,
@@ -371,7 +375,7 @@ test('X-2.7: management sees each open correction and plan by owner with its age
   // An eligibility worker cannot read the view.
   await assert.rejects(
     () => w.errors.accountability(worker, '2026-09-20'),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   assert.equal(
     (

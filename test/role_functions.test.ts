@@ -52,7 +52,7 @@ test('only a role named for the reviewer job may report to a supervisor', async 
       roles: ['qc_reviewer'],
       supervisorId: sup,
     }),
-    (e: any) => e.code === 'bad_supervisor',
+    (e: {code?: string}) => e.code === 'bad_supervisor',
     'the default reviewer id is not a reviewer in this agency',
   );
 });
