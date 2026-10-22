@@ -128,7 +128,7 @@ export const AgencyConfigSchema = z.object({
       .max(300)
       .regex(HTTPS_ADDRESS, 'Use a plain https address')
       .optional(),
-    /** The address system email comes from. */
+    /** The address every email from the platform comes from: household notifications, staff alerts and security notices. Email is refused until it is set. */
     emailSender: z.string().trim().max(200).email().optional(),
     /** The State's own legal footer text, shown on every screen in production. */
     legalFooter: z.string().trim().max(600).optional(),

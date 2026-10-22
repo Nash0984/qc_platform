@@ -6,7 +6,7 @@
  * @module domain/notify/open_providers
  * @see DE-5.6; X-21.1
  * @remarks
- * Data handled: recipient address or number and message body pass through to the State's own mail server or text gateway; nothing is stored here. Server credentials are read from the environment (SMTP_URL, SMS_GATEWAY_URL, SMS_GATEWAY_TOKEN) and never logged.
+ * Data handled: recipient address or number and message body pass through to the State's own mail server or text gateway; nothing is stored here. Server credentials are read from the environment (SMTP_URL, SMS_GATEWAY_URL, SMS_GATEWAY_TOKEN) and never logged; the sender address is the agency's brand.emailSender setting.
  * Access: enforced by caller; the provider is registered at start-up only when its settings are present.
  */
 import nodemailer, {type Transporter} from 'nodemailer';
@@ -43,7 +43,7 @@ export class OpenSourceProvider implements Provider {
       if (!this.mail || !this.s.from)
         throw new DomainError(
           'PROVIDER_NOT_CONFIGURED',
-          'Email is not set up for this state.',
+          'Email is not set up for this agency. Set SMTP_URL on the server and brand.emailSender in the agency settings.',
           503,
         );
       checkOutbound(this.s.smtpUrl!, this.s.outboundHosts);
@@ -59,7 +59,7 @@ export class OpenSourceProvider implements Provider {
       if (!this.s.smsUrl)
         throw new DomainError(
           'PROVIDER_NOT_CONFIGURED',
-          'Text messages are not set up for this state.',
+          'Text messages are not set up for this agency. Set SMS_GATEWAY_URL on the server.',
           503,
         );
       checkOutbound(this.s.smsUrl, this.s.outboundHosts);
@@ -90,15 +90,16 @@ export class OpenSourceProvider implements Provider {
   }
 }
 
-/** Builds the provider from the environment, or returns null when neither email nor text is set up. */
+/** Builds the provider from the environment and the agency's sender address (brand.emailSender), or returns null when neither email nor text is set up. */
 export function openProviderFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   outboundHosts: readonly string[] = [],
+  from?: string,
 ): OpenSourceProvider | null {
   const s: OpenProviderSettings = {
     outboundHosts,
     smtpUrl: env.SMTP_URL,
-    from: env.SMTP_FROM,
+    from,
     smsUrl: env.SMS_GATEWAY_URL,
     smsToken: env.SMS_GATEWAY_TOKEN,
   };

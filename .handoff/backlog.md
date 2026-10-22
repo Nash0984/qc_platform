@@ -33,3 +33,5 @@ Defects found outside the file being changed. Each entry names the file and line
 - `README.md` line 11: `cd web && pnpm install` names a folder that no longer exists; the web app is in `portal/`.
 - Portal styling overlap (known, decided visually later): USWDS classes appear 339 times in 45 files; Tailwind 3.4.1 with Radix and shadcn appears in 11 files. Other design systems are likely in other places (old `web/` screens on the 2026-10-16 branches, `design/`, docs) and need an inventory before a choice.
 - `redocly.yaml` line 2 cites `.handoff/plan.md`, which does not exist.
+- "this state" in staff error messages, which the copy standard replaces with "agency": `server/auth/break_glass.ts:38`, `server/domain/staff.ts:63`, `server/domain/letters.ts:160`, `server/domain/callcenter.ts:57`.
+- `npm run lint:dead` (knip 6.38.0) prints a configuration hint: `.css` in `portal` is excluded by the project pattern in `knip.json`, so imports inside CSS files are not followed.

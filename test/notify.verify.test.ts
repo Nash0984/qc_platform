@@ -435,14 +435,12 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
 test('DE-5.6: the open-source provider is built only from the settings present, and refuses a channel it has no setting for', async () => {
   const hosts = ['127.0.0.1', 'gateway.test'];
   assert.equal(openProviderFromEnv({}, hosts), null);
-  assert.equal(
-    openProviderFromEnv({SMTP_FROM: 'a@state.example'}, hosts),
-    null,
-  );
+  assert.equal(openProviderFromEnv({}, hosts, 'a@state.example'), null);
   assert.equal(
     openProviderFromEnv(
-      {SMTP_URL: 'smtp://127.0.0.1:1', SMTP_FROM: 'a@state.example'},
+      {SMTP_URL: 'smtp://127.0.0.1:1'},
       hosts,
+      'a@state.example',
     )?.name,
     'open-source',
   );
