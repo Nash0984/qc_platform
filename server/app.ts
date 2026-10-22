@@ -19,7 +19,11 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod';
-import {documentHead, withContractDefaults} from './api/openapi.js';
+import {
+  documentHead,
+  withContractDefaults,
+  withContractReplies,
+} from './api/openapi.js';
 import {registerApiDocsRoutes} from './routes/api_docs.js';
 import {Audit} from './audit/chain.js';
 import {AuthService} from './auth/service.js';
@@ -206,7 +210,7 @@ export async function buildApp(d: Deps): Promise<{
     openapi: documentHead(d.cfg, d.baseUrl),
     exposeHeadRoutes: false,
     transform: withContractDefaults(jsonSchemaTransform),
-    transformObject: jsonSchemaTransformObject,
+    transformObject: withContractReplies(jsonSchemaTransformObject),
   });
 
   const {ctxOf, setCookie, need, principalOf, openStream} = installGate(
