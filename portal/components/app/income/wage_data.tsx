@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText} from '@/lib/api';
+import {api, has, errText, usd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -31,7 +31,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const ROUTE: Record<string, string> = {
   file: 'File',
   feed: 'Electronic feed',

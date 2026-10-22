@@ -109,7 +109,8 @@ test('DB-10.1: the PDF holds the findings, contacts and document list of the cas
       note: 'Hours were under reported',
     },
   ];
-  await w.db.query('UPDATE cases SET data=$2 WHERE id=$1', [
+  // error_amount is stored in whole cents, like every amount in the API.
+  await w.db.query('UPDATE cases SET data=$2, error_amount=12345 WHERE id=$1', [
     w.mine.id,
     JSON.stringify(d),
   ]);
@@ -121,6 +122,7 @@ test('DB-10.1: the PDF holds the findings, contacts and document list of the cas
   // Findings
   assert.match(text, /Findings/);
   assert.match(text, /Amount: \$123\.45\./);
+  assert.match(text, /Error amount:\s*\$123\.45/);
   assert.match(text, /Note: Hours were under reported/);
   // Contacts
   assert.match(text, /Phone call/);
