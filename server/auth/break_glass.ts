@@ -73,7 +73,7 @@ export class BreakGlassService {
     });
   }
   private async account() {
-    return one<any>(
+    return one<{id: string; status: 'active' | 'disabled' | 'pending'}>(
       this.db,
       'SELECT id, status FROM users WHERE agency_id=$1 AND email=$2',
       [this.cfg.agencyId, this.settings().email.toLowerCase()],
@@ -153,7 +153,17 @@ export class BreakGlassService {
         'breakglass.approve',
         'no permission to approve break-glass access',
       );
-    const r = await one<any>(
+    const r = await one<{
+      id: string;
+      agency_id: string;
+      requested_by: string;
+      reason: string;
+      approvals: string;
+      status: 'pending' | 'enabled' | 'expired' | 'closed' | 'cancelled';
+      enabled_at: Date | null;
+      expires_at: Date | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM break_glass_requests WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -220,7 +230,9 @@ export class BreakGlassService {
       )
     )
       return this.deny(p, 'breakglass.close', 'no permission');
-    const r = await one<any>(
+    const r = await one<{
+      status: 'pending' | 'enabled' | 'expired' | 'closed' | 'cancelled';
+    }>(
       this.db,
       'SELECT status FROM break_glass_requests WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -246,7 +258,7 @@ export class BreakGlassService {
   /** Run on a schedule and before each sign-in: an enablement past its time limit is switched off. */
   async sweep(): Promise<void> {
     if (!this.cfg.breakGlass) return;
-    const due = await q<any>(
+    const due = await q<{id: string}>(
       this.db,
       "SELECT id FROM break_glass_requests WHERE agency_id=$1 AND status='enabled' AND expires_at < now()",
       [this.cfg.agencyId],

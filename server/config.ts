@@ -17,6 +17,7 @@ import {z} from 'zod';
 import {stageProblems} from './domain/stages.js';
 import {OutboundHost, hostAllowed} from './outbound.js';
 import {hostedProviderUrl} from './domain/policy_chat/anthropic.js';
+import type {OidcProvider, SamlProvider} from './auth/federation.js';
 
 /** The USWDS system color palette, copied from @uswds/uswds 3.14.0, used to check a State's brand color. */
 const USWDS_COLORS = new Set<string>(
@@ -188,8 +189,8 @@ export const AgencyConfigSchema = z.object({
       /** Roles whose second factor must be phishing resistant: a passkey or security key (WebAuthn), never an app code or a recovery code. The break-glass administrator always is. NIST SP 800-63B-4 sec. 3.2.5; OMB M-22-09. */
       phishingResistantRoles: z.array(z.string()).default([]),
     }),
-    oidc: z.object({providers: z.array(z.any())}),
-    saml: z.object({providers: z.array(z.any())}),
+    oidc: z.object({providers: z.array(z.custom<OidcProvider>())}),
+    saml: z.object({providers: z.array(z.custom<SamlProvider>())}),
     idpRoleMapping: z.object({
       claim: z.string(),
       map: z.record(z.string(), z.array(z.string())),
@@ -492,10 +493,7 @@ export function validateInvariants(c: AgencyConfig): string[] {
     errs.push(
       'auth.localSignIn "demo" lets every local account sign in with a password; a production deployment must use "break_glass_only" or "off"',
     );
-  for (const p of [
-    ...(c.auth.oidc.providers as any[]),
-    ...(c.auth.saml.providers as any[]),
-  ])
+  for (const p of [...c.auth.oidc.providers, ...c.auth.saml.providers])
     if (
       p.accountResolution !== undefined &&
       !['subject', 'verified_email'].includes(p.accountResolution)
@@ -689,9 +687,9 @@ export function loadStateConfig(
       JSON.parse(readFileSync(resolve(dir, 'deployment.json'), 'utf8')),
     );
     pol = readPolicy(resolve(dir, 'policy.json'));
-  } catch (e: any) {
+  } catch (e) {
     throw new Error(
-      `Cannot load the configuration for "${state}" from ${dir}: ${e.message}`,
+      `Cannot load the configuration for "${state}" from ${dir}: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
   const c = AgencyConfigSchema.parse(mergeConfig(pol, dep));
