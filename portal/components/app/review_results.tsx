@@ -12,7 +12,7 @@
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
-import {fmtM} from '@/lib/api';
+import {fmtM, usd} from '@/lib/api';
 import {Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 import {TextField} from '@/components/app/form';
 import {
@@ -24,8 +24,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-const usd = (c: number) =>
-  (c / 100).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
 const pc = (v: number | null) => (v === null ? 'No data' : `${v.toFixed(2)}%`);
 const ym = /^\d{4}-\d{2}$/;
 type ResultRow = {

@@ -8,7 +8,7 @@
  * Data handled: Case numbers, sample month, office, and each finding's element, nature, cause and amount. Never who reviewed the case, and never a rate, score or rank for a person (QC Policy Memo 16-02).
  * Access: finding:read:own (eligibility worker) or finding:read:team (eligibility supervisor). Only cases already sent to FNA appear.
  */
-import {S, fmtM} from '@/lib/api';
+import {S, fmtM, usd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {
   Table,
@@ -27,11 +27,6 @@ import {
   PageHead,
   Panel,
 } from '@/components/app/bits';
-
-const money = (n: number) =>
-  new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format(
-    n,
-  );
 
 type MyFinding = {
   elem: string;
@@ -113,7 +108,7 @@ export default function MyFindings() {
                             {S.ref!.FIND[f.finding] ?? 'Finding'}. What was
                             wrong: {S.ref!.NAT[f.nature] ?? f.nature}. Cause:{' '}
                             {S.ref!.CAUSE[f.cause] ?? f.cause}. Amount:{' '}
-                            {money(f.amount)}.{f.note ? ` ${f.note}` : ''}
+                            {usd(f.amount)}.{f.note ? ` ${f.note}` : ''}
                           </li>
                         ))}
                       </ul>

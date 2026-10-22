@@ -69,7 +69,7 @@ export class CaseFileService {
         hh: s.hh,
         address: c.data.face.address,
         item8: s.item8,
-        errorAmount: s.errorAmount,
+        errorAmount: s.errorAmount === null ? null : s.errorAmount / 100,
       },
       findings: (c.data.findings ?? []).map(f => ({
         element: ELNAME[String(f.elem)] ?? String(f.elem),

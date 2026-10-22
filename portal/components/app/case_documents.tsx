@@ -11,7 +11,14 @@
  */
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText, type CaseDocument, type Checklist} from '@/lib/api';
+import {
+  api,
+  has,
+  errText,
+  type CaseDocument,
+  type Checklist,
+  usd,
+} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -39,7 +46,6 @@ import {
 import {fmtLong} from '@/lib/terms';
 
 const err = (e: unknown) => toast.error(errText(e));
-const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const today = () => new Date().toISOString().slice(0, 10);
 const METHODS = [
   ['document', 'Document'],

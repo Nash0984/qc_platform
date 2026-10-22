@@ -11,13 +11,12 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api} from '@/lib/api';
+import {api, usd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Actions, Form, PickField, TextField} from '@/components/app/form';
 import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 
-const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const plusDays = (n: number) =>
   new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 

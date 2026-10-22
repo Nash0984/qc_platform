@@ -256,6 +256,9 @@ export const money = (cents: number) =>
   (cents < 0 ? '-' : '') +
   '$' +
   Math.round(Math.abs(cents || 0) / 100).toLocaleString('en-US');
+/** Whole cents as dollars and cents for display, such as $1,234.56. */
+export const usd = (cents: number) =>
+  (cents / 100).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
 export const fmtD = (d: string) =>
   new Date(d).toLocaleDateString('en-US', {
     month: 'short',
