@@ -103,8 +103,8 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
       ['Assigned', 'Field work'],
       ['Field work', 'Determination'],
       ['Determination', 'File assembly'],
-      ['File assembly', 'Clearance'],
-      ['Clearance', 'Cleared'],
+      ['File assembly', 'Supervisory review'],
+      ['Supervisory review', 'Cleared'],
       ['Cleared', 'Transmitted'],
     ],
   );
@@ -121,7 +121,7 @@ test('DE-2.1: the history of a closed case lists every stage change in order, wi
       'Marcus Hale',
     ],
   );
-  // Why: the system and clearance moves carry a reason.
+  // Why: the system and supervisory review moves carry a reason.
   assert.equal(ev[0].reason, 'Case received from the sample list');
   assert.equal(ev[5].reason, 'A supervisor cleared the case');
   assert.equal(ev[6].reason, `Federal upload file ${t.id} approved`);
@@ -203,7 +203,7 @@ test("DE-2.3: the board shows each case's stage, hours in stage and days left to
     'Field work',
     'Determination',
     'File assembly',
-    'Clearance',
+    'Supervisory review',
     'Cleared',
     'Transmitted',
   ]);

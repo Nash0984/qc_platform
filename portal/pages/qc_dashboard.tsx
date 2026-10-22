@@ -69,7 +69,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
   const all = cs.data ?? [],
     open = all.filter(isOpen);
   const late = open.filter(isLate);
-  const pending = open.filter(c => c.stage === marks().clearance),
+  const pending = open.filter(c => c.stage === marks().supervisory_review),
     done = all.filter(c => c.stage >= marks().cleared);
   const flagged = [...new Map([...late].map(c => [c.id, c])).values()]
     .sort((a, b) => a.due.localeCompare(b.due))

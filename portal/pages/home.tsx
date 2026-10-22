@@ -18,11 +18,11 @@ import {
   isOpen,
   isLate,
   isDueSoon,
-  clearanceQueue,
+  supervisoryReviewQueue,
   type Case,
   type HitlTask,
 } from '@/lib/api';
-import {TERMS, clearanceStage, inSentence, plural} from '@/lib/terms';
+import {TERMS, supervisoryReviewStage, inSentence, plural} from '@/lib/terms';
 import {Button} from '@/components/ui/button';
 import {useApi} from '@/lib/hooks';
 import {
@@ -52,7 +52,7 @@ export default function Home({go}: {go: (t: string) => void}) {
   const next = [...open].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const late = open.filter(isLate).length;
   const soon = open.filter(isDueSoon).length;
-  const waiting = clearanceQueue(tasks.data ?? [], data ?? []).length;
+  const waiting = supervisoryReviewQueue(tasks.data ?? [], data ?? []).length;
   const mine = open
     .filter(c => c.reviewerId === S.me!.user!.id)
     .sort((a, b) => a.due.localeCompare(b.due));
@@ -74,9 +74,9 @@ export default function Home({go}: {go: (t: string) => void}) {
     }
     if (has('case:clear') && waiting)
       return {
-        text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(clearanceStage())}`,
+        text: `${waiting} ${waiting === 1 ? 'case is' : 'cases are'} waiting for ${inSentence(supervisoryReviewStage())}`,
         why: `A supervisor must clear each case before it goes in the ${TERMS.uploadFile}.`,
-        label: `Open ${inSentence(clearanceStage())}`,
+        label: `Open ${inSentence(supervisoryReviewStage())}`,
         to: '/review',
       };
     if (late)
@@ -201,7 +201,7 @@ export default function Home({go}: {go: (t: string) => void}) {
           />
           {has('case:clear') && (
             <Stat
-              label={`Waiting for ${inSentence(clearanceStage())}`}
+              label={`Waiting for ${inSentence(supervisoryReviewStage())}`}
               value={waiting}
             />
           )}

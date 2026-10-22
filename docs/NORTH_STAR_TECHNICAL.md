@@ -33,7 +33,7 @@ State QC reviewer, QC supervisor (restored; clearance authority), second-party r
 1. **Agency config** (zod, validated at boot): identity, offices, fiscal parameters, options, branding. No customer names hard-coded in code or UI.
 2. **Intake adapter**: POST /api/intake with intake:write key; batch file import (CSV/JSON) for states without an API; schema versioned. Idempotent by (agency, case ref, sample month).
 3. **Sampling module** (7 CFR 275.11): stratified monthly draw from the state's frame, seeded and reproducible, with a stored frame hash and a stored seed. Active and negative strata. Partly built: server/domain/sampling.ts does the 275.11 sample-size and weighted-rate math and sample_service.ts stores frames, plans and sample lists (test/sampling.test.ts, 9 tests). The platform loads the list the agency draws. A platform-run draw (random start, interval, stored frame hash) is not built and 7 CFR 275.11(a)(4) does not require it unless the agency's FNS-approved sampling plan names the platform as its draw method.
-4. **Case service**: lifecycle Assigned, Field work, Determination, File assembly, Clearance, Cleared, Released (server/domain/stages.ts); transitions guarded by permission checks; each transition audited.
+4. **Case service**: lifecycle Assigned, Field work, Determination, File assembly, Supervisory review, Cleared, Released (server/domain/stages.ts); transitions guarded by permission checks; each transition audited.
 5. **Calculation and validation rules**: calc.ts (lines 1-34), variance and Item 8 codes, finding validation against Handbook code tables. Pure functions, no DB access, parameters injected by effective date.
 6. **Deadline calculator (built, backend: server/domain/deadlines.ts; 11 tests)**: computes the 115-day disposition date, days late, and the 20-day arbitration window (Handbook 310 ch.14: starts the day after the regional letter is received, reduced by days of late disposition, extended past weekends and federal/state holidays). Not yet built: per-case deadline fields in the case summary, persisted alerts, agency-defined internal clocks.
 7. **Dispute and arbitration module**: federal re-review differences, state response, evidence packet, arbitrator decision, clock. Built 2026-10-09: server/domain/disputes.ts, 9 routes in server/routes/disputes.ts, test/disputes.test.ts (9 tests).
@@ -74,7 +74,7 @@ Every federal and state parameter lives in a dated, sourced table. Engine reads 
 
 ## 8. Human-in-the-loop
 
-Gates HG-1..6 are human-only: determination, clearance, dispute response, CAP approval, rule/parameter publication, model promotion. The API refuses these actions for API keys and for machine-generated drafts. Machine drafts (translation, document extraction, text suggestions) enter a review queue and carry provenance until a named person signs.
+Gates HG-1..6 are human-only: determination, supervisory review, dispute response, CAP approval, rule/parameter publication, model promotion. The API refuses these actions for API keys and for machine-generated drafts. Machine drafts (translation, document extraction, text suggestions) enter a review queue and carry provenance until a named person signs.
 
 ## 9. Integration surface
 

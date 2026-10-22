@@ -142,13 +142,13 @@ export class ReviewerReportService {
     return {cases, events, ro};
   }
 
-  /** DO-4.1 and 4.2: per reviewer, for a period — cases handed to clearance, cleared, time in each stage, cycle time, returned for rework, overdue, and Regional Office outcomes. */
+  /** DO-4.1 and 4.2: per reviewer, for a period — cases sent to supervisory review, cleared, time in each stage, cycle time, returned for rework, overdue, and Regional Office outcomes. */
   async activity(p: Principal, from: string, to: string) {
     const per = this.period(from, to);
     const reviewers = await this.scopeReviewers(p, 'report.reviewer.read');
     const marks = stageMarks(this.cfg),
       S = this.cfg.workflow.stages;
-    const clearanceName = S[marks.clearance],
+    const supervisoryReviewName = S[marks.supervisory_review],
       clearedName = S[marks.cleared];
     const {cases, events, ro} = await this.load(reviewers);
     const inP = (d: Date) => d.getTime() >= per.start && d.getTime() < per.end;
@@ -174,7 +174,9 @@ export class ReviewerReportService {
           enteredAt = e.at;
           stageName = e.to_value;
         }
-        const sub = ev.find(e => e.to_value === clearanceName && inP(e.at));
+        const sub = ev.find(
+          e => e.to_value === supervisoryReviewName && inP(e.at),
+        );
         if (sub) {
           submitted++;
           cycle.push(
@@ -189,11 +191,13 @@ export class ReviewerReportService {
         if (ev.some(e => e.to_value === clearedName && inP(e.at))) cleared++;
         returned += ev.filter(
           e =>
-            e.how === 'return' && e.from_value === clearanceName && inP(e.at),
+            e.how === 'return' &&
+            e.from_value === supervisoryReviewName &&
+            inP(e.at),
         ).length;
       }
       const overdueOpen = mine.filter(
-        c => c.stage < marks.clearance && c.due_date < today,
+        c => c.stage < marks.supervisory_review && c.due_date < today,
       ).length;
       const outcomes: Record<string, number> = {};
       for (const o of ro)
@@ -203,7 +207,7 @@ export class ReviewerReportService {
         reviewerId: r.id,
         name: r.name,
         assigned: mine.length,
-        open: mine.filter(c => c.stage < marks.clearance).length,
+        open: mine.filter(c => c.stage < marks.supervisory_review).length,
         submitted,
         cleared,
         returnedForRework: returned,
@@ -242,7 +246,7 @@ export class ReviewerReportService {
         const t = e.at.getTime();
         if (t < per.start || t >= per.end) continue;
         const m = e.at.toISOString().slice(0, 7);
-        if (e.to_value === S[marks.clearance] && e.how !== 'return') {
+        if (e.to_value === S[marks.supervisory_review] && e.how !== 'return') {
           const b = (months[m] ??= {submitted: 0, returned: 0, days: []});
           b.submitted++;
           b.days.push(
@@ -253,7 +257,7 @@ export class ReviewerReportService {
               DAY,
           );
         }
-        if (e.how === 'return' && e.from_value === S[marks.clearance])
+        if (e.how === 'return' && e.from_value === S[marks.supervisory_review])
           (months[m] ??= {submitted: 0, returned: 0, days: []}).returned++;
       }
     const rows = Object.keys(months)
@@ -325,7 +329,7 @@ export class ReviewerReportService {
       for (const c of cases.filter(x => x.reviewer_id === r.id)) {
         const sub = (events.get(c.id) ?? []).find(
           e =>
-            e.to_value === S[marks.clearance] &&
+            e.to_value === S[marks.supervisory_review] &&
             e.at.getTime() >= per.start &&
             e.at.getTime() < per.end,
         );

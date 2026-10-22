@@ -85,15 +85,15 @@
           "source": "NYC HRA job posting: Quality Control Case Review Supervisor"
         },
         {
-          "text": "Verify QC workbooks are complete and budget computations, collateral clearances and system matches follow FNS guidelines",
+          "text": "Verify QC workbooks are complete and budget computations, collateral contacts and system matches follow FNS guidelines",
           "source": "NYC HRA job posting"
         },
         {
-          "text": "Conduct second-party reviews of both error and non-error cases and clear the review for statistical processing (FNS-380 Section A: Supervisor, Date Cleared)",
+          "text": "Conduct supervisory reviews of both error and non-error cases and clear the review for statistical processing (FNS-380 Section A: Supervisor, Date Cleared)",
           "source": "QC Policy Memo 16-02; SNAP-QCS 380 schema fields 380.A.Supervisor, 380.A.ClearedDate"
         },
         {
-          "text": "Coach and train reviewers from second-party review findings; coaching must not create an incentive to undercount errors",
+          "text": "Coach and train reviewers from supervisory review findings; coaching must not create an incentive to undercount errors",
           "source": "Minnesota QC Lead Worker posting; QC Policy Memo 16-02"
         },
         {
@@ -452,7 +452,7 @@
       "id": "SOD-2",
       "action": "case:amend",
       "rule": "actor-is-not-case-reviewer",
-      "text": "Amendments during clearance are made by someone other than the original reviewer, and are recorded"
+      "text": "Amendments during supervisory review are made by someone other than the original reviewer, and are recorded"
     },
     {
       "id": "SOD-3",
@@ -506,7 +506,7 @@
     },
     {
       "id": "HG-3",
-      "name": "Second-party review and clearance",
+      "name": "Supervisory review",
       "decides": "clear or return a completed review",
       "requiredRole": "qc_supervisor",
       "stepUp": true,
@@ -638,7 +638,7 @@
       "Field work",
       "Determination",
       "File assembly",
-      "Clearance",
+      "Supervisory review",
       "Cleared",
       "Transmitted"
     ],
@@ -647,11 +647,11 @@
       "field_work": "Field work",
       "determination": "Determination",
       "file_assembly": "File assembly",
-      "clearance": "Clearance",
+      "supervisory_review": "Supervisory review",
       "cleared": "Cleared",
       "released": "Transmitted"
     },
-    "clearance": {
+    "supervisoryReview": {
       "enabled": true,
       "scope": "all-cases",
       "amendmentsRequireRecord": true,

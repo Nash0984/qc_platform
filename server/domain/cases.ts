@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work and findings, computes the variance, handles second-party clearance and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal. Also draws analytics from completed reviews.
+ * @file The core QC case service: receives sampled cases, runs the board, assignment and stage workflow, records the reviewer's work and findings, computes the variance, handles supervisory review and Regional Office-ready results, and drafts and approves the SNAP-QCS transmittal. Also draws analytics from completed reviews.
  * @module domain/cases
  * @see Handbook 310 ss.621.3, 1231; 7 CFR 275.12(f); DE-1.7; DE-2.5; HG-2; HG-3; HG-5; FNS-380-1; X-10.3 (proof script); server/export/snapqcs.ts
  * @remarks
@@ -1038,10 +1038,10 @@ export class CaseService {
           : 'Verification documents filed by element number',
       });
     }
-    if (k === 'clearance')
+    if (k === 'supervisory_review')
       items.push({
         ok: false,
-        text: 'Waiting for a supervisor to clear it (clearance)',
+        text: 'Waiting for a supervisor to clear it (supervisory review)',
       });
     if (k === 'cleared')
       items.push({
@@ -1056,7 +1056,7 @@ export class CaseService {
     if (!this.policy.has(p, 'case:assign'))
       return this.deny(p, 'case.assign', id, 'only supervisors assign cases');
     const r = await this.row(id);
-    if (r.stage >= this.marks.clearance)
+    if (r.stage >= this.marks.supervisory_review)
       return this.deny(p, 'case.assign', id, 'case is past the review stage');
     // Only a supervisor who can see the case (unassigned, or assigned to one of their own reviewers) may assign or reassign it.
     const mayManage = this.policy.canReadCase(p, this.ref(r));
@@ -1226,20 +1226,20 @@ export class CaseService {
         p,
         'case.advance',
         id,
-        'A QA review ends at clearance and is never sent to the Federal office',
+        'A QA review ends at supervisory review and is never sent to the Federal office',
       );
     const set: Record<string, unknown> & {stage: number} = {stage: next};
-    if (kindAt(this.marks, next) === 'clearance') {
+    if (kindAt(this.marks, next) === 'supervisory_review') {
       set.item8 = V.item8;
       set.error_amount = V.amt; // Item 10 is the actual amount whether or not it exceeds the tolerance (Handbook 310 s.621.3, s.1231)
-      if (this.cfg.workflow.clearance.enabled) {
+      if (this.cfg.workflow.supervisoryReview.enabled) {
         await this.db.query(
           'INSERT INTO hitl_tasks (id, agency_id, gate_id, kind, case_id, required_role, payload) VALUES ($1,$2,$3,$4,$5,$6,$7)',
           [
             randomUUID(),
             this.cfg.agencyId,
             'HG-3',
-            'second-party-review',
+            'supervisory-review',
             id,
             rolesFor(this.cfg, 'supervisor')[0],
             JSON.stringify({item8: V.item8, amount: V.amt}),
@@ -1521,7 +1521,7 @@ export class CaseService {
     });
   }
 
-  // ---------- second-party review and clearance (HG-3) ----------
+  // ---------- supervisory review (HG-3): clear or return ----------
   async clearance(
     p: Principal,
     id: string,
@@ -1537,10 +1537,10 @@ export class CaseService {
     },
   ) {
     const r = await this.row(id);
-    if (r.stage !== this.marks.clearance)
+    if (r.stage !== this.marks.supervisory_review)
       throw new DomainError(
         'wrong_stage',
-        'This case is not waiting for clearance. Refresh the page to see its stage.',
+        'This case is not waiting for supervisory review. Refresh the page to see its stage.',
         409,
       );
     const dec = this.policy.canDecide(p, 'HG-3', {case: this.ref(r)});
@@ -1561,7 +1561,7 @@ export class CaseService {
       );
     }
     const s = this.shape(r);
-    const cl = this.cfg.workflow.clearance;
+    const cl = this.cfg.workflow.supervisoryReview;
     const am = body.amendments ?? [];
     if (
       body.decision === 'returned' &&
@@ -1588,7 +1588,7 @@ export class CaseService {
       if (!['narrE', 'narrF'].includes(a.field))
         throw new DomainError(
           'amend_field',
-          `Field ${a.field} cannot be amended at clearance`,
+          `Field ${a.field} cannot be amended at supervisory review`,
           400,
         );
       if (body.decision === 'cleared')
@@ -1629,7 +1629,7 @@ export class CaseService {
         p,
         `A supervisor cleared the case${am.length ? ` with ${am.length} recorded ${am.length === 1 ? 'amendment' : 'amendments'}` : ''}`,
       );
-      // Freeze first: if the stage change then fails, the case stays awaiting clearance and a retry finds the same frozen result (inputs cannot change at this stage).
+      // Freeze first: if the stage change then fails, the case stays awaiting supervisory review and a retry finds the same frozen result (inputs cannot change at this stage).
       await this.freezeResult(p, r, s);
       await this.save(id, s.data, {
         stage: this.marks.cleared,
@@ -1657,7 +1657,7 @@ export class CaseService {
     });
   }
 
-  /** DE-2.5: moving a case more than one step forward, or back, is not done by the normal buttons. A permitted role does it with a reason. It can never move a case into or past second-party review. */
+  /** DE-2.5: moving a case more than one step forward, or back, is not done by the normal buttons. A permitted role does it with a reason. It can never move a case into or past supervisory review. */
   async moveStage(
     p: Principal,
     id: string,
@@ -1685,19 +1685,19 @@ export class CaseService {
     if (
       !Number.isInteger(toStage) ||
       toStage < 0 ||
-      toStage >= this.marks.clearance
+      toStage >= this.marks.supervisory_review
     )
       throw new DomainError(
         'bad_stage',
-        'A case can only be moved to a stage before clearance',
+        'A case can only be moved to a stage before supervisory review',
         400,
       );
-    if (r.stage >= this.marks.clearance)
+    if (r.stage >= this.marks.supervisory_review)
       return this.deny(
         p,
         'case.move_stage',
         id,
-        'A case in or past clearance cannot be moved this way',
+        'A case in or past supervisory review cannot be moved this way',
       );
     if (toStage === r.stage)
       throw new DomainError(
@@ -1862,7 +1862,7 @@ export class CaseService {
     if (missing.length)
       throw new DomainError(
         'no_frozen_result',
-        `These cases have no result frozen at clearance: ${missing.join(', ')}`,
+        `These cases have no result frozen at supervisory review: ${missing.join(', ')}`,
         409,
       );
     return rows.map(r => {
@@ -2196,7 +2196,7 @@ export class CaseService {
     const rows = await q<CaseRow>(
       this.db,
       `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`,
-      [this.cfg.agencyId, this.marks.clearance],
+      [this.cfg.agencyId, this.marks.supervisory_review],
     );
     return rows
       .filter(r => !post || r.stage === this.marks.released)
@@ -2301,7 +2301,7 @@ export class CaseService {
     const rows = await q<CaseRow>(
       this.db,
       `${CASE_WITH_SUPERVISOR} WHERE c.agency_id=$1 AND c.kind='qc' AND c.case_type='Active' AND c.stage>=$2`,
-      [this.cfg.agencyId, this.marks.clearance],
+      [this.cfg.agencyId, this.marks.supervisory_review],
     );
     const use = rows
       .filter(r => {

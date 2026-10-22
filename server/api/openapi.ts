@@ -56,7 +56,7 @@ export const TAGS = [
   {
     name: 'cases',
     description:
-      'QC review cases: intake, assignment, review work, findings and clearance.',
+      'QC review cases: intake, assignment, review work, findings and supervisory review.',
   },
   {
     name: 'documents',

@@ -92,7 +92,7 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
     1,
   );
 
-  // One QC case and the QA case both reach second-party review and are cleared.
+  // One QC case and the QA case both reach supervisory review and are cleared.
   const mine = (await svc.list(rev1)).filter(c => c.reviewerId === rev1.id);
   const qc = await workCase(svc, rev1, mine[1].id);
   await svc.clearance(sup, qc.summary.id, {decision: 'cleared'});
@@ -114,7 +114,7 @@ test('X-2.1: QA cases stay out of QC totals, the sample list and the Federal tra
   assert.equal((tx.file_text as string).includes('QA9001'), false);
 });
 
-test('X-2.1: a QA case cannot go past second-party review or be sent to the Federal office, and a QC-sample case number cannot be a QA case', async () => {
+test('X-2.1: a QA case cannot go past supervisory review or be sent to the Federal office, and a QC-sample case number cannot be a QA case', async () => {
   const w = await world();
   const {svc, db} = w;
   const sup = await w.P('supervisor@demo.example');

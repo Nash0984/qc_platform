@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Takes a case through the review stages in tests: to Determination with every gate met, and on to second-party review.
+ * @file Takes a case through the review stages in tests: to Determination with every gate met, and on to supervisory review.
  * @module case_work_fixture
  * @remarks
  * Data handled: synthetic test data only.
@@ -62,7 +62,7 @@ export async function workCaseToDetermination(
   await svc.update(rev, caseId, patch, g.summary.version);
 }
 
-/** Takes a case from Open through field work to the point a second party can clear it: tasks done, open suggestions decided, findings entered when over tolerance, narratives written. Returns the case as the reviewer reads it. */
+/** Takes a case from Open through field work to the point a supervisor can clear it: tasks done, open suggestions decided, findings entered when over tolerance, narratives written. Returns the case as the reviewer reads it. */
 export async function workCase(
   svc: CaseService,
   rev: Principal,

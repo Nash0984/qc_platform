@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart and utility-standard check, error findings, narratives, second-party clearance, and a record preview.
+ * @file The case screen: stage tracker, field-work tasks and contact log, the QC income and deduction computation with a waterfall chart and utility-standard check, error findings, narratives, supervisory review (clear or return), and a record preview.
  * @module pages/case_page
  * @see 7 CFR 273.9(d)(6)(iii)
  * @see P.L. 119-21
@@ -11,7 +11,7 @@
  * @see QC PM 09-02
  * @remarks
  * Data handled: Household head name, address, household size, income and expense amounts, contact outcomes and narratives. Nothing is stored in the browser except the chosen tab (session storage); date of birth and SSN digits are never shown here.
- * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before clearance; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
+ * Access: Viewing needs a case read permission. Editing needs case:work:assigned and being the assigned reviewer before supervisory review; clearing or returning needs case:clear with step-up; the regional panel needs regional:record. The server enforces these.
  */
 import CaseChatFacts from '@/components/app/case_chat_facts';
 import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
@@ -74,7 +74,7 @@ import {CaseDocuments} from '@/components/app/case_documents';
 import {toast} from 'sonner';
 import {
   TERMS,
-  clearanceStage,
+  supervisoryReviewStage,
   fmtDateTime,
   fmtLong,
   inSentence,
@@ -223,12 +223,12 @@ const utilityFacts = (): [string, string, string][] => [
   ],
   ['phone', 'Pays for a telephone', 'Gives the telephone standard.'],
 ];
-/** Clearance decisions as the history shows them. */
+/** Supervisory review decisions as the history shows them. */
 const DECISION: Record<string, string> = {
   cleared: 'Cleared',
   returned: 'Returned to the reviewer',
 };
-/** The parts of the record a supervisor can change during clearance. */
+/** The parts of the record a supervisor can change during supervisory review. */
 const AMEND: Record<string, string> = {
   narrE: 'Case narrative',
   narrF: 'Worksheet narrative',
@@ -604,8 +604,8 @@ export default function CasePage({
   const editable =
     has('case:work:assigned') &&
     s.reviewerId === S.me!.user!.id &&
-    s.stage < marks().clearance;
-  const canClear = has('case:clear') && s.stage === marks().clearance;
+    s.stage < marks().supervisory_review;
+  const canClear = has('case:clear') && s.stage === marks().supervisory_review;
   const clearedOn: string | undefined = [...(C.clearances ?? [])]
     .reverse()
     .find(c => c.decision === 'cleared')?.at;
@@ -675,7 +675,7 @@ export default function CasePage({
     'Begin review',
     'Complete field work',
     'Complete determination',
-    `Send to ${inSentence(clearanceStage())}`,
+    `Send to ${inSentence(supervisoryReviewStage())}`,
   ][s.stage];
   const wc = (t: string) =>
     (t || '').trim().split(/\s+/).filter(Boolean).length;
@@ -763,20 +763,20 @@ export default function CasePage({
           </h2>
         </div>
       </div>
-      {!editable && s.stage < marks().clearance && (
+      {!editable && s.stage < marks().supervisory_review && (
         <Banner>
           {s.reviewerId
             ? 'Only the assigned reviewer can change this case. You can read it.'
             : 'No reviewer is assigned yet, so no one can change this case. A supervisor assigns one on the Cases page.'}
         </Banner>
       )}
-      {s.stage === marks().clearance && has('case:work:assigned') && (
+      {s.stage === marks().supervisory_review && has('case:work:assigned') && (
         <Banner>
-          Sent to {inSentence(clearanceStage())}. The case is locked until a
-          supervisor clears it or returns it.
+          Sent to {inSentence(supervisoryReviewStage())}. The case is locked
+          until a supervisor clears it or returns it.
         </Banner>
       )}
-      {s.stage > marks().clearance && (
+      {s.stage > marks().supervisory_review && (
         <Banner>
           {clearedOn
             ? `Cleared on ${fmtLong(clearedOn)}. The case is closed for changes.`
@@ -793,22 +793,22 @@ export default function CasePage({
           {f.text}
         </Banner>
       ))}
-      {C.data.returnComment && s.stage < marks().clearance && (
+      {C.data.returnComment && s.stage < marks().supervisory_review && (
         <Banner tone="warn">
           <b>Returned by supervisor:</b> {C.data.returnComment}
         </Banner>
       )}
 
       {(editable ||
-        s.stage >= marks().clearance ||
+        s.stage >= marks().supervisory_review ||
         C.gate.items.some(i => !i.ok)) && (
         <Panel
           className="mb-4"
           title={
-            s.stage < marks().clearance
+            s.stage < marks().supervisory_review
               ? 'To finish this step'
-              : s.stage === marks().clearance
-                ? clearanceStage()
+              : s.stage === marks().supervisory_review
+                ? supervisoryReviewStage()
                 : 'Status'
           }
           actions={
@@ -843,8 +843,8 @@ export default function CasePage({
       {(canClear || C.clearances.length > 0) && (
         <Panel
           className="mb-4"
-          title={clearanceStage()}
-          hint="A supervisor's second-party review. FNS-380-1 Section A records the supervisor and the date cleared."
+          title={supervisoryReviewStage()}
+          hint="A supervisor clears or returns the review. FNS-380 Section A records the supervisor and the date cleared."
         >
           {C.clearances.map((c, i) => (
             <div key={i} className="text-xs text-muted-foreground">

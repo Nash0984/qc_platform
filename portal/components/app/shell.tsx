@@ -14,7 +14,7 @@ import {
   S,
   api,
   has,
-  clearanceQueue,
+  supervisoryReviewQueue,
   isOpen,
   isLate,
   roleName,
@@ -242,7 +242,7 @@ export function Shell({
         setCounts({
           unread,
           open: open.length,
-          review: clearanceQueue(tasks, cases).length,
+          review: supervisoryReviewQueue(tasks, cases).length,
           late: open.filter(isLate).length,
         });
     })();

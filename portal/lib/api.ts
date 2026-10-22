@@ -47,7 +47,7 @@ type PublicConfig = {
     languageAccessNotice?: string;
   };
   vocabulary: Record<string, string>;
-  stageMarks: {clearance: number; cleared: number; released: number};
+  stageMarks: {supervisory_review: number; cleared: number; released: number};
   environment: string;
   callCenterEnabled: boolean;
   providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
@@ -388,10 +388,10 @@ export type HitlTask = {
 };
 /** Stage positions come from the server's named milestones, never from fixed numbers. */
 export const marks = (): {
-  clearance: number;
+  supervisory_review: number;
   cleared: number;
   released: number;
-} => S.pub?.stageMarks ?? {clearance: 4, cleared: 5, released: 6};
+} => S.pub?.stageMarks ?? {supervisory_review: 4, cleared: 5, released: 6};
 export const isOpen = (c: {stage: number}) => c.stage < marks().cleared;
 export const isLate = (c: {due: string}) => daysLeft(c.due) < 0;
 export const isDueSoon = (c: {due: string}) => {
@@ -399,8 +399,8 @@ export const isDueSoon = (c: {due: string}) => {
   return d >= 0 && d <= dueSoonDays();
 };
 
-/** Clearance tasks this person can decide: open gate HG-3 tasks, less cases they reviewed themselves (no one clears their own case). The Clearance page, its menu badge and Home all count this one list. */
-export const clearanceQueue = <
+/** Supervisory review tasks this person can decide: open gate HG-3 tasks, less cases they reviewed themselves (no one clears their own case). The Supervisory review page, its menu badge and Home all count this one list. */
+export const supervisoryReviewQueue = <
   T extends {gate: string; caseId?: string | null},
 >(
   tasks: T[],
