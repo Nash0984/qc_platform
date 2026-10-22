@@ -17,7 +17,19 @@ import CaseChatFacts from '@/components/app/case_chat_facts';
 import {TextField, AreaField, Form, useCheck} from '@/components/app/form';
 import {useEffect, useState} from 'react';
 import {Textarea} from '@/components/ui/textarea';
-import {S, api, has, money, fmtD, fmtM, marks, saveFile, cite} from '@/lib/api';
+import {
+  S,
+  api,
+  has,
+  money,
+  fmtD,
+  fmtM,
+  marks,
+  saveFile,
+  cite,
+  type ApiError,
+  type Case,
+} from '@/lib/api';
 import {useApi, useStepUp, useUrlTab} from '@/lib/hooks';
 import {
   Banner,
@@ -69,6 +81,130 @@ import {
   plural,
 } from '@/lib/terms';
 
+/** The case inputs one side of the comparison starts from. */
+type Inputs = {
+  hh: number;
+  ed: boolean;
+  cat: boolean;
+  earned: number;
+  unearned: number;
+  medical: number;
+  depcare: number;
+  child: number;
+  rent: number;
+  util: number;
+  homeless: boolean;
+  homelessActual?: boolean;
+  initial?: boolean;
+  elig?: {members: {id: string}[]};
+  uf?: {
+    heatCool: boolean;
+    energyAssistance: boolean;
+    otherUtility: boolean;
+    phone: boolean;
+    region?: string;
+  };
+};
+/** One computed side of the comparison; L holds the result lines by number. */
+type Calc = {
+  L: Record<number, number>;
+  elig: boolean;
+  reason: string;
+  allot: number;
+};
+type Variance = {
+  a: Calc;
+  b: Calc;
+  amt: number;
+  code: 1 | 2 | 3 | 4;
+  over: boolean | null;
+  item8: 1 | 2 | 3 | 4;
+  item71: 1 | 2 | 3 | 4 | 5 | null;
+  comparisonII:
+    | 'not_applicable'
+    | 'not_needed'
+    | 'done'
+    | 'required'
+    | 'ineligible_unresolved'
+    | 'threshold_unpublished';
+  authorizedCents: number | null;
+};
+type Finding = {
+  elem: number;
+  nature: number;
+  cause: number;
+  finding: number;
+  amount: number;
+  discovery: number;
+  verified: number;
+  occurrence: number;
+  note?: string;
+};
+type CaseData = {
+  face: {
+    head: string;
+    hh: number;
+    program: string;
+    participation: string;
+    address?: string;
+  };
+  ew: Inputs;
+  sq: Inputs;
+  authorized?: {
+    cents: number;
+    restoredCents: number;
+    source: string;
+    note?: string;
+  };
+  cmp2?: Inputs;
+  tasks: {k: string; label: string; st: string; due?: string; req: boolean}[];
+  docs: {elem: number; label: string; st: string}[];
+  findings: Finding[];
+  narrE: string;
+  narrF: string;
+  compReviewed: boolean;
+  negDone: boolean;
+  history: {at: string; by: string; text: string}[];
+  returnComment?: string;
+};
+/** One case in full, as /api/cases/:id sends it. */
+type CaseRecord = {
+  summary: Case & {
+    caseNumber: string;
+    type: string;
+    hh: number;
+    item8: number | null;
+    errorAmount: number | null;
+    clearedBy: string | null;
+    version: number;
+  };
+  flags: {code: string; text: string}[];
+  data: CaseData;
+  variance: Variance | null;
+  gate: {ok: boolean; items: {ok: boolean; text: string}[]};
+  clearances: {
+    id: number;
+    decision: string;
+    comment: string | null;
+    amendments: {field: string; reason: string}[];
+    at: string;
+  }[];
+  contacts: {
+    id: string;
+    kind: string;
+    outcome: string;
+    source: string | null;
+    infoDate: string | null;
+    at: string;
+    by: string;
+  }[];
+  toleranceCents: number | null;
+  lines: [number, string][];
+  provisional: unknown;
+};
+/** One input by name. Money and counts are numbers and the yes/no inputs are booleans; the table rows treat both by their `n` or `b` kind. */
+const field = (o: Inputs, k: string): number =>
+  (o as unknown as Record<string, number>)[k];
 const utilityFacts = (): [string, string, string][] => [
   [
     'heatCool',
@@ -102,6 +238,15 @@ const BASIS: Record<string, string> = {
   non_heating: 'State limited utility standard',
   phone_only: 'State telephone standard',
 };
+type UtilityResult = {
+  status: string;
+  reason?: string;
+  basis?: string;
+  amount?: number;
+  relation?: string;
+  entered?: number;
+  ruleId?: string;
+};
 /** The State's utility standard for the QC finding, from the rules, beside the amount the reviewer entered. */
 function UtilityCheck({
   id,
@@ -111,16 +256,16 @@ function UtilityCheck({
   patch,
 }: {
   id: string;
-  sq: any;
+  sq: Inputs;
   editable: boolean;
   version: number;
   patch: (p: object) => Promise<void>;
 }) {
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<UtilityResult | null>(null);
   const key = JSON.stringify([sq.uf, sq.util, sq.hh, sq.ed, version]);
   useEffect(() => {
     let on = true;
-    api('GET', `/api/cases/${id}/utility-check`)
+    api<UtilityResult>('GET', `/api/cases/${id}/utility-check`)
       .then(x => on && setR(x))
       .catch(
         () =>
@@ -143,11 +288,11 @@ function UtilityCheck({
       : r.status === 'resolved'
         ? r.basis === 'none'
           ? 'No qualifying utility cost, so no standard applies.'
-          : `${BASIS[r.basis] ?? 'State utility standard'}: ${money(r.amount)}.`
+          : `${BASIS[r.basis!] ?? 'State utility standard'}: ${money(r.amount!)}.`
         : r.status === 'needs_rule'
           ? 'The energy-assistance rule is not in force for this date, so the standard cannot be decided yet. See Rules and sources.'
           : r.status === 'no_rule'
-            ? `No ${(BASIS[r.basis] ?? 'State utility standard').replace(/^State /, '')} is in force for this date. See Rules and sources.`
+            ? `No ${(BASIS[r.basis!] ?? 'State utility standard').replace(/^State /, '')} is in force for this date. See Rules and sources.`
             : 'The check could not be run. Reload the page to try again.';
   return (
     <Panel title="Utility standard">
@@ -156,7 +301,7 @@ function UtilityCheck({
           <label key={k} className="flex items-start gap-2 text-sm">
             <Checkbox
               disabled={!editable}
-              checked={!!uf[k]}
+              checked={!!uf[k as keyof typeof uf]}
               onCheckedChange={c => patch({sq: {...sq, uf: {...uf, [k]: !!c}}})}
               aria-label={l}
               className="mt-0.5"
@@ -180,7 +325,7 @@ function UtilityCheck({
         >
           {r.relation === 'equals'
             ? 'The utilities entered above match it.'
-            : `The utilities entered above are ${money(r.entered)}. A different amount is allowed only if the household uses its actual costs.`}{' '}
+            : `The utilities entered above are ${money(r.entered!)}. A different amount is allowed only if the household uses its actual costs.`}{' '}
           Rule: {r.ruleId}.
         </p>
       )}
@@ -204,7 +349,7 @@ const INPUTS: [string, string, 'n' | 'b'][] = [
   ['homelessActual', 'Homeless household chose actual shelter costs', 'b'],
 ];
 
-function Waterfall({V}: {V: any}) {
+function Waterfall({V}: {V: Variance}) {
   const A = V.a.L,
     B = V.b.L;
   const steps = (
@@ -366,7 +511,9 @@ function Waterfall({V}: {V: any}) {
 }
 
 function RecordPreview({id}: {id: string}) {
-  const {data, error, loading} = useApi<any>(`/api/cases/${id}/record`);
+  const {data, error, loading} = useApi<{record: unknown}>(
+    `/api/cases/${id}/record`,
+  );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (
@@ -379,7 +526,7 @@ function RecordPreview({id}: {id: string}) {
         aria-label="Scrollable text"
         className="mono max-h-96 overflow-auto rounded bg-secondary p-3 text-xs"
       >
-        {JSON.stringify(data.record, null, 2)}
+        {JSON.stringify(data?.record, null, 2)}
       </pre>
       <p className="mt-2 text-xs text-muted-foreground">
         The FNS-380-1 record layout is not verified. Household characteristics,
@@ -397,7 +544,12 @@ export default function CasePage({
   id: string;
   go: (t: string) => void;
 }) {
-  const {data: C, error, loading, reload} = useApi<any>(`/api/cases/${id}`);
+  const {
+    data: C,
+    error,
+    loading,
+    reload,
+  } = useApi<CaseRecord>(`/api/cases/${id}`);
   const stepUp = useStepUp();
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useUrlTab('overview', [
@@ -446,26 +598,26 @@ export default function CasePage({
   if (error && !C) return <ErrorBox e={error} />;
   if (!C) return <Loading />;
   const s = C.summary,
-    stages: string[] = S.ref.stages,
-    R = S.ref,
+    stages: string[] = S.ref!.stages,
+    R = S.ref!,
     V = C.variance;
   const editable =
     has('case:work:assigned') &&
-    s.reviewerId === S.me.user.id &&
+    s.reviewerId === S.me!.user!.id &&
     s.stage < marks().clearance;
   const canClear = has('case:clear') && s.stage === marks().clearance;
   const clearedOn: string | undefined = [...(C.clearances ?? [])]
     .reverse()
-    .find((c: any) => c.decision === 'cleared')?.at;
+    .find(c => c.decision === 'cleared')?.at;
   /** Saves a change; true when it was saved. */
   const patchOk = async (p: object): Promise<boolean> => {
     try {
       await api('PATCH', `/api/cases/${id}`, {version: s.version, patch: p});
       await reload();
       return true;
-    } catch (e: any) {
-      toast.error(e.message);
-      if (e.status === 409) void reload();
+    } catch (e) {
+      toast.error((e as ApiError).message);
+      if ((e as ApiError).status === 409) void reload();
       return false;
     }
   };
@@ -477,11 +629,11 @@ export default function CasePage({
       await api('POST', `/api/cases/${id}/advance`, {version: s.version});
       await reload();
       toast.success(`Moved to ${stages[s.stage + 1] ?? 'the next stage'}`);
-    } catch (e: any) {
+    } catch (e) {
       toast.error(
-        e.code === 'gate_open'
+        (e as ApiError).code === 'gate_open'
           ? 'Finish the items marked To do, then move the case on.'
-          : e.message,
+          : (e as ApiError).message,
       );
       void reload();
     }
@@ -493,7 +645,7 @@ export default function CasePage({
       ? [
           {
             field: am.field,
-            from: C.data[am.field],
+            from: (C.data as Record<string, unknown>)[am.field],
             to: am.text,
             reason: am.reason,
           },
@@ -543,7 +695,7 @@ export default function CasePage({
           <>
             <span className="mono">Review {s.reviewNo}</span> · case{' '}
             <span className="mono">{s.caseNumber}</span> · {s.office} · sample
-            month {fmtM(s.sampleMonth)}
+            month {fmtM(s.sampleMonth!)}
           </>
         }
         actions={
@@ -560,7 +712,7 @@ export default function CasePage({
               Print case file (PDF)
             </Button>
             <span className="text-base">
-              Due {fmtLong(s.due)}, {S.ref.dispositionDays}-day limit
+              Due {fmtLong(s.due)}, {S.ref!.dispositionDays}-day limit
             </span>
             <DueChip due={s.due} stage={s.stage} />
           </>
@@ -631,7 +783,7 @@ export default function CasePage({
             : 'Cleared. The case is closed for changes.'}
         </Banner>
       )}
-      {(C.flags ?? []).map((f: any) => (
+      {(C.flags ?? []).map(f => (
         <Banner key={f.code} tone="warn">
           <b>
             {f.code === 'dormant_ebt'
@@ -649,7 +801,7 @@ export default function CasePage({
 
       {(editable ||
         s.stage >= marks().clearance ||
-        C.gate.items.some((i: any) => !i.ok)) && (
+        C.gate.items.some(i => !i.ok)) && (
         <Panel
           className="mb-4"
           title={
@@ -676,7 +828,7 @@ export default function CasePage({
           }
         >
           <ul className="space-y-1 text-sm">
-            {C.gate.items.map((i: any) => (
+            {C.gate.items.map(i => (
               <li
                 key={i.text}
                 className={i.ok ? 'text-ok' : 'text-muted-foreground'}
@@ -694,12 +846,12 @@ export default function CasePage({
           title={clearanceStage()}
           hint="A supervisor's second-party review. FNS-380-1 Section A records the supervisor and the date cleared."
         >
-          {C.clearances.map((c: any, i: number) => (
+          {C.clearances.map((c, i) => (
             <div key={i} className="text-xs text-muted-foreground">
               {fmtD(c.at)} · <b>{DECISION[c.decision] ?? c.decision}</b>
               {c.comment ? `: ${c.comment}` : ''}
               {c.amendments.length
-                ? ` · ${plural(c.amendments.length, 'amendment')}: ${c.amendments.map((a: any) => `${AMEND[a.field] ?? 'Record text'} (${a.reason})`).join(', ')}`
+                ? ` · ${plural(c.amendments.length, 'amendment')}: ${c.amendments.map(a => `${AMEND[a.field] ?? 'Record text'} (${a.reason})`).join(', ')}`
                 : ''}
             </div>
           ))}
@@ -882,7 +1034,7 @@ export default function CasePage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {C.data.tasks.map((t: any, i: number) => (
+                {C.data.tasks.map((t, i) => (
                   <TableRow key={i}>
                     <TableCell>
                       {t.label}
@@ -901,7 +1053,7 @@ export default function CasePage({
                           value={t.st}
                           onValueChange={v =>
                             patch({
-                              tasks: C.data.tasks.map((x: any, j: number) =>
+                              tasks: C.data.tasks.map((x, j) =>
                                 j === i ? {...x, st: v} : x,
                               ),
                             })
@@ -930,13 +1082,13 @@ export default function CasePage({
                             variant="outline"
                             onClick={async () => {
                               try {
-                                const r: any = await api(
+                                const r = await api<{body: string}>(
                                   'GET',
                                   `/api/cases/${id}/letters/${t.k}`,
                                 );
                                 setLetter(r.body);
-                              } catch (e: any) {
-                                toast.error(e.message);
+                              } catch (e) {
+                                toast.error((e as ApiError).message);
                               }
                             }}
                           >
@@ -962,8 +1114,8 @@ export default function CasePage({
                     await api('POST', `/api/cases/${id}/contacts`, ct);
                     setCt({...ct, outcome: '', source: '', infoDate: ''});
                     await reload();
-                  } catch (e: any) {
-                    toast.error(e.message);
+                  } catch (e) {
+                    toast.error((e as ApiError).message);
                   }
                 })}
               >
@@ -1037,7 +1189,7 @@ export default function CasePage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {C.contacts.map((c: any) => (
+                  {C.contacts.map(c => (
                     <TableRow key={c.id}>
                       <TableCell className="text-xs">
                         {fmtDateTime(c.at)}
@@ -1067,7 +1219,7 @@ export default function CasePage({
           <CaseChatFacts
             caseId={id}
             canWork={editable}
-            members={(C.data.sq.elig?.members ?? []).map((m: any) => m.id)}
+            members={(C.data.sq.elig?.members ?? []).map(m => m.id)}
             onApplied={reload}
           />
           <Dialog
@@ -1099,8 +1251,8 @@ export default function CasePage({
                     });
                     setLetter(null);
                     await reload();
-                  } catch (e: any) {
-                    toast.error(e.message);
+                  } catch (e) {
+                    toast.error((e as ApiError).message);
                   }
                 }}
               >
@@ -1122,7 +1274,7 @@ export default function CasePage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {C.data.docs.map((d: any, i: number) => (
+                {C.data.docs.map((d, i) => (
                   <TableRow key={i}>
                     <TableCell className="mono">{d.elem}</TableCell>
                     <TableCell>{d.label}</TableCell>
@@ -1134,7 +1286,7 @@ export default function CasePage({
                           value={d.st}
                           onValueChange={v =>
                             patch({
-                              docs: C.data.docs.map((x: any, j: number) =>
+                              docs: C.data.docs.map((x, j) =>
                                 j === i ? {...x, st: v} : x,
                               ),
                             })
@@ -1194,8 +1346,8 @@ export default function CasePage({
                   </TableHeader>
                   <TableBody>
                     {INPUTS.map(([k, l, t]) => {
-                      const ev = C.data.ew[k],
-                        sv = C.data.sq[k];
+                      const ev = field(C.data.ew, k),
+                        sv = field(C.data.sq, k);
                       return (
                         <TableRow
                           key={k}
@@ -1315,10 +1467,12 @@ export default function CasePage({
                 <Waterfall V={V} />
               </Panel>
               <Panel title="What that does to the allotment">
-                {[
-                  [TERMS.stateFigure, V.a],
-                  [TERMS.qcFigure, V.b],
-                ].map(([n, r]: any) => {
+                {(
+                  [
+                    [TERMS.stateFigure, V.a],
+                    [TERMS.qcFigure, V.b],
+                  ] as [string, Calc][]
+                ).map(([n, r]) => {
                   const mx = Math.max(V.a.L[32], V.b.L[32], 1);
                   return (
                     <div
@@ -1380,7 +1534,7 @@ export default function CasePage({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {C.lines.map(([n, l]: [number, string]) => {
+                      {C.lines.map(([n, l]) => {
                         const x = V.a.L[n],
                           y = V.b.L[n],
                           d = y - x;
@@ -1426,7 +1580,7 @@ export default function CasePage({
           >
             <span />
           </Panel>
-          {C.data.findings.map((f: any, i: number) => (
+          {C.data.findings.map((f, i) => (
             <Panel
               key={i}
               title={`Finding ${i + 1}: element ${f.elem} ${R.ELNAME[f.elem] || ''}`}
@@ -1442,9 +1596,7 @@ export default function CasePage({
                         )
                       )
                         void patch({
-                          findings: C.data.findings.filter(
-                            (_: any, j: number) => j !== i,
-                          ),
+                          findings: C.data.findings.filter((_, j) => j !== i),
                         });
                     }}
                   >
@@ -1545,11 +1697,11 @@ function FindingDialog({
   onClose,
   onSave,
 }: {
-  C: any;
+  C: CaseRecord;
   onClose: () => void;
-  onSave: (f: any) => void;
+  onSave: (f: Finding) => void;
 }) {
-  const R = S.ref,
+  const R = S.ref!,
     V = C.variance;
   const [v, setV] = useState({
     elem: 311,
@@ -1601,8 +1753,8 @@ function FindingDialog({
           {pick(
             'elem',
             'Element (item 12)',
-            R.ELEMS.flatMap((g: any) =>
-              g[1].map((e: any) => [String(e[0]), e[1]] as [string, string]),
+            R.ELEMS.flatMap(g =>
+              g[1].map(e => [String(e[0]), e[1]] as [string, string]),
             ),
           )}
           {pick(
@@ -1655,8 +1807,8 @@ function AuthorizedPanel({
   editable,
   patch,
 }: {
-  data: any;
-  V: any;
+  data: CaseData;
+  V: Variance | null;
   editable: boolean;
   patch: (p: object) => void;
 }) {
@@ -1743,8 +1895,8 @@ function ComparisonTwoPanel({
   editable,
   patch,
 }: {
-  data: any;
-  V: any;
+  data: CaseData;
+  V: Variance | null;
   editable: boolean;
   patch: (p: object) => void;
 }) {
@@ -1791,9 +1943,9 @@ function ComparisonTwoPanel({
                 <TableCell className="mono text-right">
                   {t === 'n'
                     ? k === 'hh'
-                      ? data.sq[k]
-                      : money(data.sq[k])
-                    : data.sq[k]
+                      ? field(data.sq, k)
+                      : money(field(data.sq, k))
+                    : field(data.sq, k)
                       ? 'Yes'
                       : 'No'}
                 </TableCell>
@@ -1801,33 +1953,36 @@ function ComparisonTwoPanel({
                   {t === 'n' ? (
                     editable ? (
                       <Input
-                        key={`c2:${k}:${c2[k]}`}
+                        key={`c2:${k}:${field(c2, k)}`}
                         type="number"
                         min={0}
                         step={1}
                         aria-label={`${l}, budget month`}
                         className="ml-auto w-28 text-right"
-                        defaultValue={k === 'hh' ? c2[k] : c2[k] / 100}
+                        defaultValue={
+                          k === 'hh' ? field(c2, k) : field(c2, k) / 100
+                        }
                         onBlur={e => {
                           const n =
                             k === 'hh'
                               ? +e.target.value
                               : Math.round(+e.target.value * 100);
-                          if (n !== c2[k]) patch({cmp2: {...c2, [k]: n}});
+                          if (n !== field(c2, k))
+                            patch({cmp2: {...c2, [k]: n}});
                         }}
                       />
                     ) : (
                       <span className="mono">
-                        {k === 'hh' ? c2[k] : money(c2[k])}
+                        {k === 'hh' ? field(c2, k) : money(field(c2, k))}
                       </span>
                     )
                   ) : editable ? (
                     <Checkbox
                       aria-label={`${l}, budget month`}
-                      checked={!!c2[k]}
+                      checked={!!field(c2, k)}
                       onCheckedChange={v => patch({cmp2: {...c2, [k]: !!v}})}
                     />
-                  ) : c2[k] ? (
+                  ) : field(c2, k) ? (
                     'Yes'
                   ) : (
                     'No'

@@ -77,8 +77,57 @@ export default function Manual({
   );
 }
 
+type ManualRule = {
+  id: string;
+  title: string;
+  kind: string;
+  tier: string | number;
+  value?: unknown;
+  unit?: string | null;
+  effective: {from: string; to?: string | null};
+};
+type ManualLink = {id: string; kind: string; ref: string; label: string};
+type ManualPage = {
+  id: string;
+  section: string;
+  title: string;
+  text: string;
+  openFlags: number;
+  rules: ManualRule[];
+  links: ManualLink[];
+};
+type ManualBook = {
+  title: string;
+  edition: string;
+  effectiveOn?: string | null;
+  pages: ManualPage[];
+  notPlaced: {id: string; title: string}[];
+};
+type Answer = {
+  answer?: string | null;
+  passages: {id: string; citation?: string; label?: string; text: string}[];
+};
+type ManualFlag = {
+  id: string;
+  book: string;
+  edition: string;
+  section: string;
+  pageTitle: string;
+  kind: string;
+  raisedBy?: string | null;
+  raisedAt: string;
+  caseId?: string | null;
+  ruleId?: string | null;
+  note: string;
+  canDecide: boolean;
+  blockedBy?: string | null;
+};
+
 function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
-  const books = useApi<any[]>('/api/manual/books');
+  const books =
+    useApi<{id: string; family: string; edition: string; status: string}[]>(
+      '/api/manual/books',
+    );
   const [id, setId] = useState('');
   if (books.loading) return <Loading />;
   if (books.error) return <ErrorBox e={books.error} />;
@@ -117,12 +166,13 @@ function Reader({caseId, toSetup}: {caseId?: string; toSetup: () => void}) {
 }
 
 function Book({id, caseId}: {id: string; caseId?: string}) {
-  const {data, error, loading, reload} = useApi<any>(
+  const {data, error, loading, reload} = useApi<ManualBook>(
     `/api/manual/books/${id}`,
     [id],
   );
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const book = data!;
   return (
     <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
       <nav
@@ -130,7 +180,7 @@ function Book({id, caseId}: {id: string; caseId?: string}) {
         className="max-h-[70vh] overflow-y-auto text-sm lg:sticky lg:top-4"
       >
         <ul>
-          {data.pages.map((p: any) => (
+          {book.pages.map(p => (
             <li key={p.id}>
               <a
                 className="block py-0.5 underline-offset-2 hover:underline"
@@ -144,22 +194,22 @@ function Book({id, caseId}: {id: string; caseId?: string}) {
       </nav>
       <div className="space-y-6">
         <p className="text-sm text-muted-foreground">
-          {data.title} · {data.edition}
-          {data.effectiveOn
-            ? ` · in effect from ${fmtD(String(data.effectiveOn).slice(0, 10))}`
+          {book.title} · {book.edition}
+          {book.effectiveOn
+            ? ` · in effect from ${fmtD(String(book.effectiveOn).slice(0, 10))}`
             : ''}{' '}
-          · {data.pages.length} sections
+          · {book.pages.length} sections
         </p>
-        {data.pages.map((p: any) => (
+        {book.pages.map(p => (
           <Section key={p.id} p={p} reload={reload} caseId={caseId} />
         ))}
-        {data.notPlaced.length > 0 && (
+        {book.notPlaced.length > 0 && (
           <Panel
             title="Rules not placed in any manual"
             hint="No loaded manual names a section for these rules yet."
           >
             <ul className="list-disc pl-5 text-sm">
-              {data.notPlaced.slice(0, 200).map((r: any) => (
+              {book.notPlaced.slice(0, 200).map(r => (
                 <li key={r.id}>{r.title}</li>
               ))}
             </ul>
@@ -175,7 +225,7 @@ function Section({
   reload,
   caseId,
 }: {
-  p: any;
+  p: ManualPage;
   reload: () => void;
   caseId?: string;
 }) {
@@ -195,7 +245,7 @@ function Section({
           <h3 className="mb-1 text-sm font-bold">
             Rules built from this section
           </h3>
-          {p.rules.map((r: any) => (
+          {p.rules.map(r => (
             <div key={r.id} className="mb-2 text-sm">
               <b>{r.title}</b>{' '}
               <Chip>{r.kind === 'parameter' ? 'Value' : 'Formula'}</Chip>{' '}
@@ -242,7 +292,7 @@ function Section({
   );
 }
 
-function Links({p, reload}: {p: any; reload: () => void}) {
+function Links({p, reload}: {p: ManualPage; reload: () => void}) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState('screen');
   const [ref, setRef] = useState('');
@@ -280,7 +330,7 @@ function Links({p, reload}: {p: any; reload: () => void}) {
             Tests and screens built from this section
           </h3>
           <ul className="list-disc pl-5">
-            {p.links.map((l: any) => (
+            {p.links.map(l => (
               <li key={l.id}>
                 {l.kind === 'screen' ? (
                   <a className="underline" href={l.ref}>
@@ -352,15 +402,15 @@ function Links({p, reload}: {p: any; reload: () => void}) {
   );
 }
 
-function AskBox({p, caseId}: {p: any; caseId?: string}) {
+function AskBox({p, caseId}: {p: ManualPage; caseId?: string}) {
   const [q, setQ] = useState('');
-  const [a, setA] = useState<any>(null);
+  const [a, setA] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
     try {
       setA(
-        await api('POST', '/api/policy-chat/ask', {
+        await api<Answer>('POST', '/api/policy-chat/ask', {
           question: `About section ${p.section} ${p.title}: ${q}`,
           caseId,
         }),
@@ -394,7 +444,7 @@ function AskBox({p, caseId}: {p: any; caseId?: string}) {
             </p>
           )}
           <ul className="mt-2 list-disc pl-5">
-            {a.passages.map((x: any) => (
+            {a.passages.map(x => (
               <li key={x.id}>
                 <b>{x.citation ?? x.label}</b>: {x.text.slice(0, 220)}…
               </li>
@@ -411,7 +461,7 @@ function FlagBox({
   caseId: c,
   done,
 }: {
-  p: any;
+  p: ManualPage;
   caseId?: string;
   done: () => void;
 }) {
@@ -444,7 +494,7 @@ function FlagBox({
 }
 
 function Flags() {
-  const {data, error, loading, reload} = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<ManualFlag[]>(
     '/api/manual/flags?status=open',
   );
   const [note, setNote] = useState('');

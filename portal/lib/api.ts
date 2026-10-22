@@ -9,7 +9,74 @@
  * Data handled: Carries every API payload, including case data. The session is a same-origin cookie; the CSRF token and signed-in profile are held in memory only. Passkey credentials go straight to the server and are not stored.
  * Access: none - helper code; has()/hasAny() only read the permission list the server sent, and the server enforces access.
  */
-export const S: {csrf: string | null; me: any; pub: any; ref: any} = {
+/** What /api/auth/me sends about the signed-in person. */
+export type Me = {
+  authenticated: boolean;
+  stage?: string;
+  csrf?: string;
+  user?: {
+    id: string;
+    email: string;
+    name: string;
+    office: string | null;
+    roles: string[];
+    kind: string;
+  };
+  recheck?: Recheck | null;
+  keyOnly?: boolean;
+  notices?: {id: string; kind: string; message: string; createdAt: string}[];
+  permissions?: string[];
+  pages?: PageView[];
+  stepUpValid?: boolean;
+};
+/** What /api/config/public sends before sign-in. */
+type PublicConfig = {
+  brand: {
+    product: string;
+    agency: string;
+    jurisdictionId?: string;
+    webAddress?: string;
+    vendorName?: string;
+    showVendor?: boolean;
+    privacyUrl?: string;
+    logoUrl?: string;
+    legalFooter?: string;
+    helpPhone?: string;
+    accessibilityUrl?: string;
+    accent: string;
+    languageAccessNotice?: string;
+  };
+  vocabulary: Record<string, string>;
+  stageMarks: {clearance: number; cleared: number; released: number};
+  environment: string;
+  callCenterEnabled: boolean;
+  providers: {id: string; label: string; type: 'oidc' | 'saml'}[];
+  mfaMethods: string[];
+  localSignIn: 'off' | 'break_glass_only' | 'demo';
+};
+/** What /api/reference sends: the code lists and counts every screen shares. */
+export type Reference = {
+  ELEMS: [string, [number, string][]][];
+  ELNAME: Record<string, string>;
+  ELNAT: Record<string, number[]>;
+  NAT: Record<string, string>;
+  CAUSE: Record<string, string>;
+  DISC: Record<string, string>;
+  OCC: Record<string, string>;
+  FIND: Record<string, string>;
+  stages: string[];
+  dispositionDays: number;
+  dueSoonDays: number;
+  processingDays: number;
+  figures: {inForce: number; unchecked: number};
+  cites: Record<string, string>;
+};
+export const S: {
+  csrf: string | null;
+  me: Me | null;
+  pub: PublicConfig | null;
+  ref: Reference | null;
+} = {
   csrf: null,
   me: null,
   pub: null,
@@ -38,9 +105,9 @@ export class ApiError extends Error {
   }
 }
 
-const inflight = new Map<string, Promise<any>>();
+const inflight = new Map<string, Promise<unknown>>();
 /** Concurrent identical GETs share one request (Shell, notifications and a page all ask for /api/cases at once). Any write clears the map. */
-export function api<T = any>(
+export function api<T = unknown>(
   method: string,
   url: string,
   body?: unknown,
@@ -50,7 +117,7 @@ export function api<T = any>(
     return request<T>(method, url, body);
   }
   const hit = inflight.get(url);
-  if (hit) return hit;
+  if (hit) return hit as Promise<T>;
   const p = request<T>(method, url).finally(() => inflight.delete(url));
   inflight.set(url, p);
   return p;
@@ -69,7 +136,7 @@ async function request<T>(
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  let j: any = null;
+  let j: {message?: string; error?: string; detail?: unknown} | null = null;
   try {
     j = await res.json();
   } catch {
@@ -116,7 +183,7 @@ export async function saveFile(
 ): Promise<void> {
   const res = await fetch(url, {credentials: 'same-origin'});
   if (!res.ok) {
-    let j: any = null;
+    let j: {message?: string; error?: string} | null = null;
     try {
       j = await res.json();
     } catch {
@@ -177,7 +244,7 @@ export function recheckTrip(path?: string): boolean {
 
 export const has = (p: string) => !!S.me?.permissions?.includes(p);
 /** A citation from the server's one citation list, by id. */
-export const cite = (id: string): string => S.ref.cites[id];
+export const cite = (id: string): string => S.ref!.cites[id];
 /** One entry of the server's page registry. */
 export type PageView = {key: string; label: string; group?: string};
 /** True when the server's page registry lists this page for the signed-in user. */
@@ -214,7 +281,7 @@ export const daysLeft = (iso: string) =>
 
 /** Days-left window that counts as "due soon" across dashboards. */
 /** Days before the due date that screens call a case due soon, set by the State's configuration. */
-export const dueSoonDays = (): number => S.ref.dueSoonDays;
+export const dueSoonDays = (): number => S.ref!.dueSoonDays;
 export type Case = {
   id: string;
   reviewNo: string;
@@ -226,12 +293,104 @@ export type Case = {
   reviewerId?: string;
   sampleMonth?: string;
 };
+/** The language list from /api/language-access/languages. */
+export type Languages = {
+  languages: {
+    code: string;
+    label: string;
+    tagline: string;
+    sourceNote: string | null;
+    enabled: boolean;
+    rtl: boolean;
+    updatedAt: string;
+    sections: number;
+    ready: boolean;
+  }[];
+  maxGrade?: number;
+};
+/** One choice in an interpreter list (/api/language-access/interpreter-options). */
+export type InterpreterOption = {
+  code: string;
+  label: string;
+  enabled: boolean;
+  sortOrder: number;
+  locked: boolean;
+};
+export type InterpreterOptions = {
+  serviceTypes: InterpreterOption[];
+  contexts: InterpreterOption[];
+  statuses: InterpreterOption[];
+};
+/** What /api/analytics sends. */
+export type Analytics = {
+  cases: number;
+  errors: number;
+  errorDollars: number;
+  dollarErrorRate?: number | null;
+  overissuedDollars: number;
+  underissuedDollars: number;
+  postTransmissionOnly?: boolean;
+  scope: string;
+  unratedReviewsByMonth?: Record<string, number>;
+  byOffice: Record<string, {n: number; err: number; dollars: number}>;
+  byElem: Record<string, {n: number; dollars: number}>;
+  byMonth: Record<
+    string,
+    {n: number; err: number; issued: number; dollars: number}
+  >;
+  byCause: Record<string, {party: string; n: number; dollars: number}>;
+};
+/** A document on a case (/api/cases/:id/documents). */
+export type CaseDocument = {
+  id: string;
+  docType: string;
+  title: string;
+  state: string;
+  periodStart: string | null;
+  periodEnd: string | null;
+  keepUntil: string | null;
+  retentionCategory: string | null;
+  hold: boolean;
+  holdReason: string | null;
+  scheduledForDisposal: boolean;
+  versions: {version: number; fileName: string; disposed: boolean}[];
+};
+/** One line of a case's document checklist (/api/cases/:id/document-checklist). */
+export type ChecklistItem = {
+  code: string;
+  title: string;
+  plainLanguage: string;
+  status: string;
+  documentId?: string | null;
+  detail: {
+    ageDays?: number;
+    maxAgeDays?: number;
+    verifiedVersion?: number;
+    latestVersion?: number;
+  };
+};
+export type Checklist = {
+  items: ChecklistItem[];
+  notInForce: {title: string}[];
+};
+/** One open decision waiting in a queue (/api/hitl). */
+export type HitlTask = {
+  id: string;
+  gate: string;
+  kind: string;
+  caseId: string | null;
+  reviewNo: string;
+  caseNumber: string;
+  office: string;
+  payload: {item8: number; amount: number};
+  createdAt: string;
+};
 /** Stage positions come from the server's named milestones, never from fixed numbers. */
 export const marks = (): {
   clearance: number;
   cleared: number;
   released: number;
-} => (S.pub as any)?.stageMarks ?? {clearance: 4, cleared: 5, released: 6};
+} => S.pub?.stageMarks ?? {clearance: 4, cleared: 5, released: 6};
 export const isOpen = (c: {stage: number}) => c.stage < marks().cleared;
 export const isLate = (c: {due: string}) => daysLeft(c.due) < 0;
 export const isDueSoon = (c: {due: string}) => {
@@ -240,7 +399,9 @@ export const isDueSoon = (c: {due: string}) => {
 };
 
 /** Clearance tasks this person can decide: open gate HG-3 tasks, less cases they reviewed themselves (no one clears their own case). The Clearance page, its menu badge and Home all count this one list. */
-export const clearanceQueue = <T extends {gate: string; caseId?: string}>(
+export const clearanceQueue = <
+  T extends {gate: string; caseId?: string | null},
+>(
   tasks: T[],
   cases: Case[],
 ): T[] => {
@@ -264,11 +425,17 @@ const buf2b = (b: ArrayBuffer) =>
     .replace(/=+$/, '');
 
 export async function passkeyRegister(label: string) {
-  const o = await api('POST', '/api/auth/webauthn/register/options', {});
-  o.challenge = b2b(o.challenge);
-  o.user.id = b2b(o.user.id);
-  (o.excludeCredentials ?? []).forEach((c: any) => (c.id = b2b(c.id)));
-  const c: any = await navigator.credentials.create({publicKey: o});
+  const o = await api<{
+    challenge: string | ArrayBuffer;
+    user: {id: string | ArrayBuffer};
+    excludeCredentials?: {id: string | ArrayBuffer}[];
+  }>('POST', '/api/auth/webauthn/register/options', {});
+  o.challenge = b2b(o.challenge as string);
+  o.user.id = b2b(o.user.id as string);
+  (o.excludeCredentials ?? []).forEach(c => (c.id = b2b(c.id as string)));
+  const c = (await navigator.credentials.create({
+    publicKey: o as unknown as PublicKeyCredentialCreationOptions,
+  })) as PublicKeyCredential & {response: AuthenticatorAttestationResponse};
   const r = {
     id: c.id,
     rawId: buf2b(c.rawId),
@@ -286,10 +453,15 @@ export async function passkeyRegister(label: string) {
   });
 }
 export async function passkeyAuth(purpose: 'login' | 'stepup') {
-  const o = await api('POST', '/api/auth/webauthn/auth/options', {});
-  o.challenge = b2b(o.challenge);
-  (o.allowCredentials ?? []).forEach((c: any) => (c.id = b2b(c.id)));
-  const c: any = await navigator.credentials.get({publicKey: o});
+  const o = await api<{
+    challenge: string | ArrayBuffer;
+    allowCredentials?: {id: string | ArrayBuffer}[];
+  }>('POST', '/api/auth/webauthn/auth/options', {});
+  o.challenge = b2b(o.challenge as string);
+  (o.allowCredentials ?? []).forEach(c => (c.id = b2b(c.id as string)));
+  const c = (await navigator.credentials.get({
+    publicKey: o as unknown as PublicKeyCredentialRequestOptions,
+  })) as PublicKeyCredential & {response: AuthenticatorAssertionResponse};
   const r = {
     id: c.id,
     rawId: buf2b(c.rawId),
@@ -308,12 +480,13 @@ export async function passkeyAuth(purpose: 'login' | 'stepup') {
 }
 
 export async function loadMe() {
-  const me = await api('GET', '/api/auth/me');
+  const me = await api<Me>('GET', '/api/auth/me');
   if (me.csrf) S.csrf = me.csrf;
   S.me = me.authenticated ? me : null;
   return me;
 }
 export async function loadContext() {
-  S.pub = await api('GET', '/api/config/public');
-  if (S.me?.stage === 'full') S.ref = await api('GET', '/api/reference');
+  S.pub = await api<PublicConfig>('GET', '/api/config/public');
+  if (S.me?.stage === 'full')
+    S.ref = await api<Reference>('GET', '/api/reference');
 }

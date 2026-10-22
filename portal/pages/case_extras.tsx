@@ -10,7 +10,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, fmtD} from '@/lib/api';
+import {api, has, fmtD, type Reference} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -60,6 +60,29 @@ type Entry = {
   reason?: string;
 };
 
+type CaseEvent = {
+  kind: string;
+  at: string;
+  how?: string;
+  from_value?: string | null;
+  from?: string | null;
+  to_value?: string | null;
+  to?: string | null;
+  by_user?: string | null;
+  by?: string | null;
+  byName?: string | null;
+  reason?: string | null;
+};
+type RegionalOutcome = {
+  id: string;
+  outcome: string;
+  letterDate: string;
+  note?: string | null;
+  elements?: number[];
+  disputeId?: string | null;
+  reopenedTo?: number | null;
+};
+
 const REGIONAL: Record<string, string> = {
   approved: 'Regional Office approved the review',
   returned: 'Regional Office returned the case',
@@ -74,13 +97,13 @@ export function CaseHistory({
   id: string;
   log?: {at: string; text: string}[];
 }) {
-  const {data, error, loading} = useApi<any[]>(`/api/cases/${id}/events`);
+  const {data, error, loading} = useApi<CaseEvent[]>(`/api/cases/${id}/events`);
   const events: Entry[] = (data ?? []).map(e => {
     const from = e.from_value ?? e.from;
     const to = e.to_value ?? e.to;
     const text =
       e.kind === 'regional_office'
-        ? (REGIONAL[to] ?? `Regional Office: ${to}`)
+        ? (REGIONAL[String(to)] ?? `Regional Office: ${to}`)
         : e.kind === 'stage'
           ? from
             ? `Moved from ${from} to ${to}`
@@ -156,13 +179,15 @@ export function CaseHistory({
 
 /** Regional Office outcome for a released case. */
 export function RegionalPanel({id, released}: {id: string; released: boolean}) {
-  const {data, reload} = useApi<any[]>(`/api/cases/${id}/regional-outcomes`);
+  const {data, reload} = useApi<RegionalOutcome[]>(
+    `/api/cases/${id}/regional-outcomes`,
+  );
   const [f, setF] = useState({outcome: '', letterDate: '', note: ''});
   const [els, setEls] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const ref = useApi<any>('/api/reference');
-  const elOpts = (ref.data?.ELEMS ?? []).flatMap((g: any) =>
-    g[1].map((e: any) => ({value: String(e[0]), label: `${e[0]} ${e[1]}`})),
+  const ref = useApi<Reference>('/api/reference');
+  const elOpts = (ref.data?.ELEMS ?? []).flatMap(g =>
+    g[1].map(e => ({value: String(e[0]), label: `${e[0]} ${e[1]}`})),
   );
   const needEls = f.outcome === 'returned' || f.outcome === 'disagreement';
   const can = has('regional:record') && released;
@@ -279,7 +304,7 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
                 error={chk.err('els')}
                 value=""
                 onChange={v => v && !els.includes(v) && setEls([...els, v])}
-                options={elOpts.filter((o: any) => !els.includes(o.value))}
+                options={elOpts.filter(o => !els.includes(o.value))}
                 placeholder="Add an element"
               />
               <ul className="mt-1 flex flex-wrap gap-2">
@@ -289,7 +314,7 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
                       type="button"
                       size="sm"
                       variant="outline"
-                      aria-label={`Remove element ${elOpts.find((o: any) => o.value === v)?.label ?? v}`}
+                      aria-label={`Remove element ${elOpts.find(o => o.value === v)?.label ?? v}`}
                       onClick={() => {
                         setEls(els.filter(x => x !== v));
                         setTimeout(
@@ -302,8 +327,7 @@ export function RegionalPanel({id, released}: {id: string; released: boolean}) {
                         );
                       }}
                     >
-                      {elOpts.find((o: any) => o.value === v)?.label ?? v}:
-                      remove
+                      {elOpts.find(o => o.value === v)?.label ?? v}: remove
                     </Button>
                   </li>
                 ))}

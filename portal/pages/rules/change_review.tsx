@@ -24,7 +24,12 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import {S} from '@/lib/api';
-import {CHANGE_TONE, STATUS_WORDS, TIER} from './rule_display';
+import {
+  CHANGE_TONE,
+  STATUS_WORDS,
+  TIER,
+  type RuleChangeDetail,
+} from './rule_display';
 import {fmtLong} from '@/lib/terms';
 
 const show = (v: unknown) =>
@@ -49,7 +54,7 @@ export function ChangeReview({
     error,
     loading,
     reload,
-  } = useApi<any>(id ? `/api/rule-changes/${id}` : null);
+  } = useApi<RuleChangeDetail>(id ? `/api/rule-changes/${id}` : null);
   const stepUp = useStepUp();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,8 +72,8 @@ export function ChangeReview({
       setNote('');
       await reload();
       onChanged();
-    } catch (e: any) {
-      setErr(e.message);
+    } catch (e) {
+      setErr((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -133,7 +138,7 @@ export function ChangeReview({
                       </tr>
                     </thead>
                     <tbody>
-                      {c.changes.map((d: any) => (
+                      {c.changes.map(d => (
                         <tr key={d.field} className="border-t align-top">
                           <td className="mono py-1 pr-2 text-xs">{d.field}</td>
                           <td className="break-all pr-2 text-muted-foreground line-through decoration-1">

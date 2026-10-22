@@ -29,8 +29,16 @@ export default function QaRecordErrors({
   reviewId: string;
   onClose: () => void;
 }) {
-  const findings = useApi<any[]>(`/api/qa/reviews/${reviewId}/findings`);
-  const causes = useApi<any[]>('/api/qa/causes');
+  const findings = useApi<
+    {
+      index: number;
+      element: string;
+      amount: number;
+      note?: string | null;
+      recorded?: boolean;
+    }[]
+  >(`/api/qa/reviews/${reviewId}/findings`);
+  const causes = useApi<{id: string; name: string}[]>('/api/qa/causes');
   const [pick, setPick] = useState<
     Record<number, {cause: string; due: string}>
   >({});
@@ -41,11 +49,15 @@ export default function QaRecordErrors({
     setPick({...pick, [i]: {...get(i), ...v}});
   const record = async (i: number) => {
     try {
-      const r = await api('POST', `/api/qa/reviews/${reviewId}/errors`, {
-        findingIndex: i,
-        causeId: get(i).cause,
-        due: get(i).due,
-      });
+      const r = await api<{workerFound: boolean}>(
+        'POST',
+        `/api/qa/reviews/${reviewId}/errors`,
+        {
+          findingIndex: i,
+          causeId: get(i).cause,
+          due: get(i).due,
+        },
+      );
       toast.success(
         r.workerFound
           ? 'Error recorded and sent to the worker and supervisor'

@@ -108,7 +108,7 @@ export default function Board({go}: {go: (to: string) => void}) {
           value={all.filter(c => c.stage < marks().cleared).length}
         />
         <Stat
-          label={`Past the ${S.ref.dispositionDays}-day limit`}
+          label={`Past the ${S.ref!.dispositionDays}-day limit`}
           value={pastDue}
           tone={pastDue ? 'bad' : 'ok'}
         />
