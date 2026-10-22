@@ -29,3 +29,4 @@ Defects found outside the file being changed. Each entry names the file and line
 - Proposed rule 91 FR 37837 (SNAP admin cost share 50 to 25 percent from FY2027) is unverified.
 - `server/config.ts` near line 388 cites a FedRAMP baseline workbook that could not be read.
 - A-67: no id found in the repo. 7 CFR 272.1(f) 3-year retention is confirmed; `settings/rules/snap-procedure.json` holds 36 months.
+- `test/letters.verify.test.ts`: all 6 tests pass but the process does not exit (an open handle keeps it alive), also on main db248fb. Runs need `--test-force-exit` until the handle is closed.

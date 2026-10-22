@@ -77,7 +77,14 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The columns policy.canReadCase needs, selected next to a letter. */
 const CASE_ACCESS =
   'c.id AS case_id, c.reviewer_id, c.office, c.stage, c.cleared_by, u.supervisor_id AS reviewer_supervisor_id';
-const caseAccess = (r: any) => ({
+const caseAccess = (r: {
+  case_id: string;
+  reviewer_id: string | null;
+  office: string;
+  stage: number;
+  cleared_by: string | null;
+  reviewer_supervisor_id: string | null;
+}) => ({
   id: r.case_id,
   reviewer_id: r.reviewer_id,
   office: r.office,
@@ -184,11 +191,11 @@ export class LetterService {
         400,
       );
     await this.lang.row(b.language);
-    const v = await one<any>(
+    const v = (await one<{v: number}>(
       this.db,
       'SELECT COALESCE(max(version),0)+1 AS v FROM letter_templates WHERE agency_id=$1 AND kind=$2 AND language=$3',
       [this.cfg.agencyId, b.kind, b.language],
-    );
+    ))!;
     const id = randomUUID();
     await this.db.query(
       'INSERT INTO letter_templates (id,agency_id,kind,language,version,title,summary,body,reading_grade,authored_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
@@ -226,11 +233,31 @@ export class LetterService {
         'letter.template.edit',
         'no permission to edit letter templates',
       );
-    const t = await one<any>(
-      this.db,
-      'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const t = await one<{
+      id: string;
+      agency_id: string;
+      kind:
+        | 'interview_request'
+        | 'verification_request'
+        | 'reminder'
+        | 'adverse_action';
+      language: string;
+      version: number;
+      title: string;
+      summary: string;
+      body: string;
+      reading_grade: string | null;
+      status: 'draft' | 'approved' | 'retired';
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      translation_reviewed_by: string | null;
+      translation_reviewed_at: Date | null;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!t) throw new DomainError('not_found', 'Template not found', 404);
     if (t.status !== 'draft')
       throw new DomainError(
@@ -264,11 +291,31 @@ export class LetterService {
         'letter.template.approve',
         'no permission to approve letter templates',
       );
-    const t = await one<any>(
-      this.db,
-      'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const t = await one<{
+      id: string;
+      agency_id: string;
+      kind:
+        | 'interview_request'
+        | 'verification_request'
+        | 'reminder'
+        | 'adverse_action';
+      language: string;
+      version: number;
+      title: string;
+      summary: string;
+      body: string;
+      reading_grade: string | null;
+      status: 'draft' | 'approved' | 'retired';
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      translation_reviewed_by: string | null;
+      translation_reviewed_at: Date | null;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!t) throw new DomainError('not_found', 'Template not found', 404);
     if (t.status !== 'draft')
       throw new DomainError('wrong_state', 'Only a draft can be approved', 409);
@@ -327,11 +374,31 @@ export class LetterService {
         'letter.template.review',
         'no permission to review translations',
       );
-    const t = await one<any>(
-      this.db,
-      'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const t = await one<{
+      id: string;
+      agency_id: string;
+      kind:
+        | 'interview_request'
+        | 'verification_request'
+        | 'reminder'
+        | 'adverse_action';
+      language: string;
+      version: number;
+      title: string;
+      summary: string;
+      body: string;
+      reading_grade: string | null;
+      status: 'draft' | 'approved' | 'retired';
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      translation_reviewed_by: string | null;
+      translation_reviewed_at: Date | null;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM letter_templates WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!t) throw new DomainError('not_found', 'Template not found', 404);
     if (t.status !== 'draft')
       throw new DomainError('wrong_state', 'Only a draft can be reviewed', 409);
@@ -356,7 +423,33 @@ export class LetterService {
 
   // ---- generation (DE-4.1, 4.3, 4.5) ----
   private async caseFor(p: Principal, caseId: string) {
-    const c = await one<any>(
+    const c = await one<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: 'Active' | 'Negative';
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: Date | null;
+      due_date: Date;
+      data: string;
+      item8: number | null;
+      error_amount: string | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: 'qc' | 'qa';
+      reviewer_supervisor_id: string | null;
+    }>(
       this.db,
       'SELECT c.*, u.supervisor_id AS reviewer_supervisor_id FROM cases c LEFT JOIN users u ON u.id=c.reviewer_id WHERE c.id=$1 AND c.agency_id=$2',
       [caseId, this.cfg.agencyId],
@@ -388,8 +481,13 @@ export class LetterService {
       : this.responseDue(kind, sentOn);
   }
   private async render(
-    tpl: any,
-    c: any,
+    tpl: {kind: Kind; summary: string; body: string; language: string},
+    c: {
+      sample_month: string;
+      review_no: string;
+      case_number: string;
+      data: {face: {head: string}};
+    },
     sentOn: string,
     effectiveDate?: string,
   ): Promise<{text: string; due: string}> {
@@ -416,7 +514,28 @@ export class LetterService {
     return {due, text: `${text}\n\n${await this.lang.footer(tpl.language)}`};
   }
   private async approvedTemplate(kind: Kind, language: string) {
-    const t = await one<any>(
+    const t = await one<{
+      id: string;
+      agency_id: string;
+      kind:
+        | 'interview_request'
+        | 'verification_request'
+        | 'reminder'
+        | 'adverse_action';
+      language: string;
+      version: number;
+      title: string;
+      summary: string;
+      body: string;
+      reading_grade: string | null;
+      status: 'draft' | 'approved' | 'retired';
+      authored_by: string;
+      approved_by: string | null;
+      approved_at: Date | null;
+      translation_reviewed_by: string | null;
+      translation_reviewed_at: Date | null;
+      created_at: Date;
+    }>(
       this.db,
       "SELECT * FROM letter_templates WHERE agency_id=$1 AND kind=$2 AND language=$3 AND status='approved'",
       [this.cfg.agencyId, kind, language],
@@ -599,7 +718,34 @@ export class LetterService {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
       return this.deny(p, 'letter.batch', 'no permission to prepare letters');
     z.array(z.string().uuid()).min(1).max(500).parse(letterIds);
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      template_id: string;
+      kind: string;
+      template_version: number;
+      rendered: string;
+      language: string;
+      address: string | null;
+      sent_on: Date;
+      response_due: Date;
+      status: 'generated' | 'batched' | 'returned';
+      batch_id: string | null;
+      returned_on: Date | null;
+      return_reason: string | null;
+      address_check:
+        'not_checked' | 'ok' | 'moved' | 'undeliverable' | 'unavailable';
+      address_check_provider: string | null;
+      suggested_address: string | null;
+      address_reviewed_by: string | null;
+      address_reviewed_at: Date | null;
+      address_review_note: string | null;
+      created_by: string;
+      created_at: Date;
+      certified_tracking_number: string | null;
+      return_receipt_on: Date | null;
+    }>(
       this.db,
       "SELECT * FROM letters WHERE agency_id=$1 AND id = ANY($2) AND status='generated'",
       [this.cfg.agencyId, letterIds],
@@ -678,7 +824,18 @@ export class LetterService {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
       return this.deny(p, 'letter.pdf', 'no permission to view letters');
     z.string().uuid().parse(letterId);
-    const l = await one<any>(
+    const l = await one<{
+      kind: string;
+      language: string;
+      address: string | null;
+      rendered: string;
+      case_id: string;
+      reviewer_id: string | null;
+      office: string;
+      stage: number;
+      cleared_by: string | null;
+      reviewer_supervisor_id: string | null;
+    }>(
       this.db,
       `SELECT l.kind, l.language, l.address, l.rendered, ${CASE_ACCESS}
          FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id
@@ -687,7 +844,7 @@ export class LetterService {
     );
     if (!l || !this.policy.canReadCase(p, caseAccess(l)).allow)
       throw new DomainError('not_found', 'Letter not found', 404);
-    const saved = await one<any>(
+    const saved = await one<{pdf: Uint8Array}>(
       this.db,
       'SELECT pdf FROM letter_pdfs WHERE letter_id=$1 AND agency_id=$2',
       [letterId, this.cfg.agencyId],
@@ -706,7 +863,15 @@ export class LetterService {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
       return this.deny(p, 'letter.pdf', 'no permission to view letters');
     z.string().uuid().parse(batchId);
-    const rows = await q<any>(
+    const rows = await q<{
+      pdf: Uint8Array;
+      case_id: string;
+      reviewer_id: string | null;
+      office: string;
+      stage: number;
+      cleared_by: string | null;
+      reviewer_supervisor_id: string | null;
+    }>(
       this.db,
       `SELECT f.pdf, ${CASE_ACCESS}
          FROM letters l JOIN cases c ON c.id=l.case_id LEFT JOIN users u ON u.id=c.reviewer_id
@@ -729,7 +894,35 @@ export class LetterService {
   async files(p: Principal, batchId: string) {
     if (p.kind !== 'human' || !this.policy.has(p, 'letter:send'))
       return this.deny(p, 'letter.files', 'no permission to prepare letters');
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      template_id: string;
+      kind: string;
+      template_version: number;
+      rendered: string;
+      language: string;
+      address: string | null;
+      sent_on: Date;
+      response_due: Date;
+      status: 'generated' | 'batched' | 'returned';
+      batch_id: string;
+      returned_on: Date | null;
+      return_reason: string | null;
+      address_check:
+        'not_checked' | 'ok' | 'moved' | 'undeliverable' | 'unavailable';
+      address_check_provider: string | null;
+      suggested_address: string | null;
+      address_reviewed_by: string | null;
+      address_reviewed_at: Date | null;
+      address_review_note: string | null;
+      created_by: string;
+      created_at: Date;
+      certified_tracking_number: string | null;
+      return_receipt_on: Date | null;
+      review_no: string;
+    }>(
       this.db,
       'SELECT l.*, c.review_no FROM letters l JOIN cases c ON c.id=l.case_id WHERE l.batch_id=$1 AND l.agency_id=$2 ORDER BY l.created_at',
       [batchId, this.cfg.agencyId],
@@ -775,11 +968,37 @@ export class LetterService {
       })
       .strict()
       .parse(input);
-    const l = await one<any>(
-      this.db,
-      'SELECT * FROM letters WHERE id=$1 AND agency_id=$2',
-      [letterId, this.cfg.agencyId],
-    );
+    const l = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      template_id: string;
+      kind: string;
+      template_version: number;
+      rendered: string;
+      language: string;
+      address: string | null;
+      sent_on: Date;
+      response_due: Date;
+      status: 'generated' | 'batched' | 'returned';
+      batch_id: string | null;
+      returned_on: Date | null;
+      return_reason: string | null;
+      address_check:
+        'not_checked' | 'ok' | 'moved' | 'undeliverable' | 'unavailable';
+      address_check_provider: string | null;
+      suggested_address: string | null;
+      address_reviewed_by: string | null;
+      address_reviewed_at: Date | null;
+      address_review_note: string | null;
+      created_by: string;
+      created_at: Date;
+      certified_tracking_number: string | null;
+      return_receipt_on: Date | null;
+    }>(this.db, 'SELECT * FROM letters WHERE id=$1 AND agency_id=$2', [
+      letterId,
+      this.cfg.agencyId,
+    ]);
     if (!l) throw new DomainError('not_found', 'Letter not found', 404);
     await this.caseFor(p, l.case_id);
     if (l.status !== 'generated')
@@ -836,7 +1055,25 @@ export class LetterService {
         'letter.mailed',
         'no permission to see mailed letters',
       );
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      kind: string;
+      language: string;
+      sentOn: string;
+      responseDue: string;
+      status: 'generated' | 'batched' | 'returned';
+      returnedOn: string | null;
+      returnReason: string | null;
+      certifiedTrackingNumber: string | null;
+      returnReceiptOn: string | null;
+      caseId: string;
+      reviewNo: string;
+      reviewer_id: string | null;
+      office: string;
+      stage: number;
+      cleared_by: string | null;
+      reviewer_supervisor_id: string | null;
+    }>(
       this.db,
       `SELECT l.id, l.kind, l.language, l.sent_on::text AS "sentOn", l.response_due::text AS "responseDue", l.status,
               l.returned_on::text AS "returnedOn", l.return_reason AS "returnReason",
@@ -903,11 +1140,37 @@ export class LetterService {
         message: 'Give a tracking number, a return receipt date, or both',
       })
       .parse(input);
-    const l = await one<any>(
-      this.db,
-      'SELECT * FROM letters WHERE id=$1 AND agency_id=$2',
-      [letterId, this.cfg.agencyId],
-    );
+    const l = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      template_id: string;
+      kind: string;
+      template_version: number;
+      rendered: string;
+      language: string;
+      address: string | null;
+      sent_on: Date;
+      response_due: Date;
+      status: 'generated' | 'batched' | 'returned';
+      batch_id: string | null;
+      returned_on: Date | null;
+      return_reason: string | null;
+      address_check:
+        'not_checked' | 'ok' | 'moved' | 'undeliverable' | 'unavailable';
+      address_check_provider: string | null;
+      suggested_address: string | null;
+      address_reviewed_by: string | null;
+      address_reviewed_at: Date | null;
+      address_review_note: string | null;
+      created_by: string;
+      created_at: Date;
+      certified_tracking_number: string | null;
+      return_receipt_on: Date | null;
+    }>(this.db, 'SELECT * FROM letters WHERE id=$1 AND agency_id=$2', [
+      letterId,
+      this.cfg.agencyId,
+    ]);
     if (!l) throw new DomainError('not_found', 'Letter not found', 404);
     if (l.status !== 'batched')
       throw new DomainError(
@@ -921,7 +1184,7 @@ export class LetterService {
         'Record the tracking number before the return receipt date',
         409,
       );
-    if (b.returnReceiptOn && b.returnReceiptOn < l.sent_on)
+    if (b.returnReceiptOn && b.returnReceiptOn < ymd(l.sent_on))
       throw new DomainError(
         'receipt_before_mailing',
         'The return receipt date is before the letter was mailed',
@@ -955,11 +1218,37 @@ export class LetterService {
         reason: z.string().trim().min(3).max(200),
       })
       .parse(input);
-    const l = await one<any>(
-      this.db,
-      'SELECT * FROM letters WHERE id=$1 AND agency_id=$2',
-      [letterId, this.cfg.agencyId],
-    );
+    const l = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      template_id: string;
+      kind: string;
+      template_version: number;
+      rendered: string;
+      language: string;
+      address: string | null;
+      sent_on: Date;
+      response_due: Date;
+      status: 'generated' | 'batched' | 'returned';
+      batch_id: string | null;
+      returned_on: Date | null;
+      return_reason: string | null;
+      address_check:
+        'not_checked' | 'ok' | 'moved' | 'undeliverable' | 'unavailable';
+      address_check_provider: string | null;
+      suggested_address: string | null;
+      address_reviewed_by: string | null;
+      address_reviewed_at: Date | null;
+      address_review_note: string | null;
+      created_by: string;
+      created_at: Date;
+      certified_tracking_number: string | null;
+      return_receipt_on: Date | null;
+    }>(this.db, 'SELECT * FROM letters WHERE id=$1 AND agency_id=$2', [
+      letterId,
+      this.cfg.agencyId,
+    ]);
     if (!l) throw new DomainError('not_found', 'Letter not found', 404);
     if (l.status !== 'batched')
       throw new DomainError(

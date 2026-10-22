@@ -111,13 +111,13 @@ export class CallCenterService {
       ? b.language!
       : c.languages[0].code;
     const h = callerHash(b.number)!;
-    const pref = await one<any>(
+    const pref = await one<{case_ref: string}>(
       this.db,
       "SELECT case_ref FROM contact_preferences WHERE agency_id=$1 AND address_hash=$2 AND channel IN ('voice','sms') ORDER BY updated_at DESC LIMIT 1",
       [this.cfg.agencyId, h],
     );
     const cs = pref
-      ? await one<any>(
+      ? await one<{id: string; review_no: string; data: string}>(
           this.db,
           'SELECT id, review_no, data FROM cases WHERE agency_id=$1 AND (review_no=$2 OR case_number=$2)',
           [this.cfg.agencyId, pref.case_ref],
@@ -243,13 +243,13 @@ export class CallCenterService {
       .object({caseId: z.string(), language: z.string().max(10).optional()})
       .strict()
       .parse(input);
-    const cs = await one<any>(
+    const cs = await one<{review_no: string}>(
       this.db,
       'SELECT review_no FROM cases WHERE id=$1 AND agency_id=$2',
       [b.caseId, this.cfg.agencyId],
     );
     if (!cs) throw new DomainError('not_found', 'Case not found', 404);
-    const ok = await one<any>(
+    const ok = await one<{'1': number}>(
       this.db,
       "SELECT 1 FROM contact_preferences WHERE agency_id=$1 AND case_ref=$2 AND channel IN ('voice','sms') AND consent='granted'",
       [this.cfg.agencyId, cs.review_no],
@@ -319,7 +319,7 @@ export class CallCenterService {
     if (p.kind !== 'human' || !this.can(p, 'call:handle'))
       return this.deny(p, 'call.finish', 'no permission to take calls');
     const o = z.string().trim().min(3).max(300).parse(outcome);
-    const r = await this.db.query(
+    const r = await this.db.query<{case_id: string}>(
       "UPDATE callback_requests SET status='done', outcome=$4 WHERE id=$1 AND agency_id=$2 AND status='claimed' AND claimed_by=$3 RETURNING case_id",
       [id, this.cfg.agencyId, p.id, o],
     );
@@ -334,7 +334,7 @@ export class CallCenterService {
       [
         randomUUID(),
         this.cfg.agencyId,
-        (r.rows[0] as any).case_id,
+        r.rows[0].case_id,
         'Phone call',
         `Callback: ${o}`,
         p.id,

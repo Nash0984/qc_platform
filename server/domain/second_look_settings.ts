@@ -46,7 +46,27 @@ export interface SettingsChange {
   decidedAt: string | null;
   decisionNote: string | null;
 }
-const toChange = (r: any): SettingsChange => ({
+type SettingsRow = {
+  id: string;
+  agency_id: string;
+  version: number | null;
+  base_version: number;
+  enabled: boolean;
+  list_file: string;
+  roles: 'core' | 'core,buffer';
+  reason: string;
+  status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn';
+  proposed_by: string;
+  proposed_at: Date;
+  decided_by: string | null;
+  decided_at: Date | null;
+  decision_note: string | null;
+  evidence_id: string | null;
+  emergency: boolean;
+};
+const toChange = (
+  r: SettingsRow & {proposed_by_name?: string | null},
+): SettingsChange => ({
   id: r.id,
   version: r.version,
   baseVersion: r.base_version,
@@ -108,7 +128,7 @@ export class SecondLookSettingsService {
     );
   }
   private async row(id: string) {
-    const r = await one<any>(
+    const r = await one<SettingsRow>(
       this.db,
       'SELECT * FROM second_look_settings WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -119,14 +139,14 @@ export class SecondLookSettingsService {
 
   /** The settings in force now, or null when nothing has been approved: the screen is then off. */
   async current(): Promise<SecondLookSettings | null> {
-    const r = await one<any>(
+    const r = await one<SettingsRow>(
       this.db,
       "SELECT * FROM second_look_settings WHERE agency_id=$1 AND status='active' ORDER BY version DESC LIMIT 1",
       [this.cfg.agencyId],
     );
     return r
       ? {
-          version: r.version,
+          version: r.version!,
           enabled: r.enabled,
           listFile: r.list_file,
           roles: r.roles.split(',') as ('core' | 'buffer')[],
@@ -269,7 +289,7 @@ export class SecondLookSettingsService {
         undefined,
         'no permission to read extra check settings',
       );
-    const rows = await q<any>(
+    const rows = await q<SettingsRow & {proposed_by_name: string}>(
       this.db,
       'SELECT s.*, u.display_name AS proposed_by_name FROM second_look_settings s JOIN users u ON u.id=s.proposed_by WHERE s.agency_id=$1 ORDER BY s.proposed_at DESC, s.id',
       [this.cfg.agencyId],
@@ -327,7 +347,7 @@ export class SecondLookSettingsService {
     );
     const done = await this.db.transaction(async tx => {
       const cur = (
-        await tx.query<any>(
+        await tx.query<SettingsRow>(
           "SELECT * FROM second_look_settings WHERE agency_id=$1 AND status='active' ORDER BY version DESC LIMIT 1",
           [this.cfg.agencyId],
         )
@@ -340,7 +360,7 @@ export class SecondLookSettingsService {
         );
       const id = randomUUID();
       const next = (
-        await tx.query<any>(
+        await tx.query<{v: number}>(
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1',
           [this.cfg.agencyId],
         )
@@ -469,7 +489,7 @@ export class SecondLookSettingsService {
     this.checkList(r.list_file); // checked again at approval: the file may have changed since it was proposed
     const done = await this.db.transaction(async tx => {
       const live = (
-        await tx.query<any>(
+        await tx.query<{v: number}>(
           "SELECT COALESCE(MAX(version),0) AS v FROM second_look_settings WHERE agency_id=$1 AND status='active'",
           [this.cfg.agencyId],
         )
@@ -481,7 +501,7 @@ export class SecondLookSettingsService {
           409,
         );
       const next = (
-        await tx.query<any>(
+        await tx.query<{v: number}>(
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM second_look_settings WHERE agency_id=$1',
           [this.cfg.agencyId],
         )

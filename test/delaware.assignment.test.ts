@@ -75,7 +75,7 @@ test('a supervisor reassigns a case: a reason is required, the old reviewer lose
       ['Rosa Alvarez', 'Tom Brennan'],
     ],
   );
-  assert.match(ev[1].reason, /out until Monday/);
+  assert.match(ev[1].reason!, /out until Monday/);
   assert.equal(ev[1].byName, 'Dana Whitfield');
 });
 
@@ -104,7 +104,7 @@ test('skipping a stage: reviewers cannot; a supervisor needs a reason; the move 
     .filter((e: any) => e.kind === 'stage')
     .pop()!;
   assert.equal(last.how, 'skip');
-  assert.match(last.reason, /paper/);
+  assert.match(last.reason!, /paper/);
   await assert.rejects(
     w.svc.moveStage(sup, id, 5, 'Straight to cleared', g.summary.version),
     'second-party review cannot be skipped',

@@ -42,7 +42,7 @@ export function materialFor(input: ComposeInput): string {
 /** Reads the model's reply. Anything that is not the asked-for JSON shape is an engine error, so the chat refuses (X-19.12). */
 export function readModelJson(raw: string): ComposeOutput {
   const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
-  let out: any;
+  let out: {text?: unknown; cites?: unknown};
   try {
     out = JSON.parse(json);
   } catch {
