@@ -65,6 +65,12 @@ test('the source check catches an edited quote, a wrong digest and a missing gov
   );
   assert.match(
     edit(c => {
+      c.source.governing[0].identity = 'a-name-nobody-stored';
+    })[0],
+    /use that name/,
+  );
+  assert.match(
+    edit(c => {
       c.source.governing = [];
     })[0],
     /no governing sources/,
