@@ -1,5 +1,5 @@
 # Lint rules for openapi.json (Redocly CLI 2.64.1 rule names). Run with npm run lint:api.
-# Rules marked "warn until Phase 8" become errors once every route declares its schema, tags and summary (.handoff/plan.md).
+# Rules marked "warn until Phase 8" become errors once every route declares its schema, tags and summary (816 warnings on 2026-10-22; work item A-85 on the QC Platform Build Status dashboard).
 extends:
   - recommended
 rules:
