@@ -34,6 +34,7 @@ import {
   type CertFacts,
   type FeatureSet,
 } from '../server/domain/second_look_features.js';
+import type {Db} from '../server/db/client.js';
 
 const LIST = 'blended_delivery_Delaware_2022_2024_budget05.csv';
 const HEAD =
@@ -78,22 +79,30 @@ async function world() {
   const e = await apiEnv();
   const svc = new FullFacts(e.db, e.cfg, e.audit, e.qc);
   const cases = (
-    await e.db.query<any>(
+    await e.db.query<{id: string; reviewer_id: string | null}>(
       'SELECT id, reviewer_id FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number',
     )
   ).rows;
   return {e, svc, cases};
 }
-const stored = async (e: any, caseId: string) =>
+const stored = async (e: {db: Db}, caseId: string) =>
   (
-    await e.db.query(
+    await e.db.query<{
+      result: string;
+      model_id: string;
+      model_version: string;
+      list_file: string;
+      list_sha256: string;
+      fired_ranks: string;
+      features: string;
+    }>(
       'SELECT result, model_id, model_version, list_file, list_sha256, fired_ranks, features FROM second_look_predictions WHERE case_id=$1 ORDER BY created_at, id',
       [caseId],
     )
-  ).rows.map((r: any) => ({
+  ).rows.map(r => ({
     ...r,
-    fired_ranks: JSON.parse(r.fired_ranks),
-    features: JSON.parse(r.features),
+    fired_ranks: JSON.parse(r.fired_ranks) as number[],
+    features: JSON.parse(r.features) as Record<string, number>,
   }));
 
 test('X-3.2: a stored score names the model, version, list digest and all 19 inputs', async () => {
@@ -173,7 +182,7 @@ test('X-3.3: a score changes no case, finding, assignment or outcome by itself',
   assert.equal(await snap(), before);
   // What it did write: predictions and open HG-2 suggestions, each still waiting for a person.
   const n = (
-    await e.db.query<any>(
+    await e.db.query<{n: number}>(
       "SELECT count(*)::int n FROM hitl_tasks WHERE kind='second-look' AND status='open' AND gate_id='HG-2'",
     )
   ).rows[0].n;
@@ -183,7 +192,7 @@ test('X-3.3: a score changes no case, finding, assignment or outcome by itself',
 test('X-3.3: an open suggestion holds the case at Determination until the assigned reviewer decides it', async () => {
   const {e, svc, cases} = await world();
   const c = cases[0];
-  const rev = await e.auth.principalOf(c.reviewer_id, 2, new Date());
+  const rev = await e.auth.principalOf(c.reviewer_id!, 2, new Date());
   await workCaseToDetermination(e.svc, rev, c.id);
   assert.equal((await e.svc.get(rev, c.id)).summary.stageName, 'Determination');
   await svc.scoreSampledCase(c.id, everyoneModel(), 'job:second_look');
@@ -191,17 +200,18 @@ test('X-3.3: an open suggestion holds the case at Determination until the assign
   const g = await e.svc.get(rev, c.id);
   await assert.rejects(
     () => e.svc.advance(rev, c.id, g.summary.version),
-    (x: any) => x.code === 'suggestions_open' && x.status === 409,
+    (x: {status?: number; code?: string; message?: string}) =>
+      x.code === 'suggestions_open' && x.status === 409,
   );
   assert.equal((await e.svc.get(rev, c.id)).summary.stageName, 'Determination');
 
   // A decision needs a reason; with one, the case moves on and the score itself is untouched.
   const task = (await e.svc.get(rev, c.id)).hitl.find(
-    (t: any) => t.status === 'open',
+    t => t.status === 'open',
   )!;
   await assert.rejects(
     () => e.svc.decideSuggestion(rev, task.id, false, ' '),
-    (x: any) => x.code === 'reason_required',
+    (x: {code?: string}) => x.code === 'reason_required',
   );
   await e.svc.decideSuggestion(
     rev,

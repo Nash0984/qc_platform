@@ -63,7 +63,7 @@ export class StaffService {
         `Grade must be one of: ${this.cfg.grades.join(', ') || '(none set for this state)'}`,
         400,
       );
-    const u = await one<any>(
+    const u = await one<{id: string; supervisor_id: string | null}>(
       this.db,
       'SELECT id, supervisor_id FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
@@ -102,7 +102,13 @@ export class StaffService {
         'staff.workload',
         'no permission to view assignments',
       );
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      name: string;
+      grade: string | null;
+      stage: number | null;
+      n: number;
+    }>(
       this.db,
       `
       SELECT u.id, u.display_name AS name, u.grade, c.stage, count(c.id)::int AS n
@@ -157,7 +163,16 @@ export class StaffService {
         'staff.access_report',
         'no permission to run the access review',
       );
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      email: string;
+      name: string;
+      status: 'active' | 'disabled' | 'pending';
+      kind: 'human' | 'service';
+      grade: string | null;
+      roles: string;
+      lastSignIn: Date | null;
+    }>(
       this.db,
       `
       SELECT u.id, u.email, u.display_name AS name, u.status, u.kind, u.grade,

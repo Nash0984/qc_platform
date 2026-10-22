@@ -35,7 +35,7 @@ export function registerScimRoutes(
             400,
             'The request body is not valid JSON',
             'invalidSyntax',
-          ) as any,
+          ),
           undefined,
         );
       }
@@ -71,14 +71,14 @@ export function registerScimRoutes(
         detail: e.message,
       });
     // Two identical creates at the same moment: the database's unique index decides, and the loser gets the SCIM answer (RFC 7644 sec. 3.3).
-    if ((e as any)?.code === '23505')
+    if ((e as {code?: string} | undefined)?.code === '23505')
       return send(reply, 409, {
         schemas: [S_ERROR],
         status: '409',
         scimType: 'uniqueness',
         detail: 'This user or group already exists',
       });
-    const zod = (e as any)?.issues;
+    const zod = (e as {issues?: unknown} | undefined)?.issues;
     if (zod)
       return send(reply, 400, {
         schemas: [S_ERROR],
@@ -155,7 +155,7 @@ export function registerScimRoutes(
     body: await d.svc.getUser(id(req)),
   }));
   route('POST', '/scim/v2/Users', async req => {
-    const b: any = await d.svc.createUser(req.body);
+    const b = await d.svc.createUser(req.body);
     return {status: 201, body: b, location: b.meta.location};
   });
   route('PUT', '/scim/v2/Users/:id', async req => ({
@@ -183,7 +183,7 @@ export function registerScimRoutes(
     body: await d.svc.getGroup(id(req), qs(req)),
   }));
   route('POST', '/scim/v2/Groups', async req => {
-    const b: any = await d.svc.createGroup(req.body);
+    const b = await d.svc.createGroup(req.body);
     return {status: 201, body: b, location: b.meta.location};
   });
   route('PUT', '/scim/v2/Groups/:id', async req => ({

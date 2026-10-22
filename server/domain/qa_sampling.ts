@@ -89,7 +89,7 @@ export class QaSamplingService {
 
   async settings(p: Principal): Promise<{perWorkerCount: number | null}> {
     await this.need(p, 'qa.settings.read');
-    const r = await one<any>(
+    const r = await one<{per_worker_count: number}>(
       this.db,
       'SELECT per_worker_count FROM qa_settings WHERE agency_id=$1',
       [this.cfg.agencyId],
@@ -194,7 +194,7 @@ export class QaSamplingService {
       .object({period: Period, source: z.enum(['extract', 'upload'])})
       .strict()
       .parse(input);
-    const cfgRow = await one<any>(
+    const cfgRow = await one<{per_worker_count: number}>(
       this.db,
       'SELECT per_worker_count FROM qa_settings WHERE agency_id=$1',
       [this.cfg.agencyId],
@@ -227,7 +227,11 @@ export class QaSamplingService {
     let excluded = 0;
     let extractId: string | null = null;
     if (b.source === 'upload') {
-      const rows = await q<any>(
+      const rows = await q<{
+        case_number: string;
+        worker_ref: string | null;
+        office: string | null;
+      }>(
         this.db,
         'SELECT case_number, worker_ref, office FROM qa_pool_rows WHERE agency_id=$1 AND period=$2 ORDER BY case_number',
         [this.cfg.agencyId, b.period],
@@ -244,7 +248,7 @@ export class QaSamplingService {
         office: r.office,
       }));
     } else {
-      const ex = await one<any>(
+      const ex = await one<{id: string}>(
         this.db,
         'SELECT id FROM iee_extracts WHERE agency_id=$1 ORDER BY loaded_at DESC, id LIMIT 1',
         [this.cfg.agencyId],
@@ -259,7 +263,7 @@ export class QaSamplingService {
       const qcKeys = new Set(
         inQc.map(r => caseKeyOf(this.caseKey(), r.case_number.trim())),
       );
-      const rows = await q<any>(
+      const rows = await q<{case_key: string; canonical: string}>(
         this.db,
         'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key',
         [ex.id, this.cfg.agencyId],
@@ -361,18 +365,29 @@ export class QaSamplingService {
     await this.need(p, 'qa.reviews.read');
     Period.parse(period);
     const m = stageMarks(this.cfg);
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      workerRef: string;
+      office: string | null;
+      caseRef: string;
+      caseId: string | null;
+      reviewerId: string | null;
+      stage: number | null;
+      reviewNo: string | null;
+      source: 'extract' | 'upload';
+      target: number;
+    }>(
       this.db,
       `SELECT r.id, r.worker_ref AS "workerRef", r.office, r.case_ref AS "caseRef", r.case_id AS "caseId", r.reviewer_id AS "reviewerId", c.stage, c.review_no AS "reviewNo", d.source, d.per_worker_count AS target
       FROM qa_reviews r JOIN qa_draws d ON d.id=r.draw_id LEFT JOIN cases c ON c.id=r.case_id WHERE r.agency_id=$1 AND r.period=$2 ORDER BY r.worker_ref, r.case_ref`,
       [this.cfg.agencyId, period],
     );
-    const status = (r: any) =>
+    const status = (r: (typeof rows)[number]) =>
       r.caseId === null || r.caseId === undefined
         ? 'drawn'
-        : r.stage >= m.cleared
+        : r.stage! >= m.cleared
           ? 'done'
-          : r.stage > m.assignment
+          : r.stage! > m.assignment
             ? 'in_review'
             : 'assigned';
     const reviews = rows.map(r => ({

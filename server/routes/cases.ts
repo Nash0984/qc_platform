@@ -88,14 +88,16 @@ export function registerCaseRoutes(h: Hub): void {
       for (let k = 0; k < rows.length; k++) {
         try {
           created.push(await svc.intake(p, parseIntake(rows[k])));
-        } catch (e: any) {
-          if (e?.status === 403) throw e;
+        } catch (e) {
+          const err = e as
+            {status?: number; code?: string; message?: unknown} | undefined;
+          if (err?.status === 403) throw e;
           rejected.push({
             index: k,
             reason:
-              e?.code === 'duplicate'
+              err?.code === 'duplicate'
                 ? 'already loaded'
-                : String(e?.message ?? 'invalid').slice(0, 200),
+                : String(err?.message ?? 'invalid').slice(0, 200),
           });
         }
       }
@@ -107,13 +109,15 @@ export function registerCaseRoutes(h: Hub): void {
   );
   app.get('/api/cases', async req => svc.list(await principalOf(req)));
   app.get('/api/cases/:id', async req =>
-    svc.get(await principalOf(req), (req.params as any).id, {review: true}),
+    svc.get(await principalOf(req), (req.params as {id: string}).id, {
+      review: true,
+    }),
   );
   // The State's utility standard for this case's QC finding, from the rules, next to the amount the reviewer entered. A difference is a flag: the household may use actual costs.
   app.get('/api/cases/:id/utility-check', async req => {
-    const c: any = await svc.get(
+    const c = await svc.get(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       {review: true},
     );
     const sq = c.data.sq as Inputs;
@@ -145,7 +149,7 @@ export function registerCaseRoutes(h: Hub): void {
               ? 'equals'
               : 'differs',
       };
-    } catch (e: any) {
+    } catch (e) {
       if (e instanceof RuleError) return {status: 'error', reason: e.message};
       throw e;
     }
@@ -156,7 +160,7 @@ export function registerCaseRoutes(h: Hub): void {
       .parse(req.body);
     await svc.assign(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       b.reviewerId,
       b.reason,
     );
@@ -171,8 +175,8 @@ export function registerCaseRoutes(h: Hub): void {
       .parse(req.body);
     await svc.update(
       await principalOf(req),
-      (req.params as any).id,
-      b.patch as any,
+      (req.params as {id: string}).id,
+      b.patch,
       b.version,
     );
     return {ok: true};
@@ -183,7 +187,7 @@ export function registerCaseRoutes(h: Hub): void {
     await h.openStream(req, reply, send => svc.subscribe(p, send));
   });
   app.get('/api/cases/:id/events', async req =>
-    svc.events(await principalOf(req), (req.params as any).id),
+    svc.events(await principalOf(req), (req.params as {id: string}).id),
   );
   app.post('/api/cases/:id/move-stage', async req => {
     const b = z
@@ -195,7 +199,7 @@ export function registerCaseRoutes(h: Hub): void {
       .parse(req.body);
     await svc.moveStage(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       b.toStage,
       b.reason,
       b.version,
@@ -208,7 +212,7 @@ export function registerCaseRoutes(h: Hub): void {
       .parse(req.body);
     await svc.advance(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       b.version,
     );
     return {ok: true};
@@ -230,7 +234,11 @@ export function registerCaseRoutes(h: Hub): void {
           .optional(),
       })
       .parse(req.body);
-    await svc.clearance(await principalOf(req), (req.params as any).id, b);
+    await svc.clearance(
+      await principalOf(req),
+      (req.params as {id: string}).id,
+      b,
+    );
     return {ok: true};
   });
 
@@ -246,7 +254,7 @@ export function registerCaseRoutes(h: Hub): void {
     return {
       id: await svc.addContact(
         await principalOf(req),
-        (req.params as any).id,
+        (req.params as {id: string}).id,
         b.kind,
         b.outcome,
         {source: b.source, infoDate: b.infoDate},
@@ -256,18 +264,18 @@ export function registerCaseRoutes(h: Hub): void {
   app.get('/api/cases/:id/proof', async req =>
     svc.proof(
       await principalOf(req),
-      (req.params as any).id,
-      (req.query as any).side === 'state' ? 'state' : 'reviewer',
+      (req.params as {id: string}).id,
+      (req.query as {side?: string}).side === 'state' ? 'state' : 'reviewer',
     ),
   );
   app.get('/api/cases/:id/record', async req =>
-    svc.recordPreview(await principalOf(req), (req.params as any).id),
+    svc.recordPreview(await principalOf(req), (req.params as {id: string}).id),
   );
   app.get('/api/cases/:id/letters/:task', async req =>
     svc.draftLetter(
       await principalOf(req),
-      (req.params as any).id,
-      (req.params as any).task,
+      (req.params as {id: string}).id,
+      (req.params as {task: string}).task,
     ),
   );
 
@@ -279,7 +287,7 @@ export function registerCaseRoutes(h: Hub): void {
       .parse(req.body);
     await svc.decideSuggestion(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       b.accept,
       b.reason,
     );

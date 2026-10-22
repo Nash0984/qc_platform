@@ -69,11 +69,19 @@ export class NoticeClockService {
       'INSERT INTO notice_settings (agency_id) VALUES ($1) ON CONFLICT DO NOTHING',
       [this.cfg.agencyId],
     );
-    const r = await one<any>(
-      this.db,
-      'SELECT * FROM notice_settings WHERE agency_id=$1',
-      [this.cfg.agencyId],
-    );
+    const r = (await one<{
+      agency_id: string;
+      appeal_window_days: number;
+      aid_pending_days: number;
+      advance_notice_days: number;
+      final_action_days: number;
+      compliance_days: number;
+      max_continuances: number;
+      updated_by: string | null;
+      updated_at: Date;
+    }>(this.db, 'SELECT * FROM notice_settings WHERE agency_id=$1', [
+      this.cfg.agencyId,
+    ]))!;
     return {
       appealWindowDays: r.appeal_window_days,
       aidPendingDays: r.aid_pending_days,
@@ -175,7 +183,7 @@ export class NoticeClockService {
     const b = AnchorInput.parse(input);
     await this.checkAdvance(b.noticeDate, b.effectiveDate);
     const id = randomUUID();
-    const r = await one<any>(
+    const r = await one<{id: string}>(
       this.db,
       `INSERT INTO notice_anchors (id,agency_id,case_id,kind,notice_date,effective_date,prior_benefit,source,letter_id,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
       ON CONFLICT (agency_id,case_id,kind,notice_date) DO NOTHING RETURNING id`,
@@ -204,11 +212,11 @@ export class NoticeClockService {
       });
       return {id, created: true};
     }
-    const first = await one<any>(
+    const first = (await one<{id: string}>(
       this.db,
       'SELECT id FROM notice_anchors WHERE agency_id=$1 AND case_id=$2 AND kind=$3 AND notice_date=$4',
       [this.cfg.agencyId, b.caseId, b.kind, b.noticeDate],
-    );
+    ))!;
     return {id: first.id, created: false};
   }
 }

@@ -19,6 +19,7 @@ import {
   isOpen,
   isLate,
   marks,
+  type Analytics,
   type Case,
 } from '@/lib/api';
 import {useApi} from '@/lib/hooks';
@@ -45,7 +46,7 @@ import {
 /** QC summary: every number is counted from the cases and results the API returns. */
 export default function QcDashboard({go}: {go: (t: string) => void}) {
   const cs = useApi<Case[]>('/api/cases');
-  const an = useApi<any>(
+  const an = useApi<Analytics>(
     hasAny(
       'analytics:read:state',
       'analytics:read:office',
@@ -54,7 +55,15 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
       ? '/api/analytics'
       : null,
   );
-  const co = useApi<any[]>(has('coaching:read:unit') ? '/api/coaching' : null);
+  const co = useApi<
+    {
+      id: string;
+      name: string;
+      cases: number;
+      submitted: number;
+      returned: number;
+    }[]
+  >(has('coaching:read:unit') ? '/api/coaching' : null);
   if (cs.loading) return <Loading />;
   if (cs.error) return <ErrorBox e={cs.error} />;
   const all = cs.data ?? [],
@@ -65,11 +74,9 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
   const flagged = [...new Map([...late].map(c => [c.id, c])).values()]
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 8);
-  const els: any[] = S.ref.ELEMS.flatMap((g: any) => g[1]);
+  const els = S.ref!.ELEMS.flatMap(g => g[1]);
   const elems = an.data
-    ? Object.entries<any>(an.data.byElem).sort(
-        (x, y) => y[1].dollars - x[1].dollars,
-      )
+    ? Object.entries(an.data.byElem).sort((x, y) => y[1].dollars - x[1].dollars)
     : [];
   return (
     <>
@@ -82,7 +89,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
           tone={pending.length ? 'info' : undefined}
         />
         <Stat
-          label={`Past the ${S.ref.dispositionDays}-day limit`}
+          label={`Past the ${S.ref!.dispositionDays}-day limit`}
           value={late.length}
           tone={late.length ? 'bad' : undefined}
         />
@@ -137,7 +144,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
               {elems.slice(0, 6).map(([e, v]) => (
                 <li key={e} className="flex justify-between text-sm">
                   <span>
-                    {e} {S.ref.ELNAME[e] ?? ''}
+                    {e} {S.ref!.ELNAME[e] ?? ''}
                   </span>
                   <span className="text-muted-foreground">
                     {v.n} · {money(v.dollars)}
@@ -190,7 +197,7 @@ export default function QcDashboard({go}: {go: (t: string) => void}) {
         >
           <Disclosure summary={`Show all ${els.length} element codes`}>
             <ul className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-              {els.map((e: any) => (
+              {els.map(e => (
                 <li key={e[0]}>
                   <span className="mr-2 text-muted-foreground">{e[0]}</span>
                   {e[1]}

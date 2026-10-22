@@ -18,6 +18,8 @@ import {
   dueSoonDays,
   isOpen,
   marks,
+  type Case,
+  type HitlTask,
 } from '@/lib/api';
 import {clearanceStage, fmtLong, inSentence, plural} from '@/lib/terms';
 import {
@@ -55,15 +57,17 @@ export async function loadNotes(): Promise<Note[]> {
   const out: Note[] = [];
   if (!hasAny('case:read:assigned', 'case:read:unit', 'case:read:all'))
     return out;
-  const cases: any[] = await api('GET', '/api/cases');
-  const tasks: any[] = await api('GET', '/api/hitl').catch(() => []);
+  const cases = await api<Case[]>('GET', '/api/cases');
+  const tasks: HitlTask[] = await api<HitlTask[]>('GET', '/api/hitl').catch(
+    () => [],
+  );
   for (const c of cases.filter(isOpen)) {
     const d = daysLeft(c.due);
     if (d < 0)
       out.push({
         id: `late:${c.id}`,
         kind: 'alert',
-        title: `Past the ${S.ref.dispositionDays}-day limit`,
+        title: `Past the ${S.ref!.dispositionDays}-day limit`,
         body: `${c.head} (${c.reviewNo}) is ${plural(-d, 'day')} past the limit, at stage ${c.stageName}.`,
         when: c.due,
         to: `/case/${c.id}`,

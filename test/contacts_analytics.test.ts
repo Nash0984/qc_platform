@@ -41,15 +41,15 @@ test('contact log: assigned reviewer logs contacts; bad type, empty outcome and 
   assert.equal(g.contacts[0].kind, 'Phone call');
   await assert.rejects(
     () => svc.addContact(rev1, mine.id, 'Carrier pigeon', 'Sent a bird'),
-    (e: any) => e.code === 'bad_kind',
+    (e: {code?: string}) => e.code === 'bad_kind',
   );
   await assert.rejects(
     () => svc.addContact(rev1, mine.id, 'Email', ' '),
-    (e: any) => e.code === 'outcome_required',
+    (e: {code?: string}) => e.code === 'outcome_required',
   );
   await assert.rejects(
     () => svc.addContact(rev2, mine.id, 'Email', 'Not my case'),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
 });
 
@@ -65,7 +65,7 @@ test('draft letter: returns placeholder text marked as not sent; unknown task is
   assert.ok(L.body.includes('[QC office number]'));
   await assert.rejects(
     () => svc.draftLetter(rev1, mine.id, 'nope'),
-    (e: any) => e.status === 404,
+    (e: {status?: number}) => e.status === 404,
   );
 });
 
@@ -74,7 +74,7 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
   const {svc, db} = w;
   const sup = await w.P('supervisor@demo.example');
   // Force three completed reviews: one real error, one below-tolerance variance (item 8 and the actual amount recorded, not counted), one negative case.
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 3',
   );
@@ -101,7 +101,7 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
   assert.ok(a.issuedDollars > 0);
   assert.equal(a.dollarErrorRate, 10000 / a.issuedDollars);
   const monthIssued = Object.values(a.byMonth).reduce(
-    (t: number, m: any) => t + m.issued,
+    (t: number, m) => t + m.issued,
     0,
   );
   assert.equal(
@@ -110,7 +110,7 @@ test('analytics: dollar error rate is error dollars over issued dollars; below-t
     'month series adds up to the total',
   );
   assert.equal(a.overissuedDollars + a.underissuedDollars, a.errorDollars);
-  const fy = Object.values(a.byFiscalYear) as any[];
+  const fy = Object.values(a.byFiscalYear);
   assert.equal(
     fy.reduce((t, b) => t + b.issued, 0),
     a.issuedDollars,
@@ -141,7 +141,7 @@ test('agency filters: user, transmittal and reviewer queries are scoped to the a
   );
   await assert.rejects(
     () => svc.getTransmittal(dir, 'other-t'),
-    (e: any) => e.status === 404,
+    (e: {status?: number}) => e.status === 404,
   );
 });
 
@@ -151,7 +151,7 @@ test('audit log: a fork of the chain and TRUNCATE are refused by the database', 
   const audit = w.audit;
   await audit.append({action: 'test.one', outcome: 'success'});
   await audit.append({action: 'test.two', outcome: 'success'});
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     db,
     'SELECT prev_hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT 2',
     [cfg.agencyId],
@@ -162,7 +162,7 @@ test('audit log: a fork of the chain and TRUNCATE are refused by the database', 
         "INSERT INTO audit_log (agency_id, action, outcome, prev_hash, hash) VALUES ($1,'fork','success',$2,'x')",
         [cfg.agencyId, rows[1].prev_hash],
       ),
-    (e: any) => e.code === '23505',
+    (e: {code?: string}) => e.code === '23505',
   );
   await assert.rejects(() => db.query('TRUNCATE audit_log'), /append-only/);
   assert.equal((await audit.verify()).ok, true);
@@ -202,16 +202,16 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
   const caseId = (await svc.list(sup1))[0].id;
   await assert.rejects(
     () => svc.get(sup2, caseId),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     () => svc.assign(sup2, caseId, w.seeded.ids['reviewer1@demo.example']),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
     'sup2 cannot assign to sup1 reviewer',
   );
   await assert.rejects(
     () => svc.assign(sup1, caseId, rev3Id),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
     'sup1 cannot assign to sup2 reviewer',
   );
   await svc.assign(sup2, caseId, rev3Id).then(
@@ -222,7 +222,7 @@ test('supervisor unit: a supervisor sees, assigns and gets analytics for their o
     () => {},
   );
   // Completed reviews: only the reviewer's own supervisor and the director see them in analytics.
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 2',
   );
@@ -254,7 +254,7 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
         roles: ['qc_reviewer'],
         supervisorId: rev,
       }),
-    (e: any) => e.code === 'bad_supervisor',
+    (e: {code?: string}) => e.code === 'bad_supervisor',
   );
   await assert.rejects(
     () =>
@@ -265,7 +265,7 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
         roles: ['qc_reviewer'],
         supervisorId: 'nobody',
       }),
-    (e: any) => e.code === 'bad_supervisor',
+    (e: {code?: string}) => e.code === 'bad_supervisor',
   );
   await assert.rejects(
     () =>
@@ -276,6 +276,6 @@ test('a reviewer can only report to an active QC supervisor in the same agency',
         roles: ['county_staff'],
         supervisorId: sup,
       }),
-    (e: any) => e.code === 'bad_supervisor',
+    (e: {code?: string}) => e.code === 'bad_supervisor',
   );
 });

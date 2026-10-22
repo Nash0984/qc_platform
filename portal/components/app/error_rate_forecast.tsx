@@ -16,9 +16,19 @@ import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 const pc = (v: number | null | undefined) =>
   v === null || v === undefined ? 'No data' : `${(v * 100).toFixed(1)}%`;
 
+type Forecast = {
+  forMonth: string;
+  rate: number | null;
+  range: {low: number; high: number} | null;
+  methodLabel: string | null;
+  evidence: 'weak' | 'some' | 'none';
+  evidenceNote: string;
+  thinMonths: string[];
+};
+
 /** The forecast panel. */
 export function ErrorRateForecast() {
-  const {data, error, loading} = useApi<any>(
+  const {data, error, loading} = useApi<Forecast>(
     '/api/reports/error-rate-forecast',
   );
   return (
@@ -50,12 +60,12 @@ export function ErrorRateForecast() {
               this as a rough guide.
             </Banner>
           )}
-          {data.thinMonths > 0 && (
+          {data.thinMonths.length > 0 && (
             <p>
-              {data.thinMonths}{' '}
-              {data.thinMonths === 1 ? 'month had' : 'months had'} under 20
-              cases and {data.thinMonths === 1 ? 'was' : 'were'} left out of the
-              test.
+              {data.thinMonths.length}{' '}
+              {data.thinMonths.length === 1 ? 'month had' : 'months had'} under
+              20 cases and {data.thinMonths.length === 1 ? 'was' : 'were'} left
+              out of the test.
             </p>
           )}
         </div>

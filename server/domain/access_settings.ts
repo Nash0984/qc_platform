@@ -103,11 +103,38 @@ export class AccessSettingsService {
     return r.data;
   }
   private async row(id: string) {
-    const r = await one<any>(
-      this.db,
-      'SELECT * FROM access_changes WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const r = await one<{
+      id: string;
+      agency_id: string;
+      version: number | null;
+      changes: string;
+      reason: string;
+      basis_kind: 'legal' | 'operational';
+      basis_text: string;
+      effective_at: Date;
+      status:
+        | 'proposed'
+        | 'approved'
+        | 'scheduled'
+        | 'active'
+        | 'rejected'
+        | 'withdrawn'
+        | 'superseded';
+      rollback_of: string | null;
+      proposed_by: string;
+      proposed_at: Date;
+      approved_by: string | null;
+      approved_at: Date | null;
+      concurred_by: string | null;
+      concurred_at: Date | null;
+      rejected_by: string | null;
+      rejected_at: Date | null;
+      decision_note: string | null;
+      activated_at: Date | null;
+    }>(this.db, 'SELECT * FROM access_changes WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!r) throw new DomainError('not_found', 'Access change not found', 404);
     return r;
   }
@@ -141,7 +168,35 @@ export class AccessSettingsService {
   async view(p: Principal) {
     if (p.kind !== 'human' || !this.policy.has(p, 'access:read'))
       return this.deny(p, 'access.view', 'requires access:read');
-    const changes = await q<any>(
+    const changes = await q<{
+      id: string;
+      agency_id: string;
+      version: number | null;
+      changes: string;
+      reason: string;
+      basis_kind: 'legal' | 'operational';
+      basis_text: string;
+      effective_at: Date;
+      status:
+        | 'proposed'
+        | 'approved'
+        | 'scheduled'
+        | 'active'
+        | 'rejected'
+        | 'withdrawn'
+        | 'superseded';
+      rollback_of: string | null;
+      proposed_by: string;
+      proposed_at: Date;
+      approved_by: string | null;
+      approved_at: Date | null;
+      concurred_by: string | null;
+      concurred_at: Date | null;
+      rejected_by: string | null;
+      rejected_at: Date | null;
+      decision_note: string | null;
+      activated_at: Date | null;
+    }>(
       this.db,
       'SELECT * FROM access_changes WHERE agency_id=$1 ORDER BY proposed_at DESC',
       [this.cfg.agencyId],
@@ -417,7 +472,7 @@ export class AccessSettingsService {
 
   /** Makes scheduled changes active once their date arrives. Safe to call often. */
   async sweep(): Promise<number> {
-    const due = await q<any>(
+    const due = await q<{id: string}>(
       this.db,
       "SELECT id FROM access_changes WHERE agency_id=$1 AND status='scheduled' AND effective_at <= now()",
       [this.cfg.agencyId],
@@ -449,7 +504,7 @@ export class AccessSettingsService {
    * The shared config object is updated in place so every part of the product sees the same roles.
    */
   async recompute(): Promise<{applied: number; skipped: string[]}> {
-    const rows = await q<any>(
+    const rows = await q<{id: string; changes: string}>(
       this.db,
       "SELECT id, changes FROM access_changes WHERE agency_id=$1 AND status='active' ORDER BY version ASC",
       [this.cfg.agencyId],
@@ -481,8 +536,7 @@ export class AccessSettingsService {
       roles = applyChanges(roles, changes).roles;
       applied++;
     }
-    for (const k of Object.keys(this.cfg.roles))
-      delete (this.cfg.roles as any)[k];
+    for (const k of Object.keys(this.cfg.roles)) delete this.cfg.roles[k];
     Object.assign(this.cfg.roles, roles);
     return {applied, skipped};
   }

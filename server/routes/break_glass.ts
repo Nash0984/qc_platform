@@ -30,10 +30,10 @@ export function registerBreakGlassRoutes(h: Hub): void {
     ),
   );
   app.post('/api/break-glass/requests/:id/approve', async req =>
-    bg.approve(await principalOf(req), (req.params as any).id),
+    bg.approve(await principalOf(req), (req.params as {id: string}).id),
   );
   app.post('/api/break-glass/requests/:id/close', async req => {
-    await bg.close(await principalOf(req), (req.params as any).id);
+    await bg.close(await principalOf(req), (req.params as {id: string}).id);
     return {ok: true};
   });
 }

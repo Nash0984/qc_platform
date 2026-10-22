@@ -255,12 +255,17 @@ test('a run flags the cases the lists fire on, counts the ones it could not chec
   const again = (await w.svc.generate('system', NOW))!;
   assert.equal(again.created, false);
   assert.equal(
-    (await w.e.db.query<any>('SELECT count(*)::int n FROM preapproval_flags'))
-      .rows[0].n,
+    (
+      await w.e.db.query<{n: number}>(
+        'SELECT count(*)::int n FROM preapproval_flags',
+      )
+    ).rows[0].n,
     3,
   );
   const run = (
-    await w.e.db.query<any>('SELECT provenance, n_cases FROM preapproval_runs')
+    await w.e.db.query<{provenance: string; n_cases: number}>(
+      'SELECT provenance, n_cases FROM preapproval_runs',
+    )
   ).rows[0];
   assert.deepEqual([run.provenance, run.n_cases], ['seeded', 6]);
 });
@@ -334,20 +339,20 @@ test('QC roles and services see nothing and the refusal is audited', async () =>
   ]) {
     await assert.rejects(
       () => w.svc.list(p),
-      (x: any) => x.status === 403,
+      (x: {status?: number}) => x.status === 403,
     );
     await assert.rejects(
       () => w.svc.forCase(p, '1001'),
-      (x: any) => x.status === 403,
+      (x: {status?: number}) => x.status === 403,
     );
     await assert.rejects(
       () => w.svc.respond(p, {flagId: randomUUID(), outcome: 'checked_fixed'}),
-      (x: any) => x.status === 403,
+      (x: {status?: number}) => x.status === 403,
     );
   }
   assert.ok(
     (
-      await w.e.db.query<any>(
+      await w.e.db.query<{n: number}>(
         "SELECT count(*)::int n FROM audit_log WHERE action LIKE 'preapproval.%' AND outcome='deny'",
       )
     ).rows[0].n >= 9,
@@ -373,7 +378,7 @@ test('a lookup by case number finds the note without keeping the number, and hid
   assert.deepEqual(clear.items, []);
   const log = JSON.stringify(
     (
-      await w.e.db.query<any>(
+      await w.e.db.query<{detail: string}>(
         "SELECT detail FROM audit_log WHERE action='preapproval.read'",
       )
     ).rows,
@@ -381,7 +386,7 @@ test('a lookup by case number finds the note without keeping the number, and hid
   assert.doesNotMatch(log, /1001|1003/, 'the number is never logged');
   await assert.rejects(
     () => w.svc.forCase(w.w1, ''),
-    (x: any) => x.status === 400,
+    (x: {status?: number}) => x.status === 400,
   );
 });
 
@@ -392,7 +397,7 @@ test('an answer needs a reason only to dismiss, is append-only, stays with the c
   const flag = (await w.svc.list(w.w1)).items[0]!.flags[0]!;
   await assert.rejects(
     () => w.svc.respond(w.w1, {flagId: flag.id, outcome: 'not_needed'}),
-    (x: any) => x.code === 'reason_needed',
+    (x: {code?: string}) => x.code === 'reason_needed',
   );
   await assert.rejects(
     () =>
@@ -401,20 +406,20 @@ test('an answer needs a reason only to dismiss, is append-only, stays with the c
         outcome: 'not_needed',
         reason: 'short',
       }),
-    (x: any) => x.code === 'reason_needed',
+    (x: {code?: string}) => x.code === 'reason_needed',
   );
   await assert.rejects(
     () => w.svc.respond(w.w2, {flagId: flag.id, outcome: 'checked_fixed'}),
-    (x: any) => x.status === 404,
+    (x: {status?: number}) => x.status === 404,
     "another worker's flag",
   );
   await assert.rejects(
     () => w.svc.respond(w.countyR, {flagId: flag.id, outcome: 'checked_fixed'}),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   await assert.rejects(
     () => w.svc.respond(w.callR, {flagId: flag.id, outcome: 'checked_fixed'}),
-    (x: any) => x.status === 403,
+    (x: {status?: number}) => x.status === 403,
   );
   assert.deepEqual(
     await w.svc.respond(w.w1, {flagId: flag.id, outcome: 'checked_fixed'}),
@@ -434,7 +439,7 @@ test('an answer needs a reason only to dismiss, is append-only, stays with the c
   await w.svc.respond(w.w1, {flagId: flag.id, outcome: 'checked_no_change'});
   assert.equal(
     (
-      await w.e.db.query<any>(
+      await w.e.db.query<{n: number}>(
         'SELECT count(*)::int n FROM preapproval_responses WHERE case_key=$1',
         [caseKeyOf(KEY, '1001')],
       )
@@ -463,7 +468,7 @@ test('an answer needs a reason only to dismiss, is append-only, stays with the c
   );
   await assert.rejects(
     () => w.svc.respond(w.w1, {flagId: flag.id, outcome: 'checked_fixed'}),
-    (x: any) => x.status === 404,
+    (x: {status?: number}) => x.status === 404,
     'the old flag is out of date',
   );
 });
@@ -473,7 +478,7 @@ test('a run and an answer change no table outside the extra-check tables and the
   await w.extract(CASES(), '2026-10-14T06:00:00Z');
   const snap = async () => {
     const names = (
-      await w.e.db.query<any>(
+      await w.e.db.query<Record<string, unknown>>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1",
       )
     ).rows
@@ -484,7 +489,8 @@ test('a run and an answer change no table outside the extra-check tables and the
       out[n] = createHash('sha256')
         .update(
           JSON.stringify(
-            (await w.e.db.query<any>(`SELECT * FROM ${n}`)).rows,
+            (await w.e.db.query<Record<string, unknown>>(`SELECT * FROM ${n}`))
+              .rows,
             (_k, v) => (typeof v === 'bigint' ? String(v) : v),
           ),
         )
@@ -595,12 +601,17 @@ test('a case in the QC sample is never checked, so no flag points staff at it', 
     '1003 and 1004 are flagged; 1001 is in the sample and is left out',
   );
   const keys = (
-    await w.e.db.query<any>('SELECT case_key FROM preapproval_flags')
+    await w.e.db.query<{case_key: string}>(
+      'SELECT case_key FROM preapproval_flags',
+    )
   ).rows.map(x => x.case_key);
   assert.equal(keys.includes(caseKeyOf(KEY, '1001')), false);
   assert.equal(
-    (await w.e.db.query<any>('SELECT n_cases FROM preapproval_runs')).rows[0]
-      .n_cases,
+    (
+      await w.e.db.query<{n_cases: number}>(
+        'SELECT n_cases FROM preapproval_runs',
+      )
+    ).rows[0].n_cases,
     5,
   );
 });

@@ -36,8 +36,9 @@ const forState = (state: string, v = 1) => ({
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (
     id: string,
     role: string,
@@ -212,7 +213,7 @@ test('a rejected or withdrawn proposal never becomes active, and only its propos
 test('an extract can only be loaded under the mapping approved for its State', async () => {
   const {e, dir, store, approve, reg, admin} = await world();
   const g = generate('reg', 4);
-  const load = (m: any) => {
+  const load = (m: unknown) => {
     const mp = mappingSchema.parse(m);
     const c = readDelimited(g.cases, {delimiter: '|', columns: CASE_COLUMNS}),
       mm = readJsonLines(g.members, {columns: MEMBER_COLUMNS});
@@ -242,7 +243,7 @@ test('an extract can only be loaded under the mapping approved for its State', a
   assert.ok(
     Number(
       (
-        await e.db.query<any>(
+        await e.db.query<{n: number}>(
           "SELECT count(*)::int n FROM audit_log WHERE action='iee.mapping.approve'",
         )
       ).rows[0].n,
@@ -263,7 +264,7 @@ test('mapping rows are append-only and a test-only mapping cannot be proposed in
     await assert.rejects(e.db.query(sql), /append-only/, sql);
   const prod = new MappingRegistry(
     e.db,
-    {...e.cfg, environment: 'production'} as any,
+    {...e.cfg, environment: 'production'},
     e.audit,
   );
   await assert.rejects(

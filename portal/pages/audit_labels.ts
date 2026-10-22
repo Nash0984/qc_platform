@@ -91,15 +91,23 @@ export const actionName = (code: string): string =>
 
 /** One short plain line from an entry's detail, or "" when there is nothing a reader needs. The full detail stays available to auditors. */
 export function detailLine(detail: unknown): string {
-  let d: any = detail;
-  if (typeof d === 'string') {
+  let parsed: unknown = detail;
+  if (typeof parsed === 'string') {
     try {
-      d = JSON.parse(d);
+      parsed = JSON.parse(parsed);
     } catch {
       return '';
     }
   }
-  if (!d || typeof d !== 'object') return '';
+  if (!parsed || typeof parsed !== 'object') return '';
+  const d = parsed as {
+    reviewNo?: unknown;
+    count?: unknown;
+    method?: unknown;
+    checked?: unknown;
+    reason?: unknown;
+    why?: unknown;
+  };
   const out: string[] = [];
   if (typeof d.reviewNo === 'string') out.push(`Review ${d.reviewNo}`);
   if (typeof d.count === 'number')

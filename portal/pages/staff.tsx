@@ -79,11 +79,27 @@ export default function Staff() {
   );
 }
 
+type WorkloadRow = {
+  id: string;
+  name: string;
+  grade: string | null;
+  open: number;
+  byStage: Record<string, number>;
+};
+type AccessRow = {
+  id: string;
+  name: string;
+  email: string;
+  roles: string | null;
+  status: string;
+  lastSignIn: string | null;
+};
+
 function Workload() {
   const [grade, setGrade] = useState('');
   const [saved, setSaved] = useState('');
   const grades = useApi<string[]>('/api/grades');
-  const {data, error, loading, reload} = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<WorkloadRow[]>(
     `/api/workload${grade ? `?grade=${encodeURIComponent(grade)}` : ''}`,
     [grade],
   );
@@ -187,7 +203,7 @@ function Workload() {
 }
 
 function Access() {
-  const {data, error, loading} = useApi<any[]>('/api/reports/access');
+  const {data, error, loading} = useApi<AccessRow[]>('/api/reports/access');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return (

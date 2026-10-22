@@ -137,11 +137,26 @@ export class CaseChatFactService {
 
   /** Confirm applies the fact through the case service, then marks it confirmed. Reject only marks it. */
   async decide(p: Principal, id: string, accept: boolean, note: string) {
-    const f = await one<any>(
-      this.db,
-      'SELECT * FROM case_chat_facts WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const f = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      exchange_id: string | null;
+      kind: 'note' | 'contact' | 'household' | 'member';
+      fact_key: string;
+      member_id: string | null;
+      value: string;
+      statement: string;
+      status: 'proposed' | 'confirmed' | 'rejected';
+      proposed_by: string;
+      proposed_at: Date;
+      decided_by: string | null;
+      decided_at: Date | null;
+      decision_note: string | null;
+    }>(this.db, 'SELECT * FROM case_chat_facts WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!f) throw new DomainError('not_found', 'Fact not found', 404);
     if (f.status !== 'proposed')
       throw new DomainError(
@@ -165,7 +180,7 @@ export class CaseChatFactService {
         const next = structuredClone(elig);
         if (f.kind === 'household') next.household[f.fact_key] = value;
         else {
-          const m = next.members.find((x: any) => x.id === f.member_id);
+          const m = next.members.find(x => x.id === f.member_id);
           if (!m)
             throw new DomainError(
               'no_member',

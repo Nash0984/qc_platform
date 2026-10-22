@@ -131,13 +131,36 @@ export class CorrectiveActionService {
     // The "due soon" window is the State's number: the widest switched-on plan-due-soon rule, else 7 days.
     const soon =
       (
-        await one<any>(
+        await one<{d: number | null}>(
           this.db,
           "SELECT max(threshold) AS d FROM alert_rules WHERE agency_id=$1 AND enabled AND trigger='plan_due_soon' AND threshold IS NOT NULL",
           [this.cfg.agencyId],
         )
       )?.d ?? DUE_SOON_DAYS;
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      office: string | null;
+      element: string | null;
+      title: string;
+      owner: string | null;
+      due: Date | null;
+      status:
+        | 'draft'
+        | 'submitted'
+        | 'approved'
+        | 'in_progress'
+        | 'closed'
+        | 'withdrawn';
+      description: string | null;
+      owner_user_id: string | null;
+      training_module_id: string | null;
+      created_by: string | null;
+      created_at: Date;
+      closed_at: Date | null;
+      due_text: string | null;
+      owner_name: string | null;
+    }>(
       this.db,
       `SELECT c.*, c.due::text AS due_text, u.display_name AS owner_name FROM corrective_actions c LEFT JOIN users u ON u.id=c.owner_user_id
       WHERE c.agency_id=$1${all ? '' : ' AND c.office=$2'} ORDER BY c.created_at DESC`,
@@ -219,7 +242,7 @@ export class CorrectiveActionService {
   }
 
   private async moduleExists(moduleId: string) {
-    const m = await one<any>(
+    const m = await one<{id: string}>(
       this.db,
       'SELECT id FROM training_modules WHERE id=$1 AND agency_id=$2',
       [moduleId, this.cfg.agencyId],
@@ -248,7 +271,29 @@ export class CorrectiveActionService {
         id,
         'no permission to write corrective actions',
       );
-    const a = await one<any>(
+    const a = await one<{
+      id: string;
+      agency_id: string;
+      office: string | null;
+      element: string | null;
+      title: string;
+      owner: string | null;
+      due: Date | null;
+      status:
+        | 'draft'
+        | 'submitted'
+        | 'approved'
+        | 'in_progress'
+        | 'closed'
+        | 'withdrawn';
+      description: string | null;
+      owner_user_id: string | null;
+      training_module_id: string | null;
+      created_by: string | null;
+      created_at: Date;
+      closed_at: Date | null;
+      due_text: string | null;
+    }>(
       this.db,
       'SELECT *, due::text AS due_text FROM corrective_actions WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -302,7 +347,7 @@ export class CorrectiveActionService {
       );
     if (to === 'closed' && a.training_module_id) {
       const done = a.owner_user_id
-        ? await one<any>(
+        ? await one<{'1': number}>(
             this.db,
             "SELECT 1 FROM training_completions WHERE module_id=$1 AND user_id=$2 AND status='passed'",
             [a.training_module_id, a.owner_user_id],

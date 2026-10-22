@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText} from '@/lib/api';
+import {api, has, errText, type Checklist, type ChecklistItem} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Actions, TextField} from '@/components/app/form';
 import {Chip, Empty} from '@/components/app/bits';
@@ -35,9 +35,9 @@ const STATUS: Record<string, [string, 'ok' | 'warn' | 'bad' | 'neutral']> = {
   not_acceptable: ['Not acceptable', 'bad'],
   missing: ['No document yet', 'bad'],
 };
-const detail = (i: any) =>
+const detail = (i: ChecklistItem) =>
   i.status === 'stale'
-    ? `${plural(i.detail.ageDays, 'day')} old. The limit is ${plural(i.detail.maxAgeDays, 'day')}`
+    ? `${plural(i.detail.ageDays!, 'day')} old. The limit is ${plural(i.detail.maxAgeDays!, 'day')}`
     : i.status === 'reverify'
       ? `Version ${i.detail.verifiedVersion} was verified; the file is now at version ${i.detail.latestVersion}`
       : '';
@@ -49,13 +49,13 @@ export function DocumentChecklist({
   reload,
 }: {
   caseId: string;
-  list: any;
+  list: Checklist;
   reload: () => void;
 }) {
   const [note, setNote] = useState<Record<string, string>>({});
   const [miss, setMiss] = useState<Record<string, boolean>>({});
   const can = has('doc:verify');
-  const decide = async (i: any, outcome: string) => {
+  const decide = async (i: ChecklistItem, outcome: string) => {
     try {
       await api('POST', `/api/cases/${caseId}/document-verifications`, {
         requirementCode: i.code,
@@ -71,13 +71,12 @@ export function DocumentChecklist({
   };
   if (!list.items.length)
     return <Empty>No checklist items are in force yet.</Empty>;
-  const have = list.items.filter((i: any) => i.documentId).length;
+  const have = list.items.filter(i => i.documentId).length;
   return (
     <div>
       <p className="mb-2 text-sm">
         {have} of {list.items.length} items have a document.{' '}
-        {list.items.filter((i: any) => i.status === 'verified').length} are
-        verified.
+        {list.items.filter(i => i.status === 'verified').length} are verified.
       </p>
       <div className="overflow-x-auto">
         <Table aria-label="Checklist items and their status">
@@ -89,7 +88,7 @@ export function DocumentChecklist({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.items.map((i: any) => {
+            {list.items.map(i => {
               const [label, tone] = STATUS[i.status] ?? [i.status, 'neutral'];
               return (
                 <TableRow key={i.code}>
@@ -158,7 +157,7 @@ export function DocumentChecklist({
       {!!list.notInForce.length && (
         <p className="mt-2 text-sm text-muted-foreground">
           Not counted yet, because the State has not approved them:{' '}
-          {list.notInForce.map((n: any) => n.title).join('; ')}.
+          {list.notInForce.map(n => n.title).join('; ')}.
         </p>
       )}
     </div>

@@ -10,7 +10,7 @@
  * Access: none - pre-login screen; the server stages the session pending, enroll, then full.
  */
 import {useEffect, useState, type ReactNode} from 'react';
-import {api, S, passkeyAuth, passkeyRegister} from '@/lib/api';
+import {api, S, passkeyAuth, passkeyRegister, type Me} from '@/lib/api';
 import {Button} from '@/components/ui/button';
 import {Form, Actions, TextField, useCheck} from '@/components/app/form';
 import {KeyRound, ShieldCheck} from 'lucide-react';
@@ -79,7 +79,9 @@ export function Auth({onDone}: {onDone: () => void}) {
   const [em, setEm] = useState('');
   const [pw, setPw] = useState('');
   const [code, setCode] = useState('');
-  const [enroll, setEnroll] = useState<any>(null);
+  const [enroll, setEnroll] = useState<{qr: string; secret: string} | null>(
+    null,
+  );
   const [codes, setCodes] = useState<string[]>([]);
   // Key-only accounts (the break-glass administrator, and roles the State lists) use a passkey or security key, never an app code or recovery code.
   const [keyOnly, setKeyOnly] = useState(false);
@@ -102,7 +104,13 @@ export function Auth({onDone}: {onDone: () => void}) {
 
   async function startEnroll() {
     try {
-      setEnroll(await api('POST', '/api/auth/mfa/totp/enroll/start', {}));
+      setEnroll(
+        await api<{qr: string; secret: string}>(
+          'POST',
+          '/api/auth/mfa/totp/enroll/start',
+          {},
+        ),
+      );
       setStage('enroll');
     } catch (e) {
       setErr((e as Error).message);
@@ -111,9 +119,9 @@ export function Auth({onDone}: {onDone: () => void}) {
   }
   useEffect(() => {
     (async () => {
-      const me = await api('GET', '/api/auth/me');
+      const me = await api<Me>('GET', '/api/auth/me');
       if (me.csrf) S.csrf = me.csrf;
-      if (me.authenticated) go(me.stage, !!me.keyOnly);
+      if (me.authenticated) go(me.stage!, !!me.keyOnly);
     })().catch(() => {});
   }, []);
 
@@ -158,7 +166,7 @@ export function Auth({onDone}: {onDone: () => void}) {
     // Who may use a platform-held password is the deployment's choice (auth.localSignIn): demo lets any local account in; break_glass_only keeps the form behind a disclosure for the break-glass administrator; off hides it.
     const mode: 'off' | 'break_glass_only' | 'demo' =
       S.pub?.localSignIn ?? 'break_glass_only';
-    const providers: any[] = S.pub?.providers ?? [];
+    const providers = S.pub?.providers ?? [];
     const providerButtons = providers.map(p => (
       <Button
         key={p.id}
@@ -178,7 +186,11 @@ export function Auth({onDone}: {onDone: () => void}) {
         check={chkIn}
         onSubmit={chkIn.submit(() =>
           wrap(async () => {
-            const r = await api('POST', '/api/auth/login', {
+            const r = await api<{
+              csrf: string;
+              stage: string;
+              keyOnly?: boolean;
+            }>('POST', '/api/auth/login', {
               email: em.trim(),
               password: pw,
             });
@@ -345,9 +357,13 @@ export function Auth({onDone}: {onDone: () => void}) {
           check={chkOtp}
           onSubmit={chkOtp.submit(() =>
             wrap(async () => {
-              const r = await api('POST', '/api/auth/mfa/totp/enroll/confirm', {
-                code: code.trim(),
-              });
+              const r = await api<{recoveryCodes: string[]}>(
+                'POST',
+                '/api/auth/mfa/totp/enroll/confirm',
+                {
+                  code: code.trim(),
+                },
+              );
               setCodes(r.recoveryCodes);
               setStage('codes');
             }),

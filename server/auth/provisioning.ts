@@ -62,7 +62,7 @@ export class Provisioning {
   scimProvider(): ProviderRef | null {
     const id = this.cfg.auth.scim?.provider;
     if (!id) return null;
-    const o = (this.cfg.auth.oidc.providers as any[]).find(p => p.id === id);
+    const o = this.cfg.auth.oidc.providers.find(p => p.id === id);
     if (o)
       return {
         id,
@@ -71,7 +71,7 @@ export class Provisioning {
         jitProvision: !!o.jitProvision,
         accountResolution: o.accountResolution ?? 'subject',
       };
-    const s = (this.cfg.auth.saml.providers as any[]).find(p => p.id === id);
+    const s = this.cfg.auth.saml.providers.find(p => p.id === id);
     if (s)
       return {
         id,
@@ -112,7 +112,7 @@ export class Provisioning {
     groups: string[],
     via: 'scim' | 'sign_in',
   ): Promise<string[]> {
-    const u = await one<any>(
+    const u = await one<{staff_ref: string | null}>(
       this.db,
       'SELECT staff_ref FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
@@ -130,9 +130,11 @@ export class Provisioning {
         detail: w,
       });
     const cur = (
-      await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [
-        userId,
-      ])
+      await q<{role_id: string}>(
+        this.db,
+        'SELECT role_id FROM user_roles WHERE user_id=$1',
+        [userId],
+      )
     )
       .map(r => r.role_id as string)
       .sort();
@@ -144,7 +146,7 @@ export class Provisioning {
   /** Recomputes roles from the person's SCIM group memberships. */
   async applyScimGroups(userId: string): Promise<string[]> {
     const names = (
-      await q<any>(
+      await q<{display_name: string}>(
         this.db,
         'SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.agency_id=$2',
         [userId, this.cfg.agencyId],
@@ -163,7 +165,11 @@ export class Provisioning {
     active: boolean,
     via: 'scim' | 'admin',
   ): Promise<void> {
-    const u = await one<any>(
+    const u = await one<{
+      status: 'active' | 'disabled' | 'pending';
+      scim_external_id: string | null;
+      idp_subject: string | null;
+    }>(
       this.db,
       'SELECT status, scim_external_id, idp_subject FROM users WHERE id=$1 AND agency_id=$2',
       [userId, this.cfg.agencyId],
@@ -207,12 +213,12 @@ export class Provisioning {
           'identity_removed',
           'Your account here was turned off and its link to your State sign-in was removed. If this is wrong, contact your supervisor.',
         );
-    } else if (rebind) await this.bind(userId, p!.issuer, u.scim_external_id);
+    } else if (rebind) await this.bind(userId, p!.issuer, u.scim_external_id!);
   }
 
   /** Links a provider identity (issuer plus subject) to an account. One identity belongs to one account. */
   async bind(userId: string, issuer: string, subject: string): Promise<void> {
-    const other = await one<any>(
+    const other = await one<{id: string}>(
       this.db,
       'SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3 AND id<>$4',
       [this.cfg.agencyId, issuer, subject, userId],
@@ -252,9 +258,34 @@ export class Provisioning {
    * 3. Provider not served by SCIM: create the account at first sign-in when the provider allows it and the groups give at least one role.
    * Then: SCIM accounts keep SCIM roles; other accounts take roles from the group claim when the provider sends one. No role, no entry.
    */
-  async resolveAtSignIn(p: ProviderRef, a: Asserted): Promise<any> {
+  async resolveAtSignIn(p: ProviderRef, a: Asserted) {
     const scim = this.scimManages(p.id);
-    let u = await one<any>(
+    let u = await one<{
+      id: string;
+      agency_id: string;
+      email: string;
+      display_name: string;
+      kind: 'human' | 'service';
+      password_hash: string | null;
+      status: 'active' | 'disabled' | 'pending';
+      failed_attempts: number;
+      locked_until: Date | null;
+      must_change_password: boolean;
+      idp_issuer: string | null;
+      idp_subject: string | null;
+      office: string | null;
+      staff_ref: string | null;
+      staff_manager_ref: string | null;
+      supervisor_id: string | null;
+      grade: string | null;
+      given_name: string | null;
+      family_name: string | null;
+      provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+      scim_external_id: string | null;
+      last_active_at: Date | null;
+      updated_at: Date;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3',
       [this.cfg.agencyId, p.issuer, a.sub],
@@ -266,7 +297,32 @@ export class Provisioning {
       a.emailVerified
     ) {
       const bg = this.cfg.breakGlass?.email.toLowerCase() ?? '';
-      const cand = await one<any>(
+      const cand = await one<{
+        id: string;
+        agency_id: string;
+        email: string;
+        display_name: string;
+        kind: 'human' | 'service';
+        password_hash: string | null;
+        status: 'active' | 'disabled' | 'pending';
+        failed_attempts: number;
+        locked_until: Date | null;
+        must_change_password: boolean;
+        idp_issuer: string | null;
+        idp_subject: string | null;
+        office: string | null;
+        staff_ref: string | null;
+        staff_manager_ref: string | null;
+        supervisor_id: string | null;
+        grade: string | null;
+        given_name: string | null;
+        family_name: string | null;
+        provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+        scim_external_id: string | null;
+        last_active_at: Date | null;
+        updated_at: Date;
+        created_at: Date;
+      }>(
         this.db,
         "SELECT * FROM users WHERE agency_id=$1 AND lower(email)=lower($2) AND lower(email)<>$3 AND kind='human' AND idp_subject IS NULL AND status='active'",
         [this.cfg.agencyId, a.email, bg],
@@ -292,7 +348,7 @@ export class Provisioning {
     if (!u && !scim && p.jitProvision && a.email && a.groups) {
       const {roles} = this.rolesFor(a.groups, a.staffRef);
       if (roles.length) {
-        const taken = await one<any>(
+        const taken = await one<{x: number}>(
           this.db,
           'SELECT 1 AS x FROM users WHERE agency_id=$1 AND lower(email)=lower($2)',
           [this.cfg.agencyId, a.email],
@@ -323,7 +379,32 @@ export class Provisioning {
           provisionedBy: 'sign_in',
         });
         await this.bind(id, p.issuer, a.sub);
-        u = await one<any>(this.db, 'SELECT * FROM users WHERE id=$1', [id]);
+        u = await one<{
+          id: string;
+          agency_id: string;
+          email: string;
+          display_name: string;
+          kind: 'human' | 'service';
+          password_hash: string | null;
+          status: 'active' | 'disabled' | 'pending';
+          failed_attempts: number;
+          locked_until: Date | null;
+          must_change_password: boolean;
+          idp_issuer: string | null;
+          idp_subject: string | null;
+          office: string | null;
+          staff_ref: string | null;
+          staff_manager_ref: string | null;
+          supervisor_id: string | null;
+          grade: string | null;
+          given_name: string | null;
+          family_name: string | null;
+          provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+          scim_external_id: string | null;
+          last_active_at: Date | null;
+          updated_at: Date;
+          created_at: Date;
+        }>(this.db, 'SELECT * FROM users WHERE id=$1', [id]);
       }
     }
     if (!u) {
@@ -359,7 +440,11 @@ export class Provisioning {
       );
     if (!scim && a.groups) await this.applyGroups(u.id, a.groups, 'sign_in');
     const n = (
-      await q<any>(this.db, 'SELECT 1 FROM user_roles WHERE user_id=$1', [u.id])
+      await q<{'1': number}>(
+        this.db,
+        'SELECT 1 FROM user_roles WHERE user_id=$1',
+        [u.id],
+      )
     ).length;
     if (!n) {
       await this.audit.append({

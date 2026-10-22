@@ -102,12 +102,43 @@ const Cell = ({
   );
 
 /** Lets budget staff try a different error rate or caseload and see the State's benefit and administrative share, then download the result as a spreadsheet file. */
+type TierResult = {inForce: boolean; sharePct?: number; tier?: string} | null;
+type Scenarios = {
+  csv: string;
+  rows: {
+    name: string;
+    fiscalYear: number;
+    benefitSharePct: number;
+    tier: string;
+    stateBenefitCost: number;
+    stateAdminCost: number;
+    stateAdminSharePct: number;
+    stateTotal: number;
+    changeFromFirst: number;
+  }[];
+};
+type PaymentRateData = {
+  fiscalYear: number;
+  computed: {
+    rate: number | null;
+    overRate: number;
+    underRate: number;
+    completed: number;
+    missingFrames?: string[];
+  };
+  published: {
+    state?: {pct: number} | null;
+    national?: {pct: number} | null;
+  };
+  costShare: {computed: TierResult; published: TierResult};
+};
+
 function WhatIf({fy}: {fy: string}) {
   const [rows, setRows] = useState<Row[]>([
     blank('Current', String(Number(fy) + 1)),
     blank('What if', String(Number(fy) + 1)),
   ]);
-  const [out, setOut] = useState<any>(null);
+  const [out, setOut] = useState<Scenarios | null>(null);
   const set = (i: number, k: keyof Row, v: string) =>
     setRows(rows.map((r, j) => (j === i ? {...r, [k]: v} : r)));
   const ready = rows.every(
@@ -134,14 +165,16 @@ function WhatIf({fy}: {fy: string}) {
         benefitCosts: Math.round(Number(r.benefits) * 100),
         adminCosts: Math.round(Number(r.admin) * 100),
       }));
-      setOut(await api('POST', '/api/cost-share/scenarios', {scenarios}));
+      setOut(
+        await api<Scenarios>('POST', '/api/cost-share/scenarios', {scenarios}),
+      );
     } catch (e) {
       toast.error((e as Error).message);
     }
   });
   const download = () => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([out.csv], {type: 'text/csv'}));
+    a.href = URL.createObjectURL(new Blob([out!.csv], {type: 'text/csv'}));
     a.download = 'cost-share-scenarios.csv';
     a.click();
     URL.revokeObjectURL(a.href);
@@ -281,7 +314,7 @@ function WhatIf({fy}: {fy: string}) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {out.rows.map((r: any) => (
+              {out.rows.map(r => (
                 <TableRow key={r.name}>
                   <TableCell>
                     {r.name} ({r.fiscalYear})
@@ -326,9 +359,7 @@ const planLabel = (k: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 /** One line for a cost-share result: no rate yet, not in force, or the State's share and tier. */
-const tierText = (
-  t: {inForce: boolean; sharePct?: number; tier?: string} | null,
-) =>
+const tierText = (t: TierResult) =>
   t === null
     ? 'No rate yet, so no tier applies.'
     : !t.inForce
@@ -345,10 +376,11 @@ export default function PaymentRate() {
   const [tab, setTab] = useUrlTab('results', ['results', 'agreement']);
   const [fy, setFy] = useState(String(fy0()));
   const ok = /^\d{4}$/.test(fy);
-  const rate = useApi<any>(ok ? `/api/payment-error-rate?fy=${fy}` : null, [
-    fy,
-  ]);
-  const plan = useApi<any>(
+  const rate = useApi<PaymentRateData>(
+    ok ? `/api/payment-error-rate?fy=${fy}` : null,
+    [fy],
+  );
+  const plan = useApi<Record<string, unknown>>(
     ok ? `/api/sample/plan?fy=${fy}&caseType=Active` : null,
     [fy],
   );
@@ -492,7 +524,7 @@ export default function PaymentRate() {
             aria-label="Sample plan for Active cases"
             className="grid grid-cols-1 gap-y-1 text-sm sm:grid-cols-[14rem_1fr]"
           >
-            {Object.entries<any>(plan.data)
+            {Object.entries(plan.data)
               .filter(([, v]) => typeof v !== 'object')
               .map(([k, v]) => (
                 <div key={k} className="contents">

@@ -45,7 +45,7 @@ test('every tier 0 and 1 rule names complete governing sources and quotes a pass
 
 test('the source check catches an edited quote, a wrong digest and a missing governing source', () => {
   const r = rules.find(x => x.source.tier <= 1 && x.source.governing?.length)!;
-  const edit = (f: (c: any) => void) => {
+  const edit = (f: (c: typeof r) => void) => {
     const c = structuredClone(r);
     f(c);
     return ruleSourceProblems([c]);
@@ -59,7 +59,7 @@ test('the source check catches an edited quote, a wrong digest and a missing gov
   );
   assert.match(
     edit(c => {
-      c.source.governing[0].sha256 = 'sha256:' + '0'.repeat(64);
+      c.source.governing![0].sha256 = 'sha256:' + '0'.repeat(64);
     })[0],
     /not a stored document/,
   );
@@ -93,6 +93,6 @@ test('a governing source read online needs its address and reviewer but no store
   delete unmarked[0].readOnline;
   assert.match(governingProblems(unmarked).join(' '), /sha256 digest/);
   const noUrl = structuredClone(r.source.governing!);
-  (noUrl[0] as any).url = 'http://example.test/x';
+  noUrl[0].url = 'http://example.test/x';
   assert.match(governingProblems(noUrl).join(' '), /https/);
 });

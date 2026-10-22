@@ -10,7 +10,7 @@
  * Access: Enforced by the server; the tab is part of the Rules page.
  */
 import {useState} from 'react';
-import {api, money, S} from '@/lib/api';
+import {api, money, S, type ApiError} from '@/lib/api';
 import {Banner, Chip, Panel} from '@/components/app/bits';
 import {Button} from '@/components/ui/button';
 import {
@@ -20,7 +20,7 @@ import {
   AreaField,
   useCheck,
 } from '@/components/app/form';
-import {showValue, span} from './rule_display';
+import {showValue, span, type RuleEvaluation} from './rule_display';
 import {TierChip} from './tier_chip';
 import {parseFacts} from './parse_facts';
 
@@ -34,7 +34,7 @@ export function TryIt({ids}: {ids: string[]}) {
   const [facts, setFacts] = useState(
     '# one input per line, money in whole cents\n',
   );
-  const [out, setOut] = useState<any>(null);
+  const [out, setOut] = useState<RuleEvaluation | null>(null);
   const [err, setErr] = useState<{message: string; ruleId?: string} | null>(
     null,
   );
@@ -62,7 +62,7 @@ export function TryIt({ids}: {ids: string[]}) {
     setBusy(true);
     try {
       setOut(
-        await api('POST', '/api/rules/evaluate', {
+        await api<RuleEvaluation>('POST', '/api/rules/evaluate', {
           rulesInForceOn,
           ...(state ? {state: state.toUpperCase()} : {}),
           facts: p.facts,
@@ -72,8 +72,13 @@ export function TryIt({ids}: {ids: string[]}) {
             .filter(Boolean),
         }),
       );
-    } catch (e: any) {
-      setErr({message: e.message, ruleId: e.detail?.ruleId});
+    } catch (e) {
+      setErr({
+        message: (e as Error).message,
+        ruleId: (e as ApiError).detail
+          ? ((e as ApiError).detail as {ruleId?: string}).ruleId
+          : undefined,
+      });
     } finally {
       setBusy(false);
     }
@@ -153,7 +158,7 @@ export function TryIt({ids}: {ids: string[]}) {
         )}
         {out && (
           <>
-            {out.trace.some((t: any) => t.tier >= 2) && (
+            {out.trace.some(t => t.tier >= 2) && (
               <Banner tone="warn">
                 Some rules used here are not checked against a primary source
                 Marked below.
@@ -161,7 +166,7 @@ export function TryIt({ids}: {ids: string[]}) {
             )}
             <Panel title="Result">
               <ul className="divide-y">
-                {Object.entries<any>(out.values)
+                {Object.entries(out.values)
                   .filter(([k]) =>
                     targets
                       .split(',')
@@ -174,16 +179,13 @@ export function TryIt({ids}: {ids: string[]}) {
                       className="flex items-baseline justify-between gap-3 py-2"
                     >
                       <span className="text-sm">
-                        {out.trace.find((t: any) => t.id === k)?.title ?? k}
+                        {out.trace.find(t => t.id === k)?.title ?? k}
                         <span className="mono block text-xs text-muted-foreground">
                           {k}
                         </span>
                       </span>
                       <span className="serif text-xl">
-                        {showValue(
-                          v,
-                          out.trace.find((t: any) => t.id === k)?.unit,
-                        )}
+                        {showValue(v, out.trace.find(t => t.id === k)?.unit)}
                       </span>
                     </li>
                   ))}
@@ -194,7 +196,7 @@ export function TryIt({ids}: {ids: string[]}) {
               hint="Each rule that was read, in the order it was evaluated."
             >
               <ol className="space-y-2">
-                {out.trace.map((t: any) => (
+                {out.trace.map(t => (
                   <li key={t.id} className="rounded-md border p-2 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{t.title}</span>
@@ -202,10 +204,9 @@ export function TryIt({ids}: {ids: string[]}) {
                         {t.id}
                       </span>
                       <TierChip tier={t.tier} />
-                      {t.overrides?.length > 0 && (
+                      {(t.overrides?.length ?? 0) > 0 && (
                         <Chip tone="info">
-                          Overrides{' '}
-                          {t.overrides.map((o: any) => o.layer).join(', ')}
+                          Overrides {t.overrides!.map(o => o.layer).join(', ')}
                         </Chip>
                       )}
                     </div>

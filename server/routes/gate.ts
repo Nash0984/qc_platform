@@ -9,7 +9,12 @@
  * Data handled: Session tokens are read from an HttpOnly cookie and looked up hashed; service keys are checked here before any route runs. Error replies never include internal detail.
  * Access: checks sign-in, CSRF and completed multi-factor sign-in for every /api route except the short public list; a session from a State identity provider whose hourly check is due may only sign out until the provider confirms the person again; service keys skip cookies and CSRF but must be valid.
  */
-import type {FastifyInstance, FastifyReply, FastifyRequest} from 'fastify';
+import type {
+  FastifyError,
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+} from 'fastify';
 import {timingSafeEqual} from 'node:crypto';
 import {z} from 'zod';
 import type {Principal} from '../policy/permissions.js';
@@ -45,7 +50,7 @@ export function installGate(
       );
   });
 
-  app.setErrorHandler((err: any, req, reply) => {
+  app.setErrorHandler((err: FastifyError, req, reply) => {
     // SCIM clients read SCIM error bodies (RFC 7644 sec. 3.12), including for a body that fails before any route runs (bad JSON, too large).
     if (req.url.startsWith('/scim/v2/')) {
       const status =
@@ -83,7 +88,7 @@ export function installGate(
       return reply.status(err.status).send({
         error: err.code,
         message: err.message,
-        detail: (err as any).extra,
+        detail: err instanceof DomainError ? err.extra : undefined,
       });
     if (err instanceof z.ZodError)
       return reply.status(400).send({

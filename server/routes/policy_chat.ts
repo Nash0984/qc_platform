@@ -49,10 +49,11 @@ export function registerPolicyChatRoutes(
             : e.answer,
         ),
       );
-    } catch (e: any) {
+    } catch (e) {
+      const err = e as {message?: unknown; status?: number} | undefined;
       send('problem', {
-        message: String(e?.message ?? 'The question could not be answered'),
-        status: e?.status ?? 500,
+        message: String(err?.message ?? 'The question could not be answered'),
+        status: err?.status ?? 500,
       });
     }
     raw.end();

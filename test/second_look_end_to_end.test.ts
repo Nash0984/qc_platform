@@ -26,6 +26,7 @@ import {
   FEATURE_NAMES,
   type FeatureSet,
 } from '../server/domain/second_look_features.js';
+import type {LabelledCase} from '../server/domain/second_look_backtest.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 const FILE = 'blended_delivery_Delaware_2022_2024_budget05.csv';
@@ -48,7 +49,7 @@ test('evidence, gates, approval and monitoring work end to end on realistic inve
         pool.set(c.feature, a);
       }
   const pick = (a: number[]) => a[Math.floor(rnd() * a.length)]!;
-  const cases: any[] = [];
+  const cases: LabelledCase[] = [];
   for (let i = 0; i < 9000; i++) {
     const features = Object.fromEntries(
       FEATURE_NAMES.map(n => [
@@ -77,8 +78,9 @@ test('evidence, gates, approval and monitoring work end to end on realistic inve
     });
   }
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -114,11 +116,10 @@ test('evidence, gates, approval and monitoring work end to end on realistic inve
     '| warnings:',
     r.warnings.length,
     '| precision',
-    JSON.stringify((rec as any).backtest.precision),
+    JSON.stringify(rec.backtest.precision),
   );
   assert.ok(
-    (rec as any).backtest.precision.estimate >
-      (rec as any).backtest.baseRate.estimate,
+    rec.backtest.precision.estimate! > rec.backtest.baseRate.estimate!,
     'flagged cases err more than the base rate',
   );
   assert.equal(

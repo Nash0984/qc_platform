@@ -178,7 +178,7 @@ test('Virginia restates the elderly or disabled limit from 2025-11-01 (active), 
 });
 test('lint: a rule that reuses the id of a rule above must carry an overriding authority', () => {
   const fed = rules.versions('snap.sua.liheap_prorated_over_season')[0];
-  const st = (authority?: any): RuleRecord => ({
+  const st = (authority?: RuleRecord['authority']): RuleRecord => ({
     ...fed,
     jurisdiction: 'MD',
     ...(authority ? {authority} : {}),

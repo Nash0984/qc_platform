@@ -27,7 +27,12 @@ const QA_EW = {
 export async function startQaReview(
   w: {
     P: (email: string) => Promise<Principal>;
-    qa: {reviews(p: Principal, period: string): Promise<{reviews: any[]}>};
+    qa: {
+      reviews(
+        p: Principal,
+        period: string,
+      ): Promise<{reviews: {id: string; caseRef: string}[]}>;
+    };
     reviews: {
       start(p: Principal, id: string, b: unknown): Promise<{caseId: string}>;
     };

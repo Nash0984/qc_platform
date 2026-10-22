@@ -24,11 +24,11 @@ export async function workCaseToDetermination(
   await svc.update(
     rev,
     caseId,
-    {tasks: g.data.tasks.map((t: any) => ({...t, st: 'Done' as const}))},
+    {tasks: g.data.tasks.map(t => ({...t, st: 'Done' as const}))},
     g.summary.version,
   );
   // decide open model suggestions
-  for (const t of g.hitl.filter((x: any) => x.status === 'open'))
+  for (const t of g.hitl.filter(x => x.status === 'open'))
     await svc.decideSuggestion(
       rev,
       t.id,
@@ -45,7 +45,7 @@ export async function workCaseToDetermination(
     g = await svc.get(rev, caseId);
     V = g.variance!;
   }
-  const patch: any = {compReviewed: true};
+  const patch: Record<string, unknown> = {compReviewed: true};
   if (V.over)
     patch.findings = [
       {
@@ -81,7 +81,7 @@ export async function workCase(
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map((d: any) => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
     },
     g.summary.version,
   );

@@ -46,9 +46,9 @@ test('the contract is OpenAPI 3.2.1 and the checked-in file is current', async (
 
 test('every operation has a known tag, and security unless the gate lets it through', async () => {
   const doc = await built;
-  const tags = new Set(TAGS.map(t => t.name));
+  const tags = new Set<string | undefined>(TAGS.map(t => t.name));
   let n = 0;
-  for (const [path, item] of Object.entries<any>(doc.paths))
+  for (const [path, item] of Object.entries(doc.paths))
     for (const m of METHODS) {
       const op = item[m];
       if (!op) continue;
@@ -66,7 +66,7 @@ test('every operation has a known tag, and security unless the gate lets it thro
         );
     }
   assert.ok(n > 300, `expected the whole route table, found ${n}`);
-  const open = Object.entries<any>(doc.paths).flatMap(([path, item]) =>
+  const open = Object.entries(doc.paths).flatMap(([path, item]) =>
     METHODS.filter(m => item[m]?.security?.length === 0).map(
       m => `${m} ${path}`,
     ),

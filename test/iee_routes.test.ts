@@ -12,7 +12,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {apiEnv} from './support.js';
+import {apiEnv, type Jar} from './support.js';
 import {generate} from './iee/composite.js';
 
 process.env.QCP_DATA_KEY = process.env.QCP_DATA_KEY ?? '11'.repeat(32);
@@ -35,7 +35,7 @@ test('mapping lifecycle over the API, then a load under the approved mapping', a
     dir = await e.signin('director@demo.example'),
     rev = await e.signin('reviewer1@demo.example');
   const g = generate('api', 6);
-  const up = (jar: any, extra: object = {}) =>
+  const up = (jar: Jar, extra: object = {}) =>
     e.call(jar, 'POST', '/api/iee/extracts', {
       stateCode: 'DE',
       sourceLabel: 'nightly',

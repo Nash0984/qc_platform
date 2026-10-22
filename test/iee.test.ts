@@ -160,7 +160,7 @@ test('the recompute ignores the agency allotment and reports a difference as a v
     };
     const cmp = compareAllotment(changed, recompute);
     assert.equal(cmp.status, 'variance');
-    assert.equal((cmp as any).recomputedCents, own);
+    assert.equal(cmp.recomputedCents, own);
     const same = compareAllotment(
       {...c, agencyAllotmentCents: {ok: true, value: own}},
       recompute,
@@ -275,8 +275,9 @@ import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
   const e = await apiEnv();
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const mk = async (id: string, role: string): Promise<Principal> => {
     await e.db.query(
       "INSERT INTO users (id, agency_id, email, display_name, kind, status) VALUES ($1,$2,$3,$4,'human','active')",
@@ -325,7 +326,7 @@ test('only a director loads an extract; reading needs iee:read; every refusal is
   await assert.rejects(store.record(adm, input(g)), /no permission/);
   await assert.rejects(store.list(rev), /no permission/);
   await assert.rejects(
-    store.record({...dir, kind: 'service'} as any, input(g)),
+    store.record({...dir, kind: 'service'}, input(g)),
     /no permission/,
   );
   const r = await store.record(dir, input(g));
@@ -335,7 +336,7 @@ test('only a director loads an extract; reading needs iee:read; every refusal is
   assert.ok(
     Number(
       (
-        await e.db.query<any>(
+        await e.db.query<{n: number}>(
           "SELECT count(*)::int n FROM audit_log WHERE action LIKE 'iee.%' AND outcome='deny'",
         )
       ).rows[0].n,
@@ -352,8 +353,8 @@ test('loading the same bytes again is recognised and writes nothing; changed byt
   assert.equal(b.id, a.id);
   assert.equal(
     Number(
-      (await e.db.query<any>('SELECT count(*)::int n FROM iee_cases')).rows[0]
-        .n,
+      (await e.db.query<{n: number}>('SELECT count(*)::int n FROM iee_cases'))
+        .rows[0].n,
     ),
     8,
   );
@@ -392,9 +393,13 @@ test('rejected rows are recorded by reason and line only, never by content', asy
   const r = await store.record(dir, input(bad));
   assert.equal(r.nRejects, 2);
   const rows = (
-    await e.db.query<any>('SELECT * FROM iee_rejects WHERE extract_id=$1', [
-      r.id,
-    ])
+    await e.db.query<{
+      id: string;
+      extract_id: string;
+      source: string;
+      line_no: number | null;
+      reason: string;
+    }>('SELECT * FROM iee_rejects WHERE extract_id=$1', [r.id])
   ).rows;
   assert.ok(
     !JSON.stringify(rows).includes('secret') &&
@@ -407,7 +412,7 @@ test('a test-only mapping is refused in a production deployment', async () => {
   const dir = await mk('iee-dir5', 'qc_director');
   const prod = new IeeExtractStore(
     e.db,
-    {...e.cfg, environment: 'production'} as any,
+    {...e.cfg, environment: 'production'},
     e.audit,
   );
   await assert.rejects(prod.record(dir, input(generate('t', 2))), /test-only/);
@@ -416,7 +421,32 @@ test('a test-only mapping is refused in a production deployment', async () => {
 test('the extra check list reads the case record: facts the IEE supplied are used, facts it did not stay unavailable', async () => {
   const {e} = await world();
   const t = (
-    await e.db.query<any>(
+    await e.db.query<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: string;
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: unknown;
+      due_date: unknown;
+      data: string;
+      item8: number | null;
+      error_amount: number | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: string;
+    }>(
       'SELECT * FROM cases WHERE reviewer_id IS NOT NULL ORDER BY case_number LIMIT 1',
     )
   ).rows[0];
@@ -445,7 +475,7 @@ test('the extra check list reads the case record: facts the IEE supplied are use
     married: {ok: true as const, value: true},
     bbce: {ok: true as const, value: true},
   };
-  const mkCase = async (data: any) => {
+  const mkCase = async (data: Record<string, unknown>) => {
     const id = randomUUID();
     await e.db.query(
       'INSERT INTO cases (id, agency_id, review_no, case_number, case_type, sample_month, office, stage, reviewer_id, due_date, data) VALUES ($1,$2,$3,$4,$5,$6,$7,0,$8,$9,$10)',
@@ -474,8 +504,8 @@ test('the extra check list reads the case record: facts the IEE supplied are use
     model,
     'job:second_look',
   );
-  const fa = (a as any).features,
-    fb = (b as any).features;
+  const fa = a.features,
+    fb = b.features;
   assert.equal(fa.married, 1);
   assert.equal(fa.bbce_state_i, 1);
   assert.equal(fb.married, null);
@@ -485,7 +515,7 @@ test('the extra check list reads the case record: facts the IEE supplied are use
     model,
     'job:second_look',
   );
-  assert.equal((bad as any).features.married, null);
+  assert.equal(bad.features.married, null);
 });
 
 // ---- static proofs ----
@@ -555,19 +585,16 @@ test('the State utility anchor comes from the platform rules for that State and 
         rules,
         scope: {rulesInForceOn: '2026-10-01', jurisdiction: 'ZZ'},
       }),
-    (e: any) => e.code === 'unknown_jurisdiction',
+    (e: {code?: string}) => e.code === 'unknown_jurisdiction',
     'a jurisdiction that is not in the list stops the run; it is never treated as an empty rule set',
   );
   const planted = {...c, suaAnchorCents: {ok: true as const, value: 1}};
-  assert.equal(
-    (
-      withStateParameters(planted, {
-        rules,
-        scope: {rulesInForceOn: '2026-10-01', jurisdiction: 'CA'},
-      }).suaAnchorCents as any
-    ).value,
-    1,
-  );
+  const sua = withStateParameters(planted, {
+    rules,
+    scope: {rulesInForceOn: '2026-10-01', jurisdiction: 'CA'},
+  }).suaAnchorCents;
+  assert.ok(sua.ok);
+  assert.equal(sua.value, 1);
   const noHh = {...c, householdSize: {ok: false as const, reason: 'blank'}};
   assert.deepEqual(
     withStateParameters(noHh, {

@@ -64,9 +64,19 @@ const when = (iso: string) =>
     timeStyle: 'short',
   });
 
+type Notice = {
+  id: string;
+  kind: string;
+  signal: string;
+  message: string;
+  happenedAt: string;
+  acknowledgedAt: string | null;
+  acknowledgedBy: string | null;
+};
+
 export default function SecurityNotices() {
   const [open, setOpen] = useState(true);
-  const {data, error, loading, reload} = useApi<any[]>(
+  const {data, error, loading, reload} = useApi<Notice[]>(
     `/api/security/notices${open ? '?open=1' : ''}`,
   );
   if (loading) return <Loading />;

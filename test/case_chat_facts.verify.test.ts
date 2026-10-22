@@ -112,7 +112,7 @@ test('X-19.11: a proposed household fact changes no figure and no version until 
     statement: 'The household said it will not cooperate.',
   });
   assert.deepEqual(await snap(w), before, 'proposing changes nothing');
-  const listed = (await w.facts.list(w.r1, w.caseId)) as any[];
+  const listed = await w.facts.list(w.r1, w.caseId);
   assert.equal(listed.length, 1);
   assert.equal(listed[0].status, 'proposed');
 
@@ -121,8 +121,5 @@ test('X-19.11: a proposed household fact changes no figure and no version until 
   assert.equal(after.refuses, true);
   assert.equal(after.stateAllot, 0, 'a household that refuses is ineligible');
   assert.equal(after.version, before.version + 1);
-  assert.equal(
-    ((await w.facts.list(w.r1, w.caseId)) as any[])[0].status,
-    'confirmed',
-  );
+  assert.equal((await w.facts.list(w.r1, w.caseId))[0].status, 'confirmed');
 });

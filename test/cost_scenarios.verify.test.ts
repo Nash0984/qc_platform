@@ -190,8 +190,11 @@ test('X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 
   const e = await apiEnv();
   const P = async (m: string) =>
     e.auth.principalOf(
-      (await e.db.query<any>('SELECT id FROM users WHERE email=$1', [m]))
-        .rows[0].id,
+      (
+        await e.db.query<{id: string}>('SELECT id FROM users WHERE email=$1', [
+          m,
+        ])
+      ).rows[0].id,
       2,
       new Date(),
     );
@@ -206,14 +209,17 @@ test('X-8.2: a case number too long for SNAP-QCS stops the transmittal with the 
     'C-123456789',
   ]);
   const reviewNo = (
-    await e.db.query<any>('SELECT review_no FROM cases WHERE id=$1', [c.id])
+    await e.db.query<{review_no: string}>(
+      'SELECT review_no FROM cases WHERE id=$1',
+      [c.id],
+    )
   ).rows[0].review_no;
   await assert.rejects(
     e.svc.draftTransmittal(dir, 2026),
-    (x: any) =>
+    (x: {code?: string; status?: number; extra?: string[]}) =>
       x.code === 'export_invalid' &&
       x.status === 422 &&
-      x.extra.includes(
+      x.extra!.includes(
         `Review ${reviewNo}: case number is longer than 10 characters`,
       ),
   );

@@ -15,6 +15,7 @@ import {bootWorld} from './support.js';
 import {seedDemo} from '../tools/demo/seed.js';
 import {AlertService} from '../server/domain/alerts.js';
 import {CorrectiveActionService} from '../server/domain/corrective_actions.js';
+import type {Db} from '../server/db/client.js';
 import type {Principal} from '../server/policy/permissions.js';
 
 async function world() {
@@ -31,14 +32,14 @@ async function world() {
     ids: seeded.ids as Record<string, string>,
   };
 }
-const rows = async (w: any, sql: string, args: unknown[] = []) =>
-  ((await w.db.query(sql, args)) as any).rows;
+const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>
+  (await w.db.query(sql, args)).rows;
 
 test('X-14.1: a deadline trigger the State sets flags a test case, and only that case', async () => {
   const w = await world();
   const admin = await w.P('admin@demo.example');
   const r1 = await w.P('reviewer1@demo.example');
-  const cs = (await w.svc.list(r1)) as any[];
+  const cs = await w.svc.list(r1);
   assert.ok(cs.length >= 2);
   await w.db.query('UPDATE cases SET due_date=$2 WHERE id=$1', [
     cs[0].id,
@@ -114,7 +115,7 @@ test("X-14.1: an overdue plan nobody acknowledges escalates to a manager after t
     '2 hours is too early to escalate',
   );
   await w.alerts.evaluate(new Date(Date.now() + 26 * 3600_000));
-  const boss = (await w.alerts.inbox(director)) as any[];
+  const boss = await w.alerts.inbox(director);
   assert.equal(boss.length, 1);
   assert.equal(
     boss[0].message,

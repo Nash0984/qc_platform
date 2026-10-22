@@ -90,7 +90,13 @@ export class QaReportService {
     }
     const r = Range.parse(query);
     const done = stageMarks(this.cfg).cleared;
-    const rows = await q<any>(
+    const rows = await q<{
+      period: string;
+      worker_ref: string;
+      office: string;
+      unit: string;
+      errors: number;
+    }>(
       this.db,
       `SELECT v.period, v.worker_ref, c.office, COALESCE(s.display_name, 'No unit') AS unit,
         (SELECT count(*)::int FROM qa_errors e WHERE e.review_id=v.id) AS errors
@@ -98,7 +104,7 @@ export class QaReportService {
       WHERE v.agency_id=$1 AND c.stage>=$2 AND ($3::text IS NULL OR v.period>=$3) AND ($4::text IS NULL OR v.period<=$4)`,
       [this.cfg.agencyId, done, r.from ?? null, r.to ?? null],
     );
-    const by = (key: (x: any) => string) =>
+    const by = (key: (x: (typeof rows)[number]) => string) =>
       rates(
         rows.map(x => ({
           key: key(x),

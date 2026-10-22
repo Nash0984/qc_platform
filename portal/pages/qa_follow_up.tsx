@@ -48,8 +48,51 @@ const pct = (r: number | null) =>
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const today = () => new Date().toISOString().slice(0, 10);
 
+type QaError = {
+  id: string;
+  due: string;
+  status: string;
+  workerRef: string;
+  office: string;
+  element: string;
+  amountCents: number;
+  cause: string;
+  correction?: string | null;
+};
+type RateRow = {
+  key: string;
+  reviews: number;
+  withError: number;
+  rate: number | null;
+};
+type QaReport = {
+  trend: RateRow[];
+  byOffice: RateRow[];
+  byUnit: RateRow[];
+  byWorker: RateRow[];
+  byCause: {cause: string; n: number}[];
+};
+type Accountable = {
+  corrections: {
+    owner: string;
+    open: number;
+    late: number;
+    oldestDays: number;
+  }[];
+  plans: {
+    id: string;
+    title: string;
+    owner?: string | null;
+    status: string;
+    due?: string | null;
+    late?: boolean;
+    ageDays: number;
+  }[];
+};
+type QaCause = {id: string; name: string; active: boolean};
+
 function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
-  const rows = useApi<any[]>(url);
+  const rows = useApi<QaError[]>(url);
   const [open, setOpen] = useState<string | null>(null);
   const [text, setText] = useState('');
   const chk = useCheck([
@@ -147,7 +190,13 @@ function Corrections({url, empty}: {url: string; empty: React.ReactNode}) {
   );
 }
 
-function RateTable({title, rows}: {title: string; rows: any[]}) {
+function RateTable({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: RateRow[] | undefined;
+}) {
   return (
     <div className="mb-4 overflow-x-auto">
       <h3 className="mb-1 text-lg font-bold">{title}</h3>
@@ -182,7 +231,7 @@ function RateTable({title, rows}: {title: string; rows: any[]}) {
 function Rates() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const r = useApi<any>(
+  const r = useApi<QaReport>(
     `/api/qa/report?${from ? `from=${from}&` : ''}${to ? `to=${to}` : ''}`,
     [from, to],
   );
@@ -208,16 +257,16 @@ function Rates() {
         An error rate is finished QA reviews with at least one recorded error,
         over all finished QA reviews. Office stands in for locality.
       </p>
-      <RateTable title="By month" rows={r.data.trend} />
-      <RateTable title="By office" rows={r.data.byOffice} />
-      <RateTable title="By unit" rows={r.data.byUnit} />
-      <RateTable title="By worker" rows={r.data.byWorker} />
+      <RateTable title="By month" rows={r.data!.trend} />
+      <RateTable title="By office" rows={r.data!.byOffice} />
+      <RateTable title="By unit" rows={r.data!.byUnit} />
+      <RateTable title="By worker" rows={r.data!.byWorker} />
       <h3 className="mb-1 text-lg font-bold">Errors by cause</h3>
-      {!r.data.byCause.length ? (
+      {!r.data!.byCause.length ? (
         <Empty>No errors recorded.</Empty>
       ) : (
         <ul className="list-disc pl-5">
-          {r.data.byCause.map((c: any) => (
+          {r.data!.byCause.map(c => (
             <li key={c.cause}>
               {c.cause}: {c.n}
             </li>
@@ -229,13 +278,13 @@ function Rates() {
 }
 
 function Accountability() {
-  const a = useApi<any>('/api/qa/accountability');
+  const a = useApi<Accountable>('/api/qa/accountability');
   if (a.loading) return <Loading />;
   if (a.error) return <ErrorBox e={a.error} />;
   return (
     <div>
       <h3 className="mb-1 text-lg font-bold">Corrections owed, by person</h3>
-      {!a.data.corrections.length ? (
+      {!a.data!.corrections.length ? (
         <Empty>No open QA corrections.</Empty>
       ) : (
         <div className="mb-4 overflow-x-auto">
@@ -249,7 +298,7 @@ function Accountability() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {a.data.corrections.map((c: any) => (
+              {a.data!.corrections.map(c => (
                 <TableRow key={c.owner}>
                   <TableCell>{c.owner}</TableCell>
                   <TableCell>{c.open}</TableCell>
@@ -264,7 +313,7 @@ function Accountability() {
       <h3 className="mb-1 text-lg font-bold">
         Corrective action plans not yet closed
       </h3>
-      {!a.data.plans.length ? (
+      {!a.data!.plans.length ? (
         <Empty>No open plans.</Empty>
       ) : (
         <div className="overflow-x-auto">
@@ -279,7 +328,7 @@ function Accountability() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {a.data.plans.map((x: any) => (
+              {a.data!.plans.map(x => (
                 <TableRow key={x.id}>
                   <TableCell>{x.title}</TableCell>
                   <TableCell>{x.owner ?? 'No owner named'}</TableCell>
@@ -300,7 +349,7 @@ function Accountability() {
 }
 
 function Causes() {
-  const c = useApi<any[]>('/api/qa/causes?all=1');
+  const c = useApi<QaCause[]>('/api/qa/causes?all=1');
   const [name, setName] = useState('');
   const chk = useCheck([
     ['name', name.trim().length >= 2, 'Enter a cause of at least 2 characters'],
@@ -316,7 +365,7 @@ function Causes() {
       err(e);
     }
   };
-  const flip = async (x: any) => {
+  const flip = async (x: QaCause) => {
     try {
       await api('PUT', `/api/qa/causes/${x.id}`, {active: !x.active});
       void c.reload();
@@ -363,7 +412,7 @@ function Causes() {
 export default function QaFollowUp({go}: {go?: (to: string) => void}) {
   const manage = has('sample:manage');
   // While no QA error exists, the rate and accountability tabs would only repeat "nothing yet", so they stay hidden.
-  const any = useApi<any[]>(manage ? '/api/qa/errors' : null);
+  const any = useApi<QaError[]>(manage ? '/api/qa/errors' : null);
   const none = manage && !any.loading && !any.error && !any.data?.length;
   const [tab, setTab] = useUrlTab(
     'errors',

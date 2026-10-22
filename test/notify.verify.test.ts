@@ -27,6 +27,8 @@ import {
   OpenSourceProvider,
   openProviderFromEnv,
 } from '../server/domain/notify/open_providers.js';
+import type {AddressInfo} from 'node:net';
+import type {AgencyConfig} from '../server/config.js';
 
 const consoleP = new ConsoleProvider('unused-secret');
 registerProvider(consoleP);
@@ -53,7 +55,9 @@ const REMINDER = {
 async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.notifications!.provider = provider;
-    c.notifications!.reminders = reminders as any;
+    c.notifications!.reminders = reminders as NonNullable<
+      AgencyConfig['notifications']
+    >['reminders'];
   });
   const seeded = await seedDemo(db, cfg, auth, svc, 3);
   const admin = await auth.principalOf(
@@ -63,7 +67,7 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
   );
   const n = new NotificationService(db, cfg, audit);
   const caseRows = (
-    await db.query<any>(
+    await db.query<{id: string; case_number: string}>(
       'SELECT id, case_number FROM cases ORDER BY case_number LIMIT 3',
     )
   ).rows as {id: string; case_number: string}[];
@@ -101,7 +105,14 @@ async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
       timezone: 'America/New_York',
     });
   const list = async (caseRef: string) =>
-    ((await n.list(admin, caseRef)) as any[])
+    (
+      (await n.list(admin, caseRef)) as {
+        channel: string;
+        milestone: string;
+        sendAfter: string;
+        status: string;
+      }[]
+    )
       .map(m => ({
         channel: m.channel,
         milestone: m.milestone.replace(/^letter:[0-9a-f-]+:/, ''),
@@ -266,11 +277,11 @@ test('DE-5.6: the provider named in configuration is the one that sends; changin
   // Negative: no name, or a name nobody registered, never falls back to another sender.
   assert.throws(
     () => resolveProvider(undefined),
-    (e: any) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
   );
   assert.throws(
     () => resolveProvider('gamma'),
-    (e: any) => e.code === 'PROVIDER_UNKNOWN',
+    (e: {code?: string}) => e.code === 'PROVIDER_UNKNOWN',
   );
 });
 
@@ -324,16 +335,22 @@ function fakeSmtp(): Promise<{
   });
   return new Promise(res =>
     server.listen(0, '127.0.0.1', () =>
-      res({server, port: (server.address() as any).port, mails}),
+      res({server, port: (server.address() as AddressInfo).port, mails}),
     ),
   );
 }
 
 test("DE-5.6: the open-source provider sends email through the State's SMTP server and text through its gateway, from settings alone", async () => {
   const smtp = await fakeSmtp();
-  const calls: {url: string; init: any}[] = [];
+  const calls: {
+    url: string;
+    init: {method: string; headers: Record<string, string>; body: string};
+  }[] = [];
   let gatewayOk = true;
-  const fetcher = (async (url: string, init: any) => {
+  const fetcher = (async (
+    url: string,
+    init: (typeof calls)[number]['init'],
+  ) => {
     calls.push({url, init});
     return gatewayOk
       ? {ok: true, json: async () => ({id: 'gw-77'})}
@@ -398,7 +415,11 @@ test("DE-5.6: the open-source provider sends email through the State's SMTP serv
     const f = await w.n.dispatchDue(new Date('2026-10-14T16:01:00Z'));
     assert.deepEqual([f.sent, f.failed], [0, 1]);
     const row = (
-      await w.db.query<any>(
+      await w.db.query<{
+        status: string;
+        attempts: number;
+        last_error: string | null;
+      }>(
         "SELECT status, attempts, last_error FROM notification_messages WHERE milestone='m-again'",
       )
     ).rows[0];
@@ -434,7 +455,7 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
   assert.throws(
     () =>
       openProviderFromEnv({SMS_GATEWAY_URL: 'http://gateway.test/send'}, []),
-    (e: any) => e.code === 'OUTBOUND_HOST_BLOCKED',
+    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
   );
   assert.throws(
     () =>
@@ -442,11 +463,14 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
         {SMTP_URL: 'smtp://mail.elsewhere.example:25'},
         hosts,
       ),
-    (e: any) => e.code === 'OUTBOUND_HOST_BLOCKED',
+    (e: {code?: string}) => e.code === 'OUTBOUND_HOST_BLOCKED',
   );
   const textOnly = new OpenSourceProvider(
     {smsUrl: 'http://gateway.test/send', outboundHosts: hosts},
-    (async () => ({ok: true, json: async () => ({})})) as any,
+    (async () => ({
+      ok: true,
+      json: async () => ({}),
+    })) as unknown as typeof fetch,
   );
   await assert.rejects(
     textOnly.send({
@@ -455,7 +479,7 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
       language: 'en',
       channel: 'email',
     }),
-    (e: any) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
   );
   const mailOnly = new OpenSourceProvider({
     smtpUrl: 'smtp://127.0.0.1:1',
@@ -469,10 +493,10 @@ test('DE-5.6: the open-source provider is built only from the settings present, 
       language: 'en',
       channel: 'sms',
     }),
-    (e: any) => e.code === 'PROVIDER_NOT_CONFIGURED',
+    (e: {code?: string}) => e.code === 'PROVIDER_NOT_CONFIGURED',
   );
   await assert.rejects(
     mailOnly.send({to: 'x', body: 'x', language: 'en', channel: 'voice'}),
-    (e: any) => e.code === 'CHANNEL_UNSUPPORTED',
+    (e: {code?: string}) => e.code === 'CHANNEL_UNSUPPORTED',
   );
 });

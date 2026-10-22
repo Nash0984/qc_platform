@@ -158,11 +158,22 @@ export class Audit {
     brokenAtSeq?: number;
     reason?: string;
   }> {
-    const rows = await q<any>(
-      this.db,
-      'SELECT * FROM audit_log WHERE agency_id=$1 ORDER BY seq ASC',
-      [this.agencyId],
-    );
+    const rows = await q<{
+      seq: number;
+      agency_id: string;
+      ts: Date;
+      actor_id: string | null;
+      actor_roles: string | null;
+      action: string;
+      resource_type: string | null;
+      resource_id: string | null;
+      outcome: string;
+      detail: string;
+      prev_hash: string;
+      hash: string;
+    }>(this.db, 'SELECT * FROM audit_log WHERE agency_id=$1 ORDER BY seq ASC', [
+      this.agencyId,
+    ]);
     let prev = GENESIS;
     for (const r of rows) {
       if (r.prev_hash !== prev)
@@ -197,7 +208,18 @@ export class Audit {
   }
 
   async recent(limit = 200) {
-    return q(
+    return q<{
+      seq: number;
+      ts: Date;
+      actor_id: string | null;
+      actor_roles: string | null;
+      action: string;
+      resource_type: string | null;
+      resource_id: string | null;
+      outcome: string;
+      detail: string;
+      hash: string;
+    }>(
       this.db,
       'SELECT seq, ts, actor_id, actor_roles, action, resource_type, resource_id, outcome, detail, hash FROM audit_log WHERE agency_id=$1 ORDER BY seq DESC LIMIT $2',
       [this.agencyId, limit],

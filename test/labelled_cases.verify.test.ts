@@ -276,7 +276,7 @@ test('X-16.40: a QC-verified value handed in as a feature input is refused', () 
         result: calc(ew, P),
         cert: {},
         sq,
-      } as any),
+      } as unknown as Parameters<typeof secondLookFeatures>[0]),
     /certified figures only\. Remove: sq\./,
   );
   assert.throws(
@@ -287,7 +287,7 @@ test('X-16.40: a QC-verified value handed in as a feature input is refused', () 
         cert: {},
         verified: sq,
         reviewer: {},
-      } as any),
+      } as unknown as Parameters<typeof secondLookFeatures>[0]),
     /Remove: verified, reviewer\./,
   );
 });
