@@ -257,7 +257,7 @@ test('Jurisdiction comparison API: needs a session, a listed jurisdiction and a 
   );
   assert.equal(r.status, 200);
   const row = r.json.rules.find(
-    (x: any) => x.id === 'snap.state.de.cert_max_months',
+    (x: {id: string}) => x.id === 'snap.state.de.cert_max_months',
   );
   assert.equal(row.floorId, 'snap.cert.max_months_standard');
   assert.equal(row.value, 12);

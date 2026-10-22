@@ -86,8 +86,37 @@ export default function Hearings() {
   );
 }
 
+type Hearing = {
+  id: string;
+  reviewNo: string;
+  status: string;
+  noticeDate: string;
+  requestedOn: string;
+  finalActionDue: string;
+  overdue?: boolean;
+  aidPending: string;
+  frozenBenefit?: number | string | null;
+  scheduledFor?: string | null;
+  officer?: string | null;
+  continuances?: number;
+  outcome?: string | null;
+  complianceDue?: string | null;
+  compliedOn?: string | null;
+  complianceOverdue?: boolean;
+  interpreterRequestId?: string | null;
+  openContinuances?: {id: string; reason: string}[];
+};
+type NoticeRow = {
+  id: string;
+  reviewNo: string;
+  kind: string;
+  noticeDate: string;
+  effectiveDate?: string | null;
+  hasHearing?: boolean;
+};
+
 function List({toNotices}: {toNotices: () => void}) {
-  const {data, error, loading, reload} = useApi<any[]>('/api/hearings');
+  const {data, error, loading, reload} = useApi<Hearing[]>('/api/hearings');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   return !data?.length ? (
@@ -125,7 +154,7 @@ function List({toNotices}: {toNotices: () => void}) {
   );
 }
 
-function Row({h, reload}: {h: any; reload: () => void}) {
+function Row({h, reload}: {h: Hearing; reload: () => void}) {
   const [f, setF] = useState({
     date: '',
     officer: '',
@@ -370,7 +399,7 @@ function Row({h, reload}: {h: any; reload: () => void}) {
         </div>
       )}
       {manage &&
-        (h.openContinuances ?? []).map((k: any) => (
+        (h.openContinuances ?? []).map(k => (
           <Form
             key={k.id}
             className="mt-2 rounded border p-2"
@@ -526,7 +555,7 @@ function Row({h, reload}: {h: any; reload: () => void}) {
 }
 
 function Notices() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/notices');
+  const {data, error, loading, reload} = useApi<NoticeRow[]>('/api/notices');
   const [f, setF] = useState({
     caseId: '',
     kind: 'adverse_action',
@@ -557,7 +586,9 @@ function Notices() {
   };
   const ask = async (anchorId: string) => {
     try {
-      const r: any = await api('POST', '/api/hearings', {anchorId});
+      const r = await api<{aidPending: string}>('POST', '/api/hearings', {
+        anchorId,
+      });
       toast.success(
         r.aidPending === 'active'
           ? 'Request taken. The benefit is held.'
@@ -696,7 +727,9 @@ const LABELS: [string, string, string][] = [
   ['maxContinuances', 'Most times a hearing can be moved', ''],
 ];
 function Settings() {
-  const {data, error, loading, reload} = useApi<any>('/api/notice-settings');
+  const {data, error, loading, reload} = useApi<
+    Record<string, number | string | null>
+  >('/api/notice-settings');
   const [v, setV] = useState<Record<string, string>>({});
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;

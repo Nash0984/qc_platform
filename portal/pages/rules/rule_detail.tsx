@@ -31,13 +31,14 @@ import {
   span,
 } from './rule_display';
 import {TierChip} from './tier_chip';
+import type {RuleVersion} from './rule_display';
 
 function Version({
   v,
   onPropose,
 }: {
-  v: any;
-  onPropose?: (mode: 'revise' | 'new', v: any) => void;
+  v: RuleVersion;
+  onPropose?: (mode: 'revise' | 'new', v: RuleVersion) => void;
 }) {
   const h = HASH[v.hash];
   return (
@@ -89,10 +90,10 @@ function Version({
         <dd>{UNIT_WORDS[v.unit] ?? v.unit}</dd>
         <dt className="text-muted-foreground">Type</dt>
         <dd>{KIND_WORDS[v.kind] ?? v.kind}</dd>
-        {v.inputs?.length > 0 && (
+        {(v.inputs?.length ?? 0) > 0 && (
           <>
             <dt className="text-muted-foreground">Reads</dt>
-            <dd className="mono break-all text-xs">{v.inputs.join(', ')}</dd>
+            <dd className="mono break-all text-xs">{v.inputs!.join(', ')}</dd>
           </>
         )}
         <dt className="text-muted-foreground">Citation</dt>
@@ -168,7 +169,7 @@ function Version({
           className="mt-3 list-disc space-y-0.5 rounded-sm bg-bad-soft p-2 pl-6 text-sm text-bad"
           aria-label="Problems with this rule"
         >
-          {v.problems.map((p: string) => (
+          {v.problems.map(p => (
             <li key={p}>{p}</li>
           ))}
         </ul>
@@ -185,9 +186,9 @@ export function RuleDetail({
 }: {
   id: string | null;
   onClose: () => void;
-  onPropose: (mode: 'revise' | 'new', v: any) => void;
+  onPropose: (mode: 'revise' | 'new', v: RuleVersion) => void;
 }) {
-  const {data, error, loading} = useApi<any>(
+  const {data, error, loading} = useApi<{versions: RuleVersion[]}>(
     id ? `/api/rules/${encodeURIComponent(id)}` : null,
   );
   return (
@@ -211,14 +212,13 @@ export function RuleDetail({
         <div className="space-y-3 px-4 pb-6">
           {loading && <Loading />}
           {error && <ErrorBox e={error} />}
-          {data &&
-            data.versions.some((v: any) => v.source.tier >= 2 && v.inForce) && (
-              <Banner tone="warn">
-                A version in force is not checked against a primary source. Do
-                not rely on it for a finding.
-              </Banner>
-            )}
-          {data?.versions.map((v: any) => (
+          {data && data.versions.some(v => v.source.tier >= 2 && v.inForce) && (
+            <Banner tone="warn">
+              A version in force is not checked against a primary source. Do not
+              rely on it for a finding.
+            </Banner>
+          )}
+          {data?.versions.map(v => (
             <Version
               key={`${v.layer}|${v.jurisdiction}|${v.office}|${v.effective.from}`}
               v={v}

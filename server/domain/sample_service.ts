@@ -167,7 +167,11 @@ export class SampleService {
       let added = 0,
         skipped = 0;
       for (const r of b.records) {
-        const ex = await one<any>(
+        const ex = await one<{
+          sample_month: string;
+          case_type: 'Active' | 'Negative';
+          case_number: string;
+        }>(
           tx,
           'SELECT sample_month, case_type, case_number FROM sample_list WHERE agency_id=$1 AND review_no=$2',
           [this.t, r.reviewNo],
@@ -282,18 +286,34 @@ export class SampleService {
       )
     )
       return this.deny(p, 'sample.plan.read', 'statewide access is required');
-    const plan = await one<any>(
+    const plan = await one<{
+      agency_id: string;
+      fiscal_year: number;
+      case_type: 'Active' | 'Negative';
+      avg_monthly_caseload: number;
+      formula: 'standard' | 'reduced';
+      required_annual: number;
+      rule_id: string;
+      rule_tier: number;
+      reliability_statement: boolean;
+      set_by: string;
+      set_at: Date;
+    }>(
       this.db,
       'SELECT * FROM sample_plans WHERE agency_id=$1 AND fiscal_year=$2 AND case_type=$3',
       [this.t, fiscalYear, caseType],
     );
     const months = monthsOfFiscalYear(fiscalYear);
-    const frames = await q<any>(
+    const frames = await q<{sample_month: string; universe_size: number}>(
       this.db,
       'SELECT sample_month, universe_size FROM sample_frames WHERE agency_id=$1 AND case_type=$2 AND sample_month = ANY($3)',
       [this.t, caseType, months],
     );
-    const list = await q<any>(
+    const list = await q<{
+      sample_month: string;
+      listed: number;
+      received: number;
+    }>(
       this.db,
       'SELECT sample_month, count(*)::int AS listed, count(case_id)::int AS received FROM sample_list WHERE agency_id=$1 AND case_type=$2 AND sample_month = ANY($3) GROUP BY sample_month',
       [this.t, caseType, months],
@@ -368,7 +388,7 @@ export class SampleService {
       f => fiscalYearOf(f.sampleMonth) === fiscalYear,
     );
     const unrated = facts.filter(f => !f.rated).length;
-    const frames = await q<any>(
+    const frames = await q<{sample_month: string; universe_size: number}>(
       this.db,
       "SELECT sample_month, universe_size FROM sample_frames WHERE agency_id=$1 AND case_type='Active' AND sample_month = ANY($2)",
       [this.t, monthsOfFiscalYear(fiscalYear)],

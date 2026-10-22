@@ -80,14 +80,24 @@ export class IeeRecompute {
       throw new DomainError('invalid', 'Give the two-letter State code', 400);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sampleMonth))
       throw new DomainError('invalid', 'Give the sample month as YYYY-MM', 400);
-    const ex = await one<any>(
-      this.db,
-      'SELECT * FROM iee_extracts WHERE id=$1 AND agency_id=$2',
-      [extractId, this.cfg.agencyId],
-    );
+    const ex = await one<{
+      id: string;
+      agency_id: string;
+      source_label: string;
+      mapping_id: string;
+      mapping_version: number;
+      files_sha256: string;
+      n_cases: number;
+      n_rejects: number;
+      loaded_by: string;
+      loaded_at: Date;
+    }>(this.db, 'SELECT * FROM iee_extracts WHERE id=$1 AND agency_id=$2', [
+      extractId,
+      this.cfg.agencyId,
+    ]);
     if (!ex) throw new DomainError('not_found', 'No such extract', 404);
     const state = stateCode.toUpperCase();
-    const reg = await one<any>(
+    const reg = await one<{state_code: string}>(
       this.db,
       "SELECT state_code FROM iee_mappings WHERE agency_id=$1 AND status IN ('active','superseded') AND (mapping::jsonb->>'id')=$2 AND (mapping::jsonb->>'version')::int=$3 LIMIT 1",
       [this.cfg.agencyId, ex.mapping_id, ex.mapping_version],
@@ -194,7 +204,16 @@ export class IeeRecompute {
   async resume(p: Principal, runId: string): Promise<RunRow> {
     if (!this.canRun(p))
       return this.deny(p, 'iee.recompute', 'no permission to run a recompute');
-    const run = await one<any>(
+    const run = await one<{
+      id: string;
+      agency_id: string;
+      extract_id: string;
+      state_code: string;
+      sample_month: string;
+      n_cases: number;
+      run_by: string;
+      run_at: Date;
+    }>(
       this.db,
       'SELECT * FROM iee_recompute_runs WHERE id=$1 AND agency_id=$2',
       [runId, this.cfg.agencyId],
@@ -203,7 +222,7 @@ export class IeeRecompute {
     const rules = await QcRules.fromDb(this.db, run.state_code);
     const ctx = rules.context(run.sample_month);
     for (;;) {
-      const todo = await q<any>(
+      const todo = await q<{case_key: string; canonical: string}>(
         this.db,
         'SELECT c.case_key, c.canonical FROM iee_cases c WHERE c.extract_id=$1 AND NOT EXISTS (SELECT 1 FROM iee_recompute_results r WHERE r.run_id=$2 AND r.case_key=c.case_key) ORDER BY c.case_key LIMIT $3',
         [run.extract_id, runId, BATCH],
@@ -242,8 +261,18 @@ export class IeeRecompute {
     return this.shape(run);
   }
 
-  private async shape(run: any): Promise<RunRow> {
-    const rows = await q<any>(
+  private async shape(run: {
+    id: string;
+    extract_id: string;
+    state_code: string;
+    sample_month: string;
+    n_cases: number;
+    run_at: Date;
+  }): Promise<RunRow> {
+    const rows = await q<{
+      status: 'match' | 'variance' | 'unavailable' | 'error';
+      n: number;
+    }>(
       this.db,
       'SELECT status, count(*)::int n FROM iee_recompute_results WHERE run_id=$1 GROUP BY status',
       [run.id],
@@ -270,7 +299,16 @@ export class IeeRecompute {
         'iee.recompute.read',
         'no permission to read recompute runs',
       );
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      extract_id: string;
+      state_code: string;
+      sample_month: string;
+      n_cases: number;
+      run_by: string;
+      run_at: Date;
+    }>(
       this.db,
       'SELECT * FROM iee_recompute_runs WHERE extract_id=$1 AND agency_id=$2 ORDER BY run_at DESC, id',
       [extractId, this.cfg.agencyId],
@@ -298,7 +336,16 @@ export class IeeRecompute {
         'iee.recompute.read',
         'no permission to read recompute runs',
       );
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      run_id: string;
+      case_key: string;
+      status: 'match' | 'variance' | 'unavailable' | 'error';
+      recomputed_cents: number | null;
+      agency_cents: number | null;
+      difference_cents: number | null;
+      detail: string | null;
+    }>(
       this.db,
       "SELECT r.* FROM iee_recompute_results r JOIN iee_recompute_runs u ON u.id=r.run_id WHERE r.run_id=$1 AND u.agency_id=$2 AND r.status<>'match' ORDER BY r.status, abs(coalesce(r.difference_cents,0)) DESC, r.case_key LIMIT 1000",
       [runId, this.cfg.agencyId],

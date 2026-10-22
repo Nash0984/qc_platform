@@ -4,13 +4,12 @@ The product runs on Postgres 18. Development and tests use an embedded copy (PGl
 
 ## Connecting
 
-| Setting               | Value                                                                                                                                                                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | The agency's **app login**, at Neon's pooled address (host ends in `-pooler`). The running server uses it.                                                                                                                                                          |
-| `DATABASE_URL_DIRECT` | The **migration login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the migration login, and the migration lock needs one fixed connection.                                                                                    |
-| `DATABASE_TRANSPORT`  | `tcp` (default): node-postgres over port 5432, Neon's advice for a long-running server ([Neon, choosing a connection method](https://neon.com/docs/connect/choose-connection)). `websocket`: Neon's driver over port 443, for a network that allows only HTTPS out. |
-| `DATABASE_POOL_MAX`   | Connections this server keeps open. Default 10.                                                                                                                                                                                                                     |
-| `QCP_DATA_KEY`        | 64 hex characters. Encrypts TOTP seeds and other secrets at rest. Every server for one database must use the same key.                                                                                                                                              |
+| Setting               | Value                                                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | The agency's **app login**, at Neon's pooled address (host ends in `-pooler`). The running server uses it.                                                                       |
+| `DATABASE_URL_DIRECT` | The **migration login**, at Neon's direct address (no `-pooler`). Used only to run migrations: they need the migration login, and the migration lock needs one fixed connection. |
+| `DATABASE_POOL_MAX`   | Connections this server keeps open. Default 10.                                                                                                                                  |
+| `QCP_DATA_KEY`        | 64 hex characters. Encrypts TOTP seeds and other secrets at rest. Every server for one database must use the same key.                                                           |
 
 With no `DATABASE_URL`, the server uses the embedded database in `QCP_DB_DIR` (default `data/pgdata`).
 

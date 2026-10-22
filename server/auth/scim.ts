@@ -84,6 +84,9 @@ const bool = (v: unknown, field: string): boolean => {
   throw bad(`${field} must be true or false`);
 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** A JSON object read from a request body. Any other value reads as an empty object, so a missing key gives undefined. */
+const json = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
 
 /** The writable user attributes this service keeps (data minimization: NIST SP 800-63C-4 sec. 4.6.5). */
 interface UserFields {
@@ -99,20 +102,22 @@ interface UserFields {
 }
 
 /** Reads a full User body (POST or PUT). Read-only attributes (id, meta, groups) and the password are ignored (RFC 7644 sec. 3.3, 3.5.1). */
-export function userFieldsFromBody(b: any): UserFields {
-  if (!b || typeof b !== 'object')
+export function userFieldsFromBody(raw: unknown): UserFields {
+  if (!raw || typeof raw !== 'object')
     throw bad('Body must be a JSON object', 'invalidSyntax');
-  const ent = b[S_ENT] ?? {};
-  const work = Array.isArray(b.emails)
-    ? (b.emails.find((e: any) => e?.primary) ?? b.emails[0])
-    : undefined;
+  const b = json(raw);
+  const ent = json(b[S_ENT]);
+  const name = json(b.name);
+  const work = json(
+    Array.isArray(b.emails)
+      ? (b.emails.find((e: unknown) => json(e).primary) ?? b.emails[0])
+      : undefined,
+  );
   const f: UserFields = {
     userName: str(b.userName, 254, 'userName'),
-    givenName: b.name
-      ? str(b.name.givenName, 120, 'name.givenName')
-      : undefined,
+    givenName: b.name ? str(name.givenName, 120, 'name.givenName') : undefined,
     familyName: b.name
-      ? str(b.name.familyName, 120, 'name.familyName')
+      ? str(name.familyName, 120, 'name.familyName')
       : undefined,
     displayName: str(b.displayName, 120, 'displayName'),
     externalId: str(b.externalId, 200, 'externalId'),
@@ -121,11 +126,11 @@ export function userFieldsFromBody(b: any): UserFields {
       : undefined,
     department: b[S_ENT] ? str(ent.department, 60, 'department') : undefined,
     manager: b[S_ENT]
-      ? str(ent.manager?.value ?? ent.manager, 60, 'manager')
+      ? str(json(ent.manager).value ?? ent.manager, 60, 'manager')
       : undefined,
   };
   if (b.active !== undefined) f.active = bool(b.active, 'active');
-  if (work?.value !== undefined) {
+  if (work.value !== undefined) {
     const e = str(work.value, 254, 'emails.value');
     if (e && f.userName && e.toLowerCase() !== f.userName.toLowerCase())
       throw bad(
@@ -138,12 +143,12 @@ export function userFieldsFromBody(b: any): UserFields {
 /** Applies one PATCH operation to a user's fields (RFC 7644 sec. 3.5.2), in the forms Okta and other SCIM clients send. */
 export function applyUserPatchOp(
   f: UserFields,
-  op: {op?: string; path?: string; value?: any},
+  op: {op?: string; path?: string; value?: unknown},
 ): void {
   const kind = String(op.op ?? '').toLowerCase();
   if (!['add', 'replace', 'remove'].includes(kind))
     throw bad(`Unknown operation ${op.op}`, 'invalidSyntax');
-  const set = (path: string, value: any) => {
+  const set = (path: string, value: unknown) => {
     const p = path.replace(
       /^urn:ietf:params:scim:schemas:core:2\.0:User:/i,
       '',
@@ -166,8 +171,8 @@ export function applyUserPatchOp(
     else if (lp === 'name.familyname')
       f.familyName = str(v, 120, 'name.familyName');
     else if (lp === 'name') {
-      f.givenName = str(v?.givenName, 120, 'name.givenName');
-      f.familyName = str(v?.familyName, 120, 'name.familyName');
+      f.givenName = str(json(v).givenName, 120, 'name.givenName');
+      f.familyName = str(json(v).familyName, 120, 'name.familyName');
     } else if (
       lp === 'emails' ||
       lp === 'emails[type eq "work"].value' ||
@@ -176,9 +181,9 @@ export function applyUserPatchOp(
       if (v === null)
         throw bad('The work email cannot be removed', 'mutability');
       const e = Array.isArray(v)
-        ? (v.find((x: any) => x?.primary) ?? v[0])?.value
+        ? json(v.find((x: unknown) => json(x).primary) ?? v[0]).value
         : typeof v === 'object'
-          ? v.value
+          ? json(v).value
           : v;
       f.userName = str(e, 254, 'emails.value');
     } else if (lp === 'groups')
@@ -187,7 +192,7 @@ export function applyUserPatchOp(
       f.employeeNumber = str(v, 60, 'employeeNumber');
     else if (ent === 'department') f.department = str(v, 60, 'department');
     else if (ent === 'manager' || ent === 'manager.value')
-      f.manager = str(v?.value ?? v, 60, 'manager');
+      f.manager = str(json(v).value ?? v, 60, 'manager');
     else if (lp === S_ENT.toLowerCase() && v && typeof v === 'object') {
       for (const [k, x] of Object.entries(v)) set(`${S_ENT}:${k}`, x);
     } else throw bad(`Changing ${path} is not supported`, 'invalidPath');
@@ -227,13 +232,37 @@ export class ScimService {
       params: [this.cfg.agencyId, bg],
     };
   }
-  private async userRow(id: string): Promise<any> {
+  private async userRow(id: string) {
     const v = this.visible();
-    const u = await one<any>(
-      this.db,
-      `SELECT * FROM users u WHERE ${v.sql} AND u.id=$3`,
-      [...v.params, id],
-    );
+    const u = await one<{
+      id: string;
+      agency_id: string;
+      email: string;
+      display_name: string;
+      kind: 'human' | 'service';
+      password_hash: string | null;
+      status: 'active' | 'disabled' | 'pending';
+      failed_attempts: number;
+      locked_until: Date | null;
+      must_change_password: boolean;
+      idp_issuer: string | null;
+      idp_subject: string | null;
+      office: string | null;
+      staff_ref: string | null;
+      staff_manager_ref: string | null;
+      supervisor_id: string | null;
+      grade: string | null;
+      given_name: string | null;
+      family_name: string | null;
+      provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+      scim_external_id: string | null;
+      last_active_at: Date | null;
+      updated_at: Date;
+      created_at: Date;
+    }>(this.db, `SELECT * FROM users u WHERE ${v.sql} AND u.id=$3`, [
+      ...v.params,
+      id,
+    ]);
     if (!u) throw notFound('User');
     return u;
   }
@@ -242,7 +271,7 @@ export class ScimService {
   ): Promise<Map<string, {value: string; display: string}[]>> {
     const out = new Map<string, {value: string; display: string}[]>();
     if (!userIds.length) return out;
-    const rows = await q<any>(
+    const rows = await q<{user_id: string; id: string; display_name: string}>(
       this.db,
       'SELECT m.user_id, g.id, g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE g.agency_id=$1 AND m.user_id = ANY($2) ORDER BY g.display_name',
       [this.cfg.agencyId, userIds],
@@ -254,7 +283,23 @@ export class ScimService {
       ]);
     return out;
   }
-  private userJson(u: any, groups: {value: string; display: string}[]) {
+  private userJson(
+    u: {
+      id: string;
+      email: string;
+      display_name: string;
+      status: string;
+      office: string | null;
+      staff_ref: string | null;
+      staff_manager_ref: string | null;
+      given_name: string | null;
+      family_name: string | null;
+      scim_external_id: string | null;
+      created_at: Date;
+      updated_at: Date | null;
+    },
+    groups: {value: string; display: string}[],
+  ) {
     const loc = `${this.base}/Users/${u.id}`;
     const ent: Record<string, unknown> = {};
     if (u.staff_ref) ent.employeeNumber = u.staff_ref;
@@ -311,7 +356,7 @@ export class ScimService {
     const where = `${v.sql}${col ? ` AND ${col}` : ''}`;
     const params = [...v.params, ...(f ? [f.value] : [])];
     const total = Number(
-      (await one<any>(
+      (await one<{n: number}>(
         this.db,
         `SELECT COUNT(*)::int AS n FROM users u WHERE ${where}`,
         params,
@@ -320,7 +365,32 @@ export class ScimService {
     const rows =
       pg.count === 0 && pg.countGiven
         ? []
-        : await q<any>(
+        : await q<{
+            id: string;
+            agency_id: string;
+            email: string;
+            display_name: string;
+            kind: 'human' | 'service';
+            password_hash: string | null;
+            status: 'active' | 'disabled' | 'pending';
+            failed_attempts: number;
+            locked_until: Date | null;
+            must_change_password: boolean;
+            idp_issuer: string | null;
+            idp_subject: string | null;
+            office: string | null;
+            staff_ref: string | null;
+            staff_manager_ref: string | null;
+            supervisor_id: string | null;
+            grade: string | null;
+            given_name: string | null;
+            family_name: string | null;
+            provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+            scim_external_id: string | null;
+            last_active_at: Date | null;
+            updated_at: Date;
+            created_at: Date;
+          }>(
             this.db,
             `SELECT * FROM users u WHERE ${where} ORDER BY u.created_at, u.id LIMIT ${pg.count || 100} OFFSET ${pg.startIndex - 1}`,
             params,
@@ -336,8 +406,9 @@ export class ScimService {
   }
 
   /** POST /Users (RFC 7644 sec. 3.3; Okta "Create the user"). The account starts with no role; roles arrive with group membership. */
-  async createUser(body: any) {
-    if (!Array.isArray(body?.schemas) || !body.schemas.includes(S_USER))
+  async createUser(body: unknown) {
+    const schemas = json(body).schemas;
+    if (!Array.isArray(schemas) || !schemas.includes(S_USER))
       throw bad('schemas must include the core User schema', 'invalidSyntax');
     const f = userFieldsFromBody(body);
     if (!f.userName) throw bad('userName is required');
@@ -405,7 +476,7 @@ export class ScimService {
   }
 
   /** PUT /Users/{id}: replace (RFC 7644 sec. 3.5.1). Okta custom apps send every update this way, deactivation included. Attributes left out are not asserted and stay as they are. */
-  async replaceUser(id: string, body: any) {
+  async replaceUser(id: string, body: unknown) {
     await this.userRow(id);
     const f = userFieldsFromBody(body);
     if (!f.userName) throw bad('userName is required');
@@ -413,14 +484,16 @@ export class ScimService {
   }
 
   /** PATCH /Users/{id} (RFC 7644 sec. 3.5.2; Okta activate and deactivate). */
-  async patchUser(id: string, body: any) {
+  async patchUser(id: string, body: unknown) {
     await this.userRow(id);
-    if (!Array.isArray(body?.schemas) || !body.schemas.includes(S_PATCH))
+    const {schemas, Operations} = json(body);
+    if (!Array.isArray(schemas) || !schemas.includes(S_PATCH))
       throw bad('schemas must be the PatchOp message', 'invalidSyntax');
-    if (!Array.isArray(body.Operations) || !body.Operations.length)
+    if (!Array.isArray(Operations) || !Operations.length)
       throw bad('Operations must be a list', 'invalidSyntax');
     const f: UserFields = {};
-    for (const op of body.Operations) applyUserPatchOp(f, op);
+    for (const op of Operations as Parameters<typeof applyUserPatchOp>[1][])
+      applyUserPatchOp(f, op);
     return this.applyUser(id, f);
   }
 
@@ -548,18 +621,24 @@ export class ScimService {
   // ---------- groups ----------
 
   private async groupRow(id: string) {
-    const g = await one<any>(
-      this.db,
-      'SELECT * FROM scim_groups WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const g = await one<{
+      id: string;
+      agency_id: string;
+      display_name: string;
+      external_id: string | null;
+      created_at: Date;
+      updated_at: Date;
+    }>(this.db, 'SELECT * FROM scim_groups WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!g) throw notFound('Group');
     return g;
   }
   private async membersOf(groupIds: string[]) {
     const out = new Map<string, {value: string; display: string}[]>();
     if (!groupIds.length) return out;
-    const rows = await q<any>(
+    const rows = await q<{group_id: string; id: string; email: string}>(
       this.db,
       'SELECT m.group_id, u.id, u.email FROM scim_group_members m JOIN users u ON u.id=m.user_id WHERE m.group_id = ANY($1) AND u.agency_id=$2 ORDER BY u.email',
       [groupIds, this.cfg.agencyId],
@@ -572,7 +651,13 @@ export class ScimService {
     return out;
   }
   private groupJson(
-    g: any,
+    g: {
+      id: string;
+      external_id: string | null;
+      display_name: string;
+      created_at: Date;
+      updated_at: Date;
+    },
     members: {value: string; display: string}[] | null,
   ) {
     return {
@@ -623,7 +708,7 @@ export class ScimService {
     const where = `agency_id=$1${col ? ` AND ${col}` : ''}`;
     const params = [this.cfg.agencyId, ...(f ? [f.value] : [])];
     const total = Number(
-      (await one<any>(
+      (await one<{n: number}>(
         this.db,
         `SELECT COUNT(*)::int AS n FROM scim_groups WHERE ${where}`,
         params,
@@ -632,7 +717,14 @@ export class ScimService {
     const rows =
       pg.count === 0 && pg.countGiven
         ? []
-        : await q<any>(
+        : await q<{
+            id: string;
+            agency_id: string;
+            display_name: string;
+            external_id: string | null;
+            created_at: Date;
+            updated_at: Date;
+          }>(
             this.db,
             `SELECT * FROM scim_groups WHERE ${where} ORDER BY created_at, id LIMIT ${pg.count || 100} OFFSET ${pg.startIndex - 1}`,
             params,
@@ -653,9 +745,9 @@ export class ScimService {
   }
 
   /** Member ids from a SCIM members value. Each must be a person this client can see. */
-  private async memberIds(v: any): Promise<string[]> {
-    const list = (Array.isArray(v) ? v : v ? [v] : []).map((m: any) =>
-      String(m?.value ?? ''),
+  private async memberIds(v: unknown): Promise<string[]> {
+    const list = (Array.isArray(v) ? v : v ? [v] : []).map((m: unknown) =>
+      String(json(m).value ?? ''),
     );
     const ids = [...new Set(list.filter(Boolean))];
     const vis = this.visible();
@@ -687,7 +779,7 @@ export class ScimService {
     const name = next.displayName.trim();
     if (!name || name.length > 200)
       throw bad('displayName is required (200 characters or fewer)');
-    const clash = await one<any>(
+    const clash = await one<{id: string}>(
       this.db,
       'SELECT id FROM scim_groups WHERE agency_id=$1 AND lower(display_name)=lower($2) AND id<>$3',
       [this.cfg.agencyId, name, groupId],
@@ -701,7 +793,7 @@ export class ScimService {
     const before = isNew
       ? []
       : (
-          await q<any>(
+          await q<{user_id: string}>(
             this.db,
             'SELECT user_id FROM scim_group_members WHERE group_id=$1',
             [groupId],
@@ -710,7 +802,7 @@ export class ScimService {
     const affected = [...new Set([...before, ...next.members])];
     for (const uid of affected) {
       const others = (
-        await q<any>(
+        await q<{display_name: string}>(
           this.db,
           'SELECT g.display_name FROM scim_group_members m JOIN scim_groups g ON g.id=m.group_id WHERE m.user_id=$1 AND g.id<>$2 AND g.agency_id=$3',
           [uid, groupId, this.cfg.agencyId],
@@ -718,9 +810,11 @@ export class ScimService {
       ).map(r => r.display_name as string);
       const groups = next.members.includes(uid) ? [...others, name] : others;
       const staff = (
-        await one<any>(this.db, 'SELECT staff_ref FROM users WHERE id=$1', [
-          uid,
-        ])
+        await one<{staff_ref: string | null}>(
+          this.db,
+          'SELECT staff_ref FROM users WHERE id=$1',
+          [uid],
+        )
       )?.staff_ref;
       const conflict = this.policy.rolesAreCompatible(
         this.prov.rolesFor(groups, staff).roles,
@@ -780,8 +874,9 @@ export class ScimService {
     await this.prov.applyScimGroups(uid);
   }
 
-  async createGroup(body: any) {
-    if (!Array.isArray(body?.schemas) || !body.schemas.includes(S_GROUP))
+  async createGroup(raw: unknown) {
+    const body = json(raw);
+    if (!Array.isArray(body.schemas) || !body.schemas.includes(S_GROUP))
       throw bad('schemas must include the core Group schema', 'invalidSyntax');
     const id = randomUUID();
     await this.commitGroup(
@@ -795,44 +890,48 @@ export class ScimService {
     );
     return this.getGroup(id);
   }
-  async replaceGroup(id: string, body: any) {
+  async replaceGroup(id: string, raw: unknown) {
     await this.groupRow(id);
+    const body = json(raw);
     await this.commitGroup(
       id,
       {
-        displayName: String(body?.displayName ?? ''),
-        externalId: str(body?.externalId, 200, 'externalId'),
-        members: await this.memberIds(body?.members),
+        displayName: String(body.displayName ?? ''),
+        externalId: str(body.externalId, 200, 'externalId'),
+        members: await this.memberIds(body.members),
       },
       false,
     );
     return this.getGroup(id);
   }
   /** PATCH /Groups/{id}: rename, add members, remove members[value eq "id"], remove all members, replace members (Okta SCIM 2.0 reference). */
-  async patchGroup(id: string, body: any) {
+  async patchGroup(id: string, raw: unknown) {
     const g = await this.groupRow(id);
-    if (!Array.isArray(body?.schemas) || !body.schemas.includes(S_PATCH))
+    const {schemas, Operations} = json(raw);
+    if (!Array.isArray(schemas) || !schemas.includes(S_PATCH))
       throw bad('schemas must be the PatchOp message', 'invalidSyntax');
-    if (!Array.isArray(body.Operations) || !body.Operations.length)
+    if (!Array.isArray(Operations) || !Operations.length)
       throw bad('Operations must be a list', 'invalidSyntax');
     let name = g.display_name as string;
     let ext: string | null | undefined;
     let members = (
-      await q<any>(
+      await q<{user_id: string}>(
         this.db,
         'SELECT user_id FROM scim_group_members WHERE group_id=$1',
         [id],
       )
     ).map(r => r.user_id as string);
-    for (const op of body.Operations) {
+    for (const item of Operations as unknown[]) {
+      const op = json(item);
       const kind = String(op.op ?? '').toLowerCase();
       const path = String(op.path ?? '');
       const lp = path.toLowerCase();
       const one1 = /^members\[value eq "([^"]+)"\]$/i.exec(path);
       if (kind === 'replace' && !path) {
-        const v = op.value ?? {};
-        if (typeof v !== 'object')
+        const value = op.value ?? {};
+        if (typeof value !== 'object')
           throw bad('The operation needs a value object', 'invalidSyntax');
+        const v = json(value);
         if (v.displayName !== undefined) name = String(v.displayName);
         if (v.externalId !== undefined)
           ext = str(v.externalId, 200, 'externalId');
@@ -853,13 +952,16 @@ export class ScimService {
         if (op.value === undefined) members = [];
         else {
           const drop = (Array.isArray(op.value) ? op.value : [op.value]).map(
-            (m: any) => String(m?.value ?? ''),
+            (m: unknown) => String(json(m).value ?? ''),
           );
           members = members.filter(m => !drop.includes(m));
         }
-      } else if (kind === 'add' && !path && op.value?.members)
+      } else if (kind === 'add' && !path && json(op.value).members)
         members = [
-          ...new Set([...members, ...(await this.memberIds(op.value.members))]),
+          ...new Set([
+            ...members,
+            ...(await this.memberIds(json(op.value).members)),
+          ]),
         ];
       else
         throw bad(
@@ -878,7 +980,7 @@ export class ScimService {
   async deleteGroup(id: string) {
     await this.groupRow(id);
     const members = (
-      await q<any>(
+      await q<{user_id: string}>(
         this.db,
         'SELECT user_id FROM scim_group_members WHERE group_id=$1',
         [id],

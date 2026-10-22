@@ -84,11 +84,22 @@ export class QaReviewService {
       );
     }
     const b = Start.parse(input);
-    const r = await one<any>(
-      this.db,
-      'SELECT * FROM qa_reviews WHERE id=$1 AND agency_id=$2',
-      [reviewId, this.cfg.agencyId],
-    );
+    const r = await one<{
+      id: string;
+      agency_id: string;
+      draw_id: string;
+      period: string;
+      case_ref: string;
+      worker_ref: string;
+      office: string | null;
+      status: 'drawn' | 'assigned' | 'in_review' | 'done';
+      reviewer_id: string | null;
+      case_id: string | null;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM qa_reviews WHERE id=$1 AND agency_id=$2', [
+      reviewId,
+      this.cfg.agencyId,
+    ]);
     if (!r) throw new DomainError('not_found', 'QA review not found', 404);
     if (r.case_id)
       throw new DomainError(
@@ -96,11 +107,11 @@ export class QaReviewService {
         'This QA review has already been started',
         409,
       );
-    const draw = await one<any>(
+    const draw = (await one<{source: 'extract' | 'upload'}>(
       this.db,
       'SELECT source FROM qa_draws WHERE id=$1',
       [r.draw_id],
-    );
+    ))!;
     const matches =
       draw.source === 'extract'
         ? caseKeyOf(this.caseKey(), b.caseNumber) === r.case_ref

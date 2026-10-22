@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Clearance queue: completed cases waiting for a supervisor's second-party review, less the cases the supervisor reviewed.
+ * @file Supervisory review queue: completed cases waiting for a supervisor to clear or return them, less the cases the supervisor reviewed.
  * @module pages/review
  * @see QC Policy Memo 16-02
  * @remarks
@@ -10,8 +10,15 @@
  * Access: case:clear. The count of cases close to review needs a case read permission.
  */
 import {useApi} from '@/lib/hooks';
-import {S, money, marks, clearanceQueue, type Case} from '@/lib/api';
-import {clearanceStage, inSentence} from '@/lib/terms';
+import {
+  S,
+  money,
+  marks,
+  supervisoryReviewQueue,
+  type Case,
+  type HitlTask,
+} from '@/lib/api';
+import {supervisoryReviewStage, inSentence} from '@/lib/terms';
 import {canCases} from '@/components/app/shell';
 import {
   PageHead,
@@ -33,17 +40,17 @@ import {Button} from '@/components/ui/button';
 
 const FIND = ['', '', 'Overissuance', 'Underissuance', 'Ineligible'];
 export default function Review({go}: {go: (t: string) => void}) {
-  const {data, error, loading} = useApi<any[]>('/api/hitl');
+  const {data, error, loading} = useApi<HitlTask[]>('/api/hitl');
   const cs = useApi<Case[]>(canCases() ? '/api/cases' : null);
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const rv = clearanceQueue(data ?? [], cs.data ?? []);
+  const rv = supervisoryReviewQueue(data ?? [], cs.data ?? []);
   const own = (data ?? []).filter(t => t.gate === 'HG-3').length - rv.length;
   const title =
     S.me?.pages?.find((x: {key: string}) => x.key === 'review')?.label ??
-    clearanceStage();
+    supervisoryReviewStage();
   const near = cs.data
-    ? cs.data.filter(c => c.stage === marks().clearance - 1).length
+    ? cs.data.filter(c => c.stage === marks().supervisory_review - 1).length
     : null;
   return (
     <>
@@ -71,12 +78,12 @@ export default function Review({go}: {go: (t: string) => void}) {
           <div className="usa-alert__body">
             <p className="usa-alert__text">
               Nothing is waiting for you. A case appears here when its reviewer
-              sends it to {inSentence(clearanceStage())}.
+              sends it to {inSentence(supervisoryReviewStage())}.
               {near !== null && near !== undefined && (
                 <>
                   {' '}
                   {near} {near === 1 ? 'case is' : 'cases are'} at{' '}
-                  {S.ref.stages[marks().clearance - 1]} now.
+                  {S.ref!.stages[marks().supervisory_review - 1]} now.
                 </>
               )}{' '}
               <a
@@ -95,10 +102,10 @@ export default function Review({go}: {go: (t: string) => void}) {
       ) : (
         <Panel className="overflow-x-auto p-0">
           <Table
-            aria-label={`Cases waiting for ${inSentence(clearanceStage())}`}
+            aria-label={`Cases waiting for ${inSentence(supervisoryReviewStage())}`}
           >
             <TableCaption className="sr-only">
-              Completed cases waiting for {inSentence(clearanceStage())}
+              Completed cases waiting for {inSentence(supervisoryReviewStage())}
             </TableCaption>
             <TableHeader>
               <TableRow>

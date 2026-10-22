@@ -72,6 +72,26 @@ export function scheduleEnvFromProcess(
   };
 }
 
+type ScheduleRow = {
+  id: string;
+  agency_id: string;
+  state_code: string;
+  label: string;
+  kind: 'path' | 'http';
+  cases_source: string;
+  members_source: string;
+  run_at: string;
+  enabled: boolean;
+  created_by: string;
+  enabled_by: string | null;
+  created_at: Date;
+  last_attempt_on: Date | null;
+  attempts_today: number;
+  last_status: 'ok' | 'unchanged' | 'failed' | null;
+  last_message: string | null;
+  last_extract_id: string | null;
+  last_run_at: Date | null;
+};
 export class IeeScheduleService {
   private policy: Policy;
   private breakers = new Map<string, CircuitBreaker>();
@@ -105,7 +125,7 @@ export class IeeScheduleService {
     });
     throw new DomainError('forbidden', why, 403);
   }
-  private shape(r: any) {
+  private shape(r: ScheduleRow) {
     return {
       id: r.id,
       stateCode: r.state_code,
@@ -130,7 +150,7 @@ export class IeeScheduleService {
         'no permission to read IEE schedules',
       );
     return (
-      await q<any>(
+      await q<ScheduleRow>(
         this.db,
         'SELECT * FROM iee_schedules WHERE agency_id=$1 ORDER BY label',
         [this.t],
@@ -248,7 +268,7 @@ export class IeeScheduleService {
           ? 'only someone who may load extracts can turn a schedule on'
           : 'no permission to change IEE schedules',
       );
-    const s = await one<any>(
+    const s = await one<ScheduleRow>(
       this.db,
       'SELECT * FROM iee_schedules WHERE id=$1 AND agency_id=$2',
       [id, this.t],
@@ -281,7 +301,7 @@ export class IeeScheduleService {
     });
   }
 
-  private connector(s: any, source: string): IeeConnector {
+  private connector(s: ScheduleRow, source: string): IeeConnector {
     const env = this.env();
     if (s.kind === 'path')
       return pathConnector({root: env.root ?? '', file: source});
@@ -300,7 +320,7 @@ export class IeeScheduleService {
 
   /** Runs one schedule now. Returns what happened; it never throws for a source problem, because a source outage must not stop other schedules. */
   private async execute(
-    s: any,
+    s: ScheduleRow,
     who: string,
     actor: {id: string; roles: string[]},
   ): Promise<{
@@ -379,7 +399,7 @@ export class IeeScheduleService {
         'iee.schedule.run',
         'no permission to load an IEE extract',
       );
-    const s = await one<any>(
+    const s = await one<ScheduleRow>(
       this.db,
       'SELECT * FROM iee_schedules WHERE id=$1 AND agency_id=$2',
       [id, this.t],
@@ -392,7 +412,7 @@ export class IeeScheduleService {
   async runDue(now = new Date()): Promise<{ran: number; failed: number}> {
     const today = toYmd(now),
       hhmm = now.toISOString().slice(11, 16);
-    const rows = await q<any>(
+    const rows = await q<ScheduleRow & {enabled_by: string}>(
       this.db,
       'SELECT * FROM iee_schedules WHERE agency_id=$1 AND enabled AND enabled_by IS NOT NULL AND run_at <= $2',
       [this.t, hhmm],

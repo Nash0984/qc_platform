@@ -19,7 +19,7 @@ import type {AgencyConfig} from '../config.js';
 import type {Audit} from '../audit/chain.js';
 import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
-import {loadRuleRecords} from '../rules/index.js';
+import {loadRuleRecords, type RuleRecord} from '../rules/index.js';
 import {loadSourceManifest, SOURCES_DIR} from '../rules/sources.js';
 import {
   splitDocument,
@@ -166,7 +166,7 @@ export class ManualService {
         'no permission to load a manual',
       );
     const b = LoadSchema.parse(input);
-    const prof = await one<any>(
+    const prof = await one<{profile: unknown}>(
       this.db,
       'SELECT profile FROM manual_profiles WHERE id=$1 AND agency_id=$2',
       [b.profileId, this.cfg.agencyId],
@@ -284,7 +284,14 @@ export class ManualService {
 
   private async pagesOf(bookId: string): Promise<ManualPage[]> {
     return (
-      await q<any>(
+      await q<{
+        id: string;
+        book_id: string;
+        section: string;
+        title: string;
+        body: string;
+        hash: string;
+      }>(
         this.db,
         'SELECT id, book_id, section, title, body, hash FROM manual_pages WHERE book_id=$1 AND agency_id=$2 ORDER BY ordinal',
         [bookId, this.cfg.agencyId],
@@ -298,7 +305,7 @@ export class ManualService {
       hash: r.hash,
     }));
   }
-  private ruleView(r: any) {
+  private ruleView(r: RuleRecord) {
     return {
       id: r.id,
       title: r.title,
@@ -317,7 +324,15 @@ export class ManualService {
   /** The whole book in reading order: every page with its text, the rules built from it (the rule records themselves), and its open flags. Rules that name no page are listed at the end. */
   async book(p: Principal, id: string) {
     await this.need(p, 'manual.book');
-    const b = await one<any>(
+    const b = await one<{
+      id: string;
+      title: string;
+      family: string;
+      edition: string;
+      status: 'current' | 'superseded';
+      effectiveOn: Date | null;
+      sha256: string;
+    }>(
       this.db,
       'SELECT id, title, family, edition, status, effective_on AS "effectiveOn", text_sha256 AS sha256 FROM manual_books WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -327,7 +342,14 @@ export class ManualService {
     const rules = await loadRuleRecords(this.db);
     const {byPage} = linkRules(rules, pages);
     // A rule is "not placed" only when no current manual cites it, so a book is not blamed for rules that belong to another manual.
-    const current = await q<any>(
+    const current = await q<{
+      id: string;
+      book_id: string;
+      section: string;
+      title: string;
+      body: string;
+      hash: string;
+    }>(
       this.db,
       "SELECT g.id, g.book_id, g.section, g.title, g.body, g.hash FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE k.agency_id=$1 AND k.status='current'",
       [this.cfg.agencyId],
@@ -344,13 +366,19 @@ export class ManualService {
       })),
     );
     const byId = new Map(rules.map(r => [r.id, r]));
-    const flags = await q<any>(
+    const flags = await q<{pageId: string; n: number}>(
       this.db,
       'SELECT page_id AS "pageId", count(*)::int AS n FROM manual_flags f WHERE agency_id=$1 AND status=\'open\' AND page_id = ANY($2::text[]) GROUP BY page_id',
       [this.cfg.agencyId, pages.map(x => x.id)],
     );
     const open = new Map(flags.map(f => [f.pageId, f.n]));
-    const links = await q<any>(
+    const links = await q<{
+      id: string;
+      section: string;
+      kind: 'test' | 'screen';
+      ref: string;
+      label: string;
+    }>(
       this.db,
       'SELECT id, section, kind, ref, label FROM manual_links WHERE agency_id=$1 AND family=$2 ORDER BY kind, label',
       [this.cfg.agencyId, b.family],
@@ -367,10 +395,10 @@ export class ManualService {
           .filter(l => l.section === pg.section)
           .map(({section: _s, ...l}) => l),
         rules: (byPage.get(pg.id) ?? []).map(rid =>
-          this.ruleView(byId.get(rid)),
+          this.ruleView(byId.get(rid)!),
         ),
       })),
-      notPlaced: unlinked.map(rid => this.ruleView(byId.get(rid))),
+      notPlaced: unlinked.map(rid => this.ruleView(byId.get(rid)!)),
     };
   }
 
@@ -393,7 +421,7 @@ export class ManualService {
       })
       .strict()
       .parse(input);
-    const pg = await one<any>(
+    const pg = await one<{section: string; family: string}>(
       this.db,
       'SELECT g.section, k.family FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE g.id=$1 AND k.agency_id=$2',
       [b.pageId, this.cfg.agencyId],
@@ -469,7 +497,7 @@ export class ManualService {
       )
       .max(500)
       .parse(input);
-    const pages = await q<any>(
+    const pages = await q<{section: string; family: string}>(
       this.db,
       "SELECT g.section, k.family FROM manual_pages g JOIN manual_books k ON k.id=g.book_id WHERE k.agency_id=$1 AND k.status='current'",
       [this.cfg.agencyId],
@@ -557,14 +585,22 @@ export class ManualService {
   private chunkIndex?: {fp: string; idx: Bm25};
   async chunksFor(question: string, k = 6): Promise<Chunk[]> {
     // The index is rebuilt only when the set of current books or the passage count changes (a new edition, a load or an edit).
-    const f = await one<any>(
+    const f = await one<{books: string; n: number; size: string | null}>(
       this.db,
       "SELECT (SELECT string_agg(id || ':' || edition, ',' ORDER BY id) FROM manual_books WHERE agency_id=$1 AND status='current') AS books, (SELECT count(*)::int FROM manual_passages WHERE agency_id=$1) AS n, (SELECT coalesce(sum(length(body)),0)::text FROM manual_passages WHERE agency_id=$1) AS size",
       [this.cfg.agencyId],
     );
     const fp = `${f?.books}|${f?.n}|${f?.size}`;
     if (this.chunkIndex?.fp !== fp) {
-      const rows = await q<any>(
+      const rows = await q<{
+        id: string;
+        body: string;
+        page_id: string;
+        section: string;
+        title: string;
+        book: string;
+        edition: string;
+      }>(
         this.db,
         `SELECT s.id, s.body, g.id AS page_id, g.section, g.title, b.title AS book, b.edition FROM manual_passages s JOIN manual_pages g ON g.id=s.page_id JOIN manual_books b ON b.id=g.book_id
         WHERE b.agency_id=$1 AND b.status='current'`,
@@ -624,7 +660,24 @@ export class ManualService {
   /** The approval list: flags with the page, its book and the case reference. */
   async flags(p: Principal, status?: string) {
     await this.need(p, 'manual.flags');
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      kind: 'unclear_or_wrong' | 'edition_change';
+      note: string;
+      status: 'open' | 'accepted' | 'dismissed';
+      ruleId: string | null;
+      caseId: string | null;
+      raisedAt: Date;
+      raisedById: string;
+      raisedBy: string | null;
+      pageId: string;
+      section: string;
+      pageTitle: string;
+      book: string;
+      edition: string;
+      decisionNote: string | null;
+      decidedAt: Date | null;
+    }>(
       this.db,
       `SELECT f.id, f.kind, f.note, f.status, f.rule_id AS "ruleId", f.case_id AS "caseId", f.raised_at AS "raisedAt", f.raised_by AS "raisedById", ru.display_name AS "raisedBy", g.id AS "pageId", g.section, g.title AS "pageTitle", b.title AS book, b.edition,
         f.decision_note AS "decisionNote", f.decided_at AS "decidedAt"
@@ -649,11 +702,24 @@ export class ManualService {
     id: string,
     b: {accept: boolean; note: string},
   ): Promise<{status: 'accepted' | 'dismissed'}> {
-    const f = await one<any>(
-      this.db,
-      'SELECT * FROM manual_flags WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const f = await one<{
+      id: string;
+      agency_id: string;
+      page_id: string;
+      kind: 'unclear_or_wrong' | 'edition_change';
+      note: string;
+      case_id: string | null;
+      rule_id: string | null;
+      status: 'open' | 'accepted' | 'dismissed';
+      raised_by: string;
+      raised_at: Date;
+      decided_by: string | null;
+      decided_at: Date | null;
+      decision_note: string | null;
+    }>(this.db, 'SELECT * FROM manual_flags WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!f) throw new DomainError('not_found', 'Flag not found', 404);
     const dec = this.policy.canDecide(p, 'HG-7', {proposedBy: f.raised_by});
     if (!dec.allow)

@@ -149,8 +149,26 @@ export default function Alerts() {
   );
 }
 
+type AlertRow = {
+  id: string;
+  message: string;
+  status: string;
+  snoozedUntil?: string | null;
+  subjectKind: string;
+  caseRef?: string | null;
+  createdAt: string;
+};
+type AlertRule = {
+  id: string;
+  name: string;
+  trigger: string;
+  threshold: number | null;
+  enabled: boolean;
+  draftsPlan?: boolean;
+};
+
 function Inbox() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/alerts');
+  const {data, error, loading, reload} = useApi<AlertRow[]>('/api/alerts');
   const [esc, setEsc] = useState<{id: string; note: string} | null>(null);
   const act = async (id: string, what: string, body: object = {}) => {
     try {
@@ -173,7 +191,7 @@ function Inbox() {
               <div>
                 {a.message}{' '}
                 {a.status === 'snoozed' && (
-                  <Chip>Snoozed until {fmtD(a.snoozedUntil)}</Chip>
+                  <Chip>Snoozed until {fmtD(a.snoozedUntil!)}</Chip>
                 )}
               </div>
               <div className="text-sm text-muted-foreground">
@@ -269,7 +287,7 @@ function EscalateForm({
 }
 
 function Prefs() {
-  const [mode, setMode] = useState<'individual' | 'digest'>('individual');
+  const [mode, setMode] = useState<'individual' | 'summary'>('individual');
   const emailReady = useEmailReady();
   const [email, setEmail] = useState(true);
   const save = async () => {
@@ -289,14 +307,14 @@ function Prefs() {
         <Group legend="How often">
           <RadioGroup
             value={mode}
-            onValueChange={v => setMode(v as 'individual' | 'digest')}
+            onValueChange={v => setMode(v as 'individual' | 'summary')}
           >
             <label className="flex min-h-11 cursor-pointer items-center gap-3">
               <RadioGroupItem value="individual" />
               Each alert as it happens
             </label>
             <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <RadioGroupItem value="digest" />
+              <RadioGroupItem value="summary" />
               One summary a day
             </label>
           </RadioGroup>
@@ -319,7 +337,8 @@ function Prefs() {
 }
 
 function Rules() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/alert-rules');
+  const {data, error, loading, reload} =
+    useApi<AlertRule[]>('/api/alert-rules');
   const emailReady = useEmailReady();
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({

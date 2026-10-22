@@ -30,7 +30,7 @@ async function world() {
   const r1 = seeded.ids['reviewer1@demo.example'];
   // Two of reviewer1's cases get a known history: one submitted on time, then returned once and resubmitted; one still open and overdue.
   const mine = (
-    await q<any>(
+    await q<{id: string}>(
       db,
       'SELECT id FROM cases WHERE reviewer_id=$1 AND agency_id=$2 ORDER BY id LIMIT 2',
       [r1, cfg.agencyId],
@@ -43,7 +43,7 @@ async function world() {
   );
   await db.query(
     "UPDATE cases SET assigned_date='2026-05-01', due_date='2026-05-20', created_at='2026-05-01T00:00:00Z', stage=$2 WHERE id=$1",
-    [mine[0], S.indexOf(k.clearance)],
+    [mine[0], S.indexOf(k.supervisory_review)],
   );
   await db.query('DELETE FROM case_events WHERE false').catch(() => {});
   const ev = (
@@ -61,13 +61,13 @@ async function world() {
   await ev(
     mine[0],
     k.field_work,
-    k.clearance,
+    k.supervisory_review,
     'normal',
     '2026-05-11T00:00:00Z',
   );
   await ev(
     mine[0],
-    k.clearance,
+    k.supervisory_review,
     k.field_work,
     'return',
     '2026-05-12T00:00:00Z',
@@ -75,7 +75,7 @@ async function world() {
   await ev(
     mine[0],
     k.field_work,
-    k.clearance,
+    k.supervisory_review,
     'normal',
     '2026-05-25T00:00:00Z',
   ); // after the due date
@@ -90,7 +90,7 @@ test('activity: counts, cycle time, time in stage, returns and overdue come from
   assert.equal(
     me.submitted,
     1,
-    'the case is counted once for the period it reached clearance in the first time found',
+    'the case is counted once for the period it reached supervisory review in the first time found',
   );
   assert.equal(me.returnedForRework, 1);
   assert.equal(
@@ -98,7 +98,7 @@ test('activity: counts, cycle time, time in stage, returns and overdue come from
     0,
     'the first submission, 11 May, was before the 20 May due date',
   );
-  assert.equal(me.avgCycleDays, 10); // 1 May to the first entry to clearance in the period, 11 May
+  assert.equal(me.avgCycleDays, 10); // 1 May to the first entry to supervisory review in the period, 11 May
   assert.equal(me.avgHoursInStage[w.S[0]], 48);
   assert.equal(me.overdueOpen, 1);
   assert.ok(r.reviewers.length >= 1);
@@ -111,7 +111,7 @@ test('activity: a reviewer sees nothing here; the period must be valid; the read
       '2026-05-01',
       '2026-05-31',
     ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     w.reports.activity(
@@ -119,7 +119,7 @@ test('activity: a reviewer sees nothing here; the period must be valid; the read
       '2026-06-01',
       '2026-05-01',
     ),
-    (e: any) => e.code === 'bad_period',
+    (e: {code?: string}) => e.code === 'bad_period',
   );
 });
 test('monthly: submitted, returned and the returned rate, and a CSV for export', async () => {
@@ -149,7 +149,7 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
       '2026-05-01',
       '2026-05-31',
     ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   await assert.rejects(
     w.reports.errorTypes(
@@ -157,7 +157,7 @@ test('error types: only the reviewer’s own supervisor, labelled for training; 
       '2026-05-01',
       '2026-05-31',
     ),
-    (e: any) => e.status === 403,
+    (e: {status?: number}) => e.status === 403,
   );
   assert.equal((await w.audit.verify()).ok, true);
 });

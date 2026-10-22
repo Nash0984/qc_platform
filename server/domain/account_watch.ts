@@ -22,6 +22,8 @@ import {DomainError} from './cases.js';
 const DAY = 86_400_000;
 type Kind = 'account_change' | 'unusual_use' | 'inactivity' | 'access_review';
 
+/** Subject line of every security notice emailed to staff. */
+const SECURITY_NOTICE_SUBJECT = 'Security notice';
 /** Reads, prints and exports counted for the bulk-read signal (a Postgres and JavaScript regular expression). */
 const READ_ACTION =
   /^(case\.(read|list|file\.print)|report\.[a-z_.]+\.read)$|export/;
@@ -335,7 +337,7 @@ export class AccountWatch {
     userId: string,
     body: string,
   ): Promise<'sent' | 'failed' | 'not_configured'> {
-    const provider = this.cfg.notifications?.provider;
+    const provider = this.cfg.messageProvider;
     if (!provider) return 'not_configured';
     const u = await one<{email: string}>(
       this.db,
@@ -346,6 +348,7 @@ export class AccountWatch {
     try {
       await resolveProvider(provider).send({
         to: u.email,
+        subject: SECURITY_NOTICE_SUBJECT,
         body,
         language: 'en',
         channel: 'email',
@@ -356,11 +359,12 @@ export class AccountWatch {
     }
   }
   private async emailPerson(to: string, body: string) {
-    const provider = this.cfg.notifications?.provider;
+    const provider = this.cfg.messageProvider;
     if (!provider) return;
     try {
       await resolveProvider(provider).send({
         to,
+        subject: SECURITY_NOTICE_SUBJECT,
         body,
         language: 'en',
         channel: 'email',
@@ -383,7 +387,7 @@ export class AccountWatch {
   async inactivity(now: Date): Promise<{warned: number; disabled: number}> {
     const {disableAfterDays: limit, warnDaysBefore} = this.am.inactivity;
     const start = await this.clockStart(now);
-    const rows = await q<any>(
+    const rows = await q<{id: string; email: string; since: Date}>(
       this.db,
       `SELECT id, email, COALESCE(last_active_at, created_at) AS since FROM users
         WHERE agency_id=$1 AND status='active' AND kind='human' AND lower(email) <> lower($2)`,
@@ -448,7 +452,12 @@ export class AccountWatch {
   async unusedKeys(now: Date): Promise<number> {
     const limit = this.am.inactivity.disableAfterDays;
     const start = await this.clockStart(now);
-    const keys = await q<any>(
+    const keys = await q<{
+      id: string;
+      user_id: string;
+      label: string | null;
+      since: Date;
+    }>(
       this.db,
       `SELECT k.id, k.user_id, k.label, COALESCE(k.last_used_at, k.created_at) AS since FROM api_keys k JOIN users u ON u.id=k.user_id
         WHERE u.agency_id=$1 AND k.revoked_at IS NULL`,
@@ -514,7 +523,12 @@ export class AccountWatch {
       new Date(now.getTime() - 8 * 3600_000).toISOString();
     // Sign-in times come from two clocks (the server's and the database's) and can commit late, so each run re-reads 15 minutes
     // before its cursor. Re-reading is harmless: the profile update and every notice key are idempotent.
-    const rows = await q<any>(
+    const rows = await q<{
+      user_id: string;
+      ip: string | null;
+      ua: string | null;
+      mfa_at: Date;
+    }>(
       this.db,
       `SELECT s.user_id, s.ip, s.ua, s.mfa_at FROM sessions s JOIN users u ON u.id=s.user_id
         WHERE u.agency_id=$1 AND s.stage='full' AND s.mfa_at > $2 AND s.mfa_at <= $3 ORDER BY s.mfa_at LIMIT 5000`,
@@ -535,7 +549,7 @@ export class AccountWatch {
       ] as const) {
         if (!value) continue;
         const hash = this.keyed(kind, value);
-        const known = await q<any>(
+        const known = await q<{value_hash: string; last_seen: Date}>(
           this.db,
           'SELECT value_hash, last_seen FROM sign_in_profiles WHERE agency_id=$1 AND user_id=$2 AND kind=$3',
           [this.cfg.agencyId, s.user_id, kind],
@@ -597,7 +611,7 @@ export class AccountWatch {
   // ---------- the audit log: account changes and the other signals ----------
 
   async scanAudit(now: Date): Promise<void> {
-    let cursor = await this.getState('audit_cursor');
+    let cursor: string | null = await this.getState('audit_cursor');
     if (cursor === null) {
       // First run: look back 8 hours, the AC-2(h) window, rather than through all history.
       const r = await one<{seq: string}>(
@@ -611,7 +625,23 @@ export class AccountWatch {
     // Audit entries are numbered inside the audit lock, so numbers commit in order and a cursor on them misses nothing.
     // Up to 50 batches a run (250,000 entries); anything left is reported as a lag, and the next run carries on.
     for (let batch = 0; batch < 50; batch++) {
-      const rows: any[] = await q<any>(
+      const rows: {
+        seq: number;
+        ts: Date;
+        actor_id: string | null;
+        action: string;
+        resource_id: string | null;
+        outcome: string;
+        detail: string;
+      }[] = await q<{
+        seq: number;
+        ts: Date;
+        actor_id: string | null;
+        action: string;
+        resource_id: string | null;
+        outcome: string;
+        detail: string;
+      }>(
         this.db,
         'SELECT seq, ts, actor_id, action, resource_id, outcome, detail FROM audit_log WHERE agency_id=$1 AND seq > $2 ORDER BY seq LIMIT 5000',
         [this.cfg.agencyId, cursor],
@@ -638,7 +668,15 @@ export class AccountWatch {
   }
 
   private async auditBatch(
-    rows: any[],
+    rows: {
+      seq: number;
+      ts: Date;
+      actor_id: string | null;
+      action: string;
+      resource_id: string | null;
+      outcome: string;
+      detail: string;
+    }[],
     privileged: Set<string>,
   ): Promise<void> {
     const privRoles = new Set(this.am.privilegedRoles);
@@ -826,7 +864,7 @@ export class AccountWatch {
     const tz = this.am.workHours.timeZone;
     const ids = [...(await this.privilegedIds())];
     if (!ids.length) return;
-    const rows = await q<any>(
+    const rows = await q<{actor_id: string; ts: Date}>(
       this.db,
       "SELECT actor_id, ts FROM audit_log WHERE agency_id=$1 AND actor_id = ANY($2) AND outcome='success' AND ts > $3 AND action ~ $4",
       [
@@ -876,7 +914,14 @@ export class AccountWatch {
       ['privileged', privilegedMonths],
       ['standard', otherMonths],
     ] as const) {
-      const last = await one<any>(
+      const last = await one<{
+        id: string;
+        agency_id: string;
+        scope: 'privileged' | 'standard';
+        opened_at: Date;
+        due_at: Date;
+        completed_at: Date | null;
+      }>(
         this.db,
         'SELECT * FROM access_reviews WHERE agency_id=$1 AND scope=$2 ORDER BY opened_at DESC LIMIT 1',
         [this.cfg.agencyId, scope],
@@ -891,7 +936,11 @@ export class AccountWatch {
       if (next > now) continue;
       const id = randomUUID();
       const due = new Date(now.getTime() + daysToComplete * DAY);
-      const accounts = await q<any>(
+      const accounts = await q<{
+        id: string;
+        last_active_at: Date | null;
+        roles: string;
+      }>(
         this.db,
         `SELECT u.id, u.last_active_at, COALESCE((SELECT string_agg(role_id, ',' ORDER BY role_id) FROM user_roles WHERE user_id=u.id), '') AS roles
            FROM users u WHERE u.agency_id=$1 AND u.status='active'`,
@@ -931,7 +980,11 @@ export class AccountWatch {
           message: `A ${scope === 'privileged' ? 'privileged' : 'yearly'} access review of ${items.length} account${items.length === 1 ? '' : 's'} is open. Finish it by ${due.toISOString().slice(0, 10)}.`,
         });
     }
-    const late = await q<any>(
+    const late = await q<{
+      id: string;
+      scope: 'privileged' | 'standard';
+      due_at: Date;
+    }>(
       this.db,
       'SELECT id, scope, due_at FROM access_reviews WHERE agency_id=$1 AND completed_at IS NULL AND due_at < $2',
       [this.cfg.agencyId, now],
@@ -971,7 +1024,18 @@ export class AccountWatch {
   async notices(p: Principal, open: boolean) {
     if (!this.can(p, 'access:notices'))
       return this.deny(p, 'security.notice.list');
-    return q<any>(
+    return q<{
+      id: string;
+      kind: 'account_change' | 'unusual_use' | 'inactivity' | 'access_review';
+      signal: string;
+      message: string;
+      happenedAt: Date;
+      createdAt: Date;
+      acknowledgedAt: Date | null;
+      acknowledgedBy: string | null;
+      subject: string | null;
+      told: number;
+    }>(
       this.db,
       `SELECT n.id, n.kind, n.signal, n.message, n.happened_at AS "happenedAt", n.created_at AS "createdAt", n.acknowledged_at AS "acknowledgedAt",
               a.display_name AS "acknowledgedBy", s.display_name AS "subject",
@@ -985,7 +1049,7 @@ export class AccountWatch {
   async acknowledge(p: Principal, id: string) {
     if (!this.can(p, 'access:review'))
       return this.deny(p, 'security.notice.acknowledge');
-    const n = await one<any>(
+    const n = await one<{subject_user_id: string | null}>(
       this.db,
       'SELECT subject_user_id FROM security_notices WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -1014,7 +1078,16 @@ export class AccountWatch {
   async reviewList(p: Principal) {
     if (!this.can(p, 'access:notices'))
       return this.deny(p, 'access_review.list');
-    return q<any>(
+    return q<{
+      id: string;
+      scope: 'privileged' | 'standard';
+      openedAt: Date;
+      dueAt: Date;
+      completedAt: Date | null;
+      accounts: number;
+      decided: number;
+      removed: number;
+    }>(
       this.db,
       `SELECT r.id, r.scope, r.opened_at AS "openedAt", r.due_at AS "dueAt", r.completed_at AS "completedAt",
               (SELECT count(*)::int FROM access_review_items i WHERE i.review_id=r.id) AS "accounts",
@@ -1027,13 +1100,28 @@ export class AccountWatch {
   async reviewItems(p: Principal, reviewId: string) {
     if (!this.can(p, 'access:notices'))
       return this.deny(p, 'access_review.read');
-    const r = await one<any>(
+    const r = await one<{id: string}>(
       this.db,
       'SELECT id FROM access_reviews WHERE id=$1 AND agency_id=$2',
       [reviewId, this.cfg.agencyId],
     );
     if (!r) throw new DomainError('not_found', 'Review not found', 404);
-    return q<any>(
+    return q<{
+      userId: string;
+      name: string;
+      email: string;
+      kind: 'human' | 'service';
+      status: 'active' | 'disabled' | 'pending';
+      office: string | null;
+      roles: string;
+      privileged: boolean;
+      lastActiveAt: Date | null;
+      decision: 'keep' | 'remove' | null;
+      decidedBy: string | null;
+      decidedAt: Date | null;
+      note: string | null;
+      self: boolean | null;
+    }>(
       this.db,
       `SELECT i.user_id AS "userId", u.display_name AS "name", u.email, u.kind, u.status, u.office, i.roles, i.privileged, u.last_active_at AS "lastActiveAt",
               i.decision, d.display_name AS "decidedBy", i.decided_at AS "decidedAt", i.note, (i.user_id = $2) AS "self"
@@ -1110,7 +1198,7 @@ export class AccountWatch {
         );
       }
     }
-    const r = await one<any>(
+    const r = await one<{completed_at: Date | null}>(
       this.db,
       'SELECT completed_at FROM access_reviews WHERE id=$1 AND agency_id=$2',
       [reviewId, this.cfg.agencyId],
@@ -1118,7 +1206,7 @@ export class AccountWatch {
     if (!r) throw new DomainError('not_found', 'Review not found', 404);
     if (r.completed_at)
       throw new DomainError('closed', 'This review is finished', 409);
-    const hit = await one<any>(
+    const hit = await one<{user_id: string}>(
       this.db,
       'UPDATE access_review_items SET decision=$3, decided_by=$4, decided_at=now(), note=$5 WHERE review_id=$1 AND user_id=$2 AND decision IS NULL RETURNING user_id',
       [reviewId, userId, decision, p.id, note ?? null],

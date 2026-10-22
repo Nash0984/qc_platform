@@ -174,7 +174,7 @@ describe('canWorkCase', () => {
         `stage ${stage}`,
       );
   });
-  test('case locks at stage 4 (clearance) and later', () => {
+  test('case locks at stage 4 (supervisory review) and later', () => {
     for (const stage of [4, 5, 6]) {
       const d = pol.canWorkCase(rev, CASE({stage}));
       assert.equal(d.allow, false);

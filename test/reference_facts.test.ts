@@ -15,7 +15,7 @@ import {apiEnv} from './support.js';
 test('the reference data carries the due-soon window, the 30-day period and the figure counts', async () => {
   const e = await apiEnv();
   const jar = await e.signin('policy@demo.example');
-  const r: any = (await e.call(jar, 'GET', '/api/reference')).json;
+  const r = (await e.call(jar, 'GET', '/api/reference')).json;
   assert.equal(r.dueSoonDays, 14);
   assert.equal(r.processingDays, 30);
   assert.ok(

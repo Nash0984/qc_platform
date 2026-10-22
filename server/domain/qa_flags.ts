@@ -55,7 +55,13 @@ export function matches(
       ? actual < value
       : actual === value;
 }
-const factValue = (c: any, field: string): number | null => {
+const factValue = (
+  c:
+    | Record<string, {ok?: boolean; value?: unknown} | undefined>
+    | null
+    | undefined,
+  field: string,
+): number | null => {
   const f = c?.[field];
   return f && f.ok ? Number(f.value) : null;
 };
@@ -109,8 +115,8 @@ export class QaFlagService {
         'INSERT INTO qa_flag_rules (id,agency_id,name,field,op,value,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [randomUUID(), this.cfg.agencyId, b.name, b.field, b.op, b.value, p.id],
       );
-    } catch (e: any) {
-      if (/unique/i.test(e.message))
+    } catch (e) {
+      if (e instanceof Error && /unique/i.test(e.message))
         throw new DomainError(
           'duplicate',
           'A rule with that name already exists',
@@ -154,32 +160,50 @@ export class QaFlagService {
   async generate(
     today: string,
   ): Promise<{listId: string; items: number; created: boolean} | null> {
-    const ex = await one<any>(
+    const ex = await one<{id: string}>(
       this.db,
       'SELECT id FROM iee_extracts WHERE agency_id=$1 ORDER BY loaded_at DESC, id LIMIT 1',
       [this.cfg.agencyId],
     );
     if (!ex) return null;
-    const had = await one<any>(
+    const had = await one<{id: string; extract_id: string; n_items: number}>(
       this.db,
       'SELECT id, extract_id, n_items FROM qa_flag_lists WHERE agency_id=$1 AND list_date=$2',
       [this.cfg.agencyId, today],
     );
     if (had && had.extract_id === ex.id)
       return {listId: had.id, items: had.n_items, created: false};
-    const rules = await q<any>(
+    const rules = await q<{
+      name: string;
+      field:
+        | 'householdSize'
+        | 'earnedCents'
+        | 'unearnedCents'
+        | 'medicalCents'
+        | 'dependentCareCents'
+        | 'childSupportCents'
+        | 'rentCents'
+        | 'utilityCents'
+        | 'monthsSinceCert'
+        | 'recomputeDifferenceCents';
+      op: 'gt' | 'lt' | 'eq';
+      value: number;
+    }>(
       this.db,
       'SELECT name, field, op, value::int AS value FROM qa_flag_rules WHERE agency_id=$1 AND enabled',
       [this.cfg.agencyId],
     );
     const diff = new Map<string, number>();
-    const run = await one<any>(
+    const run = await one<{id: string}>(
       this.db,
       'SELECT id FROM iee_recompute_runs WHERE extract_id=$1 ORDER BY run_at DESC LIMIT 1',
       [ex.id],
     );
     if (run)
-      for (const r of await q<any>(
+      for (const r of await q<{
+        case_key: string;
+        difference_cents: number | null;
+      }>(
         this.db,
         "SELECT case_key, difference_cents FROM iee_recompute_results WHERE run_id=$1 AND status='variance'",
         [run.id],
@@ -199,7 +223,7 @@ export class QaFlagService {
       f.reasons.push(why);
       found.set(key, f);
     };
-    for (const c of await q<any>(
+    for (const c of await q<{case_key: string; canonical: string}>(
       this.db,
       'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 ORDER BY case_key',
       [ex.id, this.cfg.agencyId],
@@ -288,13 +312,17 @@ export class QaFlagService {
   }
   async list(p: Principal, listId: string) {
     await this.need(p, 'qa.flags.read');
-    const l = await one<any>(
+    const l = await one<{id: string; date: string}>(
       this.db,
       'SELECT id, list_date::text AS date FROM qa_flag_lists WHERE id=$1 AND agency_id=$2',
       [listId, this.cfg.agencyId],
     );
     if (!l) throw new DomainError('not_found', 'List not found', 404);
-    const items = await q<any>(
+    const items = await q<{
+      caseKey: string;
+      workerRef: string;
+      reasons: string;
+    }>(
       this.db,
       'SELECT case_key AS "caseKey", worker_ref AS "workerRef", reasons FROM qa_flag_items WHERE list_id=$1 ORDER BY worker_ref, case_key',
       [listId],

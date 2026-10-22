@@ -578,17 +578,17 @@ CREATE TABLE IF NOT EXISTS alert_actions (
 CREATE TABLE IF NOT EXISTS alert_preferences (
   agency_id text NOT NULL,
   user_id text NOT NULL,
-  mode text NOT NULL CHECK (mode IN ('individual','digest')) DEFAULT 'individual',
+  mode text NOT NULL CHECK (mode IN ('individual','summary')) DEFAULT 'individual',
   email_enabled boolean NOT NULL DEFAULT true,
   PRIMARY KEY (agency_id, user_id)
 );
 
--- Emails to staff: one row per message, so a digest or a retry is visible.
+-- Emails to staff: one row per message, so a daily summary or a retry is visible.
 CREATE TABLE IF NOT EXISTS alert_emails (
   id uuid PRIMARY KEY,
   agency_id text NOT NULL,
   user_id text NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('individual','digest')),
+  kind text NOT NULL CHECK (kind IN ('individual','summary')),
   body text NOT NULL,
   status text NOT NULL CHECK (status IN ('sent','failed')),
   sent_at timestamptz NOT NULL DEFAULT now()

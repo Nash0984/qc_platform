@@ -18,6 +18,8 @@ import type {Audit} from '../../audit/chain.js';
 import type {Principal} from '../../policy/permissions.js';
 import {DomainError} from '../errors.js';
 import type {DocumentService} from './service.js';
+
+type ScreenDoc = Awaited<ReturnType<DocumentService['docFor']>>;
 import {FLAG_CODES, screenFile, type Flag} from './screen_file.js';
 
 const Decision = z
@@ -80,7 +82,12 @@ export class DocumentScreeningService {
     );
   }
   async latestMeasurement() {
-    const m = await one<any>(
+    const m = await one<{
+      id: string;
+      run_at: Date;
+      sample_size: number;
+      agreement: string;
+    }>(
       this.db,
       'SELECT id, run_at, sample_size, agreement FROM screening_measurements WHERE agency_id=$1 ORDER BY run_at DESC LIMIT 1',
       [this.t],
@@ -95,9 +102,14 @@ export class DocumentScreeningService {
       : null;
   }
 
-  private async contextFor(doc: any, requirementCode: string) {
+  private async contextFor(doc: ScreenDoc, requirementCode: string) {
     const req = requirementCode
-      ? await one<any>(
+      ? await one<{
+          code: string;
+          title: string;
+          accepted_types: string[];
+          max_age_days: number | null;
+        }>(
           this.db,
           "SELECT code,title,accepted_types,max_age_days FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved'",
           [this.t, requirementCode],
@@ -125,7 +137,7 @@ export class DocumentScreeningService {
     };
   }
   private async store(
-    doc: any,
+    doc: ScreenDoc,
     version: number,
     requirementCode: string,
     flags: Flag[],
@@ -162,8 +174,12 @@ export class DocumentScreeningService {
     const doc = await this.docs.docFor(p, documentId, 'document.screen');
     return this.runOn(p, doc, requirementCode);
   }
-  private async runOn(p: Principal, doc: any, requirementCode: string) {
-    const v = await one<any>(
+  private async runOn(p: Principal, doc: ScreenDoc, requirementCode: string) {
+    const v = await one<{
+      version: number;
+      media_type: string;
+      content: Uint8Array | null;
+    }>(
       this.db,
       'SELECT version, media_type, content FROM case_document_versions WHERE document_id=$1 ORDER BY version DESC LIMIT 1',
       [doc.id],
@@ -200,11 +216,33 @@ export class DocumentScreeningService {
   }
   /** After an upload: the checks always run on their own. Until a measurement is on file the result says "not yet measured" (X-5.4). */
   async afterUpload(p: Principal, documentId: string, requirementCode: string) {
-    const doc = await one<any>(
-      this.db,
-      'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2',
-      [documentId, this.t],
-    );
+    const doc = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      doc_type: string;
+      category: string;
+      title: string;
+      period_start: Date | null;
+      period_end: Date | null;
+      state:
+        | 'received'
+        | 'under_review'
+        | 'accepted'
+        | 'rejected'
+        | 'superseded'
+        | 'disposed';
+      retention_category: string;
+      keep_until: Date | null;
+      hold: boolean;
+      hold_reason: string | null;
+      scheduled_for_disposal: boolean;
+      uploaded_by: string;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM case_documents WHERE id=$1 AND agency_id=$2', [
+      documentId,
+      this.t,
+    ]);
     if (!doc) return {measured: false, flags: [] as Flag[]};
     const r = await this.runOn(p, doc, requirementCode);
     return {measured: r.measured, flags: r.flags};
@@ -212,7 +250,20 @@ export class DocumentScreeningService {
 
   async forCase(p: Principal, caseId: string) {
     await this.docs.caseFor(p, caseId, 'document.screen.read');
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      document_id: string;
+      version: number;
+      requirement_code: string;
+      flag_code: string;
+      reason: string;
+      measured: boolean;
+      status: 'open' | 'confirmed' | 'dismissed';
+      decided_at: Date | null;
+      decision_note: string | null;
+      decided_by: string | null;
+      title: string;
+    }>(
       this.db,
       `SELECT s.id, s.document_id, s.version, s.requirement_code, s.flag_code, s.reason, s.measured, s.status, s.decided_at, s.decision_note, u.display_name AS decided_by, d.title
       FROM document_screenings s JOIN case_documents d ON d.id=s.document_id LEFT JOIN users u ON u.id=s.decided_by WHERE s.agency_id=$1 AND s.case_id=$2 ORDER BY s.created_at`,
@@ -241,7 +292,22 @@ export class DocumentScreeningService {
   async decide(p: Principal, flagId: string, input: unknown) {
     await this.need(p, 'doc:verify', 'document.screen.decide');
     const b = Decision.parse(input);
-    const f = await one<any>(
+    const f = await one<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      document_id: string;
+      version: number;
+      requirement_code: string;
+      flag_code: string;
+      reason: string;
+      measured: boolean;
+      status: 'open' | 'confirmed' | 'dismissed';
+      decided_by: string | null;
+      decided_at: Date | null;
+      decision_note: string | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM document_screenings WHERE id=$1 AND agency_id=$2',
       [flagId, this.t],
@@ -254,7 +320,7 @@ export class DocumentScreeningService {
         'This flag already has a decision',
         409,
       );
-    const v = await one<any>(
+    const v = await one<{uploaded_by: string}>(
       this.db,
       'SELECT uploaded_by FROM case_document_versions WHERE document_id=$1 AND version=$2',
       [f.document_id, f.version],
@@ -307,7 +373,11 @@ export class DocumentScreeningService {
       if (!bytes.length)
         throw new DomainError('bad_content', `${s.fileName} is empty`, 400);
       const req = s.requirementCode
-        ? await one<any>(
+        ? await one<{
+            title: string;
+            accepted_types: string[];
+            max_age_days: number | null;
+          }>(
             this.db,
             "SELECT title,accepted_types,max_age_days FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved'",
             [this.t, s.requirementCode],
@@ -337,7 +407,7 @@ export class DocumentScreeningService {
       }
       if (
         raised.length === s.expected.length &&
-        raised.every(c => s.expected.includes(c as any))
+        raised.every(c => (s.expected as string[]).includes(c))
       )
         exact++;
       files.push({
@@ -388,7 +458,13 @@ export class DocumentScreeningService {
       'document.screen.measure.read',
     );
     return (
-      await q<any>(
+      await q<{
+        id: string;
+        run_at: Date;
+        sample_size: number;
+        agreement: string;
+        results: string;
+      }>(
         this.db,
         'SELECT id, run_at, sample_size, agreement, results FROM screening_measurements WHERE agency_id=$1 ORDER BY run_at DESC LIMIT 20',
         [this.t],

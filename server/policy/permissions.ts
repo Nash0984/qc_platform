@@ -131,10 +131,10 @@ export class Policy {
         allow: false,
         reason: 'case is assigned to a different reviewer',
       };
-    if (c.stage >= this.marks.clearance)
+    if (c.stage >= this.marks.supervisory_review)
       return {
         allow: false,
-        reason: 'case is locked after submission for clearance',
+        reason: 'case is locked after it is sent for supervisory review',
       };
     return {allow: true, reason: 'assigned reviewer, case open'};
   }

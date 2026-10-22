@@ -92,7 +92,7 @@ export function defaultHelp(cfg: AgencyConfig): HelpBody {
         true,
         [
           'Assigning cases',
-          'Clearance (second-party review)',
+          'Supervisory review',
           'Interim deadlines',
           'Coaching',
         ],
@@ -226,7 +226,7 @@ export class HelpContentService {
   }
 
   private async active(): Promise<{version: number; body: HelpBody} | null> {
-    const r = await one<any>(
+    const r = await one<{version: number; body: HelpBody}>(
       this.db,
       "SELECT version, body FROM help_content WHERE agency_id=$1 AND status='active' ORDER BY version DESC LIMIT 1",
       [this.cfg.agencyId],
@@ -256,7 +256,7 @@ export class HelpContentService {
         if (seen.has(id)) continue;
         seen.add(id);
         if (id === OWN_SUPERVISOR) {
-          const s = await one<any>(
+          const s = await one<{display_name: string; email: string}>(
             this.db,
             'SELECT s.display_name, s.email FROM users u JOIN users s ON s.id=u.supervisor_id WHERE u.id=$1 AND u.agency_id=$2',
             [p.id, this.cfg.agencyId],
@@ -312,7 +312,21 @@ export class HelpContentService {
         'no permission to view help changes',
       );
     const cur = await this.active();
-    const rows = await q<any>(
+    const rows = await q<{
+      id: string;
+      agency_id: string;
+      version: number | null;
+      base_version: number;
+      body: unknown;
+      reason: string;
+      status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn';
+      proposed_by: string;
+      proposed_at: Date;
+      decided_by: string | null;
+      decided_at: Date | null;
+      decision_note: string | null;
+      proposed_by_name: string;
+    }>(
       this.db,
       'SELECT h.*, u.display_name AS proposed_by_name FROM help_content h JOIN users u ON u.id=h.proposed_by WHERE h.agency_id=$1 ORDER BY h.proposed_at DESC, h.id',
       [this.cfg.agencyId],
@@ -376,7 +390,7 @@ export class HelpContentService {
   }
 
   async withdraw(p: Principal, id: string): Promise<void> {
-    const r = await one<any>(
+    const r = await one<{proposed_by: string}>(
       this.db,
       'SELECT proposed_by FROM help_content WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -414,11 +428,23 @@ export class HelpContentService {
     id: string,
     b: {approve: boolean; note?: string},
   ): Promise<{status: 'active' | 'rejected'; version?: number}> {
-    const r = await one<any>(
-      this.db,
-      'SELECT * FROM help_content WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const r = await one<{
+      id: string;
+      agency_id: string;
+      version: number | null;
+      base_version: number;
+      body: unknown;
+      reason: string;
+      status: 'proposed' | 'active' | 'superseded' | 'rejected' | 'withdrawn';
+      proposed_by: string;
+      proposed_at: Date;
+      decided_by: string | null;
+      decided_at: Date | null;
+      decision_note: string | null;
+    }>(this.db, 'SELECT * FROM help_content WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!r) throw new DomainError('not_found', 'Change not found', 404);
     const dec = this.policy.canDecide(p, 'HG-12', {
       proposedBy: r.proposed_by,
@@ -463,7 +489,7 @@ export class HelpContentService {
     this.validate(r.body); // roles may have changed since it was proposed
     const done = await this.db.transaction(async tx => {
       const live = (
-        await tx.query<any>(
+        await tx.query<{v: number}>(
           "SELECT COALESCE(MAX(version),0) AS v FROM help_content WHERE agency_id=$1 AND status='active'",
           [this.cfg.agencyId],
         )
@@ -475,7 +501,7 @@ export class HelpContentService {
           409,
         );
       const next = (
-        await tx.query<any>(
+        await tx.query<{v: number}>(
           'SELECT COALESCE(MAX(version),0)+1 AS v FROM help_content WHERE agency_id=$1',
           [this.cfg.agencyId],
         )

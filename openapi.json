@@ -148,41 +148,62 @@
       "get": {
         "tags": ["health"],
         "security": [],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/config/deployment": {
       "get": {
         "tags": ["health"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/config/public": {
       "get": {
         "tags": ["health"],
         "security": [],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/providers": {
       "get": {
         "tags": ["auth"],
         "security": [],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/login": {
       "post": {
         "tags": ["auth"],
         "security": [],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/me": {
       "get": {
         "tags": ["auth"],
         "security": [],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/notices/{id}/read": {
@@ -196,61 +217,114 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/logout": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/mfa/totp/enroll/start": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/mfa/totp/enroll/confirm": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/mfa/verify": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/stepup": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/webauthn/register/options": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/webauthn/register/verify": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/webauthn/auth/options": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/webauthn/auth/verify": {
       "post": {
         "tags": ["auth"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/oidc/{id}/start": {
@@ -265,7 +339,11 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/oidc/{id}/callback": {
@@ -280,7 +358,11 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/oidc/{id}/backchannel-logout": {
@@ -295,7 +377,11 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/saml/{id}/login": {
@@ -310,7 +396,11 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/auth/saml/{id}/acs": {
@@ -325,49 +415,90 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reference": {
       "get": {
         "tags": ["reference"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/how-it-works": {
       "get": {
         "tags": ["health"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/gates": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/intake": {
       "post": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/intake/batch": {
       "post": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/findings/mine": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}": {
@@ -381,7 +512,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "patch": {
         "tags": ["cases"],
@@ -393,7 +530,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/utility-check": {
@@ -407,7 +550,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/assign": {
@@ -421,19 +570,35 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/board": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/board/stream": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/events": {
@@ -447,7 +612,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/move-stage": {
@@ -461,7 +632,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/advance": {
@@ -475,7 +652,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/clearance": {
@@ -489,7 +672,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/contacts": {
@@ -503,7 +692,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/proof": {
@@ -517,7 +712,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/record": {
@@ -531,7 +732,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/letters/{task}": {
@@ -551,13 +758,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hitl": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hitl/{id}/decide": {
@@ -571,13 +789,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/disputes": {
       "get": {
         "tags": ["federal"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/disputes/{id}": {
@@ -591,7 +820,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/disputes": {
@@ -605,7 +840,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/disputes/{id}/revised-letter": {
@@ -619,7 +860,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/disputes/{id}/packet": {
@@ -633,7 +880,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/disputes/{id}/arbitration-request": {
@@ -647,7 +900,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/disputes/{id}/decision": {
@@ -661,7 +920,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/disputes/{id}/close": {
@@ -675,7 +940,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/regional-outcomes": {
@@ -689,7 +960,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["cases"],
@@ -701,31 +978,57 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/break-glass": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/break-glass/state": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/break-glass/provision": {
       "post": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/break-glass/requests": {
       "post": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/break-glass/requests/{id}/approve": {
@@ -739,7 +1042,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/break-glass/requests/{id}/close": {
@@ -753,17 +1062,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/transmittals": {
       "get": {
         "tags": ["federal"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["federal"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/transmittals/{id}": {
@@ -777,7 +1102,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/transmittals/{id}/approve": {
@@ -791,59 +1122,110 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/analytics": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reports/error-rate-forecast": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reports/review-results": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reports/federal-agreement": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cost-share": {
       "get": {
         "tags": ["sample"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cost-share/scenarios": {
       "post": {
         "tags": ["sample"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/coaching": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/admin/users": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/admin/users/{id}/roles": {
@@ -857,7 +1239,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/admin/users/{id}/disable": {
@@ -871,7 +1259,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/admin/users/{id}/enable": {
@@ -885,7 +1279,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/admin/users/{id}/api-key": {
@@ -899,31 +1299,57 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/admin/config": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/audit": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/audit/verify": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/security/notices": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/security/notices/{id}/acknowledge": {
@@ -937,13 +1363,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access-reviews": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access-reviews/{id}": {
@@ -957,7 +1394,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access-reviews/{id}/accounts/{userId}": {
@@ -977,19 +1420,35 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rules": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rules/jurisdiction-comparison": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rules/{id}/resolved": {
@@ -1003,7 +1462,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rules/{id}": {
@@ -1017,29 +1482,55 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rules/evaluate": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rules/utility-standard": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-documents": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-documents/{id}/review": {
@@ -1053,7 +1544,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/assurance/{section}": {
@@ -1067,27 +1564,53 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/data-dictionary": {
       "get": {
         "tags": ["reference"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "put": {
         "tags": ["reference"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/model-sources": {
       "get": {
         "tags": ["reference"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["reference"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/model-sources/{id}/end": {
@@ -1101,52 +1624,96 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/notifications/consent": {
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/notifications/consent/revoke": {
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/notifications/inbound": {
       "post": {
         "tags": ["letters"],
         "security": [],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/notifications": {
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alert-rules": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alert-rules/defaults": {
       "post": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alert-rules/{id}": {
@@ -1160,13 +1727,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alerts": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alerts/{id}/acknowledge": {
@@ -1180,7 +1758,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alerts/{id}/snooze": {
@@ -1194,7 +1778,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alerts/{id}/escalate": {
@@ -1208,25 +1798,46 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/alert-preferences": {
       "put": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/languages": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/library": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/languages/{id}": {
@@ -1240,7 +1851,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/languages/{id}/sections": {
@@ -1254,7 +1871,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/languages/{id}/sections/{key}": {
@@ -1274,19 +1897,35 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/reading-limit": {
       "put": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/terms": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/terms/{id}": {
@@ -1300,7 +1939,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/cases/{id}/preference": {
@@ -1314,7 +1959,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "put": {
         "tags": ["letters"],
@@ -1326,17 +1977,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/interpreter-requests": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/interpreter-requests/{id}/book": {
@@ -1350,7 +2017,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/interpreter-requests/{id}/status": {
@@ -1364,13 +2037,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/interpreter-options": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/interpreter-options/{kind}/{id}": {
@@ -1390,43 +2074,84 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/language-access/report": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/notice-settings": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "put": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/notices": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings": {
       "get": {
         "tags": ["federal"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["federal"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/guard/{id}": {
@@ -1440,7 +2165,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/opt-out": {
@@ -1454,7 +2185,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/schedule": {
@@ -1468,7 +2205,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/continuances": {
@@ -1482,7 +2225,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearing-continuances/{id}/decide": {
@@ -1496,7 +2245,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/interpreter": {
@@ -1510,7 +2265,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/held": {
@@ -1524,7 +2285,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/decision": {
@@ -1538,7 +2305,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/decision/approve": {
@@ -1552,7 +2325,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/compliance": {
@@ -1566,7 +2345,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/hearings/{id}/withdraw": {
@@ -1580,17 +2365,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letter-templates": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letter-templates/{id}": {
@@ -1604,7 +2405,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letter-templates/{id}/approve": {
@@ -1618,7 +2425,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letter-templates/{id}/review": {
@@ -1632,25 +2445,46 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letters/preview": {
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letters/generate": {
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letter-batches": {
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letter-batches/{id}/files": {
@@ -1664,7 +2498,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letters/{id}/letter.pdf": {
@@ -1678,7 +2518,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letter-batches/{id}/letters.pdf": {
@@ -1692,7 +2538,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letters/{id}/address-review": {
@@ -1706,13 +2558,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letters/mailed": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letters/{id}/certified-mail": {
@@ -1726,7 +2589,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/letters/{id}/returned": {
@@ -1740,19 +2609,35 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access/changes": {
       "post": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access/changes/{id}/approve": {
@@ -1766,7 +2651,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access/changes/{id}/concur": {
@@ -1780,7 +2671,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access/changes/{id}/reject": {
@@ -1794,7 +2691,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access/changes/{id}/withdraw": {
@@ -1808,7 +2711,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/access/changes/{id}/rollback": {
@@ -1822,23 +2731,44 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/help/me": {
       "get": {
         "tags": ["health"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/help/changes": {
       "get": {
         "tags": ["health"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["health"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/help/changes/{id}/decide": {
@@ -1852,7 +2782,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/help/changes/{id}/withdraw": {
@@ -1866,19 +2802,35 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee": {
       "get": {
         "tags": ["integrations"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/mappings": {
       "post": {
         "tags": ["integrations"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/mappings/{id}/approve": {
@@ -1892,7 +2844,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/mappings/{id}/reject": {
@@ -1906,7 +2864,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/mappings/{id}/withdraw": {
@@ -1920,23 +2884,44 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/extracts": {
       "post": {
         "tags": ["integrations"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/schedules": {
       "get": {
         "tags": ["integrations"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["integrations"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/schedules/{id}/enable": {
@@ -1950,7 +2935,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/schedules/{id}/run": {
@@ -1964,7 +2955,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/extracts/{id}/rejects": {
@@ -1978,7 +2975,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/extracts/{id}/recompute": {
@@ -1992,7 +2995,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/runs/{id}/resume": {
@@ -2006,7 +3015,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/extracts/{id}/runs": {
@@ -2020,7 +3035,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/iee/runs/{id}/results": {
@@ -2034,17 +3055,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/runs": {
       "get": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/runs/{id}/report": {
@@ -2058,7 +3095,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/runs/{id}/work": {
@@ -2072,7 +3115,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/runs/{id}/work/{pid}/decision": {
@@ -2092,7 +3141,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/runs/{id}/work/{pid}/assign": {
@@ -2112,13 +3167,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/reviewers": {
       "get": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/cases/{id}": {
@@ -2132,25 +3198,46 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/lists": {
       "get": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/settings": {
       "get": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/settings/changes": {
       "post": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/settings/changes/{id}/decision": {
@@ -2164,13 +3251,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/settings/emergency-off": {
       "post": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/settings/changes/{id}/withdraw": {
@@ -2184,85 +3282,161 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/monitoring": {
       "get": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/monitoring/check": {
       "post": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/second-look/evidence": {
       "get": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/pre-approval": {
       "get": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/pre-approval/lookup": {
       "post": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/pre-approval/respond": {
       "post": {
         "tags": ["screening"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/security-review": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/status": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/targets": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/evidence": {
       "post": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/incidents": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/incidents/{id}/updates": {
@@ -2276,23 +3450,44 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/releases": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/ops/identifier-scan": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/desk-aids": {
@@ -2300,13 +3495,23 @@
         "operationId": "training.deskAidList",
         "summary": "List desk aids and handouts",
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "operationId": "training.deskAidCreate",
         "summary": "Make a desk aid or handout from rules in the rule store",
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/desk-aids/{id}": {
@@ -2322,7 +3527,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules-to-review": {
@@ -2338,7 +3549,13 @@
             "required": false
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules-to-review/{id}/review": {
@@ -2354,17 +3571,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules": {
       "get": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}": {
@@ -2378,7 +3611,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/lessons": {
@@ -2392,7 +3631,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/lessons/{id}/verify": {
@@ -2406,7 +3651,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/publish": {
@@ -2420,7 +3671,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/retire": {
@@ -2434,7 +3691,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/attempt": {
@@ -2448,7 +3711,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/read": {
@@ -2462,7 +3731,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/reset": {
@@ -2476,7 +3751,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/push": {
@@ -2490,7 +3771,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/modules/{id}/push-log": {
@@ -2504,67 +3791,123 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/mine": {
       "get": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/progress": {
       "get": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/error-trends": {
       "get": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/certificates/mine": {
       "get": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/certificates/refresher-sweep": {
       "post": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/badges": {
       "post": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/training/badges/mine": {
       "get": {
         "tags": ["training"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/calls/menu": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/calls/inbound": {
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/calls/stream": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/calls/{id}/answer": {
@@ -2578,7 +3921,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/calls/{id}/complete": {
@@ -2592,17 +3941,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/callbacks": {
       "get": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["letters"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/callbacks/{id}/claim": {
@@ -2616,7 +3981,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/callbacks/{id}/finish": {
@@ -2630,7 +4001,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/scim/v2/ServiceProviderConfig": {
@@ -2789,7 +4166,12 @@
     "/api/grades": {
       "get": {
         "tags": ["admin"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/users/{id}/grade": {
@@ -2803,39 +4185,75 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/workload": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reports/access": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/profiles": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "put": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/books": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/books/{id}": {
@@ -2849,31 +4267,57 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/search": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/compare": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/links": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/links/import": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/links/{id}": {
@@ -2887,17 +4331,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/flags": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/manual/flags/{id}/decide": {
@@ -2911,17 +4371,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/causes": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/causes/{id}": {
@@ -2935,7 +4411,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/reviews/{id}/findings": {
@@ -2949,7 +4431,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/reviews/{id}/errors": {
@@ -2963,19 +4451,35 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/errors": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/errors/mine": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/errors/{id}/correction": {
@@ -2989,29 +4493,55 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/accountability": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/report": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/flag-rules": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/flag-rules/{id}": {
@@ -3025,17 +4555,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/flag-lists": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/flag-lists/{id}": {
@@ -3049,35 +4595,66 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/audit-settings": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "put": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/auditors": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/audits/draw": {
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/audits": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/audits/{id}/auditor": {
@@ -3091,7 +4668,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/audits/{id}/result": {
@@ -3105,45 +4688,86 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/feedback": {
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/feedback/report": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/settings": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "put": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/pool": {
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/draws": {
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/reviews/{id}/start": {
@@ -3157,31 +4781,57 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/qa/reviews": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/ask": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/ask-stream": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/threads": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/threads/{id}": {
@@ -3195,7 +4845,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/exchanges/{id}/decision": {
@@ -3209,13 +4865,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/exchanges": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/records/{id}/hold": {
@@ -3231,7 +4898,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/records/{id}/release": {
@@ -3247,7 +4920,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/records/delete-expired": {
@@ -3255,47 +4934,87 @@
         "operationId": "policyChat.deleteExpired",
         "summary": "Remove filed chat answers past their retention date, off hold, with no open case, appeal or audit",
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/status": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/policy-chat/switch": {
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/sample/frames": {
       "put": {
         "tags": ["sample"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/sample/list": {
       "post": {
         "tags": ["sample"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/sample/plan": {
       "put": {
         "tags": ["sample"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "get": {
         "tags": ["sample"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/payment-error-rate": {
       "get": {
         "tags": ["sample"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/members": {
@@ -3309,7 +5028,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "get": {
         "tags": ["cases"],
@@ -3321,7 +5046,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/members/{id}/proposals": {
@@ -3335,7 +5066,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/members/{id}/confirm": {
@@ -3349,7 +5086,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/members/{id}/unlink": {
@@ -3363,7 +5106,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/persons/{no}": {
@@ -3377,25 +5126,46 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reports/reviewers": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reports/monthly": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/reports/error-types": {
       "get": {
         "tags": ["reports"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/documents": {
@@ -3409,7 +5179,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "get": {
         "tags": ["cases"],
@@ -3421,13 +5197,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-types": {
       "get": {
         "tags": ["reference"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/documents/{id}/content": {
@@ -3441,7 +5228,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/document-checklist": {
@@ -3455,7 +5248,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/document-verifications": {
@@ -3469,17 +5268,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-requirements": {
       "get": {
         "tags": ["documents"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["documents"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-requirements/{id}/approve": {
@@ -3493,7 +5308,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-requirements/{id}/retire": {
@@ -3507,13 +5328,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/verification-sources": {
       "get": {
         "tags": ["reference"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/verification-sources/{id}/basis": {
@@ -3527,7 +5359,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/verification-sources/{id}/readiness": {
@@ -3541,7 +5379,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/documents/{id}/retention": {
@@ -3555,7 +5399,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/documents/{id}/hold": {
@@ -3569,7 +5419,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/documents/{id}/hold/release": {
@@ -3583,13 +5439,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-retention/sweep": {
       "post": {
         "tags": ["documents"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/documents/{id}/dispose": {
@@ -3603,7 +5470,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-disposals/{id}/decide": {
@@ -3617,13 +5490,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-disposals": {
       "get": {
         "tags": ["documents"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/documents/{id}/screen": {
@@ -3637,7 +5521,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/document-flags": {
@@ -3651,7 +5541,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-flags/{id}/decision": {
@@ -3665,17 +5561,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/document-screening/measurements": {
       "post": {
         "tags": ["documents"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "get": {
         "tags": ["documents"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/income": {
@@ -3689,7 +5601,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["cases"],
@@ -3701,7 +5619,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/income/import": {
@@ -3715,7 +5639,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/income/{lineId}/verification": {
@@ -3735,23 +5665,44 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/income-settings": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "put": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/income-settings/restricted": {
       "put": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/employer-verification": {
@@ -3765,7 +5716,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/employer-verification/consents": {
@@ -3779,7 +5736,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/employer-verification/consents/{rid}/withdraw": {
@@ -3799,7 +5762,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/employer-verification/draft": {
@@ -3813,7 +5782,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/employer-verification/requests": {
@@ -3827,7 +5802,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/employer-verification/requests/{rid}/response": {
@@ -3847,19 +5828,35 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/wage-data/load": {
       "post": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/wage-data/batches": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/wage-data": {
@@ -3873,7 +5870,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["cases"],
@@ -3885,13 +5888,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/chat-facts/catalogue": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/chat-facts": {
@@ -3905,13 +5919,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/chat-facts": {
       "post": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/chat-facts/{id}/decide": {
@@ -3925,13 +5950,24 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/my-tasks": {
       "get": {
         "tags": ["cases"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/cases/{id}/file.pdf": {
@@ -3945,17 +5981,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rule-changes": {
       "get": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["rules"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rule-changes/{id}": {
@@ -3969,7 +6021,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rule-changes/{id}/withdraw": {
@@ -3983,7 +6041,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/rule-changes/{id}/decide": {
@@ -3997,17 +6061,33 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/corrective-actions": {
       "get": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       },
       "post": {
         "tags": ["qa"],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/corrective-actions/{id}/move": {
@@ -4021,7 +6101,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     },
     "/api/corrective-actions/{id}/history": {
@@ -4035,7 +6121,13 @@
             "required": true
           }
         ],
-        "responses": {"200": {"description": "Default Response"}}
+        "responses": {
+          "200": {"description": "Default Response"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "500": {"$ref": "#/components/responses/ServerError"}
+        }
       }
     }
   },
@@ -4062,7 +6154,7 @@
     },
     {
       "name": "cases",
-      "description": "QC review cases: intake, assignment, review work, findings and clearance."
+      "description": "QC review cases: intake, assignment, review work, findings and supervisory review."
     },
     {
       "name": "documents",

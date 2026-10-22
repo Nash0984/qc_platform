@@ -186,7 +186,7 @@ export default function App() {
 
   const seg = route.split('/').filter(Boolean);
   /** The screen for each page key. Who may open it comes from the server's page registry, not from here. */
-  const P: Record<string, ComponentType<any>> = {
+  const P: Record<string, ComponentType<{go: (to: string) => void}>> = {
     '': Home,
     'my-tasks': MyTasks,
     'qa-reviews': QaReviews,

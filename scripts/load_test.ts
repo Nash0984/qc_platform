@@ -45,7 +45,7 @@ const call = async (jar: Jar, method: string, url: string, body?: unknown) => {
   });
   const sc = r.headers['set-cookie'];
   if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
-  let json: any = null;
+  let json: unknown = null;
   try {
     json = r.json();
   } catch {
@@ -73,14 +73,14 @@ for (let i = 0; i < USERS; i++) {
     email,
     password: DEMO_PASSWORD,
   });
-  jar.csrf = l.json.csrf;
+  jar.csrf = (l.json as {csrf: string}).csrf;
   if (l.status !== 200)
     throw new Error(
       `sign-in failed for ${email}: ${l.status} ${JSON.stringify(l.json)}`,
     );
   const s = await call(jar, 'POST', '/api/auth/mfa/totp/enroll/start');
   await call(jar, 'POST', '/api/auth/mfa/totp/enroll/confirm', {
-    code: currentCode(s.json.secret),
+    code: currentCode((s.json as {secret: string}).secret),
   });
   jars.push(jar);
 }
@@ -88,7 +88,7 @@ console.log(
   `signed in ${USERS} users in ${Math.round(performance.now() - ts)} ms`,
 );
 const sup = await w.auth.principalOf(supervisorId, 2, new Date());
-const caseIds: string[] = ((await w.svc.list(sup)) as any[]).map(c => c.id);
+const caseIds: string[] = (await w.svc.list(sup)).map(c => c.id);
 
 /** Each reviewer is given their share of the cases, as a supervisor would, and opens only those. */
 const mine: string[][] = userIds.map(() => []);

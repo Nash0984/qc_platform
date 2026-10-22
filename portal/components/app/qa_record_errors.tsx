@@ -11,13 +11,12 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api} from '@/lib/api';
+import {api, usd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Actions, Form, PickField, TextField} from '@/components/app/form';
 import {Banner, Empty, ErrorBox, Loading, Panel} from '@/components/app/bits';
 
-const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const plusDays = (n: number) =>
   new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -29,8 +28,16 @@ export default function QaRecordErrors({
   reviewId: string;
   onClose: () => void;
 }) {
-  const findings = useApi<any[]>(`/api/qa/reviews/${reviewId}/findings`);
-  const causes = useApi<any[]>('/api/qa/causes');
+  const findings = useApi<
+    {
+      index: number;
+      element: string;
+      amount: number;
+      note?: string | null;
+      recorded?: boolean;
+    }[]
+  >(`/api/qa/reviews/${reviewId}/findings`);
+  const causes = useApi<{id: string; name: string}[]>('/api/qa/causes');
   const [pick, setPick] = useState<
     Record<number, {cause: string; due: string}>
   >({});
@@ -41,11 +48,15 @@ export default function QaRecordErrors({
     setPick({...pick, [i]: {...get(i), ...v}});
   const record = async (i: number) => {
     try {
-      const r = await api('POST', `/api/qa/reviews/${reviewId}/errors`, {
-        findingIndex: i,
-        causeId: get(i).cause,
-        due: get(i).due,
-      });
+      const r = await api<{workerFound: boolean}>(
+        'POST',
+        `/api/qa/reviews/${reviewId}/errors`,
+        {
+          findingIndex: i,
+          causeId: get(i).cause,
+          due: get(i).due,
+        },
+      );
       toast.success(
         r.workerFound
           ? 'Error recorded and sent to the worker and supervisor'

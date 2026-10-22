@@ -77,7 +77,7 @@ test('documents: stored with a hash, versioned, case-gated, type-checked, and re
   const w = await world();
   const r1 = await w.P('reviewer1@demo.example'),
     r2 = await w.P('reviewer2@demo.example');
-  const mine = (await w.svc.list(r1)).map((c: any) => c.id);
+  const mine = (await w.svc.list(r1)).map(c => c.id);
   const up = await upload(w, r1, mine[0]);
   assert.equal(up.version, 1);
   assert.match(up.contentHash, /^[0-9a-f]{64}$/);
@@ -160,7 +160,7 @@ test('documents: stored with a hash, versioned, case-gated, type-checked, and re
   );
   assert.ok(
     (await w.audit.recent(50)).some(
-      (a: any) => a.action === 'document.integrity_failure',
+      a => a.action === 'document.integrity_failure',
     ),
   );
   assert.equal((await w.audit.verify()).ok, true);
@@ -171,7 +171,7 @@ test('requirements: recovered rows are candidates, approval needs a second perso
   const policy = await w.P('policy@demo.example'),
     dir = await w.P('director@demo.example'),
     r1 = await w.P('reviewer1@demo.example');
-  const mine = (await w.svc.list(r1)).map((c: any) => c.id);
+  const mine = (await w.svc.list(r1)).map(c => c.id);
   const reqs = await w.docs.listRequirements(policy);
   assert.ok(
     reqs.length >= 8 &&
@@ -264,7 +264,7 @@ test('verification: a person other than the uploader decides; staleness runs fro
   const w = await world();
   const r1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example');
-  const mine = (await w.svc.list(r1)).map((c: any) => c.id);
+  const mine = (await w.svc.list(r1)).map(c => c.id);
   const caseId = mine[0];
   await approveWork(w);
   const up = await upload(w, r1, caseId, {periodEnd: '2026-09-20'});
@@ -354,7 +354,7 @@ test('lifecycle: retention marks only what is due, a hold stops disposal, a seco
   const r1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example'),
     dir = await w.P('director@demo.example');
-  const mine = (await w.svc.list(r1)).map((c: any) => c.id);
+  const mine = (await w.svc.list(r1)).map(c => c.id);
   const a = await upload(w, r1, mine[0]);
   const b = await upload(w, r1, mine[0], {
     title: 'Second',
@@ -452,7 +452,7 @@ test('lifecycle: the proposer cannot approve their own disposal', async () => {
   const w = await world('2026-10-14');
   const r1 = await w.P('reviewer1@demo.example'),
     sup = await w.P('supervisor@demo.example');
-  const mine = (await w.svc.list(r1)).map((c: any) => c.id);
+  const mine = (await w.svc.list(r1)).map(c => c.id);
   const a = await upload(w, r1, mine[0]);
   w.setToday(plusDays(KEEP_ENDS, 79));
   await w.docs.sweep(sup);

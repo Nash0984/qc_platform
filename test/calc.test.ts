@@ -48,7 +48,10 @@ test('FY2027 benefit tables are in force for an October 2026 sample month and na
     assert.ok(dollars(id).source.citation, id);
   }
   assert.equal(dollars('snap.param.shelter_cap').value, 76900);
-  assert.equal((dollars('snap.param.tfp').value as any)['1'], 30600);
+  assert.equal(
+    (dollars('snap.param.tfp').value as Record<string, number>)['1'],
+    30600,
+  );
   assert.equal(dollars('snap.param.min_benefit').value, 2500);
 });
 
@@ -171,7 +174,7 @@ test('state option: net income rounded to the nearest dollar, half up (7 CFR 273
     jurisdiction: 'AZ',
     authority: 'option',
     value: true,
-  } as any);
+  });
   const on = {...P, rules, scope: {...P.scope, jurisdiction: 'AZ'}};
   // Net = unearned - standard deduction. Standard deduction for 1p is $217, so 900.49 -> 683.49 (rounds down) and 900.50 -> 683.50 (rounds up).
   for (const [u, want] of [

@@ -17,7 +17,7 @@ export const STAGE_KINDS = [
   'field_work',
   'determination',
   'file_assembly',
-  'clearance',
+  'supervisory_review',
   'cleared',
   'released',
 ] as const;

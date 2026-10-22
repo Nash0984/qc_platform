@@ -15,7 +15,10 @@ import type {HearingService} from '../domain/hearings.js';
 import type {NoticeClockService} from '../domain/notice_clocks.js';
 
 const id = (req: FastifyRequest) => (req.params as {id: string}).id;
-const body = (req: FastifyRequest) => req.body as any;
+const body = (req: FastifyRequest) =>
+  req.body as Partial<
+    Record<'note' | 'reason' | 'recordRef' | 'decidedOn' | 'on', string>
+  >;
 
 /** Hearings, notices and notice settings. */
 export function registerHearingRoutes(

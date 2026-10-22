@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Starts the background work: the security-log export, and the timers for notifications, reminders, expiries, alerts and training refresher reminders.
+ * @file Starts the background work: the security-log export; staff timers for expiries, access changes, the account watch, alerts, the daily alert summary, the flagged-case list, extra checks before approval and training refreshers; and, only when the agency has set up household notifications, the timers that send them and queue reminders.
  * @module background
  * @remarks
  * Data handled: Sends notifications and alerts that other services have queued; carries no data of its own.
@@ -83,50 +83,57 @@ export function startBackground(
   app.addHook('onClose', async () => {
     security.forEach(clearInterval);
   });
-  // The rest needs the State's notification settings.
+  // Staff work runs whether or not the agency has set up household notifications.
+  const staff = [
+    setInterval(
+      safe('alerts', () => alertSvc.evaluate()),
+      15 * 60_000,
+    ),
+    setInterval(
+      safe('flagged-case list', () =>
+        qaFlags.generate(new Date().toISOString().slice(0, 10)),
+      ),
+      60 * 60_000,
+    ),
+    setInterval(
+      safe('extra checks before approval', async () => {
+        await preApproval?.generate('system');
+      }),
+      60 * 60_000,
+    ),
+    setInterval(
+      safe('training refreshers', async () => {
+        await trainingSvc?.refresherSweep();
+      }),
+      60 * 60_000,
+    ),
+    setInterval(
+      safe('daily alert summary', () =>
+        alertSvc.sendSummariesIfDue(new Date(), SUMMARY_CHECK_MINUTES),
+      ),
+      SUMMARY_CHECK_MINUTES * 60_000,
+    ),
+  ];
+  app.addHook('onClose', async () => {
+    staff.forEach(clearInterval);
+  });
+  // Household notifications run only when the agency has set them up (consent, quiet hours, STOP).
   if (cfg.notifications) {
-    const timers = [
+    const household = [
       setInterval(
-        safe('notifications', () => notifySvc.dispatchDue()),
+        safe('household notifications', () => notifySvc.dispatchDue()),
         60_000,
       ),
       setInterval(
-        safe('reminders', () => notifySvc.scheduleReminders()),
+        safe('household reminders', () => notifySvc.scheduleReminders()),
         60 * 60_000,
-      ),
-      setInterval(
-        safe('alerts', () => alertSvc.evaluate()),
-        15 * 60_000,
-      ),
-      setInterval(
-        safe('flagged-case list', () =>
-          qaFlags.generate(new Date().toISOString().slice(0, 10)),
-        ),
-        60 * 60_000,
-      ),
-      setInterval(
-        safe('extra checks before approval', async () => {
-          await preApproval?.generate('system');
-        }),
-        60 * 60_000,
-      ),
-      setInterval(
-        safe('training refreshers', async () => {
-          await trainingSvc?.refresherSweep();
-        }),
-        60 * 60_000,
-      ),
-      setInterval(
-        safe('alert digests', async () => {
-          const h = new Date();
-          if (h.getUTCHours() === 12 && h.getUTCMinutes() < 15)
-            await alertSvc.sendDigests();
-        }),
-        15 * 60_000,
       ),
     ];
     app.addHook('onClose', async () => {
-      timers.forEach(clearInterval);
+      household.forEach(clearInterval);
     });
   }
 }
+
+/** How often the daily alert summary checks the clock; the summary goes out in the check that falls in this many minutes after alerts.dailySummaryTime. */
+const SUMMARY_CHECK_MINUTES = 15;

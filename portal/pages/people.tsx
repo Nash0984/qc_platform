@@ -31,19 +31,35 @@ const WHAT: Record<string, string> = {
 };
 const list = (a: string[]) => a.map(k => WHAT[k]).join(' and ');
 
+type Member = {
+  id: string;
+  personNo: string | null;
+  givenName: string;
+  familyName: string;
+  relationship: string;
+};
+type Proposal = {
+  personNo: string;
+  caseIds: string[];
+  otherCases: number;
+  matchedOn: string[];
+  differsOn: string[];
+};
+
 /** One person's row: their number, how many other cases they are in, and a way to check or undo a match. */
 function PersonRow({
   m,
   canReview,
   onChanged,
 }: {
-  m: any;
+  m: Member;
   canReview: boolean;
   onChanged: () => void;
 }) {
-  const where = useApi<any>(m.personNo ? `/api/persons/${m.personNo}` : null, [
-    m.personNo,
-  ]);
+  const where = useApi<{cases: unknown[]; hiddenCases: number}>(
+    m.personNo ? `/api/persons/${m.personNo}` : null,
+    [m.personNo],
+  );
   const [dlg, setDlg] = useState<'check' | 'undo' | null>(null);
   const others = where.data
     ? where.data.cases.length - 1 + where.data.hiddenCases
@@ -110,11 +126,11 @@ function CheckDialog({
   onClose,
   onDone,
 }: {
-  m: any;
+  m: Member;
   onClose: () => void;
   onDone: () => void;
 }) {
-  const {data, loading, error} = useApi<any[]>(
+  const {data, loading, error} = useApi<Proposal[]>(
     `/api/members/${m.id}/proposals`,
   );
   const [pick, setPick] = useState('');
@@ -226,7 +242,7 @@ function UndoDialog({
   onClose,
   onDone,
 }: {
-  m: any;
+  m: Member;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -279,7 +295,7 @@ function UndoDialog({
 
 /** The people in a case's household, with the number that follows each person from case to case. */
 export function PeoplePanel({id}: {id: string}) {
-  const {data, loading, error, reload} = useApi<any[]>(
+  const {data, loading, error, reload} = useApi<Member[]>(
     `/api/cases/${id}/members`,
   );
   return (

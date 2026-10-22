@@ -21,7 +21,8 @@ export function localMinutes(at: Date, timeZone: string): number {
   return h * 60 + m;
 }
 
-function toMin(hhmm: string): number {
+/** Minutes after midnight of a "HH:MM" clock time. */
+export function toMin(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 }

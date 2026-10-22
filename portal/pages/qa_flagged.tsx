@@ -65,8 +65,17 @@ const show = (field: string, v: number) =>
     ? `$${(v / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`
     : String(v);
 
+type FlagRule = {
+  id: string;
+  name: string;
+  field: string;
+  op: string;
+  value: number;
+  enabled: boolean;
+};
+
 function Rules() {
-  const rules = useApi<any[]>('/api/qa/flag-rules');
+  const rules = useApi<FlagRule[]>('/api/qa/flag-rules');
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({
     name: '',
@@ -108,7 +117,7 @@ function Rules() {
       err(e);
     }
   };
-  const flip = async (r: any) => {
+  const flip = async (r: FlagRule) => {
     try {
       await api('PUT', `/api/qa/flag-rules/${r.id}`, {enabled: !r.enabled});
       void rules.reload();
@@ -254,16 +263,22 @@ function Rules() {
 }
 
 export default function QaFlagged() {
-  const lists = useApi<any[]>('/api/qa/flag-lists');
+  const lists =
+    useApi<{id: string; date: string; items: number}[]>('/api/qa/flag-lists');
   const [shown, setShown] = useState('');
-  const list = useApi<any>(shown ? `/api/qa/flag-lists/${shown}` : null, [
-    shown,
-  ]);
+  const list = useApi<{
+    date: string;
+    items: {caseKey: string; workerRef: string; reasons: string[]}[];
+  }>(shown ? `/api/qa/flag-lists/${shown}` : null, [shown]);
   if (lists.loading) return <Loading />;
   if (lists.error) return <ErrorBox e={lists.error} />;
   const make = async () => {
     try {
-      const r = await api('POST', '/api/qa/flag-lists', {});
+      const r = await api<{items: number; listId: string}>(
+        'POST',
+        '/api/qa/flag-lists',
+        {},
+      );
       toast.success(`${r.items} case(s) flagged`);
       void lists.reload();
       setShown(r.listId);
@@ -333,7 +348,7 @@ export default function QaFlagged() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {list.data.items.map((i: any) => (
+                {list.data.items.map(i => (
                   <TableRow key={i.caseKey}>
                     <TableCell>{i.workerRef}</TableCell>
                     <TableCell>

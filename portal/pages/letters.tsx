@@ -11,7 +11,7 @@
  */
 import {lazy, Suspense, useState} from 'react';
 import {toast} from 'sonner';
-import {api, fmtD, has} from '@/lib/api';
+import {api, fmtD, has, type Case, type Languages} from '@/lib/api';
 import {useApi, useUrlTab} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -52,6 +52,41 @@ import {
 const PdfViewer = lazy(() => import('@/components/pdf_viewer'));
 /** A PDF open in the viewer dialog. */
 type ViewedPdf = {url: string; title: string; filename: string};
+type Held = {
+  letterId: string;
+  caseId: string;
+  check: 'moved' | 'undeliverable';
+  address: string;
+  suggestedAddress: string | null;
+};
+type Prepared = {
+  letterIds: string[];
+  skipped: {caseId: string; reason: string}[];
+  held: Held[];
+  batch?: string;
+  files?: {printHtml: string; mailHouseCsv: string};
+};
+type Preview = {text: string; warnings?: string[]};
+type MailedRow = {
+  id: string;
+  kind: string;
+  sentOn: string;
+  status: 'generated' | 'batched' | 'returned';
+  returnedOn: string | null;
+  returnReason: string | null;
+  certifiedTrackingNumber: string | null;
+  returnReceiptOn: string | null;
+  reviewNo: string;
+};
+type Template = {
+  id: string;
+  kind: string;
+  language: string;
+  title: string;
+  status: string;
+  readingGrade?: number | null;
+  translationReviewedBy?: string | null;
+};
 
 const KIND: Record<string, string> = {
   interview_request: 'Interview request',
@@ -118,16 +153,16 @@ export default function Letters({go}: {go?: (to: string) => void}) {
 }
 
 function Send({go}: {go?: (to: string) => void}) {
-  const cases = useApi<any[]>('/api/cases');
+  const cases = useApi<Case[]>('/api/cases');
   const [find, setFind] = useState('');
   const [sel, setSel] = useState<string[]>([]);
   const [kind, setKind] = useState('interview_request');
   const [lang, setLang] = useState('');
   const [eff, setEff] = useState('');
   const [prior, setPrior] = useState('');
-  const langs = useApi<any>('/api/language-access/languages');
-  const [out, setOut] = useState<any>(null);
-  const [prev, setPrev] = useState<any>(null);
+  const langs = useApi<Languages>('/api/language-access/languages');
+  const [out, setOut] = useState<Prepared | null>(null);
+  const [prev, setPrev] = useState<Preview | null>(null);
   const [pdf, setPdf] = useState<ViewedPdf | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
   const one = useCheck([
@@ -155,17 +190,13 @@ function Send({go}: {go?: (to: string) => void}) {
         ? [...new Set([...sel, ...list.map(c => c.id)])]
         : sel.filter(x => !list.some(c => c.id === x)),
     );
-  const enabled: any[] = (langs.data?.languages ?? []).filter(
-    (l: any) => l.enabled,
-  );
+  const enabled = (langs.data?.languages ?? []).filter(l => l.enabled);
   const notReady = enabled.filter(l => !l.ready).map(l => l.label);
   const names = (xs: string[]) =>
     xs.length < 2
       ? xs.join('')
       : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-  const pending: any[] = (out?.held ?? []).filter(
-    (h: any) => !done[h.letterId],
-  );
+  const pending = (out?.held ?? []).filter(h => !done[h.letterId]);
   const adverse = kind === 'adverse_action';
   const items = sel.map(caseId => ({
     caseId,
@@ -179,15 +210,15 @@ function Send({go}: {go?: (to: string) => void}) {
       : {}),
   }));
   const langOptions = (langs.data?.languages ?? [])
-    .filter((l: any) => l.enabled)
-    .map((l: any) => ({
+    .filter(l => l.enabled)
+    .map(l => ({
       value: l.code,
       label: l.ready ? l.label : `${l.label} (legal text missing)`,
     }));
   const preview = async () => {
     try {
       setPrev(
-        await api('POST', '/api/letters/preview', {
+        await api<Preview>('POST', '/api/letters/preview', {
           caseId: sel[0],
           kind,
           ...(lang ? {language: lang} : {}),
@@ -200,7 +231,7 @@ function Send({go}: {go?: (to: string) => void}) {
   };
   const make = async () => {
     try {
-      setOut(await api('POST', '/api/letters/generate', {items}));
+      setOut(await api<Prepared>('POST', '/api/letters/generate', {items}));
       toast.success('Letters prepared');
     } catch (e) {
       err(e);
@@ -208,11 +239,15 @@ function Send({go}: {go?: (to: string) => void}) {
   };
   const batch = async () => {
     try {
-      const b: any = await api('POST', '/api/letter-batches', {
+      if (!out) return;
+      const b = await api<{batchId: string}>('POST', '/api/letter-batches', {
         letterIds: out.letterIds,
       });
-      const bid = b.batchId ?? b.id;
-      const files: any = await api('GET', `/api/letter-batches/${bid}/files`);
+      const bid = b.batchId;
+      const files = await api<NonNullable<Prepared['files']>>(
+        'GET',
+        `/api/letter-batches/${bid}/files`,
+      );
       setOut({...out, batch: bid, files});
     } catch (e) {
       err(e);
@@ -390,7 +425,7 @@ function Send({go}: {go?: (to: string) => void}) {
                 {out.letterIds?.length ?? 0} prepared.{' '}
                 {out.skipped?.length ? `${out.skipped.length} skipped.` : ''}
               </p>
-              {out.skipped?.map((s: any) => (
+              {out.skipped?.map(s => (
                 <p key={s.caseId} className="text-muted-foreground">
                   Skipped: {s.reason}
                 </p>
@@ -424,7 +459,7 @@ function Send({go}: {go?: (to: string) => void}) {
                       ? `${pending.length} letter${pending.length === 1 ? ' needs' : 's need'} an address decision before printing.`
                       : 'Every address decision is made.'}
                   </p>
-                  {out.held.map((h: any) => (
+                  {out.held.map(h => (
                     <AddressDecision
                       key={h.letterId}
                       h={h}
@@ -499,7 +534,7 @@ function AddressDecision({
   done,
   onDone,
 }: {
-  h: any;
+  h: Held;
   done?: string;
   onDone: (d: string) => void;
 }) {
@@ -622,11 +657,13 @@ function AddressDecision({
 
 /** Letters that have gone out. Each row can record the certified mail proof or mark the letter as returned. */
 function Mailed() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/letters/mailed');
+  const {data, error, loading, reload} = useApi<MailedRow[]>(
+    '/api/letters/mailed',
+  );
   const [pdf, setPdf] = useState<ViewedPdf | null>(null);
   const [act, setAct] = useState<{
     kind: 'certified' | 'returned';
-    row: any;
+    row: MailedRow;
   } | null>(null);
   const [tracking, setTracking] = useState('');
   const [receipt, setReceipt] = useState('');
@@ -666,7 +703,7 @@ function Mailed() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
   const rows = data ?? [];
-  const open = (kind: 'certified' | 'returned', r: any) => {
+  const open = (kind: 'certified' | 'returned', r: MailedRow) => {
     setTracking(r.certifiedTrackingNumber ?? '');
     setReceipt(r.returnReceiptOn ?? '');
     setCameBack(today());
@@ -675,7 +712,7 @@ function Mailed() {
   };
   const save = async (path: string, body: object, done: string) => {
     try {
-      await api('POST', `/api/letters/${row.id}/${path}`, body);
+      await api('POST', `/api/letters/${row!.id}/${path}`, body);
       toast.success(done);
       setAct(null);
       await reload();
@@ -738,7 +775,7 @@ function Mailed() {
                     <>
                       <Chip tone="warn">Came back</Chip>
                       <br />
-                      {fmtD(r.returnedOn)}: {r.returnReason}
+                      {fmtD(r.returnedOn!)}: {r.returnReason}
                     </>
                   ) : (
                     <Chip tone="ok">Mailed</Chip>
@@ -911,7 +948,9 @@ function Mailed() {
 }
 
 function Templates() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/letter-templates');
+  const {data, error, loading, reload} = useApi<Template[]>(
+    '/api/letter-templates',
+  );
   const [f, setF] = useState({
     kind: 'interview_request',
     language: 'en',
@@ -919,7 +958,7 @@ function Templates() {
     summary: '',
     body: '',
   });
-  const langs = useApi<any>('/api/language-access/languages');
+  const langs = useApi<Languages>('/api/language-access/languages');
   const chk = useCheck([
     [
       'title',
@@ -941,7 +980,11 @@ function Templates() {
   if (error) return <ErrorBox e={error} />;
   const add = async () => {
     try {
-      const r: any = await api('POST', '/api/letter-templates', f);
+      const r = await api<{readingGrade?: number | null; warnings?: string[]}>(
+        'POST',
+        '/api/letter-templates',
+        f,
+      );
       toast.success(
         r.readingGrade
           ? `Saved as a draft. Reads at grade ${r.readingGrade}.`
@@ -988,7 +1031,7 @@ function Templates() {
                 <span>
                   <b>{t.title}</b> · {KIND[t.kind] ?? t.kind} ·{' '}
                   {(langs.data?.languages ?? []).find(
-                    (l: any) => l.code === t.language,
+                    l => l.code === t.language,
                   )?.label ?? t.language}
                   {t.readingGrade ? ` · grade ${t.readingGrade}` : ''}
                 </span>
@@ -1049,8 +1092,8 @@ function Templates() {
               onChange={v => setF({...f, language: v || 'en'})}
               placeholder="Choose a language"
               options={(langs.data?.languages ?? [])
-                .filter((l: any) => l.enabled)
-                .map((l: any) => ({value: l.code, label: l.label}))}
+                .filter(l => l.enabled)
+                .map(l => ({value: l.code, label: l.label}))}
             />
             <TextField
               id={chk.id('title')}
@@ -1094,7 +1137,7 @@ function Templates() {
 }
 
 function Consent() {
-  const langs = useApi<any>('/api/language-access/languages');
+  const langs = useApi<Languages>('/api/language-access/languages');
   const [f, setF] = useState({
     caseRef: '',
     channel: 'sms',
@@ -1173,8 +1216,8 @@ function Consent() {
           onChange={v => setF({...f, language: v || 'en'})}
           placeholder="Choose a language"
           options={(langs.data?.languages ?? [])
-            .filter((l: any) => l.enabled)
-            .map((l: any) => ({value: l.code, label: l.label}))}
+            .filter(l => l.enabled)
+            .map(l => ({value: l.code, label: l.label}))}
         />
         <div className="flex flex-wrap gap-4">
           <TextField

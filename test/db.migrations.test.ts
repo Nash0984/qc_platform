@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves that each schema file runs once and is recorded with its checksum, that a database whose recorded checksum differs from the current file refuses to start with a plain message, that a row recorded before checksums existed is filled in, and that DATABASE_TRANSPORT accepts only tcp or websocket.
+ * @file Proves that each schema file runs once and is recorded with its checksum, that a database whose recorded checksum differs from the current file refuses to start with a plain message, and that a row recorded before checksums existed is filled in.
  * @module db.migrations.test
  * @see docs/DATABASE.md
  * @remarks
@@ -18,7 +18,6 @@ import {
   openLocalDb,
   migrationChecksum,
   MigrationChangedError,
-  transportFrom,
 } from '../server/db/client.js';
 
 const baseline = migrationChecksum(
@@ -95,13 +94,3 @@ test('a row recorded before checksums existed gets the current checksum', async 
     }
     assert.equal(said.length, 1);
   }));
-
-test('DATABASE_TRANSPORT accepts tcp (the default) and websocket, and names the choices on a typo', () => {
-  assert.equal(transportFrom(undefined), 'tcp');
-  assert.equal(transportFrom(''), 'tcp');
-  assert.equal(transportFrom('websocket'), 'websocket');
-  assert.throws(
-    () => transportFrom('web-socket'),
-    /tcp \(the default\) or websocket/,
-  );
-});

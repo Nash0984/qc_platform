@@ -83,24 +83,42 @@ export interface EvidenceRecord {
   preparedByName: string | null;
   preparedAt: string;
 }
-const toRecord = (r: any): EvidenceRecord => ({
+/** One row of the second-look evidence table, with the preparer's name joined in. */
+type EvidenceRow = {
+  id: string;
+  agency_id: string;
+  list_file: string;
+  roles: 'core' | 'core,buffer';
+  cases_sha256: string;
+  n_cases: number;
+  group_name: string;
+  policy: unknown;
+  backtest: unknown;
+  holdout: unknown;
+  fairness: unknown;
+  health: unknown;
+  prepared_by: string;
+  prepared_at: Date;
+  prepared_by_name: string;
+};
+const toRecord = (r: EvidenceRow): EvidenceRecord => ({
   id: r.id,
   listFile: r.list_file,
   roles: r.roles,
   casesSha256: r.cases_sha256,
   nCases: r.n_cases,
   groupName: r.group_name,
-  policy: r.policy,
-  backtest: r.backtest,
-  holdout: r.holdout,
-  fairness: r.fairness,
-  health: r.health,
+  policy: r.policy as PromotionPolicy,
+  backtest: r.backtest as PromotionEvidence['backtest'],
+  holdout: r.holdout as PromotionEvidence['holdout'],
+  fairness: r.fairness as PromotionEvidence['fairness'],
+  health: r.health as PromotionEvidence['health'],
   preparedBy: r.prepared_by,
   preparedByName: r.prepared_by_name ?? null,
   preparedAt: new Date(r.prepared_at).toISOString(),
 });
 
-const bad = (m: string): never => {
+const bad: (m: string) => never = m => {
   throw new DomainError('bad_cases', m, 400);
 };
 /** Checks an uploaded list of labelled cases field by field; anything odd refuses the whole file. */
@@ -112,7 +130,18 @@ export function parseLabelledCases(input: unknown): LabelledCase[] {
     bad(`At most ${MAX_EVIDENCE_CASES} cases at a time`);
   const keys = new Set<string>();
   return arr.map((raw, i) => {
-    const c = raw as any;
+    const c = raw as {
+      key?: unknown;
+      month?: unknown;
+      error?: unknown;
+      errorDollars?: unknown;
+      features?: Record<
+        string,
+        {ok?: unknown; value?: unknown; needs?: unknown} | undefined
+      > | null;
+      groups?: unknown;
+      elements?: unknown;
+    };
     const at = `case ${i + 1}`;
     if (!c || typeof c !== 'object') bad(`${at}: not an object`);
     if (
@@ -191,7 +220,7 @@ function featureAuc(
 ): number | null {
   const pts: {v: number; e: boolean}[] = [];
   for (const c of cases) {
-    const f = (c.features as any)[name];
+    const f = c.features[name as keyof FeatureSet];
     if (f?.ok === true) pts.push({v: f.value, e: c.error});
   }
   const pos = pts.filter(x => x.e).length;
@@ -280,7 +309,10 @@ export async function productionHealth(
   agencyId: string,
   listFile: string,
 ): Promise<{labelled: number; rollingPrecision: number | null}> {
-  const rows = await q<any>(
+  const rows = await q<{
+    disposition:
+      'reviewed_no_issue' | 'reviewed_corrected' | 'not_reviewed' | null;
+  }>(
     db,
     `
     SELECT (SELECT d.disposition FROM second_look_dispositions d WHERE d.run_id=w.run_id AND d.prediction_id=w.prediction_id ORDER BY d.decided_at DESC, d.id DESC LIMIT 1) AS disposition
@@ -426,7 +458,7 @@ export class SecondLookEvidenceService {
       .digest('hex');
     const id = randomUUID();
     // Choosing the best of several lists on one labelled file lets the file pick the winner. Count the other lists already scored on exactly these cases.
-    const others = await q<any>(
+    const others = await q<{list_file: string}>(
       this.db,
       'SELECT DISTINCT list_file FROM second_look_evidence WHERE agency_id=$1 AND cases_sha256=$2 AND list_file<>$3',
       [this.cfg.agencyId, sha, input.listFile],
@@ -479,7 +511,7 @@ export class SecondLookEvidenceService {
   }
 
   async get(id: string): Promise<EvidenceRecord> {
-    const r = await one<any>(
+    const r = await one<EvidenceRow>(
       this.db,
       'SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.id=$1 AND e.agency_id=$2',
       [id, this.cfg.agencyId],
@@ -502,7 +534,7 @@ export class SecondLookEvidenceService {
         'no permission to read second-look evidence',
       );
     return (
-      await q<any>(
+      await q<EvidenceRow>(
         this.db,
         'SELECT e.*, u.display_name AS prepared_by_name FROM second_look_evidence e JOIN users u ON u.id=e.prepared_by WHERE e.agency_id=$1 ORDER BY e.prepared_at DESC, e.id LIMIT 200',
         [this.cfg.agencyId],

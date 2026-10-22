@@ -62,6 +62,38 @@ const date = (v: unknown, what: string) => {
   }
 };
 
+/** One row of the disputes table. */
+type DisputeRow = {
+  id: string;
+  agency_id: string;
+  case_id: string;
+  status:
+    'Informal resolution' | 'Arbitration requested' | 'Decided' | 'Closed';
+  letter_received: Date;
+  finding: string;
+  disposed_on: Date;
+  days_late: number;
+  last_day: Date;
+  window_open: boolean;
+  extended_from: Date | null;
+  letters: string;
+  packet: string;
+  request_date: Date | null;
+  request_basis: 'postmark' | 'email received' | null;
+  region_copied_on: Date | null;
+  request_reason: string | null;
+  decision:
+    | 'State finding upheld'
+    | 'Regional finding upheld'
+    | 'Alternate finding'
+    | null;
+  decision_date: Date | null;
+  decision_note: string | null;
+  closed_reason: string | null;
+  created_by: string;
+  created_at: Date;
+};
+
 export class DisputeService {
   readonly policy: Policy;
   constructor(
@@ -102,7 +134,7 @@ export class DisputeService {
     );
   }
   private async row(id: string) {
-    const r = await one<any>(
+    const r = await one<DisputeRow>(
       this.db,
       'SELECT * FROM disputes WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -121,7 +153,7 @@ export class DisputeService {
     });
   }
   private async sampleMonthOf(caseId: string): Promise<string> {
-    const c = await one<any>(
+    const c = await one<{sample_month: string}>(
       this.db,
       'SELECT sample_month FROM cases WHERE id=$1 AND agency_id=$2',
       [caseId, this.cfg.agencyId],
@@ -130,7 +162,7 @@ export class DisputeService {
     return c.sample_month;
   }
 
-  private shape(r: any, now = today()) {
+  private shape(r: DisputeRow, now = today()) {
     const lastDay = ymd(r.last_day);
     const open = r.status === 'Informal resolution';
     const left = daysRemaining(lastDay, now);
@@ -170,11 +202,35 @@ export class DisputeService {
   ) {
     if (!this.can(p))
       return this.deny(p, 'dispute.open', caseId, 'no dispute permission');
-    const c = await one<any>(
-      this.db,
-      'SELECT * FROM cases WHERE id=$1 AND agency_id=$2',
-      [caseId, this.cfg.agencyId],
-    );
+    const c = await one<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: 'Active' | 'Negative';
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: Date | null;
+      due_date: Date;
+      data: string;
+      item8: number | null;
+      error_amount: string | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: 'qc' | 'qa';
+    }>(this.db, 'SELECT * FROM cases WHERE id=$1 AND agency_id=$2', [
+      caseId,
+      this.cfg.agencyId,
+    ]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     if (c.stage < stageMarks(this.cfg).cleared)
       throw new DomainError(
@@ -214,7 +270,7 @@ export class DisputeService {
     if (!disposed)
       throw new DomainError(
         'disposed_required',
-        'Enter the date the State disposed of the review (no clearance date is on file)',
+        'Enter the date the State disposed of the review (no date cleared is on file)',
         400,
       );
     const late = daysLate(
@@ -521,7 +577,9 @@ export class DisputeService {
   async list(p: Principal, now = today()) {
     if (!this.can(p))
       return this.deny(p, 'dispute.list', undefined, 'no dispute permission');
-    const rows = await q<any>(
+    const rows = await q<
+      DisputeRow & {review_no: string; case_number: string; office: string}
+    >(
       this.db,
       'SELECT d.*, c.review_no, c.case_number, c.office FROM disputes d JOIN cases c ON c.id=d.case_id WHERE d.agency_id=$1 ORDER BY d.last_day ASC',
       [this.cfg.agencyId],

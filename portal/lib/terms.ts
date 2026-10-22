@@ -25,11 +25,12 @@ export const TERMS = {
   uploadFile: 'Federal upload file',
 } as const;
 
-/** The name of the second-party review stage, as the State's settings call it ("Clearance" by default). Buttons, menus and banners use this word. */
-export const clearanceStage = (): string =>
-  (S.ref?.stages as string[] | undefined)?.[marks().clearance] ?? 'Clearance';
+/** The name of the supervisory review stage (7 CFR 275.10(c)(3)), as the State's settings call it ("Supervisory review" by default). Buttons, menus and banners use this word. */
+export const supervisoryReviewStage = (): string =>
+  (S.ref?.stages as string[] | undefined)?.[marks().supervisory_review] ??
+  'Supervisory review';
 
-/** A label inside a sentence: "Clearance" becomes "clearance", while an acronym such as "QC review" stays as it is. */
+/** A label inside a sentence: "Supervisory review" becomes "supervisory review", while an acronym such as "QC review" stays as it is. */
 export const inSentence = (t: string): string =>
   /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
 

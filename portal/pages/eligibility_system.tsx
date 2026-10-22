@@ -339,7 +339,11 @@ export default function EligibilitySystem() {
   };
   const load = lchk.submit(async () => {
     try {
-      const r = await api('POST', '/api/iee/extracts', {
+      const r = await api<{
+        alreadyLoaded: boolean;
+        nCases: number;
+        nRejects: number;
+      }>('POST', '/api/iee/extracts', {
         stateCode: ls,
         sourceLabel: label.trim(),
         cases: await readText(cases!),

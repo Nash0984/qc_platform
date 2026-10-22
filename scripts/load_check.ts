@@ -46,7 +46,7 @@ async function time(label: string, fn: () => Promise<unknown>, runs = 5) {
     `${label.padEnd(34)} median ${ms[Math.floor(ms.length / 2)].toFixed(0)} ms, slowest ${ms[ms.length - 1].toFixed(0)} ms`,
   );
 }
-const list: any[] = await svc.list(sup);
+const list = await svc.list(sup);
 await time('case list (supervisor)', () => svc.list(sup));
 await time('case list (reviewer)', () => svc.list(rev));
 await time('open one case', () => svc.get(sup, list[0].id));

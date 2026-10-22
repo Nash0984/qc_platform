@@ -10,6 +10,8 @@
  * Access: enforced by caller: needs a session that has passed the first step; registration is refused while a second factor is still pending.
  */
 import {
+  type AuthenticationResponseJSON,
+  type RegistrationResponseJSON,
   generateAuthenticationOptions,
   generateRegistrationOptions,
   verifyAuthenticationResponse,
@@ -38,7 +40,13 @@ export class WebAuthn {
     );
   }
   private async takeChallenge(userId: string, kind: string) {
-    const c = await one<any>(
+    const c = await one<{
+      id: string;
+      user_id: string | null;
+      kind: string;
+      value: string;
+      expires_at: Date;
+    }>(
       this.db,
       'SELECT * FROM challenges WHERE user_id=$1 AND kind=$2 AND expires_at > now() ORDER BY expires_at DESC LIMIT 1',
       [userId, kind],
@@ -59,7 +67,7 @@ export class WebAuthn {
         'Confirm your current second sign-in step first',
         403,
       );
-    const creds = await q<any>(
+    const creds = await q<{id: string; transports: string | null}>(
       this.db,
       'SELECT id, transports FROM webauthn_credentials WHERE user_id=$1',
       [s.userId],
@@ -82,7 +90,11 @@ export class WebAuthn {
     await this.putChallenge(s.userId, 'webauthn-reg', opts.challenge);
     return opts;
   }
-  async registerVerify(s: SessionInfo, response: any, label?: string) {
+  async registerVerify(
+    s: SessionInfo,
+    response: RegistrationResponseJSON,
+    label?: string,
+  ) {
     const expectedChallenge = await this.takeChallenge(
       s.userId,
       'webauthn-reg',
@@ -121,7 +133,7 @@ export class WebAuthn {
     });
   }
   async authOptions(s: SessionInfo) {
-    const creds = await q<any>(
+    const creds = await q<{id: string; transports: string | null}>(
       this.db,
       'SELECT id, transports FROM webauthn_credentials WHERE user_id=$1',
       [s.userId],
@@ -139,12 +151,24 @@ export class WebAuthn {
     await this.putChallenge(s.userId, 'webauthn-auth', opts.challenge);
     return opts;
   }
-  async authVerify(s: SessionInfo, response: any, purpose: 'login' | 'stepup') {
+  async authVerify(
+    s: SessionInfo,
+    response: AuthenticationResponseJSON,
+    purpose: 'login' | 'stepup',
+  ) {
     const expectedChallenge = await this.takeChallenge(
       s.userId,
       'webauthn-auth',
     );
-    const cred = await one<any>(
+    const cred = await one<{
+      id: string;
+      user_id: string;
+      public_key: string;
+      counter: number;
+      transports: string | null;
+      label: string | null;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM webauthn_credentials WHERE id=$1 AND user_id=$2',
       [response?.id, s.userId],

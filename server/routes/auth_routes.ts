@@ -11,6 +11,10 @@
 import {pagesFor} from '../domain/page_registry.js';
 import type {Hub} from './hub.js';
 import type {FastifyReply, FastifyRequest} from 'fastify';
+import type {
+  AuthenticationResponseJSON,
+  RegistrationResponseJSON,
+} from '@simplewebauthn/server';
 import {token} from '../auth/crypto.js';
 import type {RoundTrip} from '../auth/federation.js';
 import {z} from 'zod';
@@ -31,12 +35,10 @@ export function registerAuthRoutes(h: Hub): void {
     recheckDue: boolean;
   }) => {
     if (!s.idpProvider || !s.recheckDueAt) return null;
-    const o = d.cfg.auth.oidc.providers.find(
-      (x: any) => x.id === s.idpProvider,
-    );
+    const o = d.cfg.auth.oidc.providers.find(x => x.id === s.idpProvider);
     const m = o
       ? null
-      : d.cfg.auth.saml.providers.find((x: any) => x.id === s.idpProvider);
+      : d.cfg.auth.saml.providers.find(x => x.id === s.idpProvider);
     if (!o && !m) return null;
     const period = d.cfg.auth.session.idpRecheckMinutes * 60_000;
     const lead = Math.min(10 * 60_000, period / 4);
@@ -200,21 +202,22 @@ export function registerAuthRoutes(h: Hub): void {
     wa.registerOptions(req.sess!, req.sess!.user.email),
   );
   app.post('/api/auth/webauthn/register/verify', async req => {
-    await wa.registerVerify(
-      req.sess!,
-      (req.body as any).response,
-      (req.body as any).label,
-    );
+    const b = req.body as {response: RegistrationResponseJSON; label?: string};
+    await wa.registerVerify(req.sess!, b.response, b.label);
     return {ok: true};
   });
   app.post('/api/auth/webauthn/auth/options', async req =>
     wa.authOptions(req.sess!),
   );
   app.post('/api/auth/webauthn/auth/verify', async req => {
+    const b = req.body as {
+      response: AuthenticationResponseJSON;
+      purpose?: string;
+    };
     await wa.authVerify(
       req.sess!,
-      (req.body as any).response,
-      (req.body as any).purpose === 'stepup' ? 'stepup' : 'login',
+      b.response,
+      b.purpose === 'stepup' ? 'stepup' : 'login',
     );
     return {ok: true};
   });
@@ -245,7 +248,7 @@ export function registerAuthRoutes(h: Hub): void {
       string | undefined,
     sessionHash:
       req.sess &&
-      req.sess.idpProvider === (req.params as any).id &&
+      req.sess.idpProvider === (req.params as {id: string}).id &&
       req.sess.stage === 'full'
         ? req.sess.idHash
         : undefined,
@@ -273,7 +276,7 @@ export function registerAuthRoutes(h: Hub): void {
       await h.audit.append({
         action: 'auth.federated',
         outcome: 'failure',
-        detail: {provider: (req.params as any).id, reason: e.code},
+        detail: {provider: (req.params as {id: string}).id, reason: e.code},
       });
     return reply.redirect(
       `/?signin=${SIGNIN_CODES.has(e.code) ? e.code : 'failed'}`,
@@ -284,7 +287,10 @@ export function registerAuthRoutes(h: Hub): void {
     {config: {public: true}},
     async (req, reply) =>
       reply.redirect(
-        await fed.oidcStart((req.params as any).id, tripOf(req, reply)),
+        await fed.oidcStart(
+          (req.params as {id: string}).id,
+          tripOf(req, reply),
+        ),
       ),
   );
   app.get(
@@ -295,7 +301,7 @@ export function registerAuthRoutes(h: Hub): void {
       let s;
       try {
         s = await fed.oidcCallback(
-          (req.params as any).id,
+          (req.params as {id: string}).id,
           u,
           ctxOf(req),
           req.cookies[tripCookie],
@@ -317,7 +323,7 @@ export function registerAuthRoutes(h: Hub): void {
       reply.header('Cache-Control', 'no-store');
       if (typeof t !== 'string' || t.length > 16_000)
         return reply.status(400).send({error: 'invalid_request'});
-      await fed.oidcBackchannelLogout((req.params as any).id, t);
+      await fed.oidcBackchannelLogout((req.params as {id: string}).id, t);
       return reply.status(200).send();
     },
   );
@@ -326,7 +332,10 @@ export function registerAuthRoutes(h: Hub): void {
     {config: {public: true}},
     async (req, reply) =>
       reply.redirect(
-        await fed.samlStart((req.params as any).id, tripOf(req, reply)),
+        await fed.samlStart(
+          (req.params as {id: string}).id,
+          tripOf(req, reply),
+        ),
       ),
   );
   app.post(
@@ -336,8 +345,8 @@ export function registerAuthRoutes(h: Hub): void {
       let s;
       try {
         s = await fed.samlAcs(
-          (req.params as any).id,
-          req.body as any,
+          (req.params as {id: string}).id,
+          req.body as {SAMLResponse: string},
           ctxOf(req),
           req.cookies[tripCookie],
         );

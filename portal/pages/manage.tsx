@@ -14,7 +14,16 @@
  */
 import {Form, PickField, TextField, useCheck} from '@/components/app/form';
 import {useState} from 'react';
-import {S, api, money, cite, fmtM, marks} from '@/lib/api';
+import {
+  S,
+  api,
+  money,
+  cite,
+  fmtM,
+  marks,
+  type Analytics,
+  type Case,
+} from '@/lib/api';
 import {useApi, useStepUp} from '@/lib/hooks';
 import {
   PageHead,
@@ -47,12 +56,20 @@ import {
 import {toast} from 'sonner';
 
 export function Unit() {
-  const co = useApi<any[]>('/api/coaching');
-  const cs = useApi<any[]>('/api/cases');
+  const co = useApi<
+    {
+      id: string;
+      name: string;
+      cases: number;
+      submitted: number;
+      returned: number;
+    }[]
+  >('/api/coaching');
+  const cs = useApi<Case[]>('/api/cases');
   if (co.loading || cs.loading) return <Loading />;
   if (co.error || cs.error) return <ErrorBox e={(co.error || cs.error)!} />;
   const cases = cs.data ?? [];
-  const stages: string[] = S.ref.stages;
+  const stages: string[] = S.ref!.stages;
   const used = stages.map((s, i) => ({
     s,
     n: cases.filter(c => c.stage === i).length,
@@ -128,10 +145,18 @@ const STATUS: Record<string, string> = {
 };
 
 export function Transmit() {
-  const {data, error, loading, reload} = useApi<any[]>('/api/transmittals');
+  const {data, error, loading, reload} = useApi<
+    {
+      id: string;
+      review_count: number;
+      fiscal_year: number;
+      case_type: string;
+      status: string;
+    }[]
+  >('/api/transmittals');
   const stepUp = useStepUp();
   const [fy, setFy] = useState(String(thisFy()));
-  const [file, setFile] = useState<any>(null);
+  const [file, setFile] = useState<{hash: string; file: string} | null>(null);
   const [fail, setFail] = useState('');
   const [busy, setBusy] = useState(false);
   const chk = useCheck([['fy', fy !== '', 'Choose a fiscal year']]);
@@ -149,7 +174,7 @@ export function Transmit() {
   };
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const stages: string[] = S.ref.stages;
+  const stages: string[] = S.ref!.stages;
   const years = [thisFy(), thisFy() - 1, thisFy() - 2].map(y => ({
     value: String(y),
     label: `FY${y}`,
@@ -223,7 +248,12 @@ export function Transmit() {
                 variant="outline"
                 onClick={async () => {
                   try {
-                    setFile(await api('GET', `/api/transmittals/${t.id}`));
+                    setFile(
+                      await api<{hash: string; file: string}>(
+                        'GET',
+                        `/api/transmittals/${t.id}`,
+                      ),
+                    );
                   } catch (e) {
                     toast.error((e as Error).message);
                   }
@@ -290,7 +320,12 @@ function CostShare() {
   const [per, setPer] = useState('');
   const [cost, setCost] = useState('');
   const [fy, setFy] = useState('');
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<{
+    per: number;
+    tier: string;
+    sharePct: number;
+    stateCost: number;
+  } | null>(null);
   const [err, setErr] = useState('');
   const chk = useCheck([
     [
@@ -313,14 +348,14 @@ function CostShare() {
     try {
       setErr('');
       setR(
-        await api(
+        await api<NonNullable<typeof r>>(
           'GET',
           `/api/cost-share?per=${encodeURIComponent(num(per))}&benefitCosts=${Math.round(num(cost) * 100)}&fiscalYear=${encodeURIComponent(fy.trim())}`,
         ),
       );
-    } catch (e: any) {
+    } catch (e) {
       setR(null);
-      setErr(e.message);
+      setErr((e as Error).message);
     }
   };
   return (
@@ -405,24 +440,25 @@ const SCOPE: Record<string, string> = {
 };
 
 export function Insights() {
-  const {data: a, error, loading} = useApi<any>('/api/analytics');
+  const {data, error, loading} = useApi<Analytics>('/api/analytics');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
-  const offices = Object.entries<any>(a.byOffice).sort(
+  const a = data!;
+  const offices = Object.entries(a.byOffice).sort(
     (x, y) => y[1].err / (y[1].n || 1) - x[1].err / (x[1].n || 1),
   );
-  const elems = Object.entries<any>(a.byElem).sort(
+  const elems = Object.entries(a.byElem).sort(
     (x, y) => y[1].dollars - x[1].dollars,
   );
   const maxD = Math.max(1, ...elems.map(([, v]) => v.dollars));
-  const months = Object.entries<any>(a.byMonth).sort((x, y) =>
+  const months = Object.entries(a.byMonth).sort((x, y) =>
     x[0].localeCompare(y[0]),
   );
   const maxM = Math.max(
     0.0001,
     ...months.map(([, v]) => (v.issued ? v.dollars / v.issued : 0)),
   );
-  const causes = Object.entries<any>(a.byCause).sort(
+  const causes = Object.entries(a.byCause).sort(
     (x, y) => y[1].dollars - x[1].dollars,
   );
   const maxC = Math.max(1, ...causes.map(([, v]) => v.dollars));
@@ -514,7 +550,7 @@ export function Insights() {
                     <div key={c}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>
-                          {c} {S.ref.CAUSE[c] || ''}
+                          {c} {S.ref!.CAUSE[c] || ''}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {v.party} · {v.n} · {money(v.dollars)}
@@ -563,7 +599,7 @@ export function Insights() {
                     <div key={e}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>
-                          {e} {S.ref.ELNAME[e] || ''}
+                          {e} {S.ref!.ELNAME[e] || ''}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {v.n} · {money(v.dollars)}

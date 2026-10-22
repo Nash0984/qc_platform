@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Takes a case through the review stages in tests: to Determination with every gate met, and on to second-party review.
+ * @file Takes a case through the review stages in tests: to Determination with every gate met, and on to supervisory review.
  * @module case_work_fixture
  * @remarks
  * Data handled: synthetic test data only.
@@ -24,11 +24,11 @@ export async function workCaseToDetermination(
   await svc.update(
     rev,
     caseId,
-    {tasks: g.data.tasks.map((t: any) => ({...t, st: 'Done' as const}))},
+    {tasks: g.data.tasks.map(t => ({...t, st: 'Done' as const}))},
     g.summary.version,
   );
   // decide open model suggestions
-  for (const t of g.hitl.filter((x: any) => x.status === 'open'))
+  for (const t of g.hitl.filter(x => x.status === 'open'))
     await svc.decideSuggestion(
       rev,
       t.id,
@@ -45,7 +45,7 @@ export async function workCaseToDetermination(
     g = await svc.get(rev, caseId);
     V = g.variance!;
   }
-  const patch: any = {compReviewed: true};
+  const patch: Record<string, unknown> = {compReviewed: true};
   if (V.over)
     patch.findings = [
       {
@@ -62,7 +62,7 @@ export async function workCaseToDetermination(
   await svc.update(rev, caseId, patch, g.summary.version);
 }
 
-/** Takes a case from Open through field work to the point a second party can clear it: tasks done, open suggestions decided, findings entered when over tolerance, narratives written. Returns the case as the reviewer reads it. */
+/** Takes a case from Open through field work to the point a supervisor can clear it: tasks done, open suggestions decided, findings entered when over tolerance, narratives written. Returns the case as the reviewer reads it. */
 export async function workCase(
   svc: CaseService,
   rev: Principal,
@@ -81,7 +81,7 @@ export async function workCase(
     {
       narrE: words,
       narrF: words,
-      docs: g.data.docs.map((d: any) => ({...d, st: 'Filed' as const})),
+      docs: g.data.docs.map(d => ({...d, st: 'Filed' as const})),
     },
     g.summary.version,
   );

@@ -6,7 +6,7 @@
  * @module pages/notifications
  * @remarks
  * Data handled: Household head names and review numbers inside notice text. Read marks (ids only) are kept in browser local storage per user.
- * Access: Any signed-in user; notices are built only when the user has a case read permission, and clearance notices need case:clear.
+ * Access: Any signed-in user; notices are built only when the user has a case read permission, and supervisory review notices need case:clear.
  */
 import {useEffect, useMemo, useState} from 'react';
 import {
@@ -18,8 +18,10 @@ import {
   dueSoonDays,
   isOpen,
   marks,
+  type Case,
+  type HitlTask,
 } from '@/lib/api';
-import {clearanceStage, fmtLong, inSentence, plural} from '@/lib/terms';
+import {supervisoryReviewStage, fmtLong, inSentence, plural} from '@/lib/terms';
 import {
   PageHead,
   Panel,
@@ -55,15 +57,17 @@ export async function loadNotes(): Promise<Note[]> {
   const out: Note[] = [];
   if (!hasAny('case:read:assigned', 'case:read:unit', 'case:read:all'))
     return out;
-  const cases: any[] = await api('GET', '/api/cases');
-  const tasks: any[] = await api('GET', '/api/hitl').catch(() => []);
+  const cases = await api<Case[]>('GET', '/api/cases');
+  const tasks: HitlTask[] = await api<HitlTask[]>('GET', '/api/hitl').catch(
+    () => [],
+  );
   for (const c of cases.filter(isOpen)) {
     const d = daysLeft(c.due);
     if (d < 0)
       out.push({
         id: `late:${c.id}`,
         kind: 'alert',
-        title: `Past the ${S.ref.dispositionDays}-day limit`,
+        title: `Past the ${S.ref!.dispositionDays}-day limit`,
         body: `${c.head} (${c.reviewNo}) is ${plural(-d, 'day')} past the limit, at stage ${c.stageName}.`,
         when: c.due,
         to: `/case/${c.id}`,
@@ -78,12 +82,12 @@ export async function loadNotes(): Promise<Note[]> {
         when: c.due,
         to: `/case/${c.id}`,
       });
-    if (c.stage === marks().clearance && has('case:clear'))
+    if (c.stage === marks().supervisory_review && has('case:clear'))
       out.push({
         id: `rev:${c.id}`,
         kind: 'approval',
-        title: `Waiting for ${inSentence(clearanceStage())}`,
-        body: `${c.head} (${c.reviewNo}) was sent to ${inSentence(clearanceStage())}. Open it to clear it or return it.`,
+        title: `Waiting for ${inSentence(supervisoryReviewStage())}`,
+        body: `${c.head} (${c.reviewNo}) was sent to ${inSentence(supervisoryReviewStage())}. Open it to clear it or return it.`,
         when: c.due,
         to: `/case/${c.id}`,
       });

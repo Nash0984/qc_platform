@@ -48,12 +48,12 @@ async function world() {
   const caseB = await svc.intake(adapter, {
     ...synthCase(60),
     reviewNo: '600001',
-  } as any);
+  });
   await svc.assign(await auth.principalOf(sup2, 2, new Date()), caseB, rev3);
   const caseU = await svc.intake(adapter, {
     ...synthCase(61),
     reviewNo: '600002',
-  } as any);
+  });
   const rows = await q<{
     id: string;
     case_number: string;

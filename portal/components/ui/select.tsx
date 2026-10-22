@@ -7,12 +7,18 @@ import {cn} from '@/lib/utils';
  * It keeps the same parts - Select, SelectTrigger, SelectValue, SelectContent, SelectItem - so pages read the same,
  * but what reaches the screen is one native select: it works with every keyboard, phone and screen reader.
  */
-type El = React.ReactElement<any>;
+type El = React.ReactElement<{
+  children?: React.ReactNode;
+  placeholder?: string;
+  value?: string;
+  disabled?: boolean;
+}>;
 function flat(children: React.ReactNode): El[] {
   const out: El[] = [];
   React.Children.forEach(children, c => {
     if (!React.isValidElement(c)) return;
-    if (c.type === React.Fragment) out.push(...flat((c.props as any).children));
+    if (c.type === React.Fragment)
+      out.push(...flat((c.props as {children?: React.ReactNode}).children));
     else out.push(c as El);
   });
   return out;

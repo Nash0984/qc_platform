@@ -60,7 +60,7 @@ export function governingProblems(list: unknown): string[] {
     return ['Name at least one governing source'];
   const out: string[] = [];
   const seen = new Set<string>();
-  list.forEach((s: any, i) => {
+  list.forEach((s, i) => {
     const at = `Source ${i + 1}`;
     if (!s || typeof s !== 'object') {
       out.push(`${at} is not a record`);

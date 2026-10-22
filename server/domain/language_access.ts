@@ -189,7 +189,17 @@ export class LanguageAccessService {
 
   // ---- languages ----
   async row(language: string) {
-    const r = await one<any>(
+    const r = await one<{
+      agency_id: string;
+      language: string;
+      label: string;
+      tagline: string;
+      source_note: string | null;
+      enabled: boolean;
+      rtl: boolean;
+      updated_by: string | null;
+      updated_at: Date;
+    }>(
       this.db,
       'SELECT * FROM letter_languages WHERE agency_id=$1 AND language=$2 AND enabled',
       [this.cfg.agencyId, language],
@@ -205,12 +215,20 @@ export class LanguageAccessService {
   async list(p: Principal) {
     if (!this.canView(p))
       return this.deny(p, 'language.list', 'no permission to view languages');
-    const langs = await q<any>(
+    const langs = await q<{
+      code: string;
+      label: string;
+      tagline: string;
+      sourceNote: string | null;
+      enabled: boolean;
+      rtl: boolean;
+      updatedAt: Date;
+    }>(
       this.db,
       'SELECT language AS code, label, tagline, source_note AS "sourceNote", enabled, rtl, updated_at AS "updatedAt" FROM letter_languages WHERE agency_id=$1 ORDER BY label',
       [this.cfg.agencyId],
     );
-    const secs = await q<any>(
+    const secs = await q<{language: string; n: number}>(
       this.db,
       'SELECT language, count(*)::int AS n FROM letter_legal_sections WHERE agency_id=$1 AND enabled GROUP BY language',
       [this.cfg.agencyId],
@@ -258,7 +276,15 @@ export class LanguageAccessService {
         'language.sections',
         'no permission to view legal wording',
       );
-    return q<any>(
+    return q<{
+      key: string;
+      title: string;
+      content: string;
+      source: string;
+      sortOrder: number;
+      enabled: boolean;
+      updatedAt: Date;
+    }>(
       this.db,
       'SELECT section_key AS key, title, content, source, sort_order AS "sortOrder", enabled, updated_at AS "updatedAt" FROM letter_legal_sections WHERE agency_id=$1 AND language=$2 ORDER BY sort_order, title',
       [this.cfg.agencyId, LangCode.parse(language)],
@@ -305,7 +331,7 @@ export class LanguageAccessService {
     const r = await this.row(language);
     const n = Number(
       (
-        await one<any>(
+        await one<{n: number}>(
           this.db,
           'SELECT count(*) AS n FROM letter_legal_sections WHERE agency_id=$1 AND language=$2 AND enabled',
           [this.cfg.agencyId, language],
@@ -327,12 +353,12 @@ export class LanguageAccessService {
   /** The closing block of every letter: the legal sections in the letter's language, then its own tagline, then the other languages' taglines. */
   async footer(language: string): Promise<string> {
     const own = await this.requireLegalText(language);
-    const secs = await q<any>(
+    const secs = await q<{title: string; content: string}>(
       this.db,
       'SELECT title, content FROM letter_legal_sections WHERE agency_id=$1 AND language=$2 AND enabled ORDER BY sort_order, title',
       [this.cfg.agencyId, language],
     );
-    const others = await q<any>(
+    const others = await q<{tagline: string}>(
       this.db,
       "SELECT tagline FROM letter_languages WHERE agency_id=$1 AND enabled AND tagline <> '' AND language <> $2 ORDER BY label",
       [this.cfg.agencyId, language],
@@ -348,7 +374,7 @@ export class LanguageAccessService {
   async maxGrade(): Promise<number> {
     return Number(
       (
-        await one<any>(
+        await one<{max_grade: number}>(
           this.db,
           'SELECT max_grade FROM letter_settings WHERE agency_id=$1',
           [this.cfg.agencyId],
@@ -377,7 +403,7 @@ export class LanguageAccessService {
         'language.terms',
         'no permission to view the word list',
       );
-    return q<any>(
+    return q<{term: string; plain: string; enabled: boolean}>(
       this.db,
       'SELECT term, plain, enabled FROM plain_language_terms WHERE agency_id=$1 ORDER BY term',
       [this.cfg.agencyId],
@@ -402,7 +428,7 @@ export class LanguageAccessService {
   async rtlLanguages(): Promise<Set<string>> {
     return new Set(
       (
-        await q<any>(
+        await q<{language: string}>(
           this.db,
           'SELECT language FROM letter_languages WHERE agency_id=$1 AND rtl',
           [this.cfg.agencyId],
@@ -412,7 +438,7 @@ export class LanguageAccessService {
   }
   /** English words and phrases from the State's list that appear in the text. */
   async flaggedTerms(text: string): Promise<string[]> {
-    const rows = await q<any>(
+    const rows = await q<{term: string}>(
       this.db,
       'SELECT term FROM plain_language_terms WHERE agency_id=$1 AND enabled',
       [this.cfg.agencyId],
@@ -455,7 +481,13 @@ export class LanguageAccessService {
         'language.pref.get',
         'no permission to view language choices',
       );
-    const r = await one<any>(
+    const r = await one<{
+      spokenLanguage: string | null;
+      writtenLanguage: string | null;
+      needsInterpreter: boolean;
+      source: 'self_reported' | 'state_system' | 'worker_entered';
+      updatedAt: Date;
+    }>(
       this.db,
       'SELECT spoken_language AS "spokenLanguage", written_language AS "writtenLanguage", needs_interpreter AS "needsInterpreter", source, updated_at AS "updatedAt" FROM language_preferences WHERE agency_id=$1 AND case_id=$2',
       [this.cfg.agencyId, caseId],
@@ -480,7 +512,7 @@ export class LanguageAccessService {
       );
     const b = PrefInput.parse(input);
     if (
-      !(await one<any>(
+      !(await one<{x: number}>(
         this.db,
         'SELECT 1 AS x FROM cases WHERE id=$1 AND agency_id=$2',
         [caseId, this.cfg.agencyId],
@@ -509,7 +541,7 @@ export class LanguageAccessService {
   async languageFor(
     caseId: string,
   ): Promise<{language: string; reason: string}> {
-    const pr = await one<any>(
+    const pr = await one<{written_language: string | null}>(
       this.db,
       'SELECT written_language FROM language_preferences WHERE agency_id=$1 AND case_id=$2',
       [this.cfg.agencyId, caseId],
@@ -520,7 +552,7 @@ export class LanguageAccessService {
         language: 'en',
         reason: 'No written-language choice is recorded, so English is used.',
       };
-    const on = await one<any>(
+    const on = await one<{label: string}>(
       this.db,
       'SELECT label FROM letter_languages WHERE agency_id=$1 AND language=$2 AND enabled',
       [this.cfg.agencyId, want],
@@ -551,7 +583,13 @@ export class LanguageAccessService {
         'no permission to view the interpreter lists',
       );
     await this.seedOptions();
-    const rows = await q<any>(
+    const rows = await q<{
+      list_kind: 'service_type' | 'context' | 'status';
+      code: string;
+      label: string;
+      enabled: boolean;
+      sort_order: number;
+    }>(
       this.db,
       'SELECT list_kind, code, label, enabled, sort_order FROM interpreter_options WHERE agency_id=$1 ORDER BY sort_order, label',
       [this.cfg.agencyId],
@@ -611,7 +649,7 @@ export class LanguageAccessService {
   ) {
     await this.seedOptions();
     if (
-      !(await one<any>(
+      !(await one<{x: number}>(
         this.db,
         'SELECT 1 AS x FROM interpreter_options WHERE agency_id=$1 AND list_kind=$2 AND code=$3 AND enabled',
         [this.cfg.agencyId, kind, code],
@@ -643,7 +681,7 @@ export class LanguageAccessService {
     const b = RequestInput.parse(input);
     if (
       b.caseId &&
-      !(await one<any>(
+      !(await one<{x: number}>(
         this.db,
         'SELECT 1 AS x FROM cases WHERE id=$1 AND agency_id=$2',
         [b.caseId, this.cfg.agencyId],
@@ -680,7 +718,15 @@ export class LanguageAccessService {
     p: Principal,
     id: string,
   ): Promise<{booking: string; reference: string | null}> {
-    const r = await one<any>(
+    const r = await one<{
+      id: string;
+      case_id: string | null;
+      language: string;
+      service_type: string;
+      context: string;
+      needed_on: string;
+      status: string;
+    }>(
       this.db,
       "SELECT id, case_id, language, service_type, context, to_char(needed_on,'YYYY-MM-DD') AS needed_on, status FROM interpreter_requests WHERE id=$1 AND agency_id=$2",
       [id, this.cfg.agencyId],
@@ -754,7 +800,10 @@ export class LanguageAccessService {
         'language.interpreter.book',
         'no permission to book an interpreter',
       );
-    const r = await one<any>(
+    const r = await one<{
+      status: string;
+      booking: 'not_booked' | 'booked' | 'declined' | 'unavailable';
+    }>(
       this.db,
       'SELECT status, booking FROM interpreter_requests WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -789,7 +838,22 @@ export class LanguageAccessService {
         'no permission to view interpreter requests',
       );
     const s = status ? z.string().max(31).parse(status) : null;
-    return q<any>(
+    return q<{
+      id: string;
+      caseId: string | null;
+      language: string;
+      serviceType: string;
+      context: string;
+      neededOn: Date | null;
+      status: string;
+      note: string | null;
+      booking: 'not_booked' | 'booked' | 'declined' | 'unavailable';
+      bookingReference: string | null;
+      bookedFor: Date | null;
+      bookingNote: string | null;
+      requestedBy: string;
+      createdAt: Date;
+    }>(
       this.db,
       'SELECT id, case_id AS "caseId", language, service_type AS "serviceType", context, needed_on AS "neededOn", status, note, booking, booking_reference AS "bookingReference", booked_for AS "bookedFor", booking_note AS "bookingNote", requested_by AS "requestedBy", created_at AS "createdAt" FROM interpreter_requests WHERE agency_id=$1 AND ($2::text IS NULL OR status=$2) ORDER BY needed_on NULLS LAST, created_at DESC LIMIT 200',
       [this.cfg.agencyId, s],
@@ -812,7 +876,7 @@ export class LanguageAccessService {
       );
     const s = z.string().min(2).max(31).parse(status);
     await this.mustBeOn('status', s, 'request steps');
-    const r = await one<any>(
+    const r = await one<{id: string}>(
       this.db,
       'UPDATE interpreter_requests SET status=$3, updated_at=now() WHERE id=$1 AND agency_id=$2 RETURNING id',
       [id, this.cfg.agencyId, s],
@@ -829,17 +893,17 @@ export class LanguageAccessService {
         'language.report',
         'no permission to view the language report',
       );
-    const letters = await q<any>(
+    const letters = await q<{language: string; letters: number}>(
       this.db,
       'SELECT language, count(*)::int AS letters FROM letters WHERE agency_id=$1 GROUP BY language ORDER BY language',
       [this.cfg.agencyId],
     );
-    const reqs = await q<any>(
+    const reqs = await q<{language: string; status: string; n: number}>(
       this.db,
       'SELECT language, status, count(*)::int AS n FROM interpreter_requests WHERE agency_id=$1 GROUP BY language, status ORDER BY language',
       [this.cfg.agencyId],
     );
-    const prefs = await q<any>(
+    const prefs = await q<{language: string; households: number}>(
       this.db,
       'SELECT written_language AS language, count(*)::int AS households FROM language_preferences WHERE agency_id=$1 AND written_language IS NOT NULL GROUP BY written_language ORDER BY written_language',
       [this.cfg.agencyId],

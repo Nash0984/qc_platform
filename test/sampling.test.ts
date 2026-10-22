@@ -25,7 +25,7 @@ import {
 } from '../server/domain/sampling.js';
 import type {Principal} from '../server/policy/permissions.js';
 
-async function world(mut?: (c: any) => void) {
+async function world(mut?: (c: AgencyConfig) => void) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
     c.brand.jurisdictionId = 'DE';
     mut?.(c);
@@ -55,7 +55,12 @@ const intakeFrom = async (
   w: Awaited<ReturnType<typeof world>>,
   over: Record<string, unknown> = {},
 ) => {
-  const row = (await q<any>(w.db, 'SELECT data, office FROM cases LIMIT 1'))[0];
+  const row = (
+    await q<{data: string; office: string}>(
+      w.db,
+      'SELECT data, office FROM cases LIMIT 1',
+    )
+  )[0];
   const d = JSON.parse(row.data);
   return {
     reviewNo: '900001',
@@ -72,7 +77,7 @@ const intakeFrom = async (
 test('sample size: the four 275.11(b) formulas give the values worked by hand, exactly', () => {
   const bands = (id: string) =>
     JSON.parse(require_('settings/rules/snap-qc-sampling.json')).rules.find(
-      (r: any) => r.id === id,
+      (r: {id: string}) => r.id === id,
     ).value.bands;
   const std = bands('qc.sample.active.standard'),
     red = bands('qc.sample.active.reduced'),
@@ -271,9 +276,7 @@ test('plan: the annual sample size comes from the stored rule and the caseload, 
     '38,000 is 8.6% over, inside the 20% allowance',
   );
   assert.ok(
-    (await w.audit.recent(200)).some(
-      (x: any) => x.action === 'sample.plan.set',
-    ),
+    (await w.audit.recent(200)).some(x => x.action === 'sample.plan.set'),
   );
   assert.equal((await w.audit.verify()).ok, true);
 });
@@ -332,17 +335,17 @@ test('sample list: loaded once, intake takes only listed records, each once; an 
       w.adapter,
       await intakeFrom(w, {reviewNo: '900009', caseNumber: 'DE-900009'}),
     ),
-    (e: any) => e.code === 'not_on_sample_list',
+    (e: {code?: string}) => e.code === 'not_on_sample_list',
   );
   await assert.rejects(
     w.svc.intake(w.adapter, await intakeFrom(w, {caseNumber: 'WRONG'})),
-    (e: any) => e.code === 'not_on_sample_list',
+    (e: {code?: string}) => e.code === 'not_on_sample_list',
     'the case number must match too',
   );
   const id = await w.svc.intake(w.adapter, await intakeFrom(w));
   assert.equal(
     (
-      await q<any>(
+      await q<{case_id: string | null}>(
         w.db,
         "SELECT case_id FROM sample_list WHERE review_no='900001'",
       )
@@ -351,7 +354,7 @@ test('sample list: loaded once, intake takes only listed records, each once; an 
   );
   await assert.rejects(
     w.svc.intake(w.adapter, await intakeFrom(w)),
-    (e: any) => e.code === 'duplicate',
+    (e: {code?: string}) => e.code === 'duplicate',
   );
   // A month with no list loaded is unaffected unless the State requires one.
   assert.ok(
@@ -370,7 +373,7 @@ test('sample list: a State that requires one refuses cases for a month with none
   w.cfg.sampling = {requireSampleList: true};
   await assert.rejects(
     w.svc.intake(w.adapter, await intakeFrom(w)),
-    (e: any) => e.code === 'no_sample_list',
+    (e: {code?: string}) => e.code === 'no_sample_list',
   );
 });
 
@@ -378,7 +381,7 @@ test('payment error rate: weighted by the frame, beside the published State and 
   const w = await world();
   const dir = await w.P('director@demo.example'),
     rev = await w.P('reviewer1@demo.example');
-  const rows = await q<any>(
+  const rows = await q<Record<string, unknown>>(
     w.db,
     'SELECT id FROM cases ORDER BY review_no LIMIT 5',
   );
@@ -482,6 +485,7 @@ test('published rates: Delaware FY2025 and the national rate come from the store
 });
 
 import {readFileSync} from 'node:fs';
+import type {AgencyConfig} from '../server/config.js';
 function require_(rel: string): string {
   return readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 }

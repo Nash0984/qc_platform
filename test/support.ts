@@ -38,7 +38,7 @@ const MONEY = [
   'util',
 ] as const;
 export const toCents = (i: Inputs): Inputs => {
-  const o: any = {...i};
+  const o = {...i};
   for (const k of MONEY) o[k] = Math.round(i[k] * 100);
   return o;
 };
@@ -347,7 +347,7 @@ export async function apiEnv(
     });
     const sc = r.headers['set-cookie'];
     if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
-    let json: any = null;
+    let json = null;
     try {
       json = r.json();
     } catch {

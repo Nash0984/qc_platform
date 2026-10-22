@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, has, errText} from '@/lib/api';
+import {api, has, errText, usd} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -35,7 +35,6 @@ import {Chip, Empty, ErrorBox, Loading} from '@/components/app/bits';
 
 const err = (e: unknown) => toast.error(errText(e));
 const today = () => new Date().toISOString().slice(0, 10);
-const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const METHODS = [
   {value: 'written', label: 'In writing'},
   {value: 'verbal', label: 'Spoken'},
@@ -48,13 +47,38 @@ const CHANNELS = [
   {value: 'phone', label: 'Phone'},
 ];
 
+type EmployerRequest = {
+  id: string;
+  employerName: string;
+  incomeLabel: string;
+  sentOn: string;
+  status: string;
+  answeredOn?: string | null;
+  responseAmountCents?: number | null;
+  responseNote?: string | null;
+};
+type EmployerConsent = {
+  id: string;
+  personName: string;
+  givenOn: string;
+  expiresOn?: string | null;
+  status: string;
+  expired?: boolean;
+};
+type EmployerData = {
+  offered: boolean;
+  wordingSet?: boolean;
+  consents: EmployerConsent[];
+  requests: EmployerRequest[];
+};
+
 function Response({
   caseId,
   r,
   done,
 }: {
   caseId: string;
-  r: any;
+  r: EmployerRequest;
   done: () => void;
 }) {
   const [f, setF] = useState({
@@ -139,8 +163,10 @@ export function EmployerVerification({
   caseId: string;
   onChange: () => void;
 }) {
-  const ev = useApi<any>(`/api/cases/${caseId}/employer-verification`);
-  const inc = useApi<any>(`/api/cases/${caseId}/income`);
+  const ev = useApi<EmployerData>(`/api/cases/${caseId}/employer-verification`);
+  const inc = useApi<{lines: {id: string; label: string}[]}>(
+    `/api/cases/${caseId}/income`,
+  );
   const can = has('doc:verify');
   const [c, setC] = useState({
     personName: '',
@@ -185,7 +211,7 @@ export function EmployerVerification({
   if (ev.loading || inc.loading) return <Loading />;
   if (ev.error) return <ErrorBox e={ev.error} />;
   if (inc.error) return <ErrorBox e={inc.error} />;
-  const d = ev.data;
+  const d = ev.data!;
   const reloadAll = () => {
     void ev.reload();
     void inc.reload();
@@ -198,9 +224,7 @@ export function EmployerVerification({
         State administrator can turn it on under Document checks.
       </Empty>
     );
-  const live = d.consents.filter(
-    (x: any) => x.status === 'active' && !x.expired,
-  );
+  const live = d.consents.filter(x => x.status === 'active' && !x.expired);
   const consent = async () => {
     try {
       await api('POST', `/api/cases/${caseId}/employer-verification/consents`, {
@@ -233,7 +257,7 @@ export function EmployerVerification({
   };
   const draft = async () => {
     try {
-      const r = await api<any>(
+      const r = await api<{body: string}>(
         'POST',
         `/api/cases/${caseId}/employer-verification/draft`,
         {
@@ -276,7 +300,7 @@ export function EmployerVerification({
           </p>
         ) : (
           <ul className="divide-y text-sm">
-            {d.consents.map((x: any) => (
+            {d.consents.map(x => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 py-2">
                 <span>
                   {x.personName}, given {x.givenOn}
@@ -342,7 +366,7 @@ export function EmployerVerification({
             <p className="text-sm text-muted-foreground">
               Record a consent first. A request needs a consent that is active.
             </p>
-          ) : !inc.data.lines.length ? (
+          ) : !inc.data!.lines.length ? (
             <p className="text-sm text-muted-foreground">
               Add an income line first.
             </p>
@@ -355,7 +379,7 @@ export function EmployerVerification({
                   error={rChk.err('income')}
                   value={rq.incomeId}
                   onChange={v => setRq({...rq, incomeId: v})}
-                  options={inc.data.lines.map((l: any) => ({
+                  options={inc.data!.lines.map(l => ({
                     value: l.id,
                     label: l.label,
                   }))}
@@ -366,7 +390,7 @@ export function EmployerVerification({
                   error={rChk.err('consent')}
                   value={rq.consentId}
                   onChange={v => setRq({...rq, consentId: v})}
-                  options={live.map((x: any) => ({
+                  options={live.map(x => ({
                     value: x.id,
                     label: x.personName,
                   }))}
@@ -436,7 +460,7 @@ export function EmployerVerification({
           </p>
         ) : (
           <ul className="divide-y text-sm">
-            {d.requests.map((r: any) => (
+            {d.requests.map(r => (
               <li key={r.id} className="py-2">
                 <div>
                   {r.employerName}, for {r.incomeLabel}, sent {r.sentOn}{' '}

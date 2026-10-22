@@ -31,7 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {TIER} from './rule_display';
+import {TIER, type RuleVersion} from './rule_display';
 import type {
   GoverningRole,
   GoverningSource,
@@ -72,7 +72,7 @@ export function ChangeForm({
   onClose,
   onDone,
 }: {
-  base: any;
+  base: RuleVersion;
   mode: 'revise' | 'new';
   onClose: () => void;
   onDone: () => void;

@@ -15,6 +15,7 @@ import {apiEnv} from './support.js';
 import {TrainingService} from '../server/domain/training.js';
 import {AlertService} from '../server/domain/alerts.js';
 import type {Principal} from '../server/policy/permissions.js';
+import type {Db} from '../server/db/client.js';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -22,9 +23,10 @@ async function world() {
   const env = await apiEnv();
   const {db, cfg, audit, auth} = env;
   const ids = Object.fromEntries(
-    ((await db.query('SELECT id, email FROM users')) as any).rows.map(
-      (r: any) => [r.email, r.id],
-    ),
+    (await db.query('SELECT id, email FROM users')).rows.map(r => [
+      r.email,
+      r.id,
+    ]),
   ) as Record<string, string>;
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(ids[email], 2, new Date());
@@ -75,7 +77,7 @@ async function world() {
         'Checked against the cited sections',
       );
     await training.publish(checker, id);
-    return {id, lessons: g.lessons.map((l: any) => l.id as string)};
+    return {id, lessons: g.lessons.map(l => l.id as string)};
   };
   return {
     ...env,
@@ -91,8 +93,8 @@ async function world() {
     published,
   };
 }
-const rows = async (w: any, sql: string, args: unknown[] = []) =>
-  ((await w.db.query(sql, args)) as any).rows;
+const rows = async (w: {db: Db}, sql: string, args: unknown[] = []) =>
+  (await w.db.query(sql, args)).rows;
 
 test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited source cannot be verified', async () => {
   const w = await world();
@@ -114,7 +116,7 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
       g.lessons[1].id,
       'Checked against nothing at all',
     ),
-    (e: any) =>
+    (e: {code: string; message: string}) =>
       e.code === 'no_citations' && /cannot be verified/.test(e.message),
   );
   assert.equal(
@@ -136,7 +138,7 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
       g.lessons[0].id,
       'Checked my own lesson twice',
     ),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
     'the author cannot verify their own lesson',
   );
   await assert.rejects(
@@ -145,7 +147,7 @@ test('X-17.1: a lesson keeps its cited sources, and a lesson with no cited sourc
       title: 'Not allowed',
       lessons: [],
     }),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
   );
 });
 
@@ -204,7 +206,7 @@ test('X-17.4: the pass score decides, and a failed last attempt blocks another t
   assert.equal(second.passed, false);
   await assert.rejects(
     w.training.attempt(w.learner, id, all),
-    (e: any) => e.code === 'no_attempts',
+    (e: {code?: string}) => e.code === 'no_attempts',
     'two attempts are the limit, so a perfect third try is refused',
   );
   assert.equal(
@@ -213,7 +215,7 @@ test('X-17.4: the pass score decides, and a failed last attempt blocks another t
   );
   await assert.rejects(
     w.training.resetAttempts(w.learner, id, w.learner.id),
-    (e: any) => e.code === 'forbidden',
+    (e: {code?: string}) => e.code === 'forbidden',
     'a learner cannot reset their own attempts',
   );
   await w.training.resetAttempts(w.checker, id, w.learner.id);
@@ -222,7 +224,7 @@ test('X-17.4: the pass score decides, and a failed last attempt blocks another t
   assert.equal(pass.passed, true);
   await assert.rejects(
     w.training.attempt(w.learner, id, all),
-    (e: any) => e.code === 'already_passed',
+    (e: {code?: string}) => e.code === 'already_passed',
   );
 });
 
@@ -254,7 +256,7 @@ test('X-17.5: an expired test certificate triggers a refresher reminder, once, a
   );
   assert.equal((await w.alerts.inbox(w.learner)).length, 0);
   assert.equal((await w.training.refresherSweep(on(-30))).reminded, 1);
-  const inbox = (await w.alerts.inbox(w.learner)) as any[];
+  const inbox = await w.alerts.inbox(w.learner);
   assert.equal(inbox.length, 1);
   assert.equal(
     inbox[0].message,
@@ -283,10 +285,7 @@ test('X-17.5: an expired test certificate triggers a refresher reminder, once, a
     w,
     'SELECT status FROM training_certificates ORDER BY issued_on, status',
   );
-  assert.deepEqual(certs.map((c: any) => c.status).sort(), [
-    'current',
-    'superseded',
-  ]);
+  assert.deepEqual(certs.map(c => c.status).sort(), ['current', 'superseded']);
   assert.equal(
     (await rows(w, 'SELECT 1 FROM alerts WHERE resolved_at IS NULL')).length,
     0,
@@ -300,12 +299,12 @@ test('X-17.7: an unchecked lesson shows as pending, and the module cannot be pub
   });
   const draft = await w.training.get(w.author, id);
   assert.deepEqual(
-    draft.lessons.map((l: any) => l.verification),
+    draft.lessons.map(l => l.verification),
     ['pending', 'pending'],
   );
   await assert.rejects(
     w.training.publish(w.checker, id),
-    (e: any) =>
+    (e: {code?: string; message?: string}) =>
       e.code === 'unverified' &&
       e.message === 'Every lesson must be verified before publishing',
   );
@@ -315,18 +314,16 @@ test('X-17.7: an unchecked lesson shows as pending, and the module cannot be pub
     'Checked against the cited sections',
   );
   assert.deepEqual(
-    (await w.training.get(w.author, id)).lessons.map(
-      (l: any) => l.verification,
-    ),
+    (await w.training.get(w.author, id)).lessons.map(l => l.verification),
     ['verified', 'pending'],
   );
   await assert.rejects(
     w.training.publish(w.checker, id),
-    (e: any) => e.code === 'unverified',
+    (e: {code?: string}) => e.code === 'unverified',
   );
   await assert.rejects(
     w.training.get(w.learner, id),
-    (e: any) => e.code === 'not_found',
+    (e: {code?: string}) => e.code === 'not_found',
     'learners never see an unpublished module',
   );
   await w.training.verifyLesson(
@@ -337,7 +334,7 @@ test('X-17.7: an unchecked lesson shows as pending, and the module cannot be pub
   await w.training.publish(w.checker, id);
   const live = await w.training.get(w.learner, id);
   assert.deepEqual(
-    live.lessons.map((l: any) => l.verification),
+    live.lessons.map(l => l.verification),
     ['verified', 'verified'],
   );
 });

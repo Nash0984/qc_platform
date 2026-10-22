@@ -27,9 +27,9 @@ async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
     headers: Record<string, string> = {},
   ) => {
     const r = await built.app.inject({
-      method: method as any,
+      method: method as 'GET',
       url,
-      payload: body as any,
+      payload: body as object,
       headers: {
         ...(jar.cookie ? {cookie: jar.cookie} : {}),
         ...(jar.csrf && method !== 'GET' ? {'x-csrf-token': jar.csrf} : {}),
@@ -38,7 +38,7 @@ async function env(mut?: (c: ReturnType<typeof loadStateConfig>) => void) {
     });
     const sc = r.headers['set-cookie'];
     if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
-    let json: any = null;
+    let json = null;
     try {
       json = r.json();
     } catch {
@@ -172,7 +172,8 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
   assert.ok(
     mine.length > 0 &&
       mine.every(
-        (x: any) => x.reviewerId === e.seeded.ids['reviewer1@demo.example'],
+        (x: {reviewerId: string}) =>
+          x.reviewerId === e.seeded.ids['reviewer1@demo.example'],
       ),
   );
   const theirs = (
@@ -197,7 +198,7 @@ test('API keys: adapter can ingest but not read; reviewer sees only own cases; a
   assert.equal((await e.call(aud, 'GET', '/api/audit/verify')).json.ok, true);
   assert.ok(
     (await e.call(aud, 'GET', '/api/audit')).json.rows.some(
-      (r: any) => r.actor_name,
+      (r: {actor_name?: string}) => r.actor_name,
     ),
     'audit rows carry the name of the person who acted',
   );
@@ -215,7 +216,7 @@ test('step-up: supervisor must re-confirm with a fresh code before clearing', as
   const stale = (await e.call(sup, 'GET', '/api/auth/me')).json;
   assert.equal(stale.stepUpValid, false);
   const cases = (await e.call(rev, 'GET', '/api/cases')).json;
-  // push a case to clearance directly in the database for brevity
+  // push a case to supervisory review directly in the database for brevity
   await e.db.query('UPDATE cases SET stage=4 WHERE id=$1', [cases[0].id]);
   const r = await e.call(sup, 'POST', `/api/cases/${cases[0].id}/clearance`, {
     decision: 'cleared',
@@ -249,13 +250,16 @@ test('OIDC: authorization code + PKCE against a mock IdP; JIT provisioning by gr
   await idp.issuer.keys.generate('RS256');
   await idp.start(0, 'localhost');
   const issuer = idp.issuer.url!;
-  idp.service.on('beforeTokenSigning', (tok: any) => {
-    tok.payload.email = 'newsup@state.example';
-    tok.payload.name = 'New Supervisor';
-    tok.payload.groups = ['qc-sups'];
-  });
+  idp.service.on(
+    'beforeTokenSigning',
+    (tok: {payload: Record<string, unknown>}) => {
+      tok.payload.email = 'newsup@state.example';
+      tok.payload.name = 'New Supervisor';
+      tok.payload.groups = ['qc-sups'];
+    },
+  );
   const e = await env(c => {
-    (c.auth.oidc.providers as any[]).push({
+    c.auth.oidc.providers.push({
       id: 'mock',
       label: 'State SSO',
       issuer,

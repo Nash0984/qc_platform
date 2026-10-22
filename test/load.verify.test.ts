@@ -61,7 +61,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     });
     const sc = r.headers['set-cookie'];
     if (sc) jar.cookie = String(Array.isArray(sc) ? sc[0] : sc).split(';')[0];
-    let json: any = null;
+    let json = null;
     try {
       json = r.json();
     } catch {
@@ -98,7 +98,7 @@ test('DB-1.1 and DQ-6.1: at twice the monthly volume and twice the staff, every 
     jars.push(jar);
   }
   // The supervisor gives each reviewer a share of the cases.
-  const caseIds = (await w.svc.list(sup)).map((c: any) => c.id);
+  const caseIds = (await w.svc.list(sup)).map(c => c.id);
   const mine: string[][] = userIds.map(() => []);
   for (let i = 0; i < caseIds.length; i++) {
     const u = i % USERS;

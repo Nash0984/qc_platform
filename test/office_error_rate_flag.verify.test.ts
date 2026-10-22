@@ -21,10 +21,10 @@ async function world() {
   const {db, cfg, audit, auth, svc} = env;
   const released = stageMarks(cfg).released;
   const ids = (
-    (await db.query(
+    await db.query<{id: string}>(
       "SELECT id FROM cases WHERE kind='qc' ORDER BY id LIMIT 4",
-    )) as any
-  ).rows.map((r: any) => r.id as string);
+    )
+  ).rows.map(r => r.id);
   assert.equal(ids.length, 4);
   // item8=4 (ineligible) makes the whole error amount count; item8=2 with no amount is a clean review.
   const set = (id: string, office: string, item8: number, amount: number) =>
@@ -37,16 +37,16 @@ async function world() {
   await set(ids[2], 'Riverside County', 2, 0);
   await set(ids[3], 'Riverside County', 2, 0);
   const adminRow = (
-    (await db.query(
+    await db.query<{id: string}>(
       "SELECT id FROM users WHERE email='admin@demo.example'",
-    )) as any
+    )
   ).rows[0];
   const admin = await auth.principalOf(adminRow.id, 2, new Date());
   const director = await auth.principalOf(
     (
-      (await db.query(
+      await db.query<{id: string}>(
         "SELECT id FROM users WHERE email='director@demo.example'",
-      )) as any
+      )
     ).rows[0].id,
     2,
     new Date(),
@@ -55,9 +55,9 @@ async function world() {
   const alerts = new AlertService(db, cfg, audit, () => svc.officeRates());
   const officeAlerts = async () =>
     (
-      (await db.query(
+      await db.query(
         "SELECT message, case_ref FROM alerts WHERE subject_kind='office' AND resolved_at IS NULL",
-      )) as any
+      )
     ).rows as {message: string; case_ref: string}[];
   return {...env, ids, admin, director, alerts, officeAlerts, set};
 }
@@ -140,9 +140,9 @@ test('X-18.3: a rule that drafts a plan starts one plan for the office, and the 
   await w.alerts.evaluate(new Date());
   await w.alerts.evaluate(new Date(Date.now() + 3600_000));
   const plans = (
-    (await w.db.query(
+    await w.db.query(
       "SELECT office, title, status FROM corrective_actions WHERE office='Summit County'",
-    )) as any
+    )
   ).rows;
   assert.equal(plans.length, 1, 'a second run does not start a second plan');
   assert.equal(plans[0].status, 'draft');

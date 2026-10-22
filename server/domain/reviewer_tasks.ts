@@ -62,7 +62,12 @@ export class ReviewerTaskService {
         403,
       );
     }
-    const cases = await q<any>(
+    const cases = await q<{
+      id: string;
+      review_no: string;
+      due_date: Date;
+      data: string;
+    }>(
       this.db,
       'SELECT id, review_no, due_date, data FROM cases WHERE agency_id=$1 AND reviewer_id=$2 AND transmitted_at IS NULL',
       [this.cfg.agencyId, p.id],
@@ -99,7 +104,12 @@ export class ReviewerTaskService {
             dueFrom: 'case',
           });
     }
-    const waiting = await q<any>(
+    const waiting = await q<{
+      id: string;
+      case_id: string;
+      gate_id: string;
+      kind: string;
+    }>(
       this.db,
       "SELECT id, case_id, gate_id, kind FROM hitl_tasks WHERE agency_id=$1 AND status='open' AND assignee_id=$2 AND case_id IS NOT NULL",
       [this.cfg.agencyId, p.id],

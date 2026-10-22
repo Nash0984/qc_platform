@@ -165,7 +165,7 @@ test('S-19: only people with ops:read can export, a refusal is audited, and each
   );
   assert.ok(
     (
-      await w.db.query<any>(
+      await w.db.query<{1: unknown}>(
         "SELECT 1 FROM audit_log WHERE action='ops.security_review' AND outcome='deny'",
       )
     ).rows.length >= 1,
@@ -173,7 +173,7 @@ test('S-19: only people with ops:read can export, a refusal is audited, and each
   await w.review.build(await w.P('securitymgr@demo.example'));
   assert.ok(
     (
-      await w.db.query<any>(
+      await w.db.query<{1: unknown}>(
         "SELECT 1 FROM audit_log WHERE action='ops.security_review' AND outcome='success'",
       )
     ).rows.length >= 1,

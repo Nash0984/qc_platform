@@ -16,6 +16,8 @@ import {randomUUID} from 'node:crypto';
 import {SignJWT, exportJWK, generateKeyPair} from 'jose';
 import {apiEnv} from './support.js';
 import {loadStateConfig, AgencyConfigSchema} from '../server/config.js';
+import type {AgencyConfig} from '../server/config.js';
+import type {AddressInfo} from 'node:net';
 
 const CLIENT = 'qc-platform-test';
 const {publicKey, privateKey} = await generateKeyPair('RS256');
@@ -35,7 +37,7 @@ const codes = new Map<string, {nonce: string; sub: string}>();
 
 /** A stand-in OpenID provider: discovery, keys, an authorization endpoint that answers at once, and a token endpoint. */
 const idp: Server = createServer(async (req, res) => {
-  const base = `http://127.0.0.1:${(idp.address() as any).port}`;
+  const base = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
   const u = new URL(req.url!, base);
   if (u.pathname === '/.well-known/openid-configuration') {
     res.setHeader('content-type', 'application/json');
@@ -104,7 +106,7 @@ const idp: Server = createServer(async (req, res) => {
 });
 await new Promise<void>(r => idp.listen(0, '127.0.0.1', r));
 after(() => idp.close());
-const ISSUER = `http://127.0.0.1:${(idp.address() as any).port}`;
+const ISSUER = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
 
 /** A browser: cookies by name, sent on every request. */
 class Browser {
@@ -125,7 +127,7 @@ class Browser {
 }
 
 async function world() {
-  const e = await apiEnv((c: any) => {
+  const e = await apiEnv((c: AgencyConfig) => {
     c.auth.oidc.providers = [
       {
         id: 'test',
@@ -141,12 +143,12 @@ async function world() {
     c.outboundHosts = [new URL(ISSUER).host];
   });
   const uid = (
-    await e.db.query<any>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer1@demo.example'",
     )
   ).rows[0].id as string;
   const other = (
-    await e.db.query<any>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='reviewer2@demo.example'",
     )
   ).rows[0].id as string;
@@ -172,8 +174,8 @@ async function world() {
         ...(csrf ? {'x-csrf-token': csrf} : {}),
       },
     });
-    b.take(r.headers['set-cookie'] as any);
-    let json: any = null;
+    b.take(r.headers['set-cookie']);
+    let json = null;
     try {
       json = r.json();
     } catch {
@@ -199,7 +201,22 @@ async function world() {
   };
   const sessionRow = async (_b: Browser) =>
     (
-      await e.db.query<any>(
+      await e.db.query<{
+        id_hash: string;
+        user_id: string;
+        created_at: Date;
+        last_seen: Date;
+        absolute_expires: Date;
+        stage: string;
+        aal: number;
+        mfa_at: Date | null;
+        csrf: string;
+        ip: string | null;
+        ua: string | null;
+        revoked_at: Date | null;
+        idp_provider: string | null;
+        idp_checked_at: Date | null;
+      }>(
         'SELECT * FROM sessions WHERE user_id=$1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1',
         [uid],
       )
@@ -212,7 +229,7 @@ async function world() {
     );
   const audits = async (action: string) =>
     (
-      await e.db.query<any>(
+      await e.db.query<{outcome: string; detail: string}>(
         'SELECT outcome, detail FROM audit_log WHERE action=$1 ORDER BY seq',
         [action],
       )
@@ -297,7 +314,7 @@ test('the trip back keeps the session, its second factor and its end time, repla
   assert.equal(String(after.mfa_at), String(before.mfa_at));
   assert.equal(after.aal, before.aal);
   assert.equal(after.csrf, before.csrf, 'other tabs keep their CSRF token');
-  assert.ok(Date.now() - new Date(after.idp_checked_at).getTime() < 60_000);
+  assert.ok(Date.now() - new Date(after.idp_checked_at!).getTime() < 60_000);
   assert.equal((await w.req(b, 'GET', '/api/cases')).status, 200);
   // The old token no longer works.
   const stale = new Browser();
@@ -308,7 +325,7 @@ test('the trip back keeps the session, its second factor and its end time, repla
     ['success'],
   );
   const n = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{n: number}>(
       'SELECT count(*)::int AS n FROM sessions WHERE user_id=$1',
       [w.uid],
     )
@@ -328,7 +345,7 @@ test('the provider refusing the check ends the session and sends the person to t
   idpState.refuse = false;
   assert.equal(back.location, '/?signin=idp_refused');
   const live = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{n: number}>(
       'SELECT count(*)::int AS n FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
       [w.uid],
     )
@@ -365,7 +382,7 @@ test("another person signing in at the provider ends the first person's session"
   idpState.sub = 'sub-reviewer1';
   assert.equal(back.status, 302);
   const mine = (
-    await w.e.db.query<any>(
+    await w.e.db.query<{n: number}>(
       'SELECT count(*)::int AS n FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
       [w.uid],
     )
@@ -428,7 +445,7 @@ test('sessions without a State sign-in are never sent back, and the check cannot
   const me = await w.e.call(jar, 'GET', '/api/auth/me');
   assert.equal(me.json.recheck, null);
   assert.equal((await w.e.call(jar, 'GET', '/api/cases')).status, 200);
-  const cfg: any = loadStateConfig('demo');
+  const cfg = loadStateConfig('demo');
   assert.equal(cfg.auth.session.idpRecheckMinutes, 60);
   const over = structuredClone(cfg);
   over.auth.session.idpRecheckMinutes = 61;

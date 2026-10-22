@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Proves the hosted-Postgres adapter behaves like the embedded one: migrations run once under a lock, transactions commit and roll back, row counts are reported, and numbers and dates come back as the same JavaScript values. Runs only when TEST_DATABASE_URL is set (a throwaway database, such as a Neon test branch); otherwise it is skipped. TEST_DATABASE_TRANSPORT=websocket runs it over Neon's port-443 driver.
+ * @file Proves the hosted-Postgres adapter behaves like the embedded one: migrations run once under a lock, transactions commit and roll back, row counts are reported, and numbers and dates come back as the same JavaScript values. Runs only when TEST_DATABASE_URL is set (a throwaway database, such as a Neon test branch); otherwise it is skipped.
  * @module pg.contract.test
  * @see docs/CONVENTIONS.md
  * @remarks
@@ -11,19 +11,13 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  openPgDb as open,
-  transportFrom,
-  type PgOptions,
-} from '../server/db/client.js';
+import {openPgDb} from '../server/db/client.js';
 
 const url = process.env.TEST_DATABASE_URL,
   direct = process.env.TEST_DATABASE_URL_DIRECT ?? url;
 const skip = url
   ? false
   : 'set TEST_DATABASE_URL to a throwaway database to run';
-const transport = transportFrom(process.env.TEST_DATABASE_TRANSPORT);
-const openPgDb = (o: PgOptions) => open({...o, transport});
 
 test(
   'two servers starting together both migrate cleanly (the migration lock holds)',
@@ -45,7 +39,7 @@ test(
     try {
       const {
         rows: [r],
-      } = await db.query<any>(
+      } = await db.query<{big: number; d: Date; n: string; ts: Date}>(
         "SELECT 5::bigint AS big, DATE '2026-10-13' AS d, 1.50::numeric AS n, now() AS ts",
       );
       assert.equal(r.big, 5);

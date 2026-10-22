@@ -52,8 +52,60 @@ import {
 import {toast} from 'sonner';
 import {gradeWords} from '@/lib/grades';
 
+type AdminUser = {
+  id: string;
+  display_name: string;
+  email: string;
+  kind?: string;
+  totp?: boolean;
+  keys?: number;
+  roles: string[];
+  grade?: string | null;
+  status?: string;
+};
+type AuditRow = {
+  seq: number;
+  ts: string;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  actor_roles?: string | null;
+  action: string;
+  outcome: string;
+  resource_type?: string | null;
+  resource_id?: string | null;
+  detail?: unknown;
+  hash?: string;
+};
+type AuditVerify = {
+  ok: boolean;
+  checked?: number;
+  brokenAtSeq?: number;
+  reason?: string;
+};
+type HowRole = {
+  label?: string;
+  kind?: string;
+  postTransmissionOnly?: boolean;
+  readOnly?: boolean;
+  permissions: string[];
+  duties: {text: string; source: string}[];
+};
+type HowItWorks = {
+  roles: Record<string, HowRole>;
+  gates: {
+    id: string;
+    name: string;
+    decides: string;
+    requiredRole: string;
+    stepUp?: boolean;
+  }[];
+  sod: {id: string; text: string}[];
+  exclusions: string[][];
+  params: Record<string, {verified?: boolean}>;
+};
+
 /** "Authenticator, 2 security keys" or "Not set up". */
-const factors = (x: any) => {
+const factors = (x: AdminUser) => {
   if (x.kind === 'service') return 'API key';
   const f = [
     x.totp && 'Authenticator app',
@@ -63,11 +115,11 @@ const factors = (x: any) => {
     .join(', ');
   return f || <Chip tone="warn">Not set up</Chip>;
 };
-const noFactor = (x: any) => x.kind !== 'service' && !x.totp && !x.keys;
+const noFactor = (x: AdminUser) => x.kind !== 'service' && !x.totp && !x.keys;
 
 export function Users() {
-  const u = useApi<any[]>('/api/admin/users');
-  const h = useApi<any>('/api/how-it-works');
+  const u = useApi<AdminUser[]>('/api/admin/users');
+  const h = useApi<HowItWorks>('/api/how-it-works');
   const grades = useApi<string[]>('/api/grades');
   const [nu, setNu] = useState({
     email: '',
@@ -78,11 +130,11 @@ export function Users() {
   });
   const [err, setErr] = useState('');
   const [adding, setAdding] = useState(false);
-  const [roleFor, setRoleFor] = useState<any>(null);
+  const [roleFor, setRoleFor] = useState<AdminUser | null>(null);
   const [newRole, setNewRole] = useState('');
   const [newGrade, setNewGrade] = useState('');
   const [key, setKey] = useState('');
-  const [offFor, setOffFor] = useState<any>(null);
+  const [offFor, setOffFor] = useState<AdminUser | null>(null);
   const [q, setQ] = useState('');
   const [onlyNo, setOnlyNo] = useState(false);
   const chk = useCheck([
@@ -97,20 +149,20 @@ export function Users() {
   ]);
   if (u.loading || h.loading) return <Loading />;
   if (u.error || h.error) return <ErrorBox e={(u.error || h.error)!} />;
-  const roles = Object.keys(h.data.roles).filter(r => r !== 'service_adapter');
+  const roles = Object.keys(h.data!.roles).filter(r => r !== 'service_adapter');
   const gradeList = grades.data ?? [];
   /** Roles that work cases carry a grade; the grade decides whose cases a reviewer may also read (DQ-1). */
   const graded = (r: string) =>
     gradeList.length > 0 &&
-    !!h.data.roles[r]?.permissions?.includes('case:work:assigned');
+    !!h.data!.roles[r]?.permissions?.includes('case:work:assigned');
   const saveRole = async () => {
     try {
-      if (!(roleFor.roles.length === 1 && roleFor.roles[0] === newRole))
-        await api('POST', `/api/admin/users/${roleFor.id}/roles`, {
+      if (!(roleFor!.roles.length === 1 && roleFor!.roles[0] === newRole))
+        await api('POST', `/api/admin/users/${roleFor!.id}/roles`, {
           roles: [newRole],
         });
-      if (graded(newRole) && newGrade !== (roleFor.grade ?? ''))
-        await api('PUT', `/api/users/${roleFor.id}/grade`, {
+      if (graded(newRole) && newGrade !== (roleFor!.grade ?? ''))
+        await api('PUT', `/api/users/${roleFor!.id}/grade`, {
           grade: newGrade || null,
         });
       setRoleFor(null);
@@ -148,17 +200,25 @@ export function Users() {
       (!onlyNo || noFactor(x)) &&
       (!t || `${x.display_name} ${x.email}`.toLowerCase().includes(t)),
   );
-  const newKey = async (x: any) => {
+  const newKey = async (x: AdminUser) => {
     try {
-      setKey((await api('POST', `/api/admin/users/${x.id}/api-key`, {})).key);
+      setKey(
+        (
+          await api<{key: string}>(
+            'POST',
+            `/api/admin/users/${x.id}/api-key`,
+            {},
+          )
+        ).key,
+      );
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
   const turnOff = async () => {
     try {
-      await api('POST', `/api/admin/users/${offFor.id}/disable`, {});
-      toast.success(`${offFor.display_name}'s account is turned off`);
+      await api('POST', `/api/admin/users/${offFor!.id}/disable`, {});
+      toast.success(`${offFor!.display_name}'s account is turned off`);
       setOffFor(null);
       void u.reload();
     } catch (e) {
@@ -239,7 +299,7 @@ export function Users() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    {x.roles.map((r: string) => (
+                    {x.roles.map(r => (
                       <Chip key={r} className="mr-1">
                         {roleName(r)}
                       </Chip>
@@ -480,8 +540,8 @@ const OUTCOME: Record<string, string> = {
 /** Audit log: who did what and when, 25 entries to a page, with filters. Actions show in plain words; the full stored entry stays one click away for auditors. */
 export function Audit() {
   const canVerify = has('audit:verify');
-  const v = useApi<any>(canVerify ? '/api/audit/verify' : null);
-  const a = useApi<any>('/api/audit');
+  const v = useApi<AuditVerify>(canVerify ? '/api/audit/verify' : null);
+  const a = useApi<{rows: AuditRow[]}>('/api/audit');
   const [f, setF] = useState({
     who: 'all',
     action: 'all',
@@ -489,7 +549,7 @@ export function Audit() {
     from: '',
     to: '',
   });
-  const rows: any[] = a.data?.rows ?? [];
+  const rows = a.data?.rows ?? [];
   const list = useMemo(
     () =>
       rows.filter(
@@ -606,7 +666,7 @@ export function Audit() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r: any) => (
+              {pg.rows.map(r => (
                 <TableRow key={r.seq}>
                   <TableCell>{r.seq}</TableCell>
                   <TableCell className="lg:whitespace-nowrap">
@@ -699,18 +759,19 @@ const publicSource = (s: string) =>
         .join('; ');
 
 export function How() {
-  const {data: h, error, loading} = useApi<any>('/api/how-it-works');
+  const {data, error, loading} = useApi<HowItWorks>('/api/how-it-works');
   if (loading) return <Loading />;
   if (error) return <ErrorBox e={error} />;
+  const h = data!;
   const name = (k: string) =>
     h.roles[k]?.label && h.roles[k].label !== k
       ? h.roles[k].label
       : roleName(k);
   const conflicts = (k: string) =>
     h.exclusions
-      .filter((e: string[]) => e.includes(k))
+      .filter(e => e.includes(k))
       .map((e: string[]) => name(e[0] === k ? e[1] : e[0]));
-  const params = Object.values<any>(h.params);
+  const params = Object.values(h.params);
   const unchecked = params.filter(p => !p.verified).length;
   return (
     <>
@@ -729,7 +790,7 @@ export function How() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {h.gates.map((g: any) => (
+            {h.gates.map(g => (
               <TableRow key={g.id}>
                 <TableCell>{fna(g.name)}</TableCell>
                 <TableCell>{fna(g.decides)}</TableCell>
@@ -750,13 +811,13 @@ export function How() {
         className="mb-4"
       >
         <ul className="usa-list">
-          {h.sod.map((s: any) => (
+          {h.sod.map(s => (
             <li key={s.id}>{fna(s.text)}</li>
           ))}
         </ul>
       </Panel>
       <div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        {Object.entries<any>(h.roles).map(([k, r]) => (
+        {Object.entries(h.roles).map(([k, r]) => (
           <Panel
             key={k}
             title={name(k)}
@@ -778,7 +839,7 @@ export function How() {
               </p>
             )}
             <ul className="mb-3 list-disc space-y-1 break-words pl-5">
-              {r.duties.map((d: any) => (
+              {r.duties.map(d => (
                 <li key={d.text}>
                   {fna(d.text)}
                   {publicSource(d.source) && (
@@ -797,7 +858,7 @@ export function How() {
             )}
             <Disclosure summary="Permission names (for administrators)">
               <div className="flex flex-wrap gap-1">
-                {r.permissions.map((p: string) => (
+                {r.permissions.map(p => (
                   <Chip key={p} className="mono">
                     {p}
                   </Chip>
@@ -825,17 +886,17 @@ export function How() {
 }
 
 export function Account() {
-  const m = S.me;
+  const m = S.me!;
   const [msg, setMsg] = useState<{ok: boolean; t: string} | null>(null);
   return (
     <>
       <PageHead title="My account" />
       <Panel className="mb-4">
         <div>
-          <b>{m.user.name}</b> · {m.user.email}
+          <b>{m.user!.name}</b> · {m.user!.email}
         </div>
         <div className="text-sm text-muted-foreground">
-          Roles: {m.user.roles.map(roleName).join(', ')}
+          Roles: {m.user!.roles.map(roleName).join(', ')}
         </div>
       </Panel>
       <Panel

@@ -97,12 +97,13 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
   );
 
   const adminId = (
-    await e.db.query<any>(
+    await e.db.query<{id: string}>(
       "SELECT id FROM users WHERE email='admin@demo.example'",
     )
   ).rows[0].id as string;
-  const agency = (await e.db.query<any>('SELECT agency_id FROM cases LIMIT 1'))
-    .rows[0].agency_id as string;
+  const agency = (
+    await e.db.query<{agency_id: string}>('SELECT agency_id FROM cases LIMIT 1')
+  ).rows[0].agency_id as string;
   const good = await insertEvidence(e.db, agency, FILE, 'core', adminId);
   const prop = await e.call(
     admin,
@@ -135,7 +136,7 @@ test('settings, evidence and runs over the API: roles, the evidence gate, approv
   assert.equal(list.json.changes[0].evidenceId, good);
 
   const month = (
-    await e.db.query<any>(
+    await e.db.query<Record<string, unknown>>(
       'SELECT sample_month m FROM cases WHERE sample_month IS NOT NULL LIMIT 1',
     )
   ).rows[0].m as string;

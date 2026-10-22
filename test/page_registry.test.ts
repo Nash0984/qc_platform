@@ -16,7 +16,8 @@ import {apiEnv} from './support.js';
 
 const app = readFileSync(new URL('../portal/app.tsx', import.meta.url), 'utf8');
 const block = app.slice(
-  app.indexOf('const P: Record<string, ComponentType<any>> = {'),
+  // The screen map's declaration, whatever props type it carries.
+  app.search(/const P: Record<string, ComponentType<[^\n]*> = \{/),
 );
 const screens = new Set(
   [
@@ -28,6 +29,7 @@ const screens = new Set(
 screens.add('case');
 
 test('every page in the registry has a screen, and every screen has a page', () => {
+  assert.ok(screens.size > 10, 'the screen map in portal/app.tsx was found');
   const keys = new Set(PAGES.map(p => p.key));
   assert.equal(keys.size, PAGES.length, 'page keys are unique');
   for (const k of keys) assert.ok(screens.has(k), `no screen for page "${k}"`);
@@ -68,8 +70,8 @@ test('a user sees only the pages their abilities unlock, and the calls page also
 test('the sign-in session returns the page list for the signed-in role', async () => {
   const e = await apiEnv();
   const jar = await e.signin('policy@demo.example');
-  const me: any = (await e.call(jar, 'GET', '/api/auth/me')).json;
-  const keys = me.pages.map((p: any) => p.key);
+  const me = (await e.call(jar, 'GET', '/api/auth/me')).json;
+  const keys = me.pages.map((p: {key: string}) => p.key);
   assert.ok(keys.includes('rules'));
   assert.ok(!keys.includes('audit'), 'policy staff cannot read the audit log');
 });

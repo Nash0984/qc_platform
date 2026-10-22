@@ -24,7 +24,7 @@ export function registerTransmittalRoutes(h: Hub): void {
   app.get('/api/transmittals/:id', async req => {
     const t = await svc.getTransmittal(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
     );
     return {
       id: t.id,
@@ -37,7 +37,7 @@ export function registerTransmittalRoutes(h: Hub): void {
   app.post('/api/transmittals/:id/approve', async req => {
     await svc.approveTransmittal(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
     );
     return {ok: true};
   });

@@ -86,7 +86,7 @@ export function dollarsToCents(s: string): number | null {
     ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0') || '0')
     : null;
 }
-function convert(raw: string | undefined, r: Rule): Fact<any> {
+function convert(raw: string | undefined, r: Rule): Fact<number | boolean> {
   if (raw === undefined || raw.trim() === '') return lack('blank');
   const v = raw.trim();
   if (r.as === 'int')
@@ -131,14 +131,15 @@ export function mapExtract(
       rejects.push({source: 'cases', reason: 'duplicate_case'});
       continue;
     }
-    const c = emptyCase(key) as Record<string, any>;
+    const c = emptyCase(key);
+    const fields = c as unknown as Record<string, unknown>;
     const worker = m.workerCol ? r[m.workerCol]?.trim() : '';
     if (worker) c.workerRef = worker.slice(0, 80);
     for (const [field, rule] of Object.entries(m.case)) {
-      c[field] = convert(r[rule.col], rule);
+      fields[field] = convert(r[rule.col], rule);
       c.provenance[field] = rule.prov;
     }
-    out.set(key, c as CanonicalCase);
+    out.set(key, c);
   }
   for (const r of files.members) {
     const c = out.get(caseKeyOf(hmacKey, r[m.memberCaseKeyCol]?.trim() ?? ''));
@@ -156,12 +157,12 @@ export function mapExtract(
       rejects.push({source: 'members', reason: 'duplicate_member'});
       continue;
     }
-    const mem: Record<string, any> = {seq};
+    const mem: Record<string, unknown> = {seq};
     for (const f of ['ageYears', 'disabled', 'abawd'])
       mem[f] = m.member[f]
         ? convert(r[m.member[f].col], m.member[f])
         : lack('not_mapped');
-    c.members.push(mem as Member);
+    c.members.push(mem as unknown as Member);
   }
   const cases = [...out.values()].map(c => caseSchema.parse(c));
   return {cases, rejects};

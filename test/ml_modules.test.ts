@@ -15,7 +15,11 @@ import {backtest} from '../server/domain/second_look_backtest.js';
 import {leakageWarnings} from '../server/domain/second_look_evidence.js';
 import {forecastErrorRate} from '../server/domain/error_rate_forecast.js';
 import {syntheticCases} from './second_look_evidence_fixture.js';
-import {STRATA, type RuleIndex} from '../server/domain/second_look_rules.js';
+import {
+  STRATA,
+  type RuleIndex,
+  type SecondLookRule,
+} from '../server/domain/second_look_rules.js';
 
 const idx: RuleIndex = {
   byStratum: new Map(
@@ -29,7 +33,7 @@ const idx: RuleIndex = {
           pool: 'national',
           conditions: [{feature: 'children_i', op: '>=', value: 1}],
           text: 'children_i >= 1',
-        } as any,
+        } as SecondLookRule,
       ],
     ]),
   ),

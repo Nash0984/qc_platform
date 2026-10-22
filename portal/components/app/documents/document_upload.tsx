@@ -11,7 +11,7 @@
  */
 import {useState} from 'react';
 import {toast} from 'sonner';
-import {api, errText} from '@/lib/api';
+import {api, errText, type CaseDocument, type ChecklistItem} from '@/lib/api';
 import {useApi} from '@/lib/hooks';
 import {Button} from '@/components/ui/button';
 import {
@@ -35,6 +35,11 @@ const b64 = (f: File) =>
 const nice = (c: string) =>
   c.charAt(0) + c.slice(1).toLowerCase().replace(/_/g, ' ');
 
+type UploadResult = {
+  version: number;
+  checks: {flags: {code: string; reason: string}[]; measured?: boolean};
+};
+
 /** The upload form and the result of the checks. */
 export function DocumentUpload({
   caseId,
@@ -43,8 +48,8 @@ export function DocumentUpload({
   done,
 }: {
   caseId: string;
-  docs: any[];
-  items: any[];
+  docs: CaseDocument[];
+  items: ChecklistItem[];
   done: () => void;
 }) {
   const types = useApi<string[]>('/api/document-types');
@@ -58,7 +63,7 @@ export function DocumentUpload({
   };
   const [f, setF] = useState(blank);
   const [file, setFile] = useState<File | null>(null);
-  const [out, setOut] = useState<any>(null);
+  const [out, setOut] = useState<UploadResult | null>(null);
   const [busy, setBusy] = useState(false);
   const isNew = !f.documentId;
   const chk = useCheck([
@@ -83,7 +88,11 @@ export function DocumentUpload({
       if (f.requirementCode) body.requirementCode = f.requirementCode;
       if (f.periodStart) body.periodStart = f.periodStart;
       if (f.periodEnd) body.periodEnd = f.periodEnd;
-      const r = await api<any>('POST', `/api/cases/${caseId}/documents`, body);
+      const r = await api<UploadResult>(
+        'POST',
+        `/api/cases/${caseId}/documents`,
+        body,
+      );
       setOut(r);
       setF(blank);
       setFile(null);
@@ -192,7 +201,7 @@ export function DocumentUpload({
                   thing(s) to look at:
                 </p>
                 <ul className="list-disc pl-5">
-                  {out.checks.flags.map((x: any) => (
+                  {out.checks.flags.map(x => (
                     <li key={x.code}>{x.reason}</li>
                   ))}
                 </ul>

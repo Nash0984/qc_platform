@@ -104,7 +104,8 @@ export function evalExpr(e: Expr, env: Env): unknown {
   if ('fact' in e) return env.fact(e.fact);
   if ('ref' in e) return env.ref(e.ref);
   if ('field' in e) {
-    const o: any = evalExpr(e.field, env);
+    const o = evalExpr(e.field, env) as
+      Record<string, unknown> | null | undefined;
     return o?.[e.key];
   }
   if (e.op !== 'pct' && e.op !== 'lookup' && e.op !== 'lookupAddl')
