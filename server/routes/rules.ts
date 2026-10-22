@@ -183,10 +183,11 @@ export function registerRuleRoutes(
           rule: o,
         })),
       };
-    } catch (e: any) {
+    } catch (e) {
+      const err = e as {code?: string; message: string};
       return reply
         .status(404)
-        .send({error: e.code ?? 'no_rule', message: e.message});
+        .send({error: err.code ?? 'no_rule', message: err.message});
     }
   });
   // A rule's versions, each marked in force or not on rulesInForceOn (YYYY-MM-DD, default today), so a check of a past or future date gives a fixed answer.

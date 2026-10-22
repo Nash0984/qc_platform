@@ -22,19 +22,19 @@ export function registerDisputeRoutes(h: Hub): void {
   });
   app.get('/api/disputes', async req => disputes.list(await principalOf(req)));
   app.get('/api/disputes/:id', async req =>
-    disputes.get(await principalOf(req), (req.params as any).id),
+    disputes.get(await principalOf(req), (req.params as {id: string}).id),
   );
   app.post('/api/cases/:id/disputes', async req => ({
     id: await disputes.open(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       D.parse(req.body),
     ),
   }));
   app.post('/api/disputes/:id/revised-letter', async req => {
     await disputes.reviseLetter(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       D.pick({letterReceived: true, finding: true}).parse(req.body),
     );
     return {ok: true};
@@ -42,7 +42,7 @@ export function registerDisputeRoutes(h: Hub): void {
   app.put('/api/disputes/:id/packet', async req => {
     await disputes.setPacket(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       z.record(z.string(), z.boolean()).parse(req.body),
     );
     return {ok: true};
@@ -50,7 +50,7 @@ export function registerDisputeRoutes(h: Hub): void {
   app.post('/api/disputes/:id/arbitration-request', async req => {
     await disputes.requestArbitration(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       z
         .object({
           requestDate: z.string(),
@@ -65,7 +65,7 @@ export function registerDisputeRoutes(h: Hub): void {
   app.post('/api/disputes/:id/decision', async req => {
     await disputes.recordDecision(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       z
         .object({
           decision: z.string(),
@@ -79,7 +79,7 @@ export function registerDisputeRoutes(h: Hub): void {
   app.post('/api/disputes/:id/close', async req => {
     await disputes.close(
       await principalOf(req),
-      (req.params as any).id,
+      (req.params as {id: string}).id,
       z.object({reason: z.string()}).parse(req.body).reason,
     );
     return {ok: true};
@@ -87,9 +87,13 @@ export function registerDisputeRoutes(h: Hub): void {
 
   const regional = new RegionalService(d.db, d.cfg, audit, disputes);
   app.get('/api/cases/:id/regional-outcomes', async req =>
-    regional.list(await principalOf(req), (req.params as any).id),
+    regional.list(await principalOf(req), (req.params as {id: string}).id),
   );
   app.post('/api/cases/:id/regional-outcomes', async req =>
-    regional.record(await principalOf(req), (req.params as any).id, req.body),
+    regional.record(
+      await principalOf(req),
+      (req.params as {id: string}).id,
+      req.body,
+    ),
   );
 }

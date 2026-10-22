@@ -25,10 +25,17 @@ export function registerHelpRoutes(
     d.svc.list(await d.principalOf(req)),
   );
   app.post('/api/help/changes', async req =>
-    d.svc.propose(await d.principalOf(req), req.body as any),
+    d.svc.propose(
+      await d.principalOf(req),
+      req.body as {body: unknown; reason: string},
+    ),
   );
   app.post('/api/help/changes/:id/decide', async req =>
-    d.svc.decide(await d.principalOf(req), id(req), req.body as any),
+    d.svc.decide(
+      await d.principalOf(req),
+      id(req),
+      req.body as {approve: boolean; note?: string},
+    ),
   );
   app.post('/api/help/changes/:id/withdraw', async req => {
     await d.svc.withdraw(await d.principalOf(req), id(req));
