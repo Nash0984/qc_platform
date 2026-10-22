@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Application tests for Delaware's reminders and alerts to staff: rule definition and firing, default rules off, email with no client details, and acknowledge/snooze/escalate. Time is moved by handing the engine a later 'now'.
+ * @file Application tests for Delaware's reminders and alerts to staff: rule definition and firing, default rules off, email with no client details and a staff subject line, the daily summary at the agency's set local time, staff email with household notifications switched off, and acknowledge/snooze/escalate. Time is moved by handing the engine a later 'now'.
  * @module delaware.alerts.test
  * @see DE-3.1 to DE-3.5
  * @remarks
@@ -23,8 +23,8 @@ import type {Principal} from '../server/policy/permissions.js';
 const mail = new ConsoleProvider('test-secret');
 registerProvider(mail);
 
-async function world() {
-  const {cfg, db, audit, auth, svc} = await bootWorld();
+async function world(change?: Parameters<typeof bootWorld>[0]) {
+  const {cfg, db, audit, auth, svc} = await bootWorld(change);
   const seeded = await seedDemo(db, cfg, auth, svc, 4);
   const P = (email: string): Promise<Principal> =>
     auth.principalOf(seeded.ids[email], 2, new Date());
@@ -101,7 +101,7 @@ test('alerts: the shipped default rules stay off until the state sets a threshol
   assert.ok((await w.alerts.inbox(r1)).length >= 0);
 });
 
-test('alerts: email carries the case reference but no client name, number or amount; a user can choose a daily digest instead', async () => {
+test('alerts: email carries the case reference but no client name, number or amount; a user can choose one summary a day instead', async () => {
   const w = await world();
   const admin = await w.P('admin@demo.example'),
     r1 = await w.P('reviewer1@demo.example');
@@ -122,8 +122,8 @@ test('alerts: email carries the case reference but no client name, number or amo
       'no amount or case number in the email',
     );
   }
-  // Digest mode: new alerts do not email individually; one digest lists them all.
-  await w.alerts.setPreference(r1, {mode: 'digest', emailEnabled: true});
+  // Summary mode: new alerts do not email individually; one summary lists them all.
+  await w.alerts.setPreference(r1, {mode: 'summary', emailEnabled: true});
   mail.sent.length = 0;
   await w.alerts.createRule(
     admin,
@@ -133,13 +133,14 @@ test('alerts: email carries the case reference but no client name, number or amo
   assert.equal(
     mail.sent.filter(m => m.to === 'reviewer1@demo.example').length,
     0,
-    'digest mode sends nothing per alert',
+    'summary mode sends nothing per alert',
   );
-  const sent = await w.alerts.sendDigests();
+  const sent = await w.alerts.sendSummaries();
   assert.ok(sent.sent >= 1);
-  const digest = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
-  assert.equal(digest.length, 1);
-  assert.match(digest[0].body, /Open alerts \(\d+\)/);
+  const summary = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
+  assert.equal(summary.length, 1);
+  assert.equal(summary[0].subject, 'Your daily alert summary');
+  assert.match(summary[0].body, /Open alerts \(\d+\)/);
 });
 
 test('alerts: acknowledge, snooze (and wake) and escalate are each logged; an unanswered alert escalates to the manager after the set time', async () => {
@@ -197,4 +198,34 @@ test('alerts: acknowledge, snooze (and wake) and escalate are each logged; an un
     )
   ).rows;
   assert.ok(au.length > 0);
+});
+
+test('alerts: the daily summary goes out only in the window after alerts.dailySummaryTime in the agency time zone, and staff email works with household notifications switched off', async () => {
+  const w = await world(c => {
+    c.notifications = undefined;
+    c.alerts = {dailySummaryTime: '08:00'};
+    c.accountManagement.workHours.timeZone = 'America/New_York';
+  });
+  const admin = await w.P('admin@demo.example'),
+    r1 = await w.P('reviewer1@demo.example');
+  await w.alerts.createRule(admin, rule({recipients: ['reviewer']}));
+  await w.alerts.evaluate(days(200));
+  const individual = mail.sent.filter(m => m.to === 'reviewer1@demo.example');
+  assert.ok(
+    individual.length > 0,
+    'staff email is sent without household settings',
+  );
+  assert.match(individual[0].subject ?? '', /^New alert: /);
+  await w.alerts.setPreference(r1, {mode: 'summary', emailEnabled: true});
+  mail.sent.length = 0;
+  // 15 January is standard time in New York, five hours behind UTC; a wrong time zone would send at 03:05 local instead.
+  const checks = [
+    {utc: '2026-01-15T12:59:00Z', local: '07:59', sends: false},
+    {utc: '2026-01-15T13:05:00Z', local: '08:05', sends: true},
+    {utc: '2026-01-15T13:15:00Z', local: '08:15', sends: false},
+  ] as const;
+  for (const c of checks) {
+    const {sent} = await w.alerts.sendSummariesIfDue(new Date(c.utc), 15);
+    assert.equal(Boolean(sent), c.sends, `${c.local} New York time`);
+  }
 });

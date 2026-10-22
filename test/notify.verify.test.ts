@@ -54,7 +54,7 @@ const REMINDER = {
 
 async function world(provider = 'console', reminders: unknown[] = [REMINDER]) {
   const {cfg, db, audit, auth, svc} = await bootWorld(c => {
-    c.notifications!.provider = provider;
+    c.messageProvider = provider;
     c.notifications!.reminders = reminders as NonNullable<
       AgencyConfig['notifications']
     >['reminders'];

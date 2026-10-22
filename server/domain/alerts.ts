@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate and fair-hearing deadline rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and digest. All actions are logged.
+ * @file Alert rules and delivery: defines time-based, event, corrective-action-plan and office error-rate and fair-hearing deadline rules, raises alerts to reviewers, supervisors and managers, and handles acknowledge, snooze, escalate, email and the daily summary email. Emails go through the deployment's one message sender with staff subject lines; household rules (consent, quiet hours, STOP) never apply to them. All actions are logged.
  * @module domain/alerts
  * @see DE-3; DE-3.2; DE-3.3; DE-3.4; X-18.2; X-18.3; X-19.2
  * @remarks
@@ -19,6 +19,11 @@ import {Policy, type Principal} from '../policy/permissions.js';
 import {DomainError} from './errors.js';
 import {diffDays, toYmd} from './deadlines.js';
 import {resolveProvider} from './notify/providers.js';
+import {localMinutes, toMin} from './notify/quiet.js';
+
+/** How a person gets alert email: each alert as it happens, or "One summary a day". The database checks the same two values. */
+export const ALERT_EMAIL_MODES = ['individual', 'summary'] as const;
+export type AlertEmailMode = (typeof ALERT_EMAIL_MODES)[number];
 
 const Trigger = z.enum([
   'days_to_deadline',
@@ -538,19 +543,25 @@ export class AlertService {
     const pref = await one<{
       agency_id: string;
       user_id: string;
-      mode: 'individual' | 'digest';
+      mode: AlertEmailMode;
       email_enabled: boolean;
     }>(
       this.db,
       'SELECT * FROM alert_preferences WHERE agency_id=$1 AND user_id=$2',
       [this.cfg.agencyId, userId],
     );
-    if (pref && (pref.mode === 'digest' || !pref.email_enabled)) return;
-    await this.sendEmail(userId, 'individual', `[${rule.name}] ${text}`);
+    if (pref && (pref.mode === 'summary' || !pref.email_enabled)) return;
+    await this.sendEmail(
+      userId,
+      'individual',
+      `New alert: ${rule.name}`,
+      `[${rule.name}] ${text}`,
+    );
   }
   private async sendEmail(
     userId: string,
-    kind: 'individual' | 'digest',
+    kind: AlertEmailMode,
+    subject: string,
     body: string,
   ): Promise<void> {
     const u = await one<{email: string}>(
@@ -561,8 +572,9 @@ export class AlertService {
     if (!u) return;
     let status: 'sent' | 'failed' = 'sent';
     try {
-      await resolveProvider(this.cfg.notifications?.provider).send({
+      await resolveProvider(this.cfg.messageProvider).send({
         to: u.email,
+        subject,
         body,
         language: 'en',
         channel: 'email',
@@ -1394,7 +1406,12 @@ export class AlertService {
         );
         n += r.rows.length;
         if (r.rows.length)
-          await this.sendEmail(m, 'individual', `[Escalated] ${a.message}`);
+          await this.sendEmail(
+            m,
+            'individual',
+            'Escalated alert',
+            `[Escalated] ${a.message}`,
+          );
       }
       await this.audit.append({
         actorId: 'system',
@@ -1519,12 +1536,12 @@ export class AlertService {
 
   async setPreference(
     p: Principal,
-    b: {mode: 'individual' | 'digest'; emailEnabled: boolean},
+    b: {mode: AlertEmailMode; emailEnabled: boolean},
   ) {
     if (p.kind !== 'human' || !this.policy.has(p, 'alert:own'))
       return this.deny(p, 'alert.pref', 'no permission');
     z.object({
-      mode: z.enum(['individual', 'digest']),
+      mode: z.enum(ALERT_EMAIL_MODES),
       emailEnabled: z.boolean(),
     }).parse(b);
     await this.db.query(
@@ -1534,11 +1551,26 @@ export class AlertService {
     await this.log(p, 'alert.pref', p.id, b);
   }
 
-  /** One email per user in digest mode listing their open alerts (DE-3.4). */
-  async sendDigests(): Promise<{sent: number}> {
+  /**
+   * Sends the daily summary when the agency's local time is within `windowMinutes` after alerts.dailySummaryTime,
+   * in accountManagement.workHours.timeZone. A caller that checks every `windowMinutes` sends it once a day.
+   */
+  async sendSummariesIfDue(
+    now: Date,
+    windowMinutes: number,
+  ): Promise<{sent: number}> {
+    const since =
+      localMinutes(now, this.cfg.accountManagement.workHours.timeZone) -
+      toMin(this.cfg.alerts.dailySummaryTime);
+    if (since < 0 || since >= windowMinutes) return {sent: 0};
+    return this.sendSummaries();
+  }
+
+  /** The "One summary a day" email: one per person who chose it, listing their open alerts (DE-3.4). */
+  async sendSummaries(): Promise<{sent: number}> {
     const users = await q<{user_id: string}>(
       this.db,
-      "SELECT p.user_id FROM alert_preferences p WHERE p.agency_id=$1 AND p.mode='digest' AND p.email_enabled",
+      "SELECT p.user_id FROM alert_preferences p WHERE p.agency_id=$1 AND p.mode='summary' AND p.email_enabled",
       [this.cfg.agencyId],
     );
     let sent = 0;
@@ -1551,7 +1583,8 @@ export class AlertService {
       if (!open.length) continue;
       await this.sendEmail(
         u.user_id,
-        'digest',
+        'summary',
+        'Your daily alert summary',
         `Open alerts (${open.length}):\n` +
           open.map(o => `- ${o.message}`).join('\n'),
       );

@@ -670,8 +670,8 @@
     },
     "returnAddress": "State QC Unit, 100 Demo Street, Demo City (demo value, not a real address)"
   },
+  "messageProvider": "console",
   "notifications": {
-    "provider": "console",
     "contactNumber": "555-0100",
     "quietHours": {
       "start": "21:00",

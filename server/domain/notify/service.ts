@@ -367,7 +367,7 @@ export class NotificationService {
     deferred: number;
   }> {
     const n = this.settings();
-    const provider = resolveProvider(n.provider);
+    const provider = resolveProvider(this.cfg.messageProvider);
     const out = {sent: 0, failed: 0, blocked: 0, deferred: 0};
     if (now.getTime() < this.pausedUntil) return out;
     const due = await q<{
@@ -515,7 +515,8 @@ export class NotificationService {
     body: unknown,
     url: string,
   ): Promise<{revoked: number}> {
-    const provider = resolveProvider(this.settings().provider);
+    this.settings();
+    const provider = resolveProvider(this.cfg.messageProvider);
     if (!provider.parseInbound)
       throw new DomainError(
         'INBOUND_UNSUPPORTED',
