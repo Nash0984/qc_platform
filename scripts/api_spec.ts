@@ -18,10 +18,27 @@ import {openLocalDb} from '../server/db/client.js';
 import {webRootFromEnv} from '../server/routes/web.js';
 
 const OUT = 'openapi.json';
+type Operation = {
+  tags?: string[];
+  requestBody?: unknown;
+  parameters?: unknown[];
+  responses?: Record<string, {content?: unknown} | undefined>;
+};
+type Contract = {
+  openapi: string;
+  info: Record<string, unknown>;
+  servers: unknown;
+  security: unknown;
+  paths: Record<string, Record<string, Operation | undefined>>;
+  components: {securitySchemes: Record<string, unknown>} & Record<
+    string,
+    unknown
+  >;
+};
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'query'] as const;
 
 /** The contract as a State-neutral file: the serving deployment fills in its own name, contact and address (routes/api_docs.ts). */
-export async function buildContract(): Promise<Record<string, any>> {
+export async function buildContract(): Promise<Contract> {
   const db = await openLocalDb();
   await db.query(
     "INSERT INTO db_login_agency (role_name, agency_id, purpose) VALUES (session_user, 'demo-state', 'migration') ON CONFLICT (role_name) DO UPDATE SET agency_id = 'demo-state'",
@@ -35,7 +52,7 @@ export async function buildContract(): Promise<Record<string, any>> {
     webRoot: webRootFromEnv(),
   });
   await app.ready();
-  const doc = structuredClone(app.swagger()) as Record<string, any>;
+  const doc = structuredClone(app.swagger()) as unknown as Contract;
   await app.close();
   await db.close();
   doc.info.title = 'SNAP QC Platform API';
@@ -48,18 +65,18 @@ export async function buildContract(): Promise<Record<string, any>> {
   return doc;
 }
 
-export async function contractText(doc: Record<string, any>): Promise<string> {
+export async function contractText(doc: Contract): Promise<string> {
   const repoStyle = await prettier.resolveConfig(OUT); // the repo's .prettierrc.json, so the file passes the format check
   return prettier.format(JSON.stringify(doc), {...repoStyle, parser: 'json'});
 }
 
 /** Operations by tag: how many there are, and how many declare a request schema and a reply schema. */
-export function coverage(doc: Record<string, any>) {
+export function coverage(doc: Contract) {
   const byTag = new Map<
     string,
     {ops: number; request: number; reply: number}
   >();
-  for (const item of Object.values<any>(doc.paths ?? {}))
+  for (const item of Object.values(doc.paths ?? {}))
     for (const m of METHODS) {
       const op = item[m];
       if (!op) continue;
@@ -67,8 +84,7 @@ export function coverage(doc: Record<string, any>) {
       const t = byTag.get(tag) ?? {ops: 0, request: 0, reply: 0};
       t.ops++;
       if (op.requestBody || (op.parameters ?? []).length) t.request++;
-      if (Object.values<any>(op.responses ?? {}).some(r => r?.content))
-        t.reply++;
+      if (Object.values(op.responses ?? {}).some(r => r?.content)) t.reply++;
       byTag.set(tag, t);
     }
   return byTag;
