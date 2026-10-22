@@ -180,7 +180,14 @@ export class AuthService {
     aal = 1,
     mfaAt: Date | null = null,
   ): Promise<Principal> {
-    const u = await one<any>(
+    const u = await one<{
+      id: string;
+      kind: 'human' | 'service';
+      office: string | null;
+      staff_ref: string | null;
+      grade: string | null;
+      supervisor_id: string | null;
+    }>(
       this.db,
       'SELECT id, kind, office, staff_ref, grade, supervisor_id FROM users WHERE id=$1',
       [userId],
@@ -223,7 +230,9 @@ export class AuthService {
   ) {
     if (!viaIdp) {
       this.refuseIeeRoles(roles);
-      const src = await one<any>(
+      const src = await one<{
+        provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+      }>(
         this.db,
         'SELECT provisioned_by FROM users WHERE id=$1 AND agency_id=$2',
         [userId, this.cfg.agencyId],
@@ -293,7 +302,17 @@ export class AuthService {
 
   /** Unread notices about the person's own account, newest first (NIST SP 800-63C-4 sec. 3.8). */
   async accountNotices(userId: string) {
-    return q<any>(
+    return q<{
+      id: string;
+      kind:
+        | 'identity_linked'
+        | 'identity_removed'
+        | 'account_disabled'
+        | 'account_enabled'
+        | 'inactivity_warning';
+      message: string;
+      createdAt: Date;
+    }>(
       this.db,
       'SELECT id, kind, message, created_at AS "createdAt" FROM account_notices WHERE agency_id=$1 AND user_id=$2 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20',
       [this.cfg.agencyId, userId],
@@ -401,11 +420,35 @@ export class AuthService {
       });
       throw new AuthError('local_signin_off', why, 403);
     }
-    const u = await one<any>(
-      this.db,
-      'SELECT * FROM users WHERE agency_id=$1 AND email=$2',
-      [this.cfg.agencyId, email],
-    );
+    const u = await one<{
+      id: string;
+      agency_id: string;
+      email: string;
+      display_name: string;
+      kind: 'human' | 'service';
+      password_hash: string | null;
+      status: 'active' | 'disabled' | 'pending';
+      failed_attempts: number;
+      locked_until: Date | null;
+      must_change_password: boolean;
+      idp_issuer: string | null;
+      idp_subject: string | null;
+      office: string | null;
+      staff_ref: string | null;
+      staff_manager_ref: string | null;
+      supervisor_id: string | null;
+      grade: string | null;
+      given_name: string | null;
+      family_name: string | null;
+      provisioned_by: 'admin' | 'sign_in' | 'scim' | 'seed';
+      scim_external_id: string | null;
+      last_active_at: Date | null;
+      updated_at: Date;
+      created_at: Date;
+    }>(this.db, 'SELECT * FROM users WHERE agency_id=$1 AND email=$2', [
+      this.cfg.agencyId,
+      email,
+    ]);
     const lockedUntil = u?.locked_until ? new Date(u.locked_until) : null;
     const ok = await verifyPassword(
       password,
@@ -456,7 +499,7 @@ export class AuthService {
     );
     // Replace an earlier scheme (scrypt) or a lower iteration count while the password is in hand.
     const iterations = this.cfg.auth.password.pbkdf2Iterations;
-    if (needsRehash(u.password_hash, iterations)) {
+    if (needsRehash(u.password_hash!, iterations)) {
       await this.db.query('UPDATE users SET password_hash=$2 WHERE id=$1', [
         u.id,
         await hashPassword(password, iterations),
@@ -482,17 +525,21 @@ export class AuthService {
 
   /** True when this person's second factor must be a passkey or security key: the break-glass administrator always, and anyone holding a role in auth.mfa.phishingResistantRoles. */
   async keyOnly(userId: string): Promise<boolean> {
-    const u = await one<any>(this.db, 'SELECT email FROM users WHERE id=$1', [
-      userId,
-    ]);
+    const u = await one<{email: string}>(
+      this.db,
+      'SELECT email FROM users WHERE id=$1',
+      [userId],
+    );
     const bg = this.cfg.breakGlass?.email.toLowerCase();
     if (bg && u?.email?.toLowerCase() === bg) return true;
     const want = this.cfg.auth.mfa.phishingResistantRoles;
     if (!want.length) return false;
     const roles = (
-      await q<any>(this.db, 'SELECT role_id FROM user_roles WHERE user_id=$1', [
-        userId,
-      ])
+      await q<{role_id: string}>(
+        this.db,
+        'SELECT role_id FROM user_roles WHERE user_id=$1',
+        [userId],
+      )
     ).map(r => r.role_id as string);
     return roles.some(r => want.includes(r));
   }
@@ -514,17 +561,17 @@ export class AuthService {
   /** Whether the person already has a second factor they are allowed to use. For key-only accounts only a passkey or security key counts. */
   async hasMfa(userId: string) {
     if (await this.keyOnly(userId))
-      return !!(await one<any>(
+      return !!(await one<{x: number}>(
         this.db,
         'SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1',
         [userId],
       ));
-    const t = await one<any>(
+    const t = await one<{x: number}>(
       this.db,
       'SELECT 1 AS x FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL',
       [userId],
     );
-    const w = await one<any>(
+    const w = await one<{x: number}>(
       this.db,
       'SELECT 1 AS x FROM webauthn_credentials WHERE user_id=$1 LIMIT 1',
       [userId],
@@ -687,11 +734,36 @@ export class AuthService {
     return r?.user_id;
   }
 
-  async getSession(
-    tok: string | undefined,
-  ): Promise<(SessionInfo & {principal: Principal; user: any}) | null> {
+  async getSession(tok: string | undefined): Promise<
+    | (SessionInfo & {
+        principal: Principal;
+        user: {
+          id: string;
+          email: string;
+          display_name: string;
+          office: string | null;
+          status: 'active' | 'disabled' | 'pending';
+        };
+      })
+    | null
+  > {
     if (!tok) return null;
-    const s = await one<any>(
+    const s = await one<{
+      id_hash: string;
+      user_id: string;
+      created_at: Date;
+      last_seen: Date;
+      absolute_expires: Date;
+      stage: 'pending' | 'enroll' | 'full';
+      aal: number;
+      mfa_at: Date | null;
+      csrf: string;
+      ip: string | null;
+      ua: string | null;
+      revoked_at: Date | null;
+      idp_provider: string | null;
+      idp_checked_at: Date | null;
+    }>(
       this.db,
       'SELECT * FROM sessions WHERE id_hash=$1 AND revoked_at IS NULL',
       [sha256(tok)],
@@ -747,7 +819,13 @@ export class AuthService {
           );
       }
     }
-    const user = await one<any>(
+    const user = await one<{
+      id: string;
+      email: string;
+      display_name: string;
+      office: string | null;
+      status: 'active' | 'disabled' | 'pending';
+    }>(
       this.db,
       'SELECT id, email, display_name, office, status FROM users WHERE id=$1',
       [s.user_id],
@@ -779,7 +857,7 @@ export class AuthService {
    * its person is active, and its hourly provider check is not due. Does not touch the idle clock.
    */
   async sessionStillValid(idHash: string): Promise<boolean> {
-    const s = await one<any>(
+    const s = await one<{idp_checked_at: Date | null}>(
       this.db,
       `SELECT s.idp_checked_at FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id_hash=$1 AND s.revoked_at IS NULL AND s.stage='full' AND s.absolute_expires > now()
@@ -795,10 +873,10 @@ export class AuthService {
     );
   }
 
-  private providerConfigured(id: string): boolean {
+  private providerConfigured(id: string | null): boolean {
     return (
-      this.cfg.auth.oidc.providers.some((p: any) => p.id === id) ||
-      this.cfg.auth.saml.providers.some((p: any) => p.id === id)
+      this.cfg.auth.oidc.providers.some(p => p.id === id) ||
+      this.cfg.auth.saml.providers.some(p => p.id === id)
     );
   }
 
@@ -834,12 +912,12 @@ export class AuthService {
       'INSERT INTO totp_secrets (user_id, secret_enc, confirmed_at, last_counter) VALUES ($1,$2,NULL,NULL) ON CONFLICT (user_id) DO UPDATE SET secret_enc=$2, confirmed_at=NULL, last_counter=NULL WHERE totp_secrets.confirmed_at IS NULL',
       [s.userId, seal(this.key, secretBase32)],
     );
-    const row = await one<any>(
+    const row = await one<{confirmed_at: Date | null}>(
       this.db,
       'SELECT confirmed_at FROM totp_secrets WHERE user_id=$1',
       [s.userId],
     );
-    if (row.confirmed_at)
+    if (row!.confirmed_at)
       throw new AuthError(
         'already_enrolled',
         'An authenticator is already registered',
@@ -850,11 +928,12 @@ export class AuthService {
 
   async confirmTotpEnroll(s: SessionInfo, code: string, _ctx: Ctx) {
     await this.refuseIfKeyOnly(s.userId, 'authenticator app');
-    const row = await one<any>(
-      this.db,
-      'SELECT * FROM totp_secrets WHERE user_id=$1',
-      [s.userId],
-    );
+    const row = await one<{
+      user_id: string;
+      secret_enc: string;
+      confirmed_at: Date | null;
+      last_counter: number | null;
+    }>(this.db, 'SELECT * FROM totp_secrets WHERE user_id=$1', [s.userId]);
     if (!row || row.confirmed_at)
       throw new AuthError('no_enrollment', 'No enrollment in progress', 400);
     const counter = checkTotp(open(this.key, row.secret_enc), code);
@@ -892,7 +971,12 @@ export class AuthService {
   async verifyTotp(s: SessionInfo, code: string, purpose: 'login' | 'stepup') {
     await this.refuseIfKeyOnly(s.userId, 'authenticator app code');
     await this.refuseIfLocked(s.userId, `auth.mfa.${purpose}`);
-    const row = await one<any>(
+    const row = await one<{
+      user_id: string;
+      secret_enc: string;
+      confirmed_at: Date | null;
+      last_counter: number | null;
+    }>(
       this.db,
       'SELECT * FROM totp_secrets WHERE user_id=$1 AND confirmed_at IS NOT NULL',
       [s.userId],
@@ -935,7 +1019,7 @@ export class AuthService {
     await this.refuseIfKeyOnly(s.userId, 'recovery code');
     await this.refuseIfLocked(s.userId, 'auth.mfa.recovery');
     const h = sha256(code.trim().toLowerCase());
-    const row = await one<any>(
+    const row = await one<{id: number}>(
       this.db,
       'SELECT id FROM recovery_codes WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL',
       [s.userId, h],
@@ -999,17 +1083,16 @@ export class AuthService {
     return raw;
   }
   async principalFromApiKey(raw: string): Promise<Principal | null> {
-    const k = await one<any>(
+    const k = await one<{user_id: string}>(
       this.db,
       'SELECT user_id FROM api_keys WHERE key_hash=$1 AND revoked_at IS NULL',
       [sha256(raw)],
     );
     if (!k) return null;
-    const u = await one<any>(
-      this.db,
-      'SELECT status, kind FROM users WHERE id=$1',
-      [k.user_id],
-    );
+    const u = await one<{
+      status: 'active' | 'disabled' | 'pending';
+      kind: 'human' | 'service';
+    }>(this.db, 'SELECT status, kind FROM users WHERE id=$1', [k.user_id]);
     if (!u || u.status !== 'active' || u.kind !== 'service') return null;
     // Last use, to the hour, so keys unused for 90 days can be revoked (AC-2(3)(d) for non-user accounts).
     await this.db.query(

@@ -711,7 +711,15 @@ test('first sign-in without SCIM: created from the group claim, roles follow the
 
 test('configuration: the SCIM provider must exist and cannot also create accounts at sign-in', () => {
   const c = loadStateConfig('demo');
-  c.auth.oidc.providers = [{id: 'okta', issuer: ISSUER, jitProvision: true}];
+  c.auth.oidc.providers = [
+    {
+      id: 'okta',
+      label: 'Okta',
+      issuer: ISSUER,
+      clientId: 'test-client',
+      jitProvision: true,
+    },
+  ];
   c.auth.scim = {provider: 'nope', tokenEnv: 'SCIM_TOKEN'};
   assert.ok(
     validateInvariants(c).some(m =>
@@ -722,7 +730,7 @@ test('configuration: the SCIM provider must exist and cannot also create account
   assert.ok(
     validateInvariants(c).some(m => m.includes('jitProvision must be off')),
   );
-  (c.auth.oidc.providers[0] as any).jitProvision = false;
+  c.auth.oidc.providers[0].jitProvision = false;
   assert.ok(
     !validateInvariants(c).some(
       m => m.includes('scim') || m.includes('jitProvision'),

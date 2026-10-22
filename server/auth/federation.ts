@@ -126,7 +126,7 @@ class SamlRequestIds implements CacheProvider {
     return {value, createdAt: Date.now()};
   }
   async getAsync(key: string) {
-    const r = await one<any>(
+    const r = await one<{value: string}>(
       this.db,
       "SELECT value FROM challenges WHERE id=$1 AND kind='saml_req' AND expires_at > now()",
       ['samlreq:' + key],
@@ -135,7 +135,7 @@ class SamlRequestIds implements CacheProvider {
   }
   async removeAsync(key: string | null) {
     if (!key) return null;
-    const r = await one<any>(
+    const r = await one<{value: string}>(
       this.db,
       "DELETE FROM challenges WHERE id=$1 AND kind='saml_req' RETURNING value",
       ['samlreq:' + key],
@@ -263,7 +263,7 @@ export class Federation {
     const cfg = await this.oidcConfig(p);
     const state = currentUrl.searchParams.get('state') ?? '';
     // Read and delete in one statement, so two callbacks with the same state cannot both pass.
-    const ch = await one<any>(
+    const ch = await one<{value: string; expires_at: Date}>(
       this.db,
       "DELETE FROM challenges WHERE id=$1 AND kind='oidc' RETURNING value, expires_at",
       [state],
@@ -300,14 +300,14 @@ export class Federation {
         401,
       );
     }
-    const claims: any = tokens.claims()!;
+    const claims = tokens.claims()!;
     return this.finish(
       {...p, kind: 'oidc'},
       {
         sub: String(claims.sub),
         email: typeof claims.email === 'string' ? claims.email : undefined,
         emailVerified: claims.email_verified === true,
-        name: claims.name,
+        name: claims.name as string | undefined,
         groups: claims[this.cfg.auth.idpRoleMapping.claim] as
           string[] | undefined,
         staffRef: this.staffRefOf(claims),
@@ -393,7 +393,7 @@ export class Federation {
       "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'bcl','',$2)",
       [seen, new Date(Date.now() + 10 * 60_000)],
     );
-    const u = await one<any>(
+    const u = await one<{id: string}>(
       this.db,
       'SELECT id FROM users WHERE agency_id=$1 AND idp_issuer=$2 AND idp_subject=$3',
       [this.cfg.agencyId, p.issuer, String(c.sub)],
@@ -407,7 +407,7 @@ export class Federation {
       return {ended: 0};
     }
     const ended = (
-      await q<any>(
+      await q<{'1': number}>(
         this.db,
         'SELECT 1 FROM sessions WHERE user_id=$1 AND revoked_at IS NULL',
         [u.id],
@@ -498,9 +498,11 @@ export class Federation {
       );
     // Each signed assertion is used once, whatever response carries it (SAML 2.0 Profiles sec. 4.1.4.5). Its id is kept for 10 minutes,
     // longer than the provider's assertion lifetime.
-    const assertionId = (profile.getAssertion?.() as any)?.Assertion?.$?.ID;
+    const assertion = profile.getAssertion?.()?.Assertion as
+      {$?: {ID?: string}} | undefined;
+    const assertionId = assertion?.$?.ID;
     const fresh = assertionId
-      ? await one<any>(
+      ? await one<{id: string}>(
           this.db,
           "INSERT INTO challenges (id, kind, value, expires_at) VALUES ($1,'saml_assertion','used',$2) ON CONFLICT (id) DO NOTHING RETURNING id",
           [
@@ -516,13 +518,14 @@ export class Federation {
         400,
       );
     // Each request is answered once: the round-trip row for this request id is deleted as it is read.
-    const tripRow = await one<any>(
+    const tripRow = await one<{value: string; expires_at: Date}>(
       this.db,
       "DELETE FROM challenges WHERE id=$1 AND kind='saml' RETURNING value, expires_at",
       ['samltrip:' + String(profile.inResponseTo ?? '')],
     );
     const trip = tripRow ? JSON.parse(tripRow.value) : null;
     if (
+      !tripRow ||
       !trip ||
       trip.id !== id ||
       new Date(tripRow.expires_at).getTime() <= Date.now()
@@ -538,19 +541,20 @@ export class Federation {
         'Sign-in must finish in the browser that started it',
         400,
       );
-    const attrs: any = profile.attributes ?? {};
+    const attrs = (profile.attributes ?? {}) as Record<string, unknown>;
+    const email = (profile.email ?? attrs.email) as string | undefined;
     const groups = p.groupAttribute
-      ? ([] as string[]).concat(attrs[p.groupAttribute] ?? [])
+      ? ([] as string[]).concat((attrs[p.groupAttribute] ?? []) as string[])
       : undefined;
     return this.finish(
       {...p, kind: 'saml'},
       {
         sub: String(profile.nameID),
-        email: profile.email ?? attrs.email,
+        email,
         // SAML has no standard "verified" flag, so a SAML email never links an existing account (NIST SP 800-63C-4 sec. 3.8.2).
         emailVerified: false,
         // The NameID is an opaque identifier, so it is never shown as the person's name.
-        name: samlName(attrs) ?? profile.email ?? attrs.email,
+        name: samlName(attrs) ?? email,
         groups,
         staffRef: this.staffRefOf(attrs),
         mfa: false,
@@ -579,7 +583,7 @@ export class Federation {
       return;
     }
     if (!reqId) return;
-    const row = await one<any>(
+    const row = await one<{value: string}>(
       this.db,
       "SELECT value FROM challenges WHERE id=$1 AND kind='saml'",
       ['samltrip:' + reqId],
