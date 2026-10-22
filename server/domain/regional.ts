@@ -86,11 +86,35 @@ export class RegionalService {
         'The letter date cannot be in the future',
         400,
       );
-    const c = await one<any>(
-      this.db,
-      'SELECT * FROM cases WHERE id=$1 AND agency_id=$2',
-      [caseId, this.cfg.agencyId],
-    );
+    const c = await one<{
+      id: string;
+      agency_id: string;
+      review_no: string;
+      case_number: string;
+      household_id: string | null;
+      client_id: string | null;
+      case_type: 'Active' | 'Negative';
+      sample_month: string;
+      office: string;
+      stage: number;
+      reviewer_id: string | null;
+      ew_ref: string | null;
+      assigned_date: Date | null;
+      due_date: Date;
+      data: string;
+      item8: number | null;
+      error_amount: string | null;
+      cleared_by: string | null;
+      cleared_at: Date | null;
+      transmitted_at: Date | null;
+      version: number;
+      created_at: Date;
+      stage_entered_at: Date;
+      kind: 'qc' | 'qa';
+    }>(this.db, 'SELECT * FROM cases WHERE id=$1 AND agency_id=$2', [
+      caseId,
+      this.cfg.agencyId,
+    ]);
     if (!c) throw new DomainError('not_found', 'Case not found', 404);
     const marks = stageMarks(this.cfg);
     if (c.stage !== marks.released)
@@ -196,11 +220,23 @@ export class RegionalService {
       )
     )
       return this.deny(p, 'no permission to read Regional Office outcomes');
-    return q(
+    return q<{
+      id: string;
+      outcome: 'approved' | 'returned' | 'disagreement';
+      letterDate: string;
+      note: string;
+      disputeId: string | null;
+      reopenedTo: string | null;
+      priorItem8: number | null;
+      priorErrorCents: number | null;
+      elements: string;
+      by: string;
+      at: Date;
+    }>(
       this.db,
       'SELECT id, outcome, to_char(letter_date,\'YYYY-MM-DD\') AS "letterDate", note, dispute_id AS "disputeId", reopened_to AS "reopenedTo", prior_item8 AS "priorItem8", prior_error_cents AS "priorErrorCents", elements, recorded_by AS "by", at FROM regional_outcomes WHERE case_id=$1 AND agency_id=$2 ORDER BY at',
       [caseId, this.cfg.agencyId],
-    ).then((rows: any[]) =>
+    ).then(rows =>
       rows.map(r => ({...r, elements: JSON.parse(r.elements) as number[]})),
     );
   }

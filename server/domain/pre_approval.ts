@@ -90,7 +90,24 @@ export interface PreApprovalView {
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const asView = (rows: any[], dir: string, withWorker: boolean): CaseItem[] => {
+/** One flag from `PreApprovalService.SELECT`, with the latest response to it. */
+type FlagRow = {
+  id: string;
+  case_key: string;
+  worker_ref: string | null;
+  element_code: string;
+  element_name: string;
+  list_file: string;
+  fired_ranks: string;
+  outcome: Outcome | null;
+  reason: string | null;
+  responded_at: Date | null;
+};
+const asView = (
+  rows: FlagRow[],
+  dir: string,
+  withWorker: boolean,
+): CaseItem[] => {
   const textOf = new Map<string, Map<number, string>>();
   const rulesFor = (file: string, ranks: number[]): string[] => {
     try {
@@ -126,7 +143,7 @@ const asView = (rows: any[], dir: string, withWorker: boolean): CaseItem[] => {
             outcome: r.outcome,
             label: OUTCOME_LABEL[r.outcome as Outcome],
             reason: r.reason ?? null,
-            at: new Date(r.responded_at).toISOString(),
+            at: new Date(r.responded_at!).toISOString(),
           }
         : null,
     });
@@ -172,7 +189,7 @@ export class PreApprovalService {
         'Name the State in the deployment settings before extra checks can run.',
         409,
       );
-    const ex = await one<any>(
+    const ex = await one<{id: string}>(
       this.db,
       'SELECT id FROM iee_extracts WHERE agency_id=$1 AND source_label=$2 ORDER BY loaded_at DESC, id LIMIT 1',
       [this.cfg.agencyId, pa.sourceLabel],
@@ -183,7 +200,7 @@ export class PreApprovalService {
     const digest = sha(
       lists.map(l => `${l.code}:${l.list.fileSha256}`).join('\n'),
     );
-    const had = await one<any>(
+    const had = await one<{id: string; n_flags: number; n_unchecked: number}>(
       this.db,
       'SELECT id, n_flags, n_unchecked FROM preapproval_runs WHERE extract_id=$1 AND lists_sha256=$2',
       [ex.id, digest],
@@ -204,7 +221,7 @@ export class PreApprovalService {
       idx: indexRules(l.list, ['core', 'buffer']),
     }));
     const offices = new Map<string, string>();
-    for (const u of await q<any>(
+    for (const u of await q<{staff_ref: string; office: string}>(
       this.db,
       'SELECT staff_ref, office FROM users WHERE agency_id=$1 AND staff_ref IS NOT NULL AND office IS NOT NULL',
       [this.cfg.agencyId],
@@ -227,7 +244,7 @@ export class PreApprovalService {
     );
     let skippedSampled = 0;
     for (let last = ''; ;) {
-      const page = await q<any>(
+      const page = await q<{case_key: string; canonical: string}>(
         this.db,
         'SELECT case_key, canonical FROM iee_cases WHERE extract_id=$1 AND agency_id=$2 AND case_key > $3 ORDER BY case_key LIMIT 500',
         [ex.id, this.cfg.agencyId, last],
@@ -405,8 +422,13 @@ export class PreApprovalService {
     return {sql: `f.office = $${at}`, args: [s.office]};
   }
 
-  private async latestRun(): Promise<any | null> {
-    return one<any>(
+  private async latestRun() {
+    return one<{
+      id: string;
+      created_at: Date;
+      provenance: 'seeded' | 'real';
+      n_unchecked: number;
+    }>(
       this.db,
       'SELECT id, created_at, provenance, n_unchecked FROM preapproval_runs WHERE agency_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1',
       [this.cfg.agencyId],
@@ -434,7 +456,7 @@ export class PreApprovalService {
         items: [],
       };
     const sc = this.scopeSql(scope, 3);
-    const rows = await q<any>(
+    const rows = await q<FlagRow>(
       this.db,
       `${PreApprovalService.SELECT} WHERE f.agency_id=$1 AND f.run_id=$2 AND ${sc.sql} ORDER BY f.case_key, f.element_code LIMIT 2000`,
       [this.cfg.agencyId, run.id, ...sc.args],
@@ -500,7 +522,7 @@ export class PreApprovalService {
         items: [],
       };
     const sc = this.scopeSql(scope, 4);
-    const rows = await q<any>(
+    const rows = await q<FlagRow>(
       this.db,
       `${PreApprovalService.SELECT} WHERE f.agency_id=$1 AND f.run_id=$2 AND f.case_key=$3 AND ${sc.sql} ORDER BY f.element_code`,
       [
@@ -557,7 +579,7 @@ export class PreApprovalService {
     const run = await this.latestRun();
     const sc = this.scopeSql(scope, 4);
     const flag = run
-      ? await one<any>(
+      ? await one<{id: string; case_key: string; element_code: string}>(
           this.db,
           `SELECT f.id, f.case_key, f.element_code FROM preapproval_flags f WHERE f.agency_id=$1 AND f.run_id=$2 AND f.id=$3 AND ${sc.sql}`,
           [this.cfg.agencyId, run.id, b.flagId, ...sc.args],

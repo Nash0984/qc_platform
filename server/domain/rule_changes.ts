@@ -136,7 +136,12 @@ const canon = (v: unknown): string =>
       : '{' +
         Object.keys(v as object)
           .sort()
-          .map(k => JSON.stringify(k) + ':' + canon((v as any)[k]))
+          .map(
+            k =>
+              JSON.stringify(k) +
+              ':' +
+              canon((v as Record<string, unknown>)[k]),
+          )
           .join(',') +
         '}';
 
@@ -223,11 +228,26 @@ export class RuleChangeService {
     );
   }
   private async row(id: string) {
-    const r = await one<any>(
-      this.db,
-      'SELECT * FROM rule_changes WHERE id=$1 AND agency_id=$2',
-      [id, this.cfg.agencyId],
-    );
+    const r = await one<{
+      id: string;
+      agency_id: string;
+      rule_key: string;
+      kind: 'new' | 'revise';
+      proposed: RuleRecord;
+      base: RuleRecord | null;
+      changes: FieldChange[];
+      reason: string;
+      status: 'proposed' | 'approved' | 'rejected' | 'withdrawn';
+      proposed_by: string;
+      proposed_at: Date;
+      decided_by: string | null;
+      decided_at: Date | null;
+      decision_note: string | null;
+      proposed_digest: string | null;
+    }>(this.db, 'SELECT * FROM rule_changes WHERE id=$1 AND agency_id=$2', [
+      id,
+      this.cfg.agencyId,
+    ]);
     if (!r) throw new DomainError('not_found', 'Change not found', 404);
     return r;
   }
@@ -439,7 +459,7 @@ export class RuleChangeService {
       'SELECT id, display_name FROM users WHERE id = ANY($1::text[])',
       [[r.proposed_by, r.decided_by].filter(Boolean)],
     );
-    const nm = (x?: string) =>
+    const nm = (x?: string | null) =>
       names.find(n => n.id === x)?.display_name ?? null;
     const live =
       r.status === 'proposed'
@@ -471,7 +491,11 @@ export class RuleChangeService {
     };
   }
 
-  private async isStale(r: any): Promise<boolean> {
+  private async isStale(r: {
+    rule_key: string;
+    kind: 'new' | 'revise';
+    base: RuleRecord | null;
+  }): Promise<boolean> {
     const cur = (await loadRuleRecords(this.db)).find(
       x => ruleKey(x) === r.rule_key,
     );

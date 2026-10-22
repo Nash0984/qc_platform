@@ -54,7 +54,7 @@ export class ChatRecordKeepingService {
   }
 
   private async exchange(id: string) {
-    const e = await one<any>(
+    const e = await one<{id: string; hold: boolean}>(
       this.db,
       'SELECT id, hold FROM policy_chat_exchanges WHERE id=$1 AND agency_id=$2',
       [id, this.cfg.agencyId],
@@ -125,7 +125,7 @@ export class ChatRecordKeepingService {
       // Past due on the State's date and on the database's own date, so a server clock set ahead cannot remove a record early.
       const due =
         'agency_id=$1 AND keep_until IS NOT NULL AND keep_until < $2::date AND keep_until < current_date';
-      const k = await one<any>(
+      const k = await one<{held: number; open: number}>(
         tx,
         `SELECT count(*) FILTER (WHERE hold)::int AS held, count(*) FILTER (WHERE NOT hold AND chat_record_case_still_open(case_id))::int AS open FROM policy_chat_exchanges WHERE ${due}`,
         [this.cfg.agencyId, rulesInForceOn],
@@ -144,7 +144,13 @@ export class ChatRecordKeepingService {
           [ids],
         );
         removed = (
-          await q<any>(
+          await q<{
+            id: string;
+            caseId: string | null;
+            keepUntil: string;
+            computedHash: string;
+            thread_id: string | null;
+          }>(
             tx,
             'DELETE FROM policy_chat_exchanges WHERE id = ANY($1::text[]) RETURNING id, case_id AS "caseId", to_char(keep_until, \'YYYY-MM-DD\') AS "keepUntil", computed_hash AS "computedHash", thread_id',
             [ids],

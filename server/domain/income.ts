@@ -125,11 +125,21 @@ export class IncomeService {
       p.kind === 'human' && this.docs.policy.has(p, 'doc:requirements:approve')
     ))
       await this.need(p, 'doc:verify', 'income.settings.read');
-    const s = await one<any>(
-      this.db,
-      'SELECT * FROM income_settings WHERE agency_id=$1',
-      [this.t],
-    );
+    const s = await one<{
+      agency_id: string;
+      self_attestation_allowed: boolean;
+      default_window_days: number | null;
+      conflict_tolerance_cents: number;
+      consent_verification_offered: boolean;
+      consent_letter_wording: string;
+      wage_threshold_cents: number | null;
+      restricted_income_allowed: boolean;
+      restricted_income_reason: string | null;
+      restricted_income_changed_by: string | null;
+      restricted_income_changed_at: Date | null;
+      updated_by: string | null;
+      updated_at: Date;
+    }>(this.db, 'SELECT * FROM income_settings WHERE agency_id=$1', [this.t]);
     return {
       selfAttestationAllowed: s?.self_attestation_allowed ?? true,
       defaultWindowDays: s?.default_window_days ?? null,
@@ -145,7 +155,7 @@ export class IncomeService {
   /** X-6.5: IRS or SSA income may be loaded or entered only while the State has confirmed the section S-4 handling rules here. Used by every path that takes such income. */
   async restrictedAllowed(): Promise<boolean> {
     return !!(
-      await one<any>(
+      await one<{a: boolean}>(
         this.db,
         'SELECT restricted_income_allowed AS a FROM income_settings WHERE agency_id=$1',
         [this.t],
@@ -219,8 +229,8 @@ export class IncomeService {
           p.id,
         ],
       );
-    } catch (e: any) {
-      if (/unique/i.test(e.message))
+    } catch (e) {
+      if (e instanceof Error && /unique/i.test(e.message))
         throw new DomainError(
           'duplicate',
           'This case already has an income line with that name',
@@ -243,12 +253,12 @@ export class IncomeService {
   async importFromExtract(p: Principal, caseId: string) {
     await this.need(p, 'doc:verify', 'income.import');
     await this.docs.caseFor(p, caseId, 'income.import');
-    const c = await one<any>(
+    const c = (await one<{case_number: string}>(
       this.db,
       'SELECT case_number FROM cases WHERE id=$1 AND agency_id=$2',
       [caseId, this.t],
-    );
-    const row = await one<any>(
+    ))!;
+    const row = await one<{canonical: string}>(
       this.db,
       'SELECT ic.canonical FROM iee_cases ic JOIN iee_extracts e ON e.id=ic.extract_id WHERE ic.agency_id=$1 AND ic.case_key=$2 ORDER BY e.loaded_at DESC LIMIT 1',
       [this.t, caseKeyOf(this.caseKey(), String(c.case_number).trim())],
@@ -288,7 +298,7 @@ export class IncomeService {
     await this.need(p, 'doc:verify', 'income.verify');
     await this.docs.caseFor(p, caseId, 'income.verify');
     const b = Verify.parse(input);
-    const line = await one<any>(
+    const line = await one<{id: string}>(
       this.db,
       'SELECT id FROM income_sources WHERE id=$1 AND agency_id=$2 AND case_id=$3',
       [incomeId, this.t, caseId],
@@ -306,7 +316,7 @@ export class IncomeService {
         422,
       );
     const req = b.requirementCode
-      ? await one<any>(
+      ? await one<{code: string; accepted_types: string[]}>(
           this.db,
           "SELECT code, accepted_types FROM document_requirements WHERE agency_id=$1 AND code=$2 AND status='approved' AND kind='income'",
           [this.t, b.requirementCode],
@@ -321,7 +331,16 @@ export class IncomeService {
     if (b.method === 'document') {
       if (!b.documentId)
         throw new DomainError('invalid', 'Choose the document', 422);
-      const d = await one<any>(
+      const d = await one<{
+        doc_type: string;
+        state:
+          | 'received'
+          | 'under_review'
+          | 'accepted'
+          | 'rejected'
+          | 'superseded'
+          | 'disposed';
+      }>(
         this.db,
         'SELECT doc_type, state FROM case_documents WHERE id=$1 AND agency_id=$2 AND case_id=$3',
         [b.documentId, this.t, caseId],
@@ -387,22 +406,62 @@ export class IncomeService {
     const rulesInForceOn = rulesInForceOnInput
       ? Ymd.parse(rulesInForceOnInput)
       : this.today();
-    const s = await one<any>(
-      this.db,
-      'SELECT * FROM income_settings WHERE agency_id=$1',
-      [this.t],
-    );
+    const s = await one<{
+      agency_id: string;
+      self_attestation_allowed: boolean;
+      default_window_days: number | null;
+      conflict_tolerance_cents: number;
+      consent_verification_offered: boolean;
+      consent_letter_wording: string;
+      wage_threshold_cents: number | null;
+      restricted_income_allowed: boolean;
+      restricted_income_reason: string | null;
+      restricted_income_changed_by: string | null;
+      restricted_income_changed_at: Date | null;
+      updated_by: string | null;
+      updated_at: Date;
+    }>(this.db, 'SELECT * FROM income_settings WHERE agency_id=$1', [this.t]);
     const allowSelf = s?.self_attestation_allowed ?? true;
     const defWindow: number | null = s?.default_window_days ?? null;
     const tol: number = s?.conflict_tolerance_cents ?? 0;
-    const lines = await q<any>(
+    const lines = await q<{
+      id: string;
+      agency_id: string;
+      case_id: string;
+      label: string;
+      kind: 'earned' | 'unearned';
+      amount_cents: number;
+      origin: 'reviewer' | 'extract';
+      data_source: 'case' | 'irs' | 'ssa';
+      created_by: string;
+      created_at: Date;
+    }>(
       this.db,
       'SELECT * FROM income_sources WHERE agency_id=$1 AND case_id=$2 ORDER BY created_at',
       [this.t, caseId],
     );
     const out = [];
     for (const l of lines) {
-      const vs = await q<any>(
+      const vs = await q<{
+        id: string;
+        agency_id: string;
+        income_id: string;
+        method:
+          | 'document'
+          | 'employer_payroll'
+          | 'data_match'
+          | 'collateral_contact'
+          | 'client_statement';
+        verified_on: Date;
+        requirement_code: string | null;
+        document_id: string | null;
+        matched_amount_cents: number | null;
+        note: string | null;
+        recorded_by: string;
+        recorded_at: Date;
+        standard: string | null;
+        max_age_days: number | null;
+      }>(
         this.db,
         'SELECT v.*, r.title AS standard, r.max_age_days FROM income_verifications v LEFT JOIN document_requirements r ON r.agency_id=v.agency_id AND r.code=v.requirement_code WHERE v.income_id=$1 ORDER BY v.recorded_at DESC, v.verified_on DESC',
         [l.id],

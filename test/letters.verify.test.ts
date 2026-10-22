@@ -296,7 +296,7 @@ test('X-13.5: a booked interpreter appears on the contact log with language, ser
     log[0].outcome,
     'Interpreter booked: es, phone, interview, on 2026-11-05. Reference TEST-es-phone.',
   );
-  const req = (await w.lang.requests(w.r1)).find((r: any) => r.id === out.id);
+  const req = (await w.lang.requests(w.r1)).find((r: any) => r.id === out.id)!;
   assert.equal(req.status, 'confirmed');
   assert.equal(req.language, 'es');
 });
