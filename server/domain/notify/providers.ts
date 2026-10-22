@@ -80,7 +80,7 @@ export function resolveProvider(name: string | undefined): Provider {
   if (!name)
     throw new DomainError(
       'PROVIDER_NOT_CONFIGURED',
-      'No notification provider is configured for this state.',
+      'No message sender is set up for this agency. Set messageProvider in the agency settings.',
       503,
     );
   const p = registry.get(name);

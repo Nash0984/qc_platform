@@ -56,7 +56,6 @@
     "@fastify/swagger": "9.9.2",
     "@fastify/swagger-ui": "6.1.2",
     "@fastify/type-provider-zod": "1.0.1",
-    "@neondatabase/serverless": "^1.2.0",
     "@node-saml/node-saml": "^5.1.0",
     "@simplewebauthn/server": "^14.0.3",
     "fastify": "^5.12.5",
@@ -69,7 +68,6 @@
     "pg": "^8.23.1",
     "playwright-core": "1.64.1",
     "qrcode": "^1.5.4",
-    "ws": "^8.22.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -79,7 +77,6 @@
     "@types/pdfkit": "^0.17.6",
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
-    "@types/ws": "^8.18.2",
     "@typescript/native": "npm:typescript@7.0.2",
     "eslint": "9.39.5",
     "gts": "7.0.0",

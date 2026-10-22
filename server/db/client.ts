@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Proprietary
 
 /**
- * @file Opens the database, either embedded PGlite or hosted Postgres over TCP, runs the numbered SQL migrations under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
+ * @file Opens the database, either embedded PGlite or hosted Postgres through node-postgres over TCP (Neon's advice for a long-running server, neon.com/docs/connect/choose-connection), runs the numbered SQL migrations under an advisory lock, refuses to start when an applied migration file has changed, and gives the rest of the product one query and transaction interface.
  * @module db/client
  * @remarks
  * Data handled: none - passes queries through and stores nothing itself; connection strings come from the environment.
@@ -10,8 +10,6 @@
  */
 import {PGlite} from '@electric-sql/pglite';
 import pg from 'pg';
-import {Pool as NeonPool, neonConfig} from '@neondatabase/serverless';
-import ws from 'ws';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
@@ -171,29 +169,10 @@ export type PgOptions = {
   migrationUrl?: string;
   /** Largest number of connections this server keeps open. */
   max?: number;
-  /** TCP unless the network allows only HTTPS out. */
-  transport?: Transport;
 };
 
-/**
- * How the server reaches hosted Postgres. `tcp` (the default) is node-postgres over TCP port 5432, which Neon's connection guide
- * recommends for a long-running server (https://neon.com/docs/connect/choose-connection). `websocket` is Neon's driver over port 443,
- * for a network that allows only HTTPS out; it works only with Neon.
- */
-export type Transport = 'tcp' | 'websocket';
-export function transportFrom(value: string | undefined): Transport {
-  if (value === undefined || value === '' || value === 'tcp') return 'tcp';
-  if (value === 'websocket') return 'websocket';
-  throw new Error(
-    `DATABASE_TRANSPORT is "${value}". Use tcp (the default) or websocket.`,
-  );
-}
-const newPool = (url: string, max: number, transport: Transport): pg.Pool => {
-  if (transport === 'websocket') neonConfig.webSocketConstructor = ws;
-  const Pool = (
-    transport === 'websocket' ? NeonPool : pg.Pool
-  ) as typeof pg.Pool;
-  const pool = new Pool({
+const newPool = (url: string, max: number): pg.Pool => {
+  const pool = new pg.Pool({
     connectionString: url,
     max,
     idleTimeoutMillis: 30_000,
@@ -210,8 +189,7 @@ const newPool = (url: string, max: number, transport: Transport): pg.Pool => {
 
 /** Opens a hosted Postgres (Neon, Aurora, RDS) and brings its schema up to date under an advisory lock. */
 export async function openPgDb(o: PgOptions): Promise<Db> {
-  const transport = o.transport ?? 'tcp';
-  const migrator = newPool(o.migrationUrl ?? o.url, 1, transport);
+  const migrator = newPool(o.migrationUrl ?? o.url, 1);
   const c = await migrator.connect();
   try {
     await c.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
@@ -227,13 +205,12 @@ export async function openPgDb(o: PgOptions): Promise<Db> {
     c.release();
     await migrator.end();
   }
-  return new PgDb(newPool(o.url, o.max ?? 10, transport));
+  return new PgDb(newPool(o.url, o.max ?? 10));
 }
 
 /**
  * Chooses the database from the environment. DATABASE_URL (pooled on Neon) selects hosted Postgres,
- * DATABASE_URL_DIRECT (direct on Neon) is used for migrations, DATABASE_TRANSPORT picks tcp (default) or websocket,
- * and with no DATABASE_URL the embedded database in QCP_DB_DIR is used.
+ * DATABASE_URL_DIRECT (direct on Neon) is used for migrations, and with no DATABASE_URL the embedded database in QCP_DB_DIR is used.
  */
 export async function openDbFromEnv(
   env: NodeJS.ProcessEnv = process.env,
@@ -243,7 +220,6 @@ export async function openDbFromEnv(
       url: env.DATABASE_URL,
       migrationUrl: env.DATABASE_URL_DIRECT,
       max: env.DATABASE_POOL_MAX ? Number(env.DATABASE_POOL_MAX) : undefined,
-      transport: transportFrom(env.DATABASE_TRANSPORT),
     });
   return openLocalDb(env.QCP_DB_DIR ?? 'data/pgdata');
 }

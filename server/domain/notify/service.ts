@@ -85,7 +85,7 @@ export class NotificationService {
     if (!n)
       throw new DomainError(
         'NOTIFICATIONS_NOT_CONFIGURED',
-        'This state has not configured notifications.',
+        'This agency has not set up household notifications. Add a notifications block to the agency settings.',
         503,
       );
     return n;
