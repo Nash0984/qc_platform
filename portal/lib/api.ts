@@ -205,10 +205,11 @@ export const fmtM = (m: string) =>
         timeZone: 'UTC',
       })
     : m;
+/** Days from the person's own calendar date to `iso`. The UTC date runs a day ahead after 8 pm Eastern, so today is read in the browser's time zone. */
 export const daysLeft = (iso: string) =>
   Math.round(
     (+new Date(iso + 'T00:00:00Z') -
-      +new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) /
+      +new Date(new Date().toLocaleDateString('en-CA') + 'T00:00:00Z')) /
       864e5,
   );
 
